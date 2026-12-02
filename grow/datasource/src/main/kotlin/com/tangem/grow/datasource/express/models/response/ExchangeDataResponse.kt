@@ -1,9 +1,15 @@
 package com.tangem.grow.datasource.express.models.response
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.StrictEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExchangeDataResponseWithTxDetails(
     @Json(name = "dataResponse")
@@ -12,6 +18,7 @@ data class ExchangeDataResponseWithTxDetails(
     val txDetails: TxDetails,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExchangeDataResponse(
     @Json(name = "fromAmount")
@@ -36,9 +43,10 @@ data class ExchangeDataResponse(
     val signature: String,
 
     @Json(name = "slippage")
-    val slippage: BigDecimal? = null,
+    val slippage: SerializedBigDecimal? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TxDetails(
     @Json(name = "payoutAddress")
@@ -84,11 +92,19 @@ data class TxDetails(
     val allowanceContract: String? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = TxType.Serializer::class)
 @JsonClass(generateAdapter = false)
 enum class TxType {
+    @SerialName("send")
     @Json(name = "send")
     SEND,
 
+    @SerialName("swap")
     @Json(name = "swap")
     SWAP,
+    ;
+
+    object Serializer : StrictEnumSerializer<TxType>(generatedSerializer())
 }

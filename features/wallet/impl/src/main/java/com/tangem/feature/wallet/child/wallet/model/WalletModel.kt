@@ -913,7 +913,7 @@ internal class WalletModel @Inject constructor(
                     WalletDialogConfig.TangemPayTransactionDetails(
                         isBalanceHidden = stateHolder.value.isHidingMode,
                         transaction = data.transaction,
-                        walletId = stateHolder.getSelectedWalletId(),
+                        walletId = data.userWalletId,
                         customerId = data.customerId,
                     ),
                 )

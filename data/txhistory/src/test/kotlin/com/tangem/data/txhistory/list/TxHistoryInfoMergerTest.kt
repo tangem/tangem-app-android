@@ -13,7 +13,9 @@ import com.tangem.domain.express.models.ExpressTransactionAsset
 import com.tangem.domain.express.models.OnrampTransaction
 import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
+import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
@@ -957,6 +959,38 @@ internal class TxHistoryInfoMergerTest {
         }
 
         @Test
+        fun `GIVEN a Yield operation whose relayer tx did several steps WHEN merge THEN one row and the refund apart`() {
+            // Arrange
+            val deployment = createTxInfo(
+                txHash = "0xabc",
+                timestamp = 100,
+                type = TxInfo.TransactionType.YieldSupply.DeployContract("0xmodule"),
+            )
+            val entry = createTxInfo(
+                txHash = "0xabc",
+                timestamp = 100,
+                type = TxInfo.TransactionType.YieldSupply.Enter("0xmodule"),
+            )
+            val refund = createTxInfo(txHash = "0xabc", timestamp = 100, type = TxInfo.TransactionType.GaslessFee)
+            val yield = JointOperationTx.Yield(
+                operation = createJointOperation(txHash = "0xabc", finishedAtMillis = 150).operation,
+                yield = JointOperationYield(
+                    currency = POLYGON_TOKEN as CryptoCurrency.Token,
+                    intent = JointYieldIntent.Disable(tokenContract = "0xtoken", moduleAddress = "0xmodule"),
+                ),
+                txInfo = null,
+            )
+
+            // Act
+            val result = merge(onChain = listOf(deployment, entry, refund), express = emptyList(), joint = listOf(yield))
+
+            // Assert
+            assertThat(result)
+                .containsExactly(yield.copy(txInfo = OnChainTx.BSDK(deployment)), OnChainTx.BSDK(refund))
+                .inOrder()
+        }
+
+        @Test
         fun `GIVEN executed operation whose relayer tx is not loaded WHEN merge THEN standalone row`() {
             // Arrange
             val executed = createJointOperation(txHash = "0xmissing", finishedAtMillis = 200)
@@ -999,7 +1033,7 @@ internal class TxHistoryInfoMergerTest {
         } else {
             FinishedJointOperation.Status.EXECUTED
         },
-    ) = JointOperationTx(
+    ) = JointOperationTx.Transfer(
         operation = FinishedJointOperation(
             operationId = "operation-$finishedAtMillis",
             chainId = 1,

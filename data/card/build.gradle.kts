@@ -2,6 +2,7 @@ plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -14,12 +15,15 @@ dependencies {
 
     // region Kotlin
     implementation(deps.kotlin.coroutines)
+    implementation(deps.kotlin.serialization)
     // endregion
 
     // region Other libraries
     api(deps.androidx.fragment)
     implementation(deps.androidx.datastore)
     implementation(deps.moshi)
+    implementation(deps.okHttp)
+    implementation(deps.retrofit)
     kapt(deps.moshi.kotlin.codegen)
     // endregion
 
@@ -37,6 +41,8 @@ dependencies {
 
     // region Core modules
     implementation(projects.core.local)
+    implementation(projects.core.remote)
+    implementation(projects.libs.auth)
     implementation(projects.store.datasource)
     implementation(projects.core.utils)
     // endregion

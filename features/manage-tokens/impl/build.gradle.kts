@@ -24,12 +24,12 @@ dependencies {
     /* Project - Core */
     api(projects.core.analytics)
     api(projects.core.decompose)
+    api(projects.core.navigation)
     api(projects.core.ui)
     api(projects.core.utils)
     implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.pagination)
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /* Project - Domain */

@@ -9,8 +9,8 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 
 /**
- * Calls [onUnfinished] when the signing stream throws or ends without [EarnSigningStep.Done] or
- * [EarnSigningStep.Failed], with the transaction that was already sent, if any. Cancellation is not reported.
+ * Calls [onUnfinished] when the signing stream throws or ends without [EarnSigningStep.Done], [EarnSigningStep.Failed]
+ * or [EarnSigningStep.PartlySent], with the transaction that was already sent, if any. Cancellation is not reported.
  */
 internal fun Flow<EarnSigningStep>.onUnfinished(
     onUnfinished: (sentRef: EarnTxRef?, error: Throwable?) -> Unit,
@@ -20,7 +20,7 @@ internal fun Flow<EarnSigningStep>.onUnfinished(
     return onEach { step ->
         when (step) {
             is EarnSigningStep.Sent -> sentRef = step.ref
-            is EarnSigningStep.Done, is EarnSigningStep.Failed -> isFinished = true
+            is EarnSigningStep.Done, is EarnSigningStep.Failed, is EarnSigningStep.PartlySent -> isFinished = true
             is EarnSigningStep.AwaitingConfirmation -> Unit
         }
     }

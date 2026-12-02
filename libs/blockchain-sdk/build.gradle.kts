@@ -58,6 +58,8 @@ dependencies {
     api(projects.domain.models)
     // endregion
 
+    implementation(projects.libs.auth)
+
     // region Tests
     testImplementation(deps.test.coroutine)
     testImplementation(deps.test.junit5)

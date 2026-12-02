@@ -16,7 +16,7 @@ import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.onramp.entry.OnrampInnerRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.onramp.component.OnrampComponent
 import com.tangem.features.onramp.main.OnrampMainComponent

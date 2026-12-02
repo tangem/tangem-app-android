@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.Test
 import arrow.core.right
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.ds2.modal.TangemModalContentUM
@@ -51,6 +51,8 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
+import com.tangem.features.polymarket.impl.fasttrading.PolymarketPresence
+import com.tangem.features.polymarket.impl.fasttrading.PolymarketPresentedWallets
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.coroutines.awaitCancellation
@@ -73,6 +75,7 @@ internal class PolymarketModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val fastTrading = MutableStateFlow(fastTradingState(deviceState = PolymarketSessionKeyDeviceState.OfferEnable))
     private var onboardingFastTrading = PolymarketOnboardingFastTradingHandover(startSessionKeyOperation)
+    private var presentedWallets = PolymarketPresentedWallets()
     private val outcomes = mapOf(
         USER_WALLET_ID to MutableStateFlow<PolymarketSessionKeyOperationOutcome?>(null),
         OTHER_WALLET_ID to MutableStateFlow<PolymarketSessionKeyOperationOutcome?>(null),
@@ -99,11 +102,14 @@ internal class PolymarketModelTest {
         fastTrading.value = fastTradingState(deviceState = PolymarketSessionKeyDeviceState.OfferEnable)
         every { observeFastTrading(any()) } returns fastTrading
         onboardingFastTrading = PolymarketOnboardingFastTradingHandover(startSessionKeyOperation)
+        presentedWallets = PolymarketPresentedWallets()
         outcomes.forEach { (walletId, finished) ->
             finished.value = null
             every { observeOutcome(walletId) } returns finished
             every { acknowledgeOutcome(walletId, any()) } answers {
-                finished.value = finished.value?.takeIf { it.id != secondArg<Long>() }
+                val isAcknowledged = finished.value?.id == secondArg<Long>()
+                if (isAcknowledged) finished.value = null
+                isAcknowledged
             }
         }
         operations.forEach { (walletId, running) ->
@@ -115,6 +121,58 @@ internal class PolymarketModelTest {
     @AfterEach
     fun destroyModel() {
         model?.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN visible host with a settled wallet WHEN created THEN the wallet is presented and shown`() = runTest {
+        // Act
+        createVisibleModel(USER_WALLET_ID)
+
+        // Assert
+        assertThat(presentedWallets.presence.first())
+            .isEqualTo(PolymarketPresence(userWalletId = USER_WALLET_ID, isShown = true))
+    }
+
+    @Test
+    fun `GIVEN visible host WHEN it is stopped THEN the wallet stays presented but not shown`() = runTest {
+        // Arrange
+        val model = createVisibleModel(USER_WALLET_ID)
+
+        // Act
+        model.onVisibilityChanged(isVisible = false)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(presentedWallets.presence.first())
+            .isEqualTo(PolymarketPresence(userWalletId = USER_WALLET_ID, isShown = false))
+    }
+
+    @Test
+    fun `GIVEN visible host without a settled wallet WHEN created THEN nothing is presented or shown`() = runTest {
+        // Arrange
+        val model = createModel()
+
+        // Act
+        model.onVisibilityChanged(isVisible = true)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(presentedWallets.presence.first())
+            .isEqualTo(PolymarketPresence(userWalletId = null, isShown = false))
+    }
+
+    @Test
+    fun `GIVEN presented host WHEN it is destroyed THEN the wallet is no longer presented`() = runTest {
+        // Arrange
+        val model = createVisibleModel(USER_WALLET_ID)
+
+        // Act
+        model.onDestroy()
+        this@PolymarketModelTest.model = null
+
+        // Assert
+        assertThat(presentedWallets.presence.first())
+            .isEqualTo(PolymarketPresence(userWalletId = null, isShown = false))
     }
 
     @Test
@@ -134,6 +192,19 @@ internal class PolymarketModelTest {
                 .isEqualTo(resourceReference(R.string.prediction_session_key_toast_revocation_failed))
             verify(exactly = 1) { acknowledgeOutcome(USER_WALLET_ID, REVOKE_FAILED.id) }
         }
+
+    @Test
+    fun `GIVEN outcome acknowledged elsewhere first WHEN host sees it THEN nothing is sent`() = runTest {
+        // Arrange
+        createVisibleModel(USER_WALLET_ID)
+        every { acknowledgeOutcome(USER_WALLET_ID, REVOKE_FAILED.id) } returns false
+
+        // Act
+        finish(USER_WALLET_ID, REVOKE_FAILED)
+
+        // Assert
+        verify(exactly = 0) { messageSender.send(any()) }
+    }
 
     @Test
     fun `GIVEN outcome without toast WHEN it arrives THEN nothing is sent and outcome acknowledged`() = runTest {
@@ -335,9 +406,11 @@ internal class PolymarketModelTest {
     }
 
     @Test
-    fun `GIVEN visible host WHEN another operation leaves signing THEN nothing is sent`() = runTest {
+    fun `GIVEN visible host WHEN extension leaves signing THEN extension in progress toast is sent once`() = runTest {
         // Arrange
         createVisibleModel(USER_WALLET_ID)
+        val message = slot<SnackbarMessage>()
+        every { messageSender.send(capture(message)) } returns Unit
 
         // Act
         run(USER_WALLET_ID, EXTEND.copy(stage = PolymarketSessionKeyOperationStage.SIGNING))
@@ -345,7 +418,9 @@ internal class PolymarketModelTest {
         run(USER_WALLET_ID, EXTEND.copy(stage = PolymarketSessionKeyOperationStage.AUTHORIZING))
 
         // Assert
-        verify(exactly = 0) { messageSender.send(any()) }
+        verify(exactly = 1) { messageSender.send(any()) }
+        assertThat(message.captured.message)
+            .isEqualTo(resourceReference(R.string.prediction_session_key_toast_extension_in_progress))
     }
 
     @Test
@@ -740,6 +815,7 @@ internal class PolymarketModelTest {
         observeSessionKeyOperation = observeOperation,
         observeFastTrading = observeFastTrading,
         onboardingFastTrading = onboardingFastTrading,
+        presentedWallets = presentedWallets,
         router = router,
         messageSender = messageSender,
         dispatchers = createTestingCoroutineDispatcherProvider(),

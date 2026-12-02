@@ -712,9 +712,10 @@ internal class PolymarketSessionKeyOperationRunnerTest {
                 val runner = runnerWithFinishedRevocation()
 
                 // Act
-                runner.acknowledge(USER_WALLET_ID, operationId = 1)
+                val isAcknowledged = runner.acknowledge(USER_WALLET_ID, operationId = 1)
 
                 // Assert
+                assertThat(isAcknowledged).isTrue()
                 assertThat(runner.observe(USER_WALLET_ID).value).isEqualTo(
                     PolymarketSessionKeyOperationState(
                         running = null,
@@ -734,11 +735,26 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             val runner = runnerWithFinishedRevocation()
 
             // Act
-            runner.acknowledge(USER_WALLET_ID, operationId = 2)
+            val isAcknowledged = runner.acknowledge(USER_WALLET_ID, operationId = 2)
 
             // Assert
+            assertThat(isAcknowledged).isFalse()
             assertThat(runner.observe(USER_WALLET_ID).value.finished?.id).isEqualTo(1)
         }
+
+        @Test
+        fun `GIVEN an outcome already acknowledged WHEN acknowledged again THEN the second call reports nothing`() =
+            runTest {
+                // Arrange
+                val runner = runnerWithFinishedRevocation()
+                runner.acknowledge(USER_WALLET_ID, operationId = 1)
+
+                // Act
+                val isAcknowledged = runner.acknowledge(USER_WALLET_ID, operationId = 1)
+
+                // Assert
+                assertThat(isAcknowledged).isFalse()
+            }
 
         @Test
         fun `GIVEN a finished outcome WHEN a new operation starts THEN finished is cleared`() = runTest {
@@ -1338,6 +1354,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
                 nextChangeAt = null,
             ),
             isTradable = false,
+            isSignersReadFailed = false,
         )
     }
 

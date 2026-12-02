@@ -20,9 +20,9 @@ dependencies {
     implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
     implementation(projects.core.decompose.ui)
+    api(projects.core.navigation)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
-    implementation(projects.common.routing)
 
     /* Project - Domain */
     implementation(projects.domain.card)

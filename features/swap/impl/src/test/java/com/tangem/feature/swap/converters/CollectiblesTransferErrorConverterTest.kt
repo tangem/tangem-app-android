@@ -34,12 +34,12 @@ internal class CollectiblesTransferErrorConverterTest {
     }
 
     @Test
-    fun `GIVEN a sponsor error WHEN its alert is confirmed THEN it is dismissed`() {
+    fun `GIVEN a sponsor error WHEN its alert is dismissed THEN onDismiss runs`() {
         // Arrange
         val dialog = requireNotNull(converter.convert(vault(GachaVaultError.SponsorUnavailable)))
 
         // Act
-        dialog.firstAction.onClick()
+        dialog.onDismissRequest()
 
         // Assert
         assertThat(dialog.firstAction.title).isEqualTo(resourceReference(CoreUiR.string.common_ok))

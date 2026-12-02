@@ -2,7 +2,6 @@ package com.tangem.data.polymarket
 
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -16,10 +15,13 @@ import com.tangem.domain.polymarket.model.PolymarketActivityPage
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.grow.datasource.polymarket.PolymarketApi
 import com.tangem.grow.datasource.polymarket.models.PolymarketActivityDto
+import com.tangem.grow.datasource.polymarket.models.PolymarketActivityEventDto
+import com.tangem.grow.datasource.polymarket.models.PolymarketActivityMarketDto
 import com.tangem.grow.datasource.polymarket.models.PolymarketActivityPageResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketActivityRedeemDto
 import com.tangem.grow.datasource.polymarket.models.PolymarketDepositReconcileResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -44,7 +46,7 @@ internal class DefaultPolymarketActivityRepositoryTest {
     private val api: PolymarketApi = mockk()
     private val repository = DefaultPolymarketActivityRepository(
         api = api,
-        problemDetailParser = ProblemDetailParser(Moshi.Builder().build()),
+        problemDetailParser = ProblemDetailParser(createNetworkJsonCodec()),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
     private val addresses: PolymarketAddresses = mockk {
@@ -216,6 +218,26 @@ internal class DefaultPolymarketActivityRepositoryTest {
         activity().copy(amount = "abc"),
         activity().copy(type = "REDEEM", redeem = PolymarketActivityRedeemDto("VOID")),
     )
+
+    @Test
+    fun `GIVEN a trade of a match's child event WHEN loading THEN the event keeps its match`() = runTest {
+        // Arrange
+        val event = PolymarketActivityEventDto(eventId = "child", slug = "slug", title = "Spread", parentEventId = "match")
+        val market = PolymarketActivityMarketDto(conditionId = "condition", outcomeIndex = 0, shares = "1", event = event)
+        val response = PolymarketActivityPageResponse(
+            items = listOf(activity().copy(type = "BUY", market = market)),
+            nextCursor = null,
+        )
+        coEvery { api.getActivity(any(), any(), any(), any(), any(), any()) } returns ApiResponse.Success(response)
+
+        // Act
+        val actual = repository.getActivity(PolymarketActivityListConfig(addresses, PolymarketActivityFilter()), null, 30)
+
+        // Assert
+        val loaded = actual.getOrNull()?.items?.single()?.market?.event
+        assertThat(loaded?.eventId).isEqualTo("child")
+        assertThat(loaded?.parentEventId).isEqualTo("match")
+    }
 
     private fun activity() = PolymarketActivityDto(
         id = "operation-1", type = "DEPOSIT", occurredAt = "2026-09-28T13:00:00+03:00", amount = "10.00",

@@ -20,3 +20,7 @@ interface ExpressTxHistoryFetcher : TxHistoryFetcher<TxHistoryExpressTrigger> {
 interface JointOperationTxHistoryFetcher : TxHistoryFetcher<TxHistoryJointOperationTrigger> {
     val walletId: UserWalletId
 }
+
+interface EarnVaultTxHistoryFetcher : TxHistoryFetcher<TxHistoryEarnVaultTrigger> {
+    val walletId: UserWalletId
+}

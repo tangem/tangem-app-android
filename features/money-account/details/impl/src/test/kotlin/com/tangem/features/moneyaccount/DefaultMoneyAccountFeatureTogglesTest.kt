@@ -50,6 +50,20 @@ internal class DefaultMoneyAccountFeatureTogglesTest {
         assertThat(actual).isEqualTo(isToggleOn)
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN eur toggle WHEN isEurEnabled THEN follows the toggle`(isToggleOn: Boolean) {
+        // Arrange
+        val toggle = FeatureToggles.AND_20274_MONEY_ACCOUNT_EUR_ENABLED
+        every { featureTogglesManager.isFeatureEnabled(toggle = toggle) } returns isToggleOn
+
+        // Act
+        val actual = toggles.isEurEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isToggleOn)
+    }
+
     data class YieldModeModel(val isYieldModeToggleOn: Boolean, val expected: Boolean)
 
     private fun provideTestModels() = listOf(

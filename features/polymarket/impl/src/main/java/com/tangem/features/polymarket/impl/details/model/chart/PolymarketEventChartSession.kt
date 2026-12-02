@@ -33,6 +33,7 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
         val content: PolymarketChartContent,
         val chart: PolymarketProbabilityChart.State,
         val selectedPeriod: PolymarketChartPeriod,
+        val displayedPeriod: PolymarketChartPeriod,
         val request: Request?,
         val hasFailure: Boolean,
     )
@@ -185,7 +186,8 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
         lastLiveUpdate = nowMillis
     }
 
-    private fun streamsLive(): Boolean = content.isLive && selectedPeriod == PolymarketChartPeriod.Hour
+    private fun streamsLive(period: PolymarketChartPeriod = selectedPeriod): Boolean =
+        content.isLive && period == PolymarketChartPeriod.Hour
 
     private fun preserveLivePoints(nowMillis: Long) {
         val loaded = displayed ?: return
@@ -208,10 +210,13 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
 
     private fun snapshot(nowMillis: Long, hasFailure: Boolean = false): Snapshot {
         val loaded = displayed
-        val isAwaitingPeriod = request != null && (loaded == null || loaded.period != selectedPeriod)
+        val isAwaitingPeriod = request != null && loaded?.period != selectedPeriod
         val chart = when {
-            isAwaitingPeriod -> PolymarketProbabilityChart.State.Loading
-            loaded == null -> PolymarketProbabilityChart.State.NoData
+            loaded == null -> if (isAwaitingPeriod) {
+                PolymarketProbabilityChart.State.Loading
+            } else {
+                PolymarketProbabilityChart.State.NoData
+            }
             else -> {
                 val lines = content.withLivePoints(
                     series = loaded.series,
@@ -223,16 +228,17 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
                 val marker = when {
                     content.isClosed || latest == null || nowMillis - latest > loaded.fidelityMillis * STALE_BUCKETS ->
                         LatestMarker.Hidden
-                    streamsLive() -> LatestMarker.Pulsing
+                    streamsLive(loaded.period) -> LatestMarker.Pulsing
                     else -> LatestMarker.Still
                 }
-                lines.asChartState(marker)
+                lines.asChartState(marker, isLoading = isAwaitingPeriod)
             }
         }
         return Snapshot(
             content = content,
             chart = chart,
             selectedPeriod = selectedPeriod,
+            displayedPeriod = loaded?.period ?: selectedPeriod,
             request = request,
             hasFailure = hasFailure,
         )

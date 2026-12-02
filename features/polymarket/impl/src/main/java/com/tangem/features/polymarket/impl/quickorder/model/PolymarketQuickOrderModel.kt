@@ -15,6 +15,7 @@ import com.tangem.features.polymarket.impl.common.polymarketTimeLeft
 import com.tangem.features.polymarket.impl.common.secondTicks
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
@@ -52,7 +53,7 @@ import java.math.BigDecimal
 import javax.inject.Inject
 
 /**
- * An order placed from a sheet over the crypto Up/Down screen. Quotes, signing and sending are those of the
+ * An order placed from a sheet over an event screen. Quotes, signing and sending are those of the
  * order screens; what is its own is the end: a toast and the screen underneath instead of a result screen.
  */
 @Suppress("LongParameterList", "TooManyFunctions")
@@ -66,6 +67,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     quoteEngineFactory: PlacePredictionQuoteEngine.Factory,
     orderSubmitterFactory: PlacePredictionOrderSubmitter.Factory,
     buttonStyleFactory: PlacePredictionButtonStyle.Factory,
+    private val liveBuyPricing: PolymarketQuickBuyPricing,
     private val quoteFreshness: PlacePredictionQuoteFreshness,
 ) : Model(), PolymarketQuickOrderIntents {
 
@@ -126,7 +128,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         if (isStillProcessing.value) return
 
         modelScope.launch { clock.secondTicks().collect { nowMillis.value = it } }.saveIn(tickJob)
-        quoteEngine.onResume()
+        quoteEngine.onResume(liveBuyPricing.takeIf { order is PlacePredictionComponent.Params.Buy })
         buttonStyle.checkSessionKey()
     }
 
@@ -171,14 +173,19 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     }
 
     override fun onFeeClick() {
-        feeSheet.onFeeClick()
+        if (!isLocked()) feeSheet.onFeeClick()
     }
 
     override fun onQuoteRetryClick() {
         quoteEngine.retryQuote()
     }
 
-    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) {
+    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM, displayedQuote: QuoteUM) {
+        if (order is PlacePredictionComponent.Params.Buy) {
+            val displayed = (displayedQuote as? QuoteUM.Content)?.signable?.quote
+            val current = (orderState.value.quote as? QuoteUM.Content)?.signable?.quote
+            if (displayed == null || displayed != current) return settleButtonIfIdle()
+        }
         val prepared = quoteEngine.prepare()
         if (prepared == null) settleButtonIfIdle() else place(prepared, confirmedWith)
     }
@@ -273,8 +280,9 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     }
 
     /** An input is judged by the clock at the tap: the order learns of the window's end up to a second later. */
-    private fun isLocked(): Boolean =
-        isSubmitting() || !orderState.value.isTradable() || clock.nowMillis() >= config.windowEndMillis
+    private fun isLocked(): Boolean = isSubmitting() || !orderState.value.isTradable() || hasWindowEnded()
+
+    private fun hasWindowEnded(): Boolean = config.windowEndMillis?.let { clock.nowMillis() >= it } == true
 
     private fun createState(
         order: PlacePredictionUM,
@@ -284,9 +292,11 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         eventTitle = config.eventTitle,
         order = order,
         presets = presets,
-        countdown = polymarketTimeLeft(endMillis = config.windowEndMillis, nowMillis = nowMillis)
-            .takeIf { order.isTradable() && !isStillProcessing },
+        countdown = config.windowEndMillis
+            ?.let { polymarketTimeLeft(endMillis = it, nowMillis = nowMillis) }
+            ?.takeIf { order.isTradable() && !isStillProcessing },
         canGoToLiveMarket = params.hasLiveMarket(),
+        hasWindow = config.windowEndMillis != null,
         isStillProcessing = isStillProcessing,
     )
 }

@@ -4,7 +4,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.domain.earn.usecase.GetBestEarnOfferUseCase
@@ -59,7 +59,7 @@ internal class EarnOfferEntryModel @Inject constructor(
             EarnType.VAULT -> return
         }
         analyticsSender.itemClicked(item)
-        router.push(
+        router.openService(
             FeedFeatureEntry.Earn(
                 preselectedEarnType = preselectedType,
                 isTypeLocked = true,

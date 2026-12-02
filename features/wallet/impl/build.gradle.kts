@@ -169,7 +169,6 @@ dependencies {
     implementation(projects.features.nft.api)
 
     /** Common modules */
-    api(projects.common.routing)
     api(projects.common.ui)
     implementation(projects.common)
 

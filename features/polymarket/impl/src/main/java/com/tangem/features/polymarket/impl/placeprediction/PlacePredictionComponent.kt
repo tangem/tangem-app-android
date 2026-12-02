@@ -18,6 +18,7 @@ import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.features.polymarket.impl.placeprediction.amount.PlacePredictionAmountComponent
@@ -115,6 +116,7 @@ internal class PlacePredictionComponent(
         /** End of the order's crypto Up/Down window, when the screen that opens the order has read it. */
         val closesAtMillis: Long?
 
+        /** @property market the market when the opening screen hands it over; the event is then not requested */
         data class Buy(
             override val userWalletId: UserWalletId,
             val eventId: String,
@@ -122,6 +124,7 @@ internal class PlacePredictionComponent(
             override val assetId: String,
             val amount: BigDecimal? = null,
             override val closesAtMillis: Long? = null,
+            val market: PolymarketMarket? = null,
         ) : Params {
 
             override val side: PredictionOrderSide = PredictionOrderSide.BUY

@@ -168,7 +168,7 @@ private fun TangemAvatarStory.toUiState(): TangemAvatar.UiState = when (variant)
     TangemAvatarStory.Variant.Asset -> if (isRemoteAsset) {
         TangemAvatar.UiState.Asset(url = SAMPLE_ASSET_URL, shape = shape())
     } else {
-        TangemAvatar.UiState.Asset(iconRes = R.drawable.img_collectibles_welcome_hero, shape = shape())
+        TangemAvatar.UiState.Asset(iconRes = R.drawable.img_tangem_wallet_72, shape = shape())
     }
     TangemAvatarStory.Variant.Shimmer -> TangemAvatar.UiState.Shimmer(shape = shape())
 }

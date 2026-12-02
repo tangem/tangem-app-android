@@ -39,7 +39,6 @@ internal object CollectiblesMainPreviewData {
         pendingPacks = persistentListOf(),
         menu = menu(isShown = false),
         isBalanceRefreshing = false,
-        onBackClick = {},
     )
 
     val zero = default.copy(

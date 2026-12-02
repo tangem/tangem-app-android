@@ -1,9 +1,6 @@
 package com.tangem.tap.common.pushes
 
 import arrow.core.Either
-import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
@@ -87,16 +84,16 @@ internal class JointAccountPushHandlerTest {
     }
 
     private fun validData(): Map<String, String> = mapOf(
-        TYPE_KEY to "joint_tokens",
-        WALLET_ID_KEY to userWalletId.stringValue,
-        ACCOUNT_ID_KEY to accountValue,
+        "type" to "joint_tokens",
+        "user_wallet_id" to userWalletId.stringValue,
+        "account_id" to accountValue,
     )
 
     private fun provideTestModels() = listOf(
-        PushModel(name = "malformed wallet id", data = validData() + (WALLET_ID_KEY to "not-hex")),
-        PushModel(name = "no wallet id", data = validData() - WALLET_ID_KEY),
-        PushModel(name = "malformed account id", data = validData() + (ACCOUNT_ID_KEY to "xyz")),
-        PushModel(name = "no account id", data = validData() - ACCOUNT_ID_KEY),
+        PushModel(name = "malformed wallet id", data = validData() + ("user_wallet_id" to "not-hex")),
+        PushModel(name = "no wallet id", data = validData() - "user_wallet_id"),
+        PushModel(name = "malformed account id", data = validData() + ("account_id" to "xyz")),
+        PushModel(name = "no account id", data = validData() - "account_id"),
         PushModel(name = "wallet not found", userWallet = null),
         PushModel(name = "locked wallet", userWallet = wallet(isLocked = true)),
         PushModel(name = "single-currency wallet", userWallet = wallet(isMultiCurrency = false)),
@@ -105,7 +102,8 @@ internal class JointAccountPushHandlerTest {
         PushModel(name = "account is not joint", accounts = listOf(personalAccount())),
     )
 
-    private fun wallet(isLocked: Boolean = false, isMultiCurrency: Boolean = true): UserWallet = mockk<UserWallet.Cold> {
+    private fun wallet(isLocked: Boolean = false, isMultiCurrency: Boolean = true): UserWallet =
+        mockk<UserWallet.Cold> {
         every { this@mockk.isLocked } returns isLocked
         every { this@mockk.isMultiCurrency } returns isMultiCurrency
         every { walletId } returns userWalletId
@@ -115,7 +113,8 @@ internal class JointAccountPushHandlerTest {
         every { accountId } returns this@JointAccountPushHandlerTest.accountId
     }
 
-    private fun jointAccount(): Account.Joint = mockk { every { accountId } returns this@JointAccountPushHandlerTest.accountId }
+    private fun jointAccount(): Account.Joint =
+        mockk { every { accountId } returns this@JointAccountPushHandlerTest.accountId }
 
     inner class PushModel(
         val name: String,

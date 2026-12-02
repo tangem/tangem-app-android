@@ -47,7 +47,7 @@ internal class SwapTransactionErrorStateConverter(
                 onConfirmClick = { onSupportClick(value.txId) },
             )
             is SwapTransactionState.Error.SolanaGaslessError -> SwapAlertUM.errorAlert(
-                onConfirmClick = onDismiss,
+                onDismiss = onDismiss,
                 message = value.error.toMessage(),
             )
         }

@@ -33,7 +33,6 @@ dependencies {
     implementation(deps.androidx.paging.runtime)
     implementation(deps.arrow.core)
     implementation(deps.jodatime)
-    api(deps.moshi)
     implementation(deps.room.runtime)
     // endregion
 
@@ -69,18 +68,24 @@ dependencies {
     api(projects.domain.walletManager)
     api(projects.domain.wallets)
     implementation(projects.domain.account.status)
+    implementation(projects.domain.earnVault)
     implementation(projects.domain.moneyAccount)
     implementation(projects.domain.quotes)
     implementation(projects.domain.yieldSupply)
     // endregion
 
     // region Domain models
+    implementation(projects.domain.earnVault.models)
     implementation(projects.domain.express.models)
     implementation(projects.domain.jointAccount)
     implementation(projects.domain.onramp.models)
     implementation(projects.domain.tokens.models)
     implementation(projects.domain.txhistory.models)
     implementation(projects.core.analytics.models)
+    // endregion
+
+    // region Features
+    implementation(projects.features.jointAccount.api)
     // endregion
 
     // region Libs
@@ -94,5 +99,6 @@ dependencies {
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(deps.kotlin.coroutines)
+    testImplementation(deps.kotlin.datetime)
     // endregion
 }

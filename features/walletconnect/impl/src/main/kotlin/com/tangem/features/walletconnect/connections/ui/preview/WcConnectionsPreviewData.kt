@@ -101,6 +101,21 @@ internal object WcConnectionsPreviewData {
         ),
     )
 
+    private val walletWithoutConnections = WcWalletConnectionsUM(
+        userWalletId = "wallet_id_3",
+        walletName = "Empty Wallet",
+        agents = WcAgentsUM.Content(persistentListOf()),
+        dAppGroups = persistentListOf(),
+    )
+
+    val emptyTabState = emptyState.copy(
+        connections = WcConnections.Content(
+            wallets = persistentListOf(mainWallet, walletWithoutConnections),
+            selectedWalletId = walletWithoutConnections.userWalletId,
+            onWalletSelect = {},
+        ),
+    )
+
     val loadingState = emptyState.copy(connections = WcConnections.Loading)
 
     val loadingAgentsState = singleWalletState.withAgents(WcAgentsUM.Loading)

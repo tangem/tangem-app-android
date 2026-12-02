@@ -23,12 +23,13 @@ import com.tangem.features.polymarket.impl.quickorder.ui.PolymarketQuickOrderShe
 
 /**
  * @property order what is bought or sold; a purchase may come with its amount
- * @property windowEndMillis end of the crypto Up/Down window the order belongs to, by the backend's clock
+ * @property windowEndMillis end of the crypto Up/Down window the order belongs to, by the backend's clock; null for a
+ *  market with no window
  */
 internal data class PolymarketQuickOrderConfig(
     val order: PlacePredictionComponent.Params,
     val eventTitle: String,
-    val windowEndMillis: Long,
+    val windowEndMillis: Long?,
 )
 
 /**

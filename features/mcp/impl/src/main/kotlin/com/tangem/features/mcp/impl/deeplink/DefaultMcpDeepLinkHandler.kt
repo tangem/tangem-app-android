@@ -1,11 +1,11 @@
 package com.tangem.features.mcp.impl.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.USER_CODE_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.mcp.McpRequestService
 import com.tangem.domain.mcp.models.McpRequest
 import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler
+import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler.Companion.USER_CODE_KEY
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 

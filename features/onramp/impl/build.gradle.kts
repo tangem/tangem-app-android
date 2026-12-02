@@ -32,7 +32,6 @@ dependencies {
     implementation(projects.core.configToggles)
 
     /** Project - Common */
-    api(projects.common.routing)
     api(projects.common.ui)
     implementation(projects.common)
 

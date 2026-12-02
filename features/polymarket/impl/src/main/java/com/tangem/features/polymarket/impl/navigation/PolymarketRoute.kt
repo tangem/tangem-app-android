@@ -1,8 +1,9 @@
 package com.tangem.features.polymarket.impl.navigation
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
+import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
@@ -66,8 +67,8 @@ internal sealed interface PolymarketRoute : Route {
      *  different wallet than the one the feature was opened with.
      * @property marketId market preselected by the caller, e.g. by tapping an outcome on the feed card
      * @property assetId outcome preselected by the caller
-     * @property isSoccerMatch whether the caller knew the event to be a soccer match; `null` leaves it to the event
-     *  screen, which moves to the soccer screen once the loaded event turns out to be one
+     * @property kind what the caller knew of the event; `null` leaves it to the event screen, which moves to the
+     *  match screen once the loaded event turns out to be a match
      * @property isCryptoUpDown the caller already knows the event to be a crypto Up/Down one, so its own screen
      *  opens at once; otherwise the ordinary screen finds it out when the event is loaded
      */
@@ -77,7 +78,7 @@ internal sealed interface PolymarketRoute : Route {
         val marketId: String? = null,
         val assetId: String? = null,
         val categoryLabel: String? = null,
-        val isSoccerMatch: Boolean? = null,
+        val kind: PolymarketEventKind? = null,
         val isCryptoUpDown: Boolean = false,
     ) : PolymarketRoute
 
@@ -86,12 +87,16 @@ internal sealed interface PolymarketRoute : Route {
      *
      * Carries no access mode: a route cannot know whether trading is allowed — the region is the only
      * producer of that answer, and the flow reads it itself before it lets an order be placed.
+     *
+     * @property market the market as the opening screen has loaded it; the flow then requests no event. A match
+     *  hands over the markets of its child events only, which cannot be read by [eventId]
      */
     data class PlacePrediction(
         val userWalletId: UserWalletId,
         val eventId: String,
         val marketId: String,
         val assetId: String,
+        val market: PolymarketMarket? = null,
     ) : PolymarketRoute
 
     /**

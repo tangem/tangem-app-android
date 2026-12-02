@@ -4,7 +4,7 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
@@ -53,7 +53,7 @@ import com.tangem.features.polymarket.impl.common.feed.model.converter.Polymarke
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMainUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
-import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
+import com.tangem.features.polymarket.impl.navigation.kind
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -476,7 +476,7 @@ internal class PolymarketMainModel @Inject constructor(
         router.push(
             PolymarketRoute.EventDetails(
                 eventId = event.id,
-                isSoccerMatch = event.isSoccerMatch,
+                kind = event.kind,
                 isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = (selectedSubcategory() ?: selectedFeedCategory())?.label,

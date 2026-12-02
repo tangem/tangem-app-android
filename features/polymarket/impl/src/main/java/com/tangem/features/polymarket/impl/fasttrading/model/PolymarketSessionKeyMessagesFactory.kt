@@ -16,9 +16,12 @@ import com.tangem.core.ui.R as CoreUiR
 
 internal object PolymarketSessionKeyMessagesFactory {
 
+    private const val RELAYER_IN_FLIGHT_MARKER = "in-flight"
+
     private val BUSY_ERRORS = setOf(
         PolymarketSessionKeyLifecycleError.OperationInProgress,
         PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.SessionKeyBusy),
+        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.DeviceHasSessionKey),
     )
 
     fun create(outcome: PolymarketSessionKeyOperationOutcome): SnackbarMessage? = outcome.result.fold(
@@ -37,11 +40,13 @@ internal object PolymarketSessionKeyMessagesFactory {
         -> R.string.prediction_session_key_toast_activation_in_progress
             .takeIf { operation.stage != PolymarketSessionKeyOperationStage.SIGNING }
             ?.let(::infoToast)
+        PolymarketSessionKeyOperationRequest.Extend -> R.string.prediction_session_key_toast_extension_in_progress
+            .takeIf { operation.stage != PolymarketSessionKeyOperationStage.SIGNING }
+            ?.let(::infoToast)
         is PolymarketSessionKeyOperationRequest.Revoke -> R.string.prediction_session_key_toast_revoking
             .takeIf { operation.stage == PolymarketSessionKeyOperationStage.REVOKING }
             ?.let(::infoToast)
         is PolymarketSessionKeyOperationRequest.ActivateSigned,
-        PolymarketSessionKeyOperationRequest.Extend,
         is PolymarketSessionKeyOperationRequest.SetEnabled,
         -> null
     }
@@ -68,7 +73,53 @@ internal object PolymarketSessionKeyMessagesFactory {
         failure.error is PolymarketSessionKeyLifecycleError.Unsettled -> null
         failure.isBusy() -> errorToast(R.string.prediction_session_key_toast_busy)
         failure.isWalletBusy() -> errorToast(R.string.prediction_session_key_wallet_busy)
-        else -> errorToast(failureMessageId(request, failure.isAfterRevocation))
+        else -> errorToast(reasonMessageId(request, failure) ?: failureMessageId(request, failure.isAfterRevocation))
+    }
+
+    @StringRes
+    private fun reasonMessageId(
+        request: PolymarketSessionKeyOperationRequest,
+        failure: PolymarketSessionKeyOperationFailure,
+    ): Int? {
+        if (failure.isAfterRevocation) return null
+        val error = failure.error
+        val cause = (error as? PolymarketSessionKeyLifecycleError.Failed)?.cause
+        return when (request) {
+            PolymarketSessionKeyOperationRequest.Activate,
+            is PolymarketSessionKeyOperationRequest.ActivateSigned,
+            PolymarketSessionKeyOperationRequest.Reactivate,
+            PolymarketSessionKeyOperationRequest.Extend,
+            -> cause?.let(::refusalMessageId)
+            is PolymarketSessionKeyOperationRequest.SetEnabled -> if (error.isStaleSignature()) {
+                R.string.prediction_session_key_error_signature_expired
+            } else {
+                cause?.let(::refusalMessageId)
+            }
+            is PolymarketSessionKeyOperationRequest.Revoke -> null
+        }
+    }
+
+    @StringRes
+    private fun refusalMessageId(cause: PolymarketSessionKeyError): Int? = when (cause) {
+        PolymarketSessionKeyError.SessionKeyLimitReached -> R.string.prediction_session_key_error_limit_reached
+        PolymarketSessionKeyError.WalletNotReady,
+        PolymarketSessionKeyError.WalletNotOwned,
+        -> R.string.prediction_session_key_error_not_ready
+        else -> null
+    }
+
+    private fun PolymarketSessionKeyLifecycleError.isStaleSignature(): Boolean = when (this) {
+        is PolymarketSessionKeyLifecycleError.StaleSignature -> true
+        is PolymarketSessionKeyLifecycleError.Failed -> when (cause) {
+            PolymarketSessionKeyError.InvalidDeadline,
+            PolymarketSessionKeyError.InvalidValidUntil,
+            PolymarketSessionKeyError.InvalidSignature,
+            PolymarketSessionKeyError.NonceAlreadyUsed,
+            is PolymarketSessionKeyError.RelayerRejected,
+            -> true
+            else -> false
+        }
+        else -> false
     }
 
     @StringRes
@@ -95,7 +146,14 @@ internal object PolymarketSessionKeyMessagesFactory {
             }
         }
 
-    private fun PolymarketSessionKeyOperationFailure.isBusy(): Boolean = !isAfterRevocation && error in BUSY_ERRORS
+    private fun PolymarketSessionKeyOperationFailure.isBusy(): Boolean =
+        !isAfterRevocation && (error in BUSY_ERRORS || error.isRelayerInFlight())
+
+    private fun PolymarketSessionKeyLifecycleError.isRelayerInFlight(): Boolean {
+        val cause = (this as? PolymarketSessionKeyLifecycleError.Failed)?.cause
+        val detail = (cause as? PolymarketSessionKeyError.RelayerRejected)?.detail ?: return false
+        return detail.contains(RELAYER_IN_FLIGHT_MARKER, ignoreCase = true)
+    }
 
     private fun PolymarketSessionKeyOperationFailure.isWalletBusy(): Boolean = !isAfterRevocation &&
         (error as? PolymarketSessionKeyLifecycleError.Failed)?.cause is PolymarketSessionKeyError.WalletBusy

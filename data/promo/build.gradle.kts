@@ -39,7 +39,6 @@ dependencies {
 
     // region Domain
     api(projects.domain.promo)
-    api(deps.moshi)
     // endregion
 
     // region Domain models
@@ -52,7 +51,6 @@ dependencies {
     testImplementation(deps.test.junit5)
     testImplementation(deps.test.mockk)
     testImplementation(deps.test.truth)
-    testImplementation(deps.moshi.kotlin)
     testImplementation(projects.test.core)
     testImplementation(projects.common.test)
     // endregion

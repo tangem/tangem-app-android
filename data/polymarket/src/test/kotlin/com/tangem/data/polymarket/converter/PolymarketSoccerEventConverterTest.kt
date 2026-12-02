@@ -1,6 +1,7 @@
 package com.tangem.data.polymarket.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard.Button
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard.ButtonSide
@@ -23,7 +24,7 @@ internal class PolymarketSoccerEventConverterTest {
         // Arrange
         val dto = SoccerFixtures.event(emptyList())
         val expected = PolymarketSoccerEvent(
-            id = "main", slug = "main-slug", title = "Match", description = "Event rules",
+            id = "main", sport = PolymarketMatchSport.SOCCER, slug = "main-slug", title = "Match", description = "Event rules",
             rulesUrl = "https://polymarket.com", imageUrl = null, iconUrl = null, status = PolymarketStatus.ACTIVE,
             isLive = false, startTime = Instant.parse("2026-11-12T20:00:00Z"), startDate = "2026-10-01T00:00:00Z",
             endDate = null, volume = BigDecimal("123.5"), volume24h = null, liquidity = null, isNegRisk = true,
@@ -37,7 +38,7 @@ internal class PolymarketSoccerEventConverterTest {
         )
 
         // Act
-        val result = PolymarketSoccerEventConverter.convert(dto)
+        val result = PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.SOCCER)
 
         // Assert
         assertThat(result).isEqualTo(expected)
@@ -49,7 +50,7 @@ internal class PolymarketSoccerEventConverterTest {
         val dto = SoccerFixtures.event()
 
         // Act
-        val card = PolymarketSoccerEventConverter.convert(dto).tabs.single().cards.single()
+        val card = PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.SOCCER).tabs.single().cards.single()
 
         // Assert
         assertThat(card.content).isEqualTo(
@@ -99,7 +100,7 @@ internal class PolymarketSoccerEventConverterTest {
         ))
 
         // Act
-        val tabs = PolymarketSoccerEventConverter.convert(dto).tabs
+        val tabs = PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.SOCCER).tabs
 
         // Assert
         assertThat(tabs.map { it.key }).containsExactly(
@@ -112,10 +113,18 @@ internal class PolymarketSoccerEventConverterTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["missing-buttons", "reordered-buttons", "wrong-yes-no", "missing-rows", "wrong-row-side",
-        "missing-team", "unknown-team", "duplicate-position", "duplicate-market"])
+        "missing-team", "unknown-team", "duplicate-position", "duplicate-market", "missing-two-way-side",
+        "missing-scoped-team", "same-two-way-asset"])
     fun `GIVEN malformed template payload WHEN converted THEN card is omitted`(case: String) {
         // Arrange
         val base = SoccerFixtures.spreads()
+        val overUnder = base.copy(
+            template = "over_under_picker",
+            markets = listOf(SoccerFixtures.market()),
+            positions = listOf(SoccerFixtures.position("market", 2.5, true).copy(
+                buttons = listOf(SoccerFixtures.button("over"), SoccerFixtures.button("under", outcome = "no")),
+            )),
+        )
         val malformed = when (case) {
             "missing-buttons" -> base.copy(template = "three_way", buttons = null)
             "reordered-buttons" -> base.copy(template = "three_way", buttons = listOf(
@@ -127,8 +136,15 @@ internal class PolymarketSoccerEventConverterTest {
             ))
             "missing-rows" -> base.copy(template = "list", rows = null)
             "wrong-row-side" -> base.copy(template = "list", rows = listOf(SoccerFixtures.button("no", "plus")))
-            "missing-team" -> base.copy(key = "team_totals", template = "over_under_picker", teamSide = null)
-            "unknown-team" -> base.copy(key = "team_totals", template = "over_under_picker", teamSide = "future")
+            "missing-team" -> overUnder.copy(key = "team_totals", teamSide = null)
+            "missing-two-way-side" -> base.copy(key = "moneyline", template = "two_way", buttons = listOf(
+                SoccerFixtures.button("left", "plus"), SoccerFixtures.button("middle", "plus", "no"),
+            ))
+            "missing-scoped-team" -> overUnder.copy(key = "team_offensive_yards", teamSide = null)
+            "same-two-way-asset" -> base.copy(key = "moneyline", template = "two_way", buttons = listOf(
+                SoccerFixtures.button("left", "plus"), SoccerFixtures.button("right", "plus"),
+            ))
+            "unknown-team" -> overUnder.copy(key = "team_totals", teamSide = "future")
             "duplicate-position" -> base.copy(positions = listOf(
                 SoccerFixtures.position("plus", 1.5, true), SoccerFixtures.position("plus", -1.5, false),
             ))
@@ -136,7 +152,7 @@ internal class PolymarketSoccerEventConverterTest {
         }
 
         // Act
-        val tabs = PolymarketSoccerEventConverter.convert(SoccerFixtures.event(listOf(malformed))).tabs
+        val tabs = PolymarketSoccerEventConverter.convert(SoccerFixtures.event(listOf(malformed)), PolymarketMatchSport.SOCCER).tabs
 
         // Assert
         assertThat(tabs).isEmpty()
@@ -168,7 +184,7 @@ internal class PolymarketSoccerEventConverterTest {
         )
 
         // Act
-        val result = PolymarketSoccerEventConverter.convert(SoccerFixtures.event(cards)).tabs.single().cards
+        val result = PolymarketSoccerEventConverter.convert(SoccerFixtures.event(cards), PolymarketMatchSport.SOCCER).tabs.single().cards
 
         // Assert
         assertThat(result.map { it.content }).containsExactly(
@@ -191,5 +207,45 @@ internal class PolymarketSoccerEventConverterTest {
                 Button(ButtonSide.UNDER, "Label under", "market", "market-no"),
             ))), PolymarketSoccerCard.TeamSide.RIGHT),
         ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN american football layout WHEN converted THEN two way cards and its tabs are kept`() {
+        // Arrange
+        val market = SoccerFixtures.market()
+        val base = SoccerFixtures.spreads().copy(markets = listOf(market))
+        val yardsPosition = SoccerFixtures.position("market", 250.5, true).copy(
+            buttons = listOf(SoccerFixtures.button("over"), SoccerFixtures.button("under", outcome = "no")),
+        )
+        val moneyline = base.copy(key = "q1_moneyline", template = "two_way", buttons = listOf(
+            SoccerFixtures.button("left"), SoccerFixtures.button("right", outcome = "no"),
+        ))
+        val yards = base.copy(key = "team_offensive_yards", template = "over_under_picker", teamSide = "right",
+            positions = listOf(yardsPosition))
+        val dto = SoccerFixtures.event().copy(tabs = listOf(
+            PolymarketSoccerTabDto("first_half", listOf(moneyline)),
+            PolymarketSoccerTabDto("team_totals", listOf(yards.copy(key = "first_half_team_totals"))),
+            PolymarketSoccerTabDto("exact_margin", listOf(base.copy(key = "exact_margin", template = "list",
+                rows = listOf(SoccerFixtures.button("yes"))))),
+            PolymarketSoccerTabDto("game_props", listOf(yards)),
+        ))
+
+        // Act
+        val result = PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.AMERICAN_FOOTBALL)
+
+        // Assert
+        assertThat(result.sport).isEqualTo(PolymarketMatchSport.AMERICAN_FOOTBALL)
+        assertThat(result.tabs.map { tab -> tab.key to tab.cards.map { it.key } }).containsExactly(
+            PolymarketSoccerTab.Key.FIRST_HALF to listOf(PolymarketSoccerCard.Key.Q1_MONEYLINE),
+            PolymarketSoccerTab.Key.TEAM_TOTALS to listOf(PolymarketSoccerCard.Key.FIRST_HALF_TEAM_TOTALS),
+            PolymarketSoccerTab.Key.EXACT_MARGIN to listOf(PolymarketSoccerCard.Key.EXACT_MARGIN),
+            PolymarketSoccerTab.Key.GAME_PROPS to listOf(PolymarketSoccerCard.Key.TEAM_OFFENSIVE_YARDS),
+        ).inOrder()
+        assertThat(result.tabs.first().cards.single().content).isEqualTo(
+            Content.TwoWay(listOf(
+                Button(ButtonSide.LEFT, "Label left", "market", "market-yes"),
+                Button(ButtonSide.RIGHT, "Label right", "market", "market-no"),
+            )),
+        )
     }
 }

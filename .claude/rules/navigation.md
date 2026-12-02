@@ -4,10 +4,10 @@
 
 - **One root stack** of `FeatureEntry` (`core:navigation`), hosted by `DefaultRoutingComponent` in `:app`. A screen
   another feature can open is a `FeatureEntry` declared in the owner's **api** module.
-- **`Router`** (`core:decompose`) is the only way to navigate: `push`, `replaceCurrent`, `replaceAll`, `pop`, `popTo`.
+- **`Router`** (`core:navigation`) is the only way to navigate: `push`, `replaceCurrent`, `replaceAll`, `pop`, `popTo`.
   Components and models use the `Router` of their context. Deep link handlers and app-level singletons get the root
   `Router` from the root component.
-- **The root does not know features.** `ChildFactory` passes every entry except the splash (`AppRoute.Initial`) to
+- **The root does not know features.** `ChildFactory` passes every entry except the splash (`InitialRoute`) to
   `FeatureComponentFactoryRegistry`, which picks the factory bound to the entry class or its supertype.
 - **Inside a feature** screens live in the feature's own `childStack` / `childSlot`. `InnerRouter` handles the
   feature's routes and forwards everything else, including other features' entries, to the parent `Router`.
@@ -80,4 +80,4 @@ adding or renaming an entry that is shown on app start or needs its own transiti
 
 A feature handles its links with a `DeepLinkHandler` (`core:navigation`) bound `@IntoMap` under
 `@DeepLinkKey("<scheme>://<host>[/path]")`. `DeepLinkHandlerRegistry` picks the handler with the most specific
-matching key; the handler navigates with the root `Router`. Links are built with `DeepLinkBuilder` (`common:routing`).
+matching key; the handler navigates with the root `Router`. Links are built with `DeepLinkBuilder` (`core:navigation`).

@@ -4,7 +4,9 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.grow.datasource.express.models.response.ExpressPagination
 import com.tangem.grow.datasource.express.models.response.ExpressPaginationDelta
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class OnrampHistoryResponse(
     @Json(name = "items")
@@ -13,6 +15,7 @@ data class OnrampHistoryResponse(
     val pagination: ExpressPagination,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class OnrampHistoryDeltaResponse(
     @Json(name = "items")

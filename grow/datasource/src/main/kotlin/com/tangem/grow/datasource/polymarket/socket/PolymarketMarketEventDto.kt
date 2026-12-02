@@ -57,5 +57,8 @@ sealed interface PolymarketMarketEventDto {
         @SerialName("asset_id") val assetId: String,
         @SerialName("best_bid") val bestBid: String? = null,
         @SerialName("best_ask") val bestAsk: String? = null,
+        @SerialName("side") val side: String? = null,
+        @SerialName("price") val price: String? = null,
+        @SerialName("size") val size: String? = null,
     )
 }

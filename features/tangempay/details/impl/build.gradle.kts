@@ -27,7 +27,6 @@ dependencies {
 
     /** Common */
     implementation(projects.common.ui)
-    implementation(projects.common.routing)
 
     /** Features api */
     api(projects.features.tangempay.details.api)

@@ -2,18 +2,22 @@ package com.tangem.datasource.api.promotion.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PromotionsResponse(
     @Json(name = "promotions") val promotions: List<PromotionDto>,
 ) {
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class PromotionDto(
         @Json(name = "name") val name: String,
         @Json(name = "all") val all: All?,
     ) {
 
+        @Serializable
         @JsonClass(generateAdapter = true)
         data class All(
             @Json(name = "timeline") val timeline: Timeline,
@@ -22,12 +26,14 @@ data class PromotionsResponse(
             @Json(name = "link") val link: String?,
         )
 
+        @Serializable
         @JsonClass(generateAdapter = true)
         data class Timeline(
             @Json(name = "start") val start: String,
             @Json(name = "end") val end: String,
         )
 
+        @Serializable
         @JsonClass(generateAdapter = true)
         data class PromoToken(
             @Json(name = "tokenId") val tokenId: String?,

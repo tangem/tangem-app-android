@@ -8,6 +8,8 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.polymarket.interactor.PredictionSignRequest
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
+import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderValidationError
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
@@ -60,6 +62,38 @@ internal class PlacePredictionSnapshotTest : PlacePredictionModelTestBase() {
         assertThat(request.captured.quote).isEqualTo((accepted.quote as QuoteUM.Content).signable.quote)
         coVerify(exactly = 2) { getQuoteUseCase(any(), any()) }
     }
+
+    @Test
+    fun `GIVEN a prepared summary WHEN the amount changes before the tap THEN the request the quote answered is signed`() =
+        runTest {
+            // Arrange
+            val amount = createAmountModel(this)
+            advanceUntilIdle()
+            amount.onResume()
+            amount.onAmountChange("10")
+            advanceTimeBy(QUOTE_DEBOUNCE_MILLIS + 1)
+            val summary = createSummaryModel(this, amount)
+            val request = slot<PredictionSignRequest>()
+            coEvery { signOrderInteractor(capture(request)) } returns SIGNED_ORDER.right()
+            amount.onAmountChange("20")
+            advanceTimeBy(QUOTE_DEBOUNCE_MILLIS + 1)
+
+            // Act
+            summary.tapPlace()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(request.captured.quoteRequest).isEqualTo(
+                PredictionOrderQuoteRequest(
+                    marketId = MARKET_ID,
+                    assetId = ASSET_ID,
+                    side = PredictionOrderSide.BUY,
+                    amount = BigDecimal("10"),
+                    slippagePercent = BigDecimal("3"),
+                ),
+            )
+            summary.onDestroy()
+        }
 
     @Test
     fun `GIVEN a prepared summary WHEN amount is edited independently THEN its figures and fees stay unchanged`() = runTest {

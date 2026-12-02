@@ -53,6 +53,6 @@ internal sealed class TangemPayDetailsNavigation {
         val transaction: TangemPayTxHistoryItem,
         val isBalanceHidden: Boolean,
         val userWalletId: UserWalletId,
-        val customerId: String,
+        val customerId: String?,
     ) : TangemPayDetailsNavigation()
 }

@@ -3,10 +3,9 @@ package com.tangem.feature.swap.deeplink
 import android.net.Uri
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
@@ -243,7 +242,7 @@ internal class SwapDeepLinkHandlerTest {
             val expected = bareSwap(other)
 
             // Act
-            handle(this, mapOf(WALLET_ID_KEY to other.stringValue))
+            handle(this, mapOf("user_wallet_id" to other.stringValue))
             advanceUntilIdle()
 
             // Assert
@@ -262,7 +261,7 @@ internal class SwapDeepLinkHandlerTest {
             // Act
             handle(
                 this,
-                mapOf(WALLET_ID_KEY to walletId.stringValue, "from_user_wallet_id" to other.stringValue),
+                mapOf("user_wallet_id" to walletId.stringValue, "from_user_wallet_id" to other.stringValue),
             )
             advanceUntilIdle()
 
@@ -397,7 +396,7 @@ internal class SwapDeepLinkHandlerTest {
             val expected = bareSwap(walletId)
 
             // Act
-            handle(this, mapOf(WALLET_ID_KEY to locked.stringValue))
+            handle(this, mapOf("user_wallet_id" to locked.stringValue))
             advanceUntilIdle()
 
             // Assert

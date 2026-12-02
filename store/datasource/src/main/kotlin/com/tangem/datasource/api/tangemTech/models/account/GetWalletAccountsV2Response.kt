@@ -5,6 +5,7 @@ import com.squareup.moshi.JsonClass
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse.GroupType
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse.SortType
+import kotlinx.serialization.Serializable
 
 /**
  * The document of `GET` / `PUT /api/v2/wallets/{walletId}/accounts`.
@@ -13,6 +14,7 @@ import com.tangem.datasource.api.tangemTech.models.UserTokensResponse.SortType
  * keeps the `v1` names — says `totalAccounts`; `v1` has no `totalJointAccounts` at all. The two versions differ in
  * nothing else, so [toResponse] renames the counters and passes the rest through.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class GetWalletAccountsV2Response(
     @Json(name = "wallet") val wallet: Wallet,
@@ -20,6 +22,7 @@ data class GetWalletAccountsV2Response(
     @Json(name = "unassignedTokens") val unassignedTokens: List<UserTokensResponse.Token>,
 ) {
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Wallet(
         @Json(name = "version") val version: Int? = 0,

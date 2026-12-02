@@ -2,7 +2,9 @@ package com.tangem.store.datasource.markets.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * Global market indicators of the "Total market cap" block.
@@ -17,12 +19,19 @@ import java.math.BigDecimal
  * @param altcoinIndexValue            Altcoin Season index position on the `0..100` scale
  * @param altcoinIndexClassification   Altcoin Season label, localised by the backend
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class MarketIndicatorsResponse(
-    @Json(name = "total_market_cap") val totalMarketCap: BigDecimal? = null,
-    @Json(name = "market_cap_change_percentage_24h") val marketCapChangePercentage24h: BigDecimal? = null,
-    @Json(name = "fear_greed_value") val fearGreedValue: Int? = null,
-    @Json(name = "fear_greed_classification") val fearGreedClassification: String? = null,
-    @Json(name = "altcoin_index_value") val altcoinIndexValue: Int? = null,
-    @Json(name = "altcoin_index_classification") val altcoinIndexClassification: String? = null,
+    @SerialName("total_market_cap") @Json(name = "total_market_cap") val totalMarketCap: SerializedBigDecimal? = null,
+    @SerialName("market_cap_change_percentage_24h")
+    @Json(name = "market_cap_change_percentage_24h")
+    val marketCapChangePercentage24h: SerializedBigDecimal? = null,
+    @SerialName("fear_greed_value") @Json(name = "fear_greed_value") val fearGreedValue: Int? = null,
+    @SerialName("fear_greed_classification")
+    @Json(name = "fear_greed_classification")
+    val fearGreedClassification: String? = null,
+    @SerialName("altcoin_index_value") @Json(name = "altcoin_index_value") val altcoinIndexValue: Int? = null,
+    @SerialName("altcoin_index_classification")
+    @Json(name = "altcoin_index_classification")
+    val altcoinIndexClassification: String? = null,
 )

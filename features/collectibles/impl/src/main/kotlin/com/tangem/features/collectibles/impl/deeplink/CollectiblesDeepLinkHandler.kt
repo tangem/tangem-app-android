@@ -1,6 +1,5 @@
 package com.tangem.features.collectibles.impl.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
@@ -77,3 +76,5 @@ internal class CollectiblesDeepLinkHandler @Inject constructor(
         const val DEEPLINK_KEY = "tangem://collectibles"
     }
 }
+
+private const val WALLET_ID_KEY = "user_wallet_id"

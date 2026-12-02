@@ -33,5 +33,4 @@ dependencies {
     runtimeOnly(deps.room.runtime)
 
     testImplementation(projects.test.core)
-    api(deps.moshi)
 }

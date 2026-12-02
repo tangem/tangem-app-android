@@ -1,14 +1,13 @@
 package com.tangem.data.transaction
 
-import com.squareup.moshi.JsonAdapter
 import com.tangem.blockchain.blockchains.tron.gasless.TronGaslessTransactionSigner
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.TransactionSigner
 import com.tangem.blockchain.extensions.Result
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.grow.datasource.gasless.TronGaslessApi
-import com.tangem.grow.datasource.gasless.models.GaslessErrorResponse
 import com.tangem.grow.datasource.gasless.models.tron.TronApproveRequest
 import com.tangem.grow.datasource.gasless.models.tron.TronEstimateRequestBody
 import com.tangem.grow.datasource.gasless.models.tron.TronEstimateResponse
@@ -34,7 +33,7 @@ import java.time.Instant
 internal class DefaultTronGaslessTransactionRepository(
     private val api: TronGaslessApi,
     private val walletManagersFacade: WalletManagersFacade,
-    private val errorAdapter: JsonAdapter<GaslessErrorResponse>,
+    private val errorBodyDecoder: NetworkJsonCodec,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : TronGaslessTransactionRepository {
 
@@ -67,7 +66,7 @@ internal class DefaultTronGaslessTransactionRepository(
                 amount = params.amount.toString(),
                 feeTokenContract = params.feeTokenContract,
             ),
-        ).getOrThrowGaslessError(errorAdapter)
+        ).getOrThrowGaslessError(errorBodyDecoder)
         if (!response.isSuccess) throw GaslessServiceException(httpCode = null, message = GASLESS_UNSUCCESSFUL)
 
         response.result.toQuote(quotedAmountRaw = params.amount, quotedToAddress = params.toAddress)
@@ -90,7 +89,7 @@ internal class DefaultTronGaslessTransactionRepository(
                         spender = swap.spenderAddress,
                     ),
                 ),
-            ).getOrThrowGaslessError(errorAdapter)
+            ).getOrThrowGaslessError(errorBodyDecoder)
             if (!response.isSuccess) throw GaslessServiceException(httpCode = null, message = GASLESS_UNSUCCESSFUL)
 
             response.result.toQuote(quotedAmountRaw = swap.amount, quotedToAddress = swap.routerAddress)
@@ -110,7 +109,7 @@ internal class DefaultTronGaslessTransactionRepository(
                     feeTokenContract = params.feeTokenContract,
                     approve = TronApproveRequest(spender = approve.spenderAddress),
                 ),
-            ).getOrThrowGaslessError(errorAdapter)
+            ).getOrThrowGaslessError(errorBodyDecoder)
             if (!response.isSuccess) throw GaslessServiceException(httpCode = null, message = GASLESS_UNSUCCESSFUL)
 
             response.result.toQuote(quotedAmountRaw = approve.amount, quotedToAddress = approve.tokenContract)
@@ -144,7 +143,7 @@ internal class DefaultTronGaslessTransactionRepository(
                 signedCompensationTx = signedCompensationTx,
                 signedOriginalTx = signedOriginalTx,
             ),
-        ).getOrThrowGaslessError(errorAdapter)
+        ).getOrThrowGaslessError(errorBodyDecoder)
         if (!response.isSuccess) throw GaslessServiceException(httpCode = null, message = GASLESS_UNSUCCESSFUL)
 
         val res = response.result

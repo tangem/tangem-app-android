@@ -30,6 +30,7 @@ internal enum class EarnErrorPopupAction(val value: String) {
 internal enum class EarnResultDestination(val value: String) {
     Token("Token"),
     Yield("Yield"),
+    Support("Support"),
 }
 
 internal fun EarnFlowAction.toTxType(): EarnTxType? = when (this) {
@@ -46,6 +47,7 @@ internal fun EarnTxType.amountScreen(): EarnFlowScreen = when (this) {
 internal fun EarnFlowExit.toResultDestination(): EarnResultDestination? = when (this) {
     EarnFlowExit.ToToken -> EarnResultDestination.Token
     EarnFlowExit.ToYield -> EarnResultDestination.Yield
+    EarnFlowExit.Support -> EarnResultDestination.Support
     EarnFlowExit.Done -> null
 }
 

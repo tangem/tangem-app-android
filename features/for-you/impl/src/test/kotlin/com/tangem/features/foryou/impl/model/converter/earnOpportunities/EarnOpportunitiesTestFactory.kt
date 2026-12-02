@@ -1,6 +1,6 @@
 package com.tangem.features.foryou.impl.model.converter.earnOpportunities
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.account.models.AccountStatusList
@@ -266,12 +266,12 @@ internal fun createSelectedPortfolio(
 /** [hasBanner] marks a currency Earn owns; without it the headline is a plain Staking or Yield Mode rate. */
 internal fun createEarnOverviews(
     currency: CryptoCurrency,
-    rate: BigDecimal = BigDecimal("0.06"),
+    rate: BigDecimal? = BigDecimal("0.06"),
     isActive: Boolean = false,
     route: Route? = null,
     hasBanner: Boolean = true,
 ): EarnOverviews {
-    val productRate = EarnProductRate(fraction = rate, type = EarnRateType.APY)
+    val productRate = rate?.let { EarnProductRate(fraction = it, type = EarnRateType.APY) }
     val overview = EarnOverview(
         headline = EarnHeadline(
             rate = productRate,

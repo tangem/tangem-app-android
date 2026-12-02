@@ -22,7 +22,8 @@ internal fun TxHistoryInfo.toAnalyticsType(): String = when (this) {
     is ExpressTx.Onramp -> "Onramp"
     is OnChainTx.TangemPay -> txInfo.toAnalyticsType()
     is OnChainTx.BSDK -> txInfo.type.toAnalyticsType(isOutgoing = txInfo.isOutgoing)
-    is JointOperationTx -> "Send"
+    is JointOperationTx.Transfer -> "Send"
+    is JointOperationTx.Yield -> "Yield Supply"
 }
 
 private fun TangemPayTxHistoryItem.toAnalyticsType(): String = when (this) {

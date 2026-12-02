@@ -116,7 +116,6 @@ private fun QuickOrderTitle(state: PolymarketQuickOrderUM, onCloseClick: () -> U
 private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: PolymarketQuickOrderIntents) {
     val order = state.order
     val isIdle = order.submit is SubmitUM.Idle
-    val isAdjustable = isIdle && !state.isExpired
 
     Column(modifier = Modifier.weight(weight = 1f, fill = false)) {
         Column(
@@ -126,8 +125,15 @@ private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: Polyma
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(space = 8.dp),
         ) {
-            PolymarketQuickOrderAmount(state = state, isAdjustable = isAdjustable, intents = intents)
-            if (!state.isExpired) OrderDetails(order = order, isAdjustable = isAdjustable, intents = intents)
+            PolymarketQuickOrderAmount(state = state, isAdjustable = state.isAdjustable, intents = intents)
+            if (!state.isExpired) {
+                OrderDetails(
+                    order = order,
+                    hidesMarketClosed = state.hasWindow,
+                    isAdjustable = state.isAdjustable,
+                    intents = intents,
+                )
+            }
         }
         if (state.isExpired && isIdle) {
             ExpiredFooter(state = state, intents = intents)
@@ -138,9 +144,18 @@ private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: Polyma
 }
 
 @Composable
-private fun OrderDetails(order: PlacePredictionUM, isAdjustable: Boolean, intents: PolymarketQuickOrderIntents) {
-    val notifications = remember(order.notifications) {
-        order.notifications.filterNot { it is PredictionNotificationUM.MarketClosed }.toImmutableList()
+private fun OrderDetails(
+    order: PlacePredictionUM,
+    hidesMarketClosed: Boolean,
+    isAdjustable: Boolean,
+    intents: PolymarketQuickOrderIntents,
+) {
+    val notifications = remember(order.notifications, hidesMarketClosed) {
+        if (hidesMarketClosed) {
+            order.notifications.filterNot { it is PredictionNotificationUM.MarketClosed }.toImmutableList()
+        } else {
+            order.notifications
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(space = 8.dp)) {
@@ -177,7 +192,7 @@ private fun PlaceFooter(order: PlacePredictionUM, intents: PolymarketQuickOrderI
             isEnabled = order.isPlaceButtonEnabled,
             onClick = { confirmedWith ->
                 focusManager.clearFocus()
-                intents.onPlaceClick(confirmedWith = confirmedWith)
+                intents.onPlaceClick(confirmedWith = confirmedWith, displayedQuote = order.quote)
             },
             style = order.placeButtonStyle,
             holdResetKey = order.holdResetKey,
@@ -274,6 +289,7 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
         presets = PreviewAmountPresets,
         countdown = stringReference("Left: 4:33"),
         canGoToLiveMarket = false,
+        hasWindow = true,
         isStillProcessing = false,
     )
 
@@ -282,6 +298,8 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
         live.copy(order = expired, countdown = null, canGoToLiveMarket = true),
         live.copy(order = expired, countdown = null),
         live.copy(countdown = null, isStillProcessing = true),
+        live.copy(eventTitle = "Arsenal vs Chelsea", countdown = null, hasWindow = false),
+        live.copy(eventTitle = "Arsenal vs Chelsea", order = expired, countdown = null, hasWindow = false),
     )
 }
 
@@ -292,7 +310,7 @@ private object PolymarketQuickOrderPreviewIntents : PolymarketQuickOrderIntents 
     override fun onSlippageClick() = Unit
     override fun onFeeClick() = Unit
     override fun onQuoteRetryClick() = Unit
-    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) = Unit
+    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM, displayedQuote: QuoteUM) = Unit
     override fun onLiveMarketClick() = Unit
     override fun onPolymarketTermsClick() = Unit
     override fun onTangemTermsClick() = Unit

@@ -1,5 +1,6 @@
 package com.tangem.tap.common.analytics.appsflyer
 
+import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
@@ -26,17 +27,21 @@ class AppsFlyerReferralParamsHandlerTest {
     private val marketingUidBindingRepository: MarketingUidBindingRepository = mockk(relaxUnitFun = true)
     private val deepLinkValueHandler: AppsFlyerDeepLinkValueHandler = mockk()
 
+    private val pendingPredictionsDeeplink = PendingPredictionsDeeplink()
+
     private lateinit var handler: AppsFlyerReferralParamsHandler
 
     @BeforeEach
     fun setUp() {
         clearMocks(appsFlyerRepository, marketingUidBindingRepository, deepLinkValueHandler)
         every { deepLinkValueHandler.handle(any()) } returns false
+        pendingPredictionsDeeplink.consume()
         handler = AppsFlyerReferralParamsHandler(
             appsFlyerRepository = appsFlyerRepository,
             marketingUidBindingRepository = marketingUidBindingRepository,
             coroutineScope = TestAppCoroutineScope(),
             deepLinkValueHandlers = setOf(deepLinkValueHandler),
+            pendingPredictionsDeeplink = pendingPredictionsDeeplink,
         )
     }
 
@@ -289,6 +294,123 @@ class AppsFlyerReferralParamsHandlerTest {
     }
 
     data class CampaignModel(val rawCampaign: String?, val expectedCampaign: String?)
+
+    @Nested
+    inner class PredictionsDeeplink {
+
+        @Test
+        fun `GIVEN predictions click udl WHEN handle THEN pending and nothing persisted`() = runTest {
+            // Act
+            handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = false))
+
+            // Assert
+            assertThat(pendingPredictionsDeeplink.isPending.value).isTrue()
+            coVerify(inverse = true) { appsFlyerRepository.storeNavigationDeeplink(any()) }
+        }
+
+        @Test
+        fun `GIVEN predictions deferred udl WHEN handle THEN pending and nothing persisted`() = runTest {
+            // Act
+            handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = true))
+
+            // Assert
+            assertThat(pendingPredictionsDeeplink.isPending.value).isTrue()
+            coVerify(inverse = true) { appsFlyerRepository.storeNavigationDeeplink(any()) }
+        }
+
+        @Test
+        fun `GIVEN predictions in conversion data on first launch WHEN handle THEN pending and nothing persisted`() =
+            runTest {
+                // Act
+                handler.handle(conversionData = conversionData(deepLinkValue = "predictions"))
+
+                // Assert
+                assertThat(pendingPredictionsDeeplink.isPending.value).isTrue()
+                coVerify(inverse = true) { appsFlyerRepository.storeNavigationDeeplink(any()) }
+            }
+
+        @Test
+        fun `GIVEN predictions in conversion data on replay WHEN handle THEN nothing pending`() = runTest {
+            // Act
+            handler.handle(conversionData = conversionData(deepLinkValue = "predictions", isFirstLaunch = false))
+
+            // Assert
+            assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
+        }
+
+        @Test
+        fun `GIVEN predictions in af_dp WHEN handle THEN pending`() = runTest {
+            // Act
+            handler.handle(createDeepLink(deepLinkValue = null, afDp = "predictions", isDeferred = false))
+
+            // Assert
+            assertThat(pendingPredictionsDeeplink.isPending.value).isTrue()
+        }
+
+        @Test
+        fun `GIVEN deferred predictions udl handled WHEN conversion data follows THEN not pending again`() =
+            runTest {
+                // Arrange
+                handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = true))
+                pendingPredictionsDeeplink.consume()
+
+                // Act
+                handler.handle(conversionData = conversionData(deepLinkValue = "predictions"))
+
+                // Assert
+                assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
+            }
+
+        @Test
+        fun `GIVEN predictions conversion data consumed WHEN deferred udl follows THEN not pending again`() =
+            runTest {
+                // Arrange
+                handler.handle(conversionData = conversionData(deepLinkValue = "predictions"))
+                pendingPredictionsDeeplink.consume()
+
+                // Act
+                handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = true))
+
+                // Assert
+                assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
+            }
+
+        @Test
+        fun `GIVEN deferred predictions consumed WHEN predictions click follows THEN pending again`() = runTest {
+            // Arrange
+            handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = true))
+            pendingPredictionsDeeplink.consume()
+
+            // Act
+            handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = false))
+
+            // Assert
+            assertThat(pendingPredictionsDeeplink.isPending.value).isTrue()
+        }
+
+        @Test
+        fun `GIVEN predictions with refcode WHEN handle THEN referral params still stored`() = runTest {
+            // Act
+            handler.handle(createDeepLink(deepLinkValue = "predictions", refcode = SUCCESS_REFCODE))
+
+            // Assert
+            coVerify { appsFlyerRepository.storeIfAbsent(AppsFlyerConversionData(SUCCESS_REFCODE, null)) }
+        }
+
+        @Test
+        fun `GIVEN referral and tpay values WHEN handle THEN persisted and nothing pending`() = runTest {
+            // Act
+            handler.handle(createDeepLink(deepLinkValue = "referral"))
+            handler.handle(createDeepLink(deepLinkValue = "tpay_mobileonboard"))
+            handler.handle(createDeepLink(deepLinkValue = CAMPAIGN_VALUE))
+
+            // Assert
+            coVerify { appsFlyerRepository.storeNavigationDeeplink("referral") }
+            coVerify { appsFlyerRepository.storeNavigationDeeplink("tpay_mobileonboard") }
+            coVerify { appsFlyerRepository.storeNavigationDeeplink(CAMPAIGN_VALUE) }
+            assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
+        }
+    }
 
     @Nested
     inner class NavigationDeeplink {

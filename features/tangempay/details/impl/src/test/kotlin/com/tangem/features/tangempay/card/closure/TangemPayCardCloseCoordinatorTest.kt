@@ -2,6 +2,7 @@ package com.tangem.features.tangempay.card.closure
 
 import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.features.tangempay.tangemPayCard
+import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -60,14 +61,7 @@ internal class TangemPayCardCloseCoordinatorTest {
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
 
-    private val coordinator = TangemPayCardCloseCoordinator(
-        closeTangemPayCardUseCase = closeTangemPayCardUseCase,
-        sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
-        analytics = analytics,
-        uiMessageSender = uiMessageSender,
-        appCoroutineScope = TestAppCoroutineScope(),
-        paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
-    )
+    private val coordinator = createCoordinator()
 
     @BeforeEach
     fun resetMocks() {
@@ -311,7 +305,73 @@ internal class TangemPayCardCloseCoordinatorTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ClosingOrClosed {
+
+        @Test
+        fun `GIVEN close started WHEN close request in flight THEN card already reported as closing`() = runTest {
+            // Arrange
+            val coordinator = createCoordinator()
+            var isClosingDuringRequest = false
+            coEvery { closeTangemPayCardUseCase(any(), any(), any()) } coAnswers {
+                isClosingDuringRequest = coordinator.isClosingOrClosed(CARD_ID)
+                Unit.right()
+            }
+
+            // Act
+            coordinator.close(CARD)
+
+            // Assert
+            assertThat(isClosingDuringRequest).isTrue()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN close outcome WHEN isClosingOrClosed THEN true unless close refused or order failed`(
+            model: CloseOutcomeModel,
+        ) = runTest {
+            // Arrange
+            val coordinator = createCoordinator()
+            val onOrderEnded = slot<suspend (Boolean) -> Unit>()
+            coEvery { closeTangemPayCardUseCase(any(), any(), capture(onOrderEnded)) } returns model.closeResult
+
+            // Act
+            coordinator.close(CARD)
+            model.orderEndedWith?.let { isCompleted -> onOrderEnded.captured(isCompleted) }
+
+            // Assert
+            assertThat(coordinator.isClosingOrClosed(CARD_ID)).isEqualTo(model.expectedIsClosingOrClosed)
+        }
+
+        private fun provideTestModels() = listOf(
+            CloseOutcomeModel(closeResult = Unit.right(), orderEndedWith = null, expectedIsClosingOrClosed = true),
+            CloseOutcomeModel(closeResult = Unit.right(), orderEndedWith = true, expectedIsClosingOrClosed = true),
+            CloseOutcomeModel(closeResult = Unit.right(), orderEndedWith = false, expectedIsClosingOrClosed = false),
+            CloseOutcomeModel(
+                closeResult = TangemPayApiError.Unspecified.left(),
+                orderEndedWith = null,
+                expectedIsClosingOrClosed = false,
+            ),
+        )
+    }
+
+    private fun createCoordinator() = TangemPayCardCloseCoordinator(
+        closeTangemPayCardUseCase = closeTangemPayCardUseCase,
+        sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
+        analytics = analytics,
+        uiMessageSender = uiMessageSender,
+        appCoroutineScope = TestAppCoroutineScope(),
+        paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
+    )
+
     internal data class CloseRefusedModel(val error: TangemPayApiError, val expectedResult: Result)
+
+    internal data class CloseOutcomeModel(
+        val closeResult: Either<TangemPayApiError, Unit>,
+        val orderEndedWith: Boolean?,
+        val expectedIsClosingOrClosed: Boolean,
+    )
 
     internal data class ClosedToastModel(val card: TangemPayClosingCard, val expectedMessage: TextReference)
 
