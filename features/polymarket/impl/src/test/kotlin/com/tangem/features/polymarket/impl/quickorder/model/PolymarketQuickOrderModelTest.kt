@@ -24,6 +24,7 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
+import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderState
 import com.tangem.domain.polymarket.model.PredictionOrderStatus
@@ -469,6 +470,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                     isPositionClosed = false,
                 ),
             )
+            verifyReported(PredictionOrderSide.BUY, PolymarketPlacedOrder.Fill.Confirmed(isPositionClosed = false))
         }
 
     @Test
@@ -494,6 +496,53 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                     isPositionClosed = true,
                 ),
             )
+            verifyReported(
+                side = PredictionOrderSide.SELL,
+                fill = PolymarketPlacedOrder.Fill.Confirmed(isPositionClosed = true),
+                shares = HELD,
+            )
+        }
+
+    @Test
+    fun `GIVEN a partly filled sale WHEN placed THEN an open sale of the ordered size is reported`() =
+        runSheetTest {
+            // Arrange
+            coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                createSellQuote(shares = HELD).right()
+            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+                createPlaceResult(makingAmount = BigDecimal("20"), takingAmount = BigDecimal("5")).right()
+            val model = openSheet(order = SELL_ORDER)
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            verifyReported(
+                side = PredictionOrderSide.SELL,
+                fill = PolymarketPlacedOrder.Fill.Confirmed(isPositionClosed = false),
+                shares = HELD,
+            )
+        }
+
+    @Test
+    fun `GIVEN an unanswered sale WHEN placed THEN a sale of unknown fill is reported`() =
+        runSheetTest {
+            // Arrange
+            coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                createSellQuote(shares = HELD).right()
+            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+                PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
+            coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_HASH, route = any()) } returns
+                DelayedPredictionOrderOutcome.Unconfirmed
+            val model = openSheet(order = SELL_ORDER)
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            verifyReported(PredictionOrderSide.SELL, PolymarketPlacedOrder.Fill.Unconfirmed, HELD)
         }
 
     @Test
@@ -519,6 +568,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                     isPositionClosed = false,
                 ),
             )
+            verifyReported(PredictionOrderSide.BUY, PolymarketPlacedOrder.Fill.Unconfirmed)
         }
 
     @Test
@@ -1034,6 +1084,21 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             models.forEach(Model::onDestroy)
             models.clear()
         }
+    }
+
+    private fun verifyReported(
+        side: PredictionOrderSide,
+        fill: PolymarketPlacedOrder.Fill,
+        shares: BigDecimal = BigDecimal("23.14814"),
+    ) {
+        val order = PolymarketPlacedOrder(
+            conditionId = CONDITION_ID,
+            assetId = ASSET_ID,
+            side = side,
+            shares = shares,
+            fill = fill,
+        )
+        verify(exactly = 1) { heldPositionsTracker.reportOrder(USER_WALLET_ID, order) }
     }
 
     private companion object {
