@@ -109,7 +109,9 @@ private fun Hint(text: String) {
 private const val SEND_HINT = "The values go through the AppsFlyer deep link handler as if AppsFlyer resolved " +
     "a deferred link, and the menu closes so the offer shows up on the start screen. The key is dropped unless " +
     "the ad offer toggle was on when the app started: restart the app after turning it on. The offers live on " +
-    "TangemTech DEV. deep_link_sub1 and deep_link_sub2 are kept as referral params until the app data is cleared."
+    "TangemTech DEV. Until the app data is cleared, deep_link_sub1 and deep_link_sub2 stay as referral params, " +
+    "and a referral or tpay_for_… value opens its screen on every launch instead of the start screen."
 
-private const val RESET_HINT = "Reset clears only the stored key, tap it above to copy. One offer is shown per " +
-    "launch, and a key already taken in this launch is ignored: to see an offer again, reset and restart the app."
+private const val RESET_HINT = "Reset clears only the stored key, tap it above to copy; an offer already loaded in " +
+    "this launch still shows. One offer is shown per launch, and a key already taken in this launch is ignored: " +
+    "restart the app to send it again."
