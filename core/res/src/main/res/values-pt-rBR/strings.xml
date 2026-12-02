@@ -1907,7 +1907,7 @@
   <string name="mcp_swap_intent_processed_subtitle">Trocar %1$s por %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">Você precisa atualizar para %1$s antes de criar uma carteira móvel</string>
   <string name="mobile_wallet_requires_min_os_warning_title">A carteira digital requer %1$s ou mais tarde</string>
-  <string name="money_account_add_funds_bank_description">Receba USD de bancos dos EUA via ACH ou MXN de bancos mexicanos via SPEI</string>
+  <string name="money_account_add_funds_bank_description">USD via ACH dos EUA, MXN via SPEI do México</string>
   <string name="money_account_add_funds_receive_description">Envie USDC pela rede Polygon para o endereço da sua conta</string>
   <string name="money_account_add_funds_swap_description">Use criptoativos da sua carteira para adicionar fundos à sua conta em USD</string>
   <string name="money_account_balance_unavailable_description">Estamos com dificuldades para carregar seu saldo. Tente novamente mais tarde.</string>

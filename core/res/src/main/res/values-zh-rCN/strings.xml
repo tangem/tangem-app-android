@@ -1644,7 +1644,7 @@
   <string name="mcp_swap_intent_processed_subtitle">交换 %1$s 到 %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">创建手机钱包前必须更新至 %1$s</string>
   <string name="mobile_wallet_requires_min_os_warning_title">手机钱包需要 %1$s 或更高版本</string>
-  <string name="money_account_add_funds_bank_description">通过 ACH 从美国的银行接收 USD，或通过 SPEI 从墨西哥的银行接收 MXN</string>
+  <string name="money_account_add_funds_bank_description">通过 ACH 从美国接收 USD，通过 SPEI 从墨西哥接收 MXN</string>
   <string name="money_account_add_funds_receive_description">将 Polygon 网络的 USDC 发送至账户地址</string>
   <string name="money_account_add_funds_swap_description">使用钱包中的加密资产为美元账户充值</string>
   <string name="money_account_balance_unavailable_description">加载余额时遇到问题。请稍后重试。</string>
