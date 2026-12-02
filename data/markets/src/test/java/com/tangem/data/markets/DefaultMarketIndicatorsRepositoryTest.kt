@@ -162,14 +162,15 @@ internal class DefaultMarketIndicatorsRepositoryTest {
 
     @Test
     fun `GIVEN symbols exactly at the limit WHEN fetchCoinIndicators THEN a single request is sent`() = runTest {
-        // Arrange — 40 four-char symbols joined by commas are 199 chars
-        val symbols = (1..40).map { "S${it.toString().padStart(3, '0')}" }
+        // Arrange — 39 four-char symbols and one five-char symbol joined by commas are exactly 200 chars
+        val symbols = (1..39).map { "S${it.toString().padStart(3, '0')}" } + "S0040"
         coEvery { marketsApi.getCoinIndicators(any(), any()) } returns success()
 
         // Act
         repository.fetchCoinIndicators(symbols = symbols, indicators = null)
 
         // Assert
+        assertThat(symbols.joinToString(",")).hasLength(200)
         coVerify(exactly = 1) { marketsApi.getCoinIndicators(symbols = symbols.joinToString(","), indicators = null) }
     }
 
