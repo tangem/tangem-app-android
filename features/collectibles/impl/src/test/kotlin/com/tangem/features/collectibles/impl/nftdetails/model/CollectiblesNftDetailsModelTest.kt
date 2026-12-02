@@ -12,6 +12,7 @@ import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
@@ -79,6 +80,7 @@ internal class CollectiblesNftDetailsModelTest {
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val router: Router = mockk(relaxed = true)
+    private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val imagePreloader: ImagePreloader = mockk()
     private val ticks = MutableStateFlow(NOW)
@@ -97,6 +99,7 @@ internal class CollectiblesNftDetailsModelTest {
             getRegionStatusUseCase,
             userWalletsListRepository,
             router,
+            urlOpener,
             messageSender,
             imagePreloader,
             clock,
@@ -496,6 +499,53 @@ internal class CollectiblesNftDetailsModelTest {
             }
     }
 
+    @Nested
+    inner class PhysicalDelivery {
+
+        @Test
+        fun `GIVEN an owned card WHEN physical delivery tapped THEN the coming soon sheet is shown`() = runTest {
+            // Arrange
+            val model = startModel()
+            var shownSheet: CollectiblesNftDetailsBottomSheetConfig? = null
+            model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
+
+            // Act
+            model.onPhysicalDeliveryClick()
+
+            // Assert
+            assertThat(shownSheet).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.PhysicalDeliveryComingSoon)
+        }
+
+        @Test
+        fun `GIVEN a sale in progress WHEN physical delivery tapped THEN no sheet is shown`() = runTest {
+            // Arrange
+            coEvery { buybackCollectibleUseCase(userWallet, NFT_ADDRESS) } coAnswers { awaitCancellation() }
+            val model = startModel()
+            var shownSheet: CollectiblesNftDetailsBottomSheetConfig? = null
+            model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
+            model.onBuybackClick()
+            runCurrent()
+
+            // Act
+            model.onPhysicalDeliveryClick()
+
+            // Assert
+            assertThat(shownSheet).isNull()
+        }
+
+        @Test
+        fun `GIVEN the coming soon sheet WHEN partner tapped THEN the partner site is opened`() = runTest {
+            // Arrange
+            val model = startModel()
+
+            // Act
+            model.onPhysicalDeliveryPartnerClick()
+
+            // Assert
+            verify(exactly = 1) { urlOpener.openUrl(any()) }
+        }
+    }
+
     data class FailedSaleModel(val failure: BuybackError, val snackbar: TextReference?)
 
     private fun TestScope.startModel(
@@ -516,6 +566,7 @@ internal class CollectiblesNftDetailsModelTest {
             getRegionStatusUseCase = getRegionStatusUseCase,
             userWalletsListRepository = userWalletsListRepository,
             router = router,
+            urlOpener = urlOpener,
             messageSender = messageSender,
             imagePreloader = imagePreloader,
             clock = clock,
