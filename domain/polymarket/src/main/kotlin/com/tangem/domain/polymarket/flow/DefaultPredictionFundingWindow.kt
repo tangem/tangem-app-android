@@ -2,6 +2,7 @@ package com.tangem.domain.polymarket.flow
 
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.interactor.ReconcilePredictionDepositsInteractor
 import com.tangem.domain.polymarket.model.PredictionBalancePollingConfig
 import com.tangem.utils.coroutines.AppCoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class DefaultPredictionFundingWindow(
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier,
+    private val reconcilePredictionDeposits: ReconcilePredictionDepositsInteractor,
     private val config: PredictionBalancePollingConfig,
     private val appScope: AppCoroutineScope,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
@@ -78,11 +80,13 @@ class DefaultPredictionFundingWindow(
         val remainingMillis = (counting.deadline - currentTimeMillis())
             .coerceIn(0, config.fundingWindow.inWholeMilliseconds)
 
-        withTimeoutOrNull(remainingMillis) {
+        val hasBalanceChanged = withTimeoutOrNull(remainingMillis) {
             awaitBalanceChange(userWalletId = userWalletId, balanceAtOpen = counting.balanceAtOpen)
-        }
+        } != null
 
         states.update { if (it[userWalletId] == counting) it - userWalletId else it }
+
+        if (hasBalanceChanged) reconcilePredictionDeposits.reconcileAfterDeposit(userWalletId = userWalletId)
     }
 
     private suspend fun awaitBalanceChange(userWalletId: UserWalletId, balanceAtOpen: BigDecimal?) {

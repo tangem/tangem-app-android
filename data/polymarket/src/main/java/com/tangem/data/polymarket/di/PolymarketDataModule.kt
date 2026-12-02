@@ -49,6 +49,7 @@ import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionBalancePoller
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.flow.PredictionWithdrawalTracker
+import com.tangem.domain.polymarket.interactor.ReconcilePredictionDepositsInteractor
 import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInteractor
 import com.tangem.domain.polymarket.model.PredictionBalancePollingConfig
 import com.tangem.domain.polymarket.model.PredictionTransferCallCodec
@@ -228,10 +229,12 @@ internal interface PolymarketDataModule {
         @Singleton
         fun providePredictionFundingWindow(
             predictionAccountStatusSupplier: PredictionAccountStatusSupplier,
+            reconcilePredictionDeposits: ReconcilePredictionDepositsInteractor,
             config: PredictionBalancePollingConfig,
             appScope: AppCoroutineScope,
         ): PredictionFundingWindow = DefaultPredictionFundingWindow(
             predictionAccountStatusSupplier = predictionAccountStatusSupplier,
+            reconcilePredictionDeposits = reconcilePredictionDeposits,
             config = config,
             appScope = appScope,
         )
