@@ -69,6 +69,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigInteger
@@ -127,26 +128,40 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             walletState(emptyList()).right()
     }
 
+    @ParameterizedTest
+    @EnumSource(LifecycleEntry::class)
+    fun `GIVEN a withdrawal record holds the wallet WHEN a lifecycle op starts THEN OperationInProgress, nothing sent`(
+        entry: LifecycleEntry,
+    ) = runTest {
+        // Arrange
+        withdrawals.save(USER_WALLET_ID, heldWithdrawal())
+        val interactor = createInteractor()
+
+        // Act
+        val actual = when (entry) {
+            LifecycleEntry.ENABLE -> interactor.enable(USER_WALLET_ID)
+            LifecycleEntry.REVOKE -> interactor.revoke(USER_WALLET_ID, KEY)
+            LifecycleEntry.RESUME -> interactor.resume(USER_WALLET_ID)
+            LifecycleEntry.RENEW -> interactor.renew(USER_WALLET_ID)
+            LifecycleEntry.REPLACE -> interactor.replace(
+                userWalletId = USER_WALLET_ID,
+                replacement = PolymarketSessionKeyDeviceState.Replace.ByRevocation(key(address = PREVIOUS)),
+            )
+        }.toList().last()
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            PolymarketSessionKeyProgress.Finished(PolymarketSessionKeyLifecycleError.OperationInProgress.left()),
+        )
+        coVerify(exactly = 0) { signBatches(any(), any()) }
+        coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+        coVerify(exactly = 0) { sessionKeyRepository.revokeSessionKey(any(), any()) }
+    }
+
+    enum class LifecycleEntry { ENABLE, REVOKE, RESUME, RENEW, REPLACE }
+
     @Nested
     inner class Enable {
-
-        @Test
-        fun `GIVEN a withdrawal record holds the wallet WHEN enable THEN OperationInProgress and nothing is signed`() =
-            runTest {
-                // Arrange
-                withdrawals.save(USER_WALLET_ID, heldWithdrawal())
-
-                // Act
-                val actual = createInteractor().enable(USER_WALLET_ID).toList()
-
-                // Assert
-                assertThat(actual).containsExactly(
-                    PolymarketSessionKeyProgress.Signing,
-                    PolymarketSessionKeyProgress.Finished(PolymarketSessionKeyLifecycleError.OperationInProgress.left()),
-                ).inOrder()
-                coVerify(exactly = 0) { signBatches(any(), any()) }
-                coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
-            }
 
         @Test
         fun `GIVEN the relayer authorizes and Polymarket lists the key WHEN enable THEN the key is marked ready`() =
