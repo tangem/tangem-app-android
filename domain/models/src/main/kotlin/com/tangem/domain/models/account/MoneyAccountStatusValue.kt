@@ -42,6 +42,7 @@ sealed class MoneyAccountStatusValue {
         fun copySealed(source: StatusSource): Onboarding = when (this) {
             is NotStarted -> copy(source = source)
             is Activating -> copy(source = source)
+            is ActionRequired -> copy(source = source)
             is Failed -> copy(source = source)
         }
 
@@ -69,10 +70,48 @@ sealed class MoneyAccountStatusValue {
         }
 
         @Serializable
+        data class ActionRequired(
+            @SerialName("source") override val source: StatusSource,
+            @SerialName("customer_id") override val customerId: String,
+            @SerialName("order_id") val orderId: String,
+            @SerialName("action") val action: Action,
+        ) : Onboarding() {
+
+            @Serializable
+            enum class Action {
+                @SerialName("accept_terms")
+                ACCEPT_TERMS,
+
+                @SerialName("complete_verification")
+                COMPLETE_VERIFICATION,
+
+                @SerialName("sign_wallet_message")
+                SIGN_WALLET_MESSAGE,
+            }
+        }
+
+        @Serializable
         data class Failed(
             @SerialName("source") override val source: StatusSource,
             @SerialName("customer_id") override val customerId: String,
-        ) : Onboarding()
+            @SerialName("reason") val reason: Reason,
+        ) : Onboarding() {
+
+            @Serializable
+            enum class Reason {
+                @SerialName("rejected")
+                REJECTED,
+
+                @SerialName("expired")
+                EXPIRED,
+
+                @SerialName("technical")
+                TECHNICAL,
+
+                @SerialName("unknown")
+                UNKNOWN,
+            }
+        }
     }
 
     @Serializable

@@ -7,6 +7,8 @@ import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.data.tangempay.analytics.TangemPayUserPropertiesSender
 import com.tangem.data.tangempay.store.TangemPayCustomerSummaryStore
+import com.tangem.data.tangempay.util.CustomerSummaryConverter
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.error.TangemPayApiError
@@ -15,6 +17,7 @@ import com.tangem.spend.datasource.tangempay.models.response.CustomerSummaryResp
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.async
@@ -30,12 +33,16 @@ internal class DefaultCustomerSummaryRepositoryTest {
     private val requestHelper: TangemPayRequestPerformer = mockk()
     private val customerSummaryStore = TangemPayCustomerSummaryStore()
     private val userPropertiesSender: TangemPayUserPropertiesSender = mockk(relaxed = true)
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk {
+        every { isEurEnabled } returns true
+    }
 
     private val repository = DefaultCustomerSummaryRepository(
         tangemPayApi = tangemPayApi,
         requestHelper = requestHelper,
         customerSummaryStore = customerSummaryStore,
         userPropertiesSender = userPropertiesSender,
+        customerSummaryConverter = CustomerSummaryConverter(moneyAccountFeatureToggles = moneyAccountFeatureToggles),
     )
 
     @BeforeEach
