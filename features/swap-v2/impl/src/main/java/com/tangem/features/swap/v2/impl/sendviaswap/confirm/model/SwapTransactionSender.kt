@@ -27,6 +27,7 @@ import com.tangem.domain.transaction.usecase.SendTransactionUseCase
 import com.tangem.domain.transaction.usecase.gasless.CreateAndSendGaslessTransactionUseCase
 import com.tangem.domain.utils.convertToSdkAmount
 import com.tangem.features.send.api.subcomponents.feeSelector.utils.FeeCalculationUtils
+import com.tangem.features.swap.v2.impl.SendWithSwapFeatureToggles
 import com.tangem.features.swap.v2.impl.common.ConfirmData
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
 import com.tangem.utils.logging.TangemLogger
@@ -42,6 +43,7 @@ internal class SwapTransactionSender @AssistedInject constructor(
     private val swapTransactionSentUseCase: SwapTransactionSentUseCase,
     private val sendTransactionUseCase: SendTransactionUseCase,
     private val createAndSendGaslessTransactionUseCase: CreateAndSendGaslessTransactionUseCase,
+    private val sendWithSwapFeatureToggles: SendWithSwapFeatureToggles,
     @Assisted private val userWallet: UserWallet,
 ) {
 
@@ -79,6 +81,25 @@ internal class SwapTransactionSender @AssistedInject constructor(
         }
     }
 
+    private fun getFromSwapDataAmount(
+        confirmData: ConfirmData,
+        isAmountSubtractAvailable: Boolean,
+        fromStatus: CryptoCurrencyStatus,
+        feeValue: BigDecimal,
+    ): BigDecimal? {
+        if (sendWithSwapFeatureToggles.isFeeForSentAmountEnabled) {
+            return confirmData.feeAdjustedFromAmount(isAmountSubtractAvailable)
+        }
+        val amountValue = confirmData.enteredFromAmount ?: return null
+        return FeeCalculationUtils.checkAndCalculateSubtractedAmount(
+            isAmountSubtractAvailable = isAmountSubtractAvailable,
+            cryptoCurrencyStatus = fromStatus,
+            amountValue = amountValue,
+            feeValue = feeValue,
+            reduceAmountBy = confirmData.reduceAmountBy,
+        )
+    }
+
     private suspend fun onCexTransaction(
         confirmData: ConfirmData,
         isAmountSubtractAvailable: Boolean,
@@ -97,17 +118,12 @@ internal class SwapTransactionSender @AssistedInject constructor(
         val destination = confirmData.enteredDestination ?: return
 
         val swapDataRequestAmount = when (confirmData.amountType) {
-            SwapAmountType.From -> {
-                val amountValue = confirmData.enteredFromAmount ?: return
-                val subtracted = FeeCalculationUtils.checkAndCalculateSubtractedAmount(
-                    isAmountSubtractAvailable = isAmountSubtractAvailable,
-                    cryptoCurrencyStatus = fromStatus,
-                    amountValue = amountValue,
-                    feeValue = feeValue,
-                    reduceAmountBy = confirmData.reduceAmountBy,
-                )
-                subtracted
-            }
+            SwapAmountType.From -> getFromSwapDataAmount(
+                confirmData = confirmData,
+                isAmountSubtractAvailable = isAmountSubtractAvailable,
+                fromStatus = fromStatus,
+                feeValue = feeValue,
+            ) ?: return
             SwapAmountType.To -> {
                 val amountValue = confirmData.enteredToAmount ?: return
                 amountValue

@@ -31,7 +31,7 @@ class ExpressCallAnalyticsTracker internal constructor(
     )
 
     suspend fun <T : Any> track(call: ExpressCall, request: suspend () -> ApiResponse<T>): ApiResponse<T> {
-        val isEnabled = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED)
+        val isEnabled = featureTogglesManager.isFeatureEnabled(call.flow.toggle)
         val key = "${call.flow.value}:${call.endpoint.value}:${call.providerId}"
         val sampledAt = if (isEnabled) reserveSample(key) else null
         if (sampledAt == null) return request()
@@ -84,9 +84,10 @@ class ExpressCallAnalyticsTracker internal constructor(
         val toNetwork: String,
     )
 
-    enum class Flow(val value: String) {
-        SWAP("Swap"),
-        SEND_WITH_SWAP("Send With Swap"),
+    /** Each flow's calls are sent under that flow's max fee coverage toggle. */
+    enum class Flow(val value: String, internal val toggle: FeatureToggles) {
+        SWAP("Swap", FeatureToggles.AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED),
+        SEND_WITH_SWAP("Send With Swap", FeatureToggles.AND_16208_SEND_WITH_SWAP_FEE_FOR_SENT_AMOUNT_ENABLED),
     }
 
     enum class Endpoint(val value: String) {
