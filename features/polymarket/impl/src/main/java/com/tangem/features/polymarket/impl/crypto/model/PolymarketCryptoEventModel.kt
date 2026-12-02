@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.crypto.model
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -16,6 +17,8 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
@@ -52,6 +55,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     private val messageSender: UiMessageSender,
     private val regionAccess: PredictionRegionAccess,
     private val urlOpener: UrlOpener,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketCryptoEventComponent.Params>()
@@ -96,6 +100,11 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     val quickOrderNavigation = SlotNavigation<PolymarketQuickOrderConfig>()
 
     init {
+        if (!params.isAnalyticsOpenedReported) {
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.EventScreenOpened(category = params.analyticsCategory),
+            )
+        }
         modelScope.launch { controller.state.collect(::show) }
         controller.load()
     }
@@ -156,6 +165,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
         val market = shown.markets.firstOrNull() ?: return
         val options = content.quickBetOptions(assetId)
         val windowEndMillis = content.windows.window.end.toEpochMilli()
+        val orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory)
         val order = when (action) {
             is PolymarketCryptoQuickBetUM.Action.Buy -> {
                 if (PolymarketCryptoQuickBetOption.CustomAmount !in options) return
@@ -166,6 +176,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
                     assetId = assetId,
                     amount = action.amount,
                     closesAtMillis = windowEndMillis,
+                    orderOrigin = orderOrigin,
                 )
             }
             PolymarketCryptoQuickBetUM.Action.CashOut -> {
@@ -176,6 +187,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
                     positionId = position.id,
                     marketId = market.id,
                     closesAtMillis = windowEndMillis,
+                    orderOrigin = orderOrigin,
                 )
             }
         }
@@ -204,7 +216,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
         router.navigate(transformer = { stack ->
             val current = stack.lastOrNull() as? PolymarketRoute.EventDetails
             if (current?.eventId == params.eventId && current.userWalletId == params.userWalletId) {
-                stack.dropLast(1) + current.copy(isCryptoUpDown = false)
+                stack.dropLast(1) + current.copy(isCryptoUpDown = false, isAnalyticsOpenedReported = true)
             } else {
                 stack
             }

@@ -700,6 +700,7 @@ internal class PolymarketMainModelTest {
                     eventId = "event-1",
                     userWalletId = USER_WALLET_ID,
                     categoryLabel = "Trending",
+                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
                     kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
                 any(),
@@ -734,11 +735,59 @@ internal class PolymarketMainModelTest {
                     userWalletId = USER_WALLET_ID,
                     marketId = "market-1",
                     assetId = "asset-1",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category.Unknown),
                 ),
                 any(),
             )
         }
     }
+
+    @Test
+    fun `GIVEN category with icon WHEN event and outcome clicked THEN routes carry English analytics category`() =
+        runTest {
+            // Arrange
+            coEvery { getCategoriesUseCase(any()) } returns listOf(
+                PolymarketCategory(id = 1, label = "Крипто", icon = PolymarketCategoryIcon.CRYPTO),
+            ).right()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            batchState.value = BatchListState(
+                data = listOf(Batch(key = 0, data = batchOf(createEvent()))),
+                status = PaginationStatus.Paginating(lastResult = successResult(last = true)),
+            )
+            advanceUntilIdle()
+            val card = (model.uiState.value.content as PolymarketFeedContentUM.Content).events.single()
+
+            // Act
+            card.onClick()
+            card.rows.single().outcomes.single().onClick()
+
+            // Assert
+            val expectedCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+            verify {
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = "event-1",
+                        userWalletId = USER_WALLET_ID,
+                        categoryLabel = "Крипто",
+                        analyticsCategory = expectedCategory,
+                        kind = PolymarketEventKind.Event,
+                    ),
+                    any(),
+                )
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = USER_WALLET_ID,
+                        eventId = "event-1",
+                        marketId = "market-1",
+                        assetId = "asset-1",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(expectedCategory),
+                    ),
+                    any(),
+                )
+            }
+            model.onDestroy()
+        }
 
     @Test
     fun `WHEN back clicked THEN router pops`() = runTest {
@@ -2695,7 +2744,10 @@ internal class PolymarketMainModelTest {
         verify {
             router.push(
                 PolymarketRoute.EventDetails(
-                    eventId = "question-event", userWalletId = USER_WALLET_ID, categoryLabel = "Sports",
+                    eventId = "question-event",
+                    userWalletId = USER_WALLET_ID,
+                    categoryLabel = "Sports",
+                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
                     kind = PolymarketEventKind.Event,
                 ),
             )

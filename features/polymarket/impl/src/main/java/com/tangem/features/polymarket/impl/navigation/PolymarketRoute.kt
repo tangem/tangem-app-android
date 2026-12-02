@@ -8,6 +8,7 @@ import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
 
 /**
@@ -85,6 +86,8 @@ internal sealed interface PolymarketRoute : Route {
         val categoryLabel: String? = null,
         val kind: PolymarketEventKind? = null,
         val isCryptoUpDown: Boolean = false,
+        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val isAnalyticsOpenedReported: Boolean = false,
     ) : PolymarketRoute
 
     /**
@@ -103,6 +106,8 @@ internal sealed interface PolymarketRoute : Route {
         val assetId: String,
         val market: PolymarketMarket? = null,
         val outcomePresentation: PolymarketOutcomePresentation? = null,
+        val orderOrigin: PredictionsAnalytics.OrderOrigin =
+            PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
     ) : Trade
 
     /**
@@ -119,6 +124,7 @@ internal sealed interface PolymarketRoute : Route {
         val marketId: String,
         val closesAtMillis: Long? = null,
         val outcomePresentation: PolymarketOutcomePresentation? = null,
+        val orderOrigin: PredictionsAnalytics.OrderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
     ) : Trade
 
     /**

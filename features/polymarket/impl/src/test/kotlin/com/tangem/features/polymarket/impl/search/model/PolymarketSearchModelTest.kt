@@ -12,6 +12,7 @@ import com.tangem.domain.polymarket.model.PolymarketSearchBatchFlow
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchingContext
 import com.tangem.domain.polymarket.model.PolymarketSearchConfig
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
@@ -311,6 +312,7 @@ internal class PolymarketSearchModelTest {
                     userWalletId = userWalletId,
                     marketId = "market-1",
                     assetId = "asset-1",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
                 ),
                 any(),
             )
