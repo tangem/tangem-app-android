@@ -18,6 +18,7 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.quickorder.polymarketQuickOrderSlot
 import com.tangem.features.polymarket.impl.soccer.model.PolymarketSoccerModel
 import com.tangem.features.polymarket.impl.soccer.ui.PolymarketSoccerScreen
@@ -72,7 +73,13 @@ internal class PolymarketSoccerComponent(
         quickOrder.child?.instance?.BottomSheet()
     }
 
-    data class Params(val eventId: String, val userWalletId: UserWalletId, val sport: PolymarketMatchSport)
+    data class Params(
+        val eventId: String,
+        val userWalletId: UserWalletId,
+        val sport: PolymarketMatchSport,
+        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val isAnalyticsOpenedReported: Boolean = false,
+    )
 }
 
 private class SoccerRulesComponent(

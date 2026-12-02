@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
 import arrow.core.right
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -97,6 +98,7 @@ internal abstract class PlacePredictionModelTestBase {
     protected val router: Router = mockk(relaxed = true)
     protected val messageSender: UiMessageSender = mockk(relaxed = true)
     protected val urlOpener: UrlOpener = mockk(relaxed = true)
+    protected val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     protected val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk(relaxed = true)
     protected val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
     protected val getEventUseCase: GetPolymarketEventUseCase = mockk()
@@ -139,6 +141,7 @@ internal abstract class PlacePredictionModelTestBase {
             router,
             urlOpener,
             messageSender,
+            analyticsEventHandler,
             getEventUseCase,
             getSoccerEventUseCase,
             deriveAddressesUseCase,
@@ -207,6 +210,7 @@ internal abstract class PlacePredictionModelTestBase {
             router = router,
             dispatchers = dispatchers,
             quoteEngineFactory = createQuoteEngineFactory(dispatchers = dispatchers, router = router),
+            analyticsEventHandler = analyticsEventHandler,
         ).also(models::add)
     }
 
@@ -326,6 +330,7 @@ internal abstract class PlacePredictionModelTestBase {
             positionsRepository = positionsRepository,
             predictionFundingWindow = fundingWindow,
             reportPolymarketOrderUseCase = reportOrderUseCase,
+            analyticsEventHandler = analyticsEventHandler,
         )
     }
 
@@ -347,11 +352,13 @@ internal abstract class PlacePredictionModelTestBase {
         orderSubmitterFactory = orderSubmitterFactory,
         buttonStyleFactory = createButtonStyleFactory(dispatchers = dispatchers),
         quoteFreshness = createQuoteFreshness(),
+        analyticsEventHandler = analyticsEventHandler,
     ).also(models::add)
 
     protected fun createQuoteFreshness() = PlacePredictionQuoteFreshness(
         currentTimeProvider = currentTimeProvider,
         messageSender = messageSender,
+        analyticsEventHandler = analyticsEventHandler,
     )
 
     protected fun createButtonStyleFactory(dispatchers: CoroutineDispatcherProvider) =

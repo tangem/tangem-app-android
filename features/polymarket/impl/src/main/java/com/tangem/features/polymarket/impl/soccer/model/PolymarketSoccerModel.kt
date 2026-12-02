@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.soccer.model
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -24,6 +25,8 @@ import com.tangem.domain.polymarket.usecase.GetPredictionPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.resolveOutcomePresentation
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
@@ -70,6 +73,7 @@ internal class PolymarketSoccerModel @Inject constructor(
     private val regionAccess: PredictionRegionAccess,
     private val urlOpener: UrlOpener,
     private val toggles: PolymarketFeatureToggles,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model() {
     private val params = paramsContainer.require<PolymarketSoccerComponent.Params>()
     private val loadingJob = JobHolder()
@@ -112,6 +116,11 @@ internal class PolymarketSoccerModel @Inject constructor(
         field = MutableStateFlow<PolymarketSoccerUM>(PolymarketSoccerUM.Loading)
 
     init {
+        if (!params.isAnalyticsOpenedReported) {
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.EventScreenOpened(category = params.analyticsCategory),
+            )
+        }
         if (toggles.isMatchScreenEnabled(params.sport)) {
             modelScope.launch {
                 observeSports.observeSoccer(
@@ -175,6 +184,7 @@ internal class PolymarketSoccerModel @Inject constructor(
             marketId = target.marketId,
             assetId = target.assetId,
         )
+        val orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory)
         if (loaded != null && toggles.isPolymarketFastOrdersEnabled) {
             val order = PlacePredictionComponent.Params.Buy(
                 userWalletId = params.userWalletId,
@@ -183,6 +193,7 @@ internal class PolymarketSoccerModel @Inject constructor(
                 assetId = target.assetId,
                 market = market,
                 outcomePresentation = outcomePresentation,
+                orderOrigin = orderOrigin,
             )
             quickOrderNavigation.activate(
                 PolymarketQuickOrderConfig(order = order, eventTitle = loaded.title, windowEndMillis = null),
@@ -197,6 +208,7 @@ internal class PolymarketSoccerModel @Inject constructor(
                 assetId = target.assetId,
                 market = market,
                 outcomePresentation = outcomePresentation,
+                orderOrigin = orderOrigin,
             ),
         )
     }
@@ -280,7 +292,7 @@ internal class PolymarketSoccerModel @Inject constructor(
         router.navigate(transformer = { stack ->
             val current = stack.lastOrNull() as? PolymarketRoute.EventDetails
             if (current?.eventId == params.eventId && current.userWalletId == params.userWalletId) {
-                stack.dropLast(1) + current.copy(kind = PolymarketEventKind.Event)
+                stack.dropLast(1) + current.copy(kind = PolymarketEventKind.Event, isAnalyticsOpenedReported = true)
             } else {
                 stack
             }
