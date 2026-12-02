@@ -112,7 +112,6 @@ internal class DefaultPolymarketRepository @Inject constructor(
     private val placeOrderErrorResolver: PredictionPlaceOrderErrorResolver,
     private val problemDetailParser: ProblemDetailParser,
     private val l2HeaderBuilder: PolymarketL2HeaderBuilder,
-    private val serverClock: DefaultPolymarketServerClock,
     private val networkConnectionManager: NetworkConnectionManager,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PolymarketRepository {
@@ -225,7 +224,6 @@ internal class DefaultPolymarketRepository @Inject constructor(
             limit = limit,
             cursor = cursor,
         )
-        serverClock.record(response)
         return when (response) {
             is ApiResponse.Success -> PolymarketEventsPage(
                 events = response.data.events.map(PolymarketEventConverter::convert),
@@ -243,7 +241,6 @@ internal class DefaultPolymarketRepository @Inject constructor(
         safeApiCall(
             call = {
                 val response = polymarketApi.getEvent(walletId = userWalletId.stringValue, eventId = eventId)
-                    .also(serverClock::record)
                     .bind()
                 PolymarketEventConverter.convert(response.event).right()
             },
