@@ -16,6 +16,7 @@ dependencies {
     implementation(projects.features.earn.product.api)
 
     /** Common */
+    implementation(projects.common)
     implementation(projects.common.ui)
 
     /** Libs */
