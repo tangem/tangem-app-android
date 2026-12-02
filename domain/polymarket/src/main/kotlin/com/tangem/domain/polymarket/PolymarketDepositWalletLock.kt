@@ -91,10 +91,13 @@ class PolymarketDepositWalletLock(
         )
 
     private suspend fun isWithdrawalHolding(userWalletId: UserWalletId): Boolean =
-        runSuspendCatching { withdrawals.get(userWalletId) }
-            .onFailure { TangemLogger.e("The withdrawal record was not read to check the deposit wallet", it) }
-            .getOrNull()
-            ?.holdsWallet(clock.millis()) == true
+        runSuspendCatching { withdrawals.get(userWalletId) }.fold(
+            onSuccess = { record -> record?.holdsWallet(clock.millis()) == true },
+            onFailure = { cause ->
+                TangemLogger.e("The withdrawal record was not read, the deposit wallet stays busy", cause)
+                true
+            },
+        )
 
     private fun liveHold(userWalletId: UserWalletId): HoldImpl? {
         val hold = holds[userWalletId] ?: return null
