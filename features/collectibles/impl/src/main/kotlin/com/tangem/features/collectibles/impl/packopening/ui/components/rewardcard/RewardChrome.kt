@@ -148,6 +148,5 @@ private fun RewardCardAccent.badgeStatus(): TangemBadge.Status = when (this) {
     RewardCardAccent.Neutral -> TangemBadge.Status.Neutral
     RewardCardAccent.Green -> TangemBadge.Status.Success
     RewardCardAccent.Blue -> TangemBadge.Status.Info
-    // TODO([REDACTED_TASK_KEY]): the design's epic badge is a placeholder copy of rare; the badge has no violet status
-    RewardCardAccent.Violet -> TangemBadge.Status.Info
+    RewardCardAccent.Violet -> TangemBadge.Status.Violet
 }

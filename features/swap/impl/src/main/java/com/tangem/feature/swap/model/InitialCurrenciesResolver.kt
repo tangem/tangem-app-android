@@ -286,7 +286,6 @@ internal class InitialCurrenciesResolver @Inject constructor(
             .maxWithOrNull(fundsComparator)
     }
 
-    // TODO([REDACTED_TASK_KEY]): wallets likely never hold the vault's own token; drop it for collectibles if that is confirmed
     /** @return the most-funded wallet holding of the token the [target] account keeps, if any holds funds */
     private fun resolveSameTokenFromPriority(
         target: SwapCurrencyStatus?,

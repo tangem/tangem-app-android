@@ -45,6 +45,7 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDeta
 import com.tangem.feature.tokendetails.presentation.tokendetails.ui.components.TokenDetailsBalanceBlock
 import com.tangem.feature.tokendetails.presentation.tokendetails.ui.components.ZeroBalanceActionsBlock
 import com.tangem.features.earn.api.EarnBannerComponent
+import com.tangem.features.earn.api.EarnUnwrapNoticeComponent
 import com.tangem.features.marketing.api.MarketingBannerComponent
 import com.tangem.features.markets.token.block.TokenMarketBlockComponent
 import com.tangem.features.txhistory.component.JointCosignRequestsComponent
@@ -74,6 +75,7 @@ internal fun TokenDetailsScreen(
     jointCosignRequestsComponent: JointCosignRequestsComponent,
     marketingBannerComponent: MarketingBannerComponent,
     earnBannerComponent: EarnBannerComponent,
+    earnUnwrapNoticeComponent: EarnUnwrapNoticeComponent,
     modifier: Modifier = Modifier,
 ) {
     val jointCosignRequestsState by jointCosignRequestsComponent.state.collectAsStateWithLifecycle()
@@ -111,6 +113,7 @@ internal fun TokenDetailsScreen(
                     jointCosignRequestsState = jointCosignRequestsState,
                     marketingBannerComponent = marketingBannerComponent,
                     earnBannerComponent = earnBannerComponent,
+                    earnUnwrapNoticeComponent = earnUnwrapNoticeComponent,
                     rootBackground = rootBackground,
                     buttonsHazeState = buttonsHazeState,
                     topContentPadding = topBarTotalHeight,
@@ -174,6 +177,7 @@ private fun TokenDetailsBody(
     jointCosignRequestsState: JointCosignRequestsUM,
     marketingBannerComponent: MarketingBannerComponent,
     earnBannerComponent: EarnBannerComponent,
+    earnUnwrapNoticeComponent: EarnUnwrapNoticeComponent,
     rootBackground: Color,
     buttonsHazeState: HazeState,
     topContentPadding: Dp,
@@ -229,6 +233,9 @@ private fun TokenDetailsBody(
                         .testTag(stakingTag),
                 )
             }
+        }
+        item(key = "earn_unwrap_notice") {
+            earnUnwrapNoticeComponent.Content(modifier = itemModifier.padding(bottom = 8.dp))
         }
         item(key = "earn_banner_block") {
             val isBelowNotifications =
@@ -344,6 +351,10 @@ private fun TokenDetailsScreen_Preview() {
 
                 @Composable
                 override fun BottomSheet() = Unit
+            },
+            earnUnwrapNoticeComponent = object : EarnUnwrapNoticeComponent {
+                @Composable
+                override fun Content(modifier: Modifier) = Unit
             },
         )
     }

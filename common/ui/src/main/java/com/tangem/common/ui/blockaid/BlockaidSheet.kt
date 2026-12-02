@@ -12,8 +12,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,7 +43,13 @@ data class BlockaidSheetUM(
     val secondaryButton: ButtonUM?,
     val primaryButton: ButtonUM,
     val onClose: () -> Unit,
+    val tone: Tone = Tone.ERROR,
 ) {
+
+    enum class Tone {
+        ERROR,
+        WARNING,
+    }
 
     data class ButtonUM(
         val text: TextReference,
@@ -109,13 +117,13 @@ fun BlockaidSheetContent(state: BlockaidSheetUM, modifier: Modifier = Modifier) 
             modifier = Modifier
                 .padding(top = 32.dp)
                 .size(72.dp)
-                .background(color = TangemTheme.colors3.bg.status.errorSubtle, shape = CircleShape),
+                .background(color = state.tone.backgroundColor(), shape = CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 modifier = Modifier.size(28.dp),
                 imageVector = Icons.ic_warning_28_filled,
-                tint = TangemTheme.colors3.icon.status.error,
+                tint = state.tone.iconColor(),
                 contentDescription = null,
             )
         }
@@ -155,6 +163,20 @@ fun BlockaidSheetContent(state: BlockaidSheetUM, modifier: Modifier = Modifier) 
             SheetButton(button = state.primaryButton, variant = TangemButton.Variant.Primary)
         }
     }
+}
+
+@Composable
+@ReadOnlyComposable
+private fun BlockaidSheetUM.Tone.backgroundColor(): Color = when (this) {
+    BlockaidSheetUM.Tone.ERROR -> TangemTheme.colors3.bg.status.errorSubtle
+    BlockaidSheetUM.Tone.WARNING -> TangemTheme.colors3.bg.status.warningSubtle
+}
+
+@Composable
+@ReadOnlyComposable
+private fun BlockaidSheetUM.Tone.iconColor(): Color = when (this) {
+    BlockaidSheetUM.Tone.ERROR -> TangemTheme.colors3.icon.status.error
+    BlockaidSheetUM.Tone.WARNING -> TangemTheme.colors3.icon.status.warning
 }
 
 @Composable

@@ -26,3 +26,5 @@ internal fun EarnVaultRisk.toEarnRisk(): EarnRisk? = when (this) {
 internal fun Duration.toWholeHoursUp(): Int = ceil(toDouble(DurationUnit.HOURS)).toInt()
 
 internal fun Duration.toWholeDaysUp(): Int = ceil(toDouble(DurationUnit.DAYS)).toInt()
+
+internal fun Duration.toWholeMinutesUp(): Int = ceil(toDouble(DurationUnit.MINUTES)).toInt()

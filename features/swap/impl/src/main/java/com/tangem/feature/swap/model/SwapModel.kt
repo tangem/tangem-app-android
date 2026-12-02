@@ -87,6 +87,7 @@ import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
 import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.collectibles.usecase.WithdrawFromCollectiblesVaultUseCase
@@ -2362,9 +2363,14 @@ internal class SwapModel @Inject constructor(
                 startLoadingQuotesFromLastState()
                 showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
             }
-            PredictionWithdrawalFailure.WalletBusy -> {
+            is PredictionWithdrawalFailure.WalletBusy -> {
                 startLoadingQuotesFromLastState()
-                showAlert(resourceReference(R.string.prediction_session_key_wallet_busy))
+                val message = if (failure.by == PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE) {
+                    R.string.prediction_session_key_wallet_busy
+                } else {
+                    R.string.prediction_session_key_toast_busy
+                }
+                showAlert(resourceReference(message))
             }
             is PredictionWithdrawalFailure.SigningFailed -> {
                 if (failure.error == PolymarketSigningError.UserCancelled) {

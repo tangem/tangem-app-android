@@ -50,7 +50,10 @@ fun BaseTestCase.openSwapScreen(
 ) {
     when (from) {
         SwapEntryPoint.MainScreen -> step("Click on 'Swap' button on 'Main' screen") {
-            onMainScreen { swapButton.performClick() }
+            onMainScreen {
+                expandHeader()
+                swapButton.performClick()
+            }
         }
 
         SwapEntryPoint.TokenDetails -> step("Click on 'Swap' button on 'Token details' screen") {

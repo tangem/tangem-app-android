@@ -2,6 +2,8 @@ package com.tangem.data.polymarket
 
 import arrow.core.Either
 import arrow.core.left
+import arrow.core.raise.either
+import arrow.core.right
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code.BAD_REQUEST
@@ -13,6 +15,8 @@ import com.tangem.data.polymarket.pagination.PolymarketPositionsBatchFetcher
 import com.tangem.data.polymarket.pagination.PolymarketPositionsUpdateFetcher
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.model.PolymarketAddresses
+import com.tangem.domain.polymarket.model.PolymarketHeldShares
+import com.tangem.domain.polymarket.model.PolymarketHeldSharesSnapshot
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPositionsError
@@ -24,11 +28,14 @@ import com.tangem.domain.polymarket.model.PolymarketPositionsBatchingContext
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
 import com.tangem.grow.datasource.polymarket.PolymarketApi
 import com.tangem.grow.datasource.polymarket.data.PolymarketDataApi
+import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesRequest
+import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesResponse
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.pagination.BatchListSource
 import com.tangem.pagination.toBatchFlow
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.time.Instant
 import javax.inject.Inject
 
 internal class DefaultPolymarketPositionsRepository @Inject constructor(
@@ -114,6 +121,35 @@ internal class DefaultPolymarketPositionsRepository @Inject constructor(
         convert = { it.position?.let(PolymarketOpenPositionConverter::convert) },
     )
 
+    override suspend fun getHeldShares(
+        addresses: PolymarketAddresses,
+        conditionIds: Set<String>,
+    ): Either<PolymarketPositionsError, PolymarketHeldSharesSnapshot> {
+        val requested = conditionIds.filter(CONDITION_ID::matches).associateBy { it.lowercase() }
+        if (requested.isEmpty()) return PolymarketHeldSharesSnapshot(shares = emptyList(), fetchedAt = null).right()
+
+        return either {
+            val snapshots = requested.keys.sorted().chunked(MAX_CONDITION_IDS_PER_REQUEST).map { chunk ->
+                read(
+                    call = {
+                        api.getOwnedShares(
+                            walletId = addresses.userWalletId.stringValue,
+                            request = PolymarketOwnedSharesRequest(
+                                depositWalletAddress = addresses.depositWalletAddress,
+                                conditionIds = chunk,
+                            ),
+                        )
+                    },
+                    convert = { response -> response.toSnapshot(requested) },
+                ).bind()
+            }
+            PolymarketHeldSharesSnapshot(
+                shares = snapshots.flatMap { it.shares },
+                fetchedAt = snapshots.mapNotNull { it.fetchedAt }.minOrNull(),
+            )
+        }
+    }
+
     override suspend fun getPositionsValue(
         addresses: PolymarketAddresses,
     ): Either<PolymarketPositionsError, BigDecimal> = read(
@@ -157,3 +193,22 @@ private val PolymarketPositionsPageRequest.limit: Int?
 
 private val PolymarketPositionsPageRequest.cursor: String?
     get() = (this as? PolymarketPositionsPageRequest.Next)?.cursor
+
+private fun PolymarketOwnedSharesResponse.toSnapshot(requested: Map<String, String>) = PolymarketHeldSharesSnapshot(
+    shares = markets.flatMap { market ->
+        val conditionId = requested[market.conditionId.lowercase()] ?: return@flatMap emptyList()
+        market.outcomes.filter { it.shares.signum() > 0 }.map { outcome ->
+            PolymarketHeldShares(
+                id = PolymarketPositionId(conditionId = conditionId, assetId = outcome.assetId),
+                size = outcome.shares,
+                avgPrice = outcome.avgPrice,
+                curPrice = outcome.curPrice,
+            )
+        }
+    },
+    fetchedAt = dataFetchedAt?.let(Instant::parse),
+)
+
+private val CONDITION_ID = Regex("0x[0-9a-fA-F]{64}")
+
+private const val MAX_CONDITION_IDS_PER_REQUEST = 200
