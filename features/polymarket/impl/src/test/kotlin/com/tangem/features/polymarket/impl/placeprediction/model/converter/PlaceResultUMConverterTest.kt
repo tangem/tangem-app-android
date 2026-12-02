@@ -17,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import kotlin.reflect.KClass
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PlaceResultUMConverterTest {
@@ -73,6 +74,7 @@ internal class PlaceResultUMConverterTest {
                     requestedCollateral = QUOTED_AMOUNT,
                     shares = model.shares,
                     total = model.expectedTotal,
+                    executionPrice = model.expectedPrice,
                 ),
             ),
         )
@@ -83,6 +85,7 @@ internal class PlaceResultUMConverterTest {
         val shares: BigDecimal,
         val received: BigDecimal,
         val expectedTotal: BigDecimal,
+        val expectedPrice: BigDecimal,
     ) {
         override fun toString(): String = name
     }
@@ -93,30 +96,35 @@ internal class PlaceResultUMConverterTest {
             shares = QUOTED_SHARES.half(),
             received = BigDecimal("36.000000"),
             expectedTotal = BigDecimal("35.30"),
+            expectedPrice = BigDecimal("0.735000"),
         ),
         PartialSellModel(
             name = "a quarter of the shares bear a quarter of the fee",
             shares = BigDecimal("24.489796"),
             received = BigDecimal("18.000000"),
             expectedTotal = BigDecimal("17.65"),
+            expectedPrice = BigDecimal("0.735000"),
         ),
         PartialSellModel(
             name = "the proceeds round down to cents",
             shares = BigDecimal("32.653061"),
             received = BigDecimal("24.002000"),
             expectedTotal = BigDecimal("23.53"),
+            expectedPrice = BigDecimal("0.735061"),
         ),
         PartialSellModel(
             name = "a fee above the proceeds leaves nothing",
             shares = BigDecimal("0.979592"),
             received = BigDecimal("0.001000"),
             expectedTotal = BigDecimal("0.00"),
+            expectedPrice = BigDecimal("0.001021"),
         ),
         PartialSellModel(
             name = "the fill ratio follows the shares, not the collateral",
             shares = QUOTED_SHARES.half(),
             received = BigDecimal("30.000000"),
             expectedTotal = BigDecimal("29.30"),
+            expectedPrice = BigDecimal("0.612500"),
         ),
     )
 
@@ -142,12 +150,20 @@ internal class PlaceResultUMConverterTest {
             PredictionOrderSide.BUY -> BigDecimal("71.65")
             PredictionOrderSide.SELL -> BigDecimal("68.85")
         }
+        val executionPrice = when (side) {
+            PredictionOrderSide.BUY -> null
+            PredictionOrderSide.SELL -> BigDecimal("0.717135")
+        }
 
         val actual = convert(result = result(side = side, collateral = amount), side = side)
 
         assertThat(actual).isEqualTo(
             PlaceOutcome.Reportable(
-                result = filled(shares = QUOTED_SHARES).copy(collateralAmount = amount, total = total),
+                result = filled(shares = QUOTED_SHARES).copy(
+                    collateralAmount = amount,
+                    total = total,
+                    executionPrice = executionPrice,
+                ),
             ),
         )
     }
@@ -191,6 +207,91 @@ internal class PlaceResultUMConverterTest {
                 ),
             ),
         )
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideSellExecutionPriceModels")
+    fun `GIVEN a matched sell WHEN converted THEN the execution price is the money received per share sold`(
+        model: SellExecutionPriceModel,
+    ) {
+        // Act
+        val actual = convert(
+            result = result(side = PredictionOrderSide.SELL, shares = model.sold, collateral = model.received),
+            side = PredictionOrderSide.SELL,
+        )
+
+        // Assert
+        val result = (actual as PlaceOutcome.Reportable).result
+        val executionPrice = when (result) {
+            is PlaceResultUM.Filled -> result.executionPrice
+            is PlaceResultUM.PartiallyFilled -> result.executionPrice
+            is PlaceResultUM.NotFilled,
+            is PlaceResultUM.StillProcessing,
+            -> error("A matched sell must report its fill")
+        }
+        assertThat(result::class).isEqualTo(model.expectedKind)
+        assertThat(executionPrice).isEqualTo(model.expectedPrice)
+    }
+
+    internal data class SellExecutionPriceModel(
+        val name: String,
+        val sold: BigDecimal,
+        val received: BigDecimal,
+        val expectedKind: KClass<out PlaceResultUM>,
+        val expectedPrice: BigDecimal?,
+    ) {
+        override fun toString(): String = name
+    }
+
+    private fun provideSellExecutionPriceModels() = listOf(
+        SellExecutionPriceModel(
+            name = "a full sell below the quote is priced by its fill",
+            sold = QUOTED_SHARES,
+            received = BigDecimal("66.612245"),
+            expectedKind = PlaceResultUM.Filled::class,
+            expectedPrice = BigDecimal("0.680000"),
+        ),
+        SellExecutionPriceModel(
+            name = "a partial sell is priced by its fill",
+            sold = BigDecimal("0.5"),
+            received = BigDecimal("0.34"),
+            expectedKind = PlaceResultUM.PartiallyFilled::class,
+            expectedPrice = BigDecimal("0.680000"),
+        ),
+        SellExecutionPriceModel(
+            name = "the price rounds half up to six decimals",
+            sold = BigDecimal("2"),
+            received = BigDecimal("1.400001"),
+            expectedKind = PlaceResultUM.PartiallyFilled::class,
+            expectedPrice = BigDecimal("0.700001"),
+        ),
+        SellExecutionPriceModel(
+            name = "a fill without proceeds has no execution price",
+            sold = QUOTED_SHARES,
+            received = BigDecimal.ZERO,
+            expectedKind = PlaceResultUM.Filled::class,
+            expectedPrice = null,
+        ),
+        SellExecutionPriceModel(
+            name = "a partial fill without proceeds has no execution price",
+            sold = QUOTED_SHARES.half(),
+            received = BigDecimal.ZERO,
+            expectedKind = PlaceResultUM.PartiallyFilled::class,
+            expectedPrice = null,
+        ),
+    )
+
+    @Test
+    fun `GIVEN a delayed sell WHEN read back THEN no execution price is claimed`() {
+        // Act
+        val actual = PlaceResultUMConverter.convert(
+            order = readBack(sizeMatched = ORDERED_SHARES),
+            quote = SELL_QUOTE,
+            placedAt = PLACED_AT,
+        )
+
+        // Assert
+        assertThat(((actual as PlaceOutcome.Reportable).result as PlaceResultUM.Filled).executionPrice).isNull()
     }
 
     internal data class ConvertModel(
@@ -267,7 +368,9 @@ internal class PlaceResultUMConverterTest {
         ConvertModel(
             side = PredictionOrderSide.SELL,
             result = result(side = PredictionOrderSide.SELL),
-            expected = PlaceOutcome.Reportable(filled(shares = QUOTED_SHARES).copy(total = SOLD_TOTAL)),
+            expected = PlaceOutcome.Reportable(
+                filled(shares = QUOTED_SHARES).copy(total = SOLD_TOTAL, executionPrice = BigDecimal("0.735000")),
+            ),
         ),
         ConvertModel(
             side = PredictionOrderSide.SELL,
@@ -283,6 +386,7 @@ internal class PlaceResultUMConverterTest {
                     requestedCollateral = QUOTED_AMOUNT,
                     shares = QUOTED_SHARES.half(),
                     total = BigDecimal("35.30"),
+                    executionPrice = BigDecimal("0.735000"),
                 ),
             ),
         ),
@@ -304,7 +408,12 @@ internal class PlaceResultUMConverterTest {
         ConvertModel(
             side = PredictionOrderSide.SELL,
             result = result(side = PredictionOrderSide.SELL, shares = QUOTED_SHARES + BigDecimal.ONE),
-            expected = PlaceOutcome.Reportable(filled(shares = QUOTED_SHARES + BigDecimal.ONE).copy(total = SOLD_TOTAL)),
+            expected = PlaceOutcome.Reportable(
+                filled(shares = QUOTED_SHARES + BigDecimal.ONE).copy(
+                    total = SOLD_TOTAL,
+                    executionPrice = BigDecimal("0.727573"),
+                ),
+            ),
         ),
     )
 
