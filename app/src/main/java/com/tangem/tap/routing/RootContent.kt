@@ -67,6 +67,7 @@ internal fun RootContent(
     hotAccessCodeContent: @Composable (modifier: Modifier) -> Unit,
     startupGateContent: @Composable (modifier: Modifier) -> Unit,
     scanFailsContent: @Composable (modifier: Modifier) -> Unit,
+    callProtectionContent: @Composable (modifier: Modifier, content: @Composable (Modifier) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -85,31 +86,33 @@ internal fun RootContent(
             CompositionLocalProvider(LocalTangemModalHost provides modalHostState) {
                 Box(Modifier.background(LocalRootBackgroundColor.current.value)) {
                     Box(Modifier.fillMaxSize().hazeSourceTangem(state = modalHazeState)) {
-                        SharedTransitionLayout(modifier = modifier) {
-                            ChildStack(
-                                modifier = Modifier.fillMaxSize(),
-                                animation = childrenAnimation(
-                                    backHandler = backHandler,
-                                    onBack = onBack,
-                                    zoomSources = zoomSources,
-                                ),
-                                stack = stack,
-                            ) { child ->
-                                DisposableEffect(child.key) {
-                                    zoomSources.onChildComposed(child.key)
-                                    onDispose { zoomSources.onChildDisposed(child.key) }
-                                }
-                                ZoomTransitionChild(
-                                    sharedTransitionScope = this@SharedTransitionLayout,
-                                    animatedVisibilityScope = this,
-                                ) {
-                                    RootChildContent(
-                                        child = child,
-                                        zoomSource = zoomSources.of(child),
-                                        // only the screen in front zooms; one revealed by a pop above it moves with
-                                        // the stack's own animation
-                                        isZooming = stackAnimationDirection?.isFront != false,
-                                    )
+                        callProtectionContent(Modifier.fillMaxSize()) { contentModifier ->
+                            SharedTransitionLayout(modifier = modifier.then(contentModifier)) {
+                                ChildStack(
+                                    modifier = Modifier.fillMaxSize(),
+                                    animation = childrenAnimation(
+                                        backHandler = backHandler,
+                                        onBack = onBack,
+                                        zoomSources = zoomSources,
+                                    ),
+                                    stack = stack,
+                                ) { child ->
+                                    DisposableEffect(child.key) {
+                                        zoomSources.onChildComposed(child.key)
+                                        onDispose { zoomSources.onChildDisposed(child.key) }
+                                    }
+                                    ZoomTransitionChild(
+                                        sharedTransitionScope = this@SharedTransitionLayout,
+                                        animatedVisibilityScope = this,
+                                    ) {
+                                        RootChildContent(
+                                            child = child,
+                                            zoomSource = zoomSources.of(child),
+                                            // only the screen in front zooms; one revealed by a pop above it moves
+                                            // with the stack's own animation
+                                            isZooming = stackAnimationDirection?.isFront != false,
+                                        )
+                                    }
                                 }
                             }
                         }

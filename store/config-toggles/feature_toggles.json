@@ -70,5 +70,9 @@
     {
         "name": "AND_19401_XRPL_ACCOUNT_ACTIVATION_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "TWI_1999_CALL_PROTECTION_ENABLED",
+        "version": "6.11"
     }
 ]
