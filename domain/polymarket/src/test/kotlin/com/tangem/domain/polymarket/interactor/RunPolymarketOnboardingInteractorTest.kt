@@ -428,6 +428,35 @@ internal class RunPolymarketOnboardingInteractorTest {
                 coVerify(exactly = 0) { submitApprovals(any(), any()) }
             }
 
+        @Test
+        fun `GIVEN a claim takes the wallet while fast trading is drafted WHEN it is prepared THEN nothing is signed`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                coEvery { onboardedStore.isOnboardedSync(USER_WALLET_ID) } returns true
+                coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+                coEvery { getWalletStatus(ADDRESSES) } returns
+                    walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+                coEvery { getRelayerNonce(ADDRESSES) } coAnswers {
+                    lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.CLAIM, APPROVALS.deadline) }
+                    NONCE.right()
+                }
+
+                // Act
+                val actual = useCaseOn(lock)(USER_WALLET_ID, isFastTradingRequested = true).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketOnboardingProgress.AwaitingSignature,
+                    PolymarketOnboardingProgress.Failed(
+                        error = PolymarketOnboardingError.WalletBusy(Busy.CLAIM),
+                        isRetryable = true,
+                    ),
+                ).inOrder()
+                assertThat(session.runs).isEqualTo(1)
+                assertThat(session.signedPayloads).isEmpty()
+            }
+
         @ParameterizedTest
         @EnumSource(value = PolymarketWalletStatus::class, names = ["DEPLOYED", "APPROVALS_FAILED"])
         fun `GIVEN a claim holds an onboarded wallet that owes approvals WHEN it reconnects THEN nothing is signed`(
