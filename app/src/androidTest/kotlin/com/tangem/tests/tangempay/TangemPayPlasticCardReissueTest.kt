@@ -167,6 +167,7 @@ class TangemPayPlasticCardReissueTest : BaseTestCase() {
             }
             step("Assert the delivery banner") { assertTangemPayDeliveryBanner() }
             step("Open card activation from the delivery banner") { openTangemPayActivationFromDeliveryBanner() }
+            step("Assert card activation screen is displayed") { assertTangemPayCardActivationScreen() }
             step("Activate the card with '$validLastDigits'") { activateTangemPayPlasticCard(validLastDigits) }
             step("Complete the activation order in WireMock") {
                 completeTangemPayPlasticActivation(plasticReissueActiveState)

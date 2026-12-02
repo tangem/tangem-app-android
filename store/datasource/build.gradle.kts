@@ -50,5 +50,6 @@ dependencies {
 
     testImplementation(projects.test.core)
     testImplementation(deps.moshi.kotlin)
+    testImplementation(deps.kotlin.serialization)
     testImplementation(deps.kotlin.coroutines)
 }

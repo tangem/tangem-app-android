@@ -81,15 +81,16 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 - Three presentations share the quote engine, the submitter and the button style, so a change there reaches all
   of them. Two are screens, chosen once per opening by the fast-orders toggle and ending in the shared result
   screen: the single-step Order (on) and the legacy Amount → Summary (off). The third is the quick order
-  (`quickorder/`): a sheet with a model of its own over the crypto Up/Down screen, whatever that toggle says. It
-  ends in a toast and the screen underneath; only an order whose fill is not known yet is reported inside the
-  sheet.
+  (`quickorder/`): a sheet with a model of its own, over the crypto Up/Down screen whatever that toggle says, and
+  over the match screen only with fast orders on. It ends in a toast and the screen underneath; only an order whose
+  fill is not known yet is reported inside the sheet. A market without a window has no countdown or expiry: a
+  closed one shows MarketClosed, as the order screens do.
 - The button shows the signer: card/hold signs with the owner only, plain with the session key only. A plain
   button that cannot sign falls back to the owner button and signs nothing.
 - The place button stays disabled until the signer is known, so its style never changes under a finger.
 - Signing uses the `PreparedPrediction` frozen at the tap, never the live screen: nothing may requote or reload
   the position under the signature, NFC pause/resume included.
-- REST quotes expire 30 s after receipt. Crypto quick buys price the entered amount from the Market WebSocket
+- REST quotes expire 30 s after receipt. Quick buys price the entered amount from the Market WebSocket
   book or best ask, using the CLOB fee schedule and signing terms from a reference BFF quote. Disconnecting
   clears the live quote. Cash Out uses the regular sell quote loop.
 - A sell can take the whole position at on-chain precision (6 decimals), not floored to the 2-decimal grid: the

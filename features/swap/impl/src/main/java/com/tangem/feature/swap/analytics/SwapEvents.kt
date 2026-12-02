@@ -28,6 +28,8 @@ import com.tangem.feature.swap.domain.models.domain.SwapUIMode
 import com.tangem.feature.swap.domain.models.ui.FeeBucket
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import java.math.BigDecimal
+import java.math.BigInteger
+import java.math.RoundingMode
 
 private const val SWAP_CATEGORY = "Swap"
 private const val NO_RESPONSE_ERROR_CODE = -1
@@ -431,7 +433,82 @@ sealed class SwapEvents(
             ERROR_MESSAGE to error,
         ),
     )
+
+    /** Entered amount → the first quote with the fee applied that needs no re-quote. */
+    class AmountReady(
+        providerType: String,
+        feeToken: FeeTokenKind,
+        isReduced: Boolean,
+        requotes: Int,
+        durationMillis: Long,
+    ) : SwapEvents(
+        event = "Amount Ready",
+        params = mapOf(
+            FLOW to FLOW_SWAP,
+            PROVIDER_TYPE to providerType,
+            FEE_TOKEN to feeToken.value,
+            REDUCED to isReduced.toYesNo(),
+            "Requotes" to requotes.toString(),
+            DURATION to durationMillis.toString(),
+        ),
+    )
+
+    class FeeLoaded(
+        providerType: String,
+        feeToken: FeeTokenKind,
+        isSuccess: Boolean,
+        durationMillis: Long,
+    ) : SwapEvents(
+        event = "Fee Loaded",
+        params = mapOf(
+            FLOW to FLOW_SWAP,
+            PROVIDER_TYPE to providerType,
+            FEE_TOKEN to feeToken.value,
+            "Result" to if (isSuccess) "OK" else "Error",
+            DURATION to durationMillis.toString(),
+        ),
+    )
+
+    /** Express gives only a gas limit, so the sent fee is compared in gas units. */
+    class FeeSent(
+        providerType: String,
+        providerId: String,
+        network: String,
+        feeToken: FeeTokenKind,
+        expressGas: BigInteger,
+        sentGas: BigInteger,
+    ) : SwapEvents(
+        event = "Fee Sent",
+        params = mapOf(
+            FLOW to FLOW_SWAP,
+            PROVIDER_TYPE to providerType,
+            PROVIDER to providerId,
+            "Network" to network,
+            FEE_TOKEN to feeToken.value,
+            "Express Gas" to expressGas.toString(),
+            "Sent Gas" to sentGas.toString(),
+            "Gas Ratio" to sentGas.toBigDecimal().movePointRight(2)
+                .divide(expressGas.toBigDecimal(), 0, RoundingMode.HALF_UP)
+                .toPlainString(),
+        ),
+    )
+
+    /** Auto: a gasless fee whose token the estimation picks itself. */
+    enum class FeeTokenKind(val value: String) {
+        COIN("Coin"),
+        TOKEN("Token"),
+        AUTO("Auto"),
+    }
 }
+
+// Send & swap will send the same events with its own flow
+private const val FLOW = "Flow"
+private const val FLOW_SWAP = "Swap"
+private const val PROVIDER_TYPE = "Provider Type"
+private const val REDUCED = "Reduced"
+private const val DURATION = "Duration"
+
+private fun Boolean.toYesNo(): String = if (this) "Yes" else "No"
 
 private fun pairParams(fromCurrency: CryptoCurrency, toCurrency: CryptoCurrency): Map<String, String> = mapOf(
     SEND_TOKEN to fromCurrency.symbol,

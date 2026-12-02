@@ -49,10 +49,10 @@ class TangemPayPlasticCardActivationTest : BaseTestCase() {
             step("Open card activation from the delivery banner") { openTangemPayActivationFromDeliveryBanner() }
             step("Assert card activation screen is displayed") { assertTangemPayCardActivationScreen() }
             step("Close card activation") { closeTangemPayCardActivation() }
-            step("Assert the plastic card delivery state") { assertTangemPayPlasticDeliveryState(email) }
+            step("Assert the plastic card on-its-way state") { assertTangemPayPlasticOnItsWayState() }
             step("Return to the payment account") { returnToTangemPayPaymentAccount() }
             step("Open card management of the plastic card") { openTangemPayCardAwaitingActivation() }
-            step("Assert the plastic card delivery state") { assertTangemPayPlasticDeliveryState(email) }
+            step("Assert the plastic card on-its-way state") { assertTangemPayPlasticOnItsWayState() }
             step("Open card activation from card management") { openTangemPayActivationFromCardPage() }
             step("Assert card activation screen is displayed") { assertTangemPayCardActivationScreen() }
         }
@@ -85,6 +85,8 @@ class TangemPayPlasticCardActivationTest : BaseTestCase() {
             step("Assert '$invalidDigitsHint' hint is displayed") {
                 awaitSuccess { onTangemPayCardActivationScreen { hint.assertTextEquals(invalidDigitsHint) } }
             }
+            step("Close card activation") { closeTangemPayCardActivation() }
+            step("Assert the plastic card is still on its way") { assertTangemPayPlasticOnItsWayState() }
         }
     }
 
@@ -109,7 +111,7 @@ class TangemPayPlasticCardActivationTest : BaseTestCase() {
             }
             step("Refresh the payment account") { refreshTangemPayPaymentAccount() }
             step("Open card management of the plastic card") { openTangemPayCardAwaitingActivation() }
-            step("Assert the plastic card delivery state") { assertTangemPayPlasticDeliveryState(email) }
+            step("Assert the plastic card on-its-way state") { assertTangemPayPlasticOnItsWayState() }
             step("Open card activation from card management") { openTangemPayActivationFromCardPage() }
             step("Assert card activation screen initial state") { assertTangemPayCardActivationInitialState() }
             step("Assert the last digits input is focused") { enterTangemPayCardLastDigits(focusProbeDigits) }
@@ -134,6 +136,7 @@ class TangemPayPlasticCardActivationTest : BaseTestCase() {
             step("Complete the plastic order in WireMock") { completeTangemPayPlasticOrder(plasticDeliveredState) }
             step("Assert the delivery banner") { assertTangemPayDeliveryBanner() }
             step("Open card activation from the delivery banner") { openTangemPayActivationFromDeliveryBanner() }
+            step("Assert card activation screen is displayed") { assertTangemPayCardActivationScreen() }
             step("Activate the card with '$validLastDigits'") { activateTangemPayPlasticCard(validLastDigits) }
             step("Complete the activation order in WireMock") {
                 completeTangemPayPlasticActivation(plasticActiveState)

@@ -6,9 +6,11 @@ import com.tangem.common.constants.TestConstants.SVS_SEED_PHRASE_12
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.findWireMockRequestBodies
+import com.tangem.common.utils.findWireMockRequestHeaderValuesWithoutQueryParam
 import com.tangem.common.utils.findWireMockRequestHeaders
 import com.tangem.common.utils.findWireMockRequestTimestamps
 import com.tangem.common.utils.findWireMockRequestUrls
+import com.tangem.common.utils.getWireMockRequestCountByHeaderWithoutQueryParam
 import com.tangem.screens.onMarketsScreen
 import com.tangem.screens.onPolymarketMainScreen
 import com.tangem.screens.onPolymarketOnboardingScreen
@@ -30,6 +32,8 @@ internal const val POLYMARKET_AB_TEST_PROPERTY = "uitest.abtests.twi_1576_polyma
 internal const val POLYMARKET_AB_TEST_ON = "on"
 
 internal const val POLYMARKET_WALLET_PATH = "/api/predictions/v1/wallet"
+private const val POLYMARKET_WALLET_ID_HEADER = "wallet-id"
+private const val POLYMARKET_OWNER_ADDRESS_QUERY = "ownerAddress"
 internal const val POLYMARKET_GEOBLOCK_PATH = "/polymarket.com/api/geoblock"
 internal const val POLYMARKET_DEPLOY_PATH = "/api/predictions/v1/wallet/deploy"
 internal const val POLYMARKET_APPROVALS_PATH = "/api/predictions/v1/wallet/approvals"
@@ -130,6 +134,21 @@ fun BaseTestCase.awaitPolymarketMainScreen() {
     awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG) { onPolymarketMainScreen { screen.assertIsDisplayed() } }
 }
 
+fun countPolymarketStatusRequestsByWalletId(): Int = getWireMockRequestCountByHeaderWithoutQueryParam(
+    method = "GET",
+    urlPath = POLYMARKET_WALLET_PATH,
+    header = POLYMARKET_WALLET_ID_HEADER,
+    headerValue = POLYMARKET_WALLET_ID,
+    absentQueryParam = POLYMARKET_OWNER_ADDRESS_QUERY,
+)
+
+fun findPolymarketStatusRequestWalletIds(): List<String> = findWireMockRequestHeaderValuesWithoutQueryParam(
+    method = "GET",
+    urlPath = POLYMARKET_WALLET_PATH,
+    header = POLYMARKET_WALLET_ID_HEADER,
+    absentQueryParam = POLYMARKET_OWNER_ADDRESS_QUERY,
+)
+
 fun BaseTestCase.assertPolymarketDeployRequestMatchesWallet(deployRequestsBefore: Int) {
     val deployBodies = findWireMockRequestBodies(method = "POST", urlPath = POLYMARKET_DEPLOY_PATH)
         .drop(deployRequestsBefore)
@@ -137,7 +156,6 @@ fun BaseTestCase.assertPolymarketDeployRequestMatchesWallet(deployRequestsBefore
     val actual = JSONObject(deployBodies.single())
     val expected = mapOf(
         "ownerAddress" to POLYMARKET_OWNER_ADDRESS,
-        "walletId" to POLYMARKET_WALLET_ID,
         "depositWalletAddress" to POLYMARKET_DEPOSIT_WALLET,
     )
     Assert.assertEquals(expected, actual.keys().asSequence().associateWith { actual.getString(it) })

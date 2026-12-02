@@ -5,38 +5,82 @@ import arrow.core.left
 import arrow.core.right
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStore
+import com.tangem.domain.polymarket.signing.PolymarketRelayerDeadline
+import com.tangem.utils.coroutines.runSuspendCatching
+import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
 
 class PolymarketDepositWalletLock(
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
+    private val withdrawals: PredictionWithdrawalStore,
+    private val appScope: CoroutineScope,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
     private val holders = ConcurrentHashMap<UserWalletId, MutableStateFlow<Holder?>>()
+    private val holds = ConcurrentHashMap<UserWalletId, HoldImpl>()
 
     /** @param action must not take the lock of the same wallet again: the lock is not reentrant */
-    suspend fun <T> withSessionKeyOperation(userWalletId: UserWalletId, action: suspend () -> T): T {
+    suspend fun <T> withSessionKeyOperation(
+        userWalletId: UserWalletId,
+        action: suspend Section.() -> T,
+    ): Either<Busy, T> {
         val holder = holderOf(userWalletId)
         while (!holder.compareAndSet(expect = null, update = Holder.SESSION_KEY_OPERATION)) {
             holder.first { it == null }
         }
-        return holder.releasedAfter(action)
+        return holder.releasedAfter {
+            runUnlessBusy(userWalletId = userWalletId, isBatch = false, isOwnWithdrawal = false, action = action)
+        }
     }
 
-    suspend fun <T> withBatchOrBusy(userWalletId: UserWalletId, action: suspend () -> T): Either<Busy, T> {
+    suspend fun <T> withBatchOrBusy(
+        userWalletId: UserWalletId,
+        isOwnWithdrawal: Boolean = false,
+        action: suspend Section.() -> T,
+    ): Either<Busy, T> {
         val holder = holderOf(userWalletId)
         while (!holder.compareAndSet(expect = null, update = Holder.BATCH)) {
             when (holder.value) {
-                Holder.SESSION_KEY_OPERATION -> return Busy.left()
+                Holder.SESSION_KEY_OPERATION -> return Busy.FAST_TRADING_CHANGE.left()
                 Holder.BATCH -> holder.first { it != Holder.BATCH }
                 null -> Unit
             }
         }
         return holder.releasedAfter {
-            if (isAuthorizationPending(userWalletId)) Busy.left() else action().right()
+            runUnlessBusy(
+                userWalletId = userWalletId,
+                isBatch = true,
+                isOwnWithdrawal = isOwnWithdrawal,
+                action = action,
+            )
+        }
+    }
+
+    fun heldBy(userWalletId: UserWalletId): Busy? = liveHold(userWalletId)?.by
+
+    private suspend fun <T> runUnlessBusy(
+        userWalletId: UserWalletId,
+        isBatch: Boolean,
+        isOwnWithdrawal: Boolean,
+        action: suspend Section.() -> T,
+    ): Either<Busy, T> {
+        val busy = heldBy(userWalletId)
+            ?: Busy.FAST_TRADING_CHANGE.takeIf { isBatch && isAuthorizationPending(userWalletId) }
+            ?: Busy.WITHDRAWAL.takeIf { !isOwnWithdrawal && isWithdrawalHolding(userWalletId) }
+        if (busy != null) return busy.left()
+        val section = SectionImpl(userWalletId)
+        return try {
+            section.action().right()
+        } finally {
+            section.isOpen = false
         }
     }
 
@@ -45,6 +89,22 @@ class PolymarketDepositWalletLock(
             ifLeft = { true },
             ifRight = { pending -> pending?.isInFlight(clock.millis()) == true },
         )
+
+    private suspend fun isWithdrawalHolding(userWalletId: UserWalletId): Boolean =
+        runSuspendCatching { withdrawals.get(userWalletId) }.fold(
+            onSuccess = { record -> record?.holdsWallet(clock.millis()) == true },
+            onFailure = { cause ->
+                TangemLogger.e("The withdrawal record was not read, the deposit wallet stays busy", cause)
+                true
+            },
+        )
+
+    private fun liveHold(userWalletId: UserWalletId): HoldImpl? {
+        val hold = holds[userWalletId] ?: return null
+        if (hold.isLive()) return hold
+        holds.remove(userWalletId, hold)
+        return null
+    }
 
     private fun holderOf(userWalletId: UserWalletId): MutableStateFlow<Holder?> =
         holders.getOrPut(userWalletId) { MutableStateFlow(null) }
@@ -55,7 +115,54 @@ class PolymarketDepositWalletLock(
         value = null
     }
 
-    data object Busy
+    interface Section {
+        fun hold(by: Busy, deadline: String): Hold
+    }
+
+    interface Hold {
+        fun release()
+
+        fun releaseWhen(pollEvery: Duration, isSettled: suspend () -> Boolean)
+    }
+
+    enum class Busy { FAST_TRADING_CHANGE, WITHDRAWAL, CLAIM, APPROVALS }
+
+    private inner class SectionImpl(private val userWalletId: UserWalletId) : Section {
+
+        @Volatile
+        var isOpen = true
+
+        override fun hold(by: Busy, deadline: String): Hold {
+            check(isOpen) { "The deposit wallet section has ended" }
+            return HoldImpl(userWalletId = userWalletId, by = by, deadline = deadline).also { holds[userWalletId] = it }
+        }
+    }
+
+    private inner class HoldImpl(
+        private val userWalletId: UserWalletId,
+        val by: Busy,
+        private val deadline: String,
+    ) : Hold {
+
+        fun isLive(): Boolean = !PolymarketRelayerDeadline.isExpired(deadline = deadline, nowMillis = clock.millis())
+
+        override fun release() {
+            holds.remove(userWalletId, this)
+        }
+
+        override fun releaseWhen(pollEvery: Duration, isSettled: suspend () -> Boolean) {
+            require(pollEvery.isPositive())
+            appScope.launch {
+                while (holds[userWalletId] === this@HoldImpl && isLive()) {
+                    if (runSuspendCatching { isSettled() }.getOrDefault(false)) {
+                        release()
+                        return@launch
+                    }
+                    delay(pollEvery)
+                }
+            }
+        }
+    }
 
     private enum class Holder { SESSION_KEY_OPERATION, BATCH }
 }

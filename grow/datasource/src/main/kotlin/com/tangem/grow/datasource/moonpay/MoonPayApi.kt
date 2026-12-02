@@ -4,6 +4,8 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import retrofit2.http.GET
 import retrofit2.http.Query
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 interface MoonPayApi {
 
@@ -14,20 +16,25 @@ interface MoonPayApi {
     suspend fun getCurrencies(@Query("apiKey") moonPayApiKey: String): List<MoonPayCurrencies>
 }
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class MoonPayUserStatus(
     @Json(name = "isBuyAllowed")
     val isBuyAllowed: Boolean,
     @Json(name = "isSellAllowed")
     val isSellAllowed: Boolean,
+    @SerialName("isAllowed")
     @Json(name = "isAllowed")
     val isMoonpayAllowed: Boolean,
+    @SerialName("alpha3")
     @Json(name = "alpha3")
     val countryCode: String,
+    @SerialName("state")
     @Json(name = "state")
     val stateCode: String,
 )
 
+@Serializable
 @Suppress("BooleanPropertyNaming")
 @JsonClass(generateAdapter = true)
 data class MoonPayCurrencies(
@@ -41,6 +48,7 @@ data class MoonPayCurrencies(
     @Json(name = "metadata") val metadata: MoonPayCurrenciesMetadata? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class MoonPayCurrenciesMetadata(
     @Json(name = "contractAddress") val contractAddress: String?,

@@ -164,7 +164,6 @@ internal class MoneyAccountDeepLinkHandlerTest {
         userWalletsListRepository = userWalletsListRepository,
         moneyAccountStatusFetcher = moneyAccountStatusFetcher,
         moneyAccountStatusSupplier = moneyAccountStatusSupplier,
-        onboardDeepLinkHandler = DefaultTangemPayOnboardDeepLinkHandler(),
     ).handle(
         DeepLinkRequest(
             uri = mockk<Uri> { every { this@mockk.toString() } returns LINK },

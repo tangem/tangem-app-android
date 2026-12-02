@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.express.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExchangeIntentResponse(
 
@@ -13,6 +15,7 @@ data class ExchangeIntentResponse(
     val transactions: List<ExchangeIntentTransaction>,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExchangeIntent(
 
@@ -69,6 +72,7 @@ data class ExchangeIntent(
 )
 
 /** The exchange transactions carry more fields; the intent only needs to know that one was sent. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExchangeIntentTransaction(
 

@@ -15,10 +15,12 @@ import com.tangem.domain.express.models.ExpressOnrampStatus
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
 import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
+import com.tangem.test.mock.earn.MockEarnVault
 import org.junit.jupiter.api.Test
 
 /**
@@ -55,6 +57,23 @@ internal class TxHistoryInfoToTxHistoryDetailsUMConverterTest : TxDetailsConvert
 
         // Assert
         assertThat(result).isInstanceOf(TxHistoryDetailsUM.TwoAssets::class.java)
+    }
+
+    @Test
+    fun `GIVEN earn vault operation WHEN convert THEN SingleAsset titled by the operation`() {
+        // Arrange
+        val vaultTx = EarnVaultTx(
+            operation = MockEarnVault.createEarnVaultOperation(txHash = TX_HASH, submittedAtMillis = TIMESTAMP),
+            isIncoming = false,
+            legs = emptyList(),
+        )
+
+        // Act
+        val result = dispatcher().convert(vaultTx)
+
+        // Assert
+        assertThat(result.header.title).isEqualTo(resourceReference(R.string.transaction_history_deposited))
+        assertThat(result).isInstanceOf(TxHistoryDetailsUM.SingleAsset::class.java)
     }
 
     // endregion

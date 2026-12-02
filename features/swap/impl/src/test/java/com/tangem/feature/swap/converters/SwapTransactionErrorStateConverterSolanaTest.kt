@@ -86,6 +86,10 @@ internal class SwapTransactionErrorStateConverterSolanaTest {
             expectedMessage = R.string.gasless_solana_error_unavailable,
         ),
         ErrorModel(
+            error = SolanaGaslessError.WalletNotLinked,
+            expectedMessage = R.string.gasless_solana_error_unavailable,
+        ),
+        ErrorModel(
             error = SolanaGaslessError.Disabled,
             expectedMessage = R.string.gasless_solana_error_unavailable,
         ),

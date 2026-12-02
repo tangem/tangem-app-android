@@ -2,6 +2,7 @@ package com.tangem.domain.polymarket.interactor
 
 import arrow.core.Either
 import arrow.core.NonEmptyList
+import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.nonEmptyListOf
 import arrow.core.raise.Raise
@@ -90,7 +91,7 @@ class ManagePolymarketSessionKeyInteractor(
         val (sent, pending) = depositWalletLock.withSessionKeyOperation(userWalletId) {
             ensureStillSendable(userWalletId, authorization)
             with(submitter) { sendAuthorization(userWalletId = userWalletId, authorization = authorization) }
-        }
+        }.getOrElse { operationInProgress(it) }
         emit(PolymarketSessionKeyProgress.Authorizing(pending))
         with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
     }
@@ -144,7 +145,7 @@ class ManagePolymarketSessionKeyInteractor(
             val (signed, revoking) = depositWalletLock.withSessionKeyOperation(userWalletId) {
                 val signed = sign(userWalletId, nonEmptyListOf(revoke))
                 signed to with(submitter) { sendRevocation(userWalletId, revocationOf(signed)) }
-            }
+            }.getOrElse { operationInProgress(it) }
             with(submitter) { awaitRevoked(userWalletId, signed.ownerAddress(), revoking) }
         }
 
@@ -152,7 +153,7 @@ class ManagePolymarketSessionKeyInteractor(
         operation(userWalletId, isResume = true) {
             val (sent, pending) = depositWalletLock.withSessionKeyOperation(userWalletId) {
                 with(renewal) { resume(userWalletId) }
-            }
+            }.getOrElse { operationInProgress(it) }
             emit(PolymarketSessionKeyProgress.Authorizing(pending))
             with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
         }
@@ -197,7 +198,7 @@ class ManagePolymarketSessionKeyInteractor(
         val (sent, pending) = depositWalletLock.withSessionKeyOperation(userWalletId) {
             val signed = sign(userWalletId, nonEmptyListOf(authorize), replacedAddress)
             with(submitter) { sendAuthorization(userWalletId = userWalletId, authorization = authorizationOf(signed)) }
-        }
+        }.getOrElse { operationInProgress(it) }
         emit(PolymarketSessionKeyProgress.Authorizing(pending))
         return with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
     }
@@ -218,7 +219,7 @@ class ManagePolymarketSessionKeyInteractor(
                 purpose = purpose,
             )
             with(renewal) { revokeThenAuthorize(userWalletId, interrupted) }
-        }
+        }.getOrElse { operationInProgress(it) }
         emit(PolymarketSessionKeyProgress.Authorizing(pending))
         return with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
     }
@@ -322,6 +323,13 @@ class ManagePolymarketSessionKeyInteractor(
         } finally {
             walletsInOperation.remove(userWalletId)
         }
+    }
+
+    private fun Raise<PolymarketSessionKeyLifecycleError>.operationInProgress(
+        by: PolymarketDepositWalletLock.Busy,
+    ): Nothing {
+        TangemLogger.i("Polymarket session key operation refused: the deposit wallet is held by $by")
+        raise(PolymarketSessionKeyLifecycleError.OperationInProgress)
     }
 
     private fun Raise<PolymarketSessionKeyLifecycleError>.unexpectedBatches(): Nothing =

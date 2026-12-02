@@ -1,16 +1,15 @@
 package com.tangem.data.transaction
 
-import com.squareup.moshi.JsonAdapter
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.domain.transaction.error.GaslessServiceException
-import com.tangem.grow.datasource.gasless.models.GaslessErrorResponse
 
-internal class EvmGaslessSignErrorMapper(private val errorAdapter: JsonAdapter<GaslessErrorResponse>) {
+internal class EvmGaslessSignErrorMapper(private val errorBodyDecoder: NetworkJsonCodec) {
 
     fun map(cause: ApiResponseError): GaslessServiceException {
         val exception = cause.toGaslessServiceException()
         val httpError = cause as? ApiResponseError.HttpException ?: return exception
-        val errorCode = httpError.parseError(errorAdapter)?.code
+        val errorCode = httpError.parseError(errorBodyDecoder)?.code
         return GaslessServiceException(
             httpCode = exception.httpCode,
             message = exception.message,

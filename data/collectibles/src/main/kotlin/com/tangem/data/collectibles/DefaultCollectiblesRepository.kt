@@ -111,7 +111,6 @@ internal class DefaultCollectiblesRepository @Inject constructor(
     override fun getMachineNftsBatchFlow(
         context: CollectibleGachaMachineNftsBatchingContext,
         batchSize: Int,
-        userWalletId: UserWalletId,
     ): CollectibleGachaMachineNftsBatchFlow {
         return BatchListSource(
             fetchDispatcher = dispatchers.io,
@@ -120,12 +119,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             batchFetcher = CollectibleGachaMachineNftsBatchFetcher(
                 batchSize = batchSize,
                 fetchPage = { config, cursor, limit ->
-                    fetchMachineNftsPage(
-                        config = config,
-                        cursor = cursor,
-                        limit = limit,
-                        userWalletId = userWalletId,
-                    )
+                    fetchMachineNftsPage(config = config, cursor = cursor, limit = limit)
                 },
             ),
         ).toBatchFlow()
@@ -301,10 +295,8 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         config: CollectibleGachaMachineNftsListConfig,
         cursor: String?,
         limit: Int,
-        userWalletId: UserWalletId,
     ): CollectibleGachaMachineNftsPage {
         val response = collectiblesApi.getMachineNfts(
-            userWalletId = userWalletId.stringValue,
             externalId = config.externalId,
             cursor = cursor,
             limit = limit,

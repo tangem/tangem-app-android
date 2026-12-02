@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.stakekit.models.response.model.error
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 class StakeKitErrorResponse(
     @Json(name = "message")
@@ -28,6 +30,7 @@ class StakeKitErrorResponse(
     val tags: List<String>? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class StakeKitErrorDetailsDTO(
     @Json(name = "arguments")

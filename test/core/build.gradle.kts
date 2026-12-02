@@ -25,4 +25,5 @@ dependencies {
     api(deps.kotlin.serialization)
     implementation(deps.okHttp)
     implementation(deps.retrofit)
+    implementation(deps.jodatime)
 }

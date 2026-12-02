@@ -1,9 +1,10 @@
 package com.tangem.data.transaction
 
-import com.squareup.moshi.Moshi
 import com.tangem.blockchain.common.Token
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.encode
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.transaction.convertes.GaslessBatchTransactionRequestBuilder
 import com.tangem.data.transaction.convertes.GaslessSignedTransactionResultConverter
@@ -20,9 +21,6 @@ import com.tangem.domain.transaction.models.GaslessTransactionData
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApi
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApiV2
 import com.tangem.grow.datasource.gasless.SingleDeliveryJsonBody
-import com.tangem.grow.datasource.gasless.models.GaslessBatchTransactionRequest
-import com.tangem.grow.datasource.gasless.models.GaslessErrorResponse
-import com.tangem.grow.datasource.gasless.models.GaslessTransactionRequest
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -38,7 +36,7 @@ class DefaultGaslessTransactionRepository(
     private val gaslessTxServiceApiV2: GaslessTxServiceApiV2,
     private val coroutineDispatcherProvider: CoroutineDispatcherProvider,
     private val responseCryptoCurrenciesFactory: ResponseCryptoCurrenciesFactory,
-    moshi: Moshi,
+    private val jsonCodec: NetworkJsonCodec,
 ) : GaslessTransactionRepository {
 
     private val supportedTokensState = MutableStateFlow<Map<Network.ID, Set<CryptoCurrency>>>(hashMapOf())
@@ -49,9 +47,7 @@ class DefaultGaslessTransactionRepository(
     private val gaslessTransactionRequestBuilder = GaslessTransactionRequestBuilder(requestConverter)
     private val gaslessBatchTransactionRequestBuilder = GaslessBatchTransactionRequestBuilder(requestConverter)
     private val signedTransactionResultConverter = GaslessSignedTransactionResultConverter()
-    private val signErrorMapper = EvmGaslessSignErrorMapper(moshi.adapter(GaslessErrorResponse::class.java))
-    private val transactionRequestAdapter = moshi.adapter(GaslessTransactionRequest::class.java)
-    private val batchTransactionRequestAdapter = moshi.adapter(GaslessBatchTransactionRequest::class.java)
+    private val signErrorMapper = EvmGaslessSignErrorMapper(jsonCodec)
 
     override suspend fun getSupportedTokens(network: Network): Set<CryptoCurrency> {
         return withContext(coroutineDispatcherProvider.io) {
@@ -128,7 +124,7 @@ class DefaultGaslessTransactionRepository(
         )
 
         val apiResponse = if (isSingleDelivery) {
-            val body = SingleDeliveryJsonBody(transactionRequestAdapter.toJson(transactionRequest))
+            val body = SingleDeliveryJsonBody(jsonCodec.encode(transactionRequest))
             gaslessTxServiceApiV2.signGaslessTransactionOnce(body)
         } else {
             gaslessTxServiceApiV2.signGaslessTransaction(transactionRequest)
@@ -161,7 +157,7 @@ class DefaultGaslessTransactionRepository(
         )
 
         val apiResponse = if (isSingleDelivery) {
-            val body = SingleDeliveryJsonBody(batchTransactionRequestAdapter.toJson(transactionRequest))
+            val body = SingleDeliveryJsonBody(jsonCodec.encode(transactionRequest))
             gaslessTxServiceApiV2.signGaslessBatchTransactionOnce(body)
         } else {
             gaslessTxServiceApiV2.signGaslessBatchTransaction(transactionRequest)
