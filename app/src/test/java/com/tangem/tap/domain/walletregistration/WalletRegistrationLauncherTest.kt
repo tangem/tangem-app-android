@@ -309,13 +309,12 @@ internal class WalletRegistrationLauncherTest {
         runTest {
             // Arrange
             val nonce = mockk<WalletNonce>()
-            val session = mockk<CardSession> { every { environment.card } returns v8Card(WALLET_PUBLIC_KEY) }
-            stubWalletsListRead(CompletionResult.Success(mockk()))
+            stubWalletsListRead(CompletionResult.Success(walletsListResponse(WALLET_PUBLIC_KEY)))
             every { coldSigner.signerFor(any(), any<CardDTO>()) } returns mockk()
             coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns null.right()
 
             // Act
-            launcher.registerColdInSession(session, v8Card(walletPublicKey = null), nonce, SOURCE)
+            launcher.registerColdInSession(mockk(), v8Card(walletPublicKey = null), nonce, SOURCE)
 
             // Assert
             val expectedWalletId = UserWalletIdBuilder.walletPublicKey(WALLET_PUBLIC_KEY).value
@@ -326,11 +325,10 @@ internal class WalletRegistrationLauncherTest {
     @Test
     fun `GIVEN wallets list without the key WHEN registerColdInSession THEN registration is skipped`() = runTest {
         // Arrange
-        val session = mockk<CardSession> { every { environment.card } returns v8Card(walletPublicKey = null) }
-        stubWalletsListRead(CompletionResult.Success(mockk()))
+        stubWalletsListRead(CompletionResult.Success(walletsListResponse(walletPublicKey = null)))
 
         // Act
-        launcher.registerColdInSession(session, v8Card(walletPublicKey = null), mockk<WalletNonce>(), SOURCE)
+        launcher.registerColdInSession(mockk(), v8Card(walletPublicKey = null), mockk<WalletNonce>(), SOURCE)
 
         // Assert
         coVerify(exactly = 0) { walletRegistrar.prepare(any(), any(), any(), any()) }
@@ -606,16 +604,22 @@ internal class WalletRegistrationLauncherTest {
         every { coldSigner.signerFor(any(), any<CardDTO>()) } returns mockk()
     }
 
-    private fun v8Card(walletPublicKey: ByteArray?): Card {
-        val wallet = mockk<CardWallet>(relaxed = true) {
-            every { publicKey } returns walletPublicKey
-            every { curve } returns EllipticCurve.Secp256k1
-        }
-        return mockk(relaxed = true) {
-            every { cardId } returns V8_CARD_ID
-            every { firmwareVersion } returns FirmwareVersion.v8
-            every { wallets } returns listOf(wallet)
-        }
+    private fun v8Card(walletPublicKey: ByteArray?): Card = v8Card(listOf(cardWallet(walletPublicKey)))
+
+    private fun v8Card(cardWallets: List<CardWallet>): Card = mockk(relaxed = true) {
+        every { cardId } returns V8_CARD_ID
+        every { firmwareVersion } returns FirmwareVersion.v8
+        every { wallets } returns cardWallets
+        every { setWallets(any()) } answers { v8Card(firstArg<List<CardWallet>>()) }
+    }
+
+    private fun cardWallet(walletPublicKey: ByteArray?): CardWallet = mockk(relaxed = true) {
+        every { publicKey } returns walletPublicKey
+        every { curve } returns EllipticCurve.Secp256k1
+    }
+
+    private fun walletsListResponse(walletPublicKey: ByteArray?): ReadWalletsListResponse = mockk {
+        every { wallets } returns listOf(cardWallet(walletPublicKey))
     }
 
     private fun stubWalletsListRead(result: CompletionResult<ReadWalletsListResponse>) {

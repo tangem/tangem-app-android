@@ -215,10 +215,10 @@ class WalletRegistrationLauncher @Inject internal constructor(
         }
 
         val result = suspendCancellableCoroutine { continuation ->
-            ReadWalletsListCommand().run(session) { continuation.resume(it) }
+            ReadWalletsListCommand().run(session) { if (continuation.isActive) continuation.resume(it) }
         }
         return when (result) {
-            is CompletionResult.Success -> session.environment.card ?: card
+            is CompletionResult.Success -> card.setWallets(result.data.wallets)
             is CompletionResult.Failure -> {
                 TangemLogger.e("Cold wallet registration [$source]: wallets list re-read failed: ${result.error}")
                 card
