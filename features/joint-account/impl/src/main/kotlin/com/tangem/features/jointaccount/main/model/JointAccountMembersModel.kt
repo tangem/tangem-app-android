@@ -146,7 +146,7 @@ internal class JointAccountMembersModel @Inject constructor(
     }
 
     fun onPushPermissionResult(result: PushPermissionResult) {
-        pushPermissionPrompt.onSystemRequestResult(result)
+        modelScope.launch { pushPermissionPrompt.onSystemRequestResult(result) }
     }
 
     fun onPause() {
