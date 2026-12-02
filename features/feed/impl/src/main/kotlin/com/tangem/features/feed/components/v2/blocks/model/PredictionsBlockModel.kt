@@ -5,6 +5,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
 import com.tangem.features.polymarket.api.PredictionsAvailability
@@ -25,6 +26,7 @@ import javax.inject.Inject
 
 @Stable
 @ModelScoped
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class PredictionsBlockModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val predictionsAvailability: PredictionsAvailability,
@@ -39,7 +41,15 @@ internal class PredictionsBlockModel @Inject constructor(
     private val isExperimentOn = MutableStateFlow(false)
 
     init {
-        combine(isExperimentOn, hasOnboardedWallet()) { isOn, hasAccount -> isOn || hasAccount }
+        eligibleWalletIds()
+            .flatMapLatest { walletIds ->
+                if (walletIds.isEmpty()) {
+                    flowOf(false)
+                } else {
+                    combine(isExperimentOn, hasOnboardedWallet(walletIds)) { isOn, hasAccount -> isOn || hasAccount }
+                }
+            }
+            .distinctUntilChanged()
             .onEach { isVisible.value = it }
             .launchIn(modelScope)
         refreshVisibility()
@@ -51,16 +61,10 @@ internal class PredictionsBlockModel @Inject constructor(
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun hasOnboardedWallet(): Flow<Boolean> = userWalletsListRepository.userWallets
+    private fun eligibleWalletIds(): Flow<List<UserWalletId>> = userWalletsListRepository.userWallets
         .map { wallets -> wallets.orEmpty().filter(getPolymarketEligibleWallets::isEligible).map(UserWallet::walletId) }
         .distinctUntilChanged()
-        .flatMapLatest { walletIds ->
-            if (walletIds.isEmpty()) {
-                flowOf(false)
-            } else {
-                combine(walletIds.map(polymarketOnboardedStore::isOnboarded)) { flags -> flags.any { it } }
-            }
-        }
-        .distinctUntilChanged()
+
+    private fun hasOnboardedWallet(walletIds: List<UserWalletId>): Flow<Boolean> =
+        combine(walletIds.map(polymarketOnboardedStore::isOnboarded)) { flags -> flags.any { it } }
 }
