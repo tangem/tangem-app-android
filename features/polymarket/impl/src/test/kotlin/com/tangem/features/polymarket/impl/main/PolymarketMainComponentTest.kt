@@ -159,6 +159,7 @@ internal class PolymarketMainComponentTest {
         getPolymarketCategoriesUseCase = getPolymarketCategoriesUseCase,
         predictionAccountStatusSupplier = predictionAccountStatusSupplier,
         refreshPredictionDepositRequisitesInteractor = refreshRequisites,
+        bridgeRepository = mockk(relaxed = true),
         regionAccess = PredictionRegionAccess(
             checkPolymarketGeoblockUseCase = checkGeoblock,
             dispatchers = TestingCoroutineDispatcherProvider(),
