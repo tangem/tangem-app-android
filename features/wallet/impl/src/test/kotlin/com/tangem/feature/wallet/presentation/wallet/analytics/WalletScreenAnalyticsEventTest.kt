@@ -70,6 +70,16 @@ internal class WalletScreenAnalyticsEventTest {
         )
     }
 
+    @Test
+    fun `GIVEN shtorka auto open WHEN event built THEN it matches the spec`() {
+        // Act
+        val actual = WalletScreenAnalyticsEvent.MarketsScreenAutoOpen()
+
+        // Assert
+        assertThat(actual.id).isEqualTo("[Markets] Markets Screen Auto Open")
+        assertThat(actual.params).isEqualTo(emptyMap<String, String>())
+    }
+
     private fun createScreenOpened(accountsCount: Int?) = WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
         hasMobileWallet = false,
         accountsCount = accountsCount,

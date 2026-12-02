@@ -12,6 +12,7 @@ import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
 import com.tangem.datasource.local.preferences.utils.getSyncOrNull
 import com.tangem.datasource.local.preferences.utils.store
+import com.tangem.domain.settings.models.ShtorkaAutoOpenState
 import com.tangem.domain.settings.usercountry.models.UserCountry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.datastore.MockStateDataStore
@@ -23,6 +24,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -170,6 +172,29 @@ internal class DefaultSettingsRepositoryTest {
     }
 
     private val storePreferencesKeys = StorePreferencesKeys()
+
+    @Test
+    fun `GIVEN nothing stored WHEN getShtorkaAutoOpenState THEN enabled and never opened`() = runTest {
+        // Act
+        val actual = createRepository().getShtorkaAutoOpenState().first()
+
+        // Assert
+        assertThat(actual).isEqualTo(ShtorkaAutoOpenState(isDisabled = false, lastOpenedAtMillis = null))
+    }
+
+    @Test
+    fun `GIVEN auto opened and then disabled WHEN getShtorkaAutoOpenState THEN both survive`() = runTest {
+        // Arrange
+        val repository = createRepository()
+
+        // Act
+        repository.setShtorkaAutoOpenedAt(millis = 42L)
+        repository.disableShtorkaAutoOpen()
+        val actual = createRepository().getShtorkaAutoOpenState().first()
+
+        // Assert
+        assertThat(actual).isEqualTo(ShtorkaAutoOpenState(isDisabled = true, lastOpenedAtMillis = 42L))
+    }
 
     private fun createRepository(preferencesStore: AppPreferencesStore = appPreferencesStore) = DefaultSettingsRepository(
         appPreferencesStore = preferencesStore,
