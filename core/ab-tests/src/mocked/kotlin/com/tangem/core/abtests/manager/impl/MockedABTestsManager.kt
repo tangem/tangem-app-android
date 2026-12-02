@@ -18,6 +18,9 @@ internal class MockedABTestsManager : ABTestsManager by StubABTestsManager() {
 
     override fun getCachedValue(key: String): String? = peekValue(key)
 
+    override fun getCachedValue(key: String, defaultValue: String, target: ABTestTarget): String =
+        peekValue(key) ?: defaultValue
+
     private companion object {
         const val PROPERTY_PREFIX = "uitest.abtests."
         const val PAYLOAD_SUFFIX = ".payload"
