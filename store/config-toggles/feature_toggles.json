@@ -82,5 +82,9 @@
     {
         "name": "TWI_1975_MARKETS_CHARTS_CHANGE_BUTTON_ADD_FUNDS_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_20133_DEVICE_KEY_MIGRATION_ENABLED",
+        "version": "undefined"
     }
 ]
