@@ -1,5 +1,7 @@
 package com.tangem.features.foryou.impl.tokensummary.model
 
+import arrow.core.Either
+import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
@@ -27,6 +29,9 @@ import com.tangem.features.foryou.impl.tokensummary.entity.BottomButtonUM
 import com.tangem.features.foryou.impl.tokensummary.entity.IndicatorType
 import com.tangem.features.foryou.impl.tokensummary.entity.PeriodPickerUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenIndicatorUM
+import com.tangem.domain.markets.CoinIndicators.Reading.Timeframe
+import com.tangem.features.foryou.impl.tokensummary.entity.TokenSentimentUM
+import com.tangem.features.foryou.impl.tokensummary.model.converter.TokenSentimentConverter
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryUm
 import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import com.tangem.features.foryou.model.ForYouPeriod
@@ -41,6 +46,7 @@ import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -93,6 +99,7 @@ internal class TokenSummaryModelTest {
     fun setup() {
         clearMocks(analyticsEventHandler, router, answers = false)
         swapHoldingsState.value = SwapHoldingsState.Loading
+        every { forYouFeatureToggles.isTokenOutlookStatesEnabled } returns false
         coEvery { fetchCoinIndicatorsUseCase(any(), any()) } returns Unit.right()
         every { getCoinIndicatorsUpdatesUseCase() } returns MutableStateFlow(emptyMap())
     }
@@ -293,6 +300,80 @@ internal class TokenSummaryModelTest {
                 analyticsEventHandler.send(ForYouAnalyticsEvent.IndicatorInfo(info = "MA Cross"))
             }
         }
+    }
+
+    @Nested
+    inner class IndicatorsRequest {
+
+        private val cantLoadData = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = true)
+            .convertNoResponse()
+
+        @Test
+        fun `GIVEN states enabled and cold cache WHEN request is pending THEN sentiment is Loading`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenOutlookStatesEnabled } returns true
+            val response = CompletableDeferred<Either<Throwable, Unit>>()
+            coEvery { fetchCoinIndicatorsUseCase(any(), any()) } coAnswers { response.await() }
+
+            // Act
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.tokenSentiment).isEqualTo(TokenSentimentUM.Loading)
+            response.complete(Unit.right())
+        }
+
+        @Test
+        fun `GIVEN states enabled and cold cache WHEN request succeeds without the symbol THEN cant load data`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isTokenOutlookStatesEnabled } returns true
+                val response = CompletableDeferred<Either<Throwable, Unit>>()
+                coEvery { fetchCoinIndicatorsUseCase(any(), any()) } coAnswers { response.await() }
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                advanceUntilIdle()
+
+                // Act
+                response.complete(Unit.right())
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.tokenSentiment).isEqualTo(cantLoadData)
+            }
+
+        @Test
+        fun `GIVEN states enabled and cold cache WHEN request fails THEN cant load data`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenOutlookStatesEnabled } returns true
+            val response = CompletableDeferred<Either<Throwable, Unit>>()
+            coEvery { fetchCoinIndicatorsUseCase(any(), any()) } coAnswers { response.await() }
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Act
+            response.complete(IllegalStateException("no network").left())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.tokenSentiment).isEqualTo(cantLoadData)
+        }
+
+        @Test
+        fun `GIVEN states disabled and cold cache WHEN request is pending THEN sentiment is NoResponse as before`() =
+            runTest {
+                // Arrange
+                val response = CompletableDeferred<Either<Throwable, Unit>>()
+                coEvery { fetchCoinIndicatorsUseCase(any(), any()) } coAnswers { response.await() }
+
+                // Act
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.tokenSentiment).isEqualTo(TokenSentimentUM.Empty.NoResponse)
+                response.complete(Unit.right())
+            }
     }
 
     /** The clicked row: analytics reports its [IndicatorType], not the backend name shown as [title] */
