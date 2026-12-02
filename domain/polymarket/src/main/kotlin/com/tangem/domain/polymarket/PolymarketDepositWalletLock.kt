@@ -75,8 +75,12 @@ class PolymarketDepositWalletLock(
     fun heldBy(userWalletId: UserWalletId): Busy? = liveHold(userWalletId)?.by
 
     fun releaseIfHeldBy(userWalletId: UserWalletId, by: Busy) {
-        liveHold(userWalletId)?.takeIf { it.by == by }?.release()
+        liveHold(userWalletId)?.takeIf { it.by == by }?.let { hold -> holds.remove(userWalletId, hold) }
     }
+
+    suspend fun batchRefusal(userWalletId: UserWalletId, replacing: Busy? = null): Busy? =
+        Busy.FAST_TRADING_CHANGE.takeIf { holders[userWalletId]?.value == Holder.SESSION_KEY_OPERATION }
+            ?: refusal(userWalletId = userWalletId, isBatch = true, isOwnWithdrawal = false, replacing = replacing)
 
     private suspend fun <T> runUnlessBusy(
         userWalletId: UserWalletId,
@@ -85,17 +89,29 @@ class PolymarketDepositWalletLock(
         replacing: Busy?,
         action: suspend Section.() -> T,
     ): Either<Busy, T> {
-        val busy = heldBy(userWalletId)?.takeIf { it != replacing }
-            ?: Busy.FAST_TRADING_CHANGE.takeIf { isBatch && isAuthorizationPending(userWalletId) }
-            ?: Busy.WITHDRAWAL.takeIf { !isOwnWithdrawal && isWithdrawalHolding(userWalletId) }
+        val busy = refusal(
+            userWalletId = userWalletId,
+            isBatch = isBatch,
+            isOwnWithdrawal = isOwnWithdrawal,
+            replacing = replacing,
+        )
         if (busy != null) return busy.left()
-        val section = SectionImpl(userWalletId)
+        val section = SectionImpl(userWalletId, replacing)
         return try {
             section.action().right()
         } finally {
             section.isOpen = false
         }
     }
+
+    private suspend fun refusal(
+        userWalletId: UserWalletId,
+        isBatch: Boolean,
+        isOwnWithdrawal: Boolean,
+        replacing: Busy?,
+    ): Busy? = heldBy(userWalletId)?.takeIf { it != replacing }
+        ?: Busy.FAST_TRADING_CHANGE.takeIf { isBatch && isAuthorizationPending(userWalletId) }
+        ?: Busy.WITHDRAWAL.takeIf { !isOwnWithdrawal && isWithdrawalHolding(userWalletId) }
 
     private suspend fun isAuthorizationPending(userWalletId: UserWalletId): Boolean =
         pendingAuthorizations.get(userWalletId).fold(
@@ -140,27 +156,38 @@ class PolymarketDepositWalletLock(
 
     enum class Busy { FAST_TRADING_CHANGE, WITHDRAWAL, CLAIM, APPROVALS }
 
-    private inner class SectionImpl(private val userWalletId: UserWalletId) : Section {
+    private inner class SectionImpl(
+        private val userWalletId: UserWalletId,
+        private val replacing: Busy?,
+    ) : Section {
 
         @Volatile
         var isOpen = true
 
         override fun hold(by: Busy, deadline: String): Hold {
             check(isOpen) { "The deposit wallet section has ended" }
-            return HoldImpl(userWalletId = userWalletId, by = by, deadline = deadline).also { holds[userWalletId] = it }
+            val predecessor = liveHold(userWalletId)?.takeIf { it.by == replacing }
+            val held = listOfNotNull(deadline, predecessor?.deadline).maxBy { it.toLongOrNull() ?: Long.MIN_VALUE }
+            return HoldImpl(userWalletId = userWalletId, by = by, deadline = held, predecessor = predecessor)
+                .also { holds[userWalletId] = it }
         }
     }
 
     private inner class HoldImpl(
         private val userWalletId: UserWalletId,
         val by: Busy,
-        private val deadline: String,
+        val deadline: String,
+        private val predecessor: HoldImpl?,
     ) : Hold {
 
         fun isLive(): Boolean = !PolymarketRelayerDeadline.isExpired(deadline = deadline, nowMillis = clock.millis())
 
         override fun release() {
-            holds.remove(userWalletId, this)
+            if (predecessor?.isLive() == true) {
+                holds.replace(userWalletId, this, predecessor)
+            } else {
+                holds.remove(userWalletId, this)
+            }
         }
 
         override fun releaseWhen(pollEvery: Duration, isSettled: suspend () -> Boolean) {
@@ -168,7 +195,7 @@ class PolymarketDepositWalletLock(
             appScope.launch {
                 while (holds[userWalletId] === this@HoldImpl && isLive()) {
                     if (runSuspendCatching { isSettled() }.getOrDefault(false)) {
-                        release()
+                        holds.remove(userWalletId, this@HoldImpl)
                         return@launch
                     }
                     delay(pollEvery)
