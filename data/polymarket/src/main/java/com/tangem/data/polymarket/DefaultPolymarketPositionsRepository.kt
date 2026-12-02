@@ -126,7 +126,12 @@ internal class DefaultPolymarketPositionsRepository @Inject constructor(
         conditionIds: Set<String>,
     ): Either<PolymarketPositionsError, PolymarketHeldSharesSnapshot> {
         val requested = conditionIds.filter(CONDITION_ID::matches).associateBy { it.lowercase() }
-        if (requested.isEmpty()) return PolymarketHeldSharesSnapshot(shares = emptyList(), fetchedAt = null).right()
+        if (requested.isEmpty()) {
+            return PolymarketHeldSharesSnapshot(
+                shares = emptyList(),
+                fetchedAt = emptyMap(),
+            ).right()
+        }
 
         return either {
             val snapshots = requested.keys.sorted().chunked(MAX_CONDITION_IDS_PER_REQUEST).map { chunk ->
@@ -140,12 +145,12 @@ internal class DefaultPolymarketPositionsRepository @Inject constructor(
                             ),
                         )
                     },
-                    convert = { response -> response.toSnapshot(requested) },
+                    convert = { response -> response.toSnapshot(requested, chunk) },
                 ).bind()
             }
             PolymarketHeldSharesSnapshot(
                 shares = snapshots.flatMap { it.shares },
-                fetchedAt = snapshots.mapNotNull { it.fetchedAt }.minOrNull(),
+                fetchedAt = snapshots.fold(emptyMap()) { fetchedAt, snapshot -> fetchedAt + snapshot.fetchedAt },
             )
         }
     }
@@ -194,20 +199,23 @@ private val PolymarketPositionsPageRequest.limit: Int?
 private val PolymarketPositionsPageRequest.cursor: String?
     get() = (this as? PolymarketPositionsPageRequest.Next)?.cursor
 
-private fun PolymarketOwnedSharesResponse.toSnapshot(requested: Map<String, String>) = PolymarketHeldSharesSnapshot(
-    shares = markets.flatMap { market ->
-        val conditionId = requested[market.conditionId.lowercase()] ?: return@flatMap emptyList()
-        market.outcomes.filter { it.shares.signum() > 0 }.map { outcome ->
-            PolymarketHeldShares(
-                id = PolymarketPositionId(conditionId = conditionId, assetId = outcome.assetId),
-                size = outcome.shares,
-                avgPrice = outcome.avgPrice,
-                curPrice = outcome.curPrice,
-            )
-        }
-    },
-    fetchedAt = dataFetchedAt?.let(Instant::parse),
-)
+private fun PolymarketOwnedSharesResponse.toSnapshot(requested: Map<String, String>, chunk: List<String>) =
+    PolymarketHeldSharesSnapshot(
+        shares = markets.flatMap { market ->
+            val conditionId = requested[market.conditionId.lowercase()] ?: return@flatMap emptyList()
+            market.outcomes.filter { it.shares.signum() > 0 }.map { outcome ->
+                PolymarketHeldShares(
+                    id = PolymarketPositionId(conditionId = conditionId, assetId = outcome.assetId),
+                    size = outcome.shares,
+                    avgPrice = outcome.avgPrice,
+                    curPrice = outcome.curPrice,
+                )
+            }
+        },
+        fetchedAt = dataFetchedAt?.let(Instant::parse)
+            ?.let { fetchedAt -> chunk.associate { requested.getValue(it) to fetchedAt } }
+            .orEmpty(),
+    )
 
 private val CONDITION_ID = Regex("0x[0-9a-fA-F]{64}")
 
