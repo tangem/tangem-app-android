@@ -54,6 +54,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -185,7 +186,7 @@ internal class DefaultPredictionAccountStatusFetcherTest {
     }
 
     @Test
-    fun `GIVEN a ready wallet WHEN invoke THEN a deposits scan is asked for once per launch`() = runTest {
+    fun `GIVEN a ready wallet WHEN invoke THEN a launch deposits scan is requested`() = runTest {
         // Arrange
         coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
         coEvery { getWalletStatus.invoke(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
@@ -198,6 +199,24 @@ internal class DefaultPredictionAccountStatusFetcherTest {
 
         // Assert
         verify(exactly = 1) { reconcileDeposits.reconcileOncePerLaunch(ADDRESSES) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideUnusableCredentials")
+    fun `GIVEN unusable credentials WHEN invoke THEN no launch deposits scan is requested`(
+        error: PolymarketAuthError,
+    ) = runTest {
+        // Arrange
+        coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
+        coEvery { getWalletStatus.invoke(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+        coEvery { getBalance.invoke(ADDRESSES) } returns error.left()
+        val store = createStore(testScope = this)
+
+        // Act
+        createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
+
+        // Assert
+        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any()) }
     }
 
     @Test
@@ -883,6 +902,11 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         coEvery { getBalance.invoke(ADDRESSES) } returns
             PolymarketBalanceAllowance(balance = balance, allowances = null).right()
     }
+
+    private fun provideUnusableCredentials() = listOf(
+        PolymarketAuthError.KeyNotFound,
+        PolymarketAuthError.InvalidSignature,
+    )
 
     private fun createFetcher(store: PredictionAccountStatusStore) = DefaultPredictionAccountStatusFetcher(
         statusStore = store,

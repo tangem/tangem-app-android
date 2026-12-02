@@ -2586,7 +2586,7 @@ internal class SwapModel @Inject constructor(
     }
 
     private fun openPredictionFundingWindow() {
-        if (isPredictionTopUpFlow) predictionFundingWindow.open(params.userWalletId)
+        if (isPredictionTopUpFlow) predictionFundingWindow.openForDeposit(params.userWalletId)
     }
 
     private fun sendTransferInProgressEvent(isTangemPay: Boolean) {

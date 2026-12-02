@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -29,7 +30,15 @@ class DefaultPredictionFundingWindow(
     private val states = MutableStateFlow<Map<UserWalletId, State>>(emptyMap())
 
     override fun open(userWalletId: UserWalletId) {
-        val sent = State.Sent(sentAt = currentTimeMillis(), balanceAtOpen = null)
+        open(userWalletId = userWalletId, isDeposit = false)
+    }
+
+    override fun openForDeposit(userWalletId: UserWalletId) {
+        open(userWalletId = userWalletId, isDeposit = true)
+    }
+
+    private fun open(userWalletId: UserWalletId, isDeposit: Boolean) {
+        val sent = State.Sent(sentAt = currentTimeMillis(), balanceAtOpen = null, isDeposit = isDeposit)
         states.update { it + (userWalletId to sent) }
         appScope.launch { snapshotBalance(userWalletId = userWalletId, sent = sent) }
     }
@@ -66,27 +75,35 @@ class DefaultPredictionFundingWindow(
             now + config.fundingWindow.inWholeMilliseconds,
             sent.sentAt + config.fundingWindowMaxAge.inWholeMilliseconds,
         )
-        val counting = State.Counting(deadline = deadline, balanceAtOpen = sent.balanceAtOpen)
-        states.update { current ->
+        val counting = State.Counting(
+            deadline = deadline,
+            balanceAtOpen = sent.balanceAtOpen,
+            isDeposit = sent.isDeposit,
+        )
+        val previous = states.getAndUpdate { current ->
             when {
                 current[userWalletId] != sent -> current
                 deadline <= now -> current - userWalletId
                 else -> current + (userWalletId to counting)
             }
         }
+        if (previous[userWalletId] == sent && deadline <= now) onClosed(userWalletId = userWalletId, state = sent)
     }
 
     private suspend fun closeWhenSettled(userWalletId: UserWalletId, counting: State.Counting) {
         val remainingMillis = (counting.deadline - currentTimeMillis())
             .coerceIn(0, config.fundingWindow.inWholeMilliseconds)
 
-        val hasBalanceChanged = withTimeoutOrNull(remainingMillis) {
+        withTimeoutOrNull(remainingMillis) {
             awaitBalanceChange(userWalletId = userWalletId, balanceAtOpen = counting.balanceAtOpen)
-        } != null
+        }
 
-        states.update { if (it[userWalletId] == counting) it - userWalletId else it }
+        val previous = states.getAndUpdate { if (it[userWalletId] == counting) it - userWalletId else it }
+        if (previous[userWalletId] == counting) onClosed(userWalletId = userWalletId, state = counting)
+    }
 
-        if (hasBalanceChanged) reconcilePredictionDeposits.reconcileAfterDeposit(userWalletId = userWalletId)
+    private fun onClosed(userWalletId: UserWalletId, state: State) {
+        if (state.isDeposit) reconcilePredictionDeposits.reconcileAfterDeposit(userWalletId = userWalletId)
     }
 
     private suspend fun awaitBalanceChange(userWalletId: UserWalletId, balanceAtOpen: BigDecimal?) {
@@ -104,9 +121,19 @@ class DefaultPredictionFundingWindow(
 
     private sealed interface State {
         val balanceAtOpen: BigDecimal?
+        val isDeposit: Boolean
 
-        data class Sent(val sentAt: Long, override val balanceAtOpen: BigDecimal?) : State
-        data class Counting(val deadline: Long, override val balanceAtOpen: BigDecimal?) : State
+        data class Sent(
+            val sentAt: Long,
+            override val balanceAtOpen: BigDecimal?,
+            override val isDeposit: Boolean,
+        ) : State
+
+        data class Counting(
+            val deadline: Long,
+            override val balanceAtOpen: BigDecimal?,
+            override val isDeposit: Boolean,
+        ) : State
     }
 
     private companion object {

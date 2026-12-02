@@ -1325,7 +1325,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { predictionFundingWindow.open(userWalletId) }
+        verify(exactly = 1) { predictionFundingWindow.openForDeposit(userWalletId) }
         verify { router.replaceAll(SwapRoute.Success) }
         model.onDestroy()
     }
@@ -1340,7 +1340,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { predictionFundingWindow.open(userWalletId) }
+        verify(exactly = 1) { predictionFundingWindow.openForDeposit(userWalletId) }
         verify { router.replaceAll(SwapRoute.Success) }
         model.onDestroy()
     }
@@ -1524,7 +1524,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { predictionFundingWindow.open(any()) }
+        verify(exactly = 0) { predictionFundingWindow.openForDeposit(any()) }
         verify { router.replaceAll(SwapRoute.Success) }
         model.onDestroy()
     }
