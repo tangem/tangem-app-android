@@ -92,6 +92,8 @@ internal fun TesterActionsScreen(state: TesterActionsContentState, modifier: Mod
             um = state.upgradeBannerThresholdUM,
             onCheckClick = { shouldShowUpgradeBannerBalanceInput = true },
         )
+
+        adOfferToolsItem(um = state.adOfferToolsUM)
     }
 
     if (shouldShowUpgradeBannerBalanceInput) {
@@ -286,6 +288,12 @@ private fun TesterActionsScreenSample(modifier: Modifier = Modifier) {
                 upgradeBannerThresholdUM = TesterActionsContentState.UpgradeBannerThresholdUM(
                     onCheckUsdBalance = {},
                     onResetClick = {},
+                ),
+                adOfferToolsUM = TesterActionsContentState.AdOfferToolsUM(
+                    storedKey = "offer_tron_swap",
+                    onSendClick = { _, _, _ -> },
+                    onResetClick = {},
+                    onRestartClick = {},
                 ),
                 onBackClick = {},
             ),
