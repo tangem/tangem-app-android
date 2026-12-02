@@ -40,7 +40,6 @@ import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
-import com.tangem.domain.polymarket.PredictionWithdrawalStore
 import com.tangem.domain.polymarket.flow.PredictionWithdrawalTracker
 import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInteractor
 import com.tangem.domain.polymarket.model.PredictionWithdrawDestination
@@ -137,9 +136,6 @@ internal abstract class SwapModelTestBase {
     protected val submitPredictionWithdrawalInteractor: SubmitPredictionWithdrawalInteractor = mockk(relaxed = true)
     protected val withdrawFromCollectiblesVaultUseCase: WithdrawFromCollectiblesVaultUseCase = mockk(relaxed = true)
     protected val predictionWithdrawalTracker: PredictionWithdrawalTracker = mockk(relaxUnitFun = true)
-    protected val predictionWithdrawalStore: PredictionWithdrawalStore = mockk {
-        coEvery { this@mockk.get(any()) } returns null
-    }
     protected val predictionFundingWindow: PredictionFundingWindow = mockk(relaxUnitFun = true)
     protected val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase = mockk(relaxed = true)
     protected val polymarketWalletRelinker: PolymarketWalletRelinker = mockk(relaxed = true)
@@ -304,7 +300,6 @@ internal abstract class SwapModelTestBase {
         submitPredictionWithdrawalInteractor = submitPredictionWithdrawalInteractor,
         withdrawFromCollectiblesVaultUseCase = withdrawFromCollectiblesVaultUseCase,
         predictionWithdrawalTracker = predictionWithdrawalTracker,
-        predictionWithdrawalStore = predictionWithdrawalStore,
         predictionFundingWindow = predictionFundingWindow,
         derivePolymarketAddressesUseCase = derivePolymarketAddressesUseCase,
         allowPermissionsHandler = allowPermissionsHandler,
