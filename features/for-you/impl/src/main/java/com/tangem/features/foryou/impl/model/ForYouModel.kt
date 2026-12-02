@@ -434,7 +434,6 @@ internal class ForYouModel @Inject constructor(
                     emptySet()
                 }
             }
-            .filter { it.isNotEmpty() }
             .distinctUntilChanged()
             .map { symbols -> claimIndicatorSymbols(symbols) }
             .filter { it.isNotEmpty() }

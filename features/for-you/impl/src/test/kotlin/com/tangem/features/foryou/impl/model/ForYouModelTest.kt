@@ -774,6 +774,28 @@ internal class ForYouModelTest {
             }
 
         @Test
+        fun `GIVEN top fetch failed WHEN portfolio emptied and restored THEN top symbols are fetched again`() =
+            runTest {
+                // Arrange
+                val currencies = listOf(createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal("100"))))
+                val mapFlow = stubSelectedWalletMap(
+                    map = linkedMapOf(WALLET_ID to createAccountStatusList(currencies)),
+                )
+                coEvery { fetchCoinIndicatorsUseCase(listOf("BTC"), any()) } returns RuntimeException("down").left()
+                createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Act
+                mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(emptyList()))
+                advanceUntilIdle()
+                mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(currencies))
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 2) { fetchCoinIndicatorsUseCase(listOf("BTC"), any()) }
+            }
+
+        @Test
         fun `GIVEN only zero balances and toggle on WHEN advanced THEN displayed asset symbols are fetched`() =
             runTest {
                 // Arrange — the empty state lists the held assets with badges, so their indicators are needed
