@@ -1229,7 +1229,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                         shares = HELD,
                         fee = BigDecimal("0.4"),
                         total = BigDecimal("10.61"),
-                        executionPrice = BigDecimal("0.214894"),
+                        executionPrice = BigDecimal("0.2148939796836772"),
                     ),
                     market = model.uiState.value.market.copy(outcomePrice = "21.5¢"),
                     side = PredictionOrderSide.SELL,
