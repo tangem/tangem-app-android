@@ -9,5 +9,6 @@ internal data class CallProtectionUM(
     val isContactSupportAvailable: Boolean,
     val onBannerClick: () -> Unit,
     val onWarningDismiss: () -> Unit,
+    val onGotItClick: () -> Unit,
     val onContactSupportClick: () -> Unit,
 )

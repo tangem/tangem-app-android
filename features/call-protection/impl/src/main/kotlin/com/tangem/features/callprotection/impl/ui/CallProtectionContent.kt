@@ -181,6 +181,7 @@ private fun CallProtectionContentPreview() {
                 isContactSupportAvailable = true,
                 onBannerClick = {},
                 onWarningDismiss = {},
+                onGotItClick = {},
                 onContactSupportClick = {},
             ),
             modifier = Modifier.fillMaxSize(),

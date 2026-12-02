@@ -13,7 +13,8 @@ android {
 dependencies {
     api(projects.features.callProtection.api)
 
-    implementation(projects.features.usedesk.api)
+    implementation(projects.core.analytics)
+    implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
     implementation(projects.core.res)
@@ -24,6 +25,8 @@ dependencies {
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
     implementation(projects.domain.wallets)
+
+    implementation(projects.features.usedesk.api)
 
     implementation(deps.compose.animation)
     implementation(deps.compose.foundation)

@@ -3,6 +3,7 @@ package com.tangem.features.callprotection.impl.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.models.WalletMetaInfo
@@ -12,6 +13,7 @@ import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.callprotection.impl.CallProtectionFeatureToggles
+import com.tangem.features.callprotection.impl.analytics.CallProtectionAnalyticsEvent
 import com.tangem.features.callprotection.impl.detector.ActiveCallDetector
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -34,6 +36,7 @@ internal class CallProtectionModelTest {
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase = mockk()
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private val isCallActive = MutableStateFlow(false)
     private val userWalletId = UserWalletId("0011")
@@ -50,6 +53,7 @@ internal class CallProtectionModelTest {
             getSelectedWalletSyncUseCase,
             getWalletMetaInfoUseCase,
             router,
+            analyticsEventHandler,
         )
         isCallActive.value = false
         every { activeCallDetector.isCallActive } returns isCallActive
@@ -156,6 +160,102 @@ internal class CallProtectionModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN toggle disabled WHEN call is active THEN banner shown event not sent`() = runTest {
+        // Arrange
+        every { featureToggles.isCallProtectionEnabled } returns false
+        isCallActive.value = true
+
+        // Act
+        val model = createSubscribedModel()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN toggle enabled WHEN call starts twice THEN banner shown event sent per appearance`() = runTest {
+        // Arrange
+        val model = createSubscribedModel()
+
+        // Act
+        isCallActive.value = true
+        advanceUntilIdle()
+        isCallActive.value = false
+        advanceUntilIdle()
+        isCallActive.value = true
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 2) { analyticsEventHandler.send(CallProtectionAnalyticsEvent.BannerShown()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN banner visible WHEN banner clicked THEN description shown event sent`() = runTest {
+        // Arrange
+        val model = createSubscribedModel()
+
+        // Act
+        model.state.value.onBannerClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(CallProtectionAnalyticsEvent.DescriptionShown()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN warning shown WHEN got it clicked THEN warning hidden and got it event sent`() = runTest {
+        // Arrange
+        val model = createSubscribedModel()
+        model.state.value.onBannerClick()
+        advanceUntilIdle()
+
+        // Act
+        model.state.value.onGotItClick()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.state.value.isWarningShown).isFalse()
+        verify(exactly = 1) { analyticsEventHandler.send(CallProtectionAnalyticsEvent.GotItClicked()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN warning shown WHEN contact support clicked THEN support event sent`() = runTest {
+        // Arrange
+        val model = createSubscribedModel()
+        model.state.value.onBannerClick()
+        advanceUntilIdle()
+
+        // Act
+        model.state.value.onContactSupportClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(CallProtectionAnalyticsEvent.SupportClicked()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN warning shown WHEN dismissed by close or swipe THEN no button event sent`() = runTest {
+        // Arrange
+        val model = createSubscribedModel()
+        model.state.value.onBannerClick()
+        advanceUntilIdle()
+
+        // Act
+        model.state.value.onWarningDismiss()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(CallProtectionAnalyticsEvent.GotItClicked()) }
+        verify(exactly = 0) { analyticsEventHandler.send(CallProtectionAnalyticsEvent.SupportClicked()) }
+        model.onDestroy()
+    }
+
     private fun TestScope.createSubscribedModel(): CallProtectionModel {
         val model = CallProtectionModel(
             dispatchers = createTestingCoroutineDispatcherProvider(),
@@ -164,6 +264,7 @@ internal class CallProtectionModelTest {
             getSelectedWalletSyncUseCase = getSelectedWalletSyncUseCase,
             getWalletMetaInfoUseCase = getWalletMetaInfoUseCase,
             router = router,
+            analyticsEventHandler = analyticsEventHandler,
         )
         backgroundScope.launch { model.state.collect {} }
         advanceUntilIdle()

@@ -82,7 +82,7 @@ private fun WarningFooter(state: CallProtectionUM) {
                 variant = TangemButton.Variant.Primary,
                 size = TangemButton.Size.X12,
                 text = resourceReference(R.string.common_got_it),
-                onClick = state.onWarningDismiss,
+                onClick = state.onGotItClick,
             )
         }
     }
@@ -100,6 +100,7 @@ private fun CallProtectionWarningModalPreview() {
                 isContactSupportAvailable = true,
                 onBannerClick = {},
                 onWarningDismiss = {},
+                onGotItClick = {},
                 onContactSupportClick = {},
             ),
         )
