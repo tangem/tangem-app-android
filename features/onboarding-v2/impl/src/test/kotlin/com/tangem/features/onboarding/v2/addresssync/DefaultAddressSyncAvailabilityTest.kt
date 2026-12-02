@@ -49,7 +49,7 @@ internal class DefaultAddressSyncAvailabilityTest {
     @EnumSource(value = ProductType::class, names = ["Wallet", "Wallet2", "Ring"])
     fun `GIVEN toggle enabled AND a multi-wallet card WHEN isAvailable THEN true`(productType: ProductType) {
         // Arrange
-        every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns true
+        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
         every { scanResponse.productType } returns productType
 
         // Act
@@ -63,7 +63,7 @@ internal class DefaultAddressSyncAvailabilityTest {
     @EnumSource(value = ProductType::class, names = ["Wallet", "Wallet2", "Ring"], mode = EnumSource.Mode.EXCLUDE)
     fun `GIVEN toggle enabled AND a card without address sync WHEN isAvailable THEN false`(productType: ProductType) {
         // Arrange
-        every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns true
+        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
         every { scanResponse.productType } returns productType
 
         // Act
@@ -76,7 +76,7 @@ internal class DefaultAddressSyncAvailabilityTest {
     @Test
     fun `GIVEN toggle enabled AND a single-currency Wallet card WHEN isAvailable THEN false`() {
         // Arrange
-        every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns true
+        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
         every { scanResponse.productType } returns ProductType.Wallet
         every { cardTypesResolver.isMultiwalletAllowed() } returns false
 
@@ -90,7 +90,7 @@ internal class DefaultAddressSyncAvailabilityTest {
     @Test
     fun `GIVEN toggle disabled AND a multi-wallet card WHEN isAvailable THEN false`() {
         // Arrange
-        every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns false
+        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns false
         every { scanResponse.productType } returns ProductType.Wallet2
 
         // Act
