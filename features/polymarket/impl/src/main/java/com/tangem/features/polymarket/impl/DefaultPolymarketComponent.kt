@@ -35,6 +35,7 @@ import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.settledUserWalletId
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.onboarding.PolymarketOnboardingComponent
+import com.tangem.features.polymarket.impl.onboarding.story.PolymarketOnboardingStoryComponent
 import com.tangem.features.polymarket.impl.search.PolymarketSearchComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.polymarket.impl.positions.PolymarketPositionsComponent
@@ -50,6 +51,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
     private val portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
     private val polymarketFeatureToggles: PolymarketFeatureToggles,
+    private val onboardingStoryComponentFactory: PolymarketOnboardingStoryComponent.Factory,
 ) : PolymarketComponent, AppComponentContext by appComponentContext {
 
     private val stackNavigation = StackNavigation<PolymarketRoute>()
@@ -127,6 +129,9 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
             userWalletId = configuration.userWalletId,
             tokenReceiveComponentFactory = tokenReceiveComponentFactory,
         )
+        is PolymarketRoute.OnboardingStory -> onboardingStoryComponentFactory.create(
+            appComponentContext = factoryContext,
+        )
         is PolymarketRoute.Category -> createCategory(configuration, factoryContext)
         is PolymarketRoute.History -> PolymarketHistoryComponent(
             appComponentContext = factoryContext,
@@ -137,29 +142,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
             context = factoryContext,
             toggles = polymarketFeatureToggles,
         )
-        is PolymarketRoute.PlacePrediction -> PlacePredictionComponent(
-            appComponentContext = factoryContext,
-            tokenReceiveComponentFactory = tokenReceiveComponentFactory,
-            isQuickOrderEnabled = polymarketFeatureToggles.isPolymarketFastOrdersEnabled,
-            params = PlacePredictionComponent.Params.Buy(
-                userWalletId = configuration.userWalletId,
-                eventId = configuration.eventId,
-                marketId = configuration.marketId,
-                assetId = configuration.assetId,
-                market = configuration.market,
-            ),
-        )
-        is PolymarketRoute.ClosePosition -> PlacePredictionComponent(
-            appComponentContext = factoryContext,
-            tokenReceiveComponentFactory = tokenReceiveComponentFactory,
-            isQuickOrderEnabled = polymarketFeatureToggles.isPolymarketFastOrdersEnabled,
-            params = PlacePredictionComponent.Params.Sell(
-                userWalletId = configuration.userWalletId,
-                positionId = configuration.positionId,
-                marketId = configuration.marketId,
-                closesAtMillis = configuration.closesAtMillis,
-            ),
-        )
+        is PolymarketRoute.Trade -> createTrade(configuration, factoryContext)
         is PolymarketRoute.Search -> PolymarketSearchComponent(
             appComponentContext = factoryContext,
             params = PolymarketSearchComponent.Params(userWalletId = configuration.userWalletId),
@@ -177,6 +160,28 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
             params = PolymarketPositionResultComponent.Params(configuration.userWalletId, configuration.position),
         )
     }
+
+    private fun createTrade(configuration: PolymarketRoute.Trade, factoryContext: AppComponentContext) =
+        PlacePredictionComponent(
+            appComponentContext = factoryContext,
+            tokenReceiveComponentFactory = tokenReceiveComponentFactory,
+            isQuickOrderEnabled = polymarketFeatureToggles.isPolymarketFastOrdersEnabled,
+            params = when (configuration) {
+                is PolymarketRoute.ClosePosition -> PlacePredictionComponent.Params.Sell(
+                    userWalletId = configuration.userWalletId,
+                    positionId = configuration.positionId,
+                    marketId = configuration.marketId,
+                    closesAtMillis = configuration.closesAtMillis,
+                )
+                is PolymarketRoute.PlacePrediction -> PlacePredictionComponent.Params.Buy(
+                    userWalletId = configuration.userWalletId,
+                    eventId = configuration.eventId,
+                    marketId = configuration.marketId,
+                    assetId = configuration.assetId,
+                    market = configuration.market,
+                )
+            },
+        )
 
     private fun createCategory(configuration: PolymarketRoute.Category, factoryContext: AppComponentContext) =
         PolymarketCategoryComponent(

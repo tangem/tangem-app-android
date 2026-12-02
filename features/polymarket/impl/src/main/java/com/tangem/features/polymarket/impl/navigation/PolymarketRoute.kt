@@ -35,6 +35,8 @@ internal sealed interface PolymarketRoute : Route {
      */
     data class Main(val userWalletId: UserWalletId) : PolymarketRoute
 
+    data object OnboardingStory : PolymarketRoute
+
     data class Category(
         val userWalletId: UserWalletId,
         val category: PolymarketCategory,
@@ -51,6 +53,8 @@ internal sealed interface PolymarketRoute : Route {
         val userWalletId: UserWalletId,
         val action: PolymarketFastTradingActivationComponent.Action,
     ) : FastTrading
+
+    sealed interface Trade : PolymarketRoute
 
     data class Positions(val userWalletId: UserWalletId, val initialTab: PolymarketPositionsTab) : PolymarketRoute
 
@@ -97,7 +101,7 @@ internal sealed interface PolymarketRoute : Route {
         val marketId: String,
         val assetId: String,
         val market: PolymarketMarket? = null,
-    ) : PolymarketRoute
+    ) : Trade
 
     /**
      * Sell of a held position, served by the same flow as [PlacePrediction] with the side fixed to a sell.
@@ -112,7 +116,7 @@ internal sealed interface PolymarketRoute : Route {
         val positionId: PolymarketPositionId,
         val marketId: String,
         val closesAtMillis: Long? = null,
-    ) : PolymarketRoute
+    ) : Trade
 
     /**
      * Full-text search over discoverable events.
