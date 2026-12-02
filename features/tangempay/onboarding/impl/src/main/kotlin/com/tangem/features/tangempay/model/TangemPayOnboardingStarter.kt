@@ -54,6 +54,7 @@ internal class TangemPayOnboardingStarter @Inject constructor(
         val shouldPreserveStackThroughKyc: Boolean = false,
         val onWalletSelectorRequested: (List<UserWalletId>) -> Unit = {},
         val onCustomerAlreadyApproved: (suspend (UserWalletId) -> Unit)? = null,
+        val onRetryableError: () -> Unit = {},
     )
 
     private val campaignOrderKeys = mutableMapOf<CampaignOrderIntent, String>()
@@ -229,6 +230,7 @@ internal class TangemPayOnboardingStarter @Inject constructor(
     private fun showRetryableError(callbacks: Callbacks) {
         callbacks.onLoadingChange(false)
         uiMessageSender.send(TangemPayCampaignMessages.retryableErrorSnackbar())
+        callbacks.onRetryableError()
     }
 
     private data class CampaignOrderIntent(

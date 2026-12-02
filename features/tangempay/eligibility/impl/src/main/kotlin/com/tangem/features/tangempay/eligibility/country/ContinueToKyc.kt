@@ -7,10 +7,15 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 
-internal fun Router.continueToKyc(userWalletId: UserWalletId, approved: Boolean, preserveStack: Boolean) {
+internal fun Router.continueToKyc(
+    userWalletId: UserWalletId,
+    approved: Boolean,
+    preserveStack: Boolean,
+    onApproved: () -> Unit,
+) {
     val kyc = KycFeatureEntry(userWalletId = userWalletId, origin = ONBOARDING_KYC_ORIGIN)
     when {
-        preserveStack && approved -> pop()
+        preserveStack && approved -> onApproved()
         preserveStack -> replaceCurrent(kyc)
         approved -> replaceAll(WalletFeatureEntry)
         else -> replaceAll(WalletFeatureEntry, kyc)
