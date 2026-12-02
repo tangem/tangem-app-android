@@ -68,6 +68,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.math.RoundingMode
 import javax.inject.Inject
 import kotlin.properties.Delegates
 
@@ -247,7 +248,12 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         }
         updateFeeCurrencySelectable()
         val smartGasFee = resolveSmartGasFee(updatedTransactionList).getOrElse { error ->
-            showPickedFeeCurrencyError(updatedTransactionList, error)
+            showPickedFeeCurrencyError(
+                calls = updatedTransactionList,
+                error = error,
+                maxFee = maxFee,
+                estimatedFee = estimatedFee,
+            )
             return
         }
         val feeSum = smartGasFee?.feeAmount ?: updatedTransactionList.sumOf {
@@ -449,6 +455,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
 
     fun onClick() {
         val yieldSupplyFeeUM = uiState.value.yieldSupplyFeeUM as? YieldSupplyFeeUM.Content ?: return
+        if (yieldSupplyFeeUM.isNonNativeFeeWithoutGaslessQuote()) return
         val feeCurrency = yieldSupplyFeeUM.feeCurrency ?: feeCryptoCurrencyStatusFlow.value.currency
         analytics.send(
             YieldSupplyAnalytics.ButtonStartEarning(
@@ -492,6 +499,11 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
                 },
             )
         }
+    }
+
+    /** The fee shown for a token that can't pay it: sending without a gasless quote would charge the native coin. */
+    private fun YieldSupplyFeeUM.Content.isNonNativeFeeWithoutGaslessQuote(): Boolean {
+        return gaslessFee == null && feeCurrency != null && feeCurrency != nativeFeeCurrencyStatus.currency
     }
 
     private suspend fun onStartEarningTransactionSuccess(
@@ -666,7 +678,12 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         )
     }
 
-    private suspend fun showPickedFeeCurrencyError(calls: List<TransactionData.Uncompiled>, error: GetFeeError) {
+    private suspend fun showPickedFeeCurrencyError(
+        calls: List<TransactionData.Uncompiled>,
+        error: GetFeeError,
+        maxFee: YieldSupplyMaxFee,
+        estimatedFee: YieldSupplyFee,
+    ) {
         val pickedStatus = getFeeCurrencyStatus() ?: nativeFeeCurrencyStatus
         TangemLogger.e("Yield Mode enter fee in the picked ${pickedStatus.currency.symbol} failed: $error")
         feeCurrencyChoice = YieldSupplyFeeCurrencyChoice(
@@ -676,10 +693,43 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             enteringYieldTokenId = enteringYieldTokenId,
         )
         feeCryptoCurrencyStatusFlow.update { pickedStatus }
-        uiState.update { it.copy(yieldSupplyFeeUM = YieldSupplyFeeUM.Error) }
+        val shownError = error.toPickedFeeCurrencyError()
+        val enterFeeInPickedToken = enterFeeInPickedToken(pickedStatus, calls)
+            .takeIf { shownError == GetFeeError.GaslessError.NotEnoughFunds }
+        if (enterFeeInPickedToken == null) {
+            uiState.update { it.copy(yieldSupplyFeeUM = YieldSupplyFeeUM.Error) }
+        } else {
+            uiState.update(
+                YieldSupplyStartEarningFeeContentTransformer(
+                    cryptoCurrencyStatus = cryptoCurrencyStatusFlow.value,
+                    feeCryptoCurrencyStatus = pickedStatus,
+                    appCurrency = appCurrency,
+                    updatedTransactionList = calls,
+                    feeValue = enterFeeInPickedToken,
+                    maxNetworkFee = maxFee,
+                    estimatedFeeValueInTokenCurrency = estimatedFee.value,
+                    minAmount = minAmount,
+                ),
+            )
+        }
         yieldSupplyNotificationsUpdateTrigger.triggerUpdate(
-            data = YieldSupplyNotificationData(feeValue = null, feeError = error.toPickedFeeCurrencyError()),
+            data = YieldSupplyNotificationData(feeValue = null, feeError = shownError),
         )
+    }
+
+    /**
+     * A gasless estimate can't price a fee the token can't pay (its fee-transfer probe reverts), so the native fee of
+     * the enter flow — static gas when its simulation can't price enter — is shown converted into the picked token.
+     */
+    private fun enterFeeInPickedToken(
+        pickedStatus: CryptoCurrencyStatus,
+        calls: List<TransactionData.Uncompiled>,
+    ): BigDecimal? {
+        val pickedToken = pickedStatus.currency as? CryptoCurrency.Token ?: return null
+        val nativeFiatRate = nativeFeeCurrencyStatus.value.fiatRate ?: return null
+        val tokenFiatRate = pickedStatus.value.fiatRate?.takeIf { it.signum() > 0 } ?: return null
+        val nativeFee = calls.sumOf { it.fee?.amount?.value.orZero() }
+        return nativeFee.multiply(nativeFiatRate).divide(tokenFiatRate, pickedToken.decimals, RoundingMode.UP)
     }
 
     private suspend fun showFeeUnknownError() {
