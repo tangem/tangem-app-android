@@ -3,7 +3,7 @@ package com.tangem.features.earn.impl.overview
 import arrow.core.Either
 import arrow.core.right
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.StatusSource

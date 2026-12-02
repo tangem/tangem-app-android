@@ -2,7 +2,7 @@ package com.tangem.features.collectibles.impl.deeplink
 
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry

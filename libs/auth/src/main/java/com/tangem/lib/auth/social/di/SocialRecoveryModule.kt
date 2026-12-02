@@ -1,8 +1,10 @@
 package com.tangem.lib.auth.social.di
 
+import com.tangem.core.remote.ApiSerialization
 import com.tangem.core.remote.RetrofitApiSpec
 import com.tangem.core.remote.RetrofitFactory
 import com.tangem.core.remote.build
+import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.lib.auth.api.AuthApi
 import com.tangem.lib.auth.api.config.Auth
 import com.tangem.lib.auth.attestation.AttestationProvider
@@ -27,9 +29,15 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 internal object SocialRecoveryModule {
 
+    private val NetworkFeatureToggles.serialization: ApiSerialization
+        get() = if (isKotlinxSerializationEnabled) ApiSerialization.KOTLINX else ApiSerialization.MOSHI
+
     @Provides
     @Singleton
-    fun provideSocialRecoveryApi(factory: RetrofitFactory): SocialRecoveryApi {
+    fun provideSocialRecoveryApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): SocialRecoveryApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = Auth.ID,
@@ -39,6 +47,7 @@ internal object SocialRecoveryModule {
                 // the log file the user can export, and not in Chucker/logcat on a LOG_ENABLED build.
                 shouldSaveLogs = false,
                 isLoggable = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }

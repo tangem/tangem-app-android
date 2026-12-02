@@ -5,7 +5,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.arkivanov.decompose.router.slot.SlotNavigation
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.domain.earn.model.*
 import com.tangem.domain.earn.usecase.*

@@ -8,8 +8,8 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
@@ -59,6 +59,8 @@ import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.Pla
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.PopupShown
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.ProvideInformationClicked
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.Source
+import com.tangem.domain.txhistory.model.EarnVaultOperation
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
@@ -80,6 +82,7 @@ import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerSta
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.mock.earn.MockEarnVault
 import com.tangem.test.mock.tangempay.MockBankCredentials
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -833,9 +836,39 @@ internal class MoneyAccountDetailsModelTest {
                 expectedStatus = "completed",
             ),
             TransactionClickModel(
-                item = JointOperationTx(operation = mockk(), transfer = mockk(), txInfo = null),
+                item = JointOperationTx.Transfer(operation = mockk(), transfer = mockk(), txInfo = null),
                 expectedType = "send",
                 expectedStatus = "unknown",
+            ),
+            vaultClick(
+                isIncoming = false,
+                status = EarnVaultOperation.Status.SUBMITTED,
+                expectedType = "send",
+                expectedStatus = "pending",
+            ),
+            vaultClick(
+                isIncoming = true,
+                status = EarnVaultOperation.Status.WITHDRAWAL_IN_PROGRESS,
+                expectedType = "deposit",
+                expectedStatus = "pending",
+            ),
+            vaultClick(
+                isIncoming = true,
+                status = EarnVaultOperation.Status.COMPLETED,
+                expectedType = "deposit",
+                expectedStatus = "completed",
+            ),
+            vaultClick(
+                isIncoming = true,
+                status = EarnVaultOperation.Status.RETURNED,
+                expectedType = "deposit",
+                expectedStatus = "declined",
+            ),
+            vaultClick(
+                isIncoming = false,
+                status = EarnVaultOperation.Status.FAILED,
+                expectedType = "send",
+                expectedStatus = "declined",
             ),
             collateralClick(collateralType = TangemPayTxHistoryItem.Type.Deposit, expectedType = "deposit"),
             collateralClick(collateralType = TangemPayTxHistoryItem.Type.Cashback, expectedType = "deposit"),
@@ -1810,6 +1843,21 @@ internal class MoneyAccountDetailsModelTest {
     private fun spendClick(spendStatus: TangemPayTxHistoryItem.Status, expectedStatus: String) = TransactionClickModel(
         item = OnChainTx.TangemPay(mockk<TangemPayTxHistoryItem.Spend> { every { status } returns spendStatus }),
         expectedType = "send",
+        expectedStatus = expectedStatus,
+    )
+
+    private fun vaultClick(
+        isIncoming: Boolean,
+        status: EarnVaultOperation.Status,
+        expectedType: String,
+        expectedStatus: String,
+    ) = TransactionClickModel(
+        item = EarnVaultTx(
+            operation = MockEarnVault.createEarnVaultOperation(status = status),
+            isIncoming = isIncoming,
+            legs = emptyList(),
+        ),
+        expectedType = expectedType,
         expectedStatus = expectedStatus,
     )
 

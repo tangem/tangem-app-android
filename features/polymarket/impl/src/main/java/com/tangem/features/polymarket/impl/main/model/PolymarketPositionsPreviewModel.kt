@@ -3,7 +3,7 @@ package com.tangem.features.polymarket.impl.main.model
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
 import com.tangem.features.polymarket.impl.main.PolymarketPositionsPreviewComponent

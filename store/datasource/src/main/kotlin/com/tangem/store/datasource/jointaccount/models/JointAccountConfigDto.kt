@@ -2,6 +2,7 @@ package com.tangem.store.datasource.jointaccount.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Shared account config, immutable once the account exists. Part of the signed payload of both creation
@@ -14,6 +15,7 @@ import com.squareup.moshi.JsonClass
  * @property membersCount slots including the creator, 2..5
  * @property threshold    signatures required to execute an operation, 1..[membersCount]
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class JointAccountConfigDto(
     @Json(name = "name") val name: String,

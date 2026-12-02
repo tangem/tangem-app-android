@@ -2,13 +2,11 @@ package com.tangem.data.walletconnect.store
 
 import com.domain.blockaid.models.dapp.CheckDAppResult
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.adapter
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.walletconnect.model.WcPendingApprovalSessionDTO
 import com.tangem.domain.walletconnect.model.WcSessionDTO
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
 import com.tangem.test.core.datastore.readStoredJson
 import com.tangem.test.core.datastore.writeStoredJson
 import org.junit.jupiter.api.Test
@@ -16,36 +14,14 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 /**
- * Guards the stored format of the WalletConnect sessions: files written by the Moshi serializer must read back
- * unchanged after the stores moved to kotlinx, and new writes keep that format, so the Moshi serializer that is still
- * used while the kotlinx DataStore toggle is off reads them too.
+ * Guards the stored format of the WalletConnect sessions: files written by the Moshi serializer before the stores moved
+ * to kotlinx must read back unchanged, and new writes keep that format.
  *
- * kotlinx also writes the derived [UserWalletId.value] bytes, which Moshi never wrote; both libraries skip a field
- * the other one adds or leaves out, so writes are checked by reading them back with Moshi rather than byte for byte.
+ * kotlinx also writes the derived [UserWalletId.value] bytes, which Moshi never wrote, so writes are checked by
+ * reading them back rather than byte for byte.
  */
-@OptIn(ExperimentalStdlibApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class WalletConnectSessionsStoredFormatTest {
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN sessions WHEN encoded by Moshi THEN matches the stored format`(model: FormatModel) {
-        // Act
-        val actual = legacyDataStoreMoshi.adapter<Set<WcSessionDTO>>().toJson(model.value)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.json)
-    }
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN stored format WHEN decoded by Moshi THEN sessions are kept`(model: FormatModel) {
-        // Act
-        val actual = legacyDataStoreMoshi.adapter<Set<WcSessionDTO>>().fromJson(model.json)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.value)
-    }
 
     @ParameterizedTest
     @ProvideTestModels
@@ -59,10 +35,10 @@ internal class WalletConnectSessionsStoredFormatTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN sessions WHEN written to DataStore THEN Moshi reads them back`(model: FormatModel) {
+    fun `GIVEN sessions WHEN written to DataStore THEN they read back unchanged`(model: FormatModel) {
         // Act
         val written = writeStoredJson(value = model.value, defaultValue = emptySet())
-        val actual = legacyDataStoreMoshi.adapter<Set<WcSessionDTO>>().fromJson(written)
+        val actual = readStoredJson(json = written, defaultValue = emptySet<WcSessionDTO>())
 
         // Assert
         assertThat(actual).isEqualTo(model.value)
@@ -84,21 +60,32 @@ internal class WalletConnectSessionsStoredFormatTest {
     }
 
     @Test
-    fun `GIVEN pending approval sessions WHEN stored by either library THEN the other reads them`() {
+    fun `GIVEN stored pending approval sessions WHEN read from DataStore THEN they are kept`() {
         // Arrange
-        val value = setOf(WcPendingApprovalSessionDTO(pairingTopic = "pairing", session = SESSION, expiredTime = 1L))
-        val adapter = legacyDataStoreMoshi.adapter<Set<WcPendingApprovalSessionDTO>>()
+        val json = """[{"pairingTopic":"pairing","session":{"topic":"topic","walletId":$WALLET_ID_JSON,""" +
+            """"accountId":$ACCOUNT_ID_JSON,"url":"https://dapp","securityStatus":"SAFE",""" +
+            """"connectingTime":1700000000000},"expiredTime":1}]"""
 
         // Act
-        val readByKotlinx = readStoredJson(
-            json = adapter.toJson(value),
-            defaultValue = emptySet<WcPendingApprovalSessionDTO>(),
-        )
-        val readByMoshi = adapter.fromJson(writeStoredJson(value = value, defaultValue = emptySet()))
+        val actual = readStoredJson(json = json, defaultValue = emptySet<WcPendingApprovalSessionDTO>())
 
         // Assert
-        assertThat(readByKotlinx).isEqualTo(value)
-        assertThat(readByMoshi).isEqualTo(value)
+        assertThat(actual).containsExactly(
+            WcPendingApprovalSessionDTO(pairingTopic = "pairing", session = SESSION, expiredTime = 1L),
+        )
+    }
+
+    @Test
+    fun `GIVEN pending approval sessions WHEN written to DataStore THEN they read back unchanged`() {
+        // Arrange
+        val value = setOf(WcPendingApprovalSessionDTO(pairingTopic = "pairing", session = SESSION, expiredTime = 1L))
+
+        // Act
+        val written = writeStoredJson(value = value, defaultValue = emptySet())
+        val actual = readStoredJson(json = written, defaultValue = emptySet<WcPendingApprovalSessionDTO>())
+
+        // Assert
+        assertThat(actual).isEqualTo(value)
     }
 
     private fun provideTestModels() = listOf(

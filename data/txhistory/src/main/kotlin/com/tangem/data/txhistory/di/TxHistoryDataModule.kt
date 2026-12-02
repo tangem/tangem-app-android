@@ -1,6 +1,7 @@
 package com.tangem.data.txhistory.di
 
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
+import com.tangem.data.txhistory.cleaner.EarnVaultHistoryUserWalletDataCleaner
 import com.tangem.data.txhistory.cleaner.JointOperationHistoryUserWalletDataCleaner
 import com.tangem.data.txhistory.fetcher.DefaultAppTxHistoryFetcher
 import com.tangem.data.txhistory.fetcher.DefaultTxHistoryFetcherUtils
@@ -63,6 +64,10 @@ internal interface TxHistoryDataModule {
     fun bindJointOperationHistoryUserWalletDataCleaner(
         impl: JointOperationHistoryUserWalletDataCleaner,
     ): UserWalletDataCleaner
+
+    @Binds
+    @IntoSet
+    fun bindEarnVaultHistoryUserWalletDataCleaner(impl: EarnVaultHistoryUserWalletDataCleaner): UserWalletDataCleaner
 
     @Binds
     fun provideHistoryTxListManagerFactory(default: DefaultHistoryTxListManager.Factory): HistoryTxListManager.Factory

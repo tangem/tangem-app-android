@@ -15,10 +15,17 @@ dependencies {
     implementation(projects.features.earn.api)
     implementation(projects.features.earn.product.api)
 
+    /** Common */
+    implementation(projects.common)
+    implementation(projects.common.ui)
+
     /** Libs */
     implementation(projects.libs.blockchainSdk)
+    implementation(projects.libs.crypto)
 
     /** Core */
+    implementation(projects.core.analytics.models)
+    implementation(projects.core.navigation)
     implementation(projects.core.res)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
@@ -35,6 +42,7 @@ dependencies {
     implementation(projects.domain.transaction)
     implementation(projects.domain.transaction.models)
     implementation(projects.domain.wallets)
+    implementation(projects.domain.wallets.models)
     implementation(projects.domain.yieldSupply)
 
     /** SDK */
@@ -44,6 +52,7 @@ dependencies {
     implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
     implementation(deps.kotlin.datetime)
+    implementation(deps.jodatime)
 
     /** DI */
     implementation(deps.hilt.android)

@@ -42,6 +42,8 @@ interface GaslessTransactionRepository {
      * @param eip7702Auth optional EIP-7702 authorization for EOA delegation to smart contract
      *                    Required only when user's EOA needs to temporarily act as contract wallet
      *                    Contains signature authorizing delegation to entry point contract
+     * @param isSingleDelivery the request is sent at most once: no automatic retry after a dropped connection,
+     *                         so a failure after the request started leaves its outcome unknown
      * @return [GaslessSignedTransactionResult] containing:
      *         - signedTransaction: complete RLP-encoded transaction ready to broadcast
      *         - gasLimit: actual gas limit allocated by the service
@@ -56,6 +58,7 @@ interface GaslessTransactionRepository {
         userAddress: String,
         network: Network,
         eip7702Auth: Eip7702Authorization? = null,
+        isSingleDelivery: Boolean = false,
     ): GaslessSignedTransactionResult
 
     /**
@@ -73,6 +76,7 @@ interface GaslessTransactionRepository {
      * @param userAddress user's Ethereum address (EOA or contract wallet)
      * @param network blockchain network used to determine chainId for the request
      * @param eip7702Auth optional EIP-7702 authorization for EOA delegation to smart contract
+     * @param isSingleDelivery the request is sent at most once, as in [signGaslessTransaction]
      * @return [GaslessSignedTransactionResult] containing the fully signed transaction ready to broadcast
      * @throws IllegalStateException if network is not supported or chainId cannot be determined
      * @throws Exception if service returns error or network request fails
@@ -83,6 +87,7 @@ interface GaslessTransactionRepository {
         userAddress: String,
         network: Network,
         eip7702Auth: Eip7702Authorization? = null,
+        isSingleDelivery: Boolean = false,
     ): GaslessSignedTransactionResult
 
     /**

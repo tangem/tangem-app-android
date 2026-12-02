@@ -89,6 +89,29 @@ internal class DefaultStoryV2ContentRepositoryTest {
             }
 
         @ParameterizedTest
+        @MethodSource("provideRemoteSlugModels")
+        fun `GIVEN a remote story type WHEN load THEN the remote source is asked for its slug`(
+            model: RemoteSlugModel,
+        ) = runTest {
+            // Arrange
+            val repository = createRepository()
+            coEvery { remoteSource.load(slug = model.expectedSlug, language = any()) } returns
+                RemoteStoryV2Load.Ready(remoteComposition())
+
+            // Act
+            val actual = repository.load(model.type)
+
+            // Assert
+            assertThat(actual).isEqualTo(StoryV2ContentLoad.Ready(remoteComposition()))
+            coVerify(exactly = 1) { remoteSource.load(slug = model.expectedSlug, language = any()) }
+        }
+
+        private fun provideRemoteSlugModels() = listOf(
+            RemoteSlugModel(type = StoryV2Type.HARDWARE_UPGRADE, expectedSlug = HARDWARE_UPGRADE_SLUG),
+            RemoteSlugModel(type = StoryV2Type.PREDICTIONS_ONBOARDING, expectedSlug = "predictions_onboarding"),
+        )
+
+        @ParameterizedTest
         @ProvideTestModels
         fun `GIVEN a remote load that is not ready WHEN load again THEN the remote source is asked again`(
             model: NotReadyModel,
@@ -251,6 +274,10 @@ internal class DefaultStoryV2ContentRepositoryTest {
 
         private fun provideTestModels() = listOf(
             MarkShownModel(type = StoryV2Type.HARDWARE_UPGRADE, expectedSlugs = listOf(HARDWARE_UPGRADE_SLUG)),
+            MarkShownModel(
+                type = StoryV2Type.PREDICTIONS_ONBOARDING,
+                expectedSlugs = listOf("predictions_onboarding"),
+            ),
             MarkShownModel(type = StoryV2Type.ONBOARDING, expectedSlugs = emptyList()),
         )
     }
@@ -335,6 +362,8 @@ internal class DefaultStoryV2ContentRepositoryTest {
     internal data class MarkShownModel(val type: StoryV2Type, val expectedSlugs: List<String>)
 
     internal data class CacheModel(val isRecorded: Boolean, val expectedRemoteLoads: Int)
+
+    internal data class RemoteSlugModel(val type: StoryV2Type, val expectedSlug: String)
 
     private companion object {
         const val HARDWARE_UPGRADE_SLUG = "hardware_upgrade"

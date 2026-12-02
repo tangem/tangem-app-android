@@ -4,8 +4,8 @@ import android.net.Uri
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher
 import com.tangem.domain.account.models.AccountList
@@ -21,6 +21,8 @@ import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.TRANSACTION_ID_KEY
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.TYPE_KEY
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.test.mock.MockAccounts
@@ -231,17 +233,12 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         }
     }
 
-    @Test
-    fun `GIVEN joint_tx type WHEN handle deeplink THEN pushed route carries joint operation navigation action`() =
+    @ParameterizedTest
+    @ValueSource(strings = ["joint_tx", "joint_tx_sent"])
+    fun `GIVEN joint operation push WHEN handle deeplink THEN pushed route opens the operation`(type: String) =
         runTest {
-            val queryParams = mapOf(
-                "user_wallet_id" to "011",
-                "network_id" to "123",
-                "token_id" to "321",
-                "derivation_path" to "777",
-                "transaction_id" to "000",
-                "type" to "joint_tx",
-            )
+            // Arrange
+            val queryParams = defaultQueryParams() + (TRANSACTION_ID_KEY to "000") + (TYPE_KEY to type)
             val userWalletId = UserWalletId("011")
             val expectedCryptoCurrency = mockCryptoCurrency()
             mockMultiCurrencyWallet(userWalletId)
@@ -255,8 +252,11 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
                 navigationAction = NavigationAction.JointOperation(operationId = "000"),
             )
 
+            // Act
             createHandler(scope = this, queryParams)
             advanceUntilIdle()
+
+            // Assert
             assertThat(stack.last()).isEqualTo(expectedRoute)
             coVerify(exactly = 0) { tokenDetailsDeepLinkActionTrigger.trigger(any()) }
         }
@@ -309,16 +309,13 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         assertThat(stack).containsExactly(WalletFeatureEntry, expectedRoute).inOrder()
     }
 
-    @Test
-    fun `GIVEN non joint_tx type WHEN handle deeplink THEN pushed route carries no navigation action`() = runTest {
-        val queryParams = mapOf(
-            "user_wallet_id" to "011",
-            "network_id" to "123",
-            "token_id" to "321",
-            "derivation_path" to "777",
-            "transaction_id" to "000",
-            "type" to "joint_tx_sent",
-        )
+    @ParameterizedTest
+    @ValueSource(strings = ["joint_tx", "joint_tx_sent"])
+    fun `GIVEN joint operation push without its id WHEN handle deeplink THEN pushed route carries no navigation action`(
+        type: String,
+    ) = runTest {
+        // Arrange
+        val extraParams = mapOf(TYPE_KEY to type)
         val userWalletId = UserWalletId("011")
         val expectedCryptoCurrency = mockCryptoCurrency()
         mockMultiCurrencyWallet(userWalletId)
@@ -332,10 +329,34 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             navigationAction = null,
         )
 
-        createHandler(scope = this, queryParams)
+        // Act
+        createHandler(scope = this, defaultQueryParams() + extraParams)
         advanceUntilIdle()
+
+        // Assert
         assertThat(stack.last()).isEqualTo(expectedRoute)
     }
+
+    @Test
+    fun `GIVEN transaction id of a non joint push WHEN handle deeplink THEN pushed route carries no navigation action`() =
+        runTest {
+            // Arrange
+            val queryParams = defaultQueryParams() + (TYPE_KEY to "income_transaction") + (TRANSACTION_ID_KEY to "000")
+            val userWalletId = UserWalletId("011")
+            val expectedCryptoCurrency = mockCryptoCurrency()
+            mockMultiCurrencyWallet(userWalletId)
+            coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns AccountList.empty(
+                userWalletId = userWalletId,
+                cryptoCurrencies = listOf(expectedCryptoCurrency),
+            )
+
+            // Act
+            createHandler(scope = this, queryParams)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat((stack.last() as TokenDetailsFeatureEntry).navigationAction).isNull()
+        }
 
     @ParameterizedTest
     @ValueSource(strings = ["income_transaction", "promo", "unknown", "joint_tx_sent", "support_message"])

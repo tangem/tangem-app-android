@@ -8,7 +8,7 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
@@ -27,6 +27,7 @@ import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.usecase.RemoveCollectibleFromInventoryUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
+import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.buyback.BuybackBlockaidDelegate
 import com.tangem.features.collectibles.impl.common.buyback.BuybackBlockaidHost
@@ -72,6 +73,9 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
 
     private val params = paramsContainer.require<CollectiblesNftDetailsComponent.Params>()
 
+    private val converter = CollectiblesNftDetailsConverter(
+        isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+    )
     private val nft = MutableStateFlow<CollectibleNft?>(null)
     private val buyback = MutableStateFlow<BuybackState>(BuybackState.Unavailable)
     private val cardAspect = MutableStateFlow<Float?>(null)
@@ -82,7 +86,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         flow3 = cardAspect,
         flow4 = clock.ticks(),
     ) { nft, buyback, cardAspect, now ->
-        CollectiblesNftDetailsConverter.convert(nft = nft, buyback = buyback, cardAspect = cardAspect, now = now)
+        converter.convert(nft = nft, buyback = buyback, cardAspect = cardAspect, now = now)
     }.stateIn(
         scope = modelScope,
         started = SharingStarted.WhileSubscribed(),

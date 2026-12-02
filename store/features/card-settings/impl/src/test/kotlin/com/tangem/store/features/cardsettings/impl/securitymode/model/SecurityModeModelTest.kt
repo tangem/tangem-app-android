@@ -7,7 +7,7 @@ import com.tangem.common.core.TangemSdkError
 import com.tangem.common.test.domain.card.MockScanResponseFactory
 import com.tangem.core.analytics.api.AnalyticsErrorHandler
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.card.configs.GenericCardConfig
 import com.tangem.domain.models.scan.ProductType
 import com.tangem.domain.models.scan.ScanResponse

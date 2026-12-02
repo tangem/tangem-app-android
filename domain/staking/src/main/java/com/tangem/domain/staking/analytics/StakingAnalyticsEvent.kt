@@ -18,12 +18,12 @@ sealed class StakingAnalyticsEvent(
 ) {
 
     data class StakingInfoScreenOpened(
-        val validatorsCount: Int,
+        val validatorsCount: Int?,
         val source: AnalyticsParam.ScreensSources? = null,
     ) : StakingAnalyticsEvent(
         event = "Staking Info Screen Opened",
         params = buildMap {
-            put("Validators Count", validatorsCount.toString())
+            validatorsCount?.let { put("Validators Count", it.toString()) }
             source?.let { put(AnalyticsParam.Key.SOURCE, it.value) }
         },
     ), AppsFlyerIncludedEvent

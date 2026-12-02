@@ -11,15 +11,19 @@ import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationSignError.VerificationFailed
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
+import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.model.SafeTx
+import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -35,10 +39,12 @@ internal class JointOperationDisplayGateTest {
     private val compositionVerifier: JointAccountCompositionVerifier = mockk()
     private val refundReceiverProvider: JointRefundReceiverProvider = mockk()
     private val gasTokenResolver: JointGasTokenResolver = mockk()
+    private val networkReader: JointNetworkReader = mockk()
     private val network: Network = mockk {
         every { id } returns Network.ID(value = "polygon", derivationPath = Network.DerivationPath.None)
     }
     private val currency: CryptoCurrency = mockk()
+    private val token: CryptoCurrency.Token = mockk()
 
     private val account = MockAccounts.createJointAccount(ownerKeyIndex = 0)
     private val transfer = JointOperationTransfer(currency = currency, intent = DISPLAYED)
@@ -48,16 +54,21 @@ internal class JointOperationDisplayGateTest {
         compositionVerifier = compositionVerifier,
         refundReceiverProvider = refundReceiverProvider,
         gasTokenResolver = gasTokenResolver,
+        networkReader = networkReader,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(verifier, compositionVerifier, refundReceiverProvider, gasTokenResolver)
+        clearMocks(verifier, compositionVerifier, refundReceiverProvider, gasTokenResolver, networkReader)
+        coEvery { networkReader.getYieldModuleAddress(userWalletId = any(), network = any()) } returns
+            YIELD_MODULE.right()
+        coEvery { networkReader.getYieldFactoryAddress(userWalletId = any(), network = any()) } returns
+            YIELD_FACTORY.right()
+        every { verifier.verify(any(), any(), any(), any(), any(), any()) } returns Unit.right()
         coEvery { compositionVerifier.ownerAddress(userWalletId = any(), ownerKeyIndex = any()) } returns ALICE
         coEvery { refundReceiverProvider.refundReceiver() } returns REFUND_RECEIVER
         coEvery { gasTokenResolver.findUnpriced(network = any(), address = any()) } returns
             SafeGasToken.Coin.right()
-        every { verifier.verify(any(), any(), any(), any(), any()) } returns Unit.right()
     }
 
     @Test
@@ -78,6 +89,7 @@ internal class JointOperationDisplayGateTest {
                     networkGasPrice = null,
                     gasToken = SafeGasToken.Coin,
                 ),
+                yieldBounds = null,
             )
         }
     }
@@ -85,7 +97,7 @@ internal class JointOperationDisplayGateTest {
     @Test
     fun `GIVEN the operation does not verify WHEN isShown THEN it is hidden`() = runTest {
         // Arrange
-        every { verifier.verify(any(), any(), any(), any(), any()) } returns
+        every { verifier.verify(any(), any(), any(), any(), any(), any()) } returns
             VerificationFailed(reason = VerificationFailed.Reason.VOTE_SIGNATURE_MISMATCH).left()
 
         // Act
@@ -105,7 +117,7 @@ internal class JointOperationDisplayGateTest {
 
         // Assert
         assertThat(actual).isFalse()
-        verify(exactly = 0) { verifier.verify(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { verifier.verify(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -116,7 +128,7 @@ internal class JointOperationDisplayGateTest {
 
         // Assert
         assertThat(listOf(first, second)).containsExactly(true, true)
-        verify(exactly = 1) { verifier.verify(any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { verifier.verify(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -129,8 +141,8 @@ internal class JointOperationDisplayGateTest {
         isShown(operation = withBobVote)
 
         // Assert
-        verify(exactly = 1) { verifier.verify(any(), operation = withBobVote, any(), any(), any()) }
-        verify(exactly = 2) { verifier.verify(any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { verifier.verify(any(), operation = withBobVote, any(), any(), any(), any()) }
+        verify(exactly = 2) { verifier.verify(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -147,7 +159,7 @@ internal class JointOperationDisplayGateTest {
 
         // Assert
         assertThat(listOf(whileUnpriced, oncePriced)).containsExactly(false, true).inOrder()
-        verify(exactly = 1) { verifier.verify(any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { verifier.verify(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -161,8 +173,93 @@ internal class JointOperationDisplayGateTest {
 
         // Assert
         assertThat(actual).isFalse()
-        verify(exactly = 0) { verifier.verify(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { verifier.verify(any(), any(), any(), any(), any(), any()) }
     }
+
+    @Test
+    fun `GIVEN a transfer WHEN isShown THEN the Yield bounds are not read`() = runTest {
+        // Act
+        isShown()
+
+        // Assert
+        coVerify(exactly = 0) { networkReader.getYieldModuleAddress(userWalletId = any(), network = any()) }
+    }
+
+    @Test
+    fun `GIVEN a Yield operation WHEN isShown THEN it is verified against the Safe's module and factory`() = runTest {
+        // Act
+        val actual = isYieldShown()
+
+        // Assert
+        assertThat(actual).isTrue()
+        verify(exactly = 1) {
+            verifier.verify(
+                jointAccount = JOINT_ACCOUNT,
+                operation = OPERATION,
+                displayed = JointOperationIntent.Yield(yield = YIELD),
+                ownerAddress = ALICE,
+                refundBounds = any(),
+                yieldBounds = JointOperationVerifier.YieldBounds(
+                    moduleAddress = YIELD_MODULE,
+                    factoryAddress = YIELD_FACTORY,
+                    maxNetworkFee = null,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN the module cannot be read WHEN isShown THEN hidden and asked again next time`() = runTest {
+        // Arrange
+        coEvery { networkReader.getYieldModuleAddress(userWalletId = any(), network = any()) } returns
+            IOException("offline").left()
+
+        // Act
+        val whileOffline = isYieldShown()
+        coEvery { networkReader.getYieldModuleAddress(userWalletId = any(), network = any()) } returns
+            YIELD_MODULE.right()
+        val onceOnline = isYieldShown()
+
+        // Assert
+        assertThat(listOf(whileOffline, onceOnline)).containsExactly(false, true).inOrder()
+        verify(exactly = 1) { verifier.verify(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN a network without Yield Mode WHEN isShown THEN the Yield operation is hidden`() = runTest {
+        // Arrange
+        coEvery { networkReader.getYieldFactoryAddress(userWalletId = any(), network = any()) } returns
+            IllegalStateException("no contracts").left()
+
+        // Act
+        val actual = isYieldShown()
+
+        // Assert
+        assertThat(actual).isFalse()
+        verify(exactly = 0) { verifier.verify(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN two Yield operations WHEN isShown THEN the module is read once`() = runTest {
+        // Arrange
+        val withBobVote = OPERATION.copy(signatures = OPERATION.signatures + BOB_VOTE)
+
+        // Act
+        isYieldShown()
+        isYieldShown(operation = withBobVote)
+
+        // Assert
+        verify(exactly = 2) { verifier.verify(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { networkReader.getYieldModuleAddress(userWalletId = any(), network = any()) }
+    }
+
+    private suspend fun isYieldShown(operation: JointOperation = OPERATION): Boolean = gate.isYieldShown(
+        account = account,
+        jointAccount = JOINT_ACCOUNT,
+        operation = operation,
+        network = network,
+        yield = JointOperationYield(currency = token, intent = YIELD),
+    )
 
     private suspend fun isShown(operation: JointOperation = OPERATION): Boolean = gate.isShown(
         account = account,
@@ -180,6 +277,9 @@ internal class JointOperationDisplayGateTest {
         const val REFUND_RECEIVER = "0xfee0000000000000000000000000000000000001"
         val AMOUNT: BigInteger = BigInteger("1000000000000000000")
         val DISPLAYED = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT)
+        const val YIELD_MODULE = "0x2222222222222222222222222222222222222222"
+        const val YIELD_FACTORY = "0x3333333333333333333333333333333333333333"
+        val YIELD = JointYieldIntent.Disable(tokenContract = RECIPIENT, moduleAddress = YIELD_MODULE)
 
         val ALICE_VOTE = JointOperation.MemberSignature(
             address = ALICE,

@@ -48,7 +48,6 @@ import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletCo
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.MultiWalletFinalizeComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.ui.state.MultiWalletFinalizeUM
-import com.tangem.features.onboarding.v2.multiwallet.impl.common.AccessCodePasswordSaver
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.WalletCardsBackupReporter
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.usedSeedPhrase
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.ui.resetCardDialog
@@ -56,6 +55,7 @@ import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiW
 import com.tangem.features.onboarding.v2.util.ResetCardsComponent
 import com.tangem.operations.backup.BackupService
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
+import com.tangem.sdk.api.AccessCodePasswordSaver
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.utils.StringsSigns
@@ -437,7 +437,7 @@ internal class MultiWalletFinalizeModel @Inject constructor(
         if (!onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled) return
         val accessCode = multiWalletState.value.accessCode?.accessCode ?: return
         accessCodePasswordSaver.offerToSave(
-            primaryCardId = primaryCard.cardId,
+            cardId = primaryCard.cardId,
             isRing = isRing(primaryCard.batchId),
             accessCode = accessCode,
         )

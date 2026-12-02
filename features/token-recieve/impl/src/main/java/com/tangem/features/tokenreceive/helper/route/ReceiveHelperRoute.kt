@@ -1,7 +1,7 @@
 package com.tangem.features.tokenreceive.helper.route
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
 import kotlinx.serialization.Serializable
 

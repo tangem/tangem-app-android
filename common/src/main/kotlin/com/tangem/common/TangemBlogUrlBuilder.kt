@@ -60,5 +60,10 @@ class TangemBlogUrlBuilder @Inject constructor(
             override val path: String = "lending-on-aave"
             override val sitePath: String = "/en/help-center/vaults/$path/"
         }
+
+        data object EthEnhancedYield : Post {
+            override val path: String = "eth-enhanced-yield"
+            override val sitePath: String = "/en/help-center/vaults/$path/"
+        }
     }
 }

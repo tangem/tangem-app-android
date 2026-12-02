@@ -1,6 +1,6 @@
 package com.tangem.features.yield.supply.impl.active.model
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import java.math.BigDecimal
 
 internal sealed class YieldSupplyActiveRoute : Route {

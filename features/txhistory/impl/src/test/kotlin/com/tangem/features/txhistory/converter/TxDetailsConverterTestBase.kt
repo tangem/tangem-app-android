@@ -128,8 +128,9 @@ internal open class TxDetailsConverterTestBase {
             TxInfo.DestinationType.Single(addressType = TxInfo.AddressType.User(USER_ADDRESS)),
         sourceType: TxInfo.SourceType = TxInfo.SourceType.Single(address = USER_ADDRESS),
         fee: SdkAmount? = null,
+        txHash: String = TX_HASH,
     ): TxInfo.Single = TxInfo.Single(
-        txHash = TX_HASH,
+        txHash = txHash,
         timestampInMillis = TIMESTAMP,
         isOutgoing = isOutgoing,
         destinationType = destinationType,

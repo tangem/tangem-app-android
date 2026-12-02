@@ -3,7 +3,6 @@ package com.tangem.tests.polymarket
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.assertSnackbarWithText
-import com.tangem.common.utils.findWireMockRequestQueryParamValues
 import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.getWireMockRequestCountByQueryParam
 import com.tangem.common.utils.setWireMockScenarioState
@@ -38,6 +37,8 @@ import com.tangem.scenarios.assertPolymarketRequestOrder
 import com.tangem.scenarios.awaitPolymarketMainScreen
 import com.tangem.scenarios.checkPolymarketOnboardingStories
 import com.tangem.scenarios.clickPolymarketOnboardingActionButton
+import com.tangem.scenarios.countPolymarketStatusRequestsByWalletId
+import com.tangem.scenarios.findPolymarketStatusRequestWalletIds
 import com.tangem.scenarios.openMainScreenWithPolymarketHotWallet
 import com.tangem.scenarios.openPolymarketFromMarketsBanner
 import com.tangem.screens.onPolymarketOnboardingScreen
@@ -105,9 +106,7 @@ class PolymarketOnboardingTest : BaseTestCase() {
             },
             additionalAfterSection = { System.clearProperty(POLYMARKET_AB_TEST_PROPERTY) },
         ).run {
-            val byWalletIdBefore = getWireMockRequestCountByQueryParam(
-                "GET", POLYMARKET_WALLET_PATH, "walletId", POLYMARKET_WALLET_ID,
-            )
+            val byWalletIdBefore = countPolymarketStatusRequestsByWalletId()
             val byOwnerBefore = getWireMockRequestCountByQueryParam(
                 "GET", POLYMARKET_WALLET_PATH, "ownerAddress", POLYMARKET_OWNER_ADDRESS,
             )
@@ -118,9 +117,7 @@ class PolymarketOnboardingTest : BaseTestCase() {
             step("Assert the status is requested by wallet id while the owner address is not derived") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
                     assertTrue(
-                        getWireMockRequestCountByQueryParam(
-                            "GET", POLYMARKET_WALLET_PATH, "walletId", POLYMARKET_WALLET_ID,
-                        ) > byWalletIdBefore,
+                        countPolymarketStatusRequestsByWalletId() > byWalletIdBefore,
                     )
                 }
             }
@@ -532,9 +529,7 @@ class PolymarketOnboardingTest : BaseTestCase() {
             step("Assert onboarding 'Welcome' screen is displayed") {
                 flakySafely { onPolymarketOnboardingScreen { welcomeScreen.assertIsDisplayed() } }
             }
-            val statusByWalletIdBefore = getWireMockRequestCountByQueryParam(
-                "GET", POLYMARKET_WALLET_PATH, "walletId", POLYMARKET_WALLET_ID,
-            )
+            val statusByWalletIdBefore = countPolymarketStatusRequestsByWalletId()
             val signedNotBeforeSeconds = System.currentTimeMillis() / MILLIS_IN_SECOND
             step("Click on the onboarding action button") {
                 clickPolymarketOnboardingActionButton()
@@ -548,9 +543,7 @@ class PolymarketOnboardingTest : BaseTestCase() {
             }
             step("Assert the status was requested again by wallet id") {
                 assertTrue(
-                    getWireMockRequestCountByQueryParam(
-                        "GET", POLYMARKET_WALLET_PATH, "walletId", POLYMARKET_WALLET_ID,
-                    ) > statusByWalletIdBefore,
+                    countPolymarketStatusRequestsByWalletId() > statusByWalletIdBefore,
                 )
             }
             step("Assert the approvals request was sent once") {
@@ -720,14 +713,14 @@ class PolymarketOnboardingTest : BaseTestCase() {
             },
             additionalAfterSection = { System.clearProperty(POLYMARKET_AB_TEST_PROPERTY) },
         ).run {
-            val walletIdsBefore = findWireMockRequestQueryParamValues("GET", POLYMARKET_WALLET_PATH, "walletId")
+            val walletIdsBefore = findPolymarketStatusRequestWalletIds()
 
             step("Open 'Main' screen with a hot wallet") {
                 openMainScreenWithPolymarketHotWallet()
             }
             step("Assert the status is requested by the hot wallet id") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
-                    val walletIds = findWireMockRequestQueryParamValues("GET", POLYMARKET_WALLET_PATH, "walletId")
+                    val walletIds = findPolymarketStatusRequestWalletIds()
                     assertTrue(walletIds.drop(walletIdsBefore.size).contains(POLYMARKET_WALLET_ID))
                 }
             }
@@ -736,7 +729,7 @@ class PolymarketOnboardingTest : BaseTestCase() {
             }
             step("Assert the status is requested by the id of the added wallet as well") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
-                    val walletIds = findWireMockRequestQueryParamValues("GET", POLYMARKET_WALLET_PATH, "walletId")
+                    val walletIds = findPolymarketStatusRequestWalletIds()
                         .drop(walletIdsBefore.size)
                     assertTrue(walletIds.any { it != POLYMARKET_WALLET_ID })
                 }

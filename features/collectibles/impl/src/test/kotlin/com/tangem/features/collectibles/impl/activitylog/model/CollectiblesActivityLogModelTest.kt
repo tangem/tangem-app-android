@@ -2,7 +2,7 @@ package com.tangem.features.collectibles.impl.activitylog.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.collectibles.activitylog.CollectiblesActivityLogManager
@@ -136,6 +136,7 @@ internal class CollectiblesActivityLogModelTest {
             // Not today or yesterday: those are worded by android.text.format.DateUtils, a stub on the JVM
             occurredAt = Instant.parse("2025-01-15T12:00:00Z"),
             txId = "tx",
+            txHash = "tx",
             amount = BigDecimal("10"),
             fromAddress = "sender",
         )

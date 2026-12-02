@@ -15,9 +15,4 @@ import kotlinx.collections.immutable.persistentListOf
 internal data class WalletTopBarConfig(
     val endActions: ImmutableList<TangemTopBarActionUM> = persistentListOf(),
     val onAllServicesClick: (() -> Unit)? = null,
-) {
-
-    companion object {
-        const val ALL_SERVICES_SHARED_TRANSITION_KEY = "wallet_top_bar_all_services"
-    }
-}
+)

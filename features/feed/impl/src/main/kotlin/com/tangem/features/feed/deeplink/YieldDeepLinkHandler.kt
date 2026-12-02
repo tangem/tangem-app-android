@@ -1,7 +1,7 @@
 package com.tangem.features.feed.deeplink
 
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.pushIfAbsent
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.pushIfAbsent
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.earn.PreselectedEarnType

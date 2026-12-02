@@ -21,7 +21,6 @@ dependencies {
     // region Other libraries
     implementation(deps.androidx.core.ktx)
     implementation(deps.arrow.core)
-    api(deps.moshi)
     implementation(deps.retrofit)
     // endregion
 
@@ -67,6 +66,8 @@ dependencies {
     // endregion
 
     // region tests
+    testImplementation(deps.okHttp)
+    testImplementation(deps.okio)
     testImplementation(deps.test.coroutine)
     testImplementation(deps.test.junit5)
     testImplementation(deps.test.mockk)

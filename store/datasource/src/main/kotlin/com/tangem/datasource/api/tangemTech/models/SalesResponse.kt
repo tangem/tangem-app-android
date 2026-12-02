@@ -2,10 +2,12 @@ package com.tangem.datasource.api.tangemTech.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Sales response
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class SalesResponse(
     @Json(name = "sales") val sales: List<Sales>,
@@ -19,6 +21,7 @@ data class SalesResponse(
  * @property product product that is sales
  * @property notification optional notification for product
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class Sales(
     @Json(name = "id") val id: String,
@@ -34,6 +37,7 @@ data class Sales(
  * @property code code that shows what product it is
  * @property name product name
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class Product(
     @Json(name = "id") val id: String,
@@ -41,6 +45,7 @@ data class Product(
     @Json(name = "name") val name: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class Notification(
     @Json(name = "type") val type: String,

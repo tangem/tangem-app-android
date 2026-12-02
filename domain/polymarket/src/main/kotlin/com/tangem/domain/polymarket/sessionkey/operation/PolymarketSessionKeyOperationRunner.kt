@@ -132,12 +132,14 @@ class PolymarketSessionKeyOperationRunner(
         return PolymarketSessionKeyOperationStart.Started(operation.id)
     }
 
-    fun acknowledge(userWalletId: UserWalletId, operationId: Long) {
-        val state = states[userWalletId] ?: return
+    fun acknowledge(userWalletId: UserWalletId, operationId: Long): Boolean {
+        val state = states[userWalletId] ?: return false
         val previous = state.getAndUpdate { current ->
             if (current.finished?.id == operationId) current.copy(finished = null) else current
         }
-        if (previous.finished?.id == operationId && resumesAfterAcknowledge.remove(userWalletId)) resume(userWalletId)
+        val isAcknowledged = previous.finished?.id == operationId
+        if (isAcknowledged && resumesAfterAcknowledge.remove(userWalletId)) resume(userWalletId)
+        return isAcknowledged
     }
 
     private suspend fun run(

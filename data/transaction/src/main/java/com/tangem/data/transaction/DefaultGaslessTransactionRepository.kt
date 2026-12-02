@@ -2,6 +2,9 @@ package com.tangem.data.transaction
 
 import com.tangem.blockchain.common.Token
 import com.tangem.blockchainsdk.utils.toBlockchain
+import com.tangem.core.remote.response.ApiResponse
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.encode
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.transaction.convertes.GaslessBatchTransactionRequestBuilder
 import com.tangem.data.transaction.convertes.GaslessSignedTransactionResultConverter
@@ -17,6 +20,7 @@ import com.tangem.domain.transaction.models.GaslessSignedTransactionResult
 import com.tangem.domain.transaction.models.GaslessTransactionData
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApi
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApiV2
+import com.tangem.grow.datasource.gasless.SingleDeliveryJsonBody
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -32,6 +36,7 @@ class DefaultGaslessTransactionRepository(
     private val gaslessTxServiceApiV2: GaslessTxServiceApiV2,
     private val coroutineDispatcherProvider: CoroutineDispatcherProvider,
     private val responseCryptoCurrenciesFactory: ResponseCryptoCurrenciesFactory,
+    private val jsonCodec: NetworkJsonCodec,
 ) : GaslessTransactionRepository {
 
     private val supportedTokensState = MutableStateFlow<Map<Network.ID, Set<CryptoCurrency>>>(hashMapOf())
@@ -42,6 +47,7 @@ class DefaultGaslessTransactionRepository(
     private val gaslessTransactionRequestBuilder = GaslessTransactionRequestBuilder(requestConverter)
     private val gaslessBatchTransactionRequestBuilder = GaslessBatchTransactionRequestBuilder(requestConverter)
     private val signedTransactionResultConverter = GaslessSignedTransactionResultConverter()
+    private val signErrorMapper = EvmGaslessSignErrorMapper(jsonCodec)
 
     override suspend fun getSupportedTokens(network: Network): Set<CryptoCurrency> {
         return withContext(coroutineDispatcherProvider.io) {
@@ -106,6 +112,7 @@ class DefaultGaslessTransactionRepository(
         userAddress: String,
         network: Network,
         eip7702Auth: Eip7702Authorization?,
+        isSingleDelivery: Boolean,
     ): GaslessSignedTransactionResult = withContext(coroutineDispatcherProvider.io) {
         val blockchain = network.toBlockchain()
         val transactionRequest = gaslessTransactionRequestBuilder.build(
@@ -116,7 +123,13 @@ class DefaultGaslessTransactionRepository(
             eip7702Auth = eip7702Auth,
         )
 
-        val response = gaslessTxServiceApiV2.signGaslessTransaction(transactionRequest).getOrThrowGaslessError()
+        val apiResponse = if (isSingleDelivery) {
+            val body = SingleDeliveryJsonBody(jsonCodec.encode(transactionRequest))
+            gaslessTxServiceApiV2.signGaslessTransactionOnce(body)
+        } else {
+            gaslessTxServiceApiV2.signGaslessTransaction(transactionRequest)
+        }
+        val response = apiResponse.getOrThrowSignError()
 
         if (!response.isSuccess) {
             throw unsuccessfulResponseError()
@@ -132,6 +145,7 @@ class DefaultGaslessTransactionRepository(
         userAddress: String,
         network: Network,
         eip7702Auth: Eip7702Authorization?,
+        isSingleDelivery: Boolean,
     ): GaslessSignedTransactionResult = withContext(coroutineDispatcherProvider.io) {
         val blockchain = network.toBlockchain()
         val transactionRequest = gaslessBatchTransactionRequestBuilder.build(
@@ -142,13 +156,24 @@ class DefaultGaslessTransactionRepository(
             eip7702Auth = eip7702Auth,
         )
 
-        val response = gaslessTxServiceApiV2.signGaslessBatchTransaction(transactionRequest).getOrThrowGaslessError()
+        val apiResponse = if (isSingleDelivery) {
+            val body = SingleDeliveryJsonBody(jsonCodec.encode(transactionRequest))
+            gaslessTxServiceApiV2.signGaslessBatchTransactionOnce(body)
+        } else {
+            gaslessTxServiceApiV2.signGaslessBatchTransaction(transactionRequest)
+        }
+        val response = apiResponse.getOrThrowSignError()
 
         if (!response.isSuccess) {
             throw unsuccessfulResponseError()
         }
 
         signedTransactionResultConverter.convert(response.result)
+    }
+
+    private fun <T : Any> ApiResponse<T>.getOrThrowSignError(): T = when (this) {
+        is ApiResponse.Success -> data
+        is ApiResponse.Error -> throw signErrorMapper.map(cause)
     }
 
     private fun unsuccessfulResponseError() = GaslessServiceException(

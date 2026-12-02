@@ -5,8 +5,7 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.pushZooming
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
@@ -26,7 +25,6 @@ import com.tangem.feature.wallet.child.organizetokens.OrganizeTokensComponent
 import com.tangem.feature.wallet.navigation.WalletRoute
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokenActionButtonUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
-import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTopBarConfig
 import com.tangem.features.allservices.api.AllServicesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
@@ -81,10 +79,7 @@ internal class DefaultWalletRouter @Inject constructor(
     }
 
     override fun openAllServicesScreen() {
-        router.pushZooming(
-            route = AllServicesFeatureEntry,
-            sourceKey = WalletTopBarConfig.ALL_SERVICES_SHARED_TRANSITION_KEY,
-        )
+        router.push(AllServicesFeatureEntry)
     }
 
     override fun openManageTokensScreen(accountId: AccountId, source: ManageTokensFeatureEntry.ManageTokens.Source) {

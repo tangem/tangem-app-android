@@ -8,8 +8,6 @@ import coil.request.ErrorResult
 import coil.request.ImageResult
 import coil.request.SuccessResult
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.JsonDataException
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -17,6 +15,7 @@ import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.datasource.api.tangemTech.models.adoffer.AdOfferResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -49,7 +48,7 @@ internal class AdOfferLoaderTest {
     private val loader = AdOfferLoader(
         tangemTechApi = tangemTechApi,
         imagePreloader = imagePreloader,
-        moshi = Moshi.Builder().build(),
+        errorBodyDecoder = createNetworkJsonCodec(),
     )
 
     @BeforeEach
@@ -177,7 +176,7 @@ internal class AdOfferLoaderTest {
         LoadModel(name = "429", response = httpError(Code.TOO_MANY_REQUESTS, "")),
         LoadModel(
             name = "body out of contract",
-            response = apiError(ApiResponseError.UnknownException(JsonDataException("Required value 'title' missing"))),
+            response = apiError(ApiResponseError.UnknownException(IllegalArgumentException("Required value 'title' missing"))),
         ),
         LoadModel(name = "no network", response = apiError(ApiResponseError.NetworkException())),
         LoadModel(name = "timeout", response = apiError(ApiResponseError.TimeoutException())),

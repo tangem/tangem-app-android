@@ -20,6 +20,7 @@ import kotlinx.collections.immutable.ImmutableList
  * @property privacyTitle link title of the privacy notice, the third link of the legal line.
  * @property createAccountButtonText label of the CTA, hidden while [isCreatingAccount] is true.
  * @property isCreatingAccount drives the CTA's loader; while `true` the button ignores further taps.
+ * @property isHotWallet makes the CTA a hold instead of a card tap.
  * @property onCloseClick dismisses the screen from the top navigation.
  * @property onCreateAccountClick starts account creation.
  * @property onCollectiblesTermsClick opens the service's terms.
@@ -37,6 +38,7 @@ internal data class CollectiblesOnboardingUM(
     val privacyTitle: TextReference,
     val createAccountButtonText: TextReference,
     val isCreatingAccount: Boolean,
+    val isHotWallet: Boolean,
     val onCloseClick: () -> Unit,
     val onCreateAccountClick: () -> Unit,
     val onCollectiblesTermsClick: () -> Unit,

@@ -2,6 +2,7 @@ package com.tangem.lib.auth.api.models.request
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Wallet registration request — binds a new wallet to an already-registered device.
@@ -10,6 +11,7 @@ import com.squareup.moshi.JsonClass
  * wallet is bound as COLD (card-backed); otherwise it is registered as a MOBILE (hot) wallet.
  * Mirrors the `WalletRegistrationRequest` schema in the backend OpenAPI contract.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class WalletRegistrationRequest(
     /** Deciphered nonce value from the wallet nonce endpoint. */

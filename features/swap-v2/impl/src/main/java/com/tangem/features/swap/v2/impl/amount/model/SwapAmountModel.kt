@@ -11,7 +11,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.swap.v2.impl.amount.store.SwapBestRateAnimationStore

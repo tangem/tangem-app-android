@@ -63,6 +63,7 @@ internal object CollectiblesPackOpeningPreviewData {
                 textRef = resourceReference(R.string.collectibles_open_pack_sell_back_button, wrappedList("$55.80")),
                 isEnabled = true,
                 isLoading = false,
+                isHotWallet = false,
             ),
         ),
         onApproveClick = {},

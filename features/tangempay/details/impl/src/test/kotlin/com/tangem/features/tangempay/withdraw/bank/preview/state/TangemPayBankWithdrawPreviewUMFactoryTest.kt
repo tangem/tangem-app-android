@@ -10,6 +10,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
@@ -675,10 +677,29 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         )
     }
 
-    @Test
-    fun `GIVEN quote off the requested amount WHEN create THEN its fees stay hidden and Send waits`() {
+    @ParameterizedTest
+    @CsvSource("505.58, false", "505.59, true")
+    fun `GIVEN locked quote WHEN create THEN Send is enabled only while the balance covers the quoted total`(
+        balance: BigDecimal,
+        isSendEnabled: Boolean,
+    ) {
         // Arrange
-        val quote = speiQuote().copy(sourceAmount = BigDecimal("506.00"))
+        val draft = speiDraft().copy(source = bankWithdrawSource(fiatBalance = balance))
+        val state = PreviewState(quote = LockedQuote(quote = speiQuote(), secondsLeft = 868))
+
+        // Act
+        val actual = moneyAccountFactory().create(draft = draft, state = state) as Summary
+
+        // Assert
+        assertThat(actual.isSendEnabled).isEqualTo(isSendEnabled)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideQuotesOffTheRequest")
+    fun `GIVEN quote off the requested amount, fee or tariff WHEN create THEN its fees stay hidden and Send waits`(
+        quote: BankOfframpQuote,
+    ) {
+        // Arrange
         val state = PreviewState(quote = LockedQuote(quote = quote, secondsLeft = 868))
 
         // Act
@@ -742,6 +763,12 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         assertThat(actual.transfer?.conversion).isNull()
         assertThat(actual.isSendEnabled).isTrue()
     }
+
+    private fun provideQuotesOffTheRequest() = listOf(
+        speiQuote().copy(sourceAmount = BigDecimal("506.00")),
+        speiQuote().copy(feeAmount = BigDecimal("5.58")),
+        speiQuote().copy(feeAmount = BigDecimal("5.06"), fee = speiDestination().fee.copy(fixedAmount = null)),
+    )
 
     private fun provideNoConversionModels() = listOf(
         NoConversionModel(account = MONEY_ACCOUNT, draft = savedDraft()),

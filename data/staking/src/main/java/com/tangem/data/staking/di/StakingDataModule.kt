@@ -4,6 +4,7 @@ import com.squareup.moshi.Moshi
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.data.staking.*
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.staking.converters.error.StakeKitErrorConverter
 import com.tangem.data.staking.store.StakeKitBalancesStore
 import com.tangem.data.staking.toggles.DefaultStakingFeatureToggles
@@ -13,7 +14,6 @@ import com.tangem.data.staking.verification.DefaultStakingTransactionRecognizer
 import com.tangem.domain.common.wallets.CryptoCurrencyDataCleaner
 import com.tangem.grow.datasource.ethpool.P2PEthPoolApi
 import com.tangem.grow.datasource.stakekit.StakeKitApi
-import com.tangem.grow.datasource.stakekit.models.response.model.error.StakeKitErrorResponse
 import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.datasource.local.preferences.AppPreferencesStore
@@ -52,6 +52,7 @@ internal object StakingDataModule {
         dispatchers: CoroutineDispatcherProvider,
         walletManagersFacade: WalletManagersFacade,
         @NetworkMoshi moshi: Moshi,
+        jsonDecoder: NetworkJsonCodec,
     ): StakeKitRepository {
         return DefaultStakeKitRepository(
             stakeKitApi = stakeKitApi,
@@ -60,6 +61,7 @@ internal object StakingDataModule {
             dispatchers = dispatchers,
             walletManagersFacade = walletManagersFacade,
             moshi = moshi,
+            jsonDecoder = jsonDecoder,
         )
     }
 
@@ -138,12 +140,11 @@ internal object StakingDataModule {
     @Provides
     @Singleton
     fun provideStakingErrorResolver(
-        @NetworkMoshi moshi: Moshi,
+        errorBodyDecoder: NetworkJsonCodec,
         analyticsEventHandler: AnalyticsEventHandler,
     ): StakingErrorResolver {
-        val jsonAdapter = moshi.adapter(StakeKitErrorResponse::class.java)
         return DefaultStakingErrorResolver(
-            stakeKitErrorConverter = StakeKitErrorConverter(jsonAdapter),
+            stakeKitErrorConverter = StakeKitErrorConverter(errorBodyDecoder),
             analyticsEventHandler = analyticsEventHandler,
         )
     }

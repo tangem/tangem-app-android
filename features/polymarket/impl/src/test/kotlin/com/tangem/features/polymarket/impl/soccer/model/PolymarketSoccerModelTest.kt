@@ -4,8 +4,8 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
@@ -15,6 +15,7 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
@@ -34,6 +35,9 @@ import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessa
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.features.polymarket.impl.soccer.PolymarketSoccerComponent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
@@ -85,6 +89,7 @@ internal class PolymarketSoccerModelTest {
     private val urls: UrlOpener = mockk(relaxed = true)
     private val wallet = UserWalletId("011")
     private var model: PolymarketSoccerModel? = null
+    private var quickOrders: FakeSlotHost<PolymarketQuickOrderConfig>? = null
 
     @AfterEach
     fun tearDown() { model?.onDestroy() }
@@ -324,7 +329,9 @@ internal class PolymarketSoccerModelTest {
         assertThat(content().isDescriptionExpanded).isTrue()
         assertThat(selected.rules?.description).isEqualTo("Rules p1")
         val market = card.markets.first { it.id == "p1" }
-        verify { router.push(PolymarketRoute.PlacePrediction(wallet, "child-p1", "p1", "p1-left", market)) }
+        verify {
+            router.push(PolymarketRoute.PlacePrediction(wallet, "child-p1", "p1", "p1-left", market.withMatchIcon()))
+        }
         model.onDestroy()
     }
 
@@ -344,7 +351,9 @@ internal class PolymarketSoccerModelTest {
 
         // Assert
         verify {
-            router.push(PolymarketRoute.PlacePrediction(wallet, market.eventId, market.id, outcome.assetId, market))
+            router.push(
+                PolymarketRoute.PlacePrediction(wallet, market.eventId, market.id, outcome.assetId, market.withMatchIcon()),
+            )
         }
         model.onDestroy()
     }
@@ -367,6 +376,52 @@ internal class PolymarketSoccerModelTest {
 
         // Assert
         verify { router.push(PolymarketRoute.PlacePrediction(wallet, "main", market.id, outcome.assetId)) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN fast orders WHEN outcome tapped THEN the quick order sheet opens with no window`() = runTest {
+        // Arrange
+        val card = soccerPickerCard()
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
+        val model = createModel(fastOrders = true)
+        model.onResume()
+        runCurrent()
+        val market = card.markets.first()
+        val outcome = market.outcomes.first()
+
+        // Act
+        model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId))
+
+        // Assert
+        assertThat(quickOrders?.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Buy(
+                    userWalletId = wallet,
+                    eventId = market.eventId,
+                    marketId = market.id,
+                    assetId = outcome.assetId,
+                    market = market.withMatchIcon(),
+                ),
+                eventTitle = soccerEvent(listOf(card)).title,
+                windowEndMillis = null,
+            ),
+        )
+        verify(exactly = 0) { router.push(any(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN fast orders before the match is loaded WHEN outcome tapped THEN the order screen opens`() = runTest {
+        // Arrange
+        val model = createModel(fastOrders = true)
+
+        // Act
+        model.onOutcomeClick(PolymarketSoccerCardUM.Target("child", "market", "token"))
+
+        // Assert
+        assertThat(quickOrders?.configuration).isNull()
+        verify { router.push(PolymarketRoute.PlacePrediction(wallet, "child", "market", "token")) }
         model.onDestroy()
     }
 
@@ -787,6 +842,7 @@ internal class PolymarketSoccerModelTest {
         enabled: Boolean = true,
         chartsEnabled: Boolean = true,
         sport: PolymarketMatchSport = PolymarketMatchSport.SOCCER,
+        fastOrders: Boolean = false,
     ): PolymarketSoccerModel = PolymarketSoccerModel(
         paramsContainer = MutableParamsContainer(PolymarketSoccerComponent.Params("child", wallet, sport)),
         dispatchers = createTestingCoroutineDispatcherProvider(),
@@ -806,8 +862,14 @@ internal class PolymarketSoccerModelTest {
             every { isPolymarketSoccerMatchEnabled } returns (enabled && isSoccer)
             every { isPolymarketAmericanFootballMatchEnabled } returns (enabled && !isSoccer)
             every { isPolymarketEventChartsEnabled } returns chartsEnabled
+            every { isPolymarketFastOrdersEnabled } returns fastOrders
         },
-    ).also { model = it }
+    ).also {
+        model = it
+        quickOrders = FakeSlotHost(it.quickOrderNavigation)
+    }
 
     private fun content() = model!!.uiState.value as PolymarketSoccerUM.Content
+
+    private fun PolymarketMarket.withMatchIcon() = copy(iconUrl = iconUrl ?: "match.png")
 }

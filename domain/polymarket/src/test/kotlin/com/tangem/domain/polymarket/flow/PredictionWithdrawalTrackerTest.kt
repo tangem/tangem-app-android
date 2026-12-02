@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import arrow.core.left
 import arrow.core.right
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
 import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.interactor.PredictionWithdrawalFailure
@@ -148,7 +150,7 @@ internal class PredictionWithdrawalTrackerTest {
             coEvery {
                 submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue)
             } returnsMany listOf(
-                PredictionWithdrawalFailure.WalletBusy.left(),
+                PredictionWithdrawalFailure.WalletBusy(Busy.CLAIM).left(),
                 receipt(PredictionWithdrawalState.IN_PROGRESS).right(),
             )
             coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) } returns
@@ -177,7 +179,8 @@ internal class PredictionWithdrawalTrackerTest {
         runTest {
             // Arrange
             stored = record(transactionId = null)
-            coEvery { submitInteractor.resend(any(), any()) } returns PredictionWithdrawalFailure.WalletBusy.left()
+            coEvery { submitInteractor.resend(any(), any()) } returns
+                PredictionWithdrawalFailure.WalletBusy(Busy.CLAIM).left()
             val tracker = createTracker()
 
             // Act
@@ -198,7 +201,7 @@ internal class PredictionWithdrawalTrackerTest {
             stored = record(transactionId = null)
             coEvery { submitInteractor.resend(any(), any()) } answers {
                 stored = record(transactionId = TX_ID)
-                PredictionWithdrawalFailure.WalletBusy.left()
+                PredictionWithdrawalFailure.WalletBusy(Busy.CLAIM).left()
             }
             coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) } returns
                 receipt(PredictionWithdrawalState.CONFIRMED).right()

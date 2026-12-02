@@ -1,6 +1,7 @@
 package com.tangem.feature.wallet.presentation.wallet.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.models.OncePerSignInSessionEvent
 import com.tangem.domain.models.wallet.UserWalletId
 import org.junit.jupiter.api.Test
 
@@ -17,13 +18,14 @@ internal class WalletScreenAnalyticsEventTest {
     }
 
     @Test
-    fun `GIVEN two wallets WHEN notices built THEN each wallet is limited to one notice per session separately`() {
+    fun `GIVEN two wallets WHEN notices built THEN each wallet is limited to one notice per sign-in session separately`() {
         // Act
         val first = WalletScreenAnalyticsEvent.MainScreen.NoticePermanentUpgradeBanner(UserWalletId("011"))
         val sameWallet = WalletScreenAnalyticsEvent.MainScreen.NoticePermanentUpgradeBanner(UserWalletId("011"))
         val otherWallet = WalletScreenAnalyticsEvent.MainScreen.NoticePermanentUpgradeBanner(UserWalletId("022"))
 
         // Assert
+        assertThat(first).isInstanceOf(OncePerSignInSessionEvent::class.java)
         assertThat(sameWallet.oneTimeEventId).isEqualTo(first.oneTimeEventId)
         assertThat(otherWallet.oneTimeEventId).isNotEqualTo(first.oneTimeEventId)
     }

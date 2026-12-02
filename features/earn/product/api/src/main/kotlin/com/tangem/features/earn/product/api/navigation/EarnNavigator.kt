@@ -1,6 +1,6 @@
 package com.tangem.features.earn.product.api.navigation
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 
 interface EarnNavigator {
 

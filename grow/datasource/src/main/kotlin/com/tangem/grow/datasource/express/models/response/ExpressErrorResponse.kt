@@ -2,14 +2,17 @@ package com.tangem.grow.datasource.express.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExpressErrorResponse(
     @Json(name = "error")
     val error: ExpressError,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExpressError(
     @Json(name = "code")
@@ -22,6 +25,7 @@ data class ExpressError(
     val value: ExpressErrorValue?,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExpressErrorValue(
     @Json(name = "minAmount")
@@ -34,7 +38,7 @@ data class ExpressErrorValue(
     val decimals: Int?,
 
     @Json(name = "currentAllowance")
-    val currentAllowance: BigDecimal?,
+    val currentAllowance: SerializedBigDecimal?,
 
     @Json(name = "receivedFromDecimals")
     val receivedFromDecimals: Int?,

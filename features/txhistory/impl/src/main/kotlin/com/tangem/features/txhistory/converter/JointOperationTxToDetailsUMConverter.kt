@@ -31,11 +31,11 @@ internal class JointOperationTxToDetailsUMConverter(
     private val isBalanceHidden: Boolean,
     private val resolveRecipient: (String) -> ResolvedOwner,
     private val fiatConversion: FiatConversion,
-) : Converter<JointOperationTx, TxHistoryDetailsUM.SingleAsset> {
+) : Converter<JointOperationTx.Transfer, TxHistoryDetailsUM.SingleAsset> {
 
     private val iconStateConverter = CryptoCurrencyToIconStateConverter()
 
-    override fun convert(value: JointOperationTx): TxHistoryDetailsUM.SingleAsset {
+    override fun convert(value: JointOperationTx.Transfer): TxHistoryDetailsUM.SingleAsset {
         val status = value.operation.status
         val recipient = value.transfer.intent.recipient
         val cryptoAmount = value

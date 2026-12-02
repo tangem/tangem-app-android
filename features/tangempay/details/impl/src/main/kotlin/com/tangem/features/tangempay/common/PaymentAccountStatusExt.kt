@@ -16,22 +16,6 @@ internal val AccountStatus.Payment.customerId: String?
         else -> null
     }
 
-internal val PaymentAccountStatusValue.typeName: String
-    get() = when (this) {
-        PaymentAccountStatusValue.Empty -> "Empty"
-        PaymentAccountStatusValue.Loading -> "Loading"
-        PaymentAccountStatusValue.NotCreated -> "NotCreated"
-        is PaymentAccountStatusValue.KycRequired -> "KycRequired"
-        is PaymentAccountStatusValue.UnderReview -> "UnderReview"
-        is PaymentAccountStatusValue.Verified -> "Verified"
-        is PaymentAccountStatusValue.Deactivated -> "Deactivated"
-        is PaymentAccountStatusValue.Loaded -> "Loaded"
-        PaymentAccountStatusValue.Error.ExposedDevice -> "Error.ExposedDevice"
-        PaymentAccountStatusValue.Error.Unavailable -> "Error.Unavailable"
-        PaymentAccountStatusValue.Error.NotSynced -> "Error.NotSynced"
-        is PaymentAccountStatusValue.Error.CardIssueFailed -> "Error.CardIssueFailed"
-    }
-
 internal val AccountStatus.Payment.tariffPlanState: TangemPayTariffPlanState?
     get() = when (val v = value) {
         is PaymentAccountStatusValue.Loaded -> v.tariffPlan
