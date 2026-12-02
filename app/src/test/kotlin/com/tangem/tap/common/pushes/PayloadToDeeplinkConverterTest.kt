@@ -407,12 +407,12 @@ internal class PayloadToDeeplinkConverterTest {
     fun `GIVEN joint_tx_sent push payload with transaction_id WHEN convert THEN the deeplink names the operation`() {
         // GIVEN
         val payload = mapOf(
-            TYPE_KEY to "joint_tx_sent",
-            NETWORK_ID_KEY to "ethereum",
-            TOKEN_ID_KEY to "0x123",
-            WALLET_ID_KEY to "wallet123",
-            ACCOUNT_ID_KEY to "account123",
-            TRANSACTION_ID_KEY to "operation-1",
+            "type" to "joint_tx_sent",
+            "network_id" to "ethereum",
+            "token_id" to "0x123",
+            "user_wallet_id" to "wallet123",
+            "account_id" to "account123",
+            "transaction_id" to "operation-1",
         )
 
         // WHEN
