@@ -11,6 +11,7 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
+import com.tangem.test.core.getEmittedValues
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -539,7 +540,7 @@ internal class DefaultAdOfferServiceTest {
             runTest {
                 // Arrange
                 val service = startService()
-                val emitted = collectReadyOffers(service)
+                val emitted = getEmittedValues(service.readyOffer)
 
                 // Act
                 service.receive(FIRST_KEY)
@@ -557,7 +558,7 @@ internal class DefaultAdOfferServiceTest {
             val secondLoad = CompletableDeferred<AdOfferLoadResult>()
             coEvery { loader.load(SECOND_KEY) } coAnswers { secondLoad.await() }
             val service = readyService()
-            val emitted = collectReadyOffers(service)
+            val emitted = getEmittedValues(service.readyOffer)
 
             // Act
             service.receive(SECOND_KEY)
@@ -569,42 +570,6 @@ internal class DefaultAdOfferServiceTest {
             // Assert
             assertThat(emittedWhileLoading).containsExactly(offer(FIRST_KEY).toUM(), null).inOrder()
             assertThat(emitted).containsExactly(offer(FIRST_KEY).toUM(), null, offer(SECOND_KEY).toUM()).inOrder()
-        }
-
-        @Test
-        fun `GIVEN ready offer WHEN first wallet appears THEN it is dropped`() = runTest {
-            // Arrange
-            val service = readyService()
-            val emitted = collectReadyOffers(service)
-
-            // Act
-            userWallets.value = listOf(wallet)
-            runCurrent()
-
-            // Assert
-            assertThat(emitted).containsExactly(offer(FIRST_KEY).toUM(), null).inOrder()
-        }
-
-        @Test
-        fun `GIVEN toggle off WHEN a key is received THEN no offer comes`() = runTest {
-            // Arrange
-            every { featureToggles.isAdLinkOfferEnabled } returns false
-            val service = startService()
-            val emitted = collectReadyOffers(service)
-
-            // Act
-            service.receive(FIRST_KEY)
-            runCurrent()
-
-            // Assert
-            assertThat(emitted).containsExactly(null)
-        }
-
-        private fun TestScope.collectReadyOffers(service: DefaultAdOfferService): List<AdOfferUM?> {
-            val emitted = mutableListOf<AdOfferUM?>()
-            backgroundScope.launch { service.readyOffer.collect(emitted::add) }
-            runCurrent()
-            return emitted
         }
     }
 

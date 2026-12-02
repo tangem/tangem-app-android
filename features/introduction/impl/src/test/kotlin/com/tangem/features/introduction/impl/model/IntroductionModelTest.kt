@@ -71,6 +71,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -105,7 +106,7 @@ internal class IntroductionModelTest {
     private val tangemShopOpener: TangemShopOpener = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val adOfferService: AdOfferService = mockk()
-    private val readyOffers = MutableStateFlow<AdOfferUM?>(null)
+    private var readyOffers = MutableStateFlow<AdOfferUM?>(null)
 
     private val sentEvents = mutableListOf<AnalyticsEvent>()
 
@@ -140,7 +141,7 @@ internal class IntroductionModelTest {
         }
         every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns true
         every { adOfferService.startScreenOffer() } returns null
-        readyOffers.value = null
+        readyOffers = MutableStateFlow(null)
         every { adOfferService.readyOffer } returns readyOffers
         sentEvents.clear()
         onVideoFailed = null
@@ -477,6 +478,7 @@ internal class IntroductionModelTest {
             // Assert
             assertThat(introductionModel.uiState.value.adOffer).isNull()
             verify(exactly = 0) { adOfferService.claimStartScreenOffer(any()) }
+            assertThat(sentEvents.filterIsInstance<IntroductionProcess.OfferShown>()).isEmpty()
         }
 
         private fun provideTestModels() = listOf(
@@ -537,7 +539,9 @@ internal class IntroductionModelTest {
         fun `GIVEN the offer ready under a sheet WHEN one tap closes it to open the story THEN the offer waits`() =
             runTest {
                 // Arrange
-                val model = createModel(dispatchers = createTestingCoroutineDispatcherProvider())
+                val model = createModel(
+                    dispatchers = TestingCoroutineDispatcherProvider(main = StandardTestDispatcher(testScheduler)),
+                )
                 model.setVideoRunning(isRunning = true)
                 model.uiState.value.onCreateWalletClick()
                 readyOffers.value = AD_OFFER

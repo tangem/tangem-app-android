@@ -51,8 +51,9 @@ internal class IntroductionAdOffer(
             reportShown(openedWith.key)
             return true
         }
-        // Shown before the screen was recreated, or dropped for a newer key while the screen opened in the background
-        if (adOfferService.startScreenOffer()?.key == openedWith.key) return true
+        val isShownBeforeRecreation = adOfferService.startScreenOffer()?.key == openedWith.key
+        if (isShownBeforeRecreation) return true
+        // The service dropped it while the screen opened in the background
         offer.value = null
         return false
     }

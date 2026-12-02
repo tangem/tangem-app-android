@@ -172,7 +172,6 @@ private fun rememberIsVideoShown(adOffer: AdOfferUM?, offerAlpha: State<Float>):
     return adOffer == null || !isOfferOpaque
 }
 
-/** The video's text scenes or the offer texts; while the offer fades in, the scenes fade out under it. */
 @Composable
 private fun ColumnScope.TopTexts(
     state: IntroductionUM,
