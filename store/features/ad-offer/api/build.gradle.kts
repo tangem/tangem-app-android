@@ -12,6 +12,9 @@ dependencies {
     /* Project - Core */
     implementation(projects.core.ui)
 
+    /* Kotlin */
+    api(deps.kotlin.coroutines)
+
     /* Compose */
     implementation(deps.compose.foundation)
     implementation(deps.compose.material3)
