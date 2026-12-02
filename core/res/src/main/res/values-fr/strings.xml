@@ -1575,7 +1575,7 @@
   <string name="mcp_swap_intent_processed_subtitle">Échange de %1$s contre des %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">Vous devez effectuer la mise à jour %1$s afin de créer un portefeuille mobile.</string>
   <string name="mobile_wallet_requires_min_os_warning_title">Le portefeuille mobile nécessite %1$s ou une version supérieure.</string>
-  <string name="money_account_add_funds_bank_description">Recevez des USD de banques américaines via ACH ou des MXN de banques mexicaines via SPEI</string>
+  <string name="money_account_add_funds_bank_description">USD via ACH (États-Unis), MXN via SPEI (Mexique)</string>
   <string name="money_account_add_funds_receive_description">Envoyez des USDC sur Polygon à l\'adresse de votre compte</string>
   <string name="money_account_add_funds_swap_description">Utilisez les cryptos de votre portefeuille pour alimenter votre compte en USD</string>
   <string name="money_account_balance_unavailable_description">Impossible de charger votre solde. Réessayez plus tard.</string>

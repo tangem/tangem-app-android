@@ -341,6 +341,7 @@
   <string name="collectibles_account_reconnect_subtitle">Neuverbindung erforderlich</string>
   <string name="collectibles_account_withdraw">Auszahlung</string>
   <string name="collectibles_activity_log_completed">Abgeschlossen</string>
+  <string name="collectibles_activity_log_data_outdated">Die Daten sind möglicherweise veraltet.</string>
   <string name="collectibles_activity_log_empty">Sie haben noch keine Operationen.</string>
   <string name="collectibles_activity_log_load_error">Die Daten können nicht geladen werden…</string>
   <string name="collectibles_activity_log_machine">Maschine</string>
@@ -1597,8 +1598,14 @@
   <string name="joint_blockaid_sign_anyway">Unterschreiben Sie trotzdem</string>
   <string name="joint_operation_auto_sends_footer">Wird automatisch versendet, sobald %1$s der %2$s Mitglieder unterschrieben haben</string>
   <string name="joint_operation_banner_subtitle">%1$s → %2$s</string>
+  <string name="joint_operation_banner_subtitle_yield_disable">Die APY-Zinsen werden nicht mehr gutgeschrieben</string>
+  <string name="joint_operation_banner_subtitle_yield_enable">So erzielen Sie mit Aave eine jährliche Rendite (APY) von %s </string>
   <string name="joint_operation_banner_title">%1$s hat angefragt, %2$s zu senden</string>
   <string name="joint_operation_banner_title_own">Sie haben angefragt, %1$s zu senden</string>
+  <string name="joint_operation_banner_title_yield_disable">%s Es wurde darum gebeten, den Yield-Modus zu deaktivieren</string>
+  <string name="joint_operation_banner_title_yield_disable_own">Sie haben darum gebeten, den Yield-Modus zu deaktivieren</string>
+  <string name="joint_operation_banner_title_yield_enable">%s Aufforderung, den Yield-Modus zu aktivieren</string>
+  <string name="joint_operation_banner_title_yield_enable_own">Sie haben darum gebeten, den Yield-Modus zu aktivieren</string>
   <string name="joint_operation_cancel_alert_title">Diese Transaktion abbrechen?</string>
   <string name="joint_operation_canceled_at">Abgebrochen am %s</string>
   <string name="joint_operation_canceled_by_creator">Vom Ersteller abgebrochen</string>
@@ -1744,6 +1751,7 @@
   <string name="markets_loading_error_title">Die Daten konnten nicht geladen werden...</string>
   <string name="markets_loading_no_data_title">Keine Daten</string>
   <string name="markets_portfolio_block_add_token_title">**Füge dieses Produkt Deinem Portfolio hinzu**, um es zu kaufen, zu tauschen oder zu erhalten.</string>
+  <string name="markets_portfolio_block_get_token">Holen Sie sich %1$s</string>
   <string name="markets_portfolio_block_subtitle">In Deinem Portfolio</string>
   <string name="markets_portfolio_block_title">Dein Portfolio</string>
   <string name="markets_portfolio_block_token_unsupported">**Token nicht unterstützt**. Dieser Token wird derzeit in der Wallet nicht unterstützt.</string>
@@ -1899,6 +1907,7 @@
   <string name="mcp_intent_cant_reach_title">Absicht kann nicht ermittelt werden</string>
   <string name="mcp_intent_proceed">Weiter</string>
   <string name="mcp_intent_processed_title">Diese Absicht wurde bereits bearbeitet</string>
+  <string name="mcp_intent_to_transactions">Zu den Transaktionen</string>
   <string name="mcp_intent_unknown_agent_name">KI</string>
   <string name="mcp_intents_history_empty_description">Hier werden die Absichten des Agenten angezeigt</string>
   <string name="mcp_intents_history_empty_title">Noch keine Absichten</string>
@@ -1920,7 +1929,7 @@
   <string name="mcp_swap_intent_processed_subtitle">%1$s durch %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">Du musst auf die folgende Version aktualisieren: %1$s um eine mobile Wallet zu erstellen</string>
   <string name="mobile_wallet_requires_min_os_warning_title">Mobile Wallet erfordert %1$s oder später</string>
-  <string name="money_account_add_funds_bank_description">USD von US-Banken per ACH oder MXN von mexikanischen Banken per SPEI empfangen</string>
+  <string name="money_account_add_funds_bank_description">USD per ACH aus den USA, MXN per SPEI aus Mexiko</string>
   <string name="money_account_add_funds_receive_description">Senden Sie USDC über Polygon an Ihre Kontoadresse</string>
   <string name="money_account_add_funds_swap_description">Nutzen Sie Krypto aus Ihrer Wallet, um Ihr USD-Konto aufzuladen</string>
   <string name="money_account_balance_unavailable_description">Wir haben Probleme beim Abrufen Ihres Guthabens. Bitte versuchen Sie es später erneut.</string>
@@ -2257,6 +2266,7 @@
     <item quantity="other">bis zu %d Tagen</item>
   </plurals>
   <string name="onramp_timing_minutes">%s min</string>
+  <string name="onramp_timing_minutes_range">%1$d %2$d -Minuten</string>
   <string name="onramp_title_available_from">Erhältlich ab</string>
   <string name="onramp_title_available_up_to">Verfügbar bis zu</string>
   <string name="onramp_title_you_get">Du erhältst</string>
@@ -4231,6 +4241,7 @@
   <string name="transaction_history_unwrapped">%s entpackt</string>
   <string name="transaction_history_withdrawal_in_progress">Auszahlung wird bearbeitet</string>
   <string name="transaction_history_withdrawn">Zurückgezogen</string>
+  <string name="transaction_history_yield_mode_not_enabled">Ertragsmodus nicht aktiviert</string>
   <string name="transaction_notifications_warning_description">Benachrichtigungen sind aktiviert, funktionieren aber erst, wenn Du Benachrichtigungen in Deinen Geräteeinstellungen zulässt.</string>
   <string name="transaction_notifications_warning_title">Transaktionsbenachrichtigungen</string>
   <string name="transfer_in_progress_title">Transfer läuft</string>
