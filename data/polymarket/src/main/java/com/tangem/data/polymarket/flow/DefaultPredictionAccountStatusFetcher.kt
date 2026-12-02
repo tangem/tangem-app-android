@@ -96,7 +96,6 @@ internal class DefaultPredictionAccountStatusFetcher @Inject constructor(
             ?: return null
 
         return toStatusValue(userWalletId = userWalletId, status = state.status) {
-            reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses)
             active(
                 userWalletId = userWalletId,
                 addresses = addresses,
@@ -163,6 +162,7 @@ internal class DefaultPredictionAccountStatusFetcher @Inject constructor(
                     }
                     // Throttled, offline or rejected: the balance is unknown, not zero
                     else -> {
+                        reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses)
                         logger.e("Prediction collateral is unavailable: $error")
                         if (shouldRefreshPositions) {
                             keepCollateralWithPositions(userWalletId = userWalletId, positions = positions.await())
@@ -172,6 +172,7 @@ internal class DefaultPredictionAccountStatusFetcher @Inject constructor(
                 }
             },
             ifRight = { balanceAllowance ->
+                reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses)
                 activeMerge(balance = balanceAllowance.balance, positions = positions.await())
             },
         )
