@@ -36,6 +36,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -813,20 +814,28 @@ internal class SubmitPredictionClaimInteractorTest {
         }
 
         @Test
-        fun `GIVEN the relayer refuses the first answered submit WHEN claimed THEN the wallet is free`() = runTest {
-            // Arrange
-            val lock = lock()
-            val interactor = interactorOn(lock)
-            val rejection = PolymarketRedeemError.RelayerRejected(detail = "bad nonce")
-            coEvery { redeemRepository.submit(any(), any()) } returns rejection.left()
+        fun `GIVEN the submit is in flight WHEN the claim is cancelled THEN the wallet stays held until the deadline`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } coAnswers { awaitCancellation() }
+                val claim = launch { interactor.claim(params()) }
+                runCurrent()
+                val heldWhileInFlight = lock.heldBy(USER_WALLET_ID)
 
-            // Act
-            val actual = interactor.claim(params())
+                // Act
+                claim.cancel()
+                runCurrent()
+                val heldAfterCancel = lock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                runCurrent()
 
-            // Assert
-            assertThat(actual).isEqualTo(PredictionClaimFailure.Rejected(rejection).left())
-            assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
-        }
+                // Assert
+                assertThat(heldWhileInFlight).isEqualTo(Busy.CLAIM)
+                assertThat(heldAfterCancel).isEqualTo(Busy.CLAIM)
+                assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+            }
 
         @Nested
         @TestInstance(TestInstance.Lifecycle.PER_CLASS)
