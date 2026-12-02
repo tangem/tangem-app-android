@@ -172,6 +172,21 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
     }
 
     @Test
+    fun `GIVEN no eur account in summary WHEN invoke THEN eur banking account is excluded`() = runTest {
+        // Arrange
+        coEvery { getCustomerSummaryUseCase(userWalletId) } returns summary().copy(moneyAccountEur = null).right()
+
+        // Act
+        val result = useCase(userWalletId)
+
+        // Assert
+        assertThat(result).isEqualTo(
+            setOf(TangemPayProduct.PAYMENT_ACCOUNT, TangemPayProduct.BANKING_ACCOUNT).right(),
+        )
+        coVerify(exactly = 0) { isMoneyAccountPathOccupiedUseCase(any(), MONEY_ACCOUNT_EUR_DERIVATION_PATH) }
+    }
+
+    @Test
     fun `GIVEN all accounts completed WHEN invoke THEN no products returned`() = runTest {
         // Arrange
         coEvery { getCustomerSummaryUseCase(userWalletId) } returns summary(

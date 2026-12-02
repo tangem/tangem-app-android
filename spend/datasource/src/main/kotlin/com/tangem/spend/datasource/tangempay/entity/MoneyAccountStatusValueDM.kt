@@ -29,10 +29,48 @@ sealed interface MoneyAccountStatusValueDM {
     }
 
     @Serializable
+    @SerialName("action_required")
+    data class ActionRequired(
+        @SerialName("customer_id") val customerId: String,
+        @SerialName("order_id") val orderId: String,
+        @SerialName("action") val action: ActionDM,
+    ) : MoneyAccountStatusValueDM {
+
+        @Serializable
+        enum class ActionDM {
+            @SerialName("accept_terms")
+            ACCEPT_TERMS,
+
+            @SerialName("complete_verification")
+            COMPLETE_VERIFICATION,
+
+            @SerialName("sign_wallet_message")
+            SIGN_WALLET_MESSAGE,
+        }
+    }
+
+    @Serializable
     @SerialName("failed")
     data class Failed(
         @SerialName("customer_id") val customerId: String,
-    ) : MoneyAccountStatusValueDM
+        @SerialName("reason") val reason: ReasonDM? = null,
+    ) : MoneyAccountStatusValueDM {
+
+        @Serializable
+        enum class ReasonDM {
+            @SerialName("rejected")
+            REJECTED,
+
+            @SerialName("expired")
+            EXPIRED,
+
+            @SerialName("technical")
+            TECHNICAL,
+
+            @SerialName("unknown")
+            UNKNOWN,
+        }
+    }
 
     @Serializable
     @SerialName("active_account")
