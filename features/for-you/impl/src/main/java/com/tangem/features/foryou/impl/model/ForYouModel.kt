@@ -411,9 +411,12 @@ internal class ForYouModel @Inject constructor(
                     .sorted()
             }
         }
-            .filter { it.isNotEmpty() }
             .distinctUntilChanged()
-            .onEach { symbols -> fetchCoinIndicatorsUseCase(symbols = symbols) }
+            .onEach { symbols ->
+                if (symbols.isNotEmpty()) {
+                    fetchCoinIndicatorsUseCase(symbols = symbols)
+                }
+            }
             .flowOn(dispatchers.default)
     }
 

@@ -53,9 +53,15 @@ internal fun ForYouPortfolioReview(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val hasPeriodDropdown = periodDropdown != null
+            val titleModifier = if (hasPeriodDropdown) {
+                Modifier.weight(1f, fill = false).padding(end = 8.dp)
+            } else {
+                Modifier
+            }
             Text(
                 text = stringResourceSafe(R.string.for_you_portfolio_review_title),
-                modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                modifier = titleModifier,
                 style = TangemTheme.typography3.heading.small,
                 color = TangemTheme.colors3.text.primary,
             )
@@ -66,7 +72,7 @@ internal fun ForYouPortfolioReview(
                 TangemFilterItem(
                     state = portfolioFilter,
                     variant = TangemFilterItem.Variant.Transparent,
-                    modifier = Modifier.widthIn(max = 140.dp),
+                    modifier = if (hasPeriodDropdown) Modifier.widthIn(max = 140.dp) else Modifier,
                 )
                 if (periodDropdown != null) {
                     PeriodDropdown(periodDropdown = periodDropdown)

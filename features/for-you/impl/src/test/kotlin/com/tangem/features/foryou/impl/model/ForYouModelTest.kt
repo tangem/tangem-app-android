@@ -573,6 +573,57 @@ internal class ForYouModelTest {
     }
 
     @Nested
+    inner class ToggleOff {
+
+        private val allSymbols = (1..12).map { "A$it" }.sorted()
+
+        private fun twelveAssets() = (1..12).map { i ->
+            createStatus(
+                createCoin(rawCurrencyId = "a$i", symbol = "A$i", idValue = "coin-a$i"),
+                loadedValue(BigDecimal(1000 - i * 10)),
+            )
+        }
+
+        @Test
+        fun `GIVEN toggle off and many assets WHEN advanced THEN only the wallet-wide fetch runs and Other is inert`() =
+            runTest {
+                // Arrange
+                stubSelectedWallet(currencies = twelveAssets())
+
+                // Act
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = false)
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(allSymbols, any()) }
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(any(), any()) }
+                val other = (model.uiState.value.portfolioReviewUM as PortfolioReviewUM.Content).tokenList.last()
+                assertThat(other.isExpandable).isFalse()
+                assertThat(other.tokenList).isEmpty()
+                assertThat((other.tokenRowUM as TangemTokenRowUM.Content).onItemClick).isNull()
+                assertThat(model.uiState.value.periodDropdown).isNull()
+            }
+
+        @Test
+        fun `GIVEN toggle off and portfolio emptied WHEN same symbols return THEN they are fetched again`() = runTest {
+            // Arrange
+            val currencies = listOf(createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal("100"))))
+            val mapFlow = stubSelectedWalletMap(map = linkedMapOf(WALLET_ID to createAccountStatusList(currencies)))
+            createModel(testScope = this, isPeriodDropdownEnabled = false)
+            advanceUntilIdle()
+
+            // Act
+            mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(emptyList()))
+            advanceUntilIdle()
+            mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(currencies))
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { fetchCoinIndicatorsUseCase(listOf("BTC"), any()) }
+        }
+    }
+
+    @Nested
     inner class OtherAssetsIndicators {
 
         private val topSymbols = (1..10).map { "A$it" }.sorted()
