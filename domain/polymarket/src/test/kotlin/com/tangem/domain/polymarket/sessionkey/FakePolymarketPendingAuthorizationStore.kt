@@ -18,6 +18,8 @@ internal class FakePolymarketPendingAuthorizationStore : PolymarketPendingAuthor
 
     var readFailure: PolymarketSessionKeyError? = null
 
+    var afterClear: suspend () -> Unit = {}
+
     fun stored(userWalletId: UserWalletId): PolymarketPendingAuthorization? = entries[userWalletId]
 
     override suspend fun get(
@@ -35,6 +37,7 @@ internal class FakePolymarketPendingAuthorizationStore : PolymarketPendingAuthor
 
     override suspend fun clear(userWalletId: UserWalletId) {
         entries.remove(userWalletId)
+        afterClear()
     }
 }
 

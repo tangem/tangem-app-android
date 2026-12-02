@@ -158,7 +158,7 @@ class ManagePolymarketSessionKeyInteractor(
     fun resume(userWalletId: UserWalletId): Flow<PolymarketSessionKeyProgress> =
         operation(userWalletId, isResume = true) {
             val held = depositWalletLock.withSessionKeyOperation(userWalletId) {
-                holdingAccepted(section = this, sent = with(renewal) { resume(userWalletId) })
+                holdingAccepted(section = this) { onAccepted -> with(renewal) { resume(userWalletId, onAccepted) } }
             }.getOrElse { operationInProgress(it) }
             awaitActiveHeld(userWalletId, held)
         }
@@ -224,7 +224,9 @@ class ManagePolymarketSessionKeyInteractor(
                 authorization = authorizationOf(signed),
                 purpose = purpose,
             )
-            holdingAccepted(section = this, sent = with(renewal) { revokeThenAuthorize(userWalletId, interrupted) })
+            holdingAccepted(section = this) { onAccepted ->
+                with(renewal) { revokeThenAuthorize(userWalletId, interrupted, onAccepted) }
+            }
         }.getOrElse { operationInProgress(it) }
         return awaitActiveHeld(userWalletId, held)
     }
@@ -372,6 +374,8 @@ private fun PolymarketSignedSessionKeyBatches.ownerAddress(): String = when (val
     is PolymarketSignedSessionKeyBatches.Signed.Revocation -> batch.revocation.ownerAddress
 }
 
+private typealias AcceptedAuthorization = Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey>
+
 private class Held<T>(val sent: T, val hold: PolymarketDepositWalletLock.Hold)
 
 private suspend fun <T> SessionKeyOperationScope.sendHolding(
@@ -386,13 +390,17 @@ private suspend fun <T> SessionKeyOperationScope.sendHolding(
     return Held(sent = sent, hold = hold)
 }
 
-private fun holdingAccepted(
+private suspend fun holdingAccepted(
     section: PolymarketDepositWalletLock.Section,
-    sent: Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey>,
-): Held<Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey>> = Held(
-    sent = sent,
-    hold = section.hold(by = PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE, deadline = sent.first.deadline),
-)
+    accept: suspend (onAccepted: (AcceptedAuthorization) -> Unit) -> AcceptedAuthorization,
+): Held<AcceptedAuthorization> {
+    var hold: PolymarketDepositWalletLock.Hold? = null
+    val sent = accept { accepted ->
+        val deadline = accepted.first.deadline
+        hold = section.hold(by = PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE, deadline = deadline)
+    }
+    return Held(sent = sent, hold = checkNotNull(hold))
+}
 
 private suspend fun <T> SessionKeyOperationScope.releasingOnOutcome(
     hold: PolymarketDepositWalletLock.Hold,
