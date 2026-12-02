@@ -3,6 +3,7 @@ package com.tangem.features.foryou.impl.tokensummary.model.converter
 import androidx.annotation.StringRes
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -458,7 +459,7 @@ internal class TokenSentimentConverterTest {
             // Assert
             val notEnough = actual as TokenSentimentUM.Empty.NotEnoughIndicators
             assertThat(notEnough.message)
-                .isEqualTo(stringReference("Not enough indicators to calculate token outlook"))
+                .isEqualTo(resourceReference(CoreUiR.string.token_summary_not_enough_indicators))
             assertThat(notEnough.hasScale).isFalse()
             assertThat(notEnough.indicators.map { it is TokenIndicatorUM.Content })
                 .containsExactly(true, true, false, false, false)
@@ -494,7 +495,7 @@ internal class TokenSentimentConverterTest {
 
             // Assert
             val cantLoad = actual as TokenSentimentUM.Empty.CantLoadData
-            assertThat(cantLoad.message).isEqualTo(stringReference("Can't load data of the token"))
+            assertThat(cantLoad.message).isEqualTo(resourceReference(CoreUiR.string.token_summary_can_not_load_token))
             assertThat(cantLoad.hasScale).isFalse()
             assertThat(cantLoad.indicators.map { it.indicatorType }).containsExactlyElementsIn(IndicatorType.entries)
             assertThat(cantLoad.indicators.all { it is TokenIndicatorUM.NoData }).isTrue()
