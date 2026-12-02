@@ -61,7 +61,14 @@ internal class DefaultPolymarketCryptoPriceRepository @Inject constructor(
                 // even for Binance feeds; PolyBolt does not accept the key on an already-authenticated connection.
                 configurationSource.get(userWalletId.stringValue)
 
-                emitAll(observeAuthorizedSeries(userWalletId, credentials, feed, key))
+                emitAll(
+                    observeAuthorizedSeries(
+                        userWalletId = userWalletId,
+                        credentials = credentials,
+                        feed = feed,
+                        key = key,
+                    ),
+                )
             }
             .flowOn(dispatchers.default)
     }
