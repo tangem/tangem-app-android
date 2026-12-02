@@ -88,7 +88,6 @@ import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUs
 import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
-import com.tangem.domain.polymarket.PredictionWithdrawalStore
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.collectibles.usecase.WithdrawFromCollectiblesVaultUseCase
@@ -96,6 +95,7 @@ import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.flow.PredictionWithdrawalTracker
 import com.tangem.domain.polymarket.interactor.PredictionWithdrawalFailure
 import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInteractor
+import com.tangem.domain.polymarket.interactor.recordedNothing
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
 import com.tangem.domain.polymarket.model.PolymarketSigningError
@@ -248,7 +248,6 @@ internal class SwapModel @Inject constructor(
     private val submitPredictionWithdrawalInteractor: SubmitPredictionWithdrawalInteractor,
     private val withdrawFromCollectiblesVaultUseCase: WithdrawFromCollectiblesVaultUseCase,
     private val predictionWithdrawalTracker: PredictionWithdrawalTracker,
-    private val predictionWithdrawalStore: PredictionWithdrawalStore,
     private val predictionFundingWindow: PredictionFundingWindow,
     private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
     private val allowPermissionsHandler: AllowPermissionsHandler,
@@ -2314,18 +2313,15 @@ internal class SwapModel @Inject constructor(
         return result
     }
 
-    private suspend fun resendUnacknowledgedPredictionWithdrawal() {
+    private suspend fun resendUnacknowledgedPredictionWithdrawal():
+        Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
         val userWalletId = params.userWalletId
-        val record = runSuspendCatching { predictionWithdrawalStore.get(userWalletId) }.getOrElse { cause ->
-            TangemLogger.e("onTransferClick: the prediction withdrawal in flight could not be read", cause)
-            return
-        }
-        if (record == null || record.transactionId != null) return
-
         val walletId = userWalletId.stringValue
-        val resent = submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = walletId)
-        resendPredictionWithdrawalOnceLinked(userWalletId = userWalletId, walletId = walletId, refused = resent)
-            .onLeft { TangemLogger.i("onTransferClick: the prediction withdrawal in flight was not resent: $it") }
+        val resent = submitPredictionWithdrawalInteractor.resendUnacknowledged(
+            userWalletId = userWalletId,
+            walletId = walletId,
+        )
+        return resendPredictionWithdrawalOnceLinked(userWalletId = userWalletId, walletId = walletId, refused = resent)
     }
 
     private suspend fun resendPredictionWithdrawalOnceLinked(
@@ -2383,7 +2379,21 @@ internal class SwapModel @Inject constructor(
         when (failure) {
             PredictionWithdrawalFailure.AlreadyInFlight -> {
                 TangemLogger.i("onTransferClick: a prediction withdrawal is already in flight, tracking it")
-                resendUnacknowledgedPredictionWithdrawal()
+                val resent = resendUnacknowledgedPredictionWithdrawal()
+                val refusal = (resent.leftOrNull() as? PredictionWithdrawalFailure.Rejected)?.error
+                if (refusal?.recordedNothing() == true) {
+                    TangemLogger.e("onTransferClick: the prediction withdrawal in flight was refused: $refusal")
+                    startLoadingQuotesFromLastState()
+                    showAlert()
+                    return
+                }
+                resent.onLeft { notResent ->
+                    if (notResent != PredictionWithdrawalFailure.NothingToResend) {
+                        TangemLogger.e(
+                            "onTransferClick: the prediction withdrawal in flight was not resent: $notResent",
+                        )
+                    }
+                }
                 predictionWithdrawalTracker.track(params.userWalletId)
                 startLoadingQuotesFromLastState()
                 showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
