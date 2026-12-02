@@ -72,16 +72,7 @@ internal class VaultBatchBuilder @Inject constructor() {
             val unwrapAmount = ensureNotNull(preparation.unwrapAmount) {
                 VaultTxError.Unverified("missing unwrap amount")
             }
-            ensure(unwrapAmount.signum() > 0) { VaultTxError.Unverified("unwrap amount is not positive") }
-            listOf(
-                Step(
-                    type = EarnVaultStepType.UNWRAP,
-                    to = wrapping.token,
-                    callData = WrappedNativeWithdrawCallData(Amount(unwrapAmount, blockchain)),
-                    value = BigDecimal.ZERO,
-                    gasLimit = wrapping.unwrapGasLimit,
-                ),
-            )
+            listOf(unwrapStep(wrapping, unwrapAmount, blockchain))
         } else {
             emptyList()
         }
@@ -92,6 +83,43 @@ internal class VaultBatchBuilder @Inject constructor() {
             blockchain = blockchain,
             owner = owner,
             fee = fee,
+        )
+    }
+
+    /** The wrapped coin a queued withdrawal paid out, unwrapped on its own: the backend prepares no steps for it */
+    fun unwrap(
+        market: EarnVaultMarket,
+        blockchain: Blockchain,
+        owner: String,
+        amount: BigDecimal,
+        fee: Fee.Ethereum,
+    ): Either<VaultTxError.Unverified, List<VaultStepTransaction>> = build("unwrap") {
+        val chainId = chainIdOf(blockchain)
+        val wrapping = ensureNotNull(nativeWrapping(market, blockchain)) {
+            VaultTxError.Unverified("market does not wrap native")
+        }
+
+        transactions(
+            steps = listOf(unwrapStep(wrapping, amount, blockchain)),
+            chainId = chainId,
+            blockchain = blockchain,
+            owner = owner,
+            fee = fee,
+        )
+    }
+
+    private fun Raise<VaultTxError.Unverified>.unwrapStep(
+        wrapping: NativeWrapping,
+        amount: BigDecimal,
+        blockchain: Blockchain,
+    ): Step {
+        ensure(amount.signum() > 0) { VaultTxError.Unverified("unwrap amount is not positive") }
+        return Step(
+            type = EarnVaultStepType.UNWRAP,
+            to = wrapping.token,
+            callData = WrappedNativeWithdrawCallData(Amount(amount, blockchain)),
+            value = BigDecimal.ZERO,
+            gasLimit = wrapping.unwrapGasLimit,
         )
     }
 

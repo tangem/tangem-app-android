@@ -27,6 +27,7 @@ internal class VaultSentResults @Inject constructor(
                 ),
             )
             is VerifiedVaultBatch.Withdrawal -> plan.withdrawingResult(batch, params.currency)
+            is VerifiedVaultBatch.Unwrap -> vaultUnwrappingResult(batch.amount, params.currency)
         }
 
     fun trackContext(state: VaultMarketState, withdrawal: VaultWithdrawalInfo?) = VaultTxContext(
