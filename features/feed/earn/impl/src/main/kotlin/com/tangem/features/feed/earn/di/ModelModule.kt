@@ -2,6 +2,7 @@ package com.tangem.features.feed.earn.di
 
 import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
+import com.tangem.features.feed.earn.earntype.intro.EarnTypeIntroModel
 import com.tangem.features.feed.earn.earntype.list.EarnTypeModel
 import com.tangem.features.feed.earn.model.EarnFeedTabModel
 import com.tangem.features.feed.earn.model.filters.EarnNetworkFilterModel
@@ -41,4 +42,9 @@ internal interface ModelModule {
     @IntoMap
     @ClassKey(EarnTypeModel::class)
     fun bindEarnTypeModel(model: EarnTypeModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(EarnTypeIntroModel::class)
+    fun bindEarnTypeIntroModel(model: EarnTypeIntroModel): Model
 }
