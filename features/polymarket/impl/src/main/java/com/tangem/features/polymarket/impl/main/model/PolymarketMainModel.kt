@@ -316,7 +316,7 @@ internal class PolymarketMainModel @Inject constructor(
         if (isWalletLinked) fastTradingBanner.resume()
         feedController.resume()
         fundingRequisites.retryIfFailed()
-        withdrawAvailability.retryIfUnavailable()
+        withdrawAvailability.recheck()
         predictionBalancePoller.subscribe(userWalletId = params.userWalletId)
             .launchIn(modelScope)
             .saveIn(balancePollJobHolder)
@@ -518,7 +518,7 @@ internal class PolymarketMainModel @Inject constructor(
                     ).awaitAll()
                 }
                 fundingRequisites.refresh()
-                withdrawAvailability.retryIfUnavailable()
+                withdrawAvailability.recheck()
             }.onFailure { error ->
                 TangemLogger.e("Failed to refresh Polymarket main screen", error)
             }
@@ -571,7 +571,7 @@ internal class PolymarketMainModel @Inject constructor(
             PredictionWithdrawAvailability.State.LOADING -> Unit
             PredictionWithdrawAvailability.State.UNAVAILABLE -> sendFundingError {
                 fundingRequisites.retryIfFailed()
-                withdrawAvailability.retryIfUnavailable()
+                withdrawAvailability.recheck()
             }
             PredictionWithdrawAvailability.State.AVAILABLE -> openWithdraw()
         }

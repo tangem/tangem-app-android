@@ -1996,6 +1996,24 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
+    fun `GIVEN withdraw unavailable WHEN the screen resumes THEN withdraw is checked again`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+        coEvery { checkWithdrawAvailability(USER_WALLET_ID) } returnsMany listOf(false, true)
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 2) { checkWithdrawAvailability(USER_WALLET_ID) }
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN a retry is still in flight WHEN the screen resumes again THEN it is not repeated`() = runTest {
         // Arrange
         val retryHangs = CompletableDeferred<Unit>()

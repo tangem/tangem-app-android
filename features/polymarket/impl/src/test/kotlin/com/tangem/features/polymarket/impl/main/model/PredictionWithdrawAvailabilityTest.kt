@@ -127,7 +127,7 @@ internal class PredictionWithdrawAvailabilityTest {
     }
 
     @Test
-    fun `GIVEN withdraw unavailable WHEN retried THEN withdraw is checked again`() = runTest {
+    fun `GIVEN withdraw unavailable WHEN rechecked THEN withdraw is checked again`() = runTest {
         // Arrange
         coEvery { checkAvailability(USER_WALLET_ID) } returns false
         val availability = createAvailability()
@@ -136,7 +136,7 @@ internal class PredictionWithdrawAvailabilityTest {
         coEvery { checkAvailability(USER_WALLET_ID) } returns true
 
         // Act
-        availability.retryIfUnavailable()
+        availability.recheck()
         runCurrent()
 
         // Assert
@@ -145,18 +145,37 @@ internal class PredictionWithdrawAvailabilityTest {
     }
 
     @Test
-    fun `GIVEN withdraw available WHEN retried THEN withdraw is not checked again`() = runTest {
+    fun `GIVEN withdraw available WHEN rechecked and the bridge now refuses THEN withdraw becomes unavailable`() =
+        runTest {
+            // Arrange
+            val availability = createAvailability()
+            requisites.value = RequisitesState.Failed
+            runCurrent()
+            coEvery { checkAvailability(USER_WALLET_ID) } returns false
+
+            // Act
+            availability.recheck()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { checkAvailability(USER_WALLET_ID) }
+            assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
+        }
+
+    @Test
+    fun `GIVEN requisites ready WHEN rechecked THEN withdraw stays available unchecked`() = runTest {
         // Arrange
         val availability = createAvailability()
-        requisites.value = RequisitesState.Failed
+        requisites.value = READY
         runCurrent()
 
         // Act
-        availability.retryIfUnavailable()
+        availability.recheck()
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { checkAvailability(USER_WALLET_ID) }
+        coVerify(exactly = 0) { checkAvailability(any()) }
+        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
     }
 
     private fun TestScope.createAvailability() = PredictionWithdrawAvailability(

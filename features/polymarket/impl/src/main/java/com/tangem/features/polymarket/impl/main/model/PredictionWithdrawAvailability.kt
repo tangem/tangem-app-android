@@ -45,8 +45,8 @@ internal class PredictionWithdrawAvailability(
         }
         .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = State.LOADING)
 
-    fun retryIfUnavailable() {
-        if (state.value == State.UNAVAILABLE) probeAttempts.update { it + 1 }
+    fun recheck() {
+        probeAttempts.update { it + 1 }
     }
 
     enum class State { LOADING, AVAILABLE, UNAVAILABLE }
