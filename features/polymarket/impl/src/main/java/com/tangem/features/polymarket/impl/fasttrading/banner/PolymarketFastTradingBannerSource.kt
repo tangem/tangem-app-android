@@ -150,8 +150,7 @@ internal class PolymarketFastTradingBannerSource(
     }
 
     private fun extensionOffer(sessionKey: PolymarketSessionKey, now: Instant): PolymarketFastTradingBanner? {
-        val validUntil = sessionKey.validUntil ?: return null
-        if (Duration.between(now, validUntil) > PolymarketSessionKeyAssessor.EXTENSION_OFFER_WINDOW) return null
+        if (!PolymarketSessionKeyAssessor.isRenewDue(sessionKey, now)) return null
         return daysLeft(sessionKey, now)?.let(PolymarketFastTradingBanner::Extend)
     }
 
@@ -173,8 +172,8 @@ internal class PolymarketFastTradingBannerSource(
 
     private fun extensionBoundary(sessionKey: PolymarketSessionKey, now: Instant): Instant? {
         val validUntil = sessionKey.validUntil ?: return null
-        val windowStart = validUntil.minus(PolymarketSessionKeyAssessor.EXTENSION_OFFER_WINDOW)
-        if (now < windowStart) return windowStart
+        val renewDueFrom = PolymarketSessionKeyAssessor.renewDueFrom(sessionKey) ?: return null
+        if (now < renewDueFrom) return renewDueFrom
         val daysLeft = daysLeft(sessionKey, now) ?: return null
         return validUntil.minus(DAY.multipliedBy(daysLeft - 1L))
     }
