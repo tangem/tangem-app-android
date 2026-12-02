@@ -639,6 +639,44 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             }
 
         @Test
+        fun `GIVEN the renewal authorization goes unanswered then not ready WHEN renew THEN the pair is kept`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(nonce = "7")
+                val authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE)
+                givenSigned(
+                    nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(KEY), authorize()),
+                    signed(revocation, authorization),
+                )
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                    key(status = PolymarketSessionKeyStatus.REVOKING).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returnsMany listOf(
+                    PolymarketSessionKeyError.Network.left(),
+                    PolymarketSessionKeyError.WalletNotReady.left(),
+                )
+                givenWalletReads(emptyList(), listOf(key(status = PolymarketSessionKeyStatus.REVOKED)))
+
+                // Act
+                val actual = createInteractor().renew(USER_WALLET_ID).toList().last()
+                val batch = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotReady).left(),
+                    ),
+                )
+                assertThat(pendingAuthorizations.stored(USER_WALLET_ID)).isEqualTo(
+                    PolymarketPendingAuthorization(
+                        revocation = revocation,
+                        authorization = authorization,
+                        purpose = PolymarketPendingAuthorization.Purpose.EXTEND,
+                    ),
+                )
+                assertThat(batch).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
+            }
+
+        @Test
         fun `GIVEN a claim holds the wallet WHEN enable THEN it is in progress and nothing is signed`() = runTest {
             // Arrange
             depositWalletLock.withBatchOrBusy(USER_WALLET_ID) { hold(by = Busy.CLAIM, deadline = DEADLINE) }

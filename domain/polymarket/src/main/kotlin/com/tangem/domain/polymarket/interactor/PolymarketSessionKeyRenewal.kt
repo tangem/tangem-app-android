@@ -236,6 +236,7 @@ private fun PolymarketSessionKeyError.isInconclusive(): Boolean = this == Polyma
     this == PolymarketSessionKeyError.SessionKeyBusy ||
     this is PolymarketSessionKeyError.WalletBusy ||
     this == PolymarketSessionKeyError.WalletNotAuthorized ||
+    this == PolymarketSessionKeyError.WalletNotReady ||
     this == PolymarketSessionKeyError.Unauthorized ||
     this is PolymarketSessionKeyError.Unknown ||
     this is PolymarketSessionKeyError.RelayerRejected ||
