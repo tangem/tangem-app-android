@@ -36,7 +36,6 @@ internal class PredictionWithdrawAvailability(
                 RequisitesState.Loading -> emit(State.LOADING)
                 is RequisitesState.Ready -> emit(State.AVAILABLE)
                 RequisitesState.Failed -> if (hasDepositAddress) {
-                    emit(State.LOADING)
                     emit(if (checkAvailability(userWalletId = userWalletId)) State.AVAILABLE else State.UNAVAILABLE)
                 } else {
                     emit(State.UNAVAILABLE)

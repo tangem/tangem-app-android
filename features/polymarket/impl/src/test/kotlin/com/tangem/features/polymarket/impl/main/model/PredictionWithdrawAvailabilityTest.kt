@@ -13,6 +13,7 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -176,6 +177,59 @@ internal class PredictionWithdrawAvailabilityTest {
         // Assert
         coVerify(exactly = 0) { checkAvailability(any()) }
         assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
+    }
+
+    @Test
+    fun `GIVEN a check in flight WHEN requisites become ready THEN the late refusal is dropped`() = runTest {
+        // Arrange
+        val checkResult = CompletableDeferred<Boolean>()
+        coEvery { checkAvailability(USER_WALLET_ID) } coAnswers { checkResult.await() }
+        val availability = createAvailability()
+        requisites.value = RequisitesState.Failed
+        runCurrent()
+
+        // Act
+        requisites.value = READY
+        runCurrent()
+        checkResult.complete(false)
+        runCurrent()
+
+        // Assert
+        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
+    }
+
+    @Test
+    fun `GIVEN withdraw available WHEN a recheck is in flight THEN withdraw stays available`() = runTest {
+        // Arrange
+        val availability = createAvailability()
+        requisites.value = RequisitesState.Failed
+        runCurrent()
+        val checkResult = CompletableDeferred<Boolean>()
+        coEvery { checkAvailability(USER_WALLET_ID) } coAnswers { checkResult.await() }
+
+        // Act
+        availability.recheck()
+        runCurrent()
+
+        // Assert
+        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
+        checkResult.complete(false)
+        runCurrent()
+        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
+    }
+
+    @Test
+    fun `GIVEN the first check in flight WHEN observed THEN withdraw is loading`() = runTest {
+        // Arrange
+        coEvery { checkAvailability(USER_WALLET_ID) } coAnswers { CompletableDeferred<Boolean>().await() }
+        val availability = createAvailability()
+
+        // Act
+        requisites.value = RequisitesState.Failed
+        runCurrent()
+
+        // Assert
+        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.LOADING)
     }
 
     private fun TestScope.createAvailability() = PredictionWithdrawAvailability(
