@@ -487,10 +487,13 @@ private class OnceLinkedApprovalsSender(
     ): Either<PolymarketOnboardingError, SubmittedApprovals> = depositWalletLock
         .withBatchOrBusy(addresses.userWalletId, replacing = PolymarketDepositWalletLock.Busy.APPROVALS) {
             val hold = hold(by = PolymarketDepositWalletLock.Busy.APPROVALS, deadline = approvals.payload.deadline)
-            submit(addresses, approvals)
-                .onLeft { error ->
-                    if (error.isDefiniteRefusal()) hold.release() else releaseOnceReady(addresses, hold)
-                }
+            var isAccepted = false
+            try {
+                submit(addresses, approvals).also { isAccepted = it.isRight() }
+            } finally {
+                if (!isAccepted) releaseOnceReady(addresses, hold)
+            }
+                .onLeft { error -> if (error.isDefiniteRefusal()) hold.release() }
                 .map { status -> SubmittedApprovals(status = status, hold = hold) }
         }
         .getOrElse { by -> PolymarketOnboardingError.WalletBusy(by).left() }
