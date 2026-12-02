@@ -61,6 +61,11 @@ internal class PlacePredictionPreviewProvider : PreviewParameterProvider<PlacePr
                 quote = previewQuote(),
                 tradingPermission = TradingPermissionUM.Restricted,
             ),
+            previewState(
+                amountValue = "4000",
+                quote = previewQuote(),
+                tradingPermission = TradingPermissionUM.Unknown,
+            ),
             previewState(amountValue = "4000", quote = previewQuote(), balance = BigDecimal("10"))
                 .copy(notifications = persistentListOf(PredictionNotificationUM.AwaitingFunds)),
             previewState(order = previewSell()),

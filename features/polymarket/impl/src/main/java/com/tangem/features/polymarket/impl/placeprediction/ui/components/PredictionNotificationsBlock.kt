@@ -81,6 +81,7 @@ internal fun PredictionNotificationUM.title(side: PredictionOrderSide): TextRefe
     PredictionNotificationUM.QuoteFailed -> resourceReference(R.string.prediction_place_notification_quote_error_title)
     PredictionNotificationUM.PriceFailed,
     PredictionNotificationUM.PositionUnavailable,
+    PredictionNotificationUM.RegionUnknown,
     -> resourceReference(R.string.common_something_went_wrong)
 }
 
@@ -96,6 +97,7 @@ private fun PredictionNotificationUM.description(): TextReference? = when (this)
     PredictionNotificationUM.MarketClosed ->
         resourceReference(R.string.prediction_place_notification_market_closed_description)
     PredictionNotificationUM.RegionRestricted -> resourceReference(R.string.prediction_region_restrictions_subtitle)
+    PredictionNotificationUM.RegionUnknown -> resourceReference(R.string.prediction_onboarding_error_region_unknown)
     PredictionNotificationUM.QuoteFailed ->
         resourceReference(R.string.prediction_place_notification_quote_error_description)
     PredictionNotificationUM.PriceFailed,
@@ -111,6 +113,7 @@ private fun PredictionNotificationUM.variant(): TangemMessageBanner.Variant = wh
     PredictionNotificationUM.BelowMinOrder,
     PredictionNotificationUM.MarketClosed,
     PredictionNotificationUM.RegionRestricted,
+    PredictionNotificationUM.RegionUnknown,
     PredictionNotificationUM.QuoteFailed,
     PredictionNotificationUM.PriceFailed,
     PredictionNotificationUM.PositionUnavailable,
