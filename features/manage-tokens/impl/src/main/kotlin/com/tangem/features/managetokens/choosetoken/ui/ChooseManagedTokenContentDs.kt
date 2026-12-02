@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.components.list.InfiniteListHandler
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
-import com.tangem.core.ui.ds.image.TangemIcon
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIcon
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.loader.TangemLoader
 import com.tangem.core.ui.ds2.messagebanner.CloseButton
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner

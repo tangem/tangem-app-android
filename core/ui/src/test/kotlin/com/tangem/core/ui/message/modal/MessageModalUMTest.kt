@@ -2,10 +2,10 @@ package com.tangem.core.ui.message.modal
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.ds2.modal.TangemModalContentUM
 import com.tangem.core.ui.ds2.modal.tangemModalInformerUM

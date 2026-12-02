@@ -3,6 +3,7 @@ package com.tangem.features.earn.impl.fake
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.res.R as ResR
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.ImageReference
@@ -43,7 +44,6 @@ import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.EarnValue
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_lightning_20
