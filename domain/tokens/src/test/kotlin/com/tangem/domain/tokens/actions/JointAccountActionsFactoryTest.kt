@@ -25,8 +25,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 /**
- * A joint token belongs to a Safe: the set mirrors what a personal account would offer in the same context, swap,
- * sell and stake are held back with [ScenarioUnavailabilityReason.JointAccount], and send and buy keep their
+ * A joint token belongs to a Safe: the set mirrors what a personal account would offer in the same context, sell
+ * and stake are held back with [ScenarioUnavailabilityReason.JointAccount], and send, swap and buy keep their
  * natural availability.
  */
 internal class JointAccountActionsFactoryTest {
@@ -50,7 +50,7 @@ internal class JointAccountActionsFactoryTest {
     }
 
     @Test
-    fun `GIVEN everything a personal account offers WHEN create THEN swap, sell and stake are held back and buy is open`() =
+    fun `GIVEN everything a personal account offers WHEN create THEN sell and stake are held back and swap and buy are open`() =
         runTest {
             // Arrange
             val status = statusWithAddress(SAFE)
@@ -60,6 +60,7 @@ internal class JointAccountActionsFactoryTest {
                 userWallet = userWallet,
                 cryptoCurrencyStatus = status,
                 stakingAvailability = StakingAvailability.Available(option = mockk()),
+                isExpressUnreachable = false,
             )
 
             // Assert
@@ -69,7 +70,7 @@ internal class JointAccountActionsFactoryTest {
                 ActionState.Receive(ScenarioUnavailabilityReason.None),
                 ActionState.Stake(ScenarioUnavailabilityReason.JointAccount, option = null),
                 ActionState.Send(ScenarioUnavailabilityReason.None),
-                ActionState.Swap(ScenarioUnavailabilityReason.JointAccount, shouldShowBadge = false),
+                ActionState.Swap(ScenarioUnavailabilityReason.None, shouldShowBadge = false),
                 ActionState.Buy(ScenarioUnavailabilityReason.None),
                 ActionState.Sell(ScenarioUnavailabilityReason.JointAccount),
                 ActionState.HideToken(ScenarioUnavailabilityReason.None),
@@ -86,11 +87,55 @@ internal class JointAccountActionsFactoryTest {
             userWallet = userWallet,
             cryptoCurrencyStatus = status,
             stakingAvailability = StakingAvailability.Unavailable,
+            isExpressUnreachable = false,
         )
 
         // Assert
         assertThat(actual.filterIsInstance<ActionState.Swap>().single().unavailabilityReason)
             .isEqualTo(ScenarioUnavailabilityReason.CustomToken(currency.name))
+    }
+
+    @Test
+    fun `GIVEN an empty balance WHEN create THEN swap is open`() = runTest {
+        // Arrange
+        coEvery { rampStateManager.getSendUnavailabilityReason(any(), any()) } returns
+            ScenarioUnavailabilityReason.EmptyBalance(
+                withdrawalScenario = ScenarioUnavailabilityReason.WithdrawalScenario.SEND,
+            )
+        val status = statusWithAddress(SAFE)
+
+        // Act
+        val actual = factory.create(
+            userWallet = userWallet,
+            cryptoCurrencyStatus = status,
+            stakingAvailability = StakingAvailability.Unavailable,
+            isExpressUnreachable = false,
+        )
+
+        // Assert
+        assertThat(actual.filterIsInstance<ActionState.Swap>().single())
+            .isEqualTo(ActionState.Swap(ScenarioUnavailabilityReason.None, shouldShowBadge = false))
+    }
+
+    @Test
+    fun `GIVEN express unreachable WHEN create THEN swap keeps the natural reason`() = runTest {
+        // Arrange
+        val status = statusWithAddress(SAFE)
+        val expected = ActionState.Swap(
+            unavailabilityReason = ScenarioUnavailabilityReason.ExpressUnreachable(status.currency.name),
+            shouldShowBadge = false,
+        )
+
+        // Act
+        val actual = factory.create(
+            userWallet = userWallet,
+            cryptoCurrencyStatus = status,
+            stakingAvailability = StakingAvailability.Unavailable,
+            isExpressUnreachable = true,
+        )
+
+        // Assert
+        assertThat(actual.filterIsInstance<ActionState.Swap>().single()).isEqualTo(expected)
     }
 
     @Test
@@ -107,6 +152,7 @@ internal class JointAccountActionsFactoryTest {
             userWallet = userWallet,
             cryptoCurrencyStatus = status,
             stakingAvailability = StakingAvailability.Unavailable,
+            isExpressUnreachable = false,
         )
 
         // Assert
@@ -124,6 +170,7 @@ internal class JointAccountActionsFactoryTest {
             userWallet = userWallet,
             cryptoCurrencyStatus = status,
             stakingAvailability = StakingAvailability.Unavailable,
+            isExpressUnreachable = false,
         )
 
         // Assert
@@ -140,6 +187,7 @@ internal class JointAccountActionsFactoryTest {
             userWallet = userWallet,
             cryptoCurrencyStatus = status,
             stakingAvailability = StakingAvailability.TemporaryUnavailable,
+            isExpressUnreachable = false,
         )
 
         // Assert
@@ -159,6 +207,7 @@ internal class JointAccountActionsFactoryTest {
             userWallet = userWallet,
             cryptoCurrencyStatus = status,
             stakingAvailability = StakingAvailability.Unavailable,
+            isExpressUnreachable = false,
         )
 
         // Assert
@@ -177,6 +226,7 @@ internal class JointAccountActionsFactoryTest {
             userWallet = userWallet,
             cryptoCurrencyStatus = status,
             stakingAvailability = StakingAvailability.Unavailable,
+            isExpressUnreachable = false,
         )
 
         // Assert
@@ -199,6 +249,7 @@ internal class JointAccountActionsFactoryTest {
             userWallet = userWallet,
             cryptoCurrencyStatus = status,
             stakingAvailability = StakingAvailability.Unavailable,
+            isExpressUnreachable = false,
         )
 
         // Assert
