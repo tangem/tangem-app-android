@@ -224,7 +224,6 @@ internal object AuthModule {
         nonceRequestTracker: NonceRequestTracker,
         sessionTokenRefresher: Lazy<SessionTokenRefresher>,
         walletRegistrar: WalletRegistrar,
-        analyticsEventHandler: AnalyticsEventHandler,
         dispatchers: CoroutineDispatcherProvider,
     ): DeviceRegistrar {
         return DefaultDeviceRegistrar(
@@ -239,7 +238,6 @@ internal object AuthModule {
             nonceRequestTracker = nonceRequestTracker,
             sessionTokenRefresher = sessionTokenRefresher,
             walletRegistrar = walletRegistrar,
-            analyticsEventHandler = analyticsEventHandler,
             dispatchers = dispatchers,
         )
     }
