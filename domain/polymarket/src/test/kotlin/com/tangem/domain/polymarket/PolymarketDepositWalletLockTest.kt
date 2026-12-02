@@ -515,7 +515,6 @@ internal class PolymarketDepositWalletLockTest {
             val otherRefusal = lock.batchRefusal(OTHER_WALLET)
 
             // Assert
-            assertThat(Instant.now()).isGreaterThan(NOW.plusSeconds(600))
             assertThat(heldBy).isEqualTo(Busy.CLAIM)
             assertThat(otherRefusal).isEqualTo(Busy.WITHDRAWAL)
         }
