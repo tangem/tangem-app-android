@@ -428,6 +428,7 @@ internal object PolymarketDomainModule {
         fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
         walletRelinker: PolymarketWalletRelinker,
         depositWalletLock: PolymarketDepositWalletLock,
+        serverClock: PolymarketServerClock,
     ): RunPolymarketOnboardingInteractor = RunPolymarketOnboardingInteractor(
         signingSession = signingSession,
         deriveAddresses = deriveAddresses,
@@ -443,6 +444,7 @@ internal object PolymarketDomainModule {
         fastTradingSigning = fastTradingSigning,
         walletRelinker = walletRelinker,
         depositWalletLock = depositWalletLock,
+        clock = serverClock.asClock(),
     )
 
     @Provides

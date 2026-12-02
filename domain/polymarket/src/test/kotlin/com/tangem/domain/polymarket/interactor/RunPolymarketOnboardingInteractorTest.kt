@@ -144,6 +144,7 @@ internal class RunPolymarketOnboardingInteractorTest {
     private fun TestScope.createUseCase(
         nowMillis: () -> Long,
         depositWalletLock: PolymarketDepositWalletLock = lockWithLapsedHolds(),
+        clock: Clock = PolymarketServerClock(nowMillis).asClock(),
     ) = RunPolymarketOnboardingInteractor(
         signingSession = session,
         deriveAddresses = deriveAddresses,
@@ -160,11 +161,11 @@ internal class RunPolymarketOnboardingInteractorTest {
             sessionKeyStore = sessionKeyStore,
             deviceIdProvider = deviceIdProvider,
             getRelayerNonce = getRelayerNonce,
-            clock = PolymarketServerClock(nowMillis).asClock(),
+            clock = clock,
         ),
         walletRelinker = walletRelinker,
         depositWalletLock = depositWalletLock,
-        nowMillis = nowMillis,
+        clock = clock,
     )
 
     private fun TestScope.lockWithLapsedHolds() = PolymarketDepositWalletLock(
@@ -1560,6 +1561,8 @@ internal class RunPolymarketOnboardingInteractorTest {
         const val L1_SIGNATURE = "0xaa"
         const val BATCH_SIGNATURE = "0xbb"
         const val NOW_MILLIS = 1_735_689_600_000L
+        const val SERVER_AHEAD_MILLIS = 120_000L
+        const val SERVER_TIMESTAMP = "1735689720"
         const val POLL_INTERVAL_MILLIS = 2_500L
         const val APPROVALS_DEADLINE_WINDOW_MILLIS = 600_000L
         val NOT_AUTHORIZED = PolymarketOnboardingError.Wallet(PolymarketWalletError.WalletNotAuthorized)
@@ -2540,6 +2543,41 @@ internal class RunPolymarketOnboardingInteractorTest {
             // Assert
             assertThat(text).isEqualTo("Ready(isNewAccount=true, fastTrading=Signed(nonce=8, deadline=1735690800))")
         }
+
+        @Test
+        fun `GIVEN a skewed server clock WHEN fast trading is requested THEN deadlines and the hold follow it`() =
+            runTest {
+                // Arrange
+                val serverNow = { NOW_MILLIS + SERVER_AHEAD_MILLIS + currentTime }
+                val serverClock = PolymarketServerClock(serverNow).asClock()
+                val lock = PolymarketDepositWalletLock(
+                    pendingAuthorizations = FakePolymarketPendingAuthorizationStore(),
+                    withdrawals = FakePredictionWithdrawalStore(),
+                    appScope = backgroundScope,
+                    clock = serverClock,
+                )
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+                coEvery { deriveApiCredentials(USER_WALLET_ID, OWNER, any(), SERVER_TIMESTAMP) } returns
+                    CREDENTIALS.right()
+                coEvery { submitApprovals(ADDRESSES, any()) } returns PolymarketOnboardingError.Network.left()
+                val useCase = createUseCase(nowMillis = serverNow, depositWalletLock = lock, clock = serverClock)
+
+                // Act
+                useCase(USER_WALLET_ID, isFastTradingRequested = true).toList()
+                val heldBeforeDeadline = run {
+                    advanceTimeBy(APPROVALS_DEADLINE_WINDOW_MILLIS - currentTime - 1_000)
+                    lock.heldBy(USER_WALLET_ID)
+                }
+                advanceTimeBy(1_000)
+
+                // Assert
+                val signed = session.signedPayloads.single()
+                assertThat((signed[0] as PolymarketTypedPayload.ClobAuth).data.timestamp).isEqualTo(SERVER_TIMESTAMP)
+                assertThat((signed[1] as PolymarketTypedPayload.RelayedBatch).batch.deadline).isEqualTo("1735690320")
+                assertThat((signed[2] as PolymarketTypedPayload.RelayedBatch).batch.deadline).isEqualTo("1735690920")
+                assertThat(heldBeforeDeadline).isEqualTo(Busy.APPROVALS)
+                assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+            }
 
         /** The wallet nonce moves on once this run's approvals are relayed, as the relayer's own does. */
         private fun arrangeRelayer() {
