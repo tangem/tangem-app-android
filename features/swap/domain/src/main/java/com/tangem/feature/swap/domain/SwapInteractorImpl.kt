@@ -1821,7 +1821,9 @@ internal class SwapInteractorImpl @Inject constructor(
     }
 
     private fun SwapCurrencyStatus.canSendPayInExtraId(isTangemPayWithdrawal: Boolean): Boolean =
-        !isTangemPayWithdrawal && currency.network.transactionExtrasType.isTxExtrasSupported()
+        !isTangemPayWithdrawal &&
+            account !is Account.Collectibles &&
+            currency.network.transactionExtrasType.isTxExtrasSupported()
 
     private fun createCollectiblesWithdrawalData(
         fromSwapCurrencyStatus: SwapCurrencyStatus,
@@ -3193,14 +3195,15 @@ internal class SwapInteractorImpl @Inject constructor(
                     derivationPath = fromCurrency.network.derivationPath.value,
                 )
 
-                val balanceToCheck = when (fromCurrency) {
-                    is CryptoCurrency.Token -> nativeTokenBalance
+                val requiredFee = fee.multiply(percentsToFeeIncrease)
+                val isFeeCovered = when (fromCurrency) {
+                    is CryptoCurrency.Token -> nativeTokenBalance > requiredFee
                     is CryptoCurrency.Coin -> {
                         // need to check balance minus amount only if amount to swap in native token
-                        nativeTokenBalance.minus(spendAmount.value)
+                        nativeTokenBalance.minus(spendAmount.value) >= requiredFee
                     }
                 }
-                if (balanceToCheck > fee.multiply(percentsToFeeIncrease)) {
+                if (isFeeCovered) {
                     FeeBalanceState.Enough
                 } else {
                     FeeBalanceState.NotEnough(
@@ -3212,7 +3215,7 @@ internal class SwapInteractorImpl @Inject constructor(
             }
             FeePaidCurrency.SameCurrency -> {
                 val balance = fromSwapCurrencyStatus.status.value.amount ?: return FeeBalanceState.NotEnough()
-                if (balance.minus(spendAmount.value) > fee.multiply(percentsToFeeIncrease)) {
+                if (balance.minus(spendAmount.value) >= fee.multiply(percentsToFeeIncrease)) {
                     FeeBalanceState.Enough
                 } else {
                     FeeBalanceState.NotEnough(

@@ -2,6 +2,8 @@ package com.tangem.features.txhistory.analytics
 
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.domain.models.network.TxInfo
+import com.tangem.domain.txhistory.model.EarnVaultOperation
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
@@ -24,6 +26,13 @@ internal fun TxHistoryInfo.toAnalyticsType(): String = when (this) {
     is OnChainTx.BSDK -> txInfo.type.toAnalyticsType(isOutgoing = txInfo.isOutgoing)
     is JointOperationTx.Transfer -> "Send"
     is JointOperationTx.Yield -> "Yield Supply"
+    is EarnVaultTx -> operation.type.toAnalyticsType()
+}
+
+private fun EarnVaultOperation.Type.toAnalyticsType(): String = when (this) {
+    EarnVaultOperation.Type.DEPOSIT -> "Deposit"
+    EarnVaultOperation.Type.WITHDRAW -> "Withdraw"
+    EarnVaultOperation.Type.UNWRAP -> "Unwrap"
 }
 
 private fun TangemPayTxHistoryItem.toAnalyticsType(): String = when (this) {
@@ -43,6 +52,7 @@ private fun TxInfo.TransactionType.toAnalyticsType(isOutgoing: Boolean): String 
     is TxInfo.TransactionType.YieldSupply -> "Yield Supply"
     is TxInfo.TransactionType.Lending -> lendingAnalyticsType()
     TxInfo.TransactionType.IncentiveClaim -> "Incentive Claim"
+    TxInfo.TransactionType.AccountActivation -> "Account Activation"
     TxInfo.TransactionType.GaslessFee -> "Gasless Fee"
     is TxInfo.TransactionType.NetworkFee -> "Network Fee"
     is TxInfo.TransactionType.Operation -> name
@@ -65,6 +75,7 @@ internal fun TxHistoryInfo.toAnalyticsStatus(): String = when (this) {
     is ExpressTx.Swap -> ExpressExchangeStatusToUiStatusConverter().convert(tx.status)
     is ExpressTx.Onramp -> ExpressOnrampStatusToUiStatusConverter().convert(tx.status)
     is JointOperationTx -> operation.status.toUiStatus()
+    is EarnVaultTx -> operation.toUiStatus()
 }.toAnalyticsStatusString()
 
 private fun Status?.toAnalyticsStatusString(): String = when (this) {

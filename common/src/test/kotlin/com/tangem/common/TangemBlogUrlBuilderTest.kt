@@ -39,5 +39,9 @@ internal class TangemBlogUrlBuilderTest {
             post = TangemBlogUrlBuilder.Post.LendingOnAave,
             expectedPage = "https://tangem.com/en/help-center/vaults/lending-on-aave",
         ),
+        BuildModel(
+            post = TangemBlogUrlBuilder.Post.EthEnhancedYield,
+            expectedPage = "https://tangem.com/en/help-center/vaults/eth-enhanced-yield",
+        ),
     )
 }

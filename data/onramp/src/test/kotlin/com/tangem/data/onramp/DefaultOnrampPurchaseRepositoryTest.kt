@@ -29,7 +29,8 @@ import com.tangem.grow.datasource.onramp.models.response.OnrampDataResponse
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
+import com.tangem.test.core.network.createNetworkJsonCodec
+import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
@@ -67,7 +68,7 @@ internal class DefaultOnrampPurchaseRepositoryTest {
         expressApi = mockk(),
         dispatchers = dispatchers,
         appPreferencesStore = createAppPreferencesStore(
-            legacyDataStoreMoshi, dispatchers, MockStateDataStore(emptyPreferences()),
+            legacyNetworkMoshi(), dispatchers, MockStateDataStore(emptyPreferences()),
         ),
         growPreferencesKeys = GrowPreferencesKeys(),
         expressUtils = mockk<ExpressUtils> { coEvery { getRefCode(wallet) } returns null },
@@ -81,7 +82,8 @@ internal class DefaultOnrampPurchaseRepositoryTest {
         dataSignatureVerifier = verifier,
         expressHistoryDao = mockk(relaxUnitFun = true),
         expressHistoryRepository = history,
-        moshi = legacyDataStoreMoshi,
+        moshi = legacyNetworkMoshi(),
+        jsonDecoder = createNetworkJsonCodec(),
     )
 
     @BeforeEach
@@ -154,7 +156,7 @@ internal class DefaultOnrampPurchaseRepositoryTest {
             val expectedType = when (kind) {
                 "invalidSignature" -> OnrampRedirectError.VerificationFailed::class.java
                 "wrongRequestId" -> OnrampRedirectError.WrongRequestId::class.java
-                else -> com.squareup.moshi.JsonEncodingException::class.java
+                else -> IllegalArgumentException::class.java
             }
             assertThat(actual).isInstanceOf(expectedType)
             verify(exactly = 1) { verifier.verifySignature("signature", any()) }

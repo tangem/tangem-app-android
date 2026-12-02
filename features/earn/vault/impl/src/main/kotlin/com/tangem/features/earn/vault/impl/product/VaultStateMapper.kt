@@ -49,7 +49,6 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
             secondary = if (position != null) listOf(withdrawOf(state)) else emptyList(),
             freshness = freshness,
             position = positionOf(state.position, position, freshness),
-            howItWorks = vaultHowItWorks(market),
             title = stringReference(market.name),
         )
     }
@@ -129,6 +128,9 @@ internal fun withdrawBlockOf(state: VaultMarketState, now: Instant): EarnBlock? 
         else -> null
     }
 }
+
+/** Unwrapping needs no vault call, so only a transaction still in the network stops it */
+internal fun unwrapBlockOf(state: VaultMarketState): EarnBlock? = PENDING_BLOCK.takeIf { state.hasPendingTx }
 
 private val PENDING_BLOCK = EarnBlock(reason = VaultTexts.previousTransactionProcessing)
 private val DEPOSITS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.depositsPaused)

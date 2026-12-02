@@ -2,13 +2,16 @@ package com.tangem.grow.datasource.gasless.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /** Body of a failed gasless-service call. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class GaslessErrorResponse(
     @Json(name = "error") val error: GaslessErrorDto?,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class GaslessErrorDto(
     @Json(name = "code") val code: String?,
@@ -21,6 +24,7 @@ data class GaslessErrorDto(
  * through Double. [signature] and [status] are populated by the backend on Solana UNCERTAIN / 409
  * responses.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class GaslessErrorDetailsDto(
     @Json(name = "minimum") val minimum: String? = null,

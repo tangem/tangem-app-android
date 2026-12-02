@@ -58,6 +58,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.res.*
 import com.tangem.core.ui.utils.TangemSharedTransitionLayout
 import com.tangem.feature.wallet.presentation.common.preview.WalletScreenPreviewData
+import com.tangem.feature.wallet.presentation.wallet.domain.ShtorkaAutoOpenController
 import com.tangem.feature.wallet.presentation.wallet.state.model.NOT_INITIALIZED_WALLET_INDEX
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletBalanceUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletScreenState
@@ -100,6 +101,7 @@ internal fun WalletScreen(
     modifier: Modifier = Modifier,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
+    shtorkaAutoOpen: ShtorkaAutoOpenController? = null,
     promoBannersBlockComponent: PromoBannersBlockComponent? = null,
     shtorkaHeaderContent: @Composable (sheetExpansion: State<ShtorkaExpansion>, onExpandSheet: () -> Unit) -> Unit,
     shtorkaContent: @Composable (onExpandSheet: () -> Unit) -> Unit,
@@ -152,6 +154,7 @@ internal fun WalletScreen(
         behavior = behavior,
         isShtorkaBlurEnabled = isShtorkaBlurEnabled,
         isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
+        shtorkaAutoOpen = shtorkaAutoOpen,
         shtorkaHeaderContent = shtorkaHeaderContent,
         shtorkaContent = shtorkaContent,
         onBottomSheetStateChange = onBottomSheetStateChange,
@@ -186,6 +189,7 @@ private fun WalletContent(
     modifier: Modifier = Modifier,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
+    shtorkaAutoOpen: ShtorkaAutoOpenController? = null,
     promoBannersBlockComponent: PromoBannersBlockComponent? = null,
     onBottomSheetStateChange: (BottomSheetState) -> Unit,
     shtorkaHeaderContent: @Composable (sheetExpansion: State<ShtorkaExpansion>, onExpandSheet: () -> Unit) -> Unit,
@@ -204,6 +208,7 @@ private fun WalletContent(
         state = state,
         isBlurEnabled = isShtorkaBlurEnabled,
         isPartialExpansionSupported = isShtorkaPartialExpansionSupported,
+        autoOpenController = shtorkaAutoOpen,
         shtorkaHeaderContent = shtorkaHeaderContent,
         onBottomSheetStateChange = onBottomSheetStateChange,
         bottomSheetContent = shtorkaContent,
@@ -459,6 +464,7 @@ private val SkippedWithoutPartialExpansion = setOf(ShtorkaSemiOpenDetent)
 private fun ShtorkaScaffoldWithMarkets(
     state: WalletScreenState,
     isPartialExpansionSupported: Boolean,
+    autoOpenController: ShtorkaAutoOpenController?,
     onBottomSheetStateChange: (BottomSheetState) -> Unit,
     modifier: Modifier = Modifier,
     isBlurEnabled: () -> Boolean = { true },
@@ -503,6 +509,12 @@ private fun ShtorkaScaffoldWithMarkets(
             isSearchFieldFocused = isSearchFieldFocused,
             onBottomSheetStateChange = onBottomSheetStateChange,
         )
+        ShtorkaAutoOpenEffects(
+            shtorkaState = shtorkaState,
+            collapsedDetent = ShtorkaCollapsedDetent,
+            autoOpenDetent = ShtorkaSemiOpenDetent,
+            controller = autoOpenController,
+        )
 
         // collapse the shtorka when back pressed at any raised detent
         val isRaised = shtorkaState.targetDetent != ShtorkaCollapsedDetent
@@ -510,7 +522,7 @@ private fun ShtorkaScaffoldWithMarkets(
             shtorkaState.animateTo(ShtorkaCollapsedDetent)
         }
 
-        val onExpandSheet = remember(shtorkaState) {
+        val onExpandSheet: () -> Unit = remember(shtorkaState) {
             { shtorkaState.animateTo(TangemShtorka.Detent.Full) }
         }
         val sheetExpansion = remember(shtorkaState) {
@@ -534,7 +546,8 @@ private fun ShtorkaScaffoldWithMarkets(
                             shtorkaState.animateTo(ShtorkaCollapsedDetent)
                         }
                     }
-                },
+                }
+                .reportTouches(autoOpenController),
         ) {
             content(contentPadding, sheetHandle)
             appBarContent()

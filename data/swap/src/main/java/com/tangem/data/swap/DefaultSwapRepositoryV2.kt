@@ -3,11 +3,15 @@ package com.tangem.data.swap
 import arrow.core.getOrElse
 import arrow.core.some
 import arrow.core.toOption
-import com.squareup.moshi.Moshi
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.core.remote.moshi.NetworkMoshi
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.data.common.api.safeApiCall
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker.Endpoint
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker.ExpressCall
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker.Flow
 import com.tangem.data.swap.converter.SwapDataConverter
 import com.tangem.data.swap.converter.TokenInfoConverter
 import com.tangem.datasource.api.common.response.getOrThrow
@@ -32,6 +36,7 @@ import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.grow.datasource.express.TangemExpressApi
 import com.tangem.grow.datasource.express.models.request.LeastTokenInfo
 import com.tangem.grow.datasource.express.models.request.PairsRequestBody
+import com.tangem.grow.datasource.express.models.response.ExchangeDataResponse
 import com.tangem.grow.datasource.express.models.response.ExchangeDataResponseWithTxDetails
 import com.tangem.grow.datasource.express.models.response.RateType
 import com.tangem.grow.datasource.express.models.response.SwapPairProvider
@@ -51,6 +56,7 @@ import javax.inject.Inject
 @Suppress("LongParameterList", "LargeClass")
 internal class DefaultSwapRepositoryV2 @Inject constructor(
     private val tangemExpressApi: TangemExpressApi,
+    private val expressCallAnalyticsTracker: ExpressCallAnalyticsTracker,
     private val expressRepository: ExpressRepository,
     private val expressExchangeSentRepository: ExpressExchangeSentRepository,
     private val coroutineDispatcher: CoroutineDispatcherProvider,
@@ -59,12 +65,11 @@ internal class DefaultSwapRepositoryV2 @Inject constructor(
     private val singleQuoteStatusSupplier: SingleQuoteStatusSupplier,
     private val singleQuoteStatusFetcher: SingleQuoteStatusFetcher,
     private val walletManagersFacade: WalletManagersFacade,
-    @NetworkMoshi moshi: Moshi,
+    private val jsonDecoder: NetworkJsonCodec,
 ) : SwapRepositoryV2 {
 
     private val swapDataConverter = SwapDataConverter()
     private val tokenInfoConverter = TokenInfoConverter()
-    private val txDetailsMoshiAdapter = moshi.adapter(TxDetails::class.java)
 
     override suspend fun getPairs(
         primarySwapCurrencyStatus: SwapCurrencyStatus,
@@ -256,30 +261,40 @@ internal class DefaultSwapRepositoryV2 @Inject constructor(
         rateType: ExpressRateType,
     ): SwapQuoteModel = withContext(coroutineDispatcher.io) {
         val sourceAmountScale = getSourceAmountScale(userWallet, fromCryptoCurrency)
-        val response = tangemExpressApi.getExchangeQuote(
-            fromAmount = if (amountType == SwapAmountType.From) {
-                sourceAmountScale.toOnChain(amount, fromCryptoCurrency.decimals)
-                    .toStringWithRightOffset(fromCryptoCurrency.decimals)
-            } else {
-                null
-            },
-            toAmount = if (amountType == SwapAmountType.To) {
-                amount.toStringWithRightOffset(toCryptoCurrency.decimals)
-            } else {
-                null
-            },
-            fromNetwork = fromCryptoCurrency.network.rawId,
-            fromContractAddress = fromCryptoCurrency.getContractAddress(),
-            fromDecimals = fromCryptoCurrency.decimals,
-            toNetwork = toCryptoCurrency.network.rawId,
-            toContractAddress = toCryptoCurrency.getContractAddress(),
-            toDecimals = toCryptoCurrency.decimals,
-            providerId = provider.providerId,
-            rateType = rateType.name.lowercase(),
-            userWalletId = userWallet.walletId.stringValue,
-            refCode = expressUtils.getRefCode(userWallet = userWallet),
-            batchId = expressUtils.getBatchId(userWallet = userWallet),
-        ).getOrThrow()
+        val response = expressCallAnalyticsTracker.track(
+            call = ExpressCall(
+                flow = Flow.SEND_WITH_SWAP,
+                endpoint = Endpoint.QUOTE,
+                providerId = provider.providerId,
+                fromNetwork = fromCryptoCurrency.network.rawId,
+                toNetwork = toCryptoCurrency.network.rawId,
+            ),
+        ) {
+            tangemExpressApi.getExchangeQuote(
+                fromAmount = if (amountType == SwapAmountType.From) {
+                    sourceAmountScale.toOnChain(amount, fromCryptoCurrency.decimals)
+                        .toStringWithRightOffset(fromCryptoCurrency.decimals)
+                } else {
+                    null
+                },
+                toAmount = if (amountType == SwapAmountType.To) {
+                    amount.toStringWithRightOffset(toCryptoCurrency.decimals)
+                } else {
+                    null
+                },
+                fromNetwork = fromCryptoCurrency.network.rawId,
+                fromContractAddress = fromCryptoCurrency.getContractAddress(),
+                fromDecimals = fromCryptoCurrency.decimals,
+                toNetwork = toCryptoCurrency.network.rawId,
+                toContractAddress = toCryptoCurrency.getContractAddress(),
+                toDecimals = toCryptoCurrency.decimals,
+                providerId = provider.providerId,
+                rateType = rateType.name.lowercase(),
+                userWalletId = userWallet.walletId.stringValue,
+                refCode = expressUtils.getRefCode(userWallet = userWallet),
+                batchId = expressUtils.getBatchId(userWallet = userWallet),
+            )
+        }.getOrThrow()
 
         val toTokenAmount = requireNotNull(response.toAmount.toBigDecimalOrNull()?.movePointLeft(response.toDecimals))
         val fromTokenAmount = response.fromAmount.toBigDecimalOrNull()
@@ -324,58 +339,72 @@ internal class DefaultSwapRepositoryV2 @Inject constructor(
             else -> null
         }
 
-        val response = tangemExpressApi.getExchangeData(
-            fromContractAddress = fromCurrency.getContractAddress(),
-            toContractAddress = toCryptoCurrency.getContractAddress(),
-            fromNetwork = fromCurrency.network.rawId,
-            toNetwork = toCryptoCurrency.network.rawId,
-            fromAddress = fromStatus.networkAddress?.defaultAddress?.value.orEmpty(),
-            toAddress = toAddress,
-            fromDecimals = fromCurrency.decimals,
-            toDecimals = toCryptoCurrency.decimals,
-            fromAmount = if (amountType == SwapAmountType.From) {
-                sourceAmountScale.toOnChain(amount, fromCurrency.decimals)
-                    .toStringWithRightOffset(fromCurrency.decimals)
-            } else {
-                null
-            },
-            toAmount = if (amountType == SwapAmountType.To) {
-                amount.toStringWithRightOffset(toCryptoCurrency.decimals)
-            } else {
-                null
-            },
-            providerId = expressProvider.providerId,
-            rateType = rateType.name.lowercase(),
-            requestId = requestId,
-            refundAddress = refundData?.refundAddress,
-            refundExtraId = refundData?.refundExtraId,
-            userWalletId = userWallet.walletId.stringValue,
-            partnerOperationType = expressOperationType.value,
-            refCode = expressUtils.getRefCode(userWallet = userWallet),
-            batchId = expressUtils.getBatchId(userWallet = userWallet),
-            toExtraId = toExtraId?.ifEmpty { null },
-            quoteId = quoteId,
-        ).getOrThrow()
-
-        if (dataSignatureVerifier.verifySignature(response.signature, response.txDetailsJson)) {
-            val txDetails = parseTxDetails(response.txDetailsJson)
-                ?: throw ExpressError.UnknownError()
-            if (txDetails.requestId != requestId) {
-                throw ExpressError.InvalidRequestIdError()
-            }
-            if (!toAddress.equals(txDetails.payoutAddress, ignoreCase = true)) {
-                throw ExpressError.InvalidPayoutAddressError()
-            }
-            val swapData = swapDataConverter.convert(
-                ExchangeDataResponseWithTxDetails(
-                    dataResponse = response,
-                    txDetails = txDetails,
-                ),
+        val response = expressCallAnalyticsTracker.track(
+            call = ExpressCall(
+                flow = Flow.SEND_WITH_SWAP,
+                endpoint = Endpoint.DATA,
+                providerId = expressProvider.providerId,
+                fromNetwork = fromCurrency.network.rawId,
+                toNetwork = toCryptoCurrency.network.rawId,
+            ),
+        ) {
+            tangemExpressApi.getExchangeData(
+                fromContractAddress = fromCurrency.getContractAddress(),
+                toContractAddress = toCryptoCurrency.getContractAddress(),
+                fromNetwork = fromCurrency.network.rawId,
+                toNetwork = toCryptoCurrency.network.rawId,
+                fromAddress = fromStatus.networkAddress?.defaultAddress?.value.orEmpty(),
+                toAddress = toAddress,
+                fromDecimals = fromCurrency.decimals,
+                toDecimals = toCryptoCurrency.decimals,
+                fromAmount = if (amountType == SwapAmountType.From) {
+                    sourceAmountScale.toOnChain(amount, fromCurrency.decimals)
+                        .toStringWithRightOffset(fromCurrency.decimals)
+                } else {
+                    null
+                },
+                toAmount = if (amountType == SwapAmountType.To) {
+                    amount.toStringWithRightOffset(toCryptoCurrency.decimals)
+                } else {
+                    null
+                },
+                providerId = expressProvider.providerId,
+                rateType = rateType.name.lowercase(),
+                requestId = requestId,
+                refundAddress = refundData?.refundAddress,
+                refundExtraId = refundData?.refundExtraId,
+                userWalletId = userWallet.walletId.stringValue,
+                partnerOperationType = expressOperationType.value,
+                refCode = expressUtils.getRefCode(userWallet = userWallet),
+                batchId = expressUtils.getBatchId(userWallet = userWallet),
+                toExtraId = toExtraId?.ifEmpty { null },
+                quoteId = quoteId,
             )
-            swapData.copy(transaction = swapData.transaction.withDisplayedFromAmount(sourceAmountScale))
-        } else {
-            throw ExpressError.InvalidSignatureError()
+        }.getOrThrow()
+
+        response.toVerifiedSwapData(requestId = requestId, toAddress = toAddress, sourceAmountScale = sourceAmountScale)
+    }
+
+    private fun ExchangeDataResponse.toVerifiedSwapData(
+        requestId: String,
+        toAddress: String,
+        sourceAmountScale: SwapSourceAmountScale,
+    ): SwapDataModel {
+        if (!dataSignatureVerifier.verifySignature(signature, txDetailsJson)) throw ExpressError.InvalidSignatureError()
+        val txDetails = parseTxDetails(txDetailsJson) ?: throw ExpressError.UnknownError()
+        if (txDetails.requestId != requestId) {
+            throw ExpressError.InvalidRequestIdError()
         }
+        if (!toAddress.equals(txDetails.payoutAddress, ignoreCase = true)) {
+            throw ExpressError.InvalidPayoutAddressError()
+        }
+        val swapData = swapDataConverter.convert(
+            ExchangeDataResponseWithTxDetails(
+                dataResponse = this,
+                txDetails = txDetails,
+            ),
+        )
+        return swapData.copy(transaction = swapData.transaction.withDisplayedFromAmount(sourceAmountScale))
     }
 
     override suspend fun swapTransactionSent(
@@ -494,7 +523,7 @@ internal class DefaultSwapRepositoryV2 @Inject constructor(
 
     private fun parseTxDetails(txDetailsJson: String): TxDetails? {
         return try {
-            txDetailsMoshiAdapter.fromJson(txDetailsJson)
+            jsonDecoder.decodeOrThrow<TxDetails>(txDetailsJson)
         } catch (e: IOException) {
             TangemLogger.e("error parsing txDetailsJson", e)
             null

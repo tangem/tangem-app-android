@@ -12,6 +12,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_arrow_down_20
 import com.tangem.core.ui.res.generated.icons.ic_arrow_swap_horizontal_20
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_20
 import com.tangem.core.ui.res.generated.icons.ic_card_20
@@ -21,6 +22,7 @@ import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.txhistory.model.JointOperationTx
@@ -44,7 +46,9 @@ import com.tangem.features.txhistory.converter.YieldEnterSpec
 import com.tangem.features.txhistory.converter.YieldExitSpec
 import com.tangem.features.txhistory.converter.YieldSupplySpec
 import com.tangem.features.txhistory.converter.YieldWithdrawSpec
+import com.tangem.features.txhistory.converter.displayedAmount
 import com.tangem.features.txhistory.converter.displaySymbol
+import com.tangem.features.txhistory.converter.expectedByText
 import com.tangem.features.txhistory.converter.isFeeOnlyOperation
 import com.tangem.features.txhistory.converter.moneyAccountOwnerIcon
 import com.tangem.features.txhistory.converter.moneyAccountOwnerName
@@ -126,6 +130,7 @@ internal class TxHistoryInfoFieldConverter(
         is ExpressTx.Swap,
         is ExpressTx.Onramp,
         is JointOperationTx,
+        is EarnVaultTx,
         -> row.explorerHash ?: row.txId
     }
 
@@ -146,6 +151,7 @@ internal class TxHistoryInfoFieldConverter(
             amount = row.sendOrNull()?.amountWei?.toCurrencyAmount(),
             prefix = row.amountPrefix(),
         )
+        is EarnVaultTx -> formatAmount(amount = row.displayedAmount, prefix = row.amountPrefix())
     }
 
     private fun currencySymbol(row: TxHistoryInfo): String = when (row) {
@@ -154,6 +160,7 @@ internal class TxHistoryInfoFieldConverter(
         is ExpressTx.Swap,
         is ExpressTx.Onramp,
         is JointOperationTx,
+        is EarnVaultTx,
         -> currency.symbol
     }
 
@@ -164,6 +171,8 @@ internal class TxHistoryInfoFieldConverter(
         is ExpressTx.Onramp -> onrampStatusConverter.convert(row.tx.status)
         // A mined relayer transaction does not mean the transfer went through; the backend status does.
         is JointOperationTx -> row.operation.status.toUiStatus()
+        // The backend status, not the legs: a mined deposit still waits for the vault to settle it.
+        is EarnVaultTx -> row.operation.toUiStatus()
     }
 
     private fun onClick(row: TxHistoryInfo): () -> Unit {
@@ -175,6 +184,7 @@ internal class TxHistoryInfoFieldConverter(
             is ExpressTx.Swap,
             is ExpressTx.Onramp,
             is JointOperationTx.Transfer,
+            is EarnVaultTx,
             -> clickRow
             // No details card yet: its amounts and fee rows wait for the Yield Mode screens
             is JointOperationTx.Yield -> NoClick
@@ -187,6 +197,7 @@ internal class TxHistoryInfoFieldConverter(
         is ExpressTx.Swap -> TxIcon.Vector(Icons.ic_arrow_swap_horizontal_20)
         is ExpressTx.Onramp -> TxIcon.Vector(Icons.ic_card_20)
         is JointOperationTx -> TxIcon.Vector(Icons.ic_arrow_up_20)
+        is EarnVaultTx -> TxIcon.Vector(if (!row.isIncoming) Icons.ic_arrow_up_20 else Icons.ic_arrow_down_20)
     }
 
     private fun title(row: TxHistoryInfo): TextReference = when (row) {
@@ -203,6 +214,7 @@ internal class TxHistoryInfoFieldConverter(
             is Status.Failed -> resourceReference(R.string.transaction_history_status_top_up_failed)
         }
         is JointOperationTx -> row.operation.status.toTitle()
+        is EarnVaultTx -> row.operation.toTitle(coinSymbol = currency.network.currencySymbol)
     }
 
     private fun subtitle(row: TxHistoryInfo): ContentSubtitle = when (row) {
@@ -221,6 +233,7 @@ internal class TxHistoryInfoFieldConverter(
         is JointOperationTx.Yield -> recipientSubtitle(
             address = row.sendOrNull()?.recipient ?: row.yield.intent.moduleAddress,
         )
+        is EarnVaultTx -> ContentSubtitle.Plain(row.operation.expectedByText() ?: TextReference.EMPTY)
     }
 
     /**
@@ -233,6 +246,7 @@ internal class TxHistoryInfoFieldConverter(
         is ExpressTx.Onramp -> verificationWarning(row.tx.status == ExpressOnrampStatus.Verifying)
         is OnChainTx.BSDK,
         is JointOperationTx,
+        is EarnVaultTx,
         -> null
     }
 
@@ -255,6 +269,7 @@ internal class TxHistoryInfoFieldConverter(
         is ExpressTx.Swap,
         is ExpressTx.Onramp,
         is JointOperationTx.Transfer,
+        is EarnVaultTx,
         -> null
         is JointOperationTx.Yield -> toYieldPillOrNull(txHash = txHash(this), currencySymbol = currency.symbol)
     }
@@ -290,13 +305,14 @@ internal class TxHistoryInfoFieldConverter(
             is TransactionType.GaslessFee,
             is TransactionType.NetworkFee,
             is TransactionType.Lending,
+            is TransactionType.AccountActivation,
             -> null
         }
     }
 
     // endregion
 
-    // region Express / joint cell helpers
+    // region Express / joint / vault cell helpers
 
     private fun ExpressTx.Swap.amountPrefix(): String = when {
         status(this) is Status.Failed -> ""
@@ -322,6 +338,12 @@ internal class TxHistoryInfoFieldConverter(
 
     private fun JointOperationTx.amountPrefix(): String =
         if (operation.status == FinishedJointOperation.Status.EXECUTED) StringsSigns.MINUS_SIGN else ""
+
+    private fun EarnVaultTx.amountPrefix(): String = when {
+        status(this) is Status.Failed -> ""
+        !isIncoming -> StringsSigns.MINUS_SIGN
+        else -> StringsSigns.PLUS
+    }
 
     private fun formatAmount(amount: BigDecimal?, prefix: String): String? =
         amount?.let { prefix + it.format { crypto(symbol = "", decimals = currency.displayDecimals) }.trim() }

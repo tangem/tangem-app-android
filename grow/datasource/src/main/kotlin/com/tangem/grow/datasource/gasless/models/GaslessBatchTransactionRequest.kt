@@ -2,6 +2,8 @@ package com.tangem.grow.datasource.gasless.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * Request body for gasless batch transaction submission (v2 `POST /api/v2/transaction/batch-sign`).
@@ -10,6 +12,7 @@ import com.squareup.moshi.JsonClass
  * The top-level payload field is `gaslessTransaction` (shared shape with single sign — see
  * gasless-service `BatchSignRequestDto`), carrying `transactions[]`, `fee`, `nonce`.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class GaslessBatchTransactionRequest(
     @Json(name = "gaslessTransaction")
@@ -24,10 +27,12 @@ data class GaslessBatchTransactionRequest(
     @Json(name = "chainId")
     val chainId: Int,
 
+    @SerialName("eip7702auth")
     @Json(name = "eip7702auth")
     val eip7702Auth: Eip7702AuthorizationDTO? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class GaslessBatchTransactionDataDTO(
     @Json(name = "transactions")

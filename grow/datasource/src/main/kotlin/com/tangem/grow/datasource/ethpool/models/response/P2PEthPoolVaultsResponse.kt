@@ -2,11 +2,14 @@ package com.tangem.grow.datasource.ethpool.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * Response for GET /api/v1/staking/pool/{network}/vaults
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class P2PEthPoolVaultsResponse(
     @Json(name = "network")
@@ -18,15 +21,19 @@ data class P2PEthPoolVaultsResponse(
 /**
  * Network identifier in P2PEthPool API
  */
+@Serializable
 @JsonClass(generateAdapter = false)
 enum class P2PEthPoolNetworkDTO {
+    @SerialName("mainnet")
     @Json(name = "mainnet")
     MAINNET,
 
+    @SerialName("hoodi")
     @Json(name = "hoodi")
     HOODI,
 }
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class P2PEthPoolVaultDTO(
     @Json(name = "vaultAddress")
@@ -34,15 +41,15 @@ data class P2PEthPoolVaultDTO(
     @Json(name = "displayName")
     val displayName: String,
     @Json(name = "apy")
-    val apy: BigDecimal,
+    val apy: SerializedBigDecimal,
     @Json(name = "baseApy")
-    val baseApy: BigDecimal,
+    val baseApy: SerializedBigDecimal,
     @Json(name = "capacity")
-    val capacity: BigDecimal,
+    val capacity: SerializedBigDecimal,
     @Json(name = "totalAssets")
-    val totalAssets: BigDecimal,
+    val totalAssets: SerializedBigDecimal,
     @Json(name = "feePercent")
-    val feePercent: BigDecimal,
+    val feePercent: SerializedBigDecimal,
     @Json(name = "isPrivate")
     val isPrivate: Boolean,
     @Json(name = "isGenesis")

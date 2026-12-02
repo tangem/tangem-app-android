@@ -22,13 +22,15 @@ internal class StoreApisSerializationTest {
         assertRetrofitApiSerializable(api)
     }
 
-    private fun provideTestModels(): List<KClass<*>> = listOf(
-        SurveySparrowApi::class,
-        AddressBookApi::class,
-        NewsApi::class,
-        BlockAidApi::class,
-        JointAccountApi::class,
-        TangemTechMarketsApi::class,
-        TangemTechApi::class,
-    )
+    private fun provideTestModels(): List<KClass<*>> = STORE_APIS
 }
+
+internal val STORE_APIS: List<KClass<*>> = listOf(
+    SurveySparrowApi::class,
+    AddressBookApi::class,
+    NewsApi::class,
+    BlockAidApi::class,
+    JointAccountApi::class,
+    TangemTechMarketsApi::class,
+    TangemTechApi::class,
+)

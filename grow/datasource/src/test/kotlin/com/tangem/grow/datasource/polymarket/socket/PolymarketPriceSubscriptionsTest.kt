@@ -82,16 +82,33 @@ internal class PolymarketPriceSubscriptionsTest {
     }
 
     @Test
+    fun `GIVEN authorization with a Chainlink key WHEN the connection opens THEN the key is sent at top level`() =
+        runTest {
+            // Arrange
+            val authorization = MutableStateFlow<PolymarketPriceAuthDto.Authorization?>(
+                PolymarketPriceAuthDto.Authorization(credentials = CREDENTIALS, chainlinkApiKey = "cl-key"),
+            )
+            val subscriptions = createSubscriptions(authorization)
+            backgroundScope.launch { subscriptions.observe(TWAP_KEY).collect {} }
+
+            // Act
+            openConnection()
+
+            // Assert
+            assertFrames(AUTH_FRAME_WITH_CHAINLINK_KEY, TWAP_SUBSCRIBE_FRAME)
+        }
+
+    @Test
     fun `GIVEN no credentials WHEN observed THEN the socket stays closed until they appear`() = runTest {
         // Arrange
-        val credentials = MutableStateFlow<PolymarketPriceAuthDto.Credentials?>(null)
-        val subscriptions = createSubscriptions(credentials)
+        val authorization = MutableStateFlow<PolymarketPriceAuthDto.Authorization?>(null)
+        val subscriptions = createSubscriptions(authorization)
         backgroundScope.launch { subscriptions.observe(TWAP_KEY).collect {} }
         runCurrent()
         val opensWithoutCredentials = opens
 
         // Act
-        credentials.value = CREDENTIALS
+        authorization.value = AUTHORIZATION
         openConnection()
 
         // Assert
@@ -104,13 +121,13 @@ internal class PolymarketPriceSubscriptionsTest {
     fun `GIVEN open socket WHEN the credentials change THEN it reconnects and authorizes with the new ones`() =
         runTest {
             // Arrange
-            val credentials = MutableStateFlow<PolymarketPriceAuthDto.Credentials?>(CREDENTIALS)
-            val subscriptions = createSubscriptions(credentials)
+            val authorization = MutableStateFlow<PolymarketPriceAuthDto.Authorization?>(AUTHORIZATION)
+            val subscriptions = createSubscriptions(authorization)
             backgroundScope.launch { subscriptions.observe(TWAP_KEY).collect {} }
             openConnection()
 
             // Act
-            credentials.value = CREDENTIALS.copy(apiKey = "other-key")
+            authorization.value = PolymarketPriceAuthDto.Authorization(CREDENTIALS.copy(apiKey = "other-key"))
             openConnection()
 
             // Assert
@@ -122,6 +139,28 @@ internal class PolymarketPriceSubscriptionsTest {
                 TWAP_SUBSCRIBE_FRAME,
             )
         }
+
+    @Test
+    fun `GIVEN open socket WHEN the Chainlink key changes THEN it reconnects and sends the new key`() = runTest {
+        // Arrange
+        val authorization = MutableStateFlow<PolymarketPriceAuthDto.Authorization?>(AUTHORIZATION)
+        val subscriptions = createSubscriptions(authorization)
+        backgroundScope.launch { subscriptions.observe(TWAP_KEY).collect {} }
+        openConnection()
+
+        // Act
+        authorization.value = AUTHORIZATION.copy(chainlinkApiKey = "cl-key")
+        openConnection()
+
+        // Assert
+        assertThat(opens).isEqualTo(2)
+        assertFrames(
+            AUTH_FRAME,
+            TWAP_SUBSCRIBE_FRAME,
+            AUTH_FRAME_WITH_CHAINLINK_KEY,
+            TWAP_SUBSCRIBE_FRAME,
+        )
+    }
 
     @Test
     fun `GIVEN feed with a price consumer WHEN the connection opens THEN its state is delivered`() = runTest {
@@ -212,7 +251,7 @@ internal class PolymarketPriceSubscriptionsTest {
         }
 
     private fun TestScope.createSubscriptions(
-        credentials: StateFlow<PolymarketPriceAuthDto.Credentials?> = MutableStateFlow(CREDENTIALS),
+        authorization: StateFlow<PolymarketPriceAuthDto.Authorization?> = MutableStateFlow(AUTHORIZATION),
     ): PolymarketPriceSubscriptions {
         assumeFalse(BuildConfig.MOCK_DATA_SOURCE, "Real transport wiring is tested in the debug variant")
         val factory = DefaultSocketChannelFactory(
@@ -227,7 +266,7 @@ internal class PolymarketPriceSubscriptionsTest {
         return PolymarketPriceSubscriptions.create(
             factory = factory,
             scope = TestAppCoroutineScope(backgroundScope.coroutineContext),
-            credentials = credentials,
+            authorization = authorization,
         )
     }
 
@@ -266,8 +305,11 @@ internal class PolymarketPriceSubscriptionsTest {
     private companion object {
         val TWAP_KEY = PolymarketPriceFeedKey(channel = "price.crypto.twap", symbol = "coinusd", windowSeconds = 60)
         val CREDENTIALS = PolymarketPriceAuthDto.Credentials(apiKey = "key", secret = "secret", passphrase = "pass")
+        val AUTHORIZATION = PolymarketPriceAuthDto.Authorization(credentials = CREDENTIALS)
 
         const val AUTH_FRAME = """{"auth":{"apiKey":"key","secret":"secret","passphrase":"pass"},"op":"auth"}"""
+        const val AUTH_FRAME_WITH_CHAINLINK_KEY =
+            """{"auth":{"apiKey":"key","secret":"secret","passphrase":"pass"},"chainlink_api_key":"cl-key","op":"auth"}"""
         const val TWAP_SUBSCRIPTIONS =
             """[{"channel":"price.crypto.twap","filter":{"symbol":"coinusd","window_seconds":60}}]"""
         const val TWAP_SUBSCRIBE_FRAME = """{"op":"subscribe","subscriptions":$TWAP_SUBSCRIPTIONS}"""

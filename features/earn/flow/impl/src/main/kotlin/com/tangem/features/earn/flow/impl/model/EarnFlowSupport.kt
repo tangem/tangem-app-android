@@ -1,7 +1,10 @@
 package com.tangem.features.earn.flow.impl.model
 
 import com.tangem.common.ui.alerts.TransactionErrorDialogFactory
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SaveBlockchainErrorUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
@@ -10,6 +13,7 @@ import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.features.earn.product.api.product.EarnProduct
+import com.tangem.features.earn.product.api.session.EarnSigningStep
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -41,6 +45,15 @@ internal class EarnFlowSupport @Inject constructor(
         },
         onCancel = onCancel,
     )
+
+    fun partlySentDialog(step: EarnSigningStep.PartlySent, onSupport: () -> Unit, onClose: () -> Unit): DialogMessage =
+        DialogMessage(
+            title = step.title,
+            message = step.message,
+            isDismissable = false,
+            firstAction = EventMessageAction(title = resourceReference(R.string.common_support), onClick = onSupport),
+            secondAction = EventMessageAction(title = resourceReference(R.string.common_close), onClick = onClose),
+        )
 
     suspend fun sendFailedTxEmail(product: EarnProduct.Params, errorMessage: String, state: EarnFlowState) {
         val currency = product.currency

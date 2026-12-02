@@ -2,7 +2,10 @@ package com.tangem.grow.datasource.onramp.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class OnrampStatusResponse(
     @Json(name = "txId")
@@ -60,41 +63,54 @@ data class OnrampStatusResponse(
     val countryCode: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = false)
 enum class Status {
+    @SerialName("created")
     @Json(name = "created")
     Created,
 
+    @SerialName("expired")
     @Json(name = "expired")
     Expired,
 
+    @SerialName("waiting-for-payment")
     @Json(name = "waiting-for-payment")
     WaitingForPayment,
 
+    @SerialName("payment-processing")
     @Json(name = "payment-processing")
     PaymentProcessing,
 
+    @SerialName("verifying")
     @Json(name = "verifying")
     Verifying,
 
+    @SerialName("failed")
     @Json(name = "failed")
     Failed,
 
+    @SerialName("paid")
     @Json(name = "paid")
     Paid,
 
+    @SerialName("sending")
     @Json(name = "sending")
     Sending,
 
+    @SerialName("finished")
     @Json(name = "finished")
     Finished,
 
+    @SerialName("paused")
     @Json(name = "paused")
     Paused,
 
+    @SerialName("refund-in-progress")
     @Json(name = "refund-in-progress")
     RefundInProgress,
 
+    @SerialName("refunded")
     @Json(name = "refunded")
     Refunded,
 }

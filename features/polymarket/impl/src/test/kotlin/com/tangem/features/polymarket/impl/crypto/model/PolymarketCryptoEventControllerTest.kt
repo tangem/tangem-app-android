@@ -1284,7 +1284,7 @@ internal class PolymarketCryptoEventControllerTest {
         val FEED = PolymarketCryptoPriceFeed(
             channel = "price.crypto",
             symbol = "btcusd",
-            provider = null,
+            provider = "binance",
             windowSeconds = null,
         )
     }

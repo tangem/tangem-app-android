@@ -5,9 +5,11 @@ import com.squareup.moshi.JsonClass
 import com.tangem.grow.datasource.stakekit.models.response.model.action.StakingActionStatusDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.action.StakingActionTypeDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.transaction.StakingTransactionDTO
-import org.joda.time.DateTime
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedIsoDateTime
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ActionDTO(
     @Json(name = "id")
@@ -21,7 +23,7 @@ data class ActionDTO(
     @Json(name = "currentStepIndex")
     val currentStepIndex: Int,
     @Json(name = "amount")
-    val amount: BigDecimal,
+    val amount: SerializedBigDecimal,
     @Json(name = "validatorAddress")
     val validatorAddress: String?,
     @Json(name = "validatorAddresses")
@@ -29,5 +31,5 @@ data class ActionDTO(
     @Json(name = "transactions")
     val transactions: List<StakingTransactionDTO>?,
     @Json(name = "createdAt")
-    val createdAt: DateTime,
+    val createdAt: SerializedIsoDateTime,
 )

@@ -22,14 +22,12 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.ds2.surface.TangemSurface
-import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.conditionalCompose
 import com.tangem.core.ui.extensions.resolveAnnotatedReference
 import com.tangem.core.ui.extensions.stringReference
@@ -39,6 +37,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.R
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_checkmark_20
+import com.tangem.core.ui.res.generated.icons.ic_error_20_filled
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 
 private val RowShape = RoundedCornerShape(24.dp)
@@ -53,7 +52,11 @@ private val AvatarIconSize = 16.dp
 fun CosignRequestRow(state: CosignRequestRowUM, modifier: Modifier = Modifier) {
     TangemSurface(
         modifier = modifier.fillMaxWidth(),
-        color = TangemTheme.colors3.bg.status.warningSubtle,
+        color = if (state.progress == null) {
+            TangemTheme.colors3.bg.status.errorSubtle
+        } else {
+            TangemTheme.colors3.bg.status.warningSubtle
+        },
         shape = RowShape,
         onClick = state.onClick,
     ) {
@@ -68,18 +71,27 @@ fun CosignRequestRow(state: CosignRequestRowUM, modifier: Modifier = Modifier) {
                     color = TangemTheme.colors3.text.primary,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (state.onInfoClick != null) {
+                if (state.onClick != null) {
                     Icon(
                         imageVector = Icons.ic_info_20,
                         contentDescription = stringResourceSafe(R.string.joint_operation_signers_title),
                         tint = TangemTheme.colors3.icon.secondary,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clickableSingle(role = Role.Button, onClick = state.onInfoClick),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             },
-            endSlot = { SignatureAvatarStack(progress = state.progress) },
+            endSlot = {
+                if (state.progress == null) {
+                    Icon(
+                        imageVector = Icons.ic_error_20_filled,
+                        contentDescription = null,
+                        tint = TangemTheme.colors3.icon.status.error,
+                        modifier = Modifier.size(20.dp),
+                    )
+                } else {
+                    SignatureAvatarStack(progress = state.progress)
+                }
+            },
         )
     }
 }
@@ -161,7 +173,23 @@ private fun CosignRequestRowPreview() {
             state = CosignRequestRowUM(
                 title = stringReference("Signatures 2 of 5"),
                 progress = SignatureProgressUM(collected = 2, total = 5),
-                onInfoClick = {},
+                onClick = {},
+            ),
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360)
+@Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CosignRequestRowCanceledPreview() {
+    TangemThemePreviewRedesign {
+        CosignRequestRow(
+            state = CosignRequestRowUM(
+                title = stringReference("Canceled by members"),
+                progress = null,
+                onClick = {},
             ),
             modifier = Modifier.padding(16.dp),
         )

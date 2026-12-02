@@ -9,8 +9,6 @@ plugins {
 
 android {
     namespace = "com.tangem.features.onboarding.v2.impl"
-    // building a credential request goes through android.os.Bundle, which the unit-test android.jar stubs out
-    testOptions.unitTests.isReturnDefaultValues = true
 }
 dependencies {
     /** Api */
@@ -70,7 +68,6 @@ dependencies {
     /** AndroidX libraries */
     api(deps.androidx.appCompat)
     implementation(deps.androidx.annotation)
-    implementation(deps.androidx.credentials)
     implementation(deps.moshi)
     implementation(deps.lifecycle.compose)
     implementation(deps.lifecycle.runtime.ktx)

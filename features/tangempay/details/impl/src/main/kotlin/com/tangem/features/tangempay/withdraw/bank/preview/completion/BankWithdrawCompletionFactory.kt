@@ -68,12 +68,20 @@ private class MoneyAccountBankWithdrawCompletion(
 
     override val quote: StateFlow<BankOfframpQuote?> = spei.quote
 
+    private var lastCompleted: BankWithdrawCompletion? = null
+
     override suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
         forRail(draft).prepare(draft, onState)
     }
 
     override suspend fun complete(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
-        forRail(draft).complete(draft, onState)
+        val completion = forRail(draft)
+        lastCompleted = completion
+        completion.complete(draft, onState)
+    }
+
+    override suspend fun acknowledgeOutcome() {
+        lastCompleted?.acknowledgeOutcome()
     }
 
     private fun forRail(draft: BankWithdrawDraft): BankWithdrawCompletion =
