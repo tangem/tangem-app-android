@@ -2,6 +2,7 @@ package com.tangem.domain.polymarket.usecase
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.core.error.DataError
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
@@ -142,6 +143,7 @@ internal class PolymarketOnboardingErrorMappingTest {
             RetryModel(PolymarketOnboardingError.Auth(PolymarketAuthError.InvalidSignature), true),
             RetryModel(PolymarketOnboardingError.DeploymentFailed, true),
             RetryModel(PolymarketOnboardingError.ApprovalsFailed, true),
+            RetryModel(PolymarketOnboardingError.WalletBusy(PolymarketDepositWalletLock.Busy.CLAIM), true),
             RetryModel(PolymarketOnboardingError.Network, true),
             RetryModel(PolymarketOnboardingError.Unknown, true),
         )
