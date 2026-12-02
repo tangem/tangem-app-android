@@ -580,9 +580,10 @@ matched on-chain leg is needed only for the block time and the fee; whether it s
 **Earn vault** — `EarnVaultTransfers`, behind `isEarnVaultHistoryEnabled` (off → `EarnVaultOverlay.EMPTY`). The
 address comes from `WalletManagersFacade.getDefaultAddress` (lower-cased; none → the overlay is empty), then `EarnVaultTransactionDao.observe(wallet, network.rawId, address, bound)`. The
 bound is the oldest loaded block time minus **1 h**, coerced at ≥ 0: the filter is on `submitted_at`, which precedes the operation's
-blocks. Known gap: a queued withdrawal settles up to 72 h after `submitted_at`, so when the loaded wrapped-token page
-ends between the two, the operation is outside the bound and its settlement shows as a bare transfer until the
-user scrolls further (a `completed_at` column filtered on `COALESCE(completed_at, submitted_at)` would close it).
+blocks. Rows with a `settlement_tx_hash` are read whatever the bound: a queued withdrawal settles up to 72 h after
+`submitted_at`, so its settlement can be in the loaded page while its submission is not. A shown row submitted before
+the bound goes to `EarnVaultOverlay.lateSettlements` and becomes a row only once it absorbs a loaded leg; without one it
+would trail the page, dated at its submission.
 `EarnVaultOperationConverter` drops rows with a type or status the history does not show (`REPLACED`, `UNKNOWN`). Queued =
 `withdrawMode == QUEUED`, or no mode and an `expectedBy`. Each row is split by the viewed currency
 (`marketCurrency` = the coin when `token_contract_address` is null, else the token with that contract;
@@ -611,7 +612,8 @@ Phase 0  joint     an operation claims its relayer transaction by txHash
                    (the payload row only; a row holding nothing but the refund stays the fee it is;
                    a Yield Mode operation claims every row of its hash but the refund)
 (vault)  earn      an operation claims every unclaimed row under txHash + step hashes + settlement hash
-                   as its legs; claimOnly operations claim theirs and add no row
+                   as its legs; claimOnly operations claim theirs and add no row; lateSettlements add a row
+                   only when they claimed a leg
 Phase 1  express   deterministic match on payin_hash / payout_hash (ExpressTx.matchHash)
 Phase 2  express   heuristics for the ops whose hash the provider never returned:
                    direction + address + amount + time window; on a tie, the on-chain tx

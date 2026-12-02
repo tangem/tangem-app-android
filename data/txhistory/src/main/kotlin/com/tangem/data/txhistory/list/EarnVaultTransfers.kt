@@ -22,8 +22,14 @@ import javax.inject.Inject
  *
  * @property claimOnly operations of another currency of the same network: their on-chain transactions are still
  *  absorbed here, so a vault step never surfaces as a bare transfer without its pair
+ * @property lateSettlements rows submitted before the loaded window, read only for their settlement: shown only once
+ *  one of their transactions is loaded, so a long-settled operation does not trail the page dated at its submission
  */
-internal data class EarnVaultOverlay(val shown: List<EarnVaultTx>, val claimOnly: List<EarnVaultOperation>) {
+internal data class EarnVaultOverlay(
+    val shown: List<EarnVaultTx>,
+    val claimOnly: List<EarnVaultOperation>,
+    val lateSettlements: List<EarnVaultTx> = emptyList(),
+) {
     companion object {
         val EMPTY = EarnVaultOverlay(shown = emptyList(), claimOnly = emptyList())
     }
@@ -49,26 +55,37 @@ internal class EarnVaultTransfers @Inject constructor(
             .flatMapLatest { address ->
                 if (address == null) return@flatMapLatest flowOf(EarnVaultOverlay.EMPTY)
 
+                val fromSubmittedAtMillis = (fromBlockTimeMillis - VAULT_LOWER_BOUND_SKEW_MILLIS).coerceAtLeast(0)
                 dao.observe(
                     userWalletId = userWalletId.stringValue,
                     networkId = currency.network.rawId,
                     address = address,
-                    fromSubmittedAtMillis = (fromBlockTimeMillis - VAULT_LOWER_BOUND_SKEW_MILLIS).coerceAtLeast(0),
-                ).map { entities -> entities.toOverlay(currency) }
+                    fromSubmittedAtMillis = fromSubmittedAtMillis,
+                ).map { entities -> entities.toOverlay(currency, fromSubmittedAtMillis) }
             }
     }
 
-    private fun List<EarnVaultTransactionEntity>.toOverlay(currency: CryptoCurrency): EarnVaultOverlay {
+    private fun List<EarnVaultTransactionEntity>.toOverlay(
+        currency: CryptoCurrency,
+        fromSubmittedAtMillis: Long,
+    ): EarnVaultOverlay {
         val shown = mutableListOf<EarnVaultTx>()
         val claimOnly = mutableListOf<EarnVaultOperation>()
+        val lateSettlements = mutableListOf<EarnVaultTx>()
         forEach { entity ->
             val operation = operationConverter.convert(entity) ?: return@forEach
-            when (val isIncoming = entity.sideIn(currency, operation)) {
-                null -> claimOnly += operation
+            val isIncoming = entity.sideIn(currency, operation)
+            when {
+                isIncoming == null -> claimOnly += operation
+                entity.submittedAtMillis < fromSubmittedAtMillis -> lateSettlements += EarnVaultTx(
+                    operation = operation,
+                    isIncoming = isIncoming,
+                    legs = emptyList(),
+                )
                 else -> shown += EarnVaultTx(operation = operation, isIncoming = isIncoming, legs = emptyList())
             }
         }
-        return EarnVaultOverlay(shown = shown, claimOnly = claimOnly)
+        return EarnVaultOverlay(shown = shown, claimOnly = claimOnly, lateSettlements = lateSettlements)
     }
 
     /** Whether [currency] receives (`true`) or spends (`false`) in this operation, or `null` when it is not shown there */

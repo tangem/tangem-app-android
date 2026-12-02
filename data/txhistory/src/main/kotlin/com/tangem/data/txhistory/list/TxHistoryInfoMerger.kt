@@ -182,15 +182,26 @@ internal fun mergeTangemPay(onChain: List<OnChainTx.TangemPay>, express: List<Ex
     return result.sortedByDescending(TxHistoryInfo::timestampMillis)
 }
 
-/** The shown rows carrying their legs; the claim-only operations take theirs out of the timeline. */
+/**
+ * The shown rows carrying their legs, plus the late settlements that took a loaded one; the claim-only operations
+ * take theirs out of the timeline.
+ */
 private fun EarnVaultOverlay.claimLegs(
     onChainByHash: Map<String, List<TxInfo>>,
     claimedKeys: MutableSet<String>,
 ): List<EarnVaultTx> {
-    val rows = shown.map { row -> row.copy(legs = row.operation.claimLegs(onChainByHash, claimedKeys)) }
+    val rows = shown.map { row -> row.withClaimedLegs(onChainByHash, claimedKeys) }
+    val settledRows = lateSettlements
+        .map { row -> row.withClaimedLegs(onChainByHash, claimedKeys) }
+        .filter { row -> row.legs.isNotEmpty() }
     claimOnly.forEach { operation -> operation.claimLegs(onChainByHash, claimedKeys) }
-    return rows
+    return rows + settledRows
 }
+
+private fun EarnVaultTx.withClaimedLegs(
+    onChainByHash: Map<String, List<TxInfo>>,
+    claimedKeys: MutableSet<String>,
+): EarnVaultTx = copy(legs = operation.claimLegs(onChainByHash, claimedKeys))
 
 private fun EarnVaultOperation.claimLegs(
     onChainByHash: Map<String, List<TxInfo>>,

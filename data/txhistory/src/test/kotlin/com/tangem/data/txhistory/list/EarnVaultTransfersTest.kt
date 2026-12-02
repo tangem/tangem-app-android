@@ -147,6 +147,50 @@ internal class EarnVaultTransfersTest {
     }
 
     @Test
+    fun `GIVEN settled row submitted before the bound WHEN observe THEN late settlement`() = runTest {
+        // Arrange
+        val settled = createEntity(
+            type = "WITHDRAW",
+            withdrawMode = "QUEUED",
+            settlementTxHash = "0xsettle",
+            submittedAtMillis = FROM_MILLIS - 72 * 3_600_000L,
+        )
+        every { dao.observe(any(), any(), any(), any()) } returns flowOf(listOf(settled))
+
+        // Act
+        val actual = transfers.observe(WALLET_ID, WETH, fromBlockTimeMillis = FROM_MILLIS).first()
+
+        // Assert
+        val expected = EarnVaultOverlay(
+            shown = emptyList(),
+            claimOnly = emptyList(),
+            lateSettlements = listOf(
+                EarnVaultTx(operation = createOperation(settled), isIncoming = true, legs = emptyList()),
+            ),
+        )
+        assertThat(actual).isEqualTo(expected)
+    }
+
+    @Test
+    fun `GIVEN settled row of another currency submitted before the bound WHEN observe THEN claim-only`() = runTest {
+        // Arrange
+        val settled = createEntity(
+            type = "WITHDRAW",
+            withdrawMode = "QUEUED",
+            settlementTxHash = "0xsettle",
+            submittedAtMillis = FROM_MILLIS - 72 * 3_600_000L,
+        )
+        every { dao.observe(any(), any(), any(), any()) } returns flowOf(listOf(settled))
+
+        // Act
+        val actual = transfers.observe(WALLET_ID, ETH, fromBlockTimeMillis = FROM_MILLIS).first()
+
+        // Assert
+        val expected = EarnVaultOverlay(shown = emptyList(), claimOnly = listOf(createOperation(settled)))
+        assertThat(actual).isEqualTo(expected)
+    }
+
+    @Test
     fun `GIVEN REPLACED status row WHEN observe THEN dropped`() = runTest {
         // Arrange
         val replaced = createEntity(type = "DEPOSIT", status = "REPLACED")
@@ -188,6 +232,7 @@ internal class EarnVaultTransfersTest {
         txHash = "0xDEPOSIT",
         stepTxHashes = listOf("0xwrap", "0xapprove"),
         isQueued = entity.withdrawMode == "QUEUED",
+        settlementTxHash = entity.settlementTxHash,
         submittedAtMillis = entity.submittedAtMillis,
     )
 
@@ -196,6 +241,8 @@ internal class EarnVaultTransfersTest {
         status: String = "COMPLETED",
         withdrawMode: String? = null,
         expectedByMillis: Long? = null,
+        settlementTxHash: String? = null,
+        submittedAtMillis: Long = FROM_MILLIS + 10,
     ) = EarnVaultTransactionEntity(
         id = "op-$type-$status",
         userWalletId = WALLET_ID.stringValue,
@@ -209,9 +256,9 @@ internal class EarnVaultTransfersTest {
         receivedAmount = null,
         txHash = "0xDEPOSIT",
         stepTxHashes = "0xwrap,0xapprove",
-        settlementTxHash = null,
+        settlementTxHash = settlementTxHash,
         withdrawMode = withdrawMode,
-        submittedAtMillis = FROM_MILLIS + 10,
+        submittedAtMillis = submittedAtMillis,
         expectedByMillis = expectedByMillis,
         tokenContractAddress = null,
         wrappedTokenAddress = WETH_ADDRESS.lowercase(),
