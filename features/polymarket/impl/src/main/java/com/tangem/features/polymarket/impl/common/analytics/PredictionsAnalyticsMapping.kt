@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.common.analytics
 
+import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.interactor.PredictionSubmitOrderError
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketCategory
@@ -11,7 +12,9 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.features.polymarket.impl.common.funding.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
+import java.math.BigDecimal
 
 internal fun PolymarketCategory?.toAnalyticsCategory(): PredictionsAnalytics.Category =
     PredictionsAnalytics.Category.from(this)
@@ -165,6 +168,32 @@ internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
         order = order,
         result = PredictionsAnalytics.OrderResult.Failed,
         errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
+    )
+}
+
+internal fun toWithdrawAnalyticsEvent(
+    status: PredictionAccountStatusValue.Active?,
+    withdraw: PredictionWithdrawAvailability.State,
+): PredictionsAnalyticsEvent.ButtonWithdraw? = when {
+    withdraw == PredictionWithdrawAvailability.State.LOADING -> null
+    withdraw == PredictionWithdrawAvailability.State.UNAVAILABLE -> PredictionsAnalyticsEvent.ButtonWithdraw(
+        state = PredictionsAnalytics.WithdrawState.Unavailable,
+        reason = PredictionsAnalytics.WithdrawReason.AccountUnavailable,
+    )
+    status == null -> PredictionsAnalyticsEvent.ButtonWithdraw(
+        state = PredictionsAnalytics.WithdrawState.Unavailable,
+        reason = PredictionsAnalytics.WithdrawReason.BalanceUnavailable,
+    )
+    status.balance <= BigDecimal.ZERO -> PredictionsAnalyticsEvent.ButtonWithdraw(
+        state = PredictionsAnalytics.WithdrawState.Unavailable,
+        reason = PredictionsAnalytics.WithdrawReason.EmptyBalance,
+    )
+    status.depositCurrency == null -> PredictionsAnalyticsEvent.ButtonWithdraw(
+        state = PredictionsAnalytics.WithdrawState.Unavailable,
+        reason = PredictionsAnalytics.WithdrawReason.AccountUnavailable,
+    )
+    else -> PredictionsAnalyticsEvent.ButtonWithdraw(
+        state = PredictionsAnalytics.WithdrawState.Available,
     )
 }
 

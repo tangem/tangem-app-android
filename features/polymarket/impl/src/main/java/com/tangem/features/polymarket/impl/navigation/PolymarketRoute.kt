@@ -7,6 +7,7 @@ import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
 
 /**
@@ -24,7 +25,10 @@ internal sealed interface PolymarketRoute : Route {
      * Entry gate for [userWalletId] — the wallet [Entry] settled, which may differ from the one the feature was
      * opened with.
      */
-    data class Onboarding(val userWalletId: UserWalletId) : PolymarketRoute
+    data class Onboarding(
+        val userWalletId: UserWalletId,
+        val entrySource: PredictionsAnalytics.EntrySource? = null,
+    ) : PolymarketRoute
 
     /**
      * Discovery feed — reached once [Onboarding] resolves the entry decision.
@@ -33,7 +37,10 @@ internal sealed interface PolymarketRoute : Route {
      *  the feature params because the gate may resolve a *different* wallet than the one the feature was
      *  opened with — the user can choose among several eligible wallets.
      */
-    data class Main(val userWalletId: UserWalletId) : PolymarketRoute
+    data class Main(
+        val userWalletId: UserWalletId,
+        val entrySource: PredictionsAnalytics.EntrySource? = null,
+    ) : PolymarketRoute
 
     data object OnboardingStory : PolymarketRoute
 
