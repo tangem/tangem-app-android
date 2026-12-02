@@ -2034,6 +2034,25 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
+    fun `GIVEN a successful prefetch WHEN a pull refresh fails THEN withdraw is checked once`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } returnsMany listOf(
+            REQUISITES.right(),
+            PolymarketBridgeError.Network.left(),
+        )
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { checkWithdrawAvailability(USER_WALLET_ID) }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN a retry is still in flight WHEN the screen resumes again THEN it is not repeated`() = runTest {
         // Arrange
         val retryHangs = CompletableDeferred<Unit>()

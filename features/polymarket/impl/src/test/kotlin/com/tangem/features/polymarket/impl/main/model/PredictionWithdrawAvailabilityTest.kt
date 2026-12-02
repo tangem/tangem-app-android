@@ -232,6 +232,46 @@ internal class PredictionWithdrawAvailabilityTest {
         assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.LOADING)
     }
 
+    @Test
+    fun `GIVEN unavailable for lack of an address WHEN the address appears THEN withdraw loads until the check ends`() =
+        runTest {
+            // Arrange
+            hasDepositAddress.value = false
+            val availability = createAvailability()
+            requisites.value = RequisitesState.Failed
+            runCurrent()
+            val checkResult = CompletableDeferred<Boolean>()
+            coEvery { checkAvailability(USER_WALLET_ID) } coAnswers { checkResult.await() }
+
+            // Act
+            hasDepositAddress.value = true
+            runCurrent()
+
+            // Assert
+            assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.LOADING)
+            checkResult.complete(true)
+            runCurrent()
+            assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
+        }
+
+    @Test
+    fun `GIVEN a recheck in flight WHEN the deposit address is lost THEN withdraw is unavailable at once`() = runTest {
+        // Arrange
+        val availability = createAvailability()
+        requisites.value = RequisitesState.Failed
+        runCurrent()
+        coEvery { checkAvailability(USER_WALLET_ID) } coAnswers { CompletableDeferred<Boolean>().await() }
+        availability.recheck()
+        runCurrent()
+
+        // Act
+        hasDepositAddress.value = false
+        runCurrent()
+
+        // Assert
+        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
+    }
+
     private fun TestScope.createAvailability() = PredictionWithdrawAvailability(
         checkAvailability = checkAvailability,
         userWalletId = USER_WALLET_ID,
