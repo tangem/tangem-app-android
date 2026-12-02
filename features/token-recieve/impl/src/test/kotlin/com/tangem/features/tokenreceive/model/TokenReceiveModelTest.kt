@@ -4,6 +4,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
+import com.tangem.core.abtests.manager.ABTestTarget
 import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -73,7 +74,7 @@ internal class TokenReceiveModelTest {
     fun `GIVEN new receive screen WHEN how to receive clicked THEN how to receive event sent`() {
         // Arrange
         every { featureToggles.isAddFundsReceiveEnabled } returns true
-        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns "treatment"
+        every { abTestsManager.getCachedValue(EXPERIMENT_KEY, CONTROL, ABTestTarget.AnyWallet) } returns "treatment"
         val receiveModel = createModel(isNewScreenAllowed = true)
 
         // Act
@@ -95,14 +96,14 @@ internal class TokenReceiveModelTest {
     ) {
         // Arrange
         every { featureToggles.isAddFundsReceiveEnabled } returns model.isToggleEnabled
-        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns model.cachedVariant
+        every { abTestsManager.getCachedValue(EXPERIMENT_KEY, CONTROL, ABTestTarget.AnyWallet) } returns model.cachedVariant
 
         // Act
         val receiveModel = createModel(isNewScreenAllowed = model.isNewScreenAllowed)
 
         // Assert
         assertThat(receiveModel.isNewScreenShown).isEqualTo(model.expectedNewScreen)
-        verify(exactly = model.expectedVariantReads) { abTestsManager.getCachedValue(EXPERIMENT_KEY) }
+        verify(exactly = model.expectedVariantReads) { abTestsManager.getCachedValue(EXPERIMENT_KEY, CONTROL, ABTestTarget.AnyWallet) }
         receiveModel.onDestroy()
     }
 
@@ -118,13 +119,6 @@ internal class TokenReceiveModelTest {
             isToggleEnabled = true,
             isNewScreenAllowed = true,
             cachedVariant = "control",
-            expectedNewScreen = false,
-            expectedVariantReads = 1,
-        ),
-        ScreenModel(
-            isToggleEnabled = true,
-            isNewScreenAllowed = true,
-            cachedVariant = null,
             expectedNewScreen = false,
             expectedVariantReads = 1,
         ),
@@ -147,14 +141,14 @@ internal class TokenReceiveModelTest {
     data class ScreenModel(
         val isToggleEnabled: Boolean,
         val isNewScreenAllowed: Boolean,
-        val cachedVariant: String?,
+        val cachedVariant: String,
         val expectedNewScreen: Boolean,
         val expectedVariantReads: Int,
     )
 
     private fun givenSupportChatOpens(): WalletMetaInfo {
         every { featureToggles.isAddFundsReceiveEnabled } returns true
-        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns "treatment"
+        every { abTestsManager.getCachedValue(EXPERIMENT_KEY, CONTROL, ABTestTarget.AnyWallet) } returns "treatment"
         val metaInfo = WalletMetaInfo(userWalletId = UserWalletId("011"))
         coEvery { getWalletMetaInfoUseCase(UserWalletId("011")) } returns metaInfo.right()
         every { router.push(any(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
@@ -223,5 +217,6 @@ internal class TokenReceiveModelTest {
 
     private companion object {
         const val EXPERIMENT_KEY = "twi_1958_add_funds_update"
+        const val CONTROL = "control"
     }
 }
