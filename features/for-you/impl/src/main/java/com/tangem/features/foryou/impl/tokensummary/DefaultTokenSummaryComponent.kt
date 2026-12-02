@@ -113,8 +113,7 @@ internal class DefaultTokenSummaryComponent @AssistedInject constructor(
             InfoBottomSheet(
                 infoBottomSheetContent = InfoBottomSheetContent(
                     title = resourceReference(R.string.token_summary_title),
-                    // TODO localise ([REDACTED_TASK_KEY])
-                    body = stringReference(OUTLOOK_INFO_TEXT),
+                    body = resourceReference(R.string.token_summary_outlook_info_description),
                 ),
                 onDismiss = ::dismiss,
             )
@@ -157,8 +156,3 @@ internal class DefaultTokenSummaryComponent @AssistedInject constructor(
         ): DefaultTokenSummaryComponent
     }
 }
-
-private const val OUTLOOK_INFO_TEXT = "This outlook sums up the 5 indicators below for the selected period. " +
-    "Each Positive indicator moves the marker one step right, each Negative one moves it one step left, " +
-    "and Neutral ones don't move it. Tap \"Info\" next to an indicator to see how it's calculated. " +
-    "For information only. Not financial advice."
