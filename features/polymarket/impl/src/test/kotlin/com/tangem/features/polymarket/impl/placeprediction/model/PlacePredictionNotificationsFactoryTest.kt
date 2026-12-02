@@ -157,8 +157,9 @@ internal class PlacePredictionNotificationsFactoryTest {
         // Act
         val actual = state.recomputeGate()
 
-        // Assert — an unanswered region check must not read as a restriction on the user
+        // Assert
         assertThat(actual.notifications).doesNotContain(PredictionNotificationUM.RegionRestricted)
+        assertThat(actual.notifications).doesNotContain(PredictionNotificationUM.RegionUnknown)
         assertThat(actual.isReadyToPlace).isFalse()
     }
 
