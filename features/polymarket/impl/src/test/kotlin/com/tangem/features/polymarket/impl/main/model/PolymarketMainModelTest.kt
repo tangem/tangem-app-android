@@ -1334,6 +1334,30 @@ internal class PolymarketMainModelTest {
         }
 
     @Test
+    fun `GIVEN a refresh in flight WHEN another category tapped THEN the indicator stops and the new category stays`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            batchState.value = loadedState(eventId = "first-category-event")
+            advanceUntilIdle()
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.categories.single { it.id == 2 }.onClick()
+            advanceUntilIdle()
+            statePerFeed[1].value = loadedState(eventId = "refreshed-first-category-event")
+            statePerFeed[2].value = loadedState(eventId = "second-category-event")
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 2))
+            assertThat(shownEventIds(model)).containsExactly("second-category-event")
+        }
+
+    @Test
     fun `GIVEN the first page in flight WHEN pulled to refresh THEN the feed is not requested again`() = runTest {
         // Arrange
         val model = createModel(testScope = this)
