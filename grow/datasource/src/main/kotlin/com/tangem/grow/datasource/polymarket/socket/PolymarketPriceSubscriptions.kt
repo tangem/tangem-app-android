@@ -60,13 +60,13 @@ class PolymarketPriceSubscriptions internal constructor(
         private const val MAX_SUBSCRIPTIONS_PER_CONNECTION = 64
 
         /**
-         * @param credentials CLOB API credentials of the wallet in use. The socket stays closed while there are none
-         * and reconnects when they change
+         * @param authorization CLOB API credentials of the wallet in use plus the optional Chainlink API key.
+         * The socket stays closed while there is nothing and reconnects whenever either changes.
          */
         fun create(
             factory: SocketChannelFactory,
             scope: CoroutineScope,
-            credentials: StateFlow<PolymarketPriceAuthDto.Credentials?>,
+            authorization: StateFlow<PolymarketPriceAuthDto.Authorization?>,
         ): PolymarketPriceSubscriptions = PolymarketPriceSubscriptions(
             KeyedSubscriptions(
                 scope = scope,
@@ -77,14 +77,20 @@ class PolymarketPriceSubscriptions internal constructor(
                         factory.createPolymarketPriceSocket(
                             SocketSpec(
                                 url = PolymarketClob.LIVE_DATA_SOCKET_URL,
-                                lifecycle = SocketLifecycle { credentials.map { it != null } },
-                                reconnectOn = credentials,
+                                lifecycle = SocketLifecycle { authorization.map { it != null } },
+                                reconnectOn = authorization,
                                 closePolicy = PolymarketPriceClosePolicy(),
                                 onOpen = {
-                                    val authorization = checkNotNull(credentials.value) {
+                                    val current = checkNotNull(authorization.value) {
                                         "No CLOB credentials to authorize the live-data socket with"
                                     }
-                                    send(PolymarketPriceAuthDto.serializer(), PolymarketPriceAuthDto(authorization))
+                                    send(
+                                        PolymarketPriceAuthDto.serializer(),
+                                        PolymarketPriceAuthDto(
+                                            credentials = current.credentials,
+                                            chainlinkApiKey = current.chainlinkApiKey,
+                                        ),
+                                    )
                                     val keys = openKeys()
                                     if (keys.isNotEmpty()) {
                                         send(

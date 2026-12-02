@@ -96,7 +96,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.math.BigInteger
 import java.net.HttpURLConnection
-import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
@@ -106,6 +105,7 @@ internal class DefaultPolymarketRepository @Inject constructor(
     private val geoApi: PolymarketGeoApi,
     private val relayerApi: PolymarketRelayerApi,
     private val clobApi: PolymarketClobApi,
+    private val configurationSource: PolymarketConfigurationSource,
     private val walletErrorResolver: PolymarketWalletErrorResolver,
     private val authErrorResolver: PolymarketAuthErrorResolver,
     private val eventErrorResolver: PolymarketEventErrorResolver,
@@ -116,8 +116,6 @@ internal class DefaultPolymarketRepository @Inject constructor(
     private val networkConnectionManager: NetworkConnectionManager,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PolymarketRepository {
-
-    private val builderCodeCache = AtomicReference<String?>(null)
 
     override suspend fun getCategories(userWalletId: UserWalletId): Either<DataError, List<PolymarketCategory>> =
         withContext(dispatchers.io) {
@@ -542,18 +540,8 @@ internal class DefaultPolymarketRepository @Inject constructor(
         )
     }
 
-    override suspend fun getBuilderCode(walletId: String): Either<DataError, String> = withContext(dispatchers.io) {
-        builderCodeCache.get()?.let { return@withContext it.right() }
-
-        safeApiCall(
-            call = {
-                polymarketApi.getConfiguration(walletId = walletId).bind().builderCode
-                    .also(builderCodeCache::set)
-                    .right()
-            },
-            onError = { DataError.NetworkError.NoInternetConnection().left() },
-        )
-    }
+    override suspend fun getBuilderCode(walletId: String): Either<DataError, String> =
+        configurationSource.get(walletId = walletId).map(PolymarketConfiguration::builderCode)
 
     override suspend fun checkGeoblock(): Either<DataError, PolymarketGeoblock> = withContext(dispatchers.io) {
         safeApiCall(

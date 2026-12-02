@@ -8,4 +8,5 @@ import kotlinx.serialization.Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketConfigurationResponse(
     @Json(name = "builderCode") val builderCode: String,
+    @Json(name = "chainlinkApiKey") val chainlinkApiKey: String? = null,
 )
