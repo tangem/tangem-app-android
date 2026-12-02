@@ -73,11 +73,12 @@ class SubmitPredictionClaimInteractor(
 ) {
 
     /**
-     * @return the settled receipt of the claim; the backend keys a claim on (wallet, market), so a resumed
-     *  screen or a repeated tap converges on the claim already in flight rather than relaying a second one
+     * @return the settled receipt of the claim; [PredictionClaimFailure.WalletBusy] while an earlier claim or other
+     *  batch of the wallet may still execute
      */
     suspend fun claim(params: Params): Either<PredictionClaimFailure, PredictionClaimReceipt> = either {
-        val submitted = depositWalletLock.withBatchOrBusy(params.userWalletId) { submit(params) }
+        val submitted = depositWalletLock
+            .withBatchOrBusy(params.userWalletId) { submit(section = this, params = params) }
             .getOrElse { by ->
                 TangemLogger.i("Polymarket claim refused: the deposit wallet is held by $by")
                 raise(PredictionClaimFailure.WalletBusy(by))
@@ -93,7 +94,7 @@ class SubmitPredictionClaimInteractor(
             ensure(!PolymarketRelayerDeadline.isExpired(batch.deadline, nowMillis = currentTimeMillis())) {
                 PredictionClaimFailure.Expired
             }
-            send(params, batch)
+            send(section = this, params = params, batch = batch)
         }.getOrElse { by ->
             TangemLogger.i("Polymarket claim resend refused: the deposit wallet is held by $by")
             raise(PredictionClaimFailure.WalletBusy(by))
@@ -101,7 +102,10 @@ class SubmitPredictionClaimInteractor(
         settle(params, submitted)
     }
 
-    private suspend fun Raise<PredictionClaimFailure>.submit(params: Params): PredictionClaimReceipt {
+    private suspend fun Raise<PredictionClaimFailure>.submit(
+        section: PolymarketDepositWalletLock.Section,
+        params: Params,
+    ): Submitted {
         val served = redeemRepository.getCalls(
             walletId = params.walletId,
             conditionId = params.conditionId,
@@ -154,26 +158,42 @@ class SubmitPredictionClaimInteractor(
             signature = signature,
         )
 
-        return send(params, batch)
+        return send(section = section, params = params, batch = batch)
     }
 
     private suspend fun Raise<PredictionClaimFailure>.send(
+        section: PolymarketDepositWalletLock.Section,
         params: Params,
         batch: PredictionClaimBatch,
-    ): PredictionClaimReceipt {
-        val submitted = redeemRepository.submit(walletId = params.walletId, batch = batch).let { result ->
-            if (result.leftOrNull() is PolymarketRedeemError.Network) {
-                redeemRepository.submit(walletId = params.walletId, batch = batch)
-            } else {
-                result
-            }
-        }
-        return submitted.getOrElse { error ->
-            if (error == PolymarketRedeemError.WalletNotAuthorized) {
+    ): Submitted {
+        val hold = section.hold(by = PolymarketDepositWalletLock.Busy.CLAIM, deadline = batch.deadline)
+        val first = redeemRepository.submit(walletId = params.walletId, batch = batch)
+        val wasUnanswered = first.leftOrNull() is PolymarketRedeemError.Network
+        val submitted = if (wasUnanswered) redeemRepository.submit(walletId = params.walletId, batch = batch) else first
+        val receipt = submitted.getOrElse { error ->
+            val isUnlinkedWallet = error == PolymarketRedeemError.WalletNotAuthorized
+            val isDefinitelyRefused = !wasUnanswered && error.isRefusal()
+            if (isUnlinkedWallet || isDefinitelyRefused) hold.release()
+            if (isUnlinkedWallet) {
                 raise(PredictionClaimFailure.SignedNotAuthorized(batch))
             }
             raise(PredictionClaimFailure.Rejected(error))
         }
+        return Submitted(receipt = receipt, hold = hold)
+    }
+
+    private fun PolymarketRedeemError.isRefusal(): Boolean = when (this) {
+        is PolymarketRedeemError.InvalidRequest,
+        PolymarketRedeemError.Unauthorized,
+        PolymarketRedeemError.WalletNotAuthorized,
+        is PolymarketRedeemError.RelayerRejected,
+        is PolymarketRedeemError.NothingToRedeem,
+        PolymarketRedeemError.NotFound,
+        -> true
+        PolymarketRedeemError.RelayerUnavailable,
+        PolymarketRedeemError.Network,
+        is PolymarketRedeemError.Unexpected,
+        -> false
     }
 
     /**
@@ -202,28 +222,45 @@ class SubmitPredictionClaimInteractor(
 
     private suspend fun Raise<PredictionClaimFailure>.settle(
         params: Params,
-        submitted: PredictionClaimReceipt,
+        submitted: Submitted,
     ): PredictionClaimReceipt {
-        var latest = submitted
-        repeat(POLL_ATTEMPTS) {
-            if (latest.state.isTerminal) return terminal(latest)
-            delay(POLL_INTERVAL)
-            latest = redeemRepository.getState(
-                walletId = params.walletId,
-                transactionId = submitted.transactionId,
-            ).getOrElse { error ->
-                if (error.endsPolling()) raise(PredictionClaimFailure.Unconfirmed(latest))
-                return@repeat
+        val hold = submitted.hold
+        val transactionId = submitted.receipt.transactionId
+        try {
+            var latest = submitted.receipt
+            repeat(POLL_ATTEMPTS) {
+                if (latest.state.isTerminal) return terminal(latest, hold)
+                delay(POLL_INTERVAL)
+                latest = redeemRepository.getState(walletId = params.walletId, transactionId = transactionId)
+                    .getOrElse { error ->
+                        if (error.endsPolling()) raise(PredictionClaimFailure.Unconfirmed(latest))
+                        return@repeat
+                    }
+            }
+            return if (latest.state.isTerminal) {
+                terminal(latest, hold)
+            } else {
+                raise(PredictionClaimFailure.Unconfirmed(latest))
+            }
+        } finally {
+            hold.releaseWhen(POLL_INTERVAL) {
+                redeemRepository.getState(walletId = params.walletId, transactionId = transactionId)
+                    .getOrNull()?.state?.isTerminal == true
             }
         }
-        return if (latest.state.isTerminal) terminal(latest) else raise(PredictionClaimFailure.Unconfirmed(latest))
     }
 
     private fun PolymarketRedeemError.endsPolling(): Boolean =
         this is PolymarketRedeemError.NotFound || this is PolymarketRedeemError.Unauthorized
 
-    private fun Raise<PredictionClaimFailure>.terminal(receipt: PredictionClaimReceipt): PredictionClaimReceipt =
-        if (receipt.state == PredictionClaimState.FAILED) raise(PredictionClaimFailure.Failed(receipt)) else receipt
+    private fun Raise<PredictionClaimFailure>.terminal(
+        receipt: PredictionClaimReceipt,
+        hold: PolymarketDepositWalletLock.Hold,
+    ): PredictionClaimReceipt {
+        hold.release()
+        if (receipt.state == PredictionClaimState.FAILED) raise(PredictionClaimFailure.Failed(receipt))
+        return receipt
+    }
 
     /**
      * @property assetId the position's token, which the redeem calls must name on a V2 market
@@ -239,6 +276,8 @@ class SubmitPredictionClaimInteractor(
         val isNegRisk: Boolean,
         val version: PolymarketMarketVersion?,
     )
+
+    private class Submitted(val receipt: PredictionClaimReceipt, val hold: PolymarketDepositWalletLock.Hold)
 
     private companion object {
         const val POLL_ATTEMPTS = 20
