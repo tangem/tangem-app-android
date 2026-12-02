@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.onboarding.model
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PolymarketWalletError
@@ -17,6 +18,14 @@ internal fun PolymarketOnboardingError.toFailureMessage(): TextReference? = when
         resourceReference(R.string.prediction_onboarding_error_deployment_failed)
     PolymarketOnboardingError.ApprovalsFailed ->
         resourceReference(R.string.prediction_onboarding_error_approvals_failed)
+    is PolymarketOnboardingError.WalletBusy -> when (by) {
+        PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE ->
+            resourceReference(R.string.prediction_session_key_wallet_busy)
+        PolymarketDepositWalletLock.Busy.WITHDRAWAL,
+        PolymarketDepositWalletLock.Busy.CLAIM,
+        PolymarketDepositWalletLock.Busy.APPROVALS,
+        -> resourceReference(R.string.prediction_session_key_toast_busy)
+    }
     PolymarketOnboardingError.Network,
     PolymarketOnboardingError.Unknown,
     -> unknownFailure()

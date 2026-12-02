@@ -417,6 +417,7 @@ internal object PolymarketDomainModule {
         predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
         fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
         walletRelinker: PolymarketWalletRelinker,
+        depositWalletLock: PolymarketDepositWalletLock,
     ): RunPolymarketOnboardingInteractor = RunPolymarketOnboardingInteractor(
         signingSession = signingSession,
         deriveAddresses = deriveAddresses,
@@ -431,6 +432,7 @@ internal object PolymarketDomainModule {
         predictionAccountStatusFetcher = predictionAccountStatusFetcher,
         fastTradingSigning = fastTradingSigning,
         walletRelinker = walletRelinker,
+        depositWalletLock = depositWalletLock,
     )
 
     @Provides
