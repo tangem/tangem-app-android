@@ -102,6 +102,12 @@ internal class AmplitudeABTestsManager(
         return client.variant(key).value
     }
 
+    override fun getCachedValue(key: String, defaultValue: String, target: ABTestTarget): String = when (target) {
+        ABTestTarget.SelectedWallet -> getCachedValue(key) ?: defaultValue
+        ABTestTarget.AnyWallet -> walletsVariants.getCachedValue(key, defaultValue)
+        ABTestTarget.Device -> deviceVariants.getCachedValue(key, defaultValue)
+    }
+
     override fun hasFetchedVariants(userId: String): Boolean = userState.value.fetchedUserId == userId
 
     override fun setLaunchWallets(users: List<ABTestsUser>) {
