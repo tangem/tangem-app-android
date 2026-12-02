@@ -7,6 +7,7 @@ import com.tangem.core.res.R as ResR
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.ImageReference
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -28,6 +29,7 @@ import com.tangem.features.earn.product.api.product.EarnPeriod
 import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
+import com.tangem.features.earn.product.api.product.EarnProductCard
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnProjection
@@ -152,8 +154,30 @@ internal fun fakeSummary(preset: FakeEarnProductPreset, position: FakeEarnPositi
         source = if (position == FakeEarnPosition.Unknown) StatusSource.ONLY_CACHE else StatusSource.ACTUAL,
         onClickAction = if (isActive) FakeNavigationAction.OpenInfo else FakeNavigationAction.OpenPicker,
         route = FakeForeignRoute.takeIf { preset == FakeEarnProductPreset.Staking },
+        card = fakeCard(preset),
     )
 }
+
+private fun fakeCard(preset: FakeEarnProductPreset): EarnProductCard = when (preset) {
+    FakeEarnProductPreset.Lending -> EarnProductCard(
+        label = resourceReference(ResR.string.earn_yield_picker_card_lending_label),
+        withdrawals = resourceReference(ResR.string.earn_yield_picker_card_instant_withdrawals),
+    )
+    FakeEarnProductPreset.Staking -> EarnProductCard(
+        label = resourceReference(ResR.string.earn_yield_picker_card_pooled_staking_label),
+        withdrawals = fakeWithdrawalDays(count = 5),
+    )
+    FakeEarnProductPreset.Vault -> EarnProductCard(
+        label = resourceReference(ResR.string.earn_yield_picker_card_vault_label, wrappedList("Enhanced Yield")),
+        withdrawals = fakeWithdrawalDays(count = 3),
+    )
+}
+
+private fun fakeWithdrawalDays(count: Int) = pluralReference(
+    id = ResR.plurals.earn_yield_picker_card_withdrawal_days,
+    count = count,
+    formatArgs = wrappedList(count),
+)
 
 internal fun fakeReadyState(preset: FakeEarnProductPreset, position: FakeEarnPosition): EarnProductState.Ready {
     val isStaking = preset == FakeEarnProductPreset.Staking
