@@ -77,7 +77,8 @@ class SubmitPredictionClaimInteractor(
      *  batch of the wallet may still execute
      */
     suspend fun claim(params: Params): Either<PredictionClaimFailure, PredictionClaimReceipt> = either {
-        val submitted = depositWalletLock.withBatchOrBusy(params.userWalletId) { submit(section = this, params) }
+        val submitted = depositWalletLock
+            .withBatchOrBusy(params.userWalletId) { submit(section = this, params = params) }
             .getOrElse { by ->
                 TangemLogger.i("Polymarket claim refused: the deposit wallet is held by $by")
                 raise(PredictionClaimFailure.WalletBusy(by))
@@ -93,7 +94,7 @@ class SubmitPredictionClaimInteractor(
             ensure(!PolymarketRelayerDeadline.isExpired(batch.deadline, nowMillis = currentTimeMillis())) {
                 PredictionClaimFailure.Expired
             }
-            send(section = this, params, batch)
+            send(section = this, params = params, batch = batch)
         }.getOrElse { by ->
             TangemLogger.i("Polymarket claim resend refused: the deposit wallet is held by $by")
             raise(PredictionClaimFailure.WalletBusy(by))
@@ -157,7 +158,7 @@ class SubmitPredictionClaimInteractor(
             signature = signature,
         )
 
-        return send(section, params, batch)
+        return send(section = section, params = params, batch = batch)
     }
 
     private suspend fun Raise<PredictionClaimFailure>.send(
