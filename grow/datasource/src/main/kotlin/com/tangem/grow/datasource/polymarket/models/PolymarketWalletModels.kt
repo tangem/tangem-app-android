@@ -30,7 +30,6 @@ data class PolymarketWalletStatusResponse(
 @JsonClass(generateAdapter = true)
 data class PolymarketWalletDeployRequest(
     @Json(name = "ownerAddress") val ownerAddress: String,
-    @Json(name = "walletId") val walletId: String,
     @Json(name = "depositWalletAddress") val depositWalletAddress: String,
 )
 

@@ -483,7 +483,7 @@ internal class DefaultPolymarketRepository @Inject constructor(
     ): Either<PolymarketWalletError, PolymarketWalletState> = withContext(dispatchers.io) {
         safeApiCall(
             call = {
-                val response = polymarketApi.getWalletStatusByWalletId(walletIdHeader = walletId, walletId = walletId)
+                val response = polymarketApi.getWalletStatusByWalletId(walletId = walletId)
                 PolymarketWalletConverter.toState(response.bind()).right()
             },
             onError = { walletErrorResolver.resolve(it).left() },
@@ -517,7 +517,6 @@ internal class DefaultPolymarketRepository @Inject constructor(
                     walletId = walletId,
                     request = PolymarketWalletDeployRequest(
                         ownerAddress = ownerAddress,
-                        walletId = walletId,
                         depositWalletAddress = depositWalletAddress,
                     ),
                 ).bind()
