@@ -41,6 +41,7 @@ import com.tangem.grow.datasource.yield.YieldSupplyApi
 import com.tangem.grow.datasource.yield.local.DefaultYieldMarketsStore
 import com.tangem.grow.datasource.yield.local.YieldMarketsStore
 import com.tangem.grow.datasource.yield.models.YieldSupplyMarketTokenDto
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.info.AppInfoProvider
 import dagger.Module
 import dagger.Provides
@@ -229,6 +230,7 @@ internal object GrowDatasourceModule {
         )
     }
 
+    @RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
     @Provides
     @IntoSet
     fun provideStakeKitEnumFallbackConfigurer(): NetworkMoshiConfigurer {
