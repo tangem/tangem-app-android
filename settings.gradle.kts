@@ -400,6 +400,9 @@ include(":features:onramp:impl")
 include(":features:rating:api")
 include(":features:rating:impl")
 
+include(":features:call-protection:api")
+include(":features:call-protection:impl")
+
 include(":features:stories:api")
 include(":features:stories:impl")
 

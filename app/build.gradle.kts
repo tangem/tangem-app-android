@@ -297,6 +297,8 @@ dependencies {
     implementation(projects.features.marketing.api)
     implementation(projects.features.marketing.impl)
     implementation(projects.features.rating.impl)
+    implementation(projects.features.callProtection.api)
+    implementation(projects.features.callProtection.impl)
     implementation(projects.features.referral.impl)
     implementation(projects.features.referral.domain)
     implementation(projects.features.referral.data)

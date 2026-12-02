@@ -35,6 +35,7 @@ import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.onboarding.repository.OnboardingRepository
 import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.callprotection.CallProtectionComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.GlobalPortfolioSelectorComponent
 import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.hotwallet.HotAccessCodeRequestComponent
@@ -96,6 +97,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val scanFailsRequesterProxy: ScanFailsRequesterProxy,
     private val walletLinkComponentFactory: WalletLinkComponent.Factory,
     private val globalPortfolioSelectorComponentFactory: GlobalPortfolioSelectorComponent.Factory,
+    private val callProtectionComponentFactory: CallProtectionComponent.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val analyticsExceptionHandler: AnalyticsExceptionHandler,
     private val backupServiceProvider: BackupServiceProvider,
@@ -142,6 +144,9 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     /** Created eagerly: it serves pick requests from deeplinks, which can arrive before the first frame is drawn */
     private val globalPortfolioSelectorComponent: GlobalPortfolioSelectorComponent =
         globalPortfolioSelectorComponentFactory.create(child("globalPortfolioSelectorComponent"), Unit)
+
+    private val callProtectionComponent: CallProtectionComponent =
+        callProtectionComponentFactory.create(child("callProtectionComponent"), Unit)
 
     private val navigation = navigationProvider.getOrCreateTyped<FeatureEntry>()
 
@@ -243,6 +248,9 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             hotAccessCodeContent = { hotAccessCodeRequestComponent.Content(it) },
             startupGateContent = { appStartupGateComponent.Content(it) },
             scanFailsContent = { scanFailsComponent.Content(it) },
+            callProtectionContent = { frameModifier, content ->
+                callProtectionComponent.Content(modifier = frameModifier, content = content)
+            },
         )
     }
 
