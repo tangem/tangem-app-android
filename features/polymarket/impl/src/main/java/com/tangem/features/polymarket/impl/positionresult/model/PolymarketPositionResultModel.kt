@@ -9,6 +9,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateEmitter
 import com.tangem.domain.polymarket.interactor.PredictionClaimFailure
 import com.tangem.domain.polymarket.interactor.SubmitPredictionClaimInteractor
@@ -127,7 +128,13 @@ internal class PolymarketPositionResultModel @Inject constructor(
                 TangemLogger.e("The backend refused the signed claim: the wallet is not linked to the device")
                 showError(R.string.prediction_claim_error_generic)
             }
-            PredictionClaimFailure.WalletBusy -> showError(R.string.prediction_session_key_wallet_busy)
+            is PredictionClaimFailure.WalletBusy -> showError(
+                if (failure.by == PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE) {
+                    R.string.prediction_session_key_wallet_busy
+                } else {
+                    R.string.prediction_session_key_toast_busy
+                },
+            )
             is PredictionClaimFailure.NothingToRedeem -> {
                 TangemLogger.i(
                     "The backend has nothing to redeem for the position, hiding the claim: ${failure.detail}",

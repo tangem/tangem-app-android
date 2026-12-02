@@ -34,8 +34,9 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
    only. A CLOB `401` drops the credentials, never `PolymarketOnboardedStore`. Session key credentials are derived
    in memory and never touch the owner's (`PolymarketCredentialsLock` is the owner's only).
 9. **A withdrawal is persisted before it is submitted**; cleared only on a terminal receipt, a rejected submit
-   (including a final 403 `WALLET_NOT_AUTHORIZED`, via `discardUnsent`), or once an unacknowledged batch is 5 min
-   past its deadline (iOS rule). Any `409` is a rejected submit: the BFF answers our own batch, resent, with `202`.
+   (including a final 403 `WALLET_NOT_AUTHORIZED`, via `discardUnsent`), or once an unsettled batch, acknowledged
+   or not, is 5 min past its deadline (iOS rule). Any `409` is a rejected submit: the BFF answers our own batch,
+   resent, with `202`.
    Only `409` "A different withdrawal with nonce" says a withdrawal is still in progress.
 10. **The local confirmation is a fallback.** The entry gate re-reads `GET /wallet`; `DEPLOYED` sends the user to
     the approvals step (not a new account), `NOT_CREATED` clears the record.
@@ -76,7 +77,9 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   `PolymarketDepositWalletLock`, each reading its nonce under it. Renew / replace hold it from signing to the
   accepted authorization (revoke `n`, authorize `n+1`), never past the authorization's deadline. A claim or
   withdrawal never waits for a lifecycle op: it fails at once with `WalletBusy` (iOS parity); the withdrawal
-  tracker retries its resend.
+  tracker retries its resend. A recorded withdrawal holds the deposit wallet until its deadline plus the
+  settlement grace, an unreadable one until restart: claims get `WalletBusy`, lifecycle operations
+  `OperationInProgress`.
 - Renew / replace keep the signed revocation and authorization in `PolymarketPendingAuthorizationStore` (Keystore)
   before the revocation is sent, until the authorization is accepted, refused or past its deadline. Entering
   Predictions resumes it as the operation that signed it (Extend / Activate; retries after 10, 20, 40 s);
