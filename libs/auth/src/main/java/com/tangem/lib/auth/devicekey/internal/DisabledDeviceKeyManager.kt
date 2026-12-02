@@ -24,4 +24,20 @@ internal object DisabledDeviceKeyManager : DeviceKeyManager {
             "DeviceKeyManager is disabled: keystore is unavailable",
         )
     }
+
+    override suspend fun isMigrationRequired(): Boolean = false
+
+    override suspend fun getMigrationPublicKeyEncoded(): Option<ByteArray> = None
+
+    override suspend fun signDerWithMigrationKey(data: ByteArray): ByteArray {
+        throw DeviceKeySigningException(
+            "DeviceKeyManager is disabled: keystore is unavailable",
+        )
+    }
+
+    override suspend fun hasPendingMigration(): Boolean = false
+
+    override suspend fun completeMigration() {
+        error("DeviceKeyManager is disabled: keystore is unavailable")
+    }
 }

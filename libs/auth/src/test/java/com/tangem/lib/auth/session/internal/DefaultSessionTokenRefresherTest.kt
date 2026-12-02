@@ -24,6 +24,7 @@ import dagger.Lazy
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -69,6 +70,7 @@ class DefaultSessionTokenRefresherTest {
             java.util.Base64.getEncoder().encodeToString(firstArg())
         }
         coEvery { attestationProvider.getAttestationToken(any()) } returns null
+        coEvery { deviceKeyManager.hasPendingMigration() } returns false
         refresher = DefaultSessionTokenRefresher(
             authApi = authApi,
             store = store,
@@ -445,6 +447,58 @@ class DefaultSessionTokenRefresherTest {
     }
 
     @Test
+    fun `GIVEN key migration pending WHEN device not found THEN switches to the new key`() = runTest {
+        // Arrange
+        coEvery { store.get() } returns None
+        stubAuthenticateHappyPath()
+        coEvery { authApi.authenticate(any<AuthApiRequest>()) } returnsMany listOf(
+            deviceNotFoundResponse(),
+            ApiResponse.Success(
+                data = TokenApiResponse(
+                    accessToken = "migrated-access",
+                    accessTokenExpiresAt = "2024-01-01T00:00:00Z",
+                    refreshToken = "migrated-rt",
+                    refreshTokenExpiresAt = "2024-02-01T00:00:00Z",
+                    walletIds = listOf("w1"),
+                ),
+            ),
+        )
+        coEvery { deviceKeyManager.hasPendingMigration() } returns true
+        coEvery { deviceKeyManager.completeMigration() } returns Unit
+
+        // Act
+        val result = refresher.refresh()
+
+        // Assert
+        assertThat(result.getOrNull()?.accessToken).isEqualTo("migrated-access")
+        coVerifyOrder {
+            deviceKeyManager.completeMigration()
+            authApi.authenticate(any<AuthApiRequest>())
+        }
+        coVerify(exactly = 2) { authApi.authenticate(any<AuthApiRequest>()) }
+        coVerify(exactly = 0) { deviceRegistrar.reregister() }
+    }
+
+    @Test
+    fun `GIVEN key migration pending WHEN switching to the new key fails THEN neither re-registers nor retries`() =
+        runTest {
+            // Arrange
+            coEvery { store.get() } returns None
+            stubAuthenticateHappyPath()
+            coEvery { authApi.authenticate(any<AuthApiRequest>()) } returns deviceNotFoundResponse()
+            coEvery { deviceKeyManager.hasPendingMigration() } returns true
+            coEvery { deviceKeyManager.completeMigration() } throws IllegalStateException("Keystore offline")
+
+            // Act
+            val result = refresher.refresh()
+
+            // Assert
+            assertThat(result.leftOrNull()).isInstanceOf(SessionRefreshError.Api::class.java)
+            coVerify(exactly = 1) { authApi.authenticate(any<AuthApiRequest>()) }
+            coVerify(exactly = 0) { deviceRegistrar.reregister() }
+        }
+
+    @Test
     fun `authenticate 404 for a non-device reason does not re-register`() = runTest {
         coEvery { store.get() } returns None
         stubAuthenticateHappyPath()
@@ -577,6 +631,15 @@ class DefaultSessionTokenRefresherTest {
             ),
         )
     }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun deviceNotFoundResponse(): ApiResponse<TokenApiResponse> = ApiResponse.Error(
+        cause = ApiResponseError.HttpException(
+            code = ApiResponseError.HttpException.Code.NOT_FOUND,
+            message = "not found",
+            errorBody = """{"detail":"Device not found","status":404,"title":"Not Found","instance":"/authenticate"}""",
+        ),
+    ) as ApiResponse<TokenApiResponse>
 
     private fun Instant.plus(seconds: Long): Instant = Instant.fromEpochSeconds(epochSeconds + seconds)
     private fun Instant.minus(seconds: Long): Instant = Instant.fromEpochSeconds(epochSeconds - seconds)

@@ -4,6 +4,7 @@ import android.security.keystore.KeyGenParameterSpec
 import arrow.core.None
 import com.google.common.truth.Truth.assertThat
 import com.tangem.lib.auth.devicekey.DeviceKeySigningException
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.every
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -27,12 +30,13 @@ import java.security.cert.Certificate
 class DefaultDeviceKeyManagerTest {
 
     private val keyStore: KeyStore = mockk(relaxed = true)
+    private val strongBoxKeyDetector: StrongBoxKeyDetector = mockk()
     private val dispatchers = TestingCoroutineDispatcherProvider()
-    private val manager: DefaultDeviceKeyManager = DefaultDeviceKeyManager(keyStore, dispatchers)
+    private val manager: DefaultDeviceKeyManager = DefaultDeviceKeyManager(keyStore, strongBoxKeyDetector, dispatchers)
 
     @BeforeEach
     fun setup() {
-        clearMocks(keyStore)
+        clearMocks(keyStore, strongBoxKeyDetector)
     }
 
     @AfterEach
@@ -214,6 +218,231 @@ class DefaultDeviceKeyManagerTest {
         // Arrange
         every { keyStore.containsAlias(KEY_ALIAS) } returns false
         val spec = mockk<KeyGenParameterSpec>()
+        val keyPairGenerator = mockKeyGeneration(spec)
+
+        // Act
+        val result = manager.generateIfMissing()
+
+        // Assert
+        assertThat(result).isTrue()
+        verify(exactly = 0) { anyConstructed<KeyGenParameterSpec.Builder>().setIsStrongBoxBacked(any()) }
+        verify(exactly = 1) {
+            keyPairGenerator.initialize(spec)
+            keyPairGenerator.generateKeyPair()
+        }
+    }
+
+    @Test
+    fun `GIVEN key of an older version WHEN generateIfMissing THEN no key generated`() = runTest {
+        // Arrange
+        every { keyStore.containsAlias(LEGACY_KEY_ALIAS) } returns true
+        every { keyStore.containsAlias(KEY_ALIAS) } returns false
+        mockkStatic(KeyPairGenerator::class)
+
+        // Act
+        val result = manager.generateIfMissing()
+
+        // Assert
+        assertThat(result).isFalse()
+        verify(exactly = 0) { KeyPairGenerator.getInstance(any<String>(), any<String>()) }
+    }
+
+    @Test
+    fun `GIVEN key of an older version WHEN signDer THEN signs with it`() = runTest {
+        // Arrange
+        val data = "test data".toByteArray()
+        val derSignature = buildDer(ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 })
+        val legacyKey = mockk<PrivateKey>()
+        every { keyStore.containsAlias(LEGACY_KEY_ALIAS) } returns true
+        every { keyStore.getKey(LEGACY_KEY_ALIAS, null) } returns legacyKey
+        val javaSig = mockk<java.security.Signature>()
+        every { javaSig.initSign(legacyKey) } returns Unit
+        every { javaSig.update(data) } returns Unit
+        every { javaSig.sign() } returns derSignature
+        mockkSignatureGetInstance(javaSig)
+
+        // Act
+        val result = manager.signDer(data)
+
+        // Assert
+        assertThat(result).isEqualTo(derSignature)
+        verify(exactly = 0) { keyStore.getKey(KEY_ALIAS, any()) }
+    }
+
+    @Test
+    fun `GIVEN migration pending WHEN getPublicKeyEncoded THEN returns the key of the older version`() = runTest {
+        // Arrange
+        val legacyEncoded = ByteArray(91) { 1 }
+        every { keyStore.containsAlias(LEGACY_KEY_ALIAS) } returns true
+        every { keyStore.containsAlias(KEY_ALIAS) } returns true
+        every { keyStore.getCertificate(LEGACY_KEY_ALIAS) } returns certificateOf(legacyEncoded)
+        every { keyStore.getCertificate(KEY_ALIAS) } returns certificateOf(ByteArray(91) { 2 })
+
+        // Act
+        val result = manager.getPublicKeyEncoded()
+
+        // Assert
+        assertThat(result.getOrNull()).isEqualTo(legacyEncoded)
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun isMigrationRequired(model: MigrationRequiredModel) = runTest {
+        // Arrange
+        val legacyKey = mockk<PrivateKey>()
+        every { keyStore.getKey(LEGACY_KEY_ALIAS, null) } returns legacyKey.takeIf { model.hasLegacyKey }
+        every { strongBoxKeyDetector.isInStrongBox(legacyKey) } returns model.isInStrongBox
+
+        // Act
+        val result = manager.isMigrationRequired()
+
+        // Assert
+        assertThat(result).isEqualTo(model.expected)
+    }
+
+    @Test
+    fun `GIVEN key can't be inspected WHEN isMigrationRequired THEN false`() = runTest {
+        // Arrange
+        val legacyKey = mockk<PrivateKey>()
+        every { keyStore.getKey(LEGACY_KEY_ALIAS, null) } returns legacyKey
+        every { strongBoxKeyDetector.isInStrongBox(legacyKey) } throws IllegalStateException("no KeyInfo")
+
+        // Act
+        val result = manager.isMigrationRequired()
+
+        // Assert
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `GIVEN no key to migrate to WHEN getMigrationPublicKeyEncoded THEN generates it in TEE`() = runTest {
+        // Arrange
+        val encoded = ByteArray(91) { 2 }
+        every { keyStore.containsAlias(KEY_ALIAS) } returns false
+        every { keyStore.getCertificate(KEY_ALIAS) } returns certificateOf(encoded)
+        val spec = mockk<KeyGenParameterSpec>()
+        val keyPairGenerator = mockKeyGeneration(spec)
+
+        // Act
+        val result = manager.getMigrationPublicKeyEncoded()
+
+        // Assert
+        assertThat(result.getOrNull()).isEqualTo(encoded)
+        verify(exactly = 0) { anyConstructed<KeyGenParameterSpec.Builder>().setIsStrongBoxBacked(any()) }
+        verify(exactly = 1) {
+            keyPairGenerator.initialize(spec)
+            keyPairGenerator.generateKeyPair()
+        }
+    }
+
+    @Test
+    fun `GIVEN key to migrate to WHEN getMigrationPublicKeyEncoded THEN reuses it`() = runTest {
+        // Arrange
+        val encoded = ByteArray(91) { 2 }
+        every { keyStore.containsAlias(KEY_ALIAS) } returns true
+        every { keyStore.getCertificate(KEY_ALIAS) } returns certificateOf(encoded)
+        mockkStatic(KeyPairGenerator::class)
+
+        // Act
+        val result = manager.getMigrationPublicKeyEncoded()
+
+        // Assert
+        assertThat(result.getOrNull()).isEqualTo(encoded)
+        verify(exactly = 0) { KeyPairGenerator.getInstance(any<String>(), any<String>()) }
+    }
+
+    @Test
+    fun `GIVEN migration pending WHEN signDerWithMigrationKey THEN signs with the key to migrate to`() = runTest {
+        // Arrange
+        val data = "test data".toByteArray()
+        val derSignature = buildDer(ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 })
+        val migrationKey = mockk<PrivateKey>()
+        every { keyStore.containsAlias(LEGACY_KEY_ALIAS) } returns true
+        every { keyStore.getKey(KEY_ALIAS, null) } returns migrationKey
+        val javaSig = mockk<java.security.Signature>()
+        every { javaSig.initSign(migrationKey) } returns Unit
+        every { javaSig.update(data) } returns Unit
+        every { javaSig.sign() } returns derSignature
+        mockkSignatureGetInstance(javaSig)
+
+        // Act
+        val result = manager.signDerWithMigrationKey(data)
+
+        // Assert
+        assertThat(result).isEqualTo(derSignature)
+        verify(exactly = 0) { keyStore.getKey(LEGACY_KEY_ALIAS, any()) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("providePendingMigrationModels")
+    fun hasPendingMigration(model: PendingMigrationModel) = runTest {
+        // Arrange
+        every { keyStore.containsAlias(LEGACY_KEY_ALIAS) } returns model.hasLegacyKey
+        every { keyStore.containsAlias(KEY_ALIAS) } returns model.hasMigrationKey
+
+        // Act
+        val result = manager.hasPendingMigration()
+
+        // Assert
+        assertThat(result).isEqualTo(model.expected)
+    }
+
+    @Test
+    fun `GIVEN migration pending WHEN completeMigration THEN deletes the key of the older version`() = runTest {
+        // Arrange
+        every { keyStore.containsAlias(LEGACY_KEY_ALIAS) } returns true
+        every { keyStore.containsAlias(KEY_ALIAS) } returns true
+
+        // Act
+        manager.completeMigration()
+
+        // Assert
+        verify(exactly = 1) { keyStore.deleteEntry(LEGACY_KEY_ALIAS) }
+        verify(exactly = 0) { keyStore.deleteEntry(KEY_ALIAS) }
+    }
+
+    @Test
+    fun `GIVEN no key to migrate to WHEN completeMigration THEN throws and keeps the key in use`() = runTest {
+        // Arrange
+        every { keyStore.containsAlias(LEGACY_KEY_ALIAS) } returns true
+        every { keyStore.containsAlias(KEY_ALIAS) } returns false
+
+        // Act
+        val error = runCatching { manager.completeMigration() }.exceptionOrNull()
+
+        // Assert
+        assertThat(error).isInstanceOf(IllegalStateException::class.java)
+        verify(exactly = 0) { keyStore.deleteEntry(any()) }
+    }
+
+    private fun provideTestModels() = listOf(
+        MigrationRequiredModel(
+            name = "no key of an older version",
+            hasLegacyKey = false,
+            isInStrongBox = true,
+            expected = false,
+        ),
+        MigrationRequiredModel(
+            name = "older key in StrongBox",
+            hasLegacyKey = true,
+            isInStrongBox = true,
+            expected = true,
+        ),
+        MigrationRequiredModel(
+            name = "older key in TEE",
+            hasLegacyKey = true,
+            isInStrongBox = false,
+            expected = false,
+        ),
+    )
+
+    private fun providePendingMigrationModels() = listOf(
+        PendingMigrationModel(name = "both keys", hasLegacyKey = true, hasMigrationKey = true, expected = true),
+        PendingMigrationModel(name = "only older key", hasLegacyKey = true, hasMigrationKey = false, expected = false),
+        PendingMigrationModel(name = "only new key", hasLegacyKey = false, hasMigrationKey = true, expected = false),
+    )
+
+    private fun mockKeyGeneration(spec: KeyGenParameterSpec): KeyPairGenerator {
         mockkConstructor(KeyGenParameterSpec.Builder::class)
         every {
             anyConstructed<KeyGenParameterSpec.Builder>().setAlgorithmParameterSpec(any())
@@ -228,17 +457,15 @@ class DefaultDeviceKeyManagerTest {
         val keyPairGenerator = mockk<KeyPairGenerator>(relaxed = true)
         mockkStatic(KeyPairGenerator::class)
         every { KeyPairGenerator.getInstance("EC", "AndroidKeyStore") } returns keyPairGenerator
+        return keyPairGenerator
+    }
 
-        // Act
-        val result = manager.generateIfMissing()
-
-        // Assert
-        assertThat(result).isTrue()
-        verify(exactly = 0) { anyConstructed<KeyGenParameterSpec.Builder>().setIsStrongBoxBacked(any()) }
-        verify(exactly = 1) {
-            keyPairGenerator.initialize(spec)
-            keyPairGenerator.generateKeyPair()
-        }
+    private fun certificateOf(encoded: ByteArray): Certificate {
+        val publicKey = mockk<java.security.PublicKey>()
+        every { publicKey.encoded } returns encoded
+        val cert = mockk<Certificate>()
+        every { cert.publicKey } returns publicKey
+        return cert
     }
 
     private fun mockkSignatureGetInstance(mock: java.security.Signature) {
@@ -253,7 +480,26 @@ class DefaultDeviceKeyManagerTest {
         return byteArrayOf(0x30, body.size.toByte()) + body
     }
 
+    data class MigrationRequiredModel(
+        val name: String,
+        val hasLegacyKey: Boolean,
+        val isInStrongBox: Boolean,
+        val expected: Boolean,
+    ) {
+        override fun toString(): String = name
+    }
+
+    data class PendingMigrationModel(
+        val name: String,
+        val hasLegacyKey: Boolean,
+        val hasMigrationKey: Boolean,
+        val expected: Boolean,
+    ) {
+        override fun toString(): String = name
+    }
+
     private companion object {
-        const val KEY_ALIAS = "tangem_device_key"
+        const val KEY_ALIAS = "tangem_device_tee_key"
+        const val LEGACY_KEY_ALIAS = "tangem_device_key"
     }
 }
