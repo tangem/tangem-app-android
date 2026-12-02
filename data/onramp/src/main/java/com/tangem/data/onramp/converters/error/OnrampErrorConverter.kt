@@ -1,7 +1,7 @@
 package com.tangem.data.onramp.converters.error
 
 import com.tangem.core.remote.response.NetworkJsonCodec
-import com.tangem.core.remote.response.decode
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.grow.datasource.express.models.response.ExpressError
 import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
 import com.tangem.domain.onramp.model.error.OnrampError
@@ -15,7 +15,7 @@ internal class OnrampErrorConverter(
     @Suppress("MagicNumber")
     override fun convert(value: String): OnrampError {
         try {
-            val error = errorBodyDecoder.decode<ExpressErrorResponse>(value)?.error
+            val error = errorBodyDecoder.decodeOrThrow<ExpressErrorResponse>(value)?.error
                 ?: return OnrampError.DomainError(value)
             return when (error.code) {
                 2250 -> tryParseExchangeTooSmallAmountError(error = error)

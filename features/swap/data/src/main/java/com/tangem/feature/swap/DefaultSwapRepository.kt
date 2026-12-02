@@ -9,7 +9,7 @@ import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.NetworkJsonCodec
-import com.tangem.core.remote.response.decode
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.grow.datasource.express.models.response.TxDetails
@@ -39,6 +39,7 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.math.BigDecimal
 import java.util.UUID
 import com.tangem.grow.datasource.express.models.request.LeastTokenInfo as NetworkLeastTokenInfo
@@ -306,9 +307,12 @@ internal class DefaultSwapRepository(
     }
 
     private fun parseTxDetails(txDetailsJson: String): TxDetails? {
-        val txDetails = jsonDecoder.decode<TxDetails>(txDetailsJson)
-        if (txDetails == null) TangemLogger.e("error parsing txDetailsJson")
-        return txDetails
+        return try {
+            jsonDecoder.decodeOrThrow<TxDetails>(txDetailsJson)
+        } catch (e: IOException) {
+            TangemLogger.e("error parsing txDetailsJson", e)
+            null
+        }
     }
 
     private fun getDataError(ex: Exception): ExpressDataError {

@@ -12,7 +12,7 @@ import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.common.extensions.toCompressedPublicKey
 import com.tangem.core.remote.response.NetworkJsonCodec
-import com.tangem.core.remote.response.decode
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.data.staking.converters.StakingValidatorEntityConverter
 import com.tangem.data.staking.converters.YieldConverter
 import com.tangem.data.staking.converters.action.ActionStatusConverter
@@ -351,7 +351,7 @@ internal class DefaultStakeKitRepository(
             Blockchain.Cardano,
             -> TransactionData.Compiled.Data.RawString(unsignedTransaction)
             Blockchain.Tron -> {
-                val tronStakeKitTransaction = jsonDecoder.decode<TronStakeKitTransaction>(unsignedTransaction)
+                val tronStakeKitTransaction = jsonDecoder.decodeOrThrow<TronStakeKitTransaction>(unsignedTransaction)
                     ?: error("Failed to parse Tron StakeKit transaction")
                 TransactionData.Compiled.Data.RawString(tronStakeKitTransaction.rawDataHex)
             }

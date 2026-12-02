@@ -1,6 +1,7 @@
 package com.tangem.data.staking
 
 import com.google.common.truth.Truth.assertThat
+import com.squareup.moshi.JsonEncodingException
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.TransactionData
@@ -28,11 +29,13 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -43,14 +46,16 @@ internal class DefaultStakeKitRepositoryConstructTransactionTest {
     private val stakingValidatorDao: StakingValidatorDao = mockk()
     private val walletManagersFacade: WalletManagersFacade = mockk()
 
-    private val repository = DefaultStakeKitRepository(
+    private val repository = createRepository(isKotlinxSerializationEnabled = true)
+
+    private fun createRepository(isKotlinxSerializationEnabled: Boolean) = DefaultStakeKitRepository(
         stakeKitApi = stakeKitApi,
         stakingYieldsStore = stakingYieldsStore,
         stakingValidatorDao = stakingValidatorDao,
         dispatchers = TestingCoroutineDispatcherProvider(),
         walletManagersFacade = walletManagersFacade,
         moshi = StakeKitRepositoryFixtures.moshi,
-        jsonDecoder = createNetworkJsonCodec(),
+        jsonDecoder = createNetworkJsonCodec(isKotlinxSerializationEnabled),
     )
 
     @BeforeEach
@@ -65,12 +70,13 @@ internal class DefaultStakeKitRepositoryConstructTransactionTest {
             ApiResponse.Success(transactionDTO(unsignedTransaction = unsigned, network = network))
     }
 
-    private suspend fun construct(networkId: Network.RawID) = repository.constructTransaction(
-        networkId = networkId,
-        fee = FEE,
-        amount = AMOUNT,
-        transactionId = "tx-1",
-    )
+    private suspend fun construct(networkId: Network.RawID, repository: DefaultStakeKitRepository = this.repository) =
+        repository.constructTransaction(
+            networkId = networkId,
+            fee = FEE,
+            amount = AMOUNT,
+            transactionId = "tx-1",
+        )
 
     private fun compiled(value: TransactionData.Compiled.Data) = TransactionData.Compiled(
         value = value,
@@ -148,44 +154,61 @@ internal class DefaultStakeKitRepositoryConstructTransactionTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Tron {
 
-        @Test
-        fun `GIVEN tron json with raw_data_hex WHEN constructTransaction THEN compiled raw string is raw_data_hex`() =
-            runTest {
-                // Arrange
-                val json = """{"raw_data_hex":"abcdef","txID":"1"}"""
-                stubTransaction(json, NetworkTypeDTO.TRON)
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN tron json with raw_data_hex WHEN constructTransaction THEN compiled raw string is raw_data_hex`(
+            isKotlinx: Boolean,
+        ) = runTest {
+            // Arrange
+            val json = """{"raw_data_hex":"abcdef","txID":"1"}"""
+            stubTransaction(json, NetworkTypeDTO.TRON)
 
-                // Act
-                val actual = construct(rawId("tron"))
+            // Act
+            val actual = constructTron(isKotlinx)
 
-                // Assert
-                assertThat(actual).isEqualTo(stakingTransaction(json, NetworkType.TRON) to compiled(RawString("abcdef")))
-            }
+            // Assert
+            assertThat(actual).isEqualTo(stakingTransaction(json, NetworkType.TRON) to compiled(RawString("abcdef")))
+        }
 
-        @Test
-        fun `GIVEN malformed tron json WHEN constructTransaction THEN throws failed to parse`() = runTest {
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN malformed tron json WHEN constructTransaction THEN throws what the selected library throws`(
+            model: MalformedTronModel,
+        ) = runTest {
             // Arrange
             stubTransaction("not-json", NetworkTypeDTO.TRON)
 
             // Act
-            val error = runCatching { construct(rawId("tron")) }.exceptionOrNull()
+            val error = runCatching { constructTron(model.isKotlinx) }.exceptionOrNull()
 
             // Assert
-            assertThat(error).isInstanceOf(IllegalStateException::class.java)
+            assertThat(error).isInstanceOf(model.expected)
         }
 
-        @Test
-        fun `GIVEN tron json null literal WHEN constructTransaction THEN throws failed to parse`() = runTest {
-            // Arrange
-            stubTransaction("null", NetworkTypeDTO.TRON)
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN tron json null literal WHEN constructTransaction THEN throws failed to parse`(isKotlinx: Boolean) =
+            runTest {
+                // Arrange
+                stubTransaction("null", NetworkTypeDTO.TRON)
 
-            // Act
-            val error = runCatching { construct(rawId("tron")) }.exceptionOrNull()
+                // Act
+                val error = runCatching { constructTron(isKotlinx) }.exceptionOrNull()
 
-            // Assert
-            assertThat(error).isInstanceOf(IllegalStateException::class.java)
-            assertThat(error).hasMessageThat().isEqualTo("Failed to parse Tron StakeKit transaction")
-        }
+                // Assert
+                assertThat(error).isInstanceOf(IllegalStateException::class.java)
+                assertThat(error).hasMessageThat().isEqualTo("Failed to parse Tron StakeKit transaction")
+            }
+
+        private suspend fun constructTron(isKotlinx: Boolean) = construct(
+            networkId = rawId("tron"),
+            repository = createRepository(isKotlinxSerializationEnabled = isKotlinx),
+        )
+
+        private fun provideTestModels() = listOf(
+            MalformedTronModel(isKotlinx = false, expected = JsonEncodingException::class.java),
+            MalformedTronModel(isKotlinx = true, expected = SerializationException::class.java),
+        )
     }
 
     @Nested
@@ -253,6 +276,8 @@ internal class DefaultStakeKitRepositoryConstructTransactionTest {
     internal data class ChainModel(val rawId: String)
 
     internal data class UnsupportedModel(val rawId: String, val blockchain: Blockchain)
+
+    internal data class MalformedTronModel(val isKotlinx: Boolean, val expected: Class<out Throwable>)
 
     private companion object {
 

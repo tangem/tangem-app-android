@@ -6,7 +6,7 @@ import arrow.core.toOption
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.core.remote.response.NetworkJsonCodec
-import com.tangem.core.remote.response.decode
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.swap.converter.SwapDataConverter
 import com.tangem.data.swap.converter.TokenInfoConverter
@@ -42,6 +42,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.UUID
@@ -491,9 +492,12 @@ internal class DefaultSwapRepositoryV2 @Inject constructor(
     }
 
     private fun parseTxDetails(txDetailsJson: String): TxDetails? {
-        val txDetails = jsonDecoder.decode<TxDetails>(txDetailsJson)
-        if (txDetails == null) TangemLogger.e("error parsing txDetailsJson")
-        return txDetails
+        return try {
+            jsonDecoder.decodeOrThrow<TxDetails>(txDetailsJson)
+        } catch (e: IOException) {
+            TangemLogger.e("error parsing txDetailsJson", e)
+            null
+        }
     }
 
     private fun SwapPairProvider.withExpressProvider(
