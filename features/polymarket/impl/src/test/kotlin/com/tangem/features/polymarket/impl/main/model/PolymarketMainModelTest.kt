@@ -2014,6 +2014,26 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
+    fun `GIVEN withdraw available WHEN a resume recheck is in flight THEN withdraw stays enabled and opens`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        coEvery { checkWithdrawAvailability(USER_WALLET_ID) } coAnswers { CompletableDeferred<Boolean>().await() }
+
+        // Act
+        model.onResume()
+        runCurrent()
+        model.uiState.value.balance.withdraw.onClick()
+
+        // Assert
+        assertThat(model.uiState.value.balance.withdraw.isEnabled).isTrue()
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        verify(exactly = 1) { router.push(any<SwapFeatureEntry>(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN a retry is still in flight WHEN the screen resumes again THEN it is not repeated`() = runTest {
         // Arrange
         val retryHangs = CompletableDeferred<Unit>()
