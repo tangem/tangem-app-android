@@ -161,6 +161,42 @@ internal class CallProtectionModelTest {
     }
 
     @Test
+    fun `GIVEN warning shown during call WHEN call ends THEN warning hidden`() = runTest {
+        // Arrange
+        isCallActive.value = true
+        val model = createSubscribedModel()
+        model.state.value.onBannerClick()
+        advanceUntilIdle()
+
+        // Act
+        isCallActive.value = false
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.state.value.isWarningShown).isFalse()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN warning closed by call end WHEN next call starts THEN warning stays hidden`() = runTest {
+        // Arrange
+        isCallActive.value = true
+        val model = createSubscribedModel()
+        model.state.value.onBannerClick()
+        advanceUntilIdle()
+        isCallActive.value = false
+        advanceUntilIdle()
+
+        // Act
+        isCallActive.value = true
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.state.value.isWarningShown).isFalse()
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN toggle disabled WHEN call is active THEN banner shown event not sent`() = runTest {
         // Arrange
         every { featureToggles.isCallProtectionEnabled } returns false
