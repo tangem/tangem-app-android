@@ -339,11 +339,13 @@ internal object PolymarketDomainModule {
         sessionKeyStore: PolymarketSessionKeyStore,
         tradingStore: PolymarketSessionKeyTradingStore,
         sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
+        operationRunner: PolymarketSessionKeyOperationRunner,
     ): PolymarketOrderSigningRouter = PolymarketOrderSigningRouter(
         polymarketRepository = polymarketRepository,
         sessionKeyStore = sessionKeyStore,
         tradingStore = tradingStore,
         sessionCredentialsProvider = sessionCredentialsProvider,
+        operationsInFlight = operationRunner,
     )
 
     @Provides
