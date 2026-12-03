@@ -77,7 +77,7 @@ internal class DefaultVaultBatchSenderTest {
         val actual = createSender().send(userWallet, network, batch, listOf(approve, deposit))
 
         // Assert
-        val expectedRegistration = EarnVaultRegistration(
+        val expectedRegistration = EarnVaultRegistration.Signed(
             marketId = market.id,
             address = OWNER,
             batchId = "3f7d1d0a-7b2c-4e0a-9f0e-2d1c8b7a6e5f",
@@ -99,8 +99,8 @@ internal class DefaultVaultBatchSenderTest {
         assertThat(actual).isEqualTo(allSent.right())
         coVerify(exactly = 1) { repository.registerTransactions(WALLET_ID, expectedRegistration) }
         coVerify(exactly = 1) {
-            repository.reportSendResult(WALLET_ID, market.id.networkId, "0x01", EarnVaultSendResult.Sent)
-            repository.reportSendResult(WALLET_ID, market.id.networkId, "0x02", EarnVaultSendResult.Sent)
+            repository.reportSendResult(WALLET_ID, market.id.networkId, "0x01", EarnVaultSendResult.Sent())
+            repository.reportSendResult(WALLET_ID, market.id.networkId, "0x02", EarnVaultSendResult.Sent())
         }
     }
 
@@ -214,8 +214,8 @@ internal class DefaultVaultBatchSenderTest {
             // Assert
             assertThat(actual).isEqualTo(allSent.right())
             coVerify(exactly = 1) {
-                repository.reportSendResult(WALLET_ID, market.id.networkId, "0x01", EarnVaultSendResult.Sent)
-                repository.reportSendResult(WALLET_ID, market.id.networkId, "0x02", EarnVaultSendResult.Sent)
+                repository.reportSendResult(WALLET_ID, market.id.networkId, "0x01", EarnVaultSendResult.Sent())
+                repository.reportSendResult(WALLET_ID, market.id.networkId, "0x02", EarnVaultSendResult.Sent())
             }
             coVerify(exactly = 0) {
                 repository.reportSendResult(any(), any(), any(), ofType<EarnVaultSendResult.Failed>())
