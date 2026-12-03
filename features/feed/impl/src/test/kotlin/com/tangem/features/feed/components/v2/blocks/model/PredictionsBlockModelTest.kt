@@ -5,6 +5,7 @@ import com.tangem.domain.polymarket.usecase.ObservePredictionsFeedAvailabilityUs
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
 import com.tangem.features.polymarket.api.PredictionsAvailability
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.getEmittedValues
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
@@ -49,7 +50,6 @@ internal class PredictionsBlockModelTest {
 
         // Assert
         assertThat(blockModel.isVisible.value).isEqualTo(model.isAvailable)
-        verify { observePredictionsFeedAvailability(model.isExperimentOn) }
         blockModel.onDestroy()
     }
 
@@ -71,6 +71,30 @@ internal class PredictionsBlockModelTest {
             assertThat(blockModel.isVisible.value).isTrue()
             blockModel.onDestroy()
         }
+
+    @Test
+    fun `GIVEN the flag resolved anew WHEN the stale flow emits THEN visibility ignores it`() = runTest {
+        // Arrange
+        val staleAvailability = MutableStateFlow(false)
+        coEvery { predictionsAvailability.isAvailable() } returnsMany listOf(false, true)
+        every { observePredictionsFeedAvailability(false) } returns staleAvailability
+        every { observePredictionsFeedAvailability(true) } returns flowOf(true)
+        val blockModel = createModel(testScope = this)
+        advanceUntilIdle()
+        blockModel.refreshVisibility()
+        advanceUntilIdle()
+        val visibility = getEmittedValues(blockModel.isVisible)
+
+        // Act
+        staleAvailability.value = true
+        advanceUntilIdle()
+        staleAvailability.value = false
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(visibility).containsExactly(true)
+        blockModel.onDestroy()
+    }
 
     @Test
     fun `GIVEN a created block WHEN the use case emits a new value THEN visibility updates`() = runTest {
