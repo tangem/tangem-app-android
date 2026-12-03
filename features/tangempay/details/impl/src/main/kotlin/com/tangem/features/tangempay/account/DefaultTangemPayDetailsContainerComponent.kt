@@ -145,7 +145,7 @@ internal class DefaultTangemPayDetailsContainerComponent @AssistedInject constru
             params = TangemPayBankTransferOnrampDetailsComponent.Params(
                 userWalletId = params.initialStatus.userWalletId,
                 product = TangemPayProduct.PAYMENT_ACCOUNT,
-                preloadedCredentials = listOf(config.bankCredentials),
+                preloadedCredentials = config.bankCredentials?.let(::listOf),
             ),
         )
         TangemPayAccountDetailsInnerRoute.Cashback -> cashbackComponentFactory.create(

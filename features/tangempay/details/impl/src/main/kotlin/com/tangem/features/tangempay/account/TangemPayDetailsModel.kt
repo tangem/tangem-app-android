@@ -66,6 +66,7 @@ import com.tangem.features.tangempay.multichain.shouldUseChooseNetwork
 import com.tangem.features.tangempay.txhistory.TangemPayTxHistoryUiActions
 import com.tangem.features.tangempay.txhistory.TangemPayTxHistoryUpdateListener
 import com.tangem.features.tangempay.withdraw.buildWithdrawSwapRoute
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -93,6 +94,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     private val renewTangemPaySessionUseCase: RenewTangemPaySessionUseCase,
     private val onboardingRepository: OnboardingRepository,
     private val getCustomerOffers: GetCustomerOffersUseCase,
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase,
     private val findActiveBankOfframpOrderUseCase: FindActiveBankOfframpOrderUseCase,
     private val dismissVirtualAccountOrderFailureUseCase: DismissVirtualAccountOrderFailureUseCase,
@@ -100,7 +102,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     getUserWalletUseCase: GetUserWalletUseCase,
     cashbackControllerFactory: TangemPayCashbackController.Factory,
     tangemPayCurrencyFactory: TangemPayCurrencyFactory,
-    tangemPayFeatureToggles: TangemPayFeatureToggles,
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     kycAdditionalInfoPopupStore: KycAdditionalInfoPopupStore,
 ) : Model(),
     TangemPayTxHistoryUiActions,
@@ -338,6 +340,7 @@ internal class TangemPayDetailsModel @Inject constructor(
         sendFeatureIsBetaSupportEmail(paySupportContext = trackSupportRequest(PaySupportSource.PAY_MAIN_MENU))
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onBankingDetailsSupportClicked() {
         sendFeatureIsBetaSupportEmail(paySupportContext = trackSupportRequest(PaySupportSource.VIRTUAL_ACCOUNT_ERROR))
     }
@@ -437,6 +440,7 @@ internal class TangemPayDetailsModel @Inject constructor(
         )
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     override fun onBankingDetailsLoadFailed(productInstanceId: String) {
         showVaBankingDetailsError(productInstanceId)
     }
@@ -446,13 +450,18 @@ internal class TangemPayDetailsModel @Inject constructor(
             null,
             VirtualAccountOnramp.Processing,
             -> Unit
-            is VirtualAccountOnramp.Available -> fetchVirtualAccountBankingDetails(onramp)
+            is VirtualAccountOnramp.Available -> if (tangemPayFeatureToggles.isBankDetailsScreenLoadingEnabled) {
+                router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails())
+            } else {
+                fetchVirtualAccountBankingDetails(onramp)
+            }
             VirtualAccountOnramp.Eligible,
             VirtualAccountOnramp.Failed,
             -> router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampOnboarding)
         }
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private fun fetchVirtualAccountBankingDetails(onramp: VirtualAccountOnramp.Available) {
         modelScope.launch {
             getBankCredentialsUseCase(userWalletId = userWalletId, productInstanceId = onramp.productInstanceId)
@@ -461,6 +470,7 @@ internal class TangemPayDetailsModel @Inject constructor(
         }
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun showVaBankingDetailsError(productInstanceId: String) {
         analytics.send(TangemPayAnalyticsEvents.VaDetailsErrorShowed())
         bottomSheetNavigation.dismiss()
@@ -469,16 +479,19 @@ internal class TangemPayDetailsModel @Inject constructor(
         )
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     suspend fun retryBankCredentials(productInstanceId: String): Either<TangemPayApiError, Unit> =
         getBankCredentialsUseCase(userWalletId = userWalletId, productInstanceId = productInstanceId)
             .map(::onVaBankingDetailsResolved)
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private fun onVaBankingDetailsResolved(bankCredentials: BankCredentials) {
         // Bank credentials just loaded on retry — show the requisites straight away ([REDACTED_TASK_KEY]),
         // instead of the intro deposit sheet that would need another "Show details" tap.
         onShowVirtualAccountRequisites(bankCredentials)
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onShowVirtualAccountRequisites(bankCredentials: BankCredentials) {
         bottomSheetNavigation.dismiss()
         router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails(bankCredentials))

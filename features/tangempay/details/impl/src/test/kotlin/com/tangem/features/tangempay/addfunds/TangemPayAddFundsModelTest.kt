@@ -11,6 +11,7 @@ import com.tangem.domain.tangempay.usecase.GetBankCredentialsUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
 import com.tangem.features.tangempay.bankCredentials
@@ -21,6 +22,7 @@ import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -42,10 +44,12 @@ internal class TangemPayAddFundsModelTest : TangemPayModelTestBase() {
 
     private val listener: AddFundsListener = mockk(relaxed = true)
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase = mockk()
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(listener, router, analytics, getBankCredentialsUseCase)
+        clearMocks(listener, router, analytics, getBankCredentialsUseCase, tangemPayFeatureToggles)
+        every { tangemPayFeatureToggles.isBankDetailsScreenLoadingEnabled } returns false
     }
 
     @Test
@@ -65,6 +69,27 @@ internal class TangemPayAddFundsModelTest : TangemPayModelTestBase() {
                 router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails(bankCredentials()), any())
             }
             verify(exactly = 1) { analytics.send(ofType<TangemPayAnalyticsEvents.VaTopupButtonClicked>()) }
+        }
+
+    @Test
+    fun `GIVEN screen loading toggle WHEN bank transfer clicked THEN details screen opens without loading them`() =
+        runTest {
+            // Arrange
+            every { tangemPayFeatureToggles.isBankDetailsScreenLoadingEnabled } returns true
+            val model = createModel(VirtualAccountOnramp.Available(productInstanceId = PRODUCT_INSTANCE_ID))
+
+            // Act
+            model.clickBankTransfer()
+            advanceUntilIdle()
+
+            // Assert
+            verifyOrder {
+                listener.onDismissAddFunds()
+                router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails(), any())
+            }
+            verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.VaTopupButtonClicked()) }
+            coVerify(exactly = 0) { getBankCredentialsUseCase(any(), any()) }
+            assertThat(model.bankTransferRow().isLoading).isFalse()
         }
 
     @Test
@@ -190,6 +215,7 @@ internal class TangemPayAddFundsModelTest : TangemPayModelTestBase() {
         analytics = analytics,
         router = router,
         getBankCredentialsUseCase = getBankCredentialsUseCase,
+        tangemPayFeatureToggles = tangemPayFeatureToggles,
     )
 
     private companion object {
