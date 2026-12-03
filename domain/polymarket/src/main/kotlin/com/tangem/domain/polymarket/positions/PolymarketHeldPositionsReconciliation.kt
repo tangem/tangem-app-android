@@ -9,11 +9,11 @@ import com.tangem.domain.polymarket.model.PredictionOrderSide
 import java.math.BigDecimal
 import java.time.Instant
 
-fun PolymarketHeldPositions.placing(order: PolymarketPlacedOrder): PolymarketHeldPositions {
+fun PolymarketHeldPositions.placing(order: PolymarketPlacedOrder, until: Instant): PolymarketHeldPositions {
     val id = PolymarketPositionId(conditionId = order.conditionId ?: return this, assetId = order.assetId)
     val held = shares[id]?.size
     val sizeBefore = held ?: BigDecimal.ZERO
-    return when {
+    val placed = when {
         order.side == PredictionOrderSide.SELL && order.fill == PolymarketPlacedOrder.Fill.Confirmed(true) -> {
             val soldSize = held ?: order.shares ?: return this
             copy(shares = shares - id, pendingIds = pendingIds - id, staleSizes = staleSizes.adding(id, soldSize))
@@ -28,6 +28,8 @@ fun PolymarketHeldPositions.placing(order: PolymarketPlacedOrder): PolymarketHel
             },
         )
     }
+    val deadline = awaitedUntil[id]?.let { maxOf(it, until) } ?: until
+    return placed.copy(awaitedUntil = awaitedUntil + (id to deadline))
 }
 
 fun PolymarketHeldPositions.applying(
@@ -43,11 +45,13 @@ fun PolymarketHeldPositions.applying(
     return applied.copy(fetchedAt = applied.fetchedAt + snapshot.fetchedAt.filterKeys { it in fresh })
 }
 
-fun PolymarketHeldPositions.expiring(id: PolymarketPositionId): PolymarketHeldPositions =
-    copy(staleSizes = staleSizes - id)
+fun PolymarketHeldPositions.expired(now: Instant): PolymarketHeldPositions = awaitedUntil
+    .filterValues { deadline -> !deadline.isAfter(now) }
+    .keys
+    .fold(this) { held, id -> held.settling(id) }
 
 fun PolymarketHeldPositions.settling(id: PolymarketPositionId): PolymarketHeldPositions =
-    copy(staleSizes = staleSizes - id, pendingIds = pendingIds - id)
+    copy(staleSizes = staleSizes - id, pendingIds = pendingIds - id, awaitedUntil = awaitedUntil - id)
 
 private fun PolymarketHeldPositions.answered(
     id: PolymarketPositionId,
@@ -60,6 +64,7 @@ private fun PolymarketHeldPositions.answered(
         shares = if (answer == null) shares - id else shares + (id to answer),
         pendingIds = pendingIds - id,
         staleSizes = staleSizes - id,
+        awaitedUntil = awaitedUntil - id,
     )
 }
 
