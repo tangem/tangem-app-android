@@ -389,7 +389,7 @@ internal class PolymarketOrderSigningRouterTest {
             isOperationInFlight = true
 
             // Act
-            val actual = router.isOperationInFlight(addresses = ADDRESSES)
+            val actual = router.isOperationInFlight(userWalletId = USER_WALLET_ID)
 
             // Assert
             assertThat(actual).isTrue()
@@ -398,7 +398,7 @@ internal class PolymarketOrderSigningRouterTest {
         @Test
         fun `GIVEN no own operation runs WHEN isOperationInFlight THEN nothing is in flight`() = runTest {
             // Act
-            val actual = router.isOperationInFlight(addresses = ADDRESSES)
+            val actual = router.isOperationInFlight(userWalletId = USER_WALLET_ID)
 
             // Assert
             assertThat(actual).isFalse()
