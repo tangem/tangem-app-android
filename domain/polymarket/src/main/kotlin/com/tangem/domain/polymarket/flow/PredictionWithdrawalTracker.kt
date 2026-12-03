@@ -121,6 +121,7 @@ class PredictionWithdrawalTracker(
             is PredictionWithdrawError.Conflict,
             is PredictionWithdrawError.RelayerRejected,
             is PredictionWithdrawError.InvalidRequest,
+            is PredictionWithdrawError.ForeignDepositWallet,
             PredictionWithdrawError.NotFound,
             -> true
             PredictionWithdrawError.RelayerUnavailable,

@@ -1932,27 +1932,27 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             model.onDestroy()
         }
 
-    @Test
-    fun `GIVEN the withdrawal is rejected for another reason WHEN confirmed THEN the generic alert is shown and nothing is tracked`() =
-        runTest {
-            // Arrange
-            stubPredictionWithdrawal(
-                result = PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left(),
-            )
-            val model = createPredictionWithdrawModel()
+    @ParameterizedTest
+    @MethodSource("provideWithdrawalRefusals")
+    fun `GIVEN the withdrawal is refused WHEN confirmed THEN the refusal alert is shown and nothing is tracked`(
+        refusal: WithdrawalRefusal,
+    ) = runTest {
+        // Arrange
+        stubPredictionWithdrawal(result = PredictionWithdrawalFailure.Rejected(refusal.error).left())
+        val model = createPredictionWithdrawModel()
 
-            // Act
-            model.uiState.swapButton.onClick()
-            advanceUntilIdle()
+        // Act
+        model.uiState.swapButton.onClick()
+        advanceUntilIdle()
 
-            // Assert
-            val alert = slot<DialogMessage>()
-            verify(exactly = 1) { messageSender.send(capture(alert)) }
-            assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.common_unknown_error))
-            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
-            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
-            model.onDestroy()
-        }
+        // Assert
+        val alert = slot<DialogMessage>()
+        verify(exactly = 1) { messageSender.send(capture(alert)) }
+        assertThat(alert.captured.message).isEqualTo(resourceReference(refusal.expectedMessage))
+        verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
+        verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN a session key operation holds the wallet WHEN confirmed THEN the wallet busy alert is shown`() = runTest {
@@ -2995,6 +2995,10 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         return method.invoke(model, pairs, fromSwapCurrencyStatus, toSwapCurrencyStatus) as List<SwapPairLeast>
     }
 
+    class WithdrawalRefusal(val error: PredictionWithdrawError, val expectedMessage: Int) {
+        override fun toString(): String = error.toString()
+    }
+
     class ProviderFilter(
         val accountFlow: AccountFlow,
         val source: String,
@@ -3015,6 +3019,26 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
 
         @JvmStatic
         fun provideWithdrawFlows() = listOf(AccountFlow.Withdraw, AccountFlow.MoneyWithdraw)
+
+        @JvmStatic
+        fun provideWithdrawalRefusals() = listOf(
+            WithdrawalRefusal(
+                error = PredictionWithdrawError.RelayerRejected(detail = null),
+                expectedMessage = R.string.prediction_withdraw_error_rejected,
+            ),
+            WithdrawalRefusal(
+                error = PredictionWithdrawError.ForeignDepositWallet(detail = null),
+                expectedMessage = R.string.prediction_withdraw_error_foreign_account,
+            ),
+            WithdrawalRefusal(
+                error = PredictionWithdrawError.RelayerUnavailable,
+                expectedMessage = R.string.prediction_claim_error_unavailable,
+            ),
+            WithdrawalRefusal(
+                error = PredictionWithdrawError.WalletNotAuthorized,
+                expectedMessage = R.string.prediction_withdraw_error_generic,
+            ),
+        )
 
         @JvmStatic
         fun provideProviderFilters() = listOf(
