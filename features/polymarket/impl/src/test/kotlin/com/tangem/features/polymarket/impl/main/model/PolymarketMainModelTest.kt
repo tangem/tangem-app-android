@@ -1384,19 +1384,24 @@ internal class PolymarketMainModelTest {
         }
 
     @Test
-    fun `GIVEN the address cannot be confirmed WHEN withdraw is clicked THEN nothing opens and it is reported`() =
+    fun `GIVEN the address cannot be confirmed WHEN withdraw is clicked THEN nothing opens and the error alert is shown`() =
         runTest {
             // Arrange
             statusFlow.value = activeStatus(depositAddress = null)
             val model = createModel(testScope = this)
             advanceUntilIdle()
+            val message = slot<EventMessage>()
+            every { messageSender.send(capture(message)) } returns Unit
 
             // Act
             model.uiState.value.balance.withdraw.onClick()
 
             // Assert
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
             verify(exactly = 0) { router.push(any(), any()) }
-            verify { messageSender.send(SnackbarMessage(resourceReference(R.string.common_unknown_error))) }
+            assertThat((message.captured as DialogMessage).message)
+                .isEqualTo(resourceReference(R.string.prediction_add_funds_error_description))
+            coVerify(exactly = 0) { checkWithdrawAvailability(any()) }
             model.onDestroy()
         }
 
@@ -1538,18 +1543,73 @@ internal class PolymarketMainModelTest {
         }
 
     @Test
-    fun `GIVEN requisites ready WHEN loaded THEN supported assets are not requested separately`() = runTest {
+    fun `GIVEN requisites ready and the bridge refuses withdraw WHEN loaded THEN withdraw is dimmed`() = runTest {
         // Arrange
+        coEvery { checkWithdrawAvailability(USER_WALLET_ID) } returns false
         val model = createModel(testScope = this)
 
         // Act
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 0) { checkWithdrawAvailability(any()) }
-        assertThat(model.uiState.value.balance.withdraw.isEnabled).isTrue()
+        coVerify(exactly = 1) { checkWithdrawAvailability(USER_WALLET_ID) }
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN the deposit address request hangs WHEN loaded THEN withdraw opens`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } coAnswers { awaitCancellation() }
+        val model = createModel(testScope = this)
+        runCurrent()
+
+        // Act
+        model.uiState.value.balance.withdraw.onClick()
+
+        // Assert
+        assertThat(model.uiState.value.balance.withdraw.isEnabled).isTrue()
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        verify(exactly = 1) { router.push(any<SwapFeatureEntry>(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN requisites ready WHEN a pull refresh finds the bridge refusing withdraw THEN withdraw is dimmed`() =
+        runTest {
+            // Arrange
+            coEvery { checkWithdrawAvailability(USER_WALLET_ID) } returnsMany listOf(true, false)
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { checkWithdrawAvailability(USER_WALLET_ID) }
+            assertThat(model.uiState.value.balance.addFunds.isDimmed).isFalse()
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN requisites ready WHEN the screen resumes and the bridge refuses withdraw THEN withdraw is dimmed`() =
+        runTest {
+            // Arrange
+            coEvery { checkWithdrawAvailability(USER_WALLET_ID) } returnsMany listOf(true, false)
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { checkWithdrawAvailability(USER_WALLET_ID) }
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN funding window opens WHEN state observed THEN awaiting funds banner shown and hidden with it`() =
@@ -1865,6 +1925,7 @@ internal class PolymarketMainModelTest {
             val message = slot<EventMessage>()
             every { messageSender.send(capture(message)) } returns Unit
             model.uiState.value.balance.withdraw.onClick()
+            coEvery { checkWithdrawAvailability(USER_WALLET_ID) } returns true
 
             // Act
             (message.captured as DialogMessage).onDismissRequest()
@@ -2034,7 +2095,7 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN a successful prefetch WHEN a pull refresh fails THEN withdraw is checked once`() = runTest {
+    fun `GIVEN a successful prefetch WHEN a pull refresh fails THEN withdraw is checked again once`() = runTest {
         // Arrange
         coEvery { refreshRequisites(USER_WALLET_ID) } returnsMany listOf(
             REQUISITES.right(),
@@ -2048,7 +2109,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 1) { checkWithdrawAvailability(USER_WALLET_ID) }
+        coVerify(exactly = 2) { checkWithdrawAvailability(USER_WALLET_ID) }
         model.onDestroy()
     }
 
