@@ -24,7 +24,10 @@ import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateListener
 import com.tangem.domain.polymarket.interactor.GetPolymarketBalanceInteractor
 import com.tangem.domain.polymarket.interactor.ManagePolymarketSessionKeyInteractor
 import com.tangem.domain.polymarket.interactor.ReconcilePolymarketSessionKeysInteractor
+import com.tangem.domain.polymarket.PolymarketHeldPositionsStore
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
+import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
+import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
 import com.tangem.domain.polymarket.PredictionDepositAddressWriter
 import com.tangem.domain.polymarket.PredictionDepositRequisitesStore
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
@@ -163,6 +166,30 @@ internal object PolymarketDomainModule {
     fun providePredictionPositionsUpdateListener(
         impl: DefaultPredictionPositionsUpdater,
     ): PredictionPositionsUpdateListener = impl
+
+    @Provides
+    fun provideObservePolymarketHeldPositionsUseCase(
+        store: PolymarketHeldPositionsStore,
+        repository: PolymarketPositionsRepository,
+        deriveAddresses: DerivePolymarketAddressesUseCase,
+        updateListener: PredictionPositionsUpdateListener,
+        dispatchers: CoroutineDispatcherProvider,
+    ): ObservePolymarketHeldPositionsUseCase = ObservePolymarketHeldPositionsUseCase(
+        store = store,
+        repository = repository,
+        deriveAddresses = deriveAddresses,
+        updateListener = updateListener,
+        dispatchers = dispatchers,
+    )
+
+    @Provides
+    fun provideReportPolymarketOrderUseCase(
+        store: PolymarketHeldPositionsStore,
+        positionsUpdateEmitter: PredictionPositionsUpdateEmitter,
+    ): ReportPolymarketOrderUseCase = ReportPolymarketOrderUseCase(
+        store = store,
+        positionsUpdateEmitter = positionsUpdateEmitter,
+    )
 
     @Provides
     @Singleton
