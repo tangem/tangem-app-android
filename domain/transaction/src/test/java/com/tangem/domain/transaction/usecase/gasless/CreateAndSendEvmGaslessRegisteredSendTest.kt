@@ -35,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.math.BigInteger
+import kotlin.coroutines.cancellation.CancellationException
 
 internal class CreateAndSendEvmGaslessRegisteredSendTest : EvmGaslessSendTestBase() {
 
@@ -163,6 +164,25 @@ internal class CreateAndSendEvmGaslessRegisteredSendTest : EvmGaslessSendTestBas
 
         // Assert
         val expected = GaslessSendFailure.NotSent(SendTransactionError.DataError("backend is down"))
+        assertThat(actual).isEqualTo(expected.left())
+        assertThat(events).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN registration times out WHEN sendRegistered THEN not sent and nothing requested`() = runTest {
+        // Arrange
+        val register: suspend (GaslessSignedPayload) -> Boolean = { throw CancellationException("timed out") }
+
+        // Act
+        val actual = sut.sendRegistered(
+            userWallet = userWallet,
+            transactionDataList = listOf(call(REDEEM_DATA)),
+            fee = feeFor(callCount = 1),
+            register = register,
+        )
+
+        // Assert
+        val expected = GaslessSendFailure.NotSent(SendTransactionError.DataError("timed out"))
         assertThat(actual).isEqualTo(expected.left())
         assertThat(events).isEmpty()
     }
