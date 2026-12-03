@@ -400,7 +400,7 @@ internal object PolymarketDomainModule {
         sessionKeyStore = sessionKeyStore,
         tradingStore = tradingStore,
         sessionCredentialsProvider = sessionCredentialsProvider,
-        operationsInFlight = operationRunner,
+        operationRunner = operationRunner,
         clock = serverClock.asClock(),
     )
 
