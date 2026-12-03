@@ -155,7 +155,6 @@ internal object BlockchainSDKFactoryModule {
                 isYieldModeSwapEnabled = true,
                 isYieldModuleV3Enabled = true,
                 isSolanaCoreNftEnabled = true,
-                isYieldBalanceSeparated = true,
                 isSolanaPnftUniversalApiEnabled = featureTogglesManager.isFeatureEnabled(
                     FeatureToggles.AND_20127_SOLANA_PNFT_UNIVERSAL_API_ENABLED,
                 ),

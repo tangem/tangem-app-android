@@ -100,6 +100,44 @@ internal class UpdateWalletManagerResultFactoryTest {
             ),
             // endregion
 
+            // region Wallet with a yield supply token amount: read as a plain token amount
+            GetResultTestModel(
+                wallet = createWallet(
+                    coinValue = null,
+                    addresses = setOf(Address(value = "0x1", type = AddressType.Default)),
+                    transactions = emptyList(),
+                ).apply {
+                    setAmount(
+                        value = BigDecimal.TEN,
+                        amountType = AmountType.TokenYieldSupply(
+                            token = usdtToken,
+                            isActive = true,
+                            isInitialized = true,
+                            isAllowedToSpend = true,
+                            effectiveProtocolBalance = BigDecimal.ONE,
+                        ),
+                    )
+                },
+                expected = UpdateWalletManagerResult.Verified(
+                    selectedAddress = "0x1",
+                    addresses = setOf(
+                        UpdateWalletManagerResult.Address(
+                            value = "0x1",
+                            type = UpdateWalletManagerResult.Address.Type.Primary,
+                        ),
+                    ),
+                    currenciesAmounts = setOf(
+                        UpdateWalletManagerResult.CryptoCurrencyAmount.Token.BasicToken(
+                            value = BigDecimal.TEN,
+                            currencyRawId = usdtToken.id?.let(CryptoCurrency::RawID),
+                            contractAddress = usdtToken.contractAddress,
+                        ),
+                    ),
+                    currentTransactions = emptySet(),
+                ),
+            ),
+            // endregion
+
             // region Wallet with coin amount and coin transaction
             GetResultTestModel(
                 wallet = createWallet(
