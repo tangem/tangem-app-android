@@ -12,6 +12,7 @@ interface PolymarketComponent : ComposableContentComponent {
      */
     data class Params(
         val userWalletId: UserWalletId?,
+        val isFromDeeplink: Boolean = false,
     )
 
     interface Factory : ComponentFactory<Params, PolymarketComponent>

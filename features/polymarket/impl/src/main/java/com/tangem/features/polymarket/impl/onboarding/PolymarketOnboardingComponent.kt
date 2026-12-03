@@ -10,6 +10,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
 import com.tangem.features.polymarket.impl.onboarding.model.PolymarketOnboardingModel
 import com.tangem.features.polymarket.impl.onboarding.model.PolymarketOnboardingParams
 import com.tangem.features.polymarket.impl.onboarding.ui.PolymarketOnboardingScreen
@@ -26,10 +27,14 @@ import com.tangem.features.polymarket.impl.onboarding.ui.PolymarketOnboardingScr
 internal class PolymarketOnboardingComponent(
     appComponentContext: AppComponentContext,
     userWalletId: UserWalletId,
+    entrySourceConsumer: PredictionsEntrySourceConsumer = PredictionsEntrySourceConsumer.None,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val model: PolymarketOnboardingModel = getOrCreateModel(
-        params = PolymarketOnboardingParams(userWalletId = userWalletId),
+        params = PolymarketOnboardingParams(
+            userWalletId = userWalletId,
+            entrySourceConsumer = entrySourceConsumer,
+        ),
     )
 
     init {
