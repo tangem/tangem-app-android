@@ -120,6 +120,13 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - An `ACTIVE` key Polymarket does not list after 10 reads (~27 s) still finishes the operation successfully, not
   ready: the owner signs until reconciliation marks it ready (iOS rule). Only a key that is not `ACTIVE` fails.
 
+## Held positions
+
+- Held shares live in memory only, one store per wallet for every screen. A placed order shows as confirming until
+  the server shows it or its deadline passes; a closing sale hides the position at once.
+- Shares are read and confirming positions polled only while a screen observes them. A failed read keeps what is
+  shown; without stored addresses nothing is read.
+
 ## Claims
 
 - Only BFF-served redeem calls that `PredictionRedeemCallValidator` accepted are signed; a position without a known
