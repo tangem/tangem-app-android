@@ -18,6 +18,8 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
@@ -137,7 +139,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
                         .onLeft { back() }
                 }
                 is TangemPayOnboardingComponent.Params.ContinueOnboarding -> {
-                    onboardingStarter.openKyc(userWalletId = params.userWalletId)
+                    onboardingStarter.openKyc(userWalletId = params.userWalletId, origin = params.kycOrigin)
                 }
                 is TangemPayOnboardingComponent.Params.HotWalletOnboarding -> {
                     onboardingStarter.startOnboarding(
@@ -295,7 +297,12 @@ internal class TangemPayOnboardingModel @Inject constructor(
         if (customerInfo.kycStatus == KycStatus.APPROVED) {
             openWalletMain(userWalletId)
         } else {
-            router.replaceCurrent(KycFeatureEntry(userWalletId = userWalletId))
+            router.replaceCurrent(
+                KycFeatureEntry(
+                    userWalletId = userWalletId,
+                    origin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                ),
+            )
         }
     }
 

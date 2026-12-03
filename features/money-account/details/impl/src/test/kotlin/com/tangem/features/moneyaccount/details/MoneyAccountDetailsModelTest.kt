@@ -38,6 +38,8 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -1092,7 +1094,7 @@ internal class MoneyAccountDetailsModelTest {
                     ProvideInformationClicked(AccountType.MONEY, Source.ACCOUNT_BLOCK, EntryPoint.ACCOUNT_BLOCK),
                 )
             }
-            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId, ADDITIONAL_INFO_ORIGIN), any()) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
             model.onDestroy()
         }
@@ -1111,7 +1113,7 @@ internal class MoneyAccountDetailsModelTest {
             verify(exactly = 1) {
                 analytics.send(ProvideInformationClicked(AccountType.MONEY, Source.POPUP, EntryPoint.ACCOUNT_ENTRY))
             }
-            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId, ADDITIONAL_INFO_ORIGIN), any()) }
             model.onDestroy()
         }
 
@@ -1955,3 +1957,5 @@ internal class MoneyAccountDetailsModelTest {
         val CREDENTIALS = MockBankCredentials.bankCredentials()
     }
 }
+
+private val ADDITIONAL_INFO_ORIGIN = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null)
