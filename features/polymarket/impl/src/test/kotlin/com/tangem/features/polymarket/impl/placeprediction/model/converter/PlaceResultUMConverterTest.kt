@@ -301,7 +301,7 @@ internal class PlaceResultUMConverterTest {
     )
 
     @Test
-    fun `GIVEN a delayed sell WHEN read back THEN no execution price is claimed`() {
+    fun `GIVEN a delayed sell WHEN read back THEN the execution price is the order's price`() {
         // Act
         val actual = PlaceResultUMConverter.convert(
             order = readBack(sizeMatched = ORDERED_SHARES),
@@ -318,7 +318,7 @@ internal class PlaceResultUMConverterTest {
                     shares = ORDERED_SHARES,
                     fee = QUOTED_FEE,
                     total = BigDecimal("72.10"),
-                    executionPrice = null,
+                    executionPrice = LIMIT_PRICE,
                 ),
             ),
         )
@@ -538,6 +538,7 @@ internal class PlaceResultUMConverterTest {
                     shares = ORDERED_SHARES,
                     fee = QUOTED_FEE,
                     total = BigDecimal("72.10"),
+                    executionPrice = BigDecimal("0.73505"),
                 ),
             ),
         ),
@@ -552,6 +553,7 @@ internal class PlaceResultUMConverterTest {
                     requestedCollateral = QUOTED_AMOUNT,
                     shares = BigDecimal("99"),
                     total = BigDecimal("71.37"),
+                    executionPrice = LIMIT_PRICE,
                 ),
             ),
         ),
@@ -566,6 +568,7 @@ internal class PlaceResultUMConverterTest {
                     requestedCollateral = QUOTED_AMOUNT,
                     shares = BigDecimal("2"),
                     total = BigDecimal("2.00"),
+                    executionPrice = BigDecimal("2"),
                 ),
             ),
         ),
@@ -580,6 +583,7 @@ internal class PlaceResultUMConverterTest {
                     requestedCollateral = QUOTED_AMOUNT,
                     shares = QUOTED_SHARES.half(),
                     total = BigDecimal("35.31"),
+                    executionPrice = LIMIT_PRICE,
                 ),
             ),
         ),
@@ -594,6 +598,7 @@ internal class PlaceResultUMConverterTest {
                     requestedCollateral = QUOTED_AMOUNT,
                     shares = QUOTED_SHARES.half(),
                     total = BigDecimal("35.31"),
+                    executionPrice = LIMIT_PRICE,
                 ),
             ),
         ),
