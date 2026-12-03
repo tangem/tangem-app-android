@@ -322,7 +322,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         analytics.send(
             TangemPayAnalyticsEvents.TermsAndLimitsClicked(product = TangemPayAnalyticsEvents.Product.ACCOUNT),
         )
-        urlOpener.openUrl(TangemPayConstants.tangemPayLink())
+        urlOpener.openUrl(TangemPayConstants.virtualAccountTermsLink())
     }
 
     private fun onSupportClick() {

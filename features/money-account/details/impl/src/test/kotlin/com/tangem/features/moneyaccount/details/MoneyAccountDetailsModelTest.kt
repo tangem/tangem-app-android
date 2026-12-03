@@ -1930,7 +1930,8 @@ internal class MoneyAccountDetailsModelTest {
         const val SUPPORT_ADDRESS = "support@tangem.com"
         const val DEPOSIT_ADDRESS = "0xdeposit"
         const val PRODUCT_INSTANCE_ID = "instance-1"
-        const val TERMS_URL = "https://paera.com/tangempay"
+        const val TERMS_URL =
+            "https://209ac998-318c-47bf-9d28-3253dc0b1670.filesusr.com/ugd/58afc4_064f2e243c72419ca67e8850338d68aa.pdf"
 
         val CREDENTIALS = MockBankCredentials.bankCredentials()
     }
