@@ -539,6 +539,34 @@ internal class PolymarketSoccerModelTest {
         model.onDestroy()
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN the my bets sheet open WHEN cashed out THEN the sheet closes and the sale opens`(
+        fastOrders: Boolean,
+    ) = runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel(fastOrders = fastOrders)
+        model.onResume()
+        runCurrent()
+        model.onMyBetsClick()
+        val bet = content().myBets!!.groups.single().bets.single()
+
+        // Act
+        model.onCashOutClick(bet)
+
+        // Assert
+        assertThat(content().myBets?.isSheetShown).isFalse()
+        if (fastOrders) {
+            assertThat(quickOrders?.configuration?.order).isEqualTo(
+                PlacePredictionComponent.Params.Sell(userWalletId = wallet, positionId = HOME_POSITION, marketId = "left"),
+            )
+        } else {
+            verify { router.push(PolymarketRoute.ClosePosition(wallet, HOME_POSITION, "left")) }
+        }
+        model.onDestroy()
+    }
+
     @Test
     fun `GIVEN a held spread outcome WHEN cashed out THEN the sale screen gets the card presentation`() = runTest {
         // Arrange

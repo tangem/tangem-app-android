@@ -32,10 +32,10 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.messagebubble.TangemMessageBubble
 import com.tangem.core.ui.ds2.util.TangemPriceChange
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
@@ -48,11 +48,12 @@ internal fun PolymarketBets(
     bets: ImmutableList<PolymarketBetUM>,
     onCashOutClick: (PolymarketBetUM) -> Unit,
     modifier: Modifier = Modifier,
+    title: TextReference = resourceReference(R.string.prediction_history_your_bet),
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             modifier = Modifier.semantics { heading() },
-            text = stringResourceSafe(R.string.prediction_history_your_bet),
+            text = title.resolveReference(),
             color = TangemTheme.colors3.text.secondary,
             style = TangemTheme.typography3.caption.medium,
             maxLines = 1,

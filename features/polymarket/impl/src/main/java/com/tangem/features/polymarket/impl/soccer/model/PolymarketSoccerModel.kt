@@ -60,7 +60,7 @@ import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
 
 @ModelScoped
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LargeClass")
 internal class PolymarketSoccerModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
@@ -92,6 +92,7 @@ internal class PolymarketSoccerModel @Inject constructor(
     private var resnapshotRevision = 0L
     private var isStaleReported = false
     private var isDescriptionExpanded = false
+    private var isMyBetsShown = false
     private var isChartResumed = false
 
     private val staleReporter = PolymarketStaleDataReporter(::showStaleMessage)
@@ -187,6 +188,10 @@ internal class PolymarketSoccerModel @Inject constructor(
         showContent()
     }
 
+    fun onMyBetsClick() = showMyBets(isShown = true)
+
+    fun onMyBetsDismiss() = showMyBets(isShown = false)
+
     fun onRules(rules: PolymarketSoccerCardUM.Rules) {
         rulesNavigation.activate(rules)
     }
@@ -215,6 +220,7 @@ internal class PolymarketSoccerModel @Inject constructor(
     fun onCashOutClick(bet: PolymarketBetUM) {
         val loaded = event ?: return
         val market = loaded.findMarket(bet.marketId) ?: return
+        showMyBets(isShown = false)
         orders.cashOut(
             eventTitle = loaded.title,
             held = positions.state.value,
@@ -338,10 +344,23 @@ internal class PolymarketSoccerModel @Inject constructor(
 
     private fun showContent() {
         val loaded = event ?: return
-        uiState.value = converter.convert(loaded, selection, positions.state.value).copy(
+        val content = converter.convert(
+            event = loaded,
+            selection = selection,
+            held = positions.state.value,
+            isMyBetsShown = isMyBetsShown,
+        )
+        isMyBetsShown = content.myBets?.isSheetShown == true
+        uiState.value = content.copy(
             isDescriptionExpanded = isDescriptionExpanded,
             sports = loaded.sportsUM(sportsGame),
         ).withPrices(prices.state.value)
+    }
+
+    private fun showMyBets(isShown: Boolean) {
+        if (isMyBetsShown == isShown) return
+        isMyBetsShown = isShown
+        showContent()
     }
 
     private fun updateSports(state: PolymarketSportsState) {
