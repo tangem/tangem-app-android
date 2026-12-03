@@ -730,6 +730,49 @@ internal class PolymarketSessionKeyAssessorTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class DeviceStateRenewDue {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a device state WHEN isRenewDue THEN tells whether this device offers the extension`(
+            model: DeviceStateRenewDueModel,
+        ) {
+            // Act
+            val actual = model.state.isRenewDue
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels(): List<DeviceStateRenewDueModel> {
+            val own = key(Owner.LOCAL)
+            return listOf(
+                DeviceStateRenewDueModel(Active(own, isRenewDue = true), expected = true),
+                DeviceStateRenewDueModel(Active(own, isRenewDue = false), expected = false),
+                DeviceStateRenewDueModel(Disabled(own, isRenewDue = true), expected = true),
+                DeviceStateRenewDueModel(Disabled(own, isRenewDue = false), expected = false),
+                DeviceStateRenewDueModel(RenewalRequired(own), expected = true),
+                DeviceStateRenewDueModel(OfferEnable, expected = false),
+                DeviceStateRenewDueModel(Enabling(own), expected = false),
+                DeviceStateRenewDueModel(Revoking(own), expected = false),
+                DeviceStateRenewDueModel(Reenable(own), expected = false),
+                DeviceStateRenewDueModel(RepairByRenewal(own), expected = false),
+                DeviceStateRenewDueModel(WaitingForPrevious(own), expected = false),
+                DeviceStateRenewDueModel(Replace.ByRevocation(own), expected = false),
+                DeviceStateRenewDueModel(Replace.ByOverwrite(own), expected = false),
+            )
+        }
+    }
+
+    data class DeviceStateRenewDueModel(
+        val state: PolymarketSessionKeyDeviceState,
+        val expected: Boolean,
+    ) {
+        override fun toString(): String = state.toString()
+    }
+
     data class RenewDueModel(
         val case: String,
         val key: PolymarketSessionKey,

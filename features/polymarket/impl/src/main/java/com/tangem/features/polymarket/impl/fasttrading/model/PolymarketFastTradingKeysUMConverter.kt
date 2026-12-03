@@ -64,7 +64,7 @@ internal class PolymarketFastTradingKeysUMConverter(
             rowOperation = rowOperation,
             operationTarget = rowOperation?.targetAddress?.lowercase(),
             localKeyAddress = localKeyAddress,
-            isOwnRenewDue = deviceState.isRenewDue(),
+            isOwnRenewDue = deviceState.isRenewDue,
             reactivatedAddress = (deviceState as? PolymarketSessionKeyDeviceState.Reenable)
                 ?.sessionKey?.address?.lowercase()
                 ?.takeUnless { isActivationBlocked },
@@ -346,7 +346,7 @@ internal class PolymarketFastTradingKeysUMConverter(
         val rowOperation: PolymarketSessionKeyOperation?,
         val operationTarget: String?,
         val localKeyAddress: String?,
-        val isOwnRenewDue: Boolean?,
+        val isOwnRenewDue: Boolean,
         val reactivatedAddress: String?,
         val settlingKey: PolymarketSessionKey?,
         val missingOnExchange: Set<String>,
@@ -388,11 +388,4 @@ private fun PolymarketSessionKey.isExpiringSoon(now: Instant, isAssessedRenewDue
     if (status != PolymarketSessionKeyStatus.ACTIVE) return false
     if (isAssessedRenewDue == null) return PolymarketSessionKeyAssessor.isRenewDue(this, now)
     return isAssessedRenewDue && validUntil?.isAfter(now) == true
-}
-
-private fun PolymarketSessionKeyDeviceState.isRenewDue(): Boolean? = when (this) {
-    is PolymarketSessionKeyDeviceState.Active -> isRenewDue
-    is PolymarketSessionKeyDeviceState.Disabled -> isRenewDue
-    is PolymarketSessionKeyDeviceState.RenewalRequired -> true
-    else -> null
 }
