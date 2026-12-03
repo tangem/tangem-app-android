@@ -120,6 +120,7 @@ internal object PlaceResultUMConverter {
 
         val filledAmount = filledShares * price
         val executedAmount = filledAmount.setScale(FIAT_SCALE, RoundingMode.HALF_UP)
+        val executionPrice = sellExecutionPrice(side = quote.side, received = filledAmount, sold = filledShares)
 
         val result = if (filledShares >= orderedShares) {
             PlaceResultUM.Filled(
@@ -128,6 +129,7 @@ internal object PlaceResultUMConverter {
                 shares = filledShares,
                 fee = quote.fees.total,
                 total = totalOf(side = quote.side, collateral = filledAmount, fee = quote.fees.total),
+                executionPrice = executionPrice,
             )
         } else {
             PlaceResultUM.PartiallyFilled(
@@ -142,6 +144,7 @@ internal object PlaceResultUMConverter {
                     orderedShares = orderedShares,
                     quote = quote,
                 ),
+                executionPrice = executionPrice,
             )
         }
         return PlaceOutcome.Reportable(result = result)
