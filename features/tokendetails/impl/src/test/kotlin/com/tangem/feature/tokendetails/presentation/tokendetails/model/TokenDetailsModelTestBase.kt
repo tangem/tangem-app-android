@@ -64,8 +64,10 @@ import com.tangem.feature.tokendetails.presentation.router.InnerTokenDetailsRout
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDetailsStateController
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.components.TokenDetailsNotification
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.factory.QuickTopUpBlockFactory
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
 import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.tokendetails.ExpressTransactionsEventListener
 import com.tangem.features.tokendetails.TokenDetailsComponent
@@ -140,7 +142,9 @@ internal abstract class TokenDetailsModelTestBase {
     protected val retryIncompleteTransactionUseCase: RetryIncompleteTransactionUseCase = mockk(relaxed = true)
     protected val openTrustlineUseCase: OpenTrustlineUseCase = mockk(relaxed = true)
     private val offrampLauncher: OfframpLauncher = mockk(relaxed = true)
-    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    protected val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    protected val jointAccountAnalyticsEvents: ExternalJointAccountAnalyticsEvents = mockk(relaxed = true)
+    protected val manageFundsAnalyticsEvents: ExternalManageFundsAnalyticsEvents = mockk(relaxed = true)
     private val vibratorHapticManager: VibratorHapticManager = mockk(relaxed = true)
     protected val clipboardManager: ClipboardManager = mockk(relaxed = true)
     protected val uiMessageSender: UiMessageSender = mockk(relaxed = true)
@@ -243,8 +247,8 @@ internal abstract class TokenDetailsModelTestBase {
             dismissIncompleteTransactionUseCase = dismissIncompleteTransactionUseCase,
             offrampLauncher = offrampLauncher,
             analyticsEventsHandler = analyticsEventHandler,
-            jointAccountAnalyticsEvents = mockk(relaxed = true),
-            manageFundsAnalyticsEvents = mockk(relaxed = true),
+            jointAccountAnalyticsEvents = jointAccountAnalyticsEvents,
+            manageFundsAnalyticsEvents = manageFundsAnalyticsEvents,
             vibratorHapticManager = vibratorHapticManager,
             clipboardManager = clipboardManager,
             uiMessageSender = uiMessageSender,
