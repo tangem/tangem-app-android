@@ -5,6 +5,7 @@ import coil.request.SuccessResult
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -37,6 +38,11 @@ import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.common.buyback.PendingBuyback
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesCardAnalyticsParams
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.CardSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ErrorSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBottomSheetConfig
@@ -72,6 +78,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     private val clock: CollectiblesClock,
     override val dispatchers: CoroutineDispatcherProvider,
     private val blockaid: BuybackBlockaidDelegate,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model(), BuybackBlockaidHost by blockaid {
 
     private val params = paramsContainer.require<CollectiblesNftDetailsComponent.Params>()
@@ -116,6 +123,11 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         router.popTo(CollectiblesRoute.Main(params.userWalletId))
     }
 
+    fun onCardTap() {
+        val nft = nft.value ?: return
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.CardTapped(CollectiblesCardAnalyticsParams.from(nft)))
+    }
+
     fun onDismissBottomSheet() {
         bottomSheetNavigation.dismiss()
     }
@@ -138,10 +150,22 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
             return
         }
 
+        nft.value?.let { nft ->
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.BuybackClicked(
+                    card = CollectiblesCardAnalyticsParams.from(nft),
+                    source = CardSource.Inventory,
+                    categoryId = null,
+                ),
+            )
+        }
         buyback.value = BuybackState.InProgress(offer)
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
             val isAllowed = handleRegionStatus(status) { countryCode ->
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(countryCode, RegionRestrictionSource.Buyback),
+                )
                 bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode))
             }
             if (!isAllowed) {
@@ -221,11 +245,13 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         when (error) {
             BuybackError.Cancelled, BuybackError.CardRefused -> buyback.value = BuybackState.Available(offer)
             BuybackError.Unexpected -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Buyback))
                 buyback.value = BuybackState.Available(offer)
                 showSnackbar(resourceReference(R.string.unexpected_error_description))
             }
             // The sale may have landed, so the offer is asked for once more instead of being re-offered at once
             BuybackError.NotConfirmed -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Buyback))
                 showSnackbar(resourceReference(R.string.common_something_went_wrong))
                 val currentOffer = getBuybackOfferUseCase(params.userWalletId, params.nftAddress)
                     .onLeft { recheckError ->
