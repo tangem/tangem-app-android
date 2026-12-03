@@ -84,7 +84,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
     override suspend fun getRecentOpenings(externalId: String): List<CollectibleRecentOpening> =
         withContext(dispatchers.io) {
             collectiblesApi.getRecentWinners(externalId).getOrThrow().nfts
-                .map(recentOpeningConverter::convert)
+                .mapNotNull(recentOpeningConverter::convert)
                 .also { openings -> machineNftStore.storeRecentOpenings(openings.map { it.nft }) }
         }
 
