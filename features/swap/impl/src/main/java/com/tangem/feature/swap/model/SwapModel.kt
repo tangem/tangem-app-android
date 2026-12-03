@@ -2305,6 +2305,7 @@ internal class SwapModel @Inject constructor(
             userWalletId = prepared.userWalletId,
             walletId = prepared.walletId,
             refused = confirmed,
+            followsRefusal = true,
         )
         if (result.isRefusedAsUnlinked()) {
             submitPredictionWithdrawalInteractor.discardUnsent(prepared)
@@ -2321,17 +2322,27 @@ internal class SwapModel @Inject constructor(
             userWalletId = userWalletId,
             walletId = walletId,
         )
-        return resendPredictionWithdrawalOnceLinked(userWalletId = userWalletId, walletId = walletId, refused = resent)
+        return resendPredictionWithdrawalOnceLinked(
+            userWalletId = userWalletId,
+            walletId = walletId,
+            refused = resent,
+            followsRefusal = false,
+        )
     }
 
     private suspend fun resendPredictionWithdrawalOnceLinked(
         userWalletId: UserWalletId,
         walletId: String,
         refused: Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt>,
+        followsRefusal: Boolean,
     ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
         if (!refused.isRefusedAsUnlinked() || !polymarketWalletRelinker.relink(userWalletId)) return refused
 
-        return submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = walletId)
+        return submitPredictionWithdrawalInteractor.resend(
+            userWalletId = userWalletId,
+            walletId = walletId,
+            followsRefusal = followsRefusal,
+        )
             .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
     }
 
@@ -2343,6 +2354,12 @@ internal class SwapModel @Inject constructor(
 
     private fun showAnotherPredictionWithdrawalInFlight() {
         TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
+        startLoadingQuotesFromLastState()
+        showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+    }
+
+    private fun trackPredictionWithdrawalInFlight() {
+        predictionWithdrawalTracker.track(params.userWalletId)
         startLoadingQuotesFromLastState()
         showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
     }
@@ -2381,6 +2398,10 @@ internal class SwapModel @Inject constructor(
             return
         }
         when (failure) {
+            PredictionWithdrawalFailure.Unconfirmed -> {
+                TangemLogger.i("onTransferClick: the resent prediction withdrawal is unconfirmed, tracking it")
+                trackPredictionWithdrawalInFlight()
+            }
             PredictionWithdrawalFailure.AlreadyInFlight -> {
                 TangemLogger.i("onTransferClick: a prediction withdrawal is already in flight, tracking it")
                 val resent = resendUnacknowledgedPredictionWithdrawal()
@@ -2402,9 +2423,7 @@ internal class SwapModel @Inject constructor(
                         )
                     }
                 }
-                predictionWithdrawalTracker.track(params.userWalletId)
-                startLoadingQuotesFromLastState()
-                showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+                trackPredictionWithdrawalInFlight()
             }
             is PredictionWithdrawalFailure.WalletBusy -> {
                 startLoadingQuotesFromLastState()

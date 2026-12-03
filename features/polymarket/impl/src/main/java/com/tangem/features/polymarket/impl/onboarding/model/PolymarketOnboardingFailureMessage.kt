@@ -23,6 +23,7 @@ internal fun PolymarketOnboardingError.toFailureMessage(): TextReference? = when
             resourceReference(R.string.prediction_session_key_wallet_busy)
         PolymarketDepositWalletLock.Busy.WITHDRAWAL,
         PolymarketDepositWalletLock.Busy.CLAIM,
+        PolymarketDepositWalletLock.Busy.UNCONFIRMED_CLAIM,
         PolymarketDepositWalletLock.Busy.APPROVALS,
         -> resourceReference(R.string.prediction_session_key_toast_busy)
     }
