@@ -30,9 +30,15 @@ internal fun referenceLine(chipsBottom: Int, viewportHeight: Int): Int =
 internal fun visibleListHeight(viewportHeight: Int, beforeContentPadding: Int, afterContentPadding: Int): Int =
     viewportHeight - beforeContentPadding - afterContentPadding
 
-/** Pinned at offset 0 (the header bottom) or above; chips not laid out are pinned once the list starts after them. */
-internal fun areChipsPinned(chipsOffset: Int?, chipsIndex: Int, firstVisibleIndex: Int): Boolean =
-    if (chipsOffset != null) chipsOffset <= 0 else firstVisibleIndex > chipsIndex
+/**
+ * Pinned at offset 0 (the header bottom) or above; chips not laid out are pinned once the list starts after them.
+ * A page without chips is never pinned, so the header keeps its fade.
+ */
+internal fun areChipsPinned(chipsOffset: Int?, chipsIndex: Int, firstVisibleIndex: Int): Boolean = when {
+    chipsIndex < 0 -> false
+    chipsOffset != null -> chipsOffset <= 0
+    else -> firstVisibleIndex > chipsIndex
+}
 
 /** Over its list item, under the header once pinned, out of sight at [viewportHeight] while the item is below. */
 internal fun chipsRowTop(

@@ -831,6 +831,43 @@ internal class PolymarketSoccerModelTest {
         coVerify(exactly = if (chartsEnabled) 1 else 0) { getHistory.getSoccerHistory(any(), any(), any()) }
     }
 
+    @Test
+    fun `GIVEN a child market with blank icons WHEN outcome tapped THEN order receives league logo fallback`() =
+        runTest {
+            // Arrange
+            val rawCard = soccerPickerCard()
+            val card = rawCard.copy(markets = rawCard.markets.map { it.copy(iconUrl = "", imageUrl = "") })
+            val baseEvent = soccerEvent(listOf(card))
+            val match = baseEvent.copy(
+                iconUrl = "",
+                imageUrl = null,
+                league = baseEvent.league.copy(imageUrl = "league.png"),
+            )
+            coEvery { getEvent(any(), any(), any()) } returns match.right()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+            val market = card.markets.first()
+            val outcome = market.outcomes.first()
+
+            // Act
+            model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId))
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = wallet,
+                        eventId = market.eventId,
+                        marketId = market.id,
+                        assetId = outcome.assetId,
+                        market = market.copy(iconUrl = "league.png", imageUrl = null),
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
     private fun soccerGame(event: PolymarketSoccerEvent, ended: Boolean) = PolymarketSportsState.Game(
         gameId = requireNotNull(event.gameId), score = PolymarketSportsState.Score(2, 1),
         period = if (ended) "FT" else "2H", isLive = !ended, isEnded = ended,

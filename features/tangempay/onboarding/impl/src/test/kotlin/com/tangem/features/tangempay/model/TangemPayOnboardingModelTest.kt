@@ -14,6 +14,9 @@ import com.tangem.core.media.VideoFrameSize
 import com.tangem.core.error.UniversalError
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.kyc.KycCase
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -22,6 +25,7 @@ import com.tangem.domain.tangempay.model.CustomerInfo
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
@@ -29,13 +33,17 @@ import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntr
 import com.tangem.features.tangempay.onboarding.impl.R
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
 import com.tangem.features.tangempay.ui.TangemPayOnboardingScreenState
+import com.tangem.domain.wallets.usecase.SelectWalletUseCase
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -46,6 +54,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
@@ -62,6 +71,8 @@ internal class TangemPayOnboardingModelTest {
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val video: LoopingVideoController = mockk(relaxed = true)
     private val videoFactory: LoopingVideoController.Factory = mockk()
+    private val selectWalletUseCase: SelectWalletUseCase = mockk()
+    private val walletDeepLinkActionTrigger: WalletDeepLinkActionTrigger = mockk(relaxed = true)
 
     private val deeplink = "tangem://onboard-visa"
 
@@ -78,6 +89,8 @@ internal class TangemPayOnboardingModelTest {
             uiMessageSender,
             video,
             videoFactory,
+            selectWalletUseCase,
+            walletDeepLinkActionTrigger,
         )
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns video
         coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet>(relaxed = true))
@@ -529,6 +542,26 @@ internal class TangemPayOnboardingModelTest {
     }
 
     @Test
+    fun `GIVEN continue onboarding with kyc origin WHEN model created THEN KYC opened with that origin`() = runTest {
+        // Arrange
+        val origin = KycOrigin(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED)
+
+        // Act
+        val model = createModel(TangemPayOnboardingComponent.Params.ContinueOnboarding(OFFER_WALLET_ID, origin))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            router.replaceAll(
+                WalletFeatureEntry,
+                KycFeatureEntry(userWalletId = OFFER_WALLET_ID, origin = origin),
+                onComplete = any(),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN onboarding WHEN model created THEN bundle video created`() = runTest {
         // Act
         val model = createModel(TangemPayOnboardingComponent.Params.FromBannerOnMain)
@@ -557,6 +590,76 @@ internal class TangemPayOnboardingModelTest {
 
         // Assert
         verify(exactly = 1) { video.setRunning(isRunning = isRunning) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN added wallet with approved KYC WHEN selected THEN its Main opened`() = runTest {
+        // Arrange
+        coEvery { repository.getCustomerInfo(ADDED_WALLET_ID) } returns
+            buildCustomerInfo(kycStatus = KycStatus.APPROVED).right()
+        coEvery { selectWalletUseCase(ADDED_WALLET_ID) } returns mockk<UserWallet>().right()
+        val onPopped = slot<(Boolean) -> Unit>()
+        every { router.popTo(route = WalletFeatureEntry, onComplete = capture(onPopped)) } returns Unit
+        val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+        advanceUntilIdle()
+
+        // Act
+        model.onAddedWalletSelected(ADDED_WALLET_ID)
+        advanceUntilIdle()
+        onPopped.captured.invoke(true)
+
+        // Assert
+        coVerify(exactly = 1) { selectWalletUseCase(ADDED_WALLET_ID) }
+        verify(exactly = 1) { walletDeepLinkActionTrigger.selectWallet(ADDED_WALLET_ID) }
+        verify(exactly = 0) { router.replaceCurrent(any(), any()) }
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KycStatus::class, names = ["APPROVED"], mode = EnumSource.Mode.EXCLUDE)
+    fun `GIVEN added wallet with unfinished KYC WHEN selected THEN KYC opened`(kycStatus: KycStatus) = runTest {
+        // Arrange
+        coEvery { repository.getCustomerInfo(ADDED_WALLET_ID) } returns buildCustomerInfo(kycStatus).right()
+        val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+        advanceUntilIdle()
+
+        // Act
+        model.onAddedWalletSelected(ADDED_WALLET_ID)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            router.replaceCurrent(
+                KycFeatureEntry(
+                    userWalletId = ADDED_WALLET_ID,
+                    origin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                ),
+                any(),
+            )
+        }
+        verify(exactly = 0) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
+        coVerify(exactly = 0) { selectWalletUseCase(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN customer info fails WHEN added wallet selected THEN error shown AND nothing opened`() = runTest {
+        // Arrange
+        coEvery { repository.getCustomerInfo(ADDED_WALLET_ID) } returns TangemPayApiError.Unspecified.left()
+        val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+        advanceUntilIdle()
+
+        // Act
+        model.onAddedWalletSelected(ADDED_WALLET_ID)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(any()) }
+        verify(exactly = 0) { router.replaceCurrent(any(), any()) }
+        verify(exactly = 0) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
+        val content = model.uiState.value as TangemPayOnboardingScreenState.Content
+        assertThat(content.buttonConfig.isLoading).isFalse()
         model.onDestroy()
     }
 
@@ -610,7 +713,10 @@ internal class TangemPayOnboardingModelTest {
             expectedEntryPoint = TangemPayEntryPoint.DEEPLINK,
         ),
         EntryChannelModel(
-            params = TangemPayOnboardingComponent.Params.ContinueOnboarding(OFFER_WALLET_ID),
+            params = TangemPayOnboardingComponent.Params.ContinueOnboarding(
+                OFFER_WALLET_ID,
+                KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+            ),
             expectedChannel = null,
             expectedEntryPoint = null,
         ),
@@ -648,6 +754,8 @@ internal class TangemPayOnboardingModelTest {
             ),
             userWalletsListRepository = userWalletsListRepository,
             uiMessageSender = uiMessageSender,
+            selectWalletUseCase = selectWalletUseCase,
+            walletDeepLinkActionTrigger = walletDeepLinkActionTrigger,
             videoFactory = videoFactory,
         )
     }
@@ -688,6 +796,7 @@ internal class TangemPayOnboardingModelTest {
     private companion object {
         val OFFER_WALLET_ID = UserWalletId("011")
         val HOT_WALLET_ID = UserWalletId("033")
+        val ADDED_WALLET_ID = UserWalletId("022")
         val DEEPLINK_ERROR = object : UniversalError {
             override val errorCode: Int = 0
         }

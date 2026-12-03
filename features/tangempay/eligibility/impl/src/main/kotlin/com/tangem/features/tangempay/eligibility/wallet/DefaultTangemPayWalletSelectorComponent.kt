@@ -14,6 +14,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 
 internal class DefaultTangemPayWalletSelectorComponent @AssistedInject constructor(
@@ -41,15 +42,22 @@ internal class DefaultTangemPayWalletSelectorComponent @AssistedInject construct
     )
 
     init {
-        val eligibleWalletsIds = params.walletsIds.toSet()
-        controller.isEnabled.value = { wallet, _ -> wallet.walletId in eligibleWalletsIds }
+        val selectableWalletsIds = params.walletsIds.toSet() + params.addedWalletsIds
+        controller.isEnabled.value = { wallet, _ -> wallet.walletId in selectableWalletsIds }
         controller.walletBadge.value = { wallet ->
             resourceReference(R.string.common_added).takeIf { wallet.walletId in params.addedWalletsIds }
         }
 
         controller.selectedAccount
             .filterNotNull()
-            .onEach { accountId -> params.listener.onWalletSelected(accountId.userWalletId) }
+            .map { accountId -> accountId.userWalletId }
+            .onEach { userWalletId ->
+                if (userWalletId in params.addedWalletsIds) {
+                    params.listener.onAddedWalletSelected(userWalletId)
+                } else {
+                    params.listener.onWalletSelected(userWalletId)
+                }
+            }
             .launchIn(componentScope)
     }
 

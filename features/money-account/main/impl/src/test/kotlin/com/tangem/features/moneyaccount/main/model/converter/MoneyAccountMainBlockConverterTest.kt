@@ -180,6 +180,8 @@ internal class MoneyAccountMainBlockConverterTest {
     private fun provideHiddenStatusValues() = listOf(
         MoneyAccountStatusValue.Empty,
         MoneyAccountStatusValue.Error.ExposedDevice,
+        MoneyAccountStatusValue.Error.Unavailable,
+        MoneyAccountStatusValue.Error.NotSynced,
     )
 
     @ParameterizedTest

@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -34,6 +35,7 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.domain.models.tangempay.TangemPayProduct
 
 @Composable
@@ -72,13 +74,23 @@ private fun StatusContent(state: TangemPayVerifiedUM.Content, animated: Boolean)
         asset = {
             TangemStatusIcon(
                 kind = TangemStatusIcon.Kind.Checkmark,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag(TangemPayTestTags.VERIFIED_SUCCESS_ICON),
                 animated = animated,
             )
         },
         details = {
-            ProductRow(product = state.moneyAccount, divider = true)
-            ProductRow(product = state.paymentAccount, divider = false)
+            ProductRow(
+                product = state.moneyAccount,
+                divider = true,
+                modifier = Modifier.testTag(TangemPayTestTags.VERIFIED_MONEY_ACCOUNT_ROW),
+            )
+            ProductRow(
+                product = state.paymentAccount,
+                divider = false,
+                modifier = Modifier.testTag(TangemPayTestTags.VERIFIED_PAYMENT_ACCOUNT_ROW),
+            )
         },
         footer = {
             TangemButtonGroup(
@@ -99,8 +111,9 @@ private fun StatusContent(state: TangemPayVerifiedUM.Content, animated: Boolean)
 }
 
 @Composable
-private fun ProductRow(product: TangemPayVerifiedUM.ProductUM, divider: Boolean) {
+private fun ProductRow(product: TangemPayVerifiedUM.ProductUM, divider: Boolean, modifier: Modifier = Modifier) {
     TangemRow(
+        modifier = modifier,
         divider = divider,
         verticalAlignment = TangemRowVerticalAlignment.Center,
         titleSlot = {

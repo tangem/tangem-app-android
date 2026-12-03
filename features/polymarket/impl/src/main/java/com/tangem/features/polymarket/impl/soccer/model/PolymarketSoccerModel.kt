@@ -169,8 +169,7 @@ internal class PolymarketSoccerModel @Inject constructor(
     fun onOutcomeClick(target: PolymarketSoccerCardUM.Target) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
         val loaded = event
-        val market = loaded?.findChildMarket(marketId = target.marketId)
-            ?.let { it.copy(iconUrl = it.iconUrl ?: loaded.iconUrl ?: loaded.imageUrl) }
+        val market = loaded?.findChildMarket(marketId = target.marketId)?.withMatchIcon(loaded)
         if (loaded != null && toggles.isPolymarketFastOrdersEnabled) {
             val order = PlacePredictionComponent.Params.Buy(
                 userWalletId = params.userWalletId,

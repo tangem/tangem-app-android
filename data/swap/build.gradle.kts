@@ -78,5 +78,7 @@ dependencies {
     testImplementation(deps.test.truth)
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)
+    testImplementation(projects.core.analytics)
+    testImplementation(projects.core.configToggles)
     // endregion
 }

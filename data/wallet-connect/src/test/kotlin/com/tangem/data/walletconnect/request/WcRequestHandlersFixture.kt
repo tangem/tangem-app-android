@@ -15,6 +15,7 @@ import com.tangem.data.walletconnect.network.solana.WcSolanaSignTransactionUseCa
 import com.tangem.data.walletconnect.utils.WcNamespaceConverter
 import com.tangem.data.walletconnect.utils.WcNetworksConverter
 import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.network.Network
 import com.tangem.domain.walletconnect.model.WcSession
 import com.tangem.domain.walletconnect.model.sdkcopy.WcAppMetaData
 import com.tangem.domain.walletconnect.model.sdkcopy.WcSdkSession
@@ -96,11 +97,17 @@ internal class WcRequestHandlersFixture {
         )
         coEvery { sessionsManager.findSessionByTopic(TOPIC) } returns createSession()
         coEvery { networksConverter.findWalletNetworkForRequest(any(), any(), any()) } answers {
-            val blockchain = namespaceConverters.firstNotNullOf {
-                it.toBlockchain(firstArg<WcSdkSessionRequest>().chainId.orEmpty())
-            }
-            currencyFactory.createCoin(blockchain).network
+            networkForChainId(firstArg<WcSdkSessionRequest>().chainId.orEmpty())
         }
+        coEvery { networksConverter.mainOrAnyWalletNetworkForRequest(any(), any()) } answers {
+            networkForChainId(firstArg())
+        }
+        coEvery { networksConverter.getAddressForWC(any(), any()) } returns WALLET_ADDRESS
+    }
+
+    private fun networkForChainId(chainId: String): Network {
+        val blockchain = namespaceConverters.firstNotNullOf { it.toBlockchain(chainId) }
+        return currencyFactory.createCoin(blockchain).network
     }
 
     fun createRequest(method: String, chainId: String, params: String = "") = WcSdkSessionRequest(
@@ -127,6 +134,7 @@ internal class WcRequestHandlersFixture {
 
     companion object {
         const val TOPIC = "topic"
+        const val WALLET_ADDRESS = "wallet_address"
         const val ETH_MAINNET = "eip155:1"
         const val SOLANA_MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
         const val BITCOIN_MAINNET = "bip122:000000000019d6689c085ae165831e93"

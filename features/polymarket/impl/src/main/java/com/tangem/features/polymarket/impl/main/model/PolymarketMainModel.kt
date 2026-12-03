@@ -16,6 +16,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
@@ -54,6 +55,7 @@ import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfi
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMainUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.kind
+import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -98,6 +100,7 @@ internal class PolymarketMainModel @Inject constructor(
     private val getPolymarketCategoriesUseCase: GetPolymarketCategoriesUseCase,
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier,
     private val refreshPredictionDepositRequisitesInteractor: RefreshPredictionDepositRequisitesInteractor,
+    checkPredictionWithdrawAvailabilityUseCase: CheckPredictionWithdrawAvailabilityUseCase,
     private val regionAccess: PredictionRegionAccess,
     private val predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
     private val predictionBalancePoller: PredictionBalancePoller,
@@ -107,6 +110,7 @@ internal class PolymarketMainModel @Inject constructor(
     private val receiveSheetFactory: PolymarketReceiveSheetFactory,
     private val walletLinkGate: PolymarketWalletLinkGate,
     private val fastTradingBannerSource: PolymarketFastTradingBannerSource,
+    private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
     observePolymarketSportsStateUseCase: ObservePolymarketSportsStateUseCase,
     observePolymarketLiveQuotesUseCase: ObservePolymarketLiveQuotesUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
@@ -121,13 +125,23 @@ internal class PolymarketMainModel @Inject constructor(
         onBalanceModeClick = ::onBalanceModeClick,
     )
 
-    private val activeStatus = MutableStateFlow<PredictionAccountStatusValue.Active?>(value = null)
+    private val accountStatus = MutableStateFlow<PredictionAccountStatusValue>(PredictionAccountStatusValue.Loading)
+
+    private val activeStatus: PredictionAccountStatusValue.Active?
+        get() = accountStatus.value as? PredictionAccountStatusValue.Active
 
     private val balanceMode = MutableStateFlow(PredictionBalanceMode.AVAILABLE)
 
     private val fundingRequisites = PredictionFundingRequisites(
         refreshInteractor = refreshPredictionDepositRequisitesInteractor,
         userWalletId = params.userWalletId,
+        scope = modelScope,
+    )
+
+    private val withdrawAvailability = PredictionWithdrawAvailability(
+        checkAvailability = checkPredictionWithdrawAvailabilityUseCase,
+        userWalletId = params.userWalletId,
+        accountStatus = accountStatus,
         scope = modelScope,
     )
 
@@ -144,6 +158,7 @@ internal class PolymarketMainModel @Inject constructor(
                     PredictionBalanceUMConverter.Input(
                         status = PredictionAccountStatusValue.Loading,
                         requisites = RequisitesState.Loading,
+                        withdraw = PredictionWithdrawAvailability.State.LOADING,
                         regionStatus = PredictionRegionStatus.UNKNOWN,
                         mode = PredictionBalanceMode.AVAILABLE,
                     ),
@@ -175,15 +190,17 @@ internal class PolymarketMainModel @Inject constructor(
         combine(
             flow = predictionAccountStatusSupplier(userWalletId = params.userWalletId),
             flow2 = fundingRequisites.state,
-            flow3 = regionAccess.status,
-            flow4 = balanceMode,
-            transform = { status, requisites, regionStatus, mode ->
-                activeStatus.value = status as? PredictionAccountStatusValue.Active
+            flow3 = withdrawAvailability.state,
+            flow4 = regionAccess.status,
+            flow5 = balanceMode,
+            transform = { status, requisites, withdraw, regionStatus, mode ->
+                accountStatus.value = status
 
                 balanceConverter.convert(
                     PredictionBalanceUMConverter.Input(
                         status = status,
                         requisites = requisites,
+                        withdraw = withdraw,
                         regionStatus = regionStatus,
                         mode = mode,
                     ),
@@ -254,6 +271,9 @@ internal class PolymarketMainModel @Inject constructor(
         fastTradingBanner.banner.onEach { banner -> uiState.update { it.copy(fastTradingBanner = banner) } }
             .launchIn(modelScope)
         modelScope.launch { regionAccess.refresh() }
+        modelScope.launch {
+            if (remoteOnboardingStory.load()) uiState.update { it.copy(isHowItWorksAvailable = true) }
+        }
         loadCategoriesOnceLinked()
     }
 
@@ -267,6 +287,13 @@ internal class PolymarketMainModel @Inject constructor(
 
     fun onHistoryClick() {
         router.push(PolymarketRoute.History(userWalletId = params.userWalletId))
+    }
+
+    fun onHowItWorksClick() {
+        modelScope.launch {
+            remoteOnboardingStory.markLegacyStoryShown()
+            router.push(PolymarketRoute.OnboardingStory)
+        }
     }
 
     fun onFastTradingSettingsClick() {
@@ -302,6 +329,7 @@ internal class PolymarketMainModel @Inject constructor(
         if (isWalletLinked) fastTradingBanner.resume()
         feedController.resume()
         fundingRequisites.retryIfFailed()
+        withdrawAvailability.recheck()
         predictionBalancePoller.subscribe(userWalletId = params.userWalletId)
             .launchIn(modelScope)
             .saveIn(balancePollJobHolder)
@@ -487,10 +515,12 @@ internal class PolymarketMainModel @Inject constructor(
     private fun onRefresh() {
         if (uiState.value.pullToRefreshConfig.isRefreshing) return
         setRefreshing(isRefreshing = true)
+        withdrawAvailability.recheck()
 
         modelScope.launch {
             runSuspendCatching {
                 coroutineScope {
+                    launch { refreshFeed() }
                     listOf(
                         async { regionAccess.refresh() },
                         async { blocksRefresh.refreshAll() },
@@ -501,13 +531,24 @@ internal class PolymarketMainModel @Inject constructor(
                             )
                         },
                     ).awaitAll()
+                    fundingRequisites.refresh()
                 }
-                fundingRequisites.refresh()
             }.onFailure { error ->
                 TangemLogger.e("Failed to refresh Polymarket main screen", error)
             }
         }.saveIn(refreshJobHolder).invokeOnCompletion {
             setRefreshing(isRefreshing = false)
+        }
+    }
+
+    private suspend fun refreshFeed() {
+        when {
+            categories.isEmpty() -> if (isWalletLinked && !categoriesJob.isActive) {
+                loadCategories()
+                categoriesJob.join()
+            }
+            feedController.content.value is PolymarketFeedContentUM.Loading -> Unit
+            else -> feedController.refresh()
         }
     }
 
@@ -530,28 +571,39 @@ internal class PolymarketMainModel @Inject constructor(
     private fun whenRequisitesReady(action: () -> Unit) {
         when (fundingRequisites.state.value) {
             is RequisitesState.Loading -> Unit
-            is RequisitesState.Failed -> messageSender.send(
-                DialogMessage(
-                    message = resourceReference(R.string.prediction_add_funds_error_description),
-                    onDismissRequest = fundingRequisites::retryIfFailed,
-                ),
-            )
+            is RequisitesState.Failed -> sendFundingError(onDismiss = fundingRequisites::retryIfFailed)
             is RequisitesState.Ready -> action()
         }
     }
 
+    private fun sendFundingError(onDismiss: () -> Unit) {
+        messageSender.send(
+            DialogMessage(
+                message = resourceReference(R.string.prediction_add_funds_error_description),
+                onDismissRequest = onDismiss,
+            ),
+        )
+    }
+
     private fun openAddFunds() {
-        if (activeStatus.value?.cryptoCurrencyStatus == null) return reportUnconfirmedAddress()
+        if (activeStatus?.cryptoCurrencyStatus == null) return reportUnknownError()
 
         fundingSheetNavigation.activate(PolymarketFundingSheetConfig.AddFunds)
     }
 
     private fun onWithdrawClick() {
-        whenRequisitesReady(::openWithdraw)
+        when (withdrawAvailability.state.value) {
+            PredictionWithdrawAvailability.State.LOADING -> Unit
+            PredictionWithdrawAvailability.State.UNAVAILABLE -> sendFundingError {
+                fundingRequisites.retryIfFailed()
+                withdrawAvailability.recheck()
+            }
+            PredictionWithdrawAvailability.State.AVAILABLE -> openWithdraw()
+        }
     }
 
     private fun openWithdraw() {
-        val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return reportUnconfirmedAddress()
+        val collateral = activeStatus?.depositCurrency ?: return reportUnknownError()
         router.push(
             SwapFeatureEntry(
                 userWalletId = params.userWalletId,
@@ -563,12 +615,12 @@ internal class PolymarketMainModel @Inject constructor(
         )
     }
 
-    private fun reportUnconfirmedAddress() {
+    private fun reportUnknownError() {
         messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_unknown_error)))
     }
 
     override fun onSwapClick() {
-        val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return
+        val collateral = activeStatus?.cryptoCurrencyStatus?.currency ?: return
         fundingSheetNavigation.dismiss()
         router.push(
             SwapFeatureEntry(
@@ -582,7 +634,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     override fun onReceiveClick() {
-        val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return
+        val collateral = activeStatus?.cryptoCurrencyStatus?.currency ?: return
         val requisites = fundingRequisites.ready ?: return
         fundingSheetNavigation.activate(
             receiveSheetFactory.create(

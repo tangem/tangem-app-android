@@ -1,6 +1,8 @@
 package com.tangem.features.polymarket.impl.placeprediction.entity
 
 import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.model.PredictionOrderSide
+import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import java.math.BigDecimal
@@ -32,7 +34,7 @@ internal suspend fun PreparedPrediction.toStatusRoute(
     current: PlacePredictionUM,
 ): PlacePredictionRoute.Status = PlacePredictionRoute.Status(
     result = result,
-    market = state.market.copy(
+    market = state.market.withExecutionPriceOf(result = result, side = params.side).copy(
         resolutionDateMillis = state.market.resolutionDateMillis ?: awaitLiveResolutionDateMillis(),
     ),
     side = params.side,
@@ -51,6 +53,18 @@ internal fun PlacePredictionUM.closesPosition(result: PlaceResultUM): Boolean {
         -> null
     } ?: return false
     return held - sold < DUST_SHARES
+}
+
+internal fun MarketHeaderUM.withExecutionPriceOf(result: PlaceResultUM, side: PredictionOrderSide): MarketHeaderUM {
+    if (side != PredictionOrderSide.SELL) return this
+    val executionPrice = when (result) {
+        is PlaceResultUM.Filled -> result.executionPrice
+        is PlaceResultUM.PartiallyFilled -> result.executionPrice
+        is PlaceResultUM.NotFilled,
+        is PlaceResultUM.StillProcessing,
+        -> null
+    } ?: return copy(isPriceUnavailable = true, entryPrice = null)
+    return copy(outcomePrice = executionPrice.formatPolymarketPrice(), isPriceUnavailable = false)
 }
 
 private val DUST_SHARES = BigDecimal("0.01")

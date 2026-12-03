@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
@@ -72,6 +73,11 @@ internal class PolymarketOnboardingFailureMessageTest {
             error = PolymarketOnboardingError.ApprovalsFailed,
             expected = resourceReference(R.string.prediction_onboarding_error_approvals_failed),
         ),
+        busy(Busy.FAST_TRADING_CHANGE, R.string.prediction_session_key_wallet_busy),
+        busy(Busy.WITHDRAWAL, R.string.prediction_session_key_toast_busy),
+        busy(Busy.CLAIM, R.string.prediction_session_key_toast_busy),
+        busy(Busy.UNCONFIRMED_CLAIM, R.string.prediction_session_key_toast_busy),
+        busy(Busy.APPROVALS, R.string.prediction_session_key_toast_busy),
         FailureMessageModel(
             error = PolymarketOnboardingError.Network,
             expected = resourceReference(R.string.common_unknown_error),
@@ -84,6 +90,11 @@ internal class PolymarketOnboardingFailureMessageTest {
 
     private fun wallet(cause: PolymarketWalletError, expected: Int) = FailureMessageModel(
         error = PolymarketOnboardingError.Wallet(cause),
+        expected = resourceReference(expected),
+    )
+
+    private fun busy(by: Busy, expected: Int) = FailureMessageModel(
+        error = PolymarketOnboardingError.WalletBusy(by),
         expected = resourceReference(expected),
     )
 

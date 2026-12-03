@@ -21,12 +21,14 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.tokens.model.Amount
 import com.tangem.domain.tokens.model.AmountType
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.domain.txhistory.model.explorerHash
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.mock.earn.MockEarnVault
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -700,6 +702,27 @@ internal class TxHistoryInfoMergerTest {
         }
 
         @Test
+        fun `GIVEN onramp payout that activated the account WHEN merge THEN the activation is not claimed as the leg`() {
+            // Arrange
+            val activation = createTxInfo(
+                txHash = "h1",
+                timestamp = 100,
+                type = TxInfo.TransactionType.AccountActivation,
+            )
+            val payout = createTxInfo(txHash = "h1", timestamp = 100, isOutgoing = false)
+            val express = listOf(createOnramp(matchHash = "h1", status = ExpressOnrampStatus.Finished))
+
+            // Act
+            val result = merge(onChain = listOf(activation, payout), express = express)
+
+            // Assert
+            assertThat(result).containsExactly(
+                express.single().copy(txInfo = OnChainTx.BSDK(payout)),
+                OnChainTx.BSDK(activation),
+            ).inOrder()
+        }
+
+        @Test
         fun `GIVEN two events of one hash unclaimed by express WHEN merge THEN both pass through`() {
             // Arrange
             val onChain = listOf(
@@ -982,6 +1005,179 @@ internal class TxHistoryInfoMergerTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class EarnVaultOperations {
+
+        @Test
+        fun `GIVEN deposit with wrap and approve steps WHEN merge THEN one row carrying all three legs`() {
+            // Arrange
+            val wrap = createTxInfo(txHash = "0xwrap", timestamp = 100)
+            val approve = createTxInfo(txHash = "0xapprove", timestamp = 110)
+            val deposit = createTxInfo(txHash = "0xdeposit", timestamp = 120)
+            val row = createVaultTx(txHash = "0xdeposit", stepTxHashes = listOf("0xwrap", "0xapprove"))
+
+            // Act
+            val result = merge(
+                onChain = listOf(wrap, approve, deposit),
+                express = emptyList(),
+                vault = EarnVaultOverlay(shown = listOf(row), claimOnly = emptyList()),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(
+                row.copy(legs = listOf(OnChainTx.BSDK(deposit), OnChainTx.BSDK(wrap), OnChainTx.BSDK(approve))),
+            )
+        }
+
+        @Test
+        fun `GIVEN upper-case backend hash WHEN merge THEN joined with the lower-case on-chain tx`() {
+            // Arrange
+            val deposit = createTxInfo(txHash = "0xabcdef", timestamp = 120)
+            val row = createVaultTx(txHash = "0xABCDEF")
+
+            // Act
+            val result = merge(
+                onChain = listOf(deposit),
+                express = emptyList(),
+                vault = EarnVaultOverlay(shown = listOf(row), claimOnly = emptyList()),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(row.copy(legs = listOf(OnChainTx.BSDK(deposit))))
+        }
+
+        @Test
+        fun `GIVEN claim-only operation WHEN merge THEN its leg is absorbed and the operation is not shown`() {
+            // Arrange
+            val claimed = createTxInfo(txHash = "0xdeposit", timestamp = 120)
+            val unrelated = createTxInfo(txHash = "0xother", timestamp = 100)
+            val operation = createVaultTx(txHash = "0xdeposit").operation
+
+            // Act
+            val result = merge(
+                onChain = listOf(claimed, unrelated),
+                express = emptyList(),
+                vault = EarnVaultOverlay(shown = emptyList(), claimOnly = listOf(operation)),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(OnChainTx.BSDK(unrelated))
+        }
+
+        @Test
+        fun `GIVEN leg already claimed by a joint operation WHEN merge THEN vault row does not take it`() {
+            // Arrange
+            val shared = createTxInfo(txHash = "0xshared", timestamp = 120)
+            val joint = createJointOperation(txHash = "0xshared", finishedAtMillis = 150)
+            val row = createVaultTx(txHash = "0xshared", submittedAtMillis = 90)
+
+            // Act
+            val result = merge(
+                onChain = listOf(shared),
+                express = emptyList(),
+                joint = listOf(joint),
+                vault = EarnVaultOverlay(shown = listOf(row), claimOnly = emptyList()),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(joint.copy(txInfo = OnChainTx.BSDK(shared)), row).inOrder()
+        }
+
+        @Test
+        fun `GIVEN leg claimed by a vault operation WHEN express op matches its hash THEN express does not re-claim it`() {
+            // Arrange
+            val shared = createTxInfo(txHash = "0xshared", timestamp = 120)
+            val row = createVaultTx(txHash = "0xshared")
+            val swap = createSwap(matchHash = "0xshared", status = ExpressExchangeStatus.Waiting, createdAtMillis = 100)
+
+            // Act
+            val result = merge(
+                onChain = listOf(shared),
+                express = listOf(swap),
+                vault = EarnVaultOverlay(shown = listOf(row), claimOnly = emptyList()),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(row.copy(legs = listOf(OnChainTx.BSDK(shared))), swap).inOrder()
+        }
+
+        @Test
+        fun `GIVEN row without loaded legs WHEN merge THEN standalone row ordered by submit time`() {
+            // Arrange
+            val newer = createTxInfo(txHash = "h1", timestamp = 300)
+            val older = createTxInfo(txHash = "h2", timestamp = 100)
+            val row = createVaultTx(txHash = "0xmissing", submittedAtMillis = 200)
+
+            // Act
+            val result = merge(
+                onChain = listOf(newer, older),
+                express = emptyList(),
+                vault = EarnVaultOverlay(shown = listOf(row), claimOnly = emptyList()),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(OnChainTx.BSDK(newer), row, OnChainTx.BSDK(older)).inOrder()
+        }
+
+        @Test
+        fun `GIVEN late settlement with its settlement loaded WHEN merge THEN row dated at the settlement`() {
+            // Arrange
+            val newer = createTxInfo(txHash = "h1", timestamp = 300)
+            val settlement = createTxInfo(txHash = "0xsettle", timestamp = 200)
+            val older = createTxInfo(txHash = "h2", timestamp = 100)
+            val row = createVaultTx(txHash = "0xrequest", settlementTxHash = "0xsettle", submittedAtMillis = 10)
+
+            // Act
+            val result = merge(
+                onChain = listOf(newer, settlement, older),
+                express = emptyList(),
+                vault = EarnVaultOverlay(shown = emptyList(), claimOnly = emptyList(), lateSettlements = listOf(row)),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(
+                OnChainTx.BSDK(newer),
+                row.copy(legs = listOf(OnChainTx.BSDK(settlement))),
+                OnChainTx.BSDK(older),
+            ).inOrder()
+        }
+
+        @Test
+        fun `GIVEN late settlement without loaded legs WHEN merge THEN no row`() {
+            // Arrange
+            val loaded = createTxInfo(txHash = "h1", timestamp = 300)
+            val row = createVaultTx(txHash = "0xrequest", settlementTxHash = "0xsettle", submittedAtMillis = 10)
+
+            // Act
+            val result = merge(
+                onChain = listOf(loaded),
+                express = emptyList(),
+                vault = EarnVaultOverlay(shown = emptyList(), claimOnly = emptyList(), lateSettlements = listOf(row)),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(OnChainTx.BSDK(loaded))
+        }
+
+        private fun createVaultTx(
+            txHash: String?,
+            stepTxHashes: List<String> = emptyList(),
+            settlementTxHash: String? = null,
+            submittedAtMillis: Long = 50,
+        ) = EarnVaultTx(
+            operation = MockEarnVault.createEarnVaultOperation(
+                id = "vault-$txHash",
+                txHash = txHash,
+                stepTxHashes = stepTxHashes,
+                settlementTxHash = settlementTxHash,
+                submittedAtMillis = submittedAtMillis,
+            ),
+            isIncoming = false,
+            legs = emptyList(),
+        )
+    }
+
     internal data class HashCaseModel(val onChainHash: String, val expressHash: String)
 
     internal data class SameTxPayoutModel(
@@ -997,11 +1193,13 @@ internal class TxHistoryInfoMergerTest {
         express: List<ExpressTx>,
         currency: CryptoCurrency = FROM_CURRENCY,
         joint: List<JointOperationTx> = emptyList(),
+        vault: EarnVaultOverlay = EarnVaultOverlay.EMPTY,
     ): List<TxHistoryInfo> = mergeTxHistoryInfos(
         onChain = onChain,
         express = express,
         currency = currency,
         joint = joint,
+        vault = vault,
     )
 
     private fun createJointOperation(

@@ -130,19 +130,14 @@ sealed class PredictionAccountStatusValue {
     ) : PredictionAccountStatusValue() {
 
         /**
-         * What the funding flows act on: the token a deposit is made in, at the bridge address that credits
+         * What the top-up flows act on: the token a deposit is made in, at the bridge address that credits
          * this account. The swap takes its destination from [CryptoCurrencyStatus.value]'s network address, and
-         * so does the receive sheet. `null` while the deposit address is unknown, which is the only state in
-         * which neither may be offered. The amount is the trading balance, which is denominated in the
-         * exchange's own settlement token rather than in [depositCurrency].
+         * so does the receive sheet. `null` while the deposit address is unknown. The amount is the trading
+         * balance, which is denominated in the exchange's own settlement token rather than in [depositCurrency].
          */
         val cryptoCurrencyStatus: CryptoCurrencyStatus?
             get() = depositAddress?.let { address -> depositStatus(currency = depositCurrency, address = address) }
 
-        /**
-         * @param currency a token the bridge accepts besides [depositCurrency]
-         * @param address the bridge address of [currency]'s chain family
-         */
         fun depositStatus(currency: CryptoCurrency, address: String): CryptoCurrencyStatus = CryptoCurrencyStatus(
             currency = currency,
             value = depositCryptoCurrencyStatusValue(
