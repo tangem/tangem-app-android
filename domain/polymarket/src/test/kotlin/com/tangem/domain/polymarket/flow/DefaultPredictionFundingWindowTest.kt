@@ -1,18 +1,20 @@
 package com.tangem.domain.polymarket.flow
 
 import app.cash.turbine.test
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.polymarket.interactor.ReconcilePredictionDepositsInteractor
 import com.tangem.domain.polymarket.model.PredictionBalancePollingConfig
+import com.tangem.domain.polymarket.usecase.ReconcilePredictionDepositsUseCase
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -30,7 +32,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class DefaultPredictionFundingWindowTest {
 
     private val statusSupplier: PredictionAccountStatusSupplier = mockk()
-    private val reconcileDeposits: ReconcilePredictionDepositsInteractor = mockk(relaxUnitFun = true)
+    private val reconcileDeposits: ReconcilePredictionDepositsUseCase = mockk()
 
     private val status = MutableStateFlow<PredictionAccountStatusValue>(createActive(BigDecimal("1.00")))
     private var now = 1_000_000L
@@ -41,6 +43,7 @@ internal class DefaultPredictionFundingWindowTest {
         status.value = createActive(BigDecimal("1.00"))
         now = 1_000_000L
         every { statusSupplier(WALLET_ID) } returns status
+        coEvery { reconcileDeposits(any()) } returns Unit.right()
     }
 
     @Test
@@ -345,7 +348,7 @@ internal class DefaultPredictionFundingWindowTest {
                 runCurrent()
 
                 // Assert
-                verify(exactly = 0) { reconcileDeposits.reconcileAfterDeposit(any()) }
+                coVerify(exactly = 0) { reconcileDeposits(any()) }
                 watching.cancel()
             }
 
@@ -362,7 +365,7 @@ internal class DefaultPredictionFundingWindowTest {
             runCurrent()
 
             // Assert
-            verify(exactly = 1) { reconcileDeposits.reconcileAfterDeposit(WALLET_ID) }
+            coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
             watching.cancel()
         }
 
@@ -380,7 +383,7 @@ internal class DefaultPredictionFundingWindowTest {
                 runCurrent()
 
                 // Assert
-                verify(exactly = 1) { reconcileDeposits.reconcileAfterDeposit(WALLET_ID) }
+                coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
                 watching.cancel()
             }
 
@@ -400,7 +403,7 @@ internal class DefaultPredictionFundingWindowTest {
                 runCurrent()
 
                 // Assert
-                verify(exactly = 1) { reconcileDeposits.reconcileAfterDeposit(WALLET_ID) }
+                coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
                 secondWatch.cancel()
             }
 
@@ -417,7 +420,7 @@ internal class DefaultPredictionFundingWindowTest {
                 runCurrent()
 
                 // Assert
-                verify(exactly = 1) { reconcileDeposits.reconcileAfterDeposit(WALLET_ID) }
+                coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
                 watching.cancel()
             }
 
@@ -438,7 +441,7 @@ internal class DefaultPredictionFundingWindowTest {
                 runCurrent()
 
                 // Assert
-                verify(exactly = 1) { reconcileDeposits.reconcileAfterDeposit(WALLET_ID) }
+                coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
                 watching.cancel()
             }
 
@@ -458,14 +461,14 @@ internal class DefaultPredictionFundingWindowTest {
             runCurrent()
 
             // Assert
-            verify(exactly = 1) { reconcileDeposits.reconcileAfterDeposit(WALLET_ID) }
+            coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
             watching.cancel()
         }
     }
 
     private fun TestScope.createWindow() = DefaultPredictionFundingWindow(
         predictionAccountStatusSupplier = statusSupplier,
-        reconcilePredictionDeposits = reconcileDeposits,
+        reconcileDeposits = reconcileDeposits,
         config = PredictionBalancePollingConfig(fundingWindow = 2.minutes, fundingWindowMaxAge = 10.minutes),
         appScope = TestAppCoroutineScope(coroutineContext = StandardTestDispatcher(testScheduler)),
         currentTimeMillis = { now },

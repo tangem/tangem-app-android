@@ -12,7 +12,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.domain.polymarket.interactor.GetPolymarketBalanceInteractor
-import com.tangem.domain.polymarket.interactor.ReconcilePredictionDepositsInteractor
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
@@ -58,7 +57,6 @@ internal class DefaultPredictionAccountStatusFetcher @Inject constructor(
     private val recordPolymarketConfirmation: RecordPolymarketConfirmationUseCase,
     private val getPolymarketBalanceInteractor: GetPolymarketBalanceInteractor,
     private val collateralCurrencyFactory: PolymarketCollateralCurrencyFactory,
-    private val reconcilePredictionDeposits: ReconcilePredictionDepositsInteractor,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PredictionAccountStatusFetcher {
 
@@ -162,7 +160,6 @@ internal class DefaultPredictionAccountStatusFetcher @Inject constructor(
                     }
                     // Throttled, offline or rejected: the balance is unknown, not zero
                     else -> {
-                        reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses, balanceError = error)
                         logger.e("Prediction collateral is unavailable: $error")
                         if (shouldRefreshPositions) {
                             keepCollateralWithPositions(userWalletId = userWalletId, positions = positions.await())
@@ -172,7 +169,6 @@ internal class DefaultPredictionAccountStatusFetcher @Inject constructor(
                 }
             },
             ifRight = { balanceAllowance ->
-                reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses, balanceError = null)
                 activeMerge(balance = balanceAllowance.balance, positions = positions.await())
             },
         )

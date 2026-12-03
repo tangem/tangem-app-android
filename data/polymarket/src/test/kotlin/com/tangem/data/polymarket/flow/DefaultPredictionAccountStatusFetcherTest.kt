@@ -18,7 +18,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.domain.polymarket.interactor.GetPolymarketBalanceInteractor
-import com.tangem.domain.polymarket.interactor.ReconcilePredictionDepositsInteractor
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
@@ -41,7 +40,6 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.coVerify
 import io.mockk.mockk
-import io.mockk.verify
 import io.mockk.spyk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -54,7 +52,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -68,7 +65,6 @@ internal class DefaultPredictionAccountStatusFetcherTest {
     private val recordConfirmation: RecordPolymarketConfirmationUseCase = mockk(relaxUnitFun = true)
     private val polymarketRepository: PolymarketRepository = mockk()
     private val positionsRepository: PolymarketPositionsRepository = mockk()
-    private val reconcileDeposits: ReconcilePredictionDepositsInteractor = mockk(relaxUnitFun = true)
 
     @BeforeEach
     fun resetMocks() {
@@ -81,7 +77,6 @@ internal class DefaultPredictionAccountStatusFetcherTest {
             recordConfirmation,
             polymarketRepository,
             positionsRepository,
-            reconcileDeposits,
         )
         coEvery { positionsRepository.getPositionsValue(any()) } returns POSITIONS_AMOUNT.right()
         every { userWallet.isLocked } returns false
@@ -183,87 +178,6 @@ internal class DefaultPredictionAccountStatusFetcherTest {
                 positions = PredictionPositionsValue.Known(amount = POSITIONS_AMOUNT, source = StatusSource.ACTUAL),
             ),
         )
-    }
-
-    @Test
-    fun `GIVEN a ready wallet WHEN invoke THEN a launch deposits scan is requested`() = runTest {
-        // Arrange
-        coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
-        coEvery { getWalletStatus.invoke(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
-        coEvery { getBalance.invoke(ADDRESSES) } returns
-            PolymarketBalanceAllowance(balance = BigDecimal("40"), allowances = null).right()
-        val store = createStore(testScope = this)
-
-        // Act
-        createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
-
-        // Assert
-        verify(exactly = 1) { reconcileDeposits.reconcileOncePerLaunch(ADDRESSES, null) }
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideUnreadBalanceErrors")
-    fun `GIVEN the balance read fails WHEN invoke THEN the launch deposits scan gets the error`(
-        error: PolymarketAuthError,
-    ) = runTest {
-        // Arrange
-        coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
-        coEvery { getWalletStatus.invoke(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
-        coEvery { getBalance.invoke(ADDRESSES) } returns error.left()
-        val store = createStore(testScope = this)
-
-        // Act
-        createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
-
-        // Assert
-        verify(exactly = 1) { reconcileDeposits.reconcileOncePerLaunch(ADDRESSES, error) }
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideUnusableCredentials")
-    fun `GIVEN unusable credentials WHEN invoke THEN no launch deposits scan is requested`(
-        error: PolymarketAuthError,
-    ) = runTest {
-        // Arrange
-        coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
-        coEvery { getWalletStatus.invoke(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
-        coEvery { getBalance.invoke(ADDRESSES) } returns error.left()
-        val store = createStore(testScope = this)
-
-        // Act
-        createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
-
-        // Assert
-        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any(), any()) }
-    }
-
-    @Test
-    fun `GIVEN a wallet without a ready account WHEN invoke THEN no deposits scan is asked for`() = runTest {
-        // Arrange
-        coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
-        coEvery { getWalletStatus.invoke(ADDRESSES) } returns walletState(PolymarketWalletStatus.NOT_CREATED).right()
-        val store = createStore(testScope = this)
-
-        // Act
-        createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
-
-        // Assert
-        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any(), any()) }
-    }
-
-    @Test
-    fun `GIVEN no stored addresses WHEN invoke THEN no deposits scan is asked for`() = runTest {
-        // Arrange
-        coEvery { deriveAddresses.stored(WALLET) } returns null
-        coEvery { polymarketRepository.getWalletStatusByWalletId(WALLET.stringValue) } returns
-            walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
-        val store = createStore(testScope = this)
-
-        // Act
-        createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
-
-        // Assert
-        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any(), any()) }
     }
 
     @Nested
@@ -921,18 +835,6 @@ internal class DefaultPredictionAccountStatusFetcherTest {
             PolymarketBalanceAllowance(balance = balance, allowances = null).right()
     }
 
-    private fun provideUnreadBalanceErrors() = listOf(
-        PolymarketAuthError.Network,
-        PolymarketAuthError.RateLimited,
-        PolymarketAuthError.Unknown(httpCode = 500, detail = null),
-        PolymarketAuthError.Unknown(httpCode = null, detail = null),
-    )
-
-    private fun provideUnusableCredentials() = listOf(
-        PolymarketAuthError.KeyNotFound,
-        PolymarketAuthError.InvalidSignature,
-    )
-
     private fun createFetcher(store: PredictionAccountStatusStore) = DefaultPredictionAccountStatusFetcher(
         statusStore = store,
         userWalletsListRepository = userWalletsListRepository,
@@ -943,7 +845,6 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         polymarketRepository = polymarketRepository,
         positionsRepository = positionsRepository,
         collateralCurrencyFactory = mockk { every { createDepositTarget() } returns COLLATERAL },
-        reconcilePredictionDeposits = reconcileDeposits,
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 

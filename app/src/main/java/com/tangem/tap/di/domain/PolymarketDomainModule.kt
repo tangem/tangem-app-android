@@ -27,7 +27,6 @@ import com.tangem.domain.polymarket.interactor.ReconcilePolymarketSessionKeysInt
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.PredictionDepositAddressWriter
 import com.tangem.domain.polymarket.PredictionDepositRequisitesStore
-import com.tangem.domain.polymarket.interactor.ReconcilePredictionDepositsInteractor
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
 import com.tangem.domain.polymarket.interactor.RunPolymarketOnboardingInteractor
 import com.tangem.domain.polymarket.interactor.SignPolymarketSessionKeyBatchesInteractor
@@ -48,6 +47,7 @@ import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCa
 import com.tangem.domain.polymarket.usecase.DeployDepositWalletUseCase
 import com.tangem.domain.polymarket.usecase.DeriveApiCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
+import com.tangem.domain.polymarket.usecase.ReconcilePredictionDepositsUseCase
 import com.tangem.domain.polymarket.usecase.GetAllPolymarketActivityUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketApiCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCategoriesUseCase
@@ -489,16 +489,12 @@ internal object PolymarketDomainModule {
 
     @Provides
     @Singleton
-    fun provideReconcilePredictionDepositsInteractor(
+    fun provideReconcilePredictionDepositsUseCase(
         activityRepository: PolymarketActivityRepository,
         deriveAddresses: DerivePolymarketAddressesUseCase,
-        checkGeoblock: CheckPolymarketGeoblockUseCase,
-        appScope: AppCoroutineScope,
-    ): ReconcilePredictionDepositsInteractor = ReconcilePredictionDepositsInteractor(
+    ): ReconcilePredictionDepositsUseCase = ReconcilePredictionDepositsUseCase(
         activityRepository = activityRepository,
         deriveAddresses = deriveAddresses,
-        checkGeoblock = checkGeoblock,
-        appScope = appScope,
     )
 
     @Provides
