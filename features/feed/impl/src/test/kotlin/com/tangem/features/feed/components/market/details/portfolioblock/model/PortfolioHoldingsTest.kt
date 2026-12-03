@@ -290,7 +290,6 @@ internal class PortfolioHoldingsTest {
             fiatAmount = fiatAmount,
             fiatRate = BigDecimal.ONE,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = mockk(relaxed = true),

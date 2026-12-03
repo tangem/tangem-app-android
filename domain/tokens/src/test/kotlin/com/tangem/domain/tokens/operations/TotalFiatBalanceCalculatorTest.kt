@@ -9,6 +9,7 @@ import com.tangem.domain.models.TotalFiatBalance
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.NetworkAddress
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.staking.model.BalanceItem
 import com.tangem.domain.staking.model.BalanceType
 import com.tangem.domain.staking.model.ethpool.P2PEthPoolExitQueue
@@ -633,7 +634,6 @@ class TotalFiatBalanceCalculatorTest {
             currency = currency,
             value = CryptoCurrencyStatus.NoQuote(
                 amount = BigDecimal.ONE,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = createNetworkAddress(),
@@ -691,12 +691,11 @@ class TotalFiatBalanceCalculatorTest {
                 fiatAmount = fiatAmount,
                 fiatRate = fiatRate,
                 priceChange = BigDecimal.ZERO,
-                yieldSupplyStatus = yieldSupplyStatus,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = createNetworkAddress(),
                 sources = CryptoCurrencyStatus.Sources(),
-                contributions = listOfNotNull(stakingBalance?.stampFor(currency)),
+                contributions = listOfNotNull(stakingBalance?.stampFor(currency), yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) }),
             ),
         )
     }
@@ -716,12 +715,11 @@ class TotalFiatBalanceCalculatorTest {
                 fiatAmount = fiatAmount,
                 fiatRate = fiatRate,
                 priceChange = BigDecimal.ZERO,
-                yieldSupplyStatus = yieldSupplyStatus,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = createNetworkAddress(),
                 sources = CryptoCurrencyStatus.Sources(source, source, source),
-                contributions = listOfNotNull(stakingBalance?.stampFor(currency)),
+                contributions = listOfNotNull(stakingBalance?.stampFor(currency), yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) }),
             ),
         )
     }

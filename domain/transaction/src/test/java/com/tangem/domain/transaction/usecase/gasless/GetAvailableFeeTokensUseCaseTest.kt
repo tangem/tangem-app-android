@@ -58,7 +58,7 @@ internal class GetAvailableFeeTokensUseCaseTest {
         @ProvideTestModels
         fun isEligible(model: EligibilityModel) {
             // Arrange
-            val status = createStatus(model.yieldSupplyStatus, model.contributions)
+            val status = createStatus(model.contributions)
 
             // Act
             val actual = isEligibleFeeToken(status)
@@ -68,30 +68,21 @@ internal class GetAvailableFeeTokensUseCaseTest {
         }
 
         private fun provideTestModels() = listOf(
-            // Plain token (no yield status) is always eligible.
-            EligibilityModel(yieldSupplyStatus = null, expected = true),
-            EligibilityModel(yieldSupplyStatus = ACTIVE_YIELD, expected = true),
-            // Inactive yield status: excluded (no module to withdraw from).
-            EligibilityModel(yieldSupplyStatus = INACTIVE_YIELD, expected = false),
-            // Positions source: an inactive position (or a wallet without a module) is a plain token, as before.
+            // Plain token (no yield position) is always eligible.
+            EligibilityModel(expected = true),
+            // An inactive position (or a wallet without a module) is a plain token.
             EligibilityModel(
-                yieldSupplyStatus = null,
                 contributions = listOf(YieldSupplyContribution(status = INACTIVE_YIELD, source = StatusSource.ACTUAL)),
                 expected = true,
             ),
             EligibilityModel(
-                yieldSupplyStatus = null,
                 contributions = listOf(YieldSupplyContribution(status = ACTIVE_YIELD, source = StatusSource.ACTUAL)),
                 expected = true,
             ),
         )
 
-        private fun createStatus(
-            yieldSupplyStatus: YieldSupplyStatus?,
-            contributions: List<BalanceContribution>,
-        ): CryptoCurrencyStatus {
+        private fun createStatus(contributions: List<BalanceContribution>): CryptoCurrencyStatus {
             val status = mockk<CryptoCurrencyStatus>()
-            every { status.value.yieldSupplyStatus } returns yieldSupplyStatus
             every { status.value.contributions } returns contributions
             return status
         }
@@ -384,13 +375,15 @@ internal class GetAvailableFeeTokensUseCaseTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN token with inactive yield module WHEN invoke THEN offered only while entering yield`(
+        fun `GIVEN token with inactive yield position WHEN invoke THEN offered as a plain token`(
             model: EnteringYieldTokenModel,
         ) = runTest {
             // Arrange
             val usdcInactiveYield = CryptoCurrencyStatus(
                 currency = usdc,
-                value = loadedValue(BigDecimal("20")).copy(yieldSupplyStatus = INACTIVE_YIELD),
+                value = loadedValue(BigDecimal("20")).copy(
+                    contributions = listOf(YieldSupplyContribution(status = INACTIVE_YIELD, source = StatusSource.ACTUAL)),
+                ),
             )
             val statuses = listOf(nativeCoin.status(), usdcInactiveYield)
             coEvery { singleAccountStatusListSupplier.getSyncOrNull(userWalletId) } returns accountStatusList(statuses)
@@ -409,7 +402,7 @@ internal class GetAvailableFeeTokensUseCaseTest {
 
         private fun provideTestModels() = listOf(
             EnteringYieldTokenModel(enteringYieldTokenId = usdc.id, expected = listOf(nativeCoin, usdc)),
-            EnteringYieldTokenModel(enteringYieldTokenId = null, expected = listOf(nativeCoin)),
+            EnteringYieldTokenModel(enteringYieldTokenId = null, expected = listOf(nativeCoin, usdc)),
         )
     }
 
@@ -577,7 +570,6 @@ internal class GetAvailableFeeTokensUseCaseTest {
         fiatAmount = amount,
         fiatRate = BigDecimal.ONE,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = NetworkAddress.Single(NetworkAddress.Address(EOA, NetworkAddress.Address.Type.Primary)),
@@ -683,7 +675,6 @@ internal class GetAvailableFeeTokensUseCaseTest {
     )
 
     internal data class EligibilityModel(
-        val yieldSupplyStatus: YieldSupplyStatus?,
         val expected: Boolean,
         val contributions: List<BalanceContribution> = emptyList(),
     )
