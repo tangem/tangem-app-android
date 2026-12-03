@@ -81,7 +81,11 @@ internal interface WalletWarningsClickIntents {
 
     fun onCloseAlreadySignedHashesWarningClick()
 
-    fun onGenerateMissedAddressesClick(userWalletId: UserWalletId, missedAddressCurrencies: List<CryptoCurrency>)
+    fun onGenerateMissedAddressesClick(
+        userWalletId: UserWalletId,
+        missedAddressCurrencies: List<CryptoCurrency>,
+        isCollectiblesOwnerKeyMissing: Boolean,
+    )
 
     fun onOpenUnlockWalletsBottomSheetClick()
 
@@ -200,8 +204,13 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
     override fun onGenerateMissedAddressesClick(
         userWalletId: UserWalletId,
         missedAddressCurrencies: List<CryptoCurrency>,
+        isCollectiblesOwnerKeyMissing: Boolean,
     ) {
         analyticsEventHandler.send(MainScreen.NoticeScanYourCardTapped())
+
+        if (isCollectiblesOwnerKeyMissing) {
+            analyticsEventHandler.send(WalletScreenAnalyticsEvent.CollectiblesSyncAddressesClicked())
+        }
 
         modelScope.launch {
             deriveCurrencyAndOwnerKeysUseCase(

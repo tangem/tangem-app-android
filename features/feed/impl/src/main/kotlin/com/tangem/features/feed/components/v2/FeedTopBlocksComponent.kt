@@ -92,6 +92,7 @@ internal class FeedTopBlocksComponent(
             shtorkaExpansion = blocksAnalytics.shtorkaExpansion,
             isOnScreen = blocksOnScreen.map { keys -> CollectiblesBlockComponent.KEY in keys },
             isRowSettled = isRowSettled,
+            blocksAnalytics = blocksAnalytics,
         ),
     )
 

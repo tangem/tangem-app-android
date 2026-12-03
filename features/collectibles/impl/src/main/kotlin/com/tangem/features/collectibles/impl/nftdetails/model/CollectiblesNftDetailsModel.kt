@@ -137,6 +137,11 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     fun onPhysicalDeliveryClick() {
         if (isBuybackRunning()) return
 
+        nft.value?.let { nft ->
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.GetPhysicalDeliveryClicked(CollectiblesCardAnalyticsParams.from(nft)),
+            )
+        }
         bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.PhysicalDeliveryComingSoon)
     }
 
