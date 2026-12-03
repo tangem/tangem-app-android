@@ -57,6 +57,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawSourceStatusUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawalStateUseCase
 import com.tangem.domain.polymarket.usecase.InvalidatePolymarketCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresenceUseCase
@@ -467,6 +468,14 @@ internal object PolymarketDomainModule {
         deriveAddresses: DerivePolymarketAddressesUseCase,
     ): CheckPredictionWithdrawAvailabilityUseCase = CheckPredictionWithdrawAvailabilityUseCase(
         bridgeRepository = bridgeRepository,
+        deriveAddresses = deriveAddresses,
+    )
+
+    @Provides
+    @Singleton
+    fun provideGetPredictionWithdrawSourceStatusUseCase(
+        deriveAddresses: DerivePolymarketAddressesUseCase,
+    ): GetPredictionWithdrawSourceStatusUseCase = GetPredictionWithdrawSourceStatusUseCase(
         deriveAddresses = deriveAddresses,
     )
 

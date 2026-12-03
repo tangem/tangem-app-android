@@ -21,9 +21,8 @@ import com.tangem.domain.models.quote.PriceChange
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.polymarket.model.PolymarketAddresses
-import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawSourceStatusUseCase
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.swap.domain.account.AccountUnderlyingCurrencies
@@ -49,7 +48,7 @@ internal class DefaultInitialCurrenciesResolverTest {
     private val rampStateManager = mockk<RampStateManager>()
     private val accountUnderlyingCurrencies = mockk<AccountUnderlyingCurrencies>()
     private val getPredictionDepositCurrencyStatusesUseCase = mockk<GetPredictionDepositCurrencyStatusesUseCase>()
-    private val derivePolymarketAddressesUseCase = mockk<DerivePolymarketAddressesUseCase>()
+    private val getPredictionWithdrawSourceStatusUseCase = mockk<GetPredictionWithdrawSourceStatusUseCase>()
 
     private val userWalletId = UserWalletId("0011")
     private val userWallet = mockk<UserWallet> {
@@ -62,7 +61,7 @@ internal class DefaultInitialCurrenciesResolverTest {
         rampStateManager = rampStateManager,
         accountUnderlyingCurrencies = accountUnderlyingCurrencies,
         getPredictionDepositCurrencyStatusesUseCase = getPredictionDepositCurrencyStatusesUseCase,
-        derivePolymarketAddressesUseCase = derivePolymarketAddressesUseCase,
+        getPredictionWithdrawSourceStatusUseCase = getPredictionWithdrawSourceStatusUseCase,
     )
 
     private var uniqueIndex = 0
@@ -72,8 +71,8 @@ internal class DefaultInitialCurrenciesResolverTest {
         coEvery { getUserWalletUseCase(userWalletId) } returns userWallet.right()
         coEvery { accountUnderlyingCurrencies.get(any()) } returns emptyList()
         coEvery { getPredictionDepositCurrencyStatusesUseCase(any()) } returns emptyList()
-        coEvery { derivePolymarketAddressesUseCase.stored(userWalletId) } returns mockk<PolymarketAddresses> {
-            every { depositWalletAddress } returns DEPOSIT_WALLET_ADDRESS
+        coEvery { getPredictionWithdrawSourceStatusUseCase(userWalletId, any()) } coAnswers {
+            (secondArg<PredictionAccountStatusValue>() as? PredictionAccountStatusValue.Active)?.cryptoCurrencyStatus
         }
     }
 
@@ -2270,13 +2269,12 @@ internal class DefaultInitialCurrenciesResolverTest {
             val walletStatus = createCurrencyStatus(mockCryptoCurrency(), fiatAmount = BigDecimal("100"))
             val collateral = mockAccountToken()
             val depositWalletStatus = createCurrencyStatus(collateral, fiatAmount = BigDecimal("50"))
-            setupSupplier(
-                listOf(
-                    createCryptoPortfolioAccountStatus(listOf(walletStatus)),
-                    createPredictionAccountStatus(collateralStatus = null, depositWalletStatus = depositWalletStatus),
-                ),
-            )
+            val predictionStatus = createPredictionAccountStatus(collateralStatus = null)
+            setupSupplier(listOf(createCryptoPortfolioAccountStatus(listOf(walletStatus)), predictionStatus))
             setupAvailabilityForAnyCurrency()
+            coEvery {
+                getPredictionWithdrawSourceStatusUseCase(userWalletId, predictionStatus.value)
+            } returns depositWalletStatus
 
             // Act
             val (from, to) = resolver.invoke(
@@ -2306,7 +2304,7 @@ internal class DefaultInitialCurrenciesResolverTest {
                 ),
             )
             setupAvailabilityForAnyCurrency()
-            coEvery { derivePolymarketAddressesUseCase.stored(userWalletId) } returns null
+            coEvery { getPredictionWithdrawSourceStatusUseCase(userWalletId, any()) } returns null
 
             // Act
             val (from, to) = resolver.invoke(
@@ -2532,17 +2530,9 @@ internal class DefaultInitialCurrenciesResolverTest {
         return AccountStatus.Collectibles(account = Account.Collectibles(userWalletId), value = statusValue)
     }
 
-    private fun createPredictionAccountStatus(
-        collateralStatus: CryptoCurrencyStatus?,
-        depositWalletStatus: CryptoCurrencyStatus? = collateralStatus,
-    ): AccountStatus.Prediction {
-        val depositToken = depositWalletStatus?.currency as? CryptoCurrency.Token
+    private fun createPredictionAccountStatus(collateralStatus: CryptoCurrencyStatus?): AccountStatus.Prediction {
         val statusValue = mockk<PredictionAccountStatusValue.Active>(relaxed = true) {
             every { cryptoCurrencyStatus } returns collateralStatus
-            if (depositToken != null && depositWalletStatus != null) {
-                every { depositCurrency } returns depositToken
-                every { depositStatus(depositToken, DEPOSIT_WALLET_ADDRESS) } returns depositWalletStatus
-            }
         }
         return AccountStatus.Prediction(account = Account.Prediction(userWalletId), value = statusValue)
     }
@@ -2696,7 +2686,6 @@ internal class DefaultInitialCurrenciesResolverTest {
     // endregion
 
     private companion object {
-        const val DEPOSIT_WALLET_ADDRESS = "0x2222222222222222222222222222222222222222"
         const val ARBITRUM_USDC_CHECKSUM = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"
         const val SOLANA_NETWORK_ID = "solana"
         const val SOLANA_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
