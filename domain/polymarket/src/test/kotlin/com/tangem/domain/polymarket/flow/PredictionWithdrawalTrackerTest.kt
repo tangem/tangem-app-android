@@ -362,11 +362,14 @@ internal class PredictionWithdrawalTrackerTest {
             coVerify(exactly = 2) { store.clearBatch(WALLET_ID, BATCH) }
         }
 
-    @Test
-    fun `GIVEN the id is not this wallet's WHEN polled THEN polling stops and the record stays`() = runTest {
+    @ParameterizedTest
+    @EnumSource(StatusRefusal::class)
+    fun `GIVEN the backend refuses the status WHEN polled THEN polling stops and the record is cleared`(
+        refusal: StatusRefusal,
+    ) = runTest {
         // Arrange
         stored = record(transactionId = TX_ID)
-        coEvery { getState(any(), any()) } returns PredictionWithdrawError.NotFound.left()
+        coEvery { getState(any(), any()) } returns refusal.error.left()
         val tracker = createTracker()
 
         // Act
@@ -376,41 +379,8 @@ internal class PredictionWithdrawalTrackerTest {
 
         // Assert
         coVerify(exactly = 1) { getState(any(), any()) }
-        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
-    }
-
-    @Test
-    fun `GIVEN the deposit wallet belongs to another account WHEN polled THEN polling stops and the record stays`() =
-        runTest {
-            // Arrange
-            stored = record(transactionId = TX_ID)
-            coEvery { getState(any(), any()) } returns PredictionWithdrawError.ForeignDepositWallet(detail = null).left()
-            val tracker = createTracker()
-
-            // Act
-            tracker.track(WALLET_ID)
-            advanceTimeBy(20.seconds)
-            runCurrent()
-
-            // Assert
-            coVerify(exactly = 1) { getState(any(), any()) }
-            coVerify(exactly = 0) { store.clearBatch(any(), any()) }
-        }
-
-    @Test
-    fun `GIVEN the state read answers with a conflict WHEN polled THEN polling stops`() = runTest {
-        // Arrange
-        stored = record(transactionId = TX_ID)
-        coEvery { getState(any(), any()) } returns PredictionWithdrawError.Conflict(detail = null).left()
-        val tracker = createTracker()
-
-        // Act
-        tracker.track(WALLET_ID)
-        advanceTimeBy(20.seconds)
-        runCurrent()
-
-        // Assert
-        coVerify(exactly = 1) { getState(any(), any()) }
+        coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
+        assertThat(stored).isNull()
     }
 
     @Test
@@ -598,4 +568,13 @@ internal class PredictionWithdrawalTrackerTest {
 internal enum class ResendConflict(val error: PredictionWithdrawError) {
     ANOTHER_WITHDRAWAL(PredictionWithdrawError.NonceTaken(detail = "A different withdrawal with nonce 9")),
     OTHER(PredictionWithdrawError.Conflict(detail = "The deposit wallet is DEPLOYMENT_IN_PROGRESS")),
+}
+
+internal enum class StatusRefusal(val error: PredictionWithdrawError) {
+    NOT_FOUND(PredictionWithdrawError.NotFound),
+    FOREIGN_DEPOSIT_WALLET(PredictionWithdrawError.ForeignDepositWallet(detail = null)),
+    CONFLICT(PredictionWithdrawError.Conflict(detail = null)),
+    NONCE_TAKEN(PredictionWithdrawError.NonceTaken(detail = "A different withdrawal with nonce 9")),
+    RELAYER_REJECTED(PredictionWithdrawError.RelayerRejected(detail = "invalid signature")),
+    INVALID_REQUEST(PredictionWithdrawError.InvalidRequest(detail = "bad id")),
 }

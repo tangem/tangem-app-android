@@ -94,7 +94,12 @@ class PredictionWithdrawalTracker(
                 return true
             }
             getState(walletId = userWalletId.stringValue, transactionId = transactionId).fold(
-                ifLeft = { error -> if (error.stopsTracking(transactionId)) return false },
+                ifLeft = { error ->
+                    if (error.stopsTracking(transactionId)) {
+                        forget(userWalletId, tracked.batch)
+                        return false
+                    }
+                },
                 ifRight = { receipt -> if (release(userWalletId, tracked.batch, receipt)) return true },
             )
         }
@@ -113,6 +118,11 @@ class PredictionWithdrawalTracker(
         return runSuspendCatching { store.clearBatch(userWalletId, batch) }
             .onFailure { TangemLogger.e("The finished withdrawal record could not be cleared", it) }
             .isSuccess
+    }
+
+    private suspend fun forget(userWalletId: UserWalletId, batch: PredictionWithdrawalBatch) {
+        runSuspendCatching { store.clearBatch(userWalletId, batch) }
+            .onFailure { TangemLogger.e("The withdrawal the backend refused to report on could not be cleared", it) }
     }
 
     private fun PredictionWithdrawError.stopsTracking(transactionId: String): Boolean {
