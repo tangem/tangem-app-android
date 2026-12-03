@@ -24,6 +24,7 @@ import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.ReceiveAddressModel
 import com.tangem.domain.models.TokenReceiveConfig
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.isColdWallet
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
@@ -119,7 +120,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     )
 
     init {
-        moneyAccountStatusSupplier.invoke(params.userWalletId)
+        moneyAccountStatusSupplier.invoke(params.userWalletId, MoneyAccountCurrency.USD)
             .map { it.value }
             .onEach { value ->
                 when (value) {

@@ -36,6 +36,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
@@ -1747,8 +1748,11 @@ internal class MoneyAccountDetailsModelTest {
         statuses: Flow<MoneyAccountStatusValue>,
         isOpenedFromKycPush: Boolean = false,
     ): MoneyAccountDetailsModel {
-        every { moneyAccountStatusSupplier(userWalletId) } returns statuses.map { status ->
-            AccountStatus.Money(account = Account.Money(userWalletId = userWalletId), value = status)
+        every { moneyAccountStatusSupplier(userWalletId, MoneyAccountCurrency.USD) } returns statuses.map { status ->
+            AccountStatus.Money(
+                account = Account.Money(userWalletId = userWalletId, currency = MoneyAccountCurrency.USD),
+                value = status,
+            )
         }
         return MoneyAccountDetailsModel(
             paramsContainer = MutableParamsContainer(
