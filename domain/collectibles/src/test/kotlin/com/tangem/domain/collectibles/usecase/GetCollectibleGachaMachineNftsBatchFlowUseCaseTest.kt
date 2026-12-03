@@ -29,7 +29,7 @@ internal class GetCollectibleGachaMachineNftsBatchFlowUseCaseTest {
     }
 
     @Test
-    fun `GIVEN no batch size WHEN invoke THEN the repository is asked for the default page of fifty`() = runTest {
+    fun `GIVEN no batch size WHEN invoke THEN the repository is asked for the default page of one hundred`() = runTest {
         // Arrange
         val context = batchingContext()
 
@@ -39,7 +39,7 @@ internal class GetCollectibleGachaMachineNftsBatchFlowUseCaseTest {
         // Assert
         assertThat(actual).isSameInstanceAs(batchFlow)
         verify(exactly = 1) {
-            repository.getMachineNftsBatchFlow(context = context, batchSize = 50)
+            repository.getMachineNftsBatchFlow(context = context, batchSize = 100)
         }
     }
 
