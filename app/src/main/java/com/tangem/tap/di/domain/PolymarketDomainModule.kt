@@ -65,6 +65,9 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperation
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.domain.polymarket.usecase.ObservePredictionsFeedAvailabilityUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
+import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketWalletStatusUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
@@ -629,6 +632,18 @@ internal object PolymarketDomainModule {
     ): ObservePolymarketFastTradingUseCase = ObservePolymarketFastTradingUseCase(
         stateService = stateService,
         runner = runner,
+    )
+
+    @Provides
+    @Singleton
+    fun provideObservePredictionsFeedAvailabilityUseCase(
+        userWalletsListRepository: UserWalletsListRepository,
+        getPolymarketEligibleWallets: GetPolymarketEligibleWalletsUseCase,
+        polymarketOnboardedStore: PolymarketOnboardedStore,
+    ): ObservePredictionsFeedAvailabilityUseCase = ObservePredictionsFeedAvailabilityUseCase(
+        userWalletsListRepository = userWalletsListRepository,
+        getPolymarketEligibleWallets = getPolymarketEligibleWallets,
+        polymarketOnboardedStore = polymarketOnboardedStore,
     )
 
     @Provides

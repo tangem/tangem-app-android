@@ -69,6 +69,7 @@ dependencies {
     implementation(projects.domain.tokens.models)
     implementation(projects.domain.tangempay)
     implementation(projects.domain.legacy)
+    implementation(projects.domain.polymarket)
     implementation(projects.domain.marketing.models)
     implementation(projects.domain.yieldSupply.models)
     runtimeOnly(projects.domain.manageTokens)
