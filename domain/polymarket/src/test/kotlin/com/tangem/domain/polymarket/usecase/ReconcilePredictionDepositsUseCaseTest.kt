@@ -12,6 +12,9 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -107,6 +110,24 @@ internal class ReconcilePredictionDepositsUseCaseTest {
 
         // Act
         useCase.onLaunch(WALLET_ID)
+        useCase.onLaunch(WALLET_ID)
+        useCase.onLaunch(WALLET_ID)
+
+        // Assert
+        coVerify(exactly = 2) { activityRepository.reconcileDeposits(ADDRESSES) }
+    }
+
+    @Test
+    fun `GIVEN launch scan cancelled mid-flight WHEN onLaunch is called again THEN scan is requested again`() = runTest {
+        // Arrange
+        coEvery { activityRepository.reconcileDeposits(ADDRESSES) } coAnswers { awaitCancellation() }
+        val interrupted = launch { useCase.onLaunch(WALLET_ID) }
+        runCurrent()
+        interrupted.cancel()
+        runCurrent()
+        coEvery { activityRepository.reconcileDeposits(ADDRESSES) } returns 5.seconds.right()
+
+        // Act
         useCase.onLaunch(WALLET_ID)
         useCase.onLaunch(WALLET_ID)
 
