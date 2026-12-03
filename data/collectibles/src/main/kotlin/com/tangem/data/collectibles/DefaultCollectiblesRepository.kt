@@ -4,6 +4,7 @@ import com.tangem.data.collectibles.converter.CollectibleBuybackOfferConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackStatusConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackTxConverter
 import com.tangem.data.collectibles.converter.CollectibleImagesFactory
+import com.tangem.data.collectibles.converter.CollectibleRecentOpeningConverter
 import com.tangem.data.collectibles.converter.CollectiblesNftDtoConverter
 import com.tangem.data.collectibles.converter.MachineCategoriesConverter
 import com.tangem.data.collectibles.converter.MachineConverter
@@ -52,6 +53,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
 ) : CollectiblesRepository {
 
     private val nftConverter = CollectiblesNftDtoConverter(imagesFactory)
+    private val recentOpeningConverter = CollectibleRecentOpeningConverter(nftConverter)
     private val txStateConverter = CollectibleTxStateConverter(OpenedPackConverter(imagesFactory))
 
     private val regionMutex = Mutex()
@@ -78,6 +80,13 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         cached ?: MachineConverter.convert(collectiblesApi.getMachine(externalId).getOrThrow())
             .also { machineStore.store(machines = listOf(it)) }
     }
+
+    override suspend fun getRecentOpenings(externalId: String): List<CollectibleRecentOpening> =
+        withContext(dispatchers.io) {
+            collectiblesApi.getRecentWinners(externalId).getOrThrow().nfts
+                .map(recentOpeningConverter::convert)
+                .also { openings -> machineNftStore.storeRecentOpenings(openings.map { it.nft }) }
+        }
 
     override suspend fun getPrizePoolNft(nftAddress: String): CollectibleNft? =
         machineNftStore.getSyncOrNull(nftAddress)
@@ -303,7 +312,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         ).getOrThrow()
 
         val nfts = response.nfts.map(nftConverter::convert)
-        machineNftStore.store(externalId = config.externalId, nfts = nfts, isFirstPage = cursor == null)
+        machineNftStore.storePrizePool(externalId = config.externalId, nfts = nfts, isFirstPage = cursor == null)
 
         return CollectibleGachaMachineNftsPage(
             nfts = nfts,
