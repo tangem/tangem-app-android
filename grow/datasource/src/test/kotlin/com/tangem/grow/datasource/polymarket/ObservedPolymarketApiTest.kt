@@ -5,6 +5,7 @@ import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.grow.datasource.polymarket.models.PolymarketAuthorizeSessionKeyRequest
 import com.tangem.grow.datasource.polymarket.models.PolymarketOrderQuoteRequest
+import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesRequest
 import com.tangem.grow.datasource.polymarket.models.PolymarketRelayedBatchRequest
 import com.tangem.grow.datasource.polymarket.models.PolymarketRevokeSessionKeyRequest
 import com.tangem.grow.datasource.polymarket.models.PolymarketSetSessionKeyEnabledRequest
@@ -25,6 +26,7 @@ internal class ObservedPolymarketApiTest {
     private val delegate: PolymarketApi = mockk()
     private val polymarketAuthorizeSessionKeyRequest: PolymarketAuthorizeSessionKeyRequest = mockk()
     private val polymarketOrderQuoteRequest: PolymarketOrderQuoteRequest = mockk()
+    private val polymarketOwnedSharesRequest: PolymarketOwnedSharesRequest = mockk()
     private val polymarketRelayedBatchRequest: PolymarketRelayedBatchRequest = mockk()
     private val polymarketRevokeSessionKeyRequest: PolymarketRevokeSessionKeyRequest = mockk()
     private val polymarketSetSessionKeyEnabledRequest: PolymarketSetSessionKeyEnabledRequest = mockk()
@@ -95,6 +97,7 @@ internal class ObservedPolymarketApiTest {
                 assetId = "assetId",
             )
         },
+        Call("getOwnedShares") { getOwnedShares(walletId = "walletId", request = polymarketOwnedSharesRequest) },
         Call("getCategories") { getCategories(walletId = "walletId", locale = "locale") },
         Call("getEvents") {
             getEvents(
@@ -109,12 +112,7 @@ internal class ObservedPolymarketApiTest {
         Call("getEvent") { getEvent(walletId = "walletId", eventId = "eventId") },
         Call("getSoccerEvent") { getSoccerEvent(walletId = "walletId", sport = "sport", eventId = "eventId") },
         Call("getWalletStatus") { getWalletStatus(walletId = "walletId", ownerAddress = "ownerAddress") },
-        Call("getWalletStatusByWalletId") {
-            getWalletStatusByWalletId(
-                walletIdHeader = "walletIdHeader",
-                walletId = "walletId",
-            )
-        },
+        Call("getWalletStatusByWalletId") { getWalletStatusByWalletId(walletId = "walletId") },
         Call("getConfiguration") { getConfiguration(walletId = "walletId") },
         Call("deployWallet") { deployWallet(walletId = "walletId", request = polymarketWalletDeployRequest) },
         Call("submitApprovals") {
