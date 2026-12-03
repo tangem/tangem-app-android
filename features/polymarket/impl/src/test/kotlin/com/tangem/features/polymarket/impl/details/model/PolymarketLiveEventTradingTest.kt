@@ -70,6 +70,8 @@ internal class PolymarketLiveEventTradingTest {
         private fun provideTestModels() = listOf(
             TitleModel(market = createPolymarketMarket(title = "Q", groupItemTitle = "G"), expected = "Q"),
             TitleModel(market = createPolymarketMarket(title = " ", groupItemTitle = "G"), expected = "G"),
+            TitleModel(market = createPolymarketMarket(title = " Q\n", groupItemTitle = "G"), expected = "Q"),
+            TitleModel(market = createPolymarketMarket(title = "", groupItemTitle = " G "), expected = "G"),
             TitleModel(market = createPolymarketMarket(title = "", groupItemTitle = " "), expected = EVENT_TITLE),
             TitleModel(market = createPolymarketMarket(title = "", groupItemTitle = null), expected = EVENT_TITLE),
         )

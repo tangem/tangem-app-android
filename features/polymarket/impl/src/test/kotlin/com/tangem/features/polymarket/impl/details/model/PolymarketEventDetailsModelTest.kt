@@ -392,6 +392,61 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
+    fun `GIVEN a live event and fast orders off WHEN outcome clicked THEN the order screen opens`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = false)
+        advanceUntilIdle()
+
+        // Act
+        model.market().outcomes.single().onClick()
+
+        // Assert
+        verify {
+            router.push(
+                route = PolymarketRoute.PlacePrediction(
+                    userWalletId = UserWalletId("011"),
+                    eventId = "event-1",
+                    marketId = "market-1",
+                    assetId = "asset-1",
+                ),
+                onComplete = any(),
+            )
+        }
+        assertThat(quickOrders?.configuration).isNull()
+    }
+
+    @Test
+    fun `GIVEN fast orders on and a held live outcome WHEN cashed out THEN the quick sale opens`() = runTest {
+        // Arrange
+        holdLiveOutcome()
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+        advanceUntilIdle()
+        model.onResume()
+        runCurrent()
+        val content = model.uiState.value as PolymarketEventDetailsUM.Content
+
+        // Act
+        content.onCashOutClick(content.activeMarkets.single().bets.single())
+
+        // Assert
+        assertThat(quickOrders?.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Sell(
+                    userWalletId = UserWalletId("011"),
+                    positionId = LIVE_POSITION,
+                    marketId = "market-1",
+                ),
+                eventTitle = "Market question",
+                windowEndMillis = null,
+            ),
+        )
+        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+        model.onPause()
+    }
+
+    @Test
     fun `GIVEN a held outcome of a live event WHEN resumed THEN it is marked AND its bet is shown`() =
         runTest {
             // Arrange
