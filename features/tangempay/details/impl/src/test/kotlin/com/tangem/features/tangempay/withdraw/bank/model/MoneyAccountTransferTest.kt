@@ -10,6 +10,8 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency.EUR
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
@@ -76,6 +78,7 @@ internal class MoneyAccountTransferTest {
             createAndSendGaslessTransactionUseCase,
         )
         every { getUserWalletUseCase(userWalletId) } returns userWallet.right()
+        coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId, EUR) } returns null
         accountTokenStatus()
     }
 
@@ -147,7 +150,7 @@ internal class MoneyAccountTransferTest {
             EstimateFailureModel(
                 name = "account token status missing",
                 arrange = {
-                    coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId) } returns null
+                    coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId, USD) } returns null
                 },
                 expected = GetFeeError.UnknownError,
             ),
@@ -372,7 +375,7 @@ internal class MoneyAccountTransferTest {
             PreSignFailureModel(
                 name = "account token not found",
                 arrange = {
-                    coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId) } returns null
+                    coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId, USD) } returns null
                 },
             ),
             PreSignFailureModel(
@@ -388,7 +391,7 @@ internal class MoneyAccountTransferTest {
                         every { cryptoCurrency } returns token
                         every { cryptoCurrencyStatus } returns CryptoCurrencyStatus(currency = token, value = value)
                     }
-                    coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId) } returns
+                    coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId, USD) } returns
                         moneyAccountStatus(accountValue)
                 },
             ),
@@ -430,11 +433,11 @@ internal class MoneyAccountTransferTest {
             token = token,
             balance = moneyAccountBalance(cryptoAmount = balance, fiatRate = fiatRate),
         )
-        coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId) } returns moneyAccountStatus(accountValue)
+        coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId, USD) } returns moneyAccountStatus(accountValue)
     }
 
     private fun moneyAccountStatus(value: MoneyAccountStatusValue) = AccountStatus.Money(
-        account = Account.Money(userWalletId),
+        account = Account.Money(userWalletId, USD),
         value = value,
     )
 
