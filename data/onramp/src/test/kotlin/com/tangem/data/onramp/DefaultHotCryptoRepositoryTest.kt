@@ -3,6 +3,7 @@ package com.tangem.data.onramp
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchainsdk.utils.ExcludedBlockchains
+import com.tangem.data.onramp.analytics.HotTokenErrorAnalyticsEvent
 import com.tangem.datasource.api.tangemTech.models.HotCryptoResponse
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
 import com.tangem.datasource.api.tangemTech.models.account.GetWalletAccountsResponse
@@ -57,7 +58,7 @@ internal class DefaultHotCryptoRepositoryTest {
         // Assert
         coVerify(exactly = 1) { api.getHotCrypto("usd") }
         verify(exactly = 1) {
-            analytics.send(match { it is com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent.HotTokenError })
+            analytics.send(match { it is HotTokenErrorAnalyticsEvent })
         }
     }
 
