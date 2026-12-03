@@ -48,43 +48,7 @@ internal fun ForYouPortfolioReview(
     periodDropdown: ForYouPeriodDropdownUM? = null,
 ) {
     Column(modifier = modifier) {
-        val titleText = stringResourceSafe(R.string.for_you_portfolio_review_title)
-        if (periodDropdown != null) {
-            Text(
-                text = titleText,
-                style = TangemTheme.typography3.heading.small,
-                color = TangemTheme.colors3.text.primary,
-            )
-            SpacerH(16.dp)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TangemFilterItem(
-                    state = portfolioFilter,
-                    variant = TangemFilterItem.Variant.Transparent,
-                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
-                )
-                PeriodDropdown(periodDropdown = periodDropdown)
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = titleText,
-                    style = TangemTheme.typography3.heading.small,
-                    color = TangemTheme.colors3.text.primary,
-                )
-                TangemFilterItem(
-                    state = portfolioFilter,
-                    variant = TangemFilterItem.Variant.Transparent,
-                )
-            }
-        }
+        PortfolioReviewHeader(portfolioFilter = portfolioFilter, periodDropdown = periodDropdown)
         SpacerH(if (periodDropdown != null) 8.dp else 16.dp)
 
         MarketChart(
@@ -115,6 +79,53 @@ internal fun ForYouPortfolioReview(
                 variant = TangemButton.Variant.Primary,
                 size = TangemButton.Size.X12,
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PortfolioReviewHeader(
+    portfolioFilter: TangemFilterItemUM,
+    periodDropdown: ForYouPeriodDropdownUM?,
+    modifier: Modifier = Modifier,
+) {
+    val titleText = stringResourceSafe(R.string.for_you_portfolio_review_title)
+    if (periodDropdown != null) {
+        Column(modifier = modifier) {
+            Text(
+                text = titleText,
+                style = TangemTheme.typography3.heading.small,
+                color = TangemTheme.colors3.text.primary,
+            )
+            SpacerH(16.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TangemFilterItem(
+                    state = portfolioFilter,
+                    variant = TangemFilterItem.Variant.Transparent,
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                )
+                PeriodDropdown(periodDropdown = periodDropdown)
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = titleText,
+                style = TangemTheme.typography3.heading.small,
+                color = TangemTheme.colors3.text.primary,
+            )
+            TangemFilterItem(
+                state = portfolioFilter,
+                variant = TangemFilterItem.Variant.Transparent,
             )
         }
     }
