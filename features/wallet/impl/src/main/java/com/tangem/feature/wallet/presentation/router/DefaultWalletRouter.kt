@@ -26,6 +26,7 @@ import com.tangem.feature.wallet.navigation.WalletRoute
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokenActionButtonUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
 import com.tangem.features.allservices.api.AllServicesFeatureEntry
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.details.component.DetailsFeatureEntry
@@ -167,7 +168,11 @@ internal class DefaultWalletRouter @Inject constructor(
 
     override fun openCollectibles(userWalletId: UserWalletId) {
         router.push(
-            CollectiblesFeatureEntry(userWalletId = userWalletId, startRoute = CollectiblesStartRoute.Main),
+            CollectiblesFeatureEntry(
+                userWalletId = userWalletId,
+                startRoute = CollectiblesStartRoute.Main,
+                source = CollectiblesEntrySource.MainScreen,
+            ),
         )
     }
 

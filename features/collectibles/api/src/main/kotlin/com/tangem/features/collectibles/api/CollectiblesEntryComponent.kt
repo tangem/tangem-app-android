@@ -9,6 +9,7 @@ interface CollectiblesEntryComponent : ComposableContentComponent {
     data class Params(
         val userWalletId: UserWalletId,
         val startRoute: CollectiblesStartRoute,
+        val source: CollectiblesEntrySource,
     )
 
     interface Factory : ComponentFactory<Params, CollectiblesEntryComponent>
