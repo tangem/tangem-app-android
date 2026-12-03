@@ -1,101 +1,58 @@
-package com.tangem.features.polymarket.impl.fasttrading.banner
+package com.tangem.domain.polymarket.usecase
 
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.models.wallet.isHotWallet
-import com.tangem.domain.polymarket.PolymarketServerClock
-import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketFastTradingState
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.hasSettlingChange
 import com.tangem.domain.polymarket.model.nextPendingSettlingEnd
+import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBanner
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerKind
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyReconciliation
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
-import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
-import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
-import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
-import com.tangem.features.polymarket.impl.fasttrading.tickingAtBoundaries
+import com.tangem.domain.polymarket.tickingAtBoundaries
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import javax.inject.Inject
 
 private val DAY: Duration = Duration.ofDays(1)
 private val ACTIVATED_ANEW = setOf(PolymarketSessionKeyStatus.FAILED, PolymarketSessionKeyStatus.REVOKED)
 
 private typealias Dismissals = Map<PolymarketFastTradingBannerKind, Instant?>
 
-internal class PolymarketFastTradingBannerSource(
+class ObservePolymarketFastTradingBannerUseCase(
     private val observeFastTrading: ObservePolymarketFastTradingUseCase,
-    private val refreshFastTrading: RefreshPolymarketFastTradingUseCase,
     private val bannerStore: PolymarketFastTradingBannerStore,
-    private val featureToggles: PolymarketFeatureToggles,
-    private val getUserWallet: GetUserWalletUseCase,
     private val clock: Clock,
 ) {
 
-    @Inject
-    constructor(
-        observeFastTrading: ObservePolymarketFastTradingUseCase,
-        refreshFastTrading: RefreshPolymarketFastTradingUseCase,
-        bannerStore: PolymarketFastTradingBannerStore,
-        featureToggles: PolymarketFeatureToggles,
-        getUserWallet: GetUserWalletUseCase,
-        serverClock: PolymarketServerClock,
-    ) : this(
-        observeFastTrading = observeFastTrading,
-        refreshFastTrading = refreshFastTrading,
-        bannerStore = bannerStore,
-        featureToggles = featureToggles,
-        getUserWallet = getUserWallet,
-        clock = serverClock.asClock(),
-    )
-
-    fun observe(
+    operator fun invoke(
         userWalletId: UserWalletId,
         rechecks: Flow<Unit>,
         includesUnknownSigners: Boolean,
-    ): Flow<PolymarketFastTradingBanner?> {
-        if (!featureToggles.isPolymarketFastOrdersEnabled) return flowOf(null)
-
-        return combine(
-            flow = observeFastTrading(userWalletId),
-            flow2 = observeDismissals(userWalletId),
-            flow3 = rechecks,
-        ) { state, dismissals, _ -> state to dismissals }
-            .tickingAtBoundaries(clock) { (state, dismissals), now -> nextBoundary(state, dismissals, now) }
-            .map { (stateAndDismissals, now) ->
-                val (state, dismissals) = stateAndDismissals
-                select(
-                    state = state,
-                    dismissals = dismissals,
-                    now = now,
-                    includesUnknownSigners = includesUnknownSigners,
-                )
-            }
-            .distinctUntilChanged()
-    }
-
-    fun isHotWallet(userWalletId: UserWalletId): Boolean = getUserWallet(userWalletId).getOrNull()?.isHotWallet == true
-
-    suspend fun refresh(userWalletId: UserWalletId) {
-        if (featureToggles.isPolymarketFastOrdersEnabled) refreshFastTrading(userWalletId)
-    }
-
-    suspend fun dismiss(userWalletId: UserWalletId, banner: PolymarketFastTradingBanner) {
-        val kind = banner.dismissibleKind() ?: return
-        bannerStore.dismiss(userWalletId = userWalletId, kind = kind, at = clock.instant())
-    }
+    ): Flow<PolymarketFastTradingBanner?> = combine(
+        flow = observeFastTrading(userWalletId),
+        flow2 = observeDismissals(userWalletId),
+        flow3 = rechecks,
+    ) { state, dismissals, _ -> state to dismissals }
+        .tickingAtBoundaries(clock) { (state, dismissals), now -> nextBoundary(state, dismissals, now) }
+        .map { (stateAndDismissals, now) ->
+            val (state, dismissals) = stateAndDismissals
+            select(
+                state = state,
+                dismissals = dismissals,
+                now = now,
+                includesUnknownSigners = includesUnknownSigners,
+            )
+        }
+        .distinctUntilChanged()
 
     private fun observeDismissals(userWalletId: UserWalletId): Flow<Dismissals> = combine(
         PolymarketFastTradingBannerKind.entries.map { kind ->
@@ -115,7 +72,7 @@ internal class PolymarketFastTradingBannerSource(
         if (overview.wallet.sessionKeys.hasSettlingChange(now)) return null
 
         val banner = offerFor(overview.assessment.deviceState, now) ?: return null
-        val kind = banner.dismissibleKind() ?: return banner
+        val kind = banner.dismissibleKind ?: return banner
         return banner.takeUnless { kind.isDismissed(dismissals[kind], now) }
     }
 
@@ -188,11 +145,4 @@ internal class PolymarketFastTradingBannerSource(
         val reconciliation = assessment.reconciliation as? PolymarketSessionKeyReconciliation.Checked ?: return false
         return reconciliation.foreignSigners.isNotEmpty()
     }
-}
-
-private fun PolymarketFastTradingBanner.dismissibleKind(): PolymarketFastTradingBannerKind? = when (this) {
-    PolymarketFastTradingBanner.UnknownSigners -> null
-    PolymarketFastTradingBanner.Activate -> PolymarketFastTradingBannerKind.ACTIVATE
-    is PolymarketFastTradingBanner.Reactivate -> PolymarketFastTradingBannerKind.REACTIVATE
-    is PolymarketFastTradingBanner.Extend -> PolymarketFastTradingBannerKind.EXTEND
 }
