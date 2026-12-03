@@ -8,10 +8,13 @@ import com.tangem.domain.feedback.models.FeedbackEmail
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.PhoneInfo
+import com.tangem.domain.feedback.models.UserWalletsInfo
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.feedback.repository.FeedbackRepository
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -25,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -105,13 +109,35 @@ internal class SendFeedbackEmailUseCaseTest {
         // Assert
         assertThat(email.captured).isEqualTo(
             FeedbackEmail(
-                address = "pay@tangem.com",
+                address = "support@tangem.com",
                 subject = "[Visa] General help",
                 message = "$PREFACE\n\n$EXPECTED_BODY",
                 file = null,
             ),
         )
         coVerify(exactly = 0) { feedbackRepository.getZipLogFile(any(), any()) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("providePayAddressModels")
+    fun `GIVEN Pay email type WHEN invoke without Pay support context THEN email goes to its production mailbox`(
+        model: PayAddressModel,
+    ) = runTest {
+        // Arrange
+        val email = slot<FeedbackEmail>()
+        every { feedbackRepository.sendEmail(capture(email)) } returns Unit.right()
+        every { feedbackRepository.getUserWalletsInfo(any()) } returns UserWalletsInfo(
+            selectedUserWalletId = USER_WALLET_ID.stringValue,
+            totalUserWallets = 1,
+        )
+        coEvery { feedbackRepository.getBlockchainInfoList(any()) } returns emptyList()
+        every { feedbackRepository.getBlockchainErrorInfo(any()) } returns null
+
+        // Act
+        useCase(type = model.type)
+
+        // Assert
+        assertThat(email.captured.address).isEqualTo(model.expectedAddress)
     }
 
     @Test
@@ -149,6 +175,47 @@ internal class SendFeedbackEmailUseCaseTest {
 
     data class NoErrorModel(val isFlagEnabled: Boolean, val paySupportContext: PaySupportContext?)
 
+    private fun providePayAddressModels(): List<PayAddressModel> {
+        val wallet = WalletMetaInfo(userWalletId = USER_WALLET_ID)
+        val disputedTx = mockk<TangemPayTxHistoryItem> { every { jsonRepresentation } returns "{}" }
+        return listOf(
+            PayAddressModel(
+                type = FeedbackEmailType.TangemPay.DirectUserRequest(wallet, CUSTOMER_ID),
+                expectedAddress = "support@tangem.com",
+            ),
+            PayAddressModel(
+                type = FeedbackEmailType.TangemPay.MoneyAccountRequest(wallet, CUSTOMER_ID),
+                expectedAddress = "support@tangem.com",
+            ),
+            PayAddressModel(
+                type = FeedbackEmailType.TangemPay.FailedIssueCard(wallet, CUSTOMER_ID),
+                expectedAddress = "support@tangem.com",
+            ),
+            PayAddressModel(
+                type = FeedbackEmailType.TangemPay.Dispute(disputedTx, wallet, CUSTOMER_ID),
+                expectedAddress = "support@tangem.com",
+            ),
+            PayAddressModel(
+                type = FeedbackEmailType.TangemPay.Withdrawal(wallet, CUSTOMER_ID, providerName = "P", txId = "tx"),
+                expectedAddress = "support@tangem.com",
+            ),
+            PayAddressModel(
+                type = FeedbackEmailType.TangemPay.FeatureIsBeta(wallet, CUSTOMER_ID),
+                expectedAddress = "support@tangem.com",
+            ),
+            PayAddressModel(
+                type = FeedbackEmailType.TangemPay.FeatureIsBeta(wallet.copy(isStart2Coin = true), CUSTOMER_ID),
+                expectedAddress = "support@tangem.com",
+            ),
+            PayAddressModel(
+                type = FeedbackEmailType.TangemPay.KycRejected(wallet, CUSTOMER_ID),
+                expectedAddress = "support@paera.com",
+            ),
+        )
+    }
+
+    data class PayAddressModel(val type: FeedbackEmailType.TangemPay, val expectedAddress: String)
+
     private fun cardScreenMenuContext() = PaySupportContext(
         source = PaySupportSource.CARD_SCREEN_MENU,
         customerId = CUSTOMER_ID,
@@ -163,6 +230,7 @@ internal class SendFeedbackEmailUseCaseTest {
     private companion object {
         const val PREFACE = "Preface"
         const val CUSTOMER_ID = "customer-1"
+        val USER_WALLET_ID = UserWalletId("011")
         val ARCHIVE = File("log.zip")
         val NO_MAIL_APP_ERROR = NoMailAppError(address = "support@tangempay.com", attachment = ARCHIVE)
         val EXPECTED_BODY = """
