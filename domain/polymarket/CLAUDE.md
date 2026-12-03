@@ -46,6 +46,13 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - `PolymarketWalletStatus.UNKNOWN` = keep polling. The run has no deadline and resumes from the reported status.
 - A status poll that fails on the network or with a `5xx` is skipped; the fourth such failure in a row ends the run.
 - Credentials: derive first, create only on "no key yet".
+- Approvals are sent under `PolymarketDepositWalletLock` and hold it until any run sees `READY_TO_TRADE` (freed
+  before `Ready`), an answered refusal or their deadline; `APPROVALS_FAILED` (BFF timeout or relayer failure, not
+  on-chain) keeps it. A new approvals batch takes over the hold up to the later deadline and keeps it if refused;
+  anything else that would refuse it fails the run with retryable `WalletBusy`, before the tap when the run may
+  relay a batch (not onboarded, or fast trading asked) and again right before signing whenever it will (an
+  onboarded wallet's re-approvals included). A hold taken while signing is caught by the approvals submit; the
+  fast trading authorization, handed over unsent, by the session key operation that sends it.
 - `PolymarketOnboardedStore` follows backend reads: `READY_TO_TRADE` records, `NOT_CREATED` clears, others keep.
 - Fast trading asked for with a run is authorized in its one tap: the session key authorization is signed on `n+1`
   behind the approvals (1140 s — the BFF caps a deadline at 20 min by its own clock, the device sets it by its own)
