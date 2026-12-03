@@ -990,9 +990,22 @@ internal class PolymarketFastTradingKeysUMConverterTest {
             ),
             OwnActionsModel(
                 key = ownKey(validUntil = NOW.plus(Duration.ofDays(30))),
+                deviceState = { PolymarketSessionKeyDeviceState.Active(it, isRenewDue = true) },
                 expectedStatus = FastTradingKeyStatusUM.Active(until = "Dec 9, 2026"),
                 isExpiringSoon = true,
                 expectedActions = listOf(FastTradingKeyActionUM.Extend, OWN_REVOKE),
+            ),
+            OwnActionsModel(
+                key = ownKey(validUntil = NOW.plus(Duration.ofDays(29)), renewAfter = NOW.minus(Duration.ofDays(1))),
+                expectedStatus = FastTradingKeyStatusUM.Active(until = "Dec 8, 2026"),
+                expectedActions = listOf(OWN_REVOKE),
+            ),
+            OwnActionsModel(
+                key = ownKey(validUntil = NOW.minus(Duration.ofMinutes(1))),
+                deviceState = { PolymarketSessionKeyDeviceState.Active(it, isRenewDue = true) },
+                listedSigners = setOf(OWN_ADDRESS),
+                expectedStatus = FastTradingKeyStatusUM.Expired(at = "Nov 8, 2026"),
+                expectedActions = listOf(OWN_REVOKE),
             ),
             OwnActionsModel(
                 key = ownKey(validUntil = NOW.plus(Duration.ofDays(29)), renewAfter = NOW.plus(Duration.ofDays(26))),
