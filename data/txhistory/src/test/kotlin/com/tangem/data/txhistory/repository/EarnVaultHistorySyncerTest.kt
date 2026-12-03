@@ -449,6 +449,42 @@ internal class EarnVaultHistorySyncerTest {
         coVerify(exactly = 1) { historySyncStateDao.updateDeltaCursor(SYNC_TYPE, WALLET, "2026-12-02T12:00:00Z") }
     }
 
+    @Test
+    fun `GIVEN walk has row of unknown vault WHEN initial walk THEN stores walk done without delta cursor`() = runTest {
+        // Arrange
+        val known = createEarnVaultTransactionDto(id = "a", updatedAt = "2026-12-02T12:00:00Z")
+        val unknownVault = createEarnVaultTransactionDto(id = "b", vaultId = "new", updatedAt = "2026-12-02T11:00:00Z")
+        stubInitialWalkDone(isDone = false)
+        stubPage(cursor = null, items = listOf(known, unknownVault), nextCursor = null)
+
+        // Act
+        val actual = syncer.sync(USER_WALLET_ID, NETWORK, ADDRESS, MARKETS)
+
+        // Assert
+        assertEitherRight(actual)
+        coVerify(exactly = 1) { dao.upsert(listOf(toEntity(known))) }
+        coVerify(exactly = 1) { historySyncStateDao.upsert(walkDoneState()) }
+    }
+
+    @Test
+    fun `GIVEN refreshed open row of unknown vault WHEN walk THEN delta cursor is not stored`() = runTest {
+        // Arrange
+        val head = createEarnVaultTransactionDto(id = "a", updatedAt = "2026-12-02T12:00:00Z")
+        val unknownVault = createEarnVaultTransactionDto(id = "q1", vaultId = "new", updatedAt = "2026-12-02T11:00:00Z")
+        stubInitialWalkDone(isDone = true)
+        coEvery { dao.existingIds(WALLET, listOf("a")) } returns listOf("a")
+        coEvery { dao.openIds(WALLET, NETWORK, ADDRESS, any()) } returns listOf("q1")
+        stubPage(cursor = null, items = listOf(head), nextCursor = null)
+        coEvery { api.getTransaction("q1") } returns ApiResponse.Success(unknownVault)
+
+        // Act
+        val actual = syncer.sync(USER_WALLET_ID, NETWORK, ADDRESS, MARKETS)
+
+        // Assert
+        assertEitherRight(actual)
+        coVerify(exactly = 0) { historySyncStateDao.updateDeltaCursor(any(), any(), any()) }
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> ApiResponse.Error.cast(): ApiResponse<T> = this as ApiResponse<T>
 

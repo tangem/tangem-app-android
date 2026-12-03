@@ -49,10 +49,6 @@ internal class EarnVaultHistorySyncer @Inject constructor(
         }
     }
 
-    /**
-     * The cursor stays put while a row of a vault the cached markets do not know yet is skipped: a finished operation
-     * never changes again, so a cursor past it would lose it for good.
-     */
     private suspend fun syncDelta(target: Target, deltaCursor: String) {
         var latestUpdatedAt = deltaCursor
         var hasUnknownVaultRows = false
@@ -66,7 +62,7 @@ internal class EarnVaultHistorySyncer @Inject constructor(
                 updatedSince = deltaCursor,
             ).getOrThrow()
             upsert(toEntities(target, page.items))
-            hasUnknownVaultRows = hasUnknownVaultRows || page.items.any { target.findMarket(it) == null }
+            hasUnknownVaultRows = hasUnknownVaultRows || target.hasUnknownVault(page.items)
             latestUpdatedAt = latestUpdatedAt(latestUpdatedAt, page.items) ?: latestUpdatedAt
             cursor = page.nextCursor
         } while (cursor != null)
@@ -83,7 +79,9 @@ internal class EarnVaultHistorySyncer @Inject constructor(
     private suspend fun syncByWalk(target: Target, isInitial: Boolean) {
         val headItems = syncHead(target, isInitial)
         val refreshedItems = refreshOpenRows(target, updatedIds = headItems.mapTo(mutableSetOf()) { it.id })
-        val deltaCursor = latestUpdatedAt(current = null, items = headItems + refreshedItems)
+        val receivedItems = headItems + refreshedItems
+        val deltaCursor = latestUpdatedAt(current = null, items = receivedItems)
+            .takeUnless { target.hasUnknownVault(receivedItems) }
 
         when {
             isInitial -> historySyncStateDao.upsert(
@@ -199,6 +197,12 @@ internal class EarnVaultHistorySyncer @Inject constructor(
         fun findMarket(dto: EarnVaultTransactionDto): EarnVaultMarket? {
             return markets.firstOrNull { it.id.vaultId == dto.vaultId && it.id.networkId == networkId }
         }
+
+        /**
+         * A row of such a vault is skipped, so the cursor must not pass it: a finished operation never changes again
+         * and would be lost for good.
+         */
+        fun hasUnknownVault(items: List<EarnVaultTransactionDto>): Boolean = items.any { findMarket(it) == null }
     }
 
     private companion object {
