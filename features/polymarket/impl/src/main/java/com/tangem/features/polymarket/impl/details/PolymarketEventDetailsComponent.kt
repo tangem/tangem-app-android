@@ -39,7 +39,6 @@ internal class PolymarketEventDetailsComponent(
         navigation = model.quickOrderNavigation,
         hasLiveMarket = { false },
         onLiveMarketClick = {},
-        onPlaced = model::onQuickOrderPlaced,
     )
 
     init {

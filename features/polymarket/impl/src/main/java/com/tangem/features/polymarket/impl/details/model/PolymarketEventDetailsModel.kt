@@ -15,7 +15,6 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.model.PolymarketEventError
-import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
@@ -23,10 +22,10 @@ import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.PolymarketUrlBuilder
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
-import com.tangem.features.polymarket.impl.common.isLiveForQuotes
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
 import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
 import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
+import com.tangem.features.polymarket.impl.common.positions.conditionIdsByAssetId
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketEventChartController
@@ -37,7 +36,6 @@ import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.isMatchScreenEnabled
 import com.tangem.features.polymarket.impl.navigation.kind
 import com.tangem.features.polymarket.impl.quickorder.PolymarketEventOrders
-import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -128,8 +126,6 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         load()
     }
 
-    fun onQuickOrderPlaced(placement: PolymarketQuickOrderPlacement) = positions.onOrderPlaced(placement)
-
     fun onChartPeriodChange(id: String) = chartController.selectPeriod(id)
 
     fun onBackClick() {
@@ -218,11 +214,8 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         refreshContent()
     }
 
-    private fun isTrackingPositions(): Boolean {
-        val loaded = event ?: return false
-        return polymarketFeatureToggles.isPolymarketSportsEnabled && loaded.cryptoWindow == null &&
-            loaded.isLiveForQuotes(game = null)
-    }
+    private fun isTrackingPositions(): Boolean =
+        event?.tracksLivePositions(isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled) == true
 
     private fun updatePositions() {
         val loaded = event
@@ -231,14 +224,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
             positions.follow(emptyMap())
             return
         }
-        positions.follow(
-            buildMap {
-                loaded.markets.forEach { market ->
-                    val conditionId = market.conditionId ?: return@forEach
-                    market.outcomes.forEach { outcome -> put(outcome.assetId, conditionId) }
-                }
-            },
-        )
+        positions.follow(loaded.markets.asSequence().conditionIdsByAssetId())
         if (isResumed) positions.resume()
     }
 
@@ -303,7 +289,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
     private fun onOutcomeClick(marketId: String, assetId: String) {
         val market = event?.markets?.find { it.id == marketId }
         orders.buy(
-            eventTitle = market?.quickOrderTitle()?.takeIf { isTrackingPositions() },
+            eventTitle = market?.quickOrderTitle(eventTitle = event?.title.orEmpty())?.takeIf { isTrackingPositions() },
             eventId = params.eventId,
             marketId = marketId,
             assetId = assetId,
@@ -314,16 +300,9 @@ internal class PolymarketEventDetailsModel @Inject constructor(
     private fun onCashOutClick(bet: PolymarketBetUM) {
         if (!isTrackingPositions()) return
         val market = event?.markets?.find { it.id == bet.marketId } ?: return
-        orders.cashOut(
-            eventTitle = market.quickOrderTitle(),
-            held = positions.state.value,
-            assetId = bet.assetId,
-            market = market,
-        )
+        val eventTitle = market.quickOrderTitle(eventTitle = event?.title.orEmpty())
+        orders.cashOut(eventTitle = eventTitle, held = positions.state.value, assetId = bet.assetId, market = market)
     }
-
-    private fun PolymarketMarket.quickOrderTitle(): String =
-        title.ifBlank { null } ?: groupItemTitle?.ifBlank { null } ?: event?.title.orEmpty()
 
     private fun onClosedMarketsClick() {
         isClosedMarketsExpanded = !isClosedMarketsExpanded
