@@ -90,14 +90,24 @@ internal class EarnVaultTransactionConverterTest {
         assertThat(actual.leftOrNull()).isInstanceOf(EarnVaultError.Parsing::class.java)
     }
 
-    @Test
-    fun `GIVEN malformed expectedBy WHEN convert THEN transaction converted without it`() {
+    @ParameterizedTest
+    @MethodSource("provideMalformedDateModels")
+    fun `GIVEN malformed date WHEN convert THEN transaction converted without it`(model: MalformedDateModel) {
         // Act
-        val actual = converter.convert(input(createTransactionDto(expectedBy = "tomorrow")))
+        val actual = converter.convert(input(model.dto))
 
         // Assert
-        assertThat(actual).isEqualTo(createTransaction(expectedBy = null).right())
+        assertThat(actual).isEqualTo(createTransaction().right())
     }
+
+    data class MalformedDateModel(val field: String, val dto: EarnVaultTransactionDto) {
+        override fun toString(): String = field
+    }
+
+    private fun provideMalformedDateModels() = listOf(
+        MalformedDateModel(field = "expectedBy", dto = createTransactionDto(expectedBy = "tomorrow")),
+        MalformedDateModel(field = "completedAt", dto = createTransactionDto(completedAt = "tomorrow")),
+    )
 
     data class ErrorCodeModel(val dto: EarnVaultTransactionErrorCodeDto?, val expected: EarnVaultTransactionErrorCode) {
         override fun toString(): String = "$dto -> $expected"
