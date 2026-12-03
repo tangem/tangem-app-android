@@ -1,9 +1,9 @@
-package com.tangem.core.analytics.models.event
+package com.tangem.features.commonfeatures.impl.managefunds.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 
-sealed class TransferAnalyticsEvent(
+internal sealed class TransferAnalyticsEvent(
     event: String,
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = "Transfer", event = event, params = params) {

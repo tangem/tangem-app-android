@@ -243,6 +243,8 @@ internal abstract class TokenDetailsModelTestBase {
             dismissIncompleteTransactionUseCase = dismissIncompleteTransactionUseCase,
             offrampLauncher = offrampLauncher,
             analyticsEventsHandler = analyticsEventHandler,
+            jointAccountAnalyticsEvents = mockk(relaxed = true),
+            manageFundsAnalyticsEvents = mockk(relaxed = true),
             vibratorHapticManager = vibratorHapticManager,
             clipboardManager = clipboardManager,
             uiMessageSender = uiMessageSender,
