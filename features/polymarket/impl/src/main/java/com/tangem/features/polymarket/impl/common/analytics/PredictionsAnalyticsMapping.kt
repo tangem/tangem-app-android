@@ -83,7 +83,9 @@ private fun PolymarketOnboardingError.toAnalyticsErrorCode(): PredictionsAnalyti
     is PolymarketOnboardingError.AddressMismatch -> PredictionsAnalytics.AccountSetupErrorCode.AddressMismatch
     PolymarketOnboardingError.DeploymentFailed -> PredictionsAnalytics.AccountSetupErrorCode.DeploymentFailed
     PolymarketOnboardingError.ApprovalsFailed -> PredictionsAnalytics.AccountSetupErrorCode.ApprovalsFailed
-    PolymarketOnboardingError.Unknown -> PredictionsAnalytics.AccountSetupErrorCode.Unknown
+    is PolymarketOnboardingError.WalletBusy,
+    PolymarketOnboardingError.Unknown,
+    -> PredictionsAnalytics.AccountSetupErrorCode.Unknown
 }
 
 internal fun PredictionOrderSide.toAnalyticsAction(): PredictionsAnalytics.OrderAction = when (this) {

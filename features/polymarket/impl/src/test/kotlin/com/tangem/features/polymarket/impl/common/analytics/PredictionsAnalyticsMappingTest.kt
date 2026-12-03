@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.common.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.interactor.PredictionSubmitOrderError
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketCategory
@@ -248,6 +249,10 @@ internal class PredictionsAnalyticsMappingTest {
             failed(
                 error = PolymarketOnboardingError.ApprovalsFailed,
                 expectedParams = mapOf("Result" to "Failed", "Error Code" to "Approvals Failed"),
+            ),
+            failed(
+                error = PolymarketOnboardingError.WalletBusy(PolymarketDepositWalletLock.Busy.APPROVALS),
+                expectedParams = mapOf("Result" to "Failed", "Error Code" to "Unknown"),
             ),
             failed(
                 error = PolymarketOnboardingError.Unknown,
