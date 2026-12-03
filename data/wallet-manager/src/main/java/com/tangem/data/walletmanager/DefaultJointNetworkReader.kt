@@ -93,6 +93,8 @@ internal class DefaultJointNetworkReader @Inject constructor(
         val manager = safeManager(userWalletId, network)
 
         Either.catch {
+            // A failed read is taken for "no module" too: the SDK does not tell them apart. The deployment chosen
+            // on it reverts at gas estimation, so the operation fails before anything is signed
             if (manager.getDeployedYieldModuleAddress() == null) return@catch JointYieldTokenState.NO_MODULE
 
             // The SDK answers a failed read with null, which must not pass for a token the module never held
