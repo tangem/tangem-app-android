@@ -8,11 +8,10 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 
 // Temporary plain text until [REDACTED_TASK_KEY] moves these texts to Lokalise.
+@Suppress("TooManyFunctions")
 internal object VaultTexts {
 
     val curator: TextReference = stringReference("Curator")
-
-    val withdrawalInProgress: TextReference = stringReference("Withdrawal in progress")
 
     val depositsPaused: TextReference = stringReference("Deposits are paused by the provider.")
 
@@ -26,31 +25,30 @@ internal object VaultTexts {
 
     val vaultUnavailable: TextReference = stringReference("This vault is unavailable right now. Try again later.")
 
-    val chooseAmountTitle: TextReference = stringReference("You choose the amount")
-
-    val moneyWorksTitle: TextReference = stringReference("Your money starts working")
-
-    val feesTitle: TextReference = stringReference("Simple fees")
-
-    val watchItGrowText: TextReference = stringReference("Your vault balance grows as the strategies earn yield.")
-
     val takeItBackInstantText: TextReference =
         stringReference("Withdraw whenever you like. Withdrawals are usually instant.")
 
-    val depositInProgressSubtitle: TextReference =
-        stringReference("Your deposit is on its way to the vault. It starts earning once the network confirms it")
+    val depositOnceTitle: TextReference = stringReference("Deposit once")
 
-    val depositDoneSubtitle: TextReference = stringReference("Your deposit is in the vault and earning")
+    val curatedTitle: TextReference = stringReference("Professionally curated")
+
+    val alwaysYoursTitle: TextReference = stringReference("Always yours")
+
+    val alwaysYoursText: TextReference =
+        stringReference("Self-custodial. Your assets stay on-chain and only your card can move them.")
+
+    const val FALLBACK_VAULT_NAME = "ETH Enhanced Yield"
 
     val withdrawalFailedTitle: TextReference = stringReference("Withdrawal failed")
 
-    val withdrawalFailedSubtitle: TextReference =
-        stringReference("Your funds are safe and still earning in the vault. Please try again later.")
+    val depositFailedMessage: TextReference = stringReference("We couldn't deposit your assets. Please try again.")
 
-    val withdrawalStepFailedSubtitle: TextReference = stringReference(
+    val withdrawalFailedMessage: TextReference = stringReference(
         "We couldn't complete your withdrawal. Your funds are safe and still earning in the vault. " +
             "Please try again later.",
     )
+
+    val withdrawalReturnedTitle: TextReference = stringReference("Withdrawal returned")
 
     val withdrawalInstantSubtitle: TextReference = stringReference("This withdrawal will be instant.")
 
@@ -63,6 +61,21 @@ internal object VaultTexts {
 
     fun depositing(amount: String): TextReference = stringReference("Depositing $amount")
 
+    fun depositingSubtitle(symbol: String, account: TextReference, vaultName: String): TextReference =
+        combinedReference(
+            stringReference("Your $symbol in "),
+            account,
+            stringReference(" is being deposited into the $vaultName Vault, this may take a few minutes"),
+        )
+
+    fun depositedSubtitle(vaultName: String): TextReference = stringReference("Now earning in the $vaultName Vault")
+
+    fun withdrawalReturned(amount: String, vaultName: String): TextReference =
+        stringReference("$amount is back in $vaultName.")
+
+    fun withdrawAfterDeposit(lock: TextReference): TextReference =
+        combinedReference(stringReference("You can withdraw "), lock, stringReference(" after this deposit"))
+
     fun unwrapPendingSubtitle(wrappedSymbol: String): TextReference =
         stringReference("You received $wrappedSymbol. Unwrap it to ETH on the Ethereum page.")
 
@@ -73,7 +86,7 @@ internal object VaultTexts {
     )
 
     fun withdrawalsValue(withdrawal: TextReference): TextReference =
-        combinedReference(stringReference("Up to "), withdrawal)
+        combinedReference(stringReference("Expected within "), withdrawal)
 
     fun withdrawalsInfo(withdrawal: TextReference): TextReference = combinedReference(
         stringReference("Withdrawals may take up to "),
@@ -83,13 +96,14 @@ internal object VaultTexts {
         ),
     )
 
-    fun chooseAmountText(symbol: String): TextReference =
-        stringReference("Pick how much $symbol to deposit. The rest stays in your wallet, untouched.")
+    fun depositOnceText(curator: String): TextReference =
+        stringReference("One tap of your card. $curator takes it from there.")
 
-    fun curatorText(curator: String): TextReference = stringReference(
-        "$curator, the vault curator, puts it to work across DeFi strategies. Any yield is compounded. " +
-            "Nothing to manage.",
+    fun curatedText(curator: String, symbol: String): TextReference = stringReference(
+        "$curator runs an audited $symbol strategy with strict risk limits. Your $symbol stays $symbol.",
     )
+
+    fun curatedFootnote(curator: String): TextReference = stringReference("Audited strategy curated by $curator")
 
     fun feesText(performanceFee: String): TextReference =
         stringReference("A $performanceFee performance fee is taken from the yield you earn.")
@@ -100,13 +114,13 @@ internal object VaultTexts {
     )
 
     fun takeItBackText(withdrawal: TextReference): TextReference = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
+        stringReference("Withdraw whenever you like. A withdrawal completes within "),
         withdrawal,
         stringReference("."),
     )
 
     fun takeItBackWithLockText(withdrawal: TextReference, lock: TextReference): TextReference = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
+        stringReference("Withdraw whenever you like. A withdrawal completes within "),
         withdrawal,
         stringReference(". After each deposit, withdrawals are locked for "),
         lock,
@@ -121,6 +135,20 @@ internal object VaultTexts {
         lock,
         stringReference("."),
     )
+
+    fun vaultTitle(name: String): TextReference = stringReference("$name Vault")
+
+    fun vaultSubtitle(currencyName: String, networkName: String): TextReference =
+        stringReference("$currencyName in $networkName")
+
+    fun lockNotice(lock: TextReference, minutesLeft: Int): TextReference = combinedReference(
+        stringReference("Withdrawals are locked for "),
+        lock,
+        stringReference(" after each deposit.\n"),
+        lockTimeLeft(minutesLeft),
+    )
+
+    fun lockTimeLeft(minutesLeft: Int): TextReference = stringReference("Approximate time: $minutesLeft min.")
 
     fun minutes(count: Int): TextReference = stringReference(if (count == 1) "1 minute" else "$count minutes")
 

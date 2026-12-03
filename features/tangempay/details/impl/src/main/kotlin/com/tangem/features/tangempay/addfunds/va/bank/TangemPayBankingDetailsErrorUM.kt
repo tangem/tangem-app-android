@@ -1,6 +1,9 @@
+@file:RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
+
 package com.tangem.features.tangempay.addfunds.va.bank
 
 import androidx.compose.runtime.Immutable
+import com.tangem.utils.annotations.RemoveWithToggle
 
 /**
  * UI state for the "couldn't load banking details" bottom sheet (VA MVP0, TWI-1638).

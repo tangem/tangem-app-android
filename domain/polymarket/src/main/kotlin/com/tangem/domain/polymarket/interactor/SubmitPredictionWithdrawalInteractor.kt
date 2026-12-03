@@ -43,13 +43,15 @@ sealed interface PredictionWithdrawalFailure {
 
     data object NonceUnavailable : PredictionWithdrawalFailure
 
-    data object WalletBusy : PredictionWithdrawalFailure
+    data class WalletBusy(val by: PolymarketDepositWalletLock.Busy) : PredictionWithdrawalFailure
 
     data class SigningFailed(val error: PolymarketSigningError) : PredictionWithdrawalFailure
 
     data object Expired : PredictionWithdrawalFailure
 
     data class Rejected(val error: PredictionWithdrawError) : PredictionWithdrawalFailure
+
+    data object Unconfirmed : PredictionWithdrawalFailure
 
     data class PersistenceFailed(val cause: Throwable) : PredictionWithdrawalFailure
 }
@@ -113,7 +115,7 @@ class SubmitPredictionWithdrawalInteractor(
         prepared: PreparedPredictionWithdrawal,
     ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> =
         depositWalletLock.withBatchOrBusy(prepared.userWalletId) { confirmLocked(prepared) }
-            .getOrElse { walletBusy() }
+            .getOrElse(::walletBusy)
 
     private suspend fun confirmLocked(
         prepared: PreparedPredictionWithdrawal,
@@ -149,27 +151,53 @@ class SubmitPredictionWithdrawalInteractor(
             store.save(prepared.userWalletId, PredictionWithdrawalRecord(batch = batch, transactionId = null))
         }.getOrElse { raise(PredictionWithdrawalFailure.PersistenceFailed(it)) }
 
-        send(userWalletId = prepared.userWalletId, walletId = prepared.walletId, batch = batch)
+        send(userWalletId = prepared.userWalletId, walletId = prepared.walletId, batch = batch, isResend = false)
     }
 
     /** @return the receipt for the persisted batch, submitted again as signed, with no new signature or nonce */
     suspend fun resend(
         userWalletId: UserWalletId,
         walletId: String,
+        followsRefusal: Boolean = false,
+    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> = resendRecorded(
+        userWalletId = userWalletId,
+        walletId = walletId,
+        isUnacknowledgedOnly = false,
+        followsRefusal = followsRefusal,
+    )
+
+    suspend fun resendUnacknowledged(
+        userWalletId: UserWalletId,
+        walletId: String,
+    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> = resendRecorded(
+        userWalletId = userWalletId,
+        walletId = walletId,
+        isUnacknowledgedOnly = true,
+        followsRefusal = false,
+    )
+
+    private suspend fun resendRecorded(
+        userWalletId: UserWalletId,
+        walletId: String,
+        isUnacknowledgedOnly: Boolean,
+        followsRefusal: Boolean,
     ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> =
-        depositWalletLock.withBatchOrBusy(userWalletId) {
+        depositWalletLock.withBatchOrBusy(userWalletId, isOwnWithdrawal = true) {
             either {
                 val record = readRecordLocked(userWalletId) ?: raise(PredictionWithdrawalFailure.NothingToResend)
+                ensure(!isUnacknowledgedOnly || record.transactionId == null) {
+                    PredictionWithdrawalFailure.NothingToResend
+                }
                 ensure(record.transactionId != null || !record.isPastDeadline()) {
                     PredictionWithdrawalFailure.Expired
                 }
 
-                send(userWalletId = userWalletId, walletId = walletId, batch = record.batch)
+                send(userWalletId = userWalletId, walletId = walletId, batch = record.batch, isResend = !followsRefusal)
             }
-        }.getOrElse { walletBusy() }
+        }.getOrElse(::walletBusy)
 
     suspend fun discardUnsent(prepared: PreparedPredictionWithdrawal): Either<PredictionWithdrawalFailure, Unit> =
-        depositWalletLock.withBatchOrBusy(prepared.userWalletId) {
+        depositWalletLock.withBatchOrBusy(prepared.userWalletId, isOwnWithdrawal = true) {
             either {
                 val userWalletId = prepared.userWalletId
                 val record = readStoredRecord(userWalletId)
@@ -180,7 +208,7 @@ class SubmitPredictionWithdrawalInteractor(
                     .getOrElse { raise(PredictionWithdrawalFailure.PersistenceFailed(it)) }
                 TangemLogger.i("The unsent withdrawal was discarded")
             }
-        }.getOrElse { walletBusy() }
+        }.getOrElse(::walletBusy)
 
     private fun PredictionWithdrawalBatch.isSignedFrom(prepared: PreparedPredictionWithdrawal): Boolean =
         ownerAddress == prepared.ownerAddress && deadline == prepared.deadline && call == prepared.call
@@ -188,17 +216,27 @@ class SubmitPredictionWithdrawalInteractor(
     private fun PredictionWithdrawalRecord.isPastDeadline(): Boolean =
         PolymarketRelayerDeadline.isExpired(deadline = batch.deadline, nowMillis = clock.millis())
 
-    private fun walletBusy(): Either<PredictionWithdrawalFailure, Nothing> {
-        TangemLogger.i("Polymarket withdrawal refused: a session key operation holds the deposit wallet")
-        return PredictionWithdrawalFailure.WalletBusy.left()
+    private fun walletBusy(by: PolymarketDepositWalletLock.Busy): Either<PredictionWithdrawalFailure, Nothing> {
+        TangemLogger.i("Polymarket withdrawal refused: the deposit wallet is held by $by")
+        return when (by) {
+            PolymarketDepositWalletLock.Busy.WITHDRAWAL -> PredictionWithdrawalFailure.AlreadyInFlight
+            else -> PredictionWithdrawalFailure.WalletBusy(by)
+        }.left()
     }
 
     private suspend fun Raise<PredictionWithdrawalFailure>.send(
         userWalletId: UserWalletId,
         walletId: String,
         batch: PredictionWithdrawalBatch,
+        isResend: Boolean,
     ): PredictionWithdrawalReceipt {
-        val receipt = withdrawRepository.submit(walletId = walletId, batch = batch).getOrElse { error ->
+        val first = withdrawRepository.submit(walletId = walletId, batch = batch)
+        val wasUnanswered = first.leftOrNull() == PredictionWithdrawError.Network
+        val submitted = if (wasUnanswered) withdrawRepository.submit(walletId = walletId, batch = batch) else first
+        val receipt = submitted.getOrElse { error ->
+            if (isResend || wasUnanswered) {
+                raise(failureOfResend(userWalletId = userWalletId, error = error, wasUnanswered = wasUnanswered))
+            }
             if (error.recordedNothing()) clearRecord(userWalletId)
             raise(PredictionWithdrawalFailure.Rejected(error))
         }
@@ -208,6 +246,23 @@ class SubmitPredictionWithdrawalInteractor(
         }.onFailure { TangemLogger.e("Failed to record the accepted withdrawal ${receipt.transactionId}", it) }
 
         return receipt
+    }
+
+    private suspend fun failureOfResend(
+        userWalletId: UserWalletId,
+        error: PredictionWithdrawError,
+        wasUnanswered: Boolean,
+    ): PredictionWithdrawalFailure = when {
+        error is PredictionWithdrawError.NonceTaken || error is PredictionWithdrawError.Conflict -> {
+            clearRecord(userWalletId)
+            PredictionWithdrawalFailure.Rejected(error)
+        }
+        error == PredictionWithdrawError.WalletNotAuthorized && !wasUnanswered ->
+            PredictionWithdrawalFailure.Rejected(error)
+        else -> {
+            TangemLogger.e("The resent withdrawal got no usable answer, it may still go through: $error")
+            PredictionWithdrawalFailure.Unconfirmed
+        }
     }
 
     private suspend fun Raise<PredictionWithdrawalFailure>.readStoredRecord(
@@ -231,21 +286,6 @@ class SubmitPredictionWithdrawalInteractor(
             .onFailure { TangemLogger.e("Failed to clear the withdrawal the relayer did not record", it) }
     }
 
-    private fun PredictionWithdrawError.recordedNothing(): Boolean = when (this) {
-        is PredictionWithdrawError.RelayerRejected,
-        is PredictionWithdrawError.InvalidRequest,
-        is PredictionWithdrawError.NonceTaken,
-        is PredictionWithdrawError.Conflict,
-        -> true
-        PredictionWithdrawError.Unauthorized,
-        PredictionWithdrawError.WalletNotAuthorized,
-        PredictionWithdrawError.RelayerUnavailable,
-        PredictionWithdrawError.NotFound,
-        PredictionWithdrawError.Network,
-        is PredictionWithdrawError.Unexpected,
-        -> false
-    }
-
     data class Params(
         val userWalletId: UserWalletId,
         val walletId: String,
@@ -256,4 +296,20 @@ class SubmitPredictionWithdrawalInteractor(
         val toTokenAddress: String,
         val recipientAddress: String,
     )
+}
+
+fun PredictionWithdrawError.recordedNothing(): Boolean = when (this) {
+    is PredictionWithdrawError.RelayerRejected,
+    is PredictionWithdrawError.InvalidRequest,
+    is PredictionWithdrawError.NonceTaken,
+    is PredictionWithdrawError.Conflict,
+    PredictionWithdrawError.NoConnection,
+    -> true
+    PredictionWithdrawError.Unauthorized,
+    PredictionWithdrawError.WalletNotAuthorized,
+    PredictionWithdrawError.RelayerUnavailable,
+    PredictionWithdrawError.NotFound,
+    PredictionWithdrawError.Network,
+    is PredictionWithdrawError.Unexpected,
+    -> false
 }

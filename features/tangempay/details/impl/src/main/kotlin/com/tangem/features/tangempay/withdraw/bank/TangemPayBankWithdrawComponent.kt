@@ -128,6 +128,7 @@ internal class TangemPayBankWithdrawComponent(
                 isMxnEnabled = model.isMxnEnabled,
                 onDoneClick = params.onCloseFlow,
             ),
+            onShown = model::onSuccessShown,
         )
         is TangemPayBankWithdrawInnerRoute.Edit -> editChild(step = config, componentContext = componentContext)
     }
@@ -138,6 +139,7 @@ internal class TangemPayBankWithdrawComponent(
             params = TangemPayBankWithdrawPreviewComponent.Params(
                 sourceAccount = params.sourceAccount,
                 draft = model.draft,
+                isSuccessShown = model.isSuccessShown,
                 onOrderCreated = model::onOrderCreated,
                 onTransferSent = model::onTransferSent,
                 onDestinationChanged = model::onDestinationChanged,

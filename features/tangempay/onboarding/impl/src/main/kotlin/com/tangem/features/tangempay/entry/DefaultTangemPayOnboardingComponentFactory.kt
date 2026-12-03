@@ -30,6 +30,7 @@ internal class DefaultTangemPayOnboardingComponentFactory @Inject constructor(
             params = when (val mode = entry.mode) {
                 is OnboardingMode.ContinueOnboarding -> OnboardingParams.ContinueOnboarding(
                     userWalletId = mode.userWalletId,
+                    kycOrigin = mode.kycOrigin,
                 )
                 is OnboardingMode.FirstSetup -> OnboardingParams.HotWalletOnboarding(
                     userWalletId = mode.userWalletId,

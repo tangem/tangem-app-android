@@ -18,7 +18,9 @@ import com.tangem.data.tangempay.flow.DefaultPaymentAccountStatusProducer
 import com.tangem.data.tangempay.repository.*
 import com.tangem.data.tangempay.store.CashbackSummaryStore
 import com.tangem.data.tangempay.store.DefaultAccountRecentsStore
+import com.tangem.data.tangempay.store.DefaultBankWithdrawAttemptStore
 import com.tangem.data.tangempay.store.DefaultKycAdditionalInfoPopupStore
+import com.tangem.data.tangempay.store.DefaultTangemPayKycStore
 import com.tangem.data.tangempay.store.PaymentAccountStatusesStore
 import com.tangem.data.tangempay.store.TangemPayStorage
 import com.tangem.data.tangempay.usecase.DefaultGetTangemPayCustomerIdUseCase
@@ -53,6 +55,7 @@ import com.tangem.spend.datasource.tangempay.TangemPayApi
 import com.tangem.spend.datasource.tangempay.store.entity.CashbackSummaryDM
 import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
 import com.tangem.spend.datasource.tangempay.entity.PaymentAccountStatusValueDM
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.data.tangempay.store.DefaultOrdersStore
@@ -301,6 +304,29 @@ internal interface TangemPayDataModule {
             @NetworkJson json: Json,
         ): OrdersStore {
             return DefaultOrdersStore(prefs = prefs, spendPreferencesKeys = spendPreferencesKeys, json = json)
+        }
+
+        @Provides
+        @Singleton
+        fun provideBankWithdrawAttemptStore(
+            prefs: AppPreferencesStore,
+            spendPreferencesKeys: SpendPreferencesKeys,
+            @NetworkJson json: Json,
+        ): BankWithdrawAttemptStore {
+            return DefaultBankWithdrawAttemptStore(
+                prefs = prefs,
+                spendPreferencesKeys = spendPreferencesKeys,
+                json = json,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideTangemPayKycStore(
+            prefs: AppPreferencesStore,
+            spendPreferencesKeys: SpendPreferencesKeys,
+        ): TangemPayKycStore {
+            return DefaultTangemPayKycStore(prefs = prefs, spendPreferencesKeys = spendPreferencesKeys)
         }
 
         @Provides
@@ -625,6 +651,7 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
+        @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
         fun provideGetBankCredentialsUseCase(onboardingRepository: OnboardingRepository): GetBankCredentialsUseCase {
             return GetBankCredentialsUseCase(onboardingRepository = onboardingRepository)
         }

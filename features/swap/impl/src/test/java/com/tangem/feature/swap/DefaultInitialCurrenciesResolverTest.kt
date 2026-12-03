@@ -22,6 +22,7 @@ import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawSourceStatusUseCase
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.swap.domain.account.AccountUnderlyingCurrencies
@@ -47,6 +48,7 @@ internal class DefaultInitialCurrenciesResolverTest {
     private val rampStateManager = mockk<RampStateManager>()
     private val accountUnderlyingCurrencies = mockk<AccountUnderlyingCurrencies>()
     private val getPredictionDepositCurrencyStatusesUseCase = mockk<GetPredictionDepositCurrencyStatusesUseCase>()
+    private val getPredictionWithdrawSourceStatusUseCase = mockk<GetPredictionWithdrawSourceStatusUseCase>()
 
     private val userWalletId = UserWalletId("0011")
     private val userWallet = mockk<UserWallet> {
@@ -59,6 +61,7 @@ internal class DefaultInitialCurrenciesResolverTest {
         rampStateManager = rampStateManager,
         accountUnderlyingCurrencies = accountUnderlyingCurrencies,
         getPredictionDepositCurrencyStatusesUseCase = getPredictionDepositCurrencyStatusesUseCase,
+        getPredictionWithdrawSourceStatusUseCase = getPredictionWithdrawSourceStatusUseCase,
     )
 
     private var uniqueIndex = 0
@@ -68,6 +71,9 @@ internal class DefaultInitialCurrenciesResolverTest {
         coEvery { getUserWalletUseCase(userWalletId) } returns userWallet.right()
         coEvery { accountUnderlyingCurrencies.get(any()) } returns emptyList()
         coEvery { getPredictionDepositCurrencyStatusesUseCase(any()) } returns emptyList()
+        coEvery { getPredictionWithdrawSourceStatusUseCase(userWalletId, any()) } coAnswers {
+            (secondArg<PredictionAccountStatusValue>() as? PredictionAccountStatusValue.Active)?.cryptoCurrencyStatus
+        }
     }
 
     // region no initial currency
@@ -2255,6 +2261,63 @@ internal class DefaultInitialCurrenciesResolverTest {
     ) {
         override fun toString(): String = "$source token, $accountFlow"
     }
+
+    @Test
+    fun `GIVEN a prediction withdrawal without a bridge deposit address WHEN resolved THEN the deposit wallet is FROM`() =
+        runTest {
+            // Arrange
+            val walletStatus = createCurrencyStatus(mockCryptoCurrency(), fiatAmount = BigDecimal("100"))
+            val collateral = mockAccountToken()
+            val depositWalletStatus = createCurrencyStatus(collateral, fiatAmount = BigDecimal("50"))
+            val predictionStatus = createPredictionAccountStatus(collateralStatus = null)
+            setupSupplier(listOf(createCryptoPortfolioAccountStatus(listOf(walletStatus)), predictionStatus))
+            setupAvailabilityForAnyCurrency()
+            coEvery {
+                getPredictionWithdrawSourceStatusUseCase(userWalletId, predictionStatus.value)
+            } returns depositWalletStatus
+
+            // Act
+            val (from, to) = resolver.invoke(
+                userWalletId,
+                initialCryptoCurrency = collateral,
+                swapCurrencyPosition = CurrencyPosition.FROM,
+                accountFlow = AccountFlow.PredictionWithdraw,
+            )
+
+            // Assert
+            assertThat(from?.status).isSameInstanceAs(depositWalletStatus)
+            assertThat(from?.account).isEqualTo(Account.Prediction(userWalletId))
+            assertThat(to).isNull()
+        }
+
+    @Test
+    fun `GIVEN a prediction withdrawal without a stored deposit wallet WHEN resolved THEN nothing resolves`() =
+        runTest {
+            // Arrange
+            val walletStatus = createCurrencyStatus(mockCryptoCurrency(), fiatAmount = BigDecimal("100"))
+            val collateral = mockAccountToken()
+            val collateralStatus = createCurrencyStatus(collateral, fiatAmount = BigDecimal("50"))
+            setupSupplier(
+                listOf(
+                    createCryptoPortfolioAccountStatus(listOf(walletStatus)),
+                    createPredictionAccountStatus(collateralStatus = collateralStatus),
+                ),
+            )
+            setupAvailabilityForAnyCurrency()
+            coEvery { getPredictionWithdrawSourceStatusUseCase(userWalletId, any()) } returns null
+
+            // Act
+            val (from, to) = resolver.invoke(
+                userWalletId,
+                initialCryptoCurrency = collateral,
+                swapCurrencyPosition = CurrencyPosition.FROM,
+                accountFlow = AccountFlow.PredictionWithdraw,
+            )
+
+            // Assert
+            assertThat(from).isNull()
+            assertThat(to).isNull()
+        }
 
     @Test
     fun `GIVEN a prediction account without a confirmed address WHEN the collateral is asked for THEN nothing resolves`() =

@@ -26,6 +26,7 @@ dependencies {
 
     /** Core modules */
     implementation(projects.core.decompose)
+    api(projects.core.navigation)
     implementation(projects.core.ui)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)

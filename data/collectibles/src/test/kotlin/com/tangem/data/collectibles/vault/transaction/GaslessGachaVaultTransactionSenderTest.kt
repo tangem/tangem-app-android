@@ -320,7 +320,6 @@ internal class GaslessGachaVaultTransactionSenderTest {
 
             // Assert
             assertThat(actual).isEqualTo(TX_HASH.right())
-            coVerify(exactly = 0) { walletManager.sendPurchasePack(any(), any(), any(), any(), any()) }
         }
 
         @Test

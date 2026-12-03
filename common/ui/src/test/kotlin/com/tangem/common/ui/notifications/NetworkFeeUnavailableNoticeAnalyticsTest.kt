@@ -1,7 +1,6 @@
 package com.tangem.common.ui.notifications
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.NetworkFeeUnavailableAnalyticsEvent
 import io.mockk.clearMocks
 import io.mockk.mockk
 import io.mockk.verify

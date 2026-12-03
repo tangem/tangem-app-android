@@ -249,14 +249,13 @@ internal class DefaultCollectiblesRepositoryTest {
         fun `GIVEN the pool was paged WHEN getPrizePoolNft THEN the card is served from it`() = runTest {
             // Arrange
             coEvery {
-                collectiblesApi.getMachineNfts(userWalletId = any(), externalId = any(), cursor = any(), limit = any())
+                collectiblesApi.getMachineNfts(externalId = any(), cursor = any(), limit = any())
             } returns ApiResponse.Success(MachineFactory.createNftsResponse())
             val actions = MutableSharedFlow<CollectibleGachaMachineNftsBatchAction>(replay = 1)
             val sourceScope = testSourceScope()
             repository.getMachineNftsBatchFlow(
                 context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
                 batchSize = 50,
-                userWalletId = userWalletId,
             )
             actions.emit(BatchAction.Reload(requestParams = MachineFactory.createNftsListConfig()))
             advanceUntilIdle()

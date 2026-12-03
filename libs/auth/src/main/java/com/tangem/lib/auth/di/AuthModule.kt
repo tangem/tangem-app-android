@@ -10,16 +10,19 @@ import com.tangem.common.services.secure.SecureStorage
 import com.tangem.lib.auth.api.AuthApi
 import com.tangem.lib.auth.api.config.Auth
 import com.tangem.lib.auth.api.config.AuthServiceConfig
+import com.tangem.core.remote.ApiSerialization
 import com.tangem.core.remote.RetrofitApiSpec
 import com.tangem.core.remote.RetrofitFactory
 import com.tangem.core.remote.auth.SessionAuthAuthenticator
 import com.tangem.core.remote.auth.SessionAuthInterceptor
 import com.tangem.core.remote.build
 import com.tangem.core.remote.config.ApiConfig
+import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.lib.auth.attestation.AttestationProvider
 import com.tangem.lib.auth.devicekey.DeviceKeyManager
+import com.tangem.lib.auth.devicekey.internal.AndroidStrongBoxKeyDetector
 import com.tangem.lib.auth.devicekey.internal.DefaultDeviceKeyManager
 import com.tangem.lib.auth.devicekey.internal.DisabledDeviceKeyManager
 import com.tangem.lib.auth.dpop.DpopProofFactory
@@ -72,6 +75,9 @@ internal object AuthModule {
 
     private val NONCE_REQUEST_TIMEOUT = 5.seconds
 
+    private val NetworkFeatureToggles.serialization: ApiSerialization
+        get() = if (isKotlinxSerializationEnabled) ApiSerialization.KOTLINX else ApiSerialization.MOSHI
+
     @Provides
     @IntoMap
     @StringKey(Auth.KEY)
@@ -81,7 +87,7 @@ internal object AuthModule {
 
     @Provides
     @Singleton
-    fun provideAuthApi(factory: RetrofitFactory): AuthApi {
+    fun provideAuthApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): AuthApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = Auth.ID,
@@ -93,6 +99,7 @@ internal object AuthModule {
                 shouldUseSessionAuth = true,
                 shouldSaveLogs = false,
                 isLoggable = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -100,12 +107,17 @@ internal object AuthModule {
     @Provides
     @Singleton
     fun provideDeviceKeyManager(
+        @ApplicationContext context: Context,
         dispatchers: CoroutineDispatcherProvider,
         analyticsExceptionHandler: AnalyticsExceptionHandler,
     ): DeviceKeyManager {
         return runCatching {
             val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            DefaultDeviceKeyManager(keyStore, dispatchers)
+            DefaultDeviceKeyManager(
+                keyStore = keyStore,
+                strongBoxKeyDetector = AndroidStrongBoxKeyDetector(context.packageManager),
+                dispatchers = dispatchers,
+            )
         }.getOrElse { e ->
             TangemLogger.e("Failed to init AndroidKeyStore, falling back to disabled DeviceKeyManager", e)
             analyticsExceptionHandler.sendException(ExceptionAnalyticsEvent(exception = e))

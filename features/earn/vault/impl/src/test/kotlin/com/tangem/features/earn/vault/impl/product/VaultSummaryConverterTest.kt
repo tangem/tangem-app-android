@@ -3,14 +3,19 @@ package com.tangem.features.earn.vault.impl.product
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.pluralReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.navigation.EarnNavigationAction
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
+import com.tangem.features.earn.product.api.product.EarnProductCard
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnRisk
 import com.tangem.features.earn.product.api.product.ProductAvailability
@@ -32,6 +37,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 
 internal class VaultSummaryConverterTest {
 
@@ -157,6 +164,60 @@ internal class VaultSummaryConverterTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Card {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun withdrawals(model: WithdrawalsModel) {
+            // Act
+            val actual = summaryOf(state("a", withdrawalPeriod = model.period)).card?.withdrawals
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        @Test
+        fun `GIVEN market name with token symbol prefix WHEN convert THEN label drops the prefix`() {
+            // Act
+            val actual = summaryOf(state("a", name = "ETH Enhanced Yield")).card?.label
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                resourceReference(R.string.earn_yield_picker_card_vault_label, wrappedList("Enhanced Yield")),
+            )
+        }
+
+        @Test
+        fun `GIVEN market name without token symbol prefix WHEN convert THEN label keeps the name`() {
+            // Act
+            val actual = summaryOf(state("a", name = "Enhanced Yield")).card?.label
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                resourceReference(R.string.earn_yield_picker_card_vault_label, wrappedList("Enhanced Yield")),
+            )
+        }
+
+        private fun provideTestModels() = listOf(
+            WithdrawalsModel(period = Duration.ZERO, expected = INSTANT),
+            WithdrawalsModel(period = (-1).hours, expected = INSTANT),
+            WithdrawalsModel(period = 1.hours, expected = days(1)),
+            WithdrawalsModel(period = 24.hours, expected = days(1)),
+            WithdrawalsModel(period = 25.hours, expected = days(2)),
+            WithdrawalsModel(period = 72.hours, expected = days(3)),
+        )
+
+        private fun days(count: Int) = pluralReference(
+            id = R.plurals.earn_yield_picker_card_withdrawal_days,
+            count = count,
+            formatArgs = wrappedList(count),
+        )
+    }
+
+    data class WithdrawalsModel(val period: Duration, val expected: TextReference)
+
     data class PositionModel(
         val state: VaultPositionState,
         val expected: EarnPositionSummary? = null,
@@ -169,10 +230,14 @@ internal class VaultSummaryConverterTest {
         isDepositsEnabled: Boolean = true,
         isStale: Boolean = false,
         position: VaultPositionState = VaultPositionState.None,
+        name: String = vaultId,
+        withdrawalPeriod: Duration = Duration.ZERO,
     ): VaultMarketState = VaultTestFactory.createMarketState(
         currency = currency,
         market = MockEarnVault.createMarket(
             vaultId = vaultId,
+            name = name,
+            withdrawalPeriod = withdrawalPeriod,
             currentApy = currentApy,
             isDepositsEnabled = isDepositsEnabled,
             isStale = isStale,
@@ -206,11 +271,16 @@ internal class VaultSummaryConverterTest {
         source = source,
         onClickAction = onClickAction,
         title = stringReference(vaultId),
+        card = EarnProductCard(
+            label = resourceReference(R.string.earn_yield_picker_card_vault_label, wrappedList(vaultId)),
+            withdrawals = INSTANT,
+        ),
     )
 
     private companion object {
         val RATE = EarnProductRate(fraction = BigDecimal("0.05"), type = EarnRateType.APY)
         val RATE_TEXT = stringReference("APY 5.00%")
         val NO_RATE_TEXT = stringReference("APY N/A")
+        val INSTANT = resourceReference(R.string.earn_yield_picker_card_instant_withdrawals)
     }
 }

@@ -60,6 +60,8 @@ dependencies {
 
     // region Domain
     api(projects.domain.collectibles)
+    implementation(projects.domain.blockaid)
+    implementation(projects.domain.blockaid.models)
     implementation(projects.domain.card)
     implementation(projects.domain.walletManager)
     implementation(projects.domain.collectibles.models)

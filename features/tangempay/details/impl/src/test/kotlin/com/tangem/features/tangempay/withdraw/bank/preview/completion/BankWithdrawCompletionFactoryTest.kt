@@ -23,8 +23,12 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class BankWithdrawCompletionFactoryTest {
 
     private val userWalletId = UserWalletId("011")
@@ -90,6 +94,8 @@ internal class BankWithdrawCompletionFactoryTest {
         coEvery { speiCompletion.complete(any(), any()) } returns Unit
         coEvery { routeCompletion.prepare(any(), any()) } returns Unit
         coEvery { speiCompletion.prepare(any(), any()) } returns Unit
+        coEvery { routeCompletion.acknowledgeOutcome() } returns Unit
+        coEvery { speiCompletion.acknowledgeOutcome() } returns Unit
         every { speiCompletion.quote } returns speiQuote
     }
 
@@ -173,6 +179,55 @@ internal class BankWithdrawCompletionFactoryTest {
         assertThat(states).containsExactly(CompletionState.Failed(PreviewFailure.UnsupportedConfiguration))
         verify(exactly = 0) { routeCompletionFactory.create(any(), any(), any(), any(), any()) }
         verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideAcknowledgeModels")
+    fun `GIVEN money account WHEN the outcome is acknowledged THEN only the last completing rail acknowledges`(
+        model: AcknowledgeModel,
+    ) = runTest {
+        // Arrange
+        val completion = createMoneyAccountCompletion()
+        model.completedRails.forEach { rail ->
+            completion.complete(savedRecipientDraft().copy(destination = offrampDestination(rail = rail)), onState)
+        }
+
+        // Act
+        completion.acknowledgeOutcome()
+
+        // Assert
+        coVerify(exactly = model.expectedRouteAcknowledgements) { routeCompletion.acknowledgeOutcome() }
+        coVerify(exactly = model.expectedSpeiAcknowledgements) { speiCompletion.acknowledgeOutcome() }
+    }
+
+    private fun provideAcknowledgeModels() = listOf(
+        AcknowledgeModel(
+            name = "nothing completed",
+            completedRails = emptyList(),
+            expectedRouteAcknowledgements = 0,
+            expectedSpeiAcknowledgements = 0,
+        ),
+        AcknowledgeModel(
+            name = "ACH then SPEI",
+            completedRails = listOf(BankRail.ACH, BankRail.SPEI),
+            expectedRouteAcknowledgements = 0,
+            expectedSpeiAcknowledgements = 1,
+        ),
+        AcknowledgeModel(
+            name = "SPEI then wire",
+            completedRails = listOf(BankRail.SPEI, BankRail.WIRE),
+            expectedRouteAcknowledgements = 1,
+            expectedSpeiAcknowledgements = 0,
+        ),
+    )
+
+    internal data class AcknowledgeModel(
+        val name: String,
+        val completedRails: List<BankRail>,
+        val expectedRouteAcknowledgements: Int,
+        val expectedSpeiAcknowledgements: Int,
+    ) {
+        override fun toString(): String = name
     }
 
     private fun TestScope.createMoneyAccountCompletion() = factory.create(

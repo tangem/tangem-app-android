@@ -11,7 +11,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.predefined.PredefinedPercentButtonUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
@@ -34,6 +34,7 @@ import com.tangem.features.earn.flow.impl.ui.state.EarnConfirmUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnIconsUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnLegalUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnResultUM
+import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnValue
@@ -75,6 +76,7 @@ internal class EarnFlowConverter @Inject constructor() {
             clickIntents = screens.clickIntents,
             callbacks = screens.amountCallbacks,
             source = state.source,
+            howItWorks = state.howItWorks,
         )
     }
 
@@ -129,6 +131,7 @@ internal class EarnFlowConverter @Inject constructor() {
         clickIntents: AmountScreenClickIntents,
         callbacks: EarnAmountCallbacks,
         source: AccountTitleUM? = null,
+        howItWorks: EarnHowItWorks? = product.howItWorks,
     ): EarnAmountUM = EarnAmountUM(
         title = action.title(product.title),
         amountState = amountState.forEarnCard(
@@ -152,7 +155,7 @@ internal class EarnFlowConverter @Inject constructor() {
             isLoading = isPreparing,
             onClick = callbacks.onSubmit,
         ),
-        onHowItWorksClick = callbacks.onHowItWorksClick.takeIf { product.howItWorks != null },
+        onHowItWorksClick = callbacks.onHowItWorksClick.takeIf { howItWorks != null },
         isFromPosition = action.isFromPosition,
     )
 

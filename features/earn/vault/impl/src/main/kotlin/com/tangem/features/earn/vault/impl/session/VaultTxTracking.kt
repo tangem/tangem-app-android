@@ -22,6 +22,7 @@ internal data class VaultTrackTarget(
     val vaultId: String,
     val txHash: String,
     val currency: CryptoCurrency,
+    val context: VaultTxContext,
 )
 
 internal class VaultTxTracking @Inject constructor(
@@ -40,7 +41,7 @@ internal class VaultTxTracking @Inject constructor(
                 val transaction = poll(target, transactionId)
                 if (transaction != null) {
                     transactionId = transaction.id
-                    emit(transaction.toTxStatus(target.currency))
+                    emit(transaction.toTxStatus(target.currency, target.context))
                     if (transaction.status.isFinal) break
                 }
                 delay(POLL_INTERVAL)

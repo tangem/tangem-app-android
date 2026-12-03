@@ -2,7 +2,7 @@ package com.tangem.domain.tangempay.utils
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.tangempay.model.CustomerSummary
-import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.CustomerStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.KycStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
@@ -35,7 +35,7 @@ internal class TangemPayCustomerStateConverterTest {
                 isHidden = true,
                 kycStatus = KycStatus.APPROVED,
                 payment = payment(COMPLETED),
-                banking = banking(MoneyAccount.Activation.Status.DEACTIVATED),
+                banking = banking(MoneyAccountUsd.Activation.Status.DEACTIVATED),
             ),
             expected = accounts(
                 payment = PaymentAccountActivationState.Completed(CARDS),
@@ -53,7 +53,7 @@ internal class TangemPayCustomerStateConverterTest {
                 customerStatus = CustomerStatus.FORMER,
                 kycStatus = KycStatus.APPROVED,
                 payment = payment(COMPLETED),
-                banking = banking(MoneyAccount.Activation.Status.DEACTIVATED),
+                banking = banking(MoneyAccountUsd.Activation.Status.DEACTIVATED),
             ),
             expected = TangemPayCustomerState.Former(
                 paymentAccount = PaymentAccountActivationState.Completed(CARDS),
@@ -89,8 +89,8 @@ internal class TangemPayCustomerStateConverterTest {
                 kycStatus = KycStatus.IN_PROGRESS,
                 payment = payment(PROCESSING, PaymentAccount.Activation.Step.AWAITING_KYC),
                 banking = banking(
-                    status = MoneyAccount.Activation.Status.PROCESSING,
-                    step = MoneyAccount.Activation.Step.AWAITING_KYC,
+                    status = MoneyAccountUsd.Activation.Status.PROCESSING,
+                    step = MoneyAccountUsd.Activation.Step.AWAITING_KYC,
                 ),
             ),
             expected = TangemPayCustomerState.KycInProgress,
@@ -105,7 +105,7 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(
                 kycStatus = KycStatus.APPROVED,
                 payment = payment(PaymentAccount.Activation.Status.UNAVAILABLE),
-                banking = banking(MoneyAccount.Activation.Status.UNAVAILABLE),
+                banking = banking(MoneyAccountUsd.Activation.Status.UNAVAILABLE),
             ),
             expected = TangemPayCustomerState.KycApproved,
         ),
@@ -125,7 +125,7 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(
                 kycStatus = KycStatus.APPROVED,
                 payment = payment(PROCESSING, PaymentAccount.Activation.Step.AWAITING_DEPOSIT),
-                banking = banking(MoneyAccount.Activation.Status.UNAVAILABLE),
+                banking = banking(MoneyAccountUsd.Activation.Status.UNAVAILABLE),
             ),
             expected = accounts(
                 payment = Issuing(Issuing.Step.AWAITING_DEPOSIT),
@@ -144,7 +144,7 @@ internal class TangemPayCustomerStateConverterTest {
             name = "payment not started, money issuing",
             summary = summary(
                 kycStatus = KycStatus.APPROVED,
-                banking = banking(MoneyAccount.Activation.Status.PROCESSING, MoneyAccount.Activation.Step.ISSUING),
+                banking = banking(MoneyAccountUsd.Activation.Status.PROCESSING, MoneyAccountUsd.Activation.Step.ISSUING),
             ),
             expected = accounts(
                 payment = PaymentAccountActivationState.NotStarted,
@@ -156,8 +156,8 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(
                 kycStatus = KycStatus.APPROVED,
                 banking = banking(
-                    status = MoneyAccount.Activation.Status.PROCESSING,
-                    step = MoneyAccount.Activation.Step.AWAITING_DEPOSIT,
+                    status = MoneyAccountUsd.Activation.Status.PROCESSING,
+                    step = MoneyAccountUsd.Activation.Step.AWAITING_DEPOSIT,
                 ),
             ),
             expected = accounts(
@@ -200,11 +200,11 @@ internal class TangemPayCustomerStateConverterTest {
             name = "failed without reason read as technical",
             summary = summary(
                 kycStatus = KycStatus.APPROVED,
-                banking = banking(MoneyAccount.Activation.Status.FAILED),
+                banking = banking(MoneyAccountUsd.Activation.Status.FAILED),
             ),
             expected = accounts(
                 payment = PaymentAccountActivationState.NotStarted,
-                money = MoneyAccountActivationState.Failed(MoneyAccount.Activation.FailureReason.TECHNICAL),
+                money = MoneyAccountActivationState.Failed(MoneyAccountUsd.Activation.FailureReason.TECHNICAL),
             ),
         ),
         ConvertModel(
@@ -212,7 +212,7 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(
                 kycStatus = KycStatus.APPROVED,
                 payment = payment(COMPLETED),
-                banking = banking(MoneyAccount.Activation.Status.DEACTIVATED),
+                banking = banking(MoneyAccountUsd.Activation.Status.DEACTIVATED),
             ),
             expected = accounts(
                 payment = PaymentAccountActivationState.Completed(CARDS),
@@ -225,7 +225,7 @@ internal class TangemPayCustomerStateConverterTest {
                 customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = KycStatus.REQUIRED,
                 payment = payment(COMPLETED),
-                banking = banking(MoneyAccount.Activation.Status.PROCESSING, MoneyAccount.Activation.Step.ISSUING),
+                banking = banking(MoneyAccountUsd.Activation.Status.PROCESSING, MoneyAccountUsd.Activation.Step.ISSUING),
             ),
             expected = accounts(
                 payment = PaymentAccountActivationState.Completed(CARDS),
@@ -237,7 +237,7 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(
                 customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = KycStatus.DECLINED,
-                banking = banking(MoneyAccount.Activation.Status.COMPLETED),
+                banking = banking(MoneyAccountUsd.Activation.Status.COMPLETED),
             ),
             expected = accounts(
                 payment = PaymentAccountActivationState.AwaitingKyc(KycStatus.DECLINED),
@@ -271,7 +271,7 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(
                 kycStatus = KycStatus.DECLINED,
                 payment = payment(COMPLETED),
-                banking = banking(MoneyAccount.Activation.Status.COMPLETED),
+                banking = banking(MoneyAccountUsd.Activation.Status.COMPLETED),
             ),
             expected = TangemPayCustomerState.KycDeclined,
         ),
@@ -280,7 +280,7 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(
                 customerStatus = CustomerStatus.UNKNOWN,
                 kycStatus = KycStatus.IN_PROGRESS,
-                banking = banking(MoneyAccount.Activation.Status.COMPLETED),
+                banking = banking(MoneyAccountUsd.Activation.Status.COMPLETED),
             ),
             expected = TangemPayCustomerState.KycInProgress,
         ),
@@ -332,7 +332,7 @@ internal class TangemPayCustomerStateConverterTest {
             name = "cdd: both completed",
             summary = cddSummary(
                 payment = payment(COMPLETED),
-                banking = banking(MoneyAccount.Activation.Status.COMPLETED),
+                banking = banking(MoneyAccountUsd.Activation.Status.COMPLETED),
             ),
             expected = accounts(
                 payment = PaymentAccountActivationState.Completed(CARDS),
@@ -341,7 +341,7 @@ internal class TangemPayCustomerStateConverterTest {
         ),
         ConvertModel(
             name = "cdd: money only",
-            summary = cddSummary(banking = banking(MoneyAccount.Activation.Status.COMPLETED)),
+            summary = cddSummary(banking = banking(MoneyAccountUsd.Activation.Status.COMPLETED)),
             expected = accounts(
                 payment = PaymentAccountActivationState.NotStarted,
                 money = MoneyAccountActivationState.Completed,
@@ -357,7 +357,7 @@ internal class TangemPayCustomerStateConverterTest {
         ),
         ConvertModel(
             name = "cdd: money issuing",
-            summary = cddSummary(banking = banking(MoneyAccount.Activation.Status.PROCESSING)),
+            summary = cddSummary(banking = banking(MoneyAccountUsd.Activation.Status.PROCESSING)),
             expected = accounts(
                 payment = PaymentAccountActivationState.NotStarted,
                 money = MoneyAccountActivationState.Issuing(MoneyAccountActivationState.Issuing.Step.ISSUING),
@@ -373,7 +373,7 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(
                 customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = KycStatus.UNKNOWN,
-                banking = banking(MoneyAccount.Activation.Status.COMPLETED),
+                banking = banking(MoneyAccountUsd.Activation.Status.COMPLETED),
             ),
             expected = accounts(
                 payment = PaymentAccountActivationState.AwaitingKyc(KycStatus.UNKNOWN),
@@ -390,7 +390,7 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(
                 customerStatus = CustomerStatus.FORMER,
                 kycStatus = KycStatus.IN_PROGRESS,
-                banking = banking(MoneyAccount.Activation.Status.COMPLETED),
+                banking = banking(MoneyAccountUsd.Activation.Status.COMPLETED),
             ),
             expected = TangemPayCustomerState.Former(
                 paymentAccount = PaymentAccountActivationState.AwaitingKyc(KycStatus.IN_PROGRESS),
@@ -409,29 +409,38 @@ internal class TangemPayCustomerStateConverterTest {
     ) = PaymentAccount.Activation(status = status, step = step, failureReason = failureReason)
 
     private fun banking(
-        status: MoneyAccount.Activation.Status,
-        step: MoneyAccount.Activation.Step? = null,
-        failureReason: MoneyAccount.Activation.FailureReason? = null,
-    ) = MoneyAccount.Activation(status = status, step = step, failureReason = failureReason)
+        status: MoneyAccountUsd.Activation.Status,
+        step: MoneyAccountUsd.Activation.Step? = null,
+        failureReason: MoneyAccountUsd.Activation.FailureReason? = null,
+    ) = MoneyAccountUsd.Activation(status = status, step = step, failureReason = failureReason)
 
     private fun summary(
         customerStatus: CustomerStatus = CustomerStatus.NEW,
         isHidden: Boolean = false,
         kycStatus: KycStatus = KycStatus.REQUIRED,
         payment: PaymentAccount.Activation = payment(PaymentAccount.Activation.Status.NOT_STARTED),
-        banking: MoneyAccount.Activation = banking(MoneyAccount.Activation.Status.NOT_STARTED),
+        banking: MoneyAccountUsd.Activation = banking(MoneyAccountUsd.Activation.Status.NOT_STARTED),
     ) = CustomerSummary(
         customerId = "customer_id",
         customerStatus = customerStatus,
         isHidden = isHidden,
         kycStatus = kycStatus,
         paymentAccount = PaymentAccount(id = null, activation = payment, cards = CARDS),
-        moneyAccount = MoneyAccount(id = null, activation = banking),
+        moneyAccountUsd = MoneyAccountUsd(id = null, activation = banking),
+        moneyAccountEur = CustomerSummary.MoneyAccountEur(
+            id = null,
+            orderId = null,
+            activation = CustomerSummary.MoneyAccountEur.Activation(
+                status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
+                step = null,
+                failureReason = null,
+            ),
+        ),
     )
 
     private fun cddSummary(
         payment: PaymentAccount.Activation = payment(PaymentAccount.Activation.Status.NOT_STARTED),
-        banking: MoneyAccount.Activation = banking(MoneyAccount.Activation.Status.NOT_STARTED),
+        banking: MoneyAccountUsd.Activation = banking(MoneyAccountUsd.Activation.Status.NOT_STARTED),
     ) = summary(
         customerStatus = CustomerStatus.ACTIVE,
         kycStatus = KycStatus.IN_PROGRESS,

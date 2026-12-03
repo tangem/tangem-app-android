@@ -36,6 +36,7 @@ internal class VaultTxTrackingTest {
         vaultId = "vault",
         txHash = "0xhash",
         currency = currency,
+        context = VaultTxContext(),
     )
 
     @Test
@@ -55,7 +56,7 @@ internal class VaultTxTrackingTest {
             advanceTimeBy(5.seconds)
             expectNoEvents()
             advanceTimeBy(5.seconds)
-            assertThat(awaitItem()).isEqualTo(completed.toTxStatus(currency))
+            assertThat(awaitItem()).isEqualTo(completed.toTxStatus(currency, target.context))
             awaitComplete()
         }
     }
@@ -76,7 +77,7 @@ internal class VaultTxTrackingTest {
             advanceTimeBy(5.seconds)
             expectNoEvents()
             advanceTimeBy(5.seconds)
-            assertThat(awaitItem()).isEqualTo(completed.toTxStatus(currency))
+            assertThat(awaitItem()).isEqualTo(completed.toTxStatus(currency, target.context))
             awaitComplete()
         }
     }
@@ -96,7 +97,7 @@ internal class VaultTxTrackingTest {
             expectNoEvents()
             repository.findError = null
             advanceTimeBy(5.seconds)
-            assertThat(awaitItem()).isEqualTo(completed.toTxStatus(currency))
+            assertThat(awaitItem()).isEqualTo(completed.toTxStatus(currency, target.context))
             awaitComplete()
         }
     }
@@ -121,7 +122,7 @@ internal class VaultTxTrackingTest {
             assertThat(awaitItem().detail).isEqualTo(EarnStatusDetail.AwaitingSettlement(inProgress.expectedBy))
             advanceTimeBy(5.seconds)
             val last = awaitItem()
-            assertThat(last).isEqualTo(completed.toTxStatus(currency))
+            assertThat(last).isEqualTo(completed.toTxStatus(currency, target.context))
             assertThat(last.detail).isInstanceOf(EarnStatusDetail.Received::class.java)
             awaitComplete()
         }

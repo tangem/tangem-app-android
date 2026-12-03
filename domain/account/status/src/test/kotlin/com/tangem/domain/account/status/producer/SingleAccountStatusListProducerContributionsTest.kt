@@ -226,6 +226,7 @@ internal class SingleAccountStatusListProducerContributionsTest {
                 YieldModuleStatusContributionProvider(
                     yieldModuleStatusSupplier = yieldModuleStatusSupplier,
                     wrappedNativeFactory = mockk { every { create(any()) } returns null },
+                    isJointAccountYieldModeEnabled = { false },
                 ),
             ),
         )

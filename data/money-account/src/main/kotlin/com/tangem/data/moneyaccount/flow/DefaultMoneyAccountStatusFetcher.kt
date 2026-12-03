@@ -2,6 +2,7 @@ package com.tangem.data.moneyaccount.flow
 
 import arrow.core.Either
 import arrow.core.getOrElse
+import arrow.core.right
 import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.data.moneyaccount.contribution.MoneyAccountContributionsFetcher
 import com.tangem.data.moneyaccount.store.MoneyAccountStatusesStore
@@ -28,6 +29,9 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 @Suppress("LongParameterList")
@@ -44,7 +48,22 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
     private val contributionsFetcher: MoneyAccountContributionsFetcher,
 ) : MoneyAccountStatusFetcher {
 
+    private val mutexMap = ConcurrentHashMap<UserWalletId, Mutex>()
+
     override suspend fun invoke(params: MoneyAccountStatusFetcher.Params): Either<Throwable, Unit> {
+        val mutex = mutexMap.getOrPut(params.userWalletId, ::Mutex)
+        if (!mutex.tryLock()) {
+            mutex.withLock {}
+            return Unit.right()
+        }
+        return try {
+            runFetching(params)
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    private suspend fun runFetching(params: MoneyAccountStatusFetcher.Params): Either<Throwable, Unit> {
         val account = Account.Money(userWalletId = params.userWalletId)
         return Either.catchOn(dispatchers.default) {
             moneyAccountStatusesStore.store(

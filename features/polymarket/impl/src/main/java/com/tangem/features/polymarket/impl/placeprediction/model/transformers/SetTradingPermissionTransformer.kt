@@ -8,7 +8,7 @@ import com.tangem.utils.transformer.Transformer
 /**
  * Records the answer of the region check the flow runs for itself.
  *
- * Until it arrives the state says [TradingPermissionUM.Unknown], which keeps the button shut without
+ * Until it arrives the state says [TradingPermissionUM.Checking], which keeps the button shut without
  * telling the user they are restricted — a claim only [TradingPermissionUM.Restricted] may make.
  */
 internal class SetTradingPermissionTransformer(

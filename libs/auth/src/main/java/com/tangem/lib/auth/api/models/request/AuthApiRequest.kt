@@ -2,8 +2,10 @@ package com.tangem.lib.auth.api.models.request
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /** Authentication request — authenticates a previously registered device. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class AuthApiRequest(
     /** Signed authentication payload. */
@@ -13,6 +15,7 @@ data class AuthApiRequest(
 )
 
 /** Signed authentication payload — the data that is signed by the device private key. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class AuthenticationPayload(
     /** Base64-encoded EC public key of the device (e.g. `MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE...`). */

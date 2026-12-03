@@ -12,16 +12,16 @@ import com.tangem.domain.walletmanager.WalletManagersFacade
 /**
  * Actions of a token of a joint account. The set mirrors what a personal account would offer in the same context —
  * an action a personal account would hide (no staking for the currency) stays hidden, one it would disable keeps its
- * natural reason — but swap, sell and stake are held back with [ScenarioUnavailabilityReason.JointAccount], because
+ * natural reason — but sell and stake are held back with [ScenarioUnavailabilityReason.JointAccount], because
  * the token belongs to a Safe contract and the wallet's own keys spend nothing from it. Yield mode is not offered at
  * all: the Safe makes no sends of its own, so there is nothing to promise yet. Send targets the
  * Safe contract and follows the regular availability rules, and so does buy: a purchase is a deposit to the Safe
- * address the wallet manager reports, the same as receiving. Receiving to the Safe address, copying that address,
- * analytics and hiding the token stay available.
+ * address the wallet manager reports, the same as receiving. Swap follows the regular rules at any balance too: it
+ * always opens with the token as the destination, funded from the user's own accounts. Receiving to the Safe
+ * address, copying that address, analytics and hiding the token stay available.
  *
  * A token of a network outside the supported list can still come from the backend. The relayer executes nothing
- * there, so a deposit could not be moved out again: receive, buy and swap, which Add Funds opens with the token as
- * the destination, are not offered for it.
+ * there, so a deposit could not be moved out again: receive, buy and swap are not offered for it.
  */
 internal class JointAccountActionsFactory(
     walletManagersFacade: WalletManagersFacade,
@@ -33,6 +33,7 @@ internal class JointAccountActionsFactory(
         userWallet: UserWallet,
         cryptoCurrencyStatus: CryptoCurrencyStatus,
         stakingAvailability: StakingAvailability,
+        isExpressUnreachable: Boolean,
     ): Set<ActionState> {
         val isAddressAvailable = isAddressAvailable(cryptoCurrencyStatus.value.networkAddress)
         val hideTokenUnavailabilityReason = getTokenHideUnavailabilityReason(userWallet)
@@ -69,12 +70,10 @@ internal class JointAccountActionsFactory(
                 userWallet = userWallet,
                 cryptoCurrencyStatus = cryptoCurrencyStatus,
                 shouldShowSwapStories = false,
-                isExpressUnreachable = false,
+                isExpressUnreachable = isExpressUnreachable,
             )
             if (isNetworkSupported) {
-                addHeldBack(natural = naturalSwap.unavailabilityReason) {
-                    ActionState.Swap(unavailabilityReason = it, shouldShowBadge = false)
-                }
+                naturalSwap.addByReason()
             }
 
             val naturalBuy = getBuyUnavailabilityReason(

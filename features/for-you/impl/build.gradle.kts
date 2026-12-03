@@ -36,6 +36,7 @@ dependencies {
     implementation(projects.core.configToggles)
     implementation(projects.core.res)
     api(projects.core.decompose)
+    api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.ui)
 

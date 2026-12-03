@@ -16,6 +16,8 @@ internal interface BankWithdrawCompletion {
     suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {}
 
     suspend fun complete(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit)
+
+    suspend fun acknowledgeOutcome() {}
 }
 
 internal sealed interface CompletionState {

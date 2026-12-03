@@ -106,6 +106,21 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     }
 
     @Test
+    fun `GIVEN success screen not shown yet WHEN it is shown THEN the model reports it as shown`() {
+        // Arrange
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal)
+        val wasShown = model.isSuccessShown.value
+
+        // Act
+        model.onSuccessShown()
+
+        // Assert
+        assertThat(wasShown).isFalse()
+        assertThat(model.isSuccessShown.value).isTrue()
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN saved entry WHEN model created THEN recipient loaded into draft`() {
         // Arrange
         val saved = bankAccount(id = "acc-2")

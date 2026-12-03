@@ -2,10 +2,10 @@ package com.tangem.feature.swap.component.chooseprovider.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.SwapAnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.express.models.ProviderFilterType
+import com.tangem.feature.swap.analytics.SwapEvents
 import com.tangem.feature.swap.component.chooseprovider.ChooseProviderComponent
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.models.states.ChooseProviderSheetSource
@@ -93,14 +93,14 @@ internal class ChooseProviderModelTest {
     fun `GIVEN rows WHEN filter selected THEN filter analytics sent`() = runTest {
         // Arrange
         val model = createModel(MutableStateFlow(source(cexRow, dexRow)))
-        val event = slot<SwapAnalyticsEvent.FilterProvider>()
+        val event = slot<SwapEvents.FilterProvider>()
 
         // Act
         model.onFilterSelect(ProviderFilterType.CEX)
 
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(capture(event)) }
-        assertThat(event.captured.params).isEqualTo(SwapAnalyticsEvent.FilterProvider(filterType = "CEX").params)
+        assertThat(event.captured.params).isEqualTo(SwapEvents.FilterProvider(filterType = "CEX").params)
         model.onDestroy()
     }
 
