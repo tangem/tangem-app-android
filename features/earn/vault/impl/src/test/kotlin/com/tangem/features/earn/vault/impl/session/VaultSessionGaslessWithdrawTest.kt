@@ -16,6 +16,7 @@ import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.models.paidIn
 import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
 import com.tangem.features.earn.product.api.session.EarnFeeSelection
+import com.tangem.features.earn.product.api.session.EarnFlowAction
 import com.tangem.features.earn.product.api.session.EarnSessionError
 import com.tangem.features.earn.product.api.session.EarnSigningStep
 import com.tangem.features.earn.product.api.session.EarnVerification
@@ -27,6 +28,7 @@ import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory.createStepTransaction
 import com.tangem.features.earn.vault.impl.transaction.VaultSendError
 import com.tangem.features.earn.vault.impl.transaction.VaultSentTransaction
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.yield.MockYieldSupply
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -38,10 +40,13 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.math.BigInteger
 import kotlin.time.Duration.Companion.seconds
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class VaultSessionGaslessWithdrawTest : VaultSessionTestBase() {
 
     private val gaslessWithdraw = Withdraw(isGaslessAllowed = true)
@@ -122,26 +127,20 @@ internal class VaultSessionGaslessWithdrawTest : VaultSessionTestBase() {
         verify { transactions.build(instantBatch, fee) }
     }
 
-    @Test
-    fun `GIVEN token fee and gasless not allowed WHEN prepare THEN plan has no Smart Gas quote`() = runTest {
-        // Act
-        val actual = createSession().prepare(Withdraw(), exactAmount, gaslessSelection)
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN token fee without Smart Gas WHEN prepare THEN failed and no steps built`(model: NoSmartGasModel) =
+        runTest {
+            // Arrange
+            every { vaultSupplier(userWallet.walletId) } returns flowOf(snapshotOf(withdrawState))
 
-        // Assert
-        assertThat(actual).isEqualTo(Either.Right(expectedPlan(action = Withdraw(), gaslessFee = null)))
-    }
+            // Act
+            val actual = createSession().prepare(model.action, exactAmount, gaslessSelection)
 
-    @Test
-    fun `GIVEN gasless selection WHEN prepare deposit THEN plan has no Smart Gas quote`() = runTest {
-        // Arrange
-        every { vaultSupplier(userWallet.walletId) } returns flowOf(snapshotOf(state))
-
-        // Act
-        val actual = createSession().prepare(deposit, exactAmount, gaslessSelection)
-
-        // Assert
-        assertThat(actual.map { (it as VaultPlan).gaslessFee }).isEqualTo(Either.Right(null))
-    }
+            // Assert
+            assertThat(actual).isEqualTo(Either.Left(EarnSessionError.Failed()))
+            verify(exactly = 0) { transactions.build(any(), any()) }
+        }
 
     @Test
     fun `GIVEN quote without call gas limits WHEN prepare THEN failed`() = runTest {
@@ -253,6 +252,15 @@ internal class VaultSessionGaslessWithdrawTest : VaultSessionTestBase() {
             ).inOrder()
             coVerify(exactly = 1) { vaultFetcher(any()) }
         }
+
+    private fun provideTestModels() = listOf(
+        NoSmartGasModel(name = "withdrawal without Smart Gas", action = Withdraw()),
+        NoSmartGasModel(name = "deposit", action = deposit),
+    )
+
+    internal data class NoSmartGasModel(val name: String, val action: EarnFlowAction) {
+        override fun toString() = name
+    }
 
     private fun expectedPlan(
         gaslessFee: TransactionFeeExtended?,

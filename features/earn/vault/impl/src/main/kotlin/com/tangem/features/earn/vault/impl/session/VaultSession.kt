@@ -174,6 +174,8 @@ internal class VaultSession @AssistedInject constructor(
         val request = ensureNotNull(requestOf(action, amount, state)) { EarnSessionError.Failed() }
         ensureValid(request, state)
         val selectedFee = ensureNotNull(fee.fee as? Fee.Ethereum) { EarnSessionError.Failed() }
+        val gaslessFee = fee.extended?.takeIf { it.isGasless && action.isGaslessAllowed }
+        ensure(gaslessFee != null || selectedFee !is Fee.Ethereum.TokenCurrency) { EarnSessionError.Failed() }
         val userWallet = getUserWalletUseCase(params.userWalletId).getOrElse { raise(EarnSessionError.Failed()) }
 
         val preparation = preparations.reuseOrPrepare(userWallet = userWallet, state = state, request = request)
@@ -185,7 +187,7 @@ internal class VaultSession @AssistedInject constructor(
             preparation = preparation,
             fee = selectedFee,
             feeType = fee.feeType,
-            gaslessFee = fee.extended?.takeIf { it.isGasless && action.isGaslessAllowed },
+            gaslessFee = gaslessFee,
         ).bind()
     }
 
