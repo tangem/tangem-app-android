@@ -120,15 +120,24 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
             params = params,
             portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
         )
-        is PolymarketRoute.Onboarding -> PolymarketOnboardingComponent(
-            appComponentContext = factoryContext,
-            userWalletId = configuration.userWalletId,
-        )
-        is PolymarketRoute.Main -> PolymarketMainComponent(
-            appComponentContext = factoryContext,
-            userWalletId = configuration.userWalletId,
-            tokenReceiveComponentFactory = tokenReceiveComponentFactory,
-        )
+        is PolymarketRoute.Onboarding -> {
+            // Switch wallet context before child model init sends screen-opened analytics; childStack.subscribe runs after.
+            model.activateWalletContext(configuration.userWalletId)
+            PolymarketOnboardingComponent(
+                appComponentContext = factoryContext,
+                userWalletId = configuration.userWalletId,
+                entrySourceConsumer = model,
+            )
+        }
+        is PolymarketRoute.Main -> {
+            model.activateWalletContext(configuration.userWalletId)
+            PolymarketMainComponent(
+                appComponentContext = factoryContext,
+                userWalletId = configuration.userWalletId,
+                entrySourceConsumer = model,
+                tokenReceiveComponentFactory = tokenReceiveComponentFactory,
+            )
+        }
         is PolymarketRoute.OnboardingStory -> onboardingStoryComponentFactory.create(
             appComponentContext = factoryContext,
         )

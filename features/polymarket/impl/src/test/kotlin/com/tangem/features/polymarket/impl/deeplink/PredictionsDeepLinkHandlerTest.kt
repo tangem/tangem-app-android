@@ -107,7 +107,9 @@ internal class PredictionsDeepLinkHandlerTest {
             handle()
 
             // Assert
-            assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
+            assertThat(stack)
+                .containsExactly(WalletFeatureEntry, PolymarketFeatureEntry(isFromDeeplink = true))
+                .inOrder()
             coVerify(exactly = 0) { predictionsAvailability.isAvailableForSelectedWallet() }
         }
 
@@ -121,7 +123,9 @@ internal class PredictionsDeepLinkHandlerTest {
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
+        assertThat(stack)
+            .containsExactly(WalletFeatureEntry, PolymarketFeatureEntry(isFromDeeplink = true))
+            .inOrder()
     }
 
     @Test
@@ -146,7 +150,9 @@ internal class PredictionsDeepLinkHandlerTest {
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry, OtherScreen, PolymarketFeatureEntry()).inOrder()
+        assertThat(stack)
+            .containsExactly(WalletFeatureEntry, OtherScreen, PolymarketFeatureEntry(isFromDeeplink = true))
+            .inOrder()
     }
 
     @Test
