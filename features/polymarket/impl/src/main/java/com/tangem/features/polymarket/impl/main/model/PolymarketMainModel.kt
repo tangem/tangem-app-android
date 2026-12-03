@@ -520,6 +520,7 @@ internal class PolymarketMainModel @Inject constructor(
         modelScope.launch {
             runSuspendCatching {
                 coroutineScope {
+                    launch { refreshFeed() }
                     listOf(
                         async { regionAccess.refresh() },
                         async { blocksRefresh.refreshAll() },
@@ -530,13 +531,24 @@ internal class PolymarketMainModel @Inject constructor(
                             )
                         },
                     ).awaitAll()
+                    fundingRequisites.refresh()
                 }
-                fundingRequisites.refresh()
             }.onFailure { error ->
                 TangemLogger.e("Failed to refresh Polymarket main screen", error)
             }
         }.saveIn(refreshJobHolder).invokeOnCompletion {
             setRefreshing(isRefreshing = false)
+        }
+    }
+
+    private suspend fun refreshFeed() {
+        when {
+            categories.isEmpty() -> if (isWalletLinked && !categoriesJob.isActive) {
+                loadCategories()
+                categoriesJob.join()
+            }
+            feedController.content.value is PolymarketFeedContentUM.Loading -> Unit
+            else -> feedController.refresh()
         }
     }
 
