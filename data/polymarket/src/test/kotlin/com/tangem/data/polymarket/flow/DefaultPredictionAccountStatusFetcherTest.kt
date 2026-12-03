@@ -201,10 +201,12 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         verify(exactly = 1) { reconcileDeposits.reconcileOncePerLaunch(ADDRESSES, null) }
     }
 
-    @Test
-    fun `GIVEN the balance read fails WHEN invoke THEN the launch deposits scan gets the error`() = runTest {
+    @ParameterizedTest
+    @MethodSource("provideUnreadBalanceErrors")
+    fun `GIVEN the balance read fails WHEN invoke THEN the launch deposits scan gets the error`(
+        error: PolymarketAuthError,
+    ) = runTest {
         // Arrange
-        val error = PolymarketAuthError.Unknown(httpCode = 500, detail = null)
         coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
         coEvery { getWalletStatus.invoke(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
         coEvery { getBalance.invoke(ADDRESSES) } returns error.left()
@@ -918,6 +920,13 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         coEvery { getBalance.invoke(ADDRESSES) } returns
             PolymarketBalanceAllowance(balance = balance, allowances = null).right()
     }
+
+    private fun provideUnreadBalanceErrors() = listOf(
+        PolymarketAuthError.Network,
+        PolymarketAuthError.RateLimited,
+        PolymarketAuthError.Unknown(httpCode = 500, detail = null),
+        PolymarketAuthError.Unknown(httpCode = null, detail = null),
+    )
 
     private fun provideUnusableCredentials() = listOf(
         PolymarketAuthError.KeyNotFound,
