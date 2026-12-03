@@ -24,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -32,9 +33,11 @@ internal class YieldModuleStatusContributionProviderTest {
     private val yieldModuleStatusSupplier: YieldModuleStatusSupplier = mockk()
     private val wrappedNativeFactory: YieldSupplyWrappedNativeFactory = mockk()
 
+    private var isJointAccountYieldModeEnabled = false
     private val provider = YieldModuleStatusContributionProvider(
         yieldModuleStatusSupplier = yieldModuleStatusSupplier,
         wrappedNativeFactory = wrappedNativeFactory,
+        isJointAccountYieldModeEnabled = { isJointAccountYieldModeEnabled },
     )
 
     private val userWalletId = UserWalletId("011")
@@ -42,11 +45,34 @@ internal class YieldModuleStatusContributionProviderTest {
 
     // contract address is mixed-case on purpose: statuses are keyed by the normalized (lowercase) address
     private val token = MockYieldSupply.token(contractAddress = "0xTokenAbC")
+    private val jointToken = MockYieldSupply.token(
+        contractAddress = "0xTokenAbC",
+        network = MockYieldSupply.network(derivationPath = Network.DerivationPath.Joint("m/44'/60'/888888'/0/0")),
+    )
 
     @BeforeEach
     fun setUp() {
         clearMocks(yieldModuleStatusSupplier, wrappedNativeFactory)
         every { wrappedNativeFactory.create(any()) } returns null
+        isJointAccountYieldModeEnabled = false
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a stored status of a joint token WHEN resolve THEN it counts only while joint Yield Mode is on`(
+        isEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        isJointAccountYieldModeEnabled = isEnabled
+        every {
+            yieldModuleStatusSupplier(YieldModuleStatusProducer.Params(userWalletId = userWalletId))
+        } returns flowOf(setOf(status(networkId = jointToken.network.id)))
+
+        // Act
+        val actual = provider.contributions(userWallet).first().resolve(currency = jointToken, networkStatus = null)
+
+        // Assert
+        assertThat(actual != null).isEqualTo(isEnabled)
     }
 
     @ParameterizedTest

@@ -2,8 +2,8 @@ package com.tangem.core.navigation.impl.router
 
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import com.tangem.utils.logging.Severity

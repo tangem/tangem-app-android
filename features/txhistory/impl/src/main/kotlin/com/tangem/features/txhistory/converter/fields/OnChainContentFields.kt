@@ -16,13 +16,14 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_20
 import com.tangem.core.ui.res.generated.icons.ic_document_20
 import com.tangem.core.ui.res.generated.icons.ic_percent_20
+import com.tangem.core.ui.res.generated.icons.ic_success_20
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.features.txhistory.converter.TxHistoryTitleConverter
 import com.tangem.features.txhistory.converter.amountOrFee
-import com.tangem.features.txhistory.converter.displayedStatus
 import com.tangem.features.txhistory.converter.approximateMark
+import com.tangem.features.txhistory.converter.displayedStatus
 import com.tangem.features.txhistory.converter.feeForAmount
 import com.tangem.features.txhistory.converter.feeForToken
 import com.tangem.features.txhistory.converter.isFeeOnlyOperation
@@ -67,6 +68,8 @@ internal class OnChainContentFields(
             tx.readsFailed(currency) -> ""
             value.isZero() -> ""
             tx.type is TransactionType.Staking.ClaimRewards -> ""
+            // The reserve stays on the account, locked rather than spent
+            tx.type is TransactionType.AccountActivation -> ""
             tx.isOutgoingFunds -> StringsSigns.MINUS_SIGN
             else -> StringsSigns.PLUS
         }
@@ -96,6 +99,7 @@ internal class OnChainContentFields(
             is TransactionType.GaslessFee,
             is TransactionType.NetworkFee,
             -> TxIcon.Vector(Icons.ic_percent_20)
+            is TransactionType.AccountActivation -> TxIcon.Vector(Icons.ic_success_20)
             is TransactionType.Transfer,
             is TransactionType.Joint.Transfer,
             is TransactionType.Swap,
@@ -146,6 +150,9 @@ internal class OnChainContentFields(
             is TransactionType.GaslessFee,
             is TransactionType.NetworkFee,
             -> tx.feeSubtitle()
+            is TransactionType.AccountActivation -> ContentSubtitle.Plain(
+                resourceReference(R.string.transaction_history_account_activated_subtitle),
+            )
             is TransactionType.Swap,
             is TransactionType.YieldSupply.DeployContract,
             is TransactionType.YieldSupply.InitializeToken,
@@ -356,6 +363,7 @@ private fun TransactionType.feeSubtitleResId(): Int? = when (this) {
     is TransactionType.YieldSupply.Send,
     TransactionType.IncentiveClaim,
     is TransactionType.Lending,
+    TransactionType.AccountActivation,
     -> null
 }
 

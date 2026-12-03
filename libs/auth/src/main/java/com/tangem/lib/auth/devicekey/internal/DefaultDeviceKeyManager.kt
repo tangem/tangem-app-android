@@ -1,6 +1,5 @@
 package com.tangem.lib.auth.devicekey.internal
 
-import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import arrow.core.None
@@ -13,17 +12,24 @@ import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.withContext
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 
+/**
+ * Keeps the key of older app versions, which went to StrongBox whenever the device had one, under [LEGACY_KEY_ALIAS]
+ * and every key generated since under [KEY_ALIAS]. While both exist the legacy key is in use and the other one is the
+ * key the device migrates to.
+ */
 internal class DefaultDeviceKeyManager(
     private val keyStore: KeyStore,
+    private val strongBoxKeyDetector: StrongBoxKeyDetector,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : DeviceKeyManager {
 
     override suspend fun generateIfMissing(): Boolean = withContext(dispatchers.io) {
         try {
-            if (keyStore.containsAlias(KEY_ALIAS)) return@withContext false
+            if (keyStore.containsAlias(LEGACY_KEY_ALIAS) || keyStore.containsAlias(KEY_ALIAS)) return@withContext false
 
             generateKey()
             TangemLogger.i("Device key generated")
@@ -40,7 +46,7 @@ internal class DefaultDeviceKeyManager(
                 TangemLogger.e("Failed to get device public key", e)
                 None
             },
-            f = ::getEncodedPublicKeyBytes,
+            f = { getEncodedPublicKeyBytes(activeAlias()) },
         )
     }
 
@@ -55,20 +61,71 @@ internal class DefaultDeviceKeyManager(
     }
 
     override suspend fun sign(data: ByteArray): ByteArray = withContext(dispatchers.io) {
-        Secp256r1.toByte64(computeDerSignature(data))
+        Secp256r1.toByte64(computeDerSignature(data, ::activeAlias))
     }
 
     override suspend fun signDer(data: ByteArray): ByteArray = withContext(dispatchers.io) {
-        computeDerSignature(data)
+        computeDerSignature(data, ::activeAlias)
     }
 
-    private fun computeDerSignature(data: ByteArray): ByteArray {
+    override suspend fun isMigrationRequired(): Boolean = withContext(dispatchers.io) {
+        try {
+            val legacyKey = keyStore.getKey(LEGACY_KEY_ALIAS, null) as? PrivateKey ?: return@withContext false
+            strongBoxKeyDetector.isInStrongBox(legacyKey)
+        } catch (e: Exception) {
+            TangemLogger.e("Failed to inspect the device key", e)
+            false
+        }
+    }
+
+    override suspend fun getMigrationPublicKeyEncoded(): Option<ByteArray> = withContext(dispatchers.io) {
+        Option.catch(
+            recover = { e ->
+                TangemLogger.e("Failed to prepare the device key to migrate to", e)
+                None
+            },
+            f = {
+                if (!keyStore.containsAlias(KEY_ALIAS)) {
+                    generateKey()
+                    TangemLogger.i("Device key to migrate to generated")
+                }
+                getEncodedPublicKeyBytes(KEY_ALIAS)
+            },
+        )
+    }
+
+    override suspend fun signDerWithMigrationKey(data: ByteArray): ByteArray = withContext(dispatchers.io) {
+        computeDerSignature(data) { KEY_ALIAS }
+    }
+
+    override suspend fun hasPendingMigration(): Boolean = withContext(dispatchers.io) {
+        try {
+            keyStore.containsAlias(LEGACY_KEY_ALIAS) && keyStore.containsAlias(KEY_ALIAS)
+        } catch (e: Exception) {
+            TangemLogger.e("Failed to inspect the device key", e)
+            false
+        }
+    }
+
+    override suspend fun completeMigration() {
+        withContext(dispatchers.io) {
+            check(keyStore.containsAlias(KEY_ALIAS)) { "No device key to migrate to" }
+            if (keyStore.containsAlias(LEGACY_KEY_ALIAS)) {
+                keyStore.deleteEntry(LEGACY_KEY_ALIAS)
+                TangemLogger.i("Device key migrated")
+            }
+        }
+    }
+
+    private fun activeAlias(): String = if (keyStore.containsAlias(LEGACY_KEY_ALIAS)) LEGACY_KEY_ALIAS else KEY_ALIAS
+
+    private fun computeDerSignature(data: ByteArray, alias: () -> String): ByteArray {
         return try {
-            val privateKey = keyStore.getKey(KEY_ALIAS, null)
+            val privateKey = keyStore.getKey(alias(), null)
                 ?: throw DeviceKeySigningException("Device key not found")
 
             Signature.getInstance(SIGNATURE_ALGORITHM).apply {
-                initSign(privateKey as java.security.PrivateKey)
+                initSign(privateKey as PrivateKey)
                 update(data)
             }.sign()
         } catch (e: DeviceKeySigningException) {
@@ -81,50 +138,31 @@ internal class DefaultDeviceKeyManager(
     }
 
     private fun generateKey() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            try {
-                initAndGenerateKeyPair(strongBox = true)
-            } catch (e: Exception) {
-                TangemLogger.i("StrongBox unavailable, falling back to TEE", e)
-                initAndGenerateKeyPair(strongBox = false)
-            }
-        } else {
-            initAndGenerateKeyPair(strongBox = false)
-        }
-    }
-
-    private fun initAndGenerateKeyPair(strongBox: Boolean) {
-        val spec = buildKeyGenSpec(strongBox)
         val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, KEYSTORE_PROVIDER)
-        generator.initialize(spec)
+        generator.initialize(buildKeyGenSpec())
         generator.generateKeyPair()
     }
 
-    private fun buildKeyGenSpec(strongBox: Boolean): KeyGenParameterSpec {
-        val builder = KeyGenParameterSpec.Builder(
+    private fun buildKeyGenSpec(): KeyGenParameterSpec {
+        return KeyGenParameterSpec.Builder(
             KEY_ALIAS,
             KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY,
         )
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setUserAuthenticationRequired(false)
-
-        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            builder.setIsStrongBoxBacked(true)
-        }
-
-        return builder.build()
+            .build()
     }
 
     /** X.509 `SubjectPublicKeyInfo` (DER) encoding — sent as `devicePublicKey` and parsed server-side. */
-    private fun getEncodedPublicKeyBytes(): ByteArray {
-        val cert = checkNotNull(keyStore.getCertificate(KEY_ALIAS)) { "Device key not found" }
+    private fun getEncodedPublicKeyBytes(alias: String): ByteArray {
+        val cert = checkNotNull(keyStore.getCertificate(alias)) { "Device key not found" }
         return cert.publicKey.encoded
     }
 
     /** Raw uncompressed EC point (0x04 || x || y) sliced from the SPKI encoding — used for the DPoP JWK. */
     private fun getPublicKeyRawPointBytes(): ByteArray {
-        val encoded = getEncodedPublicKeyBytes()
+        val encoded = getEncodedPublicKeyBytes(activeAlias())
         check(encoded.size >= EC_UNCOMPRESSED_POINT_SIZE) {
             "Invalid encoded public key: expected at least $EC_UNCOMPRESSED_POINT_SIZE bytes, got ${encoded.size}"
         }
@@ -137,7 +175,8 @@ internal class DefaultDeviceKeyManager(
 
     private companion object {
         const val KEYSTORE_PROVIDER = "AndroidKeyStore"
-        const val KEY_ALIAS = "tangem_device_key"
+        const val LEGACY_KEY_ALIAS = "tangem_device_key"
+        const val KEY_ALIAS = "tangem_device_tee_key"
         const val SIGNATURE_ALGORITHM = "SHA256withECDSA"
         const val EC_UNCOMPRESSED_POINT_SIZE = 65
         const val UNCOMPRESSED_POINT_PREFIX = 0x04.toByte()

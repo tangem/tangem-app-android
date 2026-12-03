@@ -21,12 +21,12 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
@@ -116,7 +116,6 @@ private fun QuickOrderTitle(state: PolymarketQuickOrderUM, onCloseClick: () -> U
 private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: PolymarketQuickOrderIntents) {
     val order = state.order
     val isIdle = order.submit is SubmitUM.Idle
-    val isAdjustable = isIdle && !state.isExpired
 
     Column(modifier = Modifier.weight(weight = 1f, fill = false)) {
         Column(
@@ -126,8 +125,15 @@ private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: Polyma
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(space = 8.dp),
         ) {
-            PolymarketQuickOrderAmount(state = state, isAdjustable = isAdjustable, intents = intents)
-            if (!state.isExpired) OrderDetails(order = order, isAdjustable = isAdjustable, intents = intents)
+            PolymarketQuickOrderAmount(state = state, isAdjustable = state.isAdjustable, intents = intents)
+            if (!state.isExpired) {
+                OrderDetails(
+                    order = order,
+                    hidesMarketClosed = state.hasWindow,
+                    isAdjustable = state.isAdjustable,
+                    intents = intents,
+                )
+            }
         }
         if (state.isExpired && isIdle) {
             ExpiredFooter(state = state, intents = intents)
@@ -138,9 +144,18 @@ private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: Polyma
 }
 
 @Composable
-private fun OrderDetails(order: PlacePredictionUM, isAdjustable: Boolean, intents: PolymarketQuickOrderIntents) {
-    val notifications = remember(order.notifications) {
-        order.notifications.filterNot { it is PredictionNotificationUM.MarketClosed }.toImmutableList()
+private fun OrderDetails(
+    order: PlacePredictionUM,
+    hidesMarketClosed: Boolean,
+    isAdjustable: Boolean,
+    intents: PolymarketQuickOrderIntents,
+) {
+    val notifications = remember(order.notifications, hidesMarketClosed) {
+        if (hidesMarketClosed) {
+            order.notifications.filterNot { it is PredictionNotificationUM.MarketClosed }.toImmutableList()
+        } else {
+            order.notifications
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(space = 8.dp)) {
@@ -274,6 +289,7 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
         presets = PreviewAmountPresets,
         countdown = stringReference("Left: 4:33"),
         canGoToLiveMarket = false,
+        hasWindow = true,
         isStillProcessing = false,
     )
 
@@ -282,6 +298,8 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
         live.copy(order = expired, countdown = null, canGoToLiveMarket = true),
         live.copy(order = expired, countdown = null),
         live.copy(countdown = null, isStillProcessing = true),
+        live.copy(eventTitle = "Arsenal vs Chelsea", countdown = null, hasWindow = false),
+        live.copy(eventTitle = "Arsenal vs Chelsea", order = expired, countdown = null, hasWindow = false),
     )
 }
 

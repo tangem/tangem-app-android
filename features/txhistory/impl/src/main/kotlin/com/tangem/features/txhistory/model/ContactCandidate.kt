@@ -4,6 +4,7 @@ import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.TxInfo
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
@@ -31,8 +32,9 @@ internal fun TxHistoryInfo.contactCandidate(
     val candidate = when (this) {
         is OnChainTx.BSDK -> txInfo.transferCandidate(networkId = currency.network.id.rawId)
         is ExpressTx.Swap -> swapPayoutCandidate()
-        is JointOperationTx -> executedRecipientCandidate(networkId = currency.network.id.rawId)
-        is OnChainTx.TangemPay, is ExpressTx.Onramp -> null
+        is JointOperationTx.Transfer -> executedRecipientCandidate(networkId = currency.network.id.rawId)
+        // A vault operation's counterparty is the vault contract, never a person to save.
+        is OnChainTx.TangemPay, is ExpressTx.Onramp, is JointOperationTx.Yield, is EarnVaultTx -> null
     } ?: return null
 
     return candidate.takeIf { lookup.isSavableAsContact(it) }
@@ -51,7 +53,7 @@ private fun TxInfo.transferCandidate(networkId: Network.RawID): ContactCandidate
 }
 
 /** The recipient of a joint transfer that went through; a failed or cancelled one sent nothing to save. */
-private fun JointOperationTx.executedRecipientCandidate(networkId: Network.RawID): ContactCandidate? {
+private fun JointOperationTx.Transfer.executedRecipientCandidate(networkId: Network.RawID): ContactCandidate? {
     if (operation.status != FinishedJointOperation.Status.EXECUTED) return null
 
     return ContactCandidate(address = transfer.intent.recipient, networkId = networkId)

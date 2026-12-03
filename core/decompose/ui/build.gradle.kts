@@ -10,6 +10,10 @@ android {
 
 dependencies {
 
+    // region Kotlin
+    implementation(deps.kotlin.coroutines)
+    // endregion
+
     // region Compose
     implementation(deps.compose.animation)
     implementation(deps.compose.foundation)

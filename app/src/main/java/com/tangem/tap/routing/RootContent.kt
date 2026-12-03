@@ -24,7 +24,7 @@ import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackHandler
 import com.tangem.core.navigation.FeatureEntry
-import com.tangem.core.decompose.navigation.ZoomTransitions
+import com.tangem.core.navigation.ZoomTransitions
 import androidx.compose.runtime.CompositionLocalProvider
 import com.tangem.core.decompose.ui.stack.ChildStack
 import com.tangem.core.decompose.ui.stack.animation.PredictiveBackParams
@@ -44,6 +44,8 @@ import com.tangem.core.ui.res.*
 import com.tangem.core.ui.security.ProvideSecureFlagController
 import com.tangem.core.ui.utils.ZoomTransitionChild
 import com.tangem.core.ui.utils.zoomTransitionDestination
+import com.tangem.features.allservices.api.AllServicesFeatureEntry
+import com.tangem.tap.routing.transitions.FocusTransition
 import com.tangem.tap.routing.transitions.RoutingTransitionAnimationFactory
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
@@ -219,28 +221,36 @@ private fun childrenAnimation(
 ): StackAnimation<FeatureEntry, ComposableContentComponent> = stackAnimation(
     predictiveBackParams = { stack ->
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // a zoomed screen shrinks back into its source under the finger instead of the system scale-down
-            val isZoomTransition = zoomSources.of(stack.active) != null
+            // a zoomed or focused screen plays its own transition back under the finger instead of the system
+            // scale-down
+            val hasOwnTransition = zoomSources.of(stack.active) != null || stack.active.configuration.isFocused()
             PredictiveBackParams(
                 backHandler = backHandler,
                 onBack = onBack,
                 animatable = { backEvent ->
-                    if (isZoomTransition) null else androidPredictiveBackAnimatableV2(backEvent)
+                    if (hasOwnTransition) null else androidPredictiveBackAnimatableV2(backEvent)
                 },
             )
         } else {
             null
         }
     },
+    // a focused screen is transparent: the one it opened from stays live and blurred under it
+    isOverlay = { entry -> entry.isFocused() },
     // Initial renders nothing: the first real screen replacing it appears at once, as does going back to it.
     // A zoomed screen moves through its shared bounds only: neither it nor the screen behind slides.
     selector = { child, otherChild, direction, _ ->
         val front = if (direction.isFront) child else otherChild
         val isInitialInvolved = child.configuration is InitialRoute || otherChild.configuration is InitialRoute
-        if (isInitialInvolved || zoomSources.of(front) != null) {
-            null
-        } else {
-            RoutingTransitionAnimationFactory.create(child.configuration)
+        when {
+            isInitialInvolved || zoomSources.of(front) != null -> null
+            front.configuration.isFocused() -> {
+                if (direction.isFront) FocusTransition.front() else FocusTransition.back()
+            }
+            else -> RoutingTransitionAnimationFactory.create(child.configuration)
         }
     },
 )
+
+/** Screens that come into focus over the blurred screen they open from, see [FocusTransition]. */
+private fun FeatureEntry.isFocused(): Boolean = this is AllServicesFeatureEntry

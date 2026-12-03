@@ -19,8 +19,8 @@ dependencies {
     // endregion
 
     // region Other libraries
-    api(deps.moshi)
     implementation(deps.androidx.datastore)
+    implementation(deps.moshi)
     // endregion
 
     // region Tangem SDK

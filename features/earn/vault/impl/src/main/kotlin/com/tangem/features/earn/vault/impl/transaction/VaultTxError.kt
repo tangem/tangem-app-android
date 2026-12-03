@@ -10,6 +10,8 @@ internal sealed interface VaultTxError {
 
     data object MissingAddress : VaultTxError
 
+    data object BalanceUnavailable : VaultTxError
+
     /** The batch or its transactions break a rule and must not be signed */
     data class Unverified(val reason: String) : VaultTxError
 }

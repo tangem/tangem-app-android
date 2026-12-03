@@ -14,7 +14,7 @@ import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ModelsEntryPoint
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.interactor.CheckNewPolymarketAccountAllowedInteractor
@@ -156,6 +156,7 @@ internal class PolymarketOnboardingComponentTest {
         imagePreloader = mockk(relaxed = true),
         featureToggles = mockk(relaxed = true),
         fastTradingHandover = mockk(relaxed = true),
+        remoteOnboardingStory = mockk(relaxed = true),
         videoFactory = mockk { every { create(any(), any(), any(), any(), any()) } returns mockk(relaxed = true) },
         dispatchers = TestingCoroutineDispatcherProvider(),
     )

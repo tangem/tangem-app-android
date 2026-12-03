@@ -4,8 +4,9 @@ import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.JsonDataException
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
+import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.grow.datasource.stakekit.addStakeKitEnumFallbackAdapters
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
+import com.tangem.test.core.network.legacyNetworkMoshi
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -17,7 +18,7 @@ internal class P2PEthPoolResponseTest {
         P2PEthPoolResponse::class.java,
         P2PEthPoolVaultsResponse::class.java,
     )
-    private val vaultsAdapter = legacyDataStoreMoshi.adapter<P2PEthPoolResponse<P2PEthPoolVaultsResponse>>(vaultsType)
+    private val vaultsAdapter = legacyNetworkMoshi().adapter<P2PEthPoolResponse<P2PEthPoolVaultsResponse>>(vaultsType)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -85,7 +86,7 @@ internal class P2PEthPoolResponseTest {
         @Test
         fun `GIVEN stakekit fallback adapters WHEN unknown p2p network decoded THEN still fails`() {
             // Arrange
-            val moshi: Moshi = legacyDataStoreMoshi.newBuilder().addStakeKitEnumFallbackAdapters().build()
+            val moshi: Moshi = legacyNetworkMoshi(NetworkMoshiConfigurer { it.addStakeKitEnumFallbackAdapters() })
             val adapter = moshi.adapter<P2PEthPoolResponse<P2PEthPoolVaultsResponse>>(vaultsType)
             val json = """{"error":null,"result":{"network":"holesky","vaults":[$VAULT_JSON]}}"""
 

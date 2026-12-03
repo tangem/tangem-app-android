@@ -2,13 +2,14 @@ package com.tangem.domain.tangempay.usecase.order
 
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
-import com.tangem.domain.models.tangempay.TangemPayCard
-import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
-import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.domain.tangempay.order.ActiveOrdersRegistry
+import com.tangem.domain.tangempay.usecase.order.effect.CardActivatingEffect
+import com.tangem.domain.tangempay.usecase.order.effect.CardClosingEffect
+import com.tangem.domain.tangempay.usecase.order.effect.CardFrozenStatePendingEffect
+import com.tangem.domain.tangempay.usecase.order.effect.CardReissuingEffect
+import com.tangem.domain.tangempay.usecase.order.effect.OrderEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -20,46 +21,24 @@ class ApplyActiveOrdersUseCase(
         statuses: Flow<AccountStatus.Payment>,
     ): Flow<AccountStatus.Payment> {
         return combine(statuses, activeOrdersRegistry.observe(userWalletId)) { status, activeOrders ->
-            status.copy(value = status.value.withActiveOrders(activeOrders))
+            status.copy(value = status.value.applyOrders(activeOrders))
         }
     }
 
-    private fun PaymentAccountStatusValue.withActiveOrders(
-        activeOrders: List<TangemPayOrder>,
-    ): PaymentAccountStatusValue {
-        if (this !is PaymentAccountStatusValue.Loaded || activeOrders.isEmpty()) return this
-        return copy(
-            cards = cards.applyOrders(activeOrders),
+    private fun PaymentAccountStatusValue.applyOrders(activeOrders: List<TangemPayOrder>): PaymentAccountStatusValue {
+        if (activeOrders.isEmpty()) return this
+        val orders = activeOrders.map(TangemPayOrder::details)
+        return ORDER_EFFECTS.foldRight(this) { effect, value -> effect.apply(value, orders) }
+    }
+
+    private companion object {
+        val ORDER_EFFECTS: List<OrderEffect> = listOf(
+            // Highest priority: applied last, overrides the effects below
+            CardClosingEffect,
+            CardReissuingEffect,
+            CardFrozenStatePendingEffect,
+            CardActivatingEffect,
+            // Lowest priority: applied first, overridden by the effects above
         )
-    }
-
-    private fun List<TangemPayCard>.applyOrders(activeOrders: List<TangemPayOrder>): List<TangemPayCard> {
-        val frozenStateOrdersProductInstanceIds = activeOrders.mapNotNullTo(mutableSetOf()) { order ->
-            when (order.details) {
-                is OrderDetails.CardFreeze -> order.details.productInstanceId
-                is OrderDetails.CardUnfreeze -> order.details.productInstanceId
-                else -> null
-            }
-        }
-        val closingProductInstanceIds = activeOrders.mapNotNullTo(mutableSetOf()) { order ->
-            (order.details as? OrderDetails.CardClose)?.productInstanceId
-        }
-        val reissuingProductInstanceIds = activeOrders.mapNotNullTo(mutableSetOf()) { order ->
-            (order.details as? OrderDetails.CardReissueVirtual)?.productInstanceId
-        }
-        return map { card ->
-            card.copy(
-                frozenState = if (card.productInstanceId in frozenStateOrdersProductInstanceIds) {
-                    TangemPayCardFrozenState.Pending
-                } else {
-                    card.frozenState
-                },
-                state = when (card.productInstanceId) {
-                    in closingProductInstanceIds -> TangemPayCardState.Closing
-                    in reissuingProductInstanceIds -> TangemPayCardState.Reissuing
-                    else -> card.state
-                },
-            )
-        }
     }
 }

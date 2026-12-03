@@ -1,13 +1,11 @@
 package com.tangem.data.staking
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.adapter
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolAccountResponse
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolExitQueueDTO
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolExitRequestDTO
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolStakeDTO
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
 import com.tangem.test.core.datastore.readStoredJson
 import com.tangem.test.core.datastore.writeStoredJson
 import org.junit.jupiter.api.TestInstance
@@ -15,33 +13,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 /**
- * Guards the stored format of the P2P ETH pool balances: files written by the Moshi serializer must read back unchanged
- * after the store moved to kotlinx, and new writes keep that format, so the Moshi serializer that is still used while
- * the kotlinx DataStore toggle is off reads them too.
+ * Guards the stored format of the P2P ETH pool balances: files written by the Moshi serializer before the store moved
+ * to kotlinx must read back unchanged, and new writes keep that format.
  */
-@OptIn(ExperimentalStdlibApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class P2PEthPoolBalancesStoredFormatTest {
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN balances WHEN encoded by Moshi THEN matches the stored format`(model: FormatModel) {
-        // Act
-        val actual = legacyDataStoreMoshi.adapter<Map<String, Set<P2PEthPoolAccountResponse>>>().toJson(model.value)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.json)
-    }
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN stored format WHEN decoded by Moshi THEN balances are kept`(model: FormatModel) {
-        // Act
-        val actual = legacyDataStoreMoshi.adapter<Map<String, Set<P2PEthPoolAccountResponse>>>().fromJson(model.json)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.value)
-    }
 
     @ParameterizedTest
     @ProvideTestModels

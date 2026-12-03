@@ -29,7 +29,7 @@ internal class CollectiblesTransferErrorConverter(
         return if (messageId == null) {
             SwapAlertUM.genericError(onConfirmClick = onDismiss)
         } else {
-            SwapAlertUM.errorAlert(message = resourceReference(messageId), onConfirmClick = onDismiss)
+            SwapAlertUM.errorAlert(message = resourceReference(messageId), onDismiss = onDismiss)
         }
     }
 }

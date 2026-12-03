@@ -81,6 +81,7 @@ internal class SubmitPredictionOrderInteractorTest {
         nowMillis = 0L
 
         every { quote.version } returns PolymarketMarketVersion.V1
+        coEvery { router.isOperationInFlight(ADDRESSES.userWalletId) } returns false
         coEvery { signOrder(ownerRequest) } returns ownerOrder.right()
         coEvery { signOrder(sessionRequest) } returns sessionOrder.right()
         coEvery { placeOrder(ADDRESSES, ownerOrder, PolymarketMarketVersion.V1, PredictionOrderSigningRoute.Owner) } returns
@@ -122,6 +123,25 @@ internal class SubmitPredictionOrderInteractorTest {
             coVerify(exactly = 0) { signOrder(ownerRequest) }
             coVerify(exactly = 0) { router.reportRefused(any(), any(), any()) }
         }
+
+    @Test
+    fun `GIVEN an own operation starts while the session key signs WHEN invoke THEN nothing is placed`() = runTest {
+        // Arrange
+        coEvery { router.route(ADDRESSES) } returns SESSION_ROUTE
+        coEvery { router.isOperationInFlight(ADDRESSES.userWalletId) } returns true
+
+        // Act
+        val actual = interactor(request = request, preference = PredictionOrderSigningPreference.SESSION_KEY_ONLY)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionSubmitOrderError.SessionKeyUnavailable.left())
+        coVerifyOrder {
+            signOrder(sessionRequest)
+            router.isOperationInFlight(ADDRESSES.userWalletId)
+        }
+        coVerify(exactly = 0) { placeOrder(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { router.reportRefused(any(), any(), any()) }
+    }
 
     @Test
     fun `GIVEN the router chooses the owner key WHEN invoke THEN nothing is signed`() = runTest {

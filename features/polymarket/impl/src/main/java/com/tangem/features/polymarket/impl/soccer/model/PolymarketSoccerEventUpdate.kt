@@ -32,6 +32,16 @@ internal fun PolymarketSoccerEvent.findChildMarket(marketId: String): Polymarket
     tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }
         .firstOrNull { it.id == marketId && it.eventId != id }
 
+internal val PolymarketSoccerEvent.displayIconUrl: String?
+    get() = iconUrl?.takeIf(String::isNotBlank)
+        ?: imageUrl?.takeIf(String::isNotBlank)
+        ?: league.imageUrl?.takeIf(String::isNotBlank)
+
+internal fun PolymarketMarket.withMatchIcon(match: PolymarketSoccerEvent): PolymarketMarket = copy(
+    iconUrl = iconUrl?.takeIf(String::isNotBlank) ?: match.displayIconUrl,
+    imageUrl = imageUrl?.takeIf(String::isNotBlank),
+)
+
 internal fun PolymarketSoccerEvent.hasCurrentMoneyline(update: PolymarketEvent): Boolean {
     val moneyline = tabs.find { it.key == PolymarketSoccerTab.Key.GAME_LINES }
         ?.cards?.find { it.key == PolymarketSoccerCard.Key.MONEYLINE } ?: return false

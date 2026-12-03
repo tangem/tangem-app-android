@@ -32,9 +32,13 @@ internal val BankWithdrawDraft.isRailLocked: Boolean
 internal fun BankWithdrawDraft.offeredDestinations(
     options: BankWithdrawOptions,
     isEditing: Boolean,
-): List<OfframpDestination> = when {
-    recipient != null -> options.destinationsFor(recipient.details.rail)
-    isEditing && destination != null -> options.destinationsFor(destination.rail)
-    entry == BankWithdrawEntry.NewBusiness -> options.destinationsFor(recipientRail = null)
-    else -> options.destinations
+): List<OfframpDestination> {
+    val offered = when {
+        recipient != null -> options.destinationsFor(recipient.details.rail)
+        isEditing && destination != null -> options.destinationsFor(destination.rail)
+        entry == BankWithdrawEntry.NewBusiness -> options.destinationsFor(recipientRail = null)
+        else -> options.destinations
+    }
+    val chosen = destination ?: return offered
+    return offered.map { if (it.rail == chosen.rail) chosen else it }
 }

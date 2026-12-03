@@ -15,6 +15,7 @@ dependencies {
     api(projects.features.kyc.api)
 
     api(projects.core.decompose)
+    implementation(projects.core.navigation)
     implementation(deps.compose.ui)
 
     /** DI */

@@ -74,11 +74,20 @@ internal class DefaultCustomerSummaryRepositoryTest {
                 ),
                 cards = CustomerSummary.Cards(active = 1, frozen = 0, pending = 0),
             ),
-            moneyAccount = CustomerSummary.MoneyAccount(
+            moneyAccountUsd = CustomerSummary.MoneyAccountUsd(
                 id = null,
-                activation = CustomerSummary.MoneyAccount.Activation(
-                    status = CustomerSummary.MoneyAccount.Activation.Status.PROCESSING,
-                    step = CustomerSummary.MoneyAccount.Activation.Step.AWAITING_KYC,
+                activation = CustomerSummary.MoneyAccountUsd.Activation(
+                    status = CustomerSummary.MoneyAccountUsd.Activation.Status.PROCESSING,
+                    step = CustomerSummary.MoneyAccountUsd.Activation.Step.AWAITING_KYC,
+                    failureReason = null,
+                ),
+            ),
+            moneyAccountEur = CustomerSummary.MoneyAccountEur(
+                id = null,
+                orderId = null,
+                activation = CustomerSummary.MoneyAccountEur.Activation(
+                    status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
+                    step = null,
                     failureReason = null,
                 ),
             ),
@@ -177,13 +186,18 @@ internal class DefaultCustomerSummaryRepositoryTest {
             activation = CustomerSummaryResponse.Activation(status = "COMPLETED", step = null, failureReason = null),
             cards = CustomerSummaryResponse.Cards(active = 1, frozen = 0, pending = 0),
         ),
-        bankingAccount = CustomerSummaryResponse.BankingAccount(
+        bankingAccount = CustomerSummaryResponse.BankingAccountUsd(
             id = null,
             activation = CustomerSummaryResponse.Activation(
                 status = "PROCESSING",
                 step = "AWAITING_KYC",
                 failureReason = null,
             ),
+        ),
+        bankingAccountEur = CustomerSummaryResponse.BankingAccountEur(
+            id = null,
+            orderId = null,
+            activation = CustomerSummaryResponse.Activation(status = "NOT_STARTED", step = null, failureReason = null),
         ),
     )
 

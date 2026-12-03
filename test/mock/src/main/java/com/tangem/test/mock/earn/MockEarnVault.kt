@@ -5,6 +5,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultRisk
 import com.tangem.domain.earn.vault.models.EarnVaultToken
+import com.tangem.domain.txhistory.model.EarnVaultOperation
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
 import kotlin.time.Duration
@@ -14,6 +15,7 @@ object MockEarnVault {
     @Suppress("LongParameterList")
     fun createMarket(
         vaultId: String = "gteth",
+        name: String = vaultId,
         networkId: String = "ethereum",
         contractAddress: String? = null,
         decimals: Int = 18,
@@ -33,7 +35,7 @@ object MockEarnVault {
         isStale: Boolean = false,
     ) = EarnVaultMarket(
         id = EarnVaultMarketId(vaultId = vaultId, networkId = networkId),
-        name = vaultId,
+        name = name,
         risk = risk,
         token = EarnVaultToken(symbol = "ETH", contractAddress = contractAddress, decimals = decimals),
         vaultAddress = "0xvault",
@@ -56,5 +58,34 @@ object MockEarnVault {
         isWithdrawalsEnabled = isWithdrawalsEnabled,
         asOf = asOf,
         isStale = isStale,
+    )
+
+    @Suppress("LongParameterList")
+    fun createEarnVaultOperation(
+        id: String = "operation-1",
+        vaultId: String = "gteth",
+        type: EarnVaultOperation.Type = EarnVaultOperation.Type.DEPOSIT,
+        status: EarnVaultOperation.Status = EarnVaultOperation.Status.COMPLETED,
+        amount: BigDecimal = BigDecimal.ONE,
+        receivedAmount: BigDecimal? = null,
+        txHash: String? = "0xmain",
+        stepTxHashes: List<String> = emptyList(),
+        settlementTxHash: String? = null,
+        isQueued: Boolean = false,
+        submittedAtMillis: Long = 0L,
+        expectedByMillis: Long? = null,
+    ) = EarnVaultOperation(
+        id = id,
+        vaultId = vaultId,
+        type = type,
+        status = status,
+        amount = amount,
+        receivedAmount = receivedAmount,
+        txHash = txHash,
+        stepTxHashes = stepTxHashes,
+        settlementTxHash = settlementTxHash,
+        isQueued = isQueued,
+        submittedAtMillis = submittedAtMillis,
+        expectedByMillis = expectedByMillis,
     )
 }

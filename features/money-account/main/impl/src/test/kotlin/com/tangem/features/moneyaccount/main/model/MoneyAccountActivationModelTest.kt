@@ -5,7 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.message.DialogMessage
@@ -181,7 +181,7 @@ internal class MoneyAccountActivationModelTest {
     }
 
     @Test
-    fun `GIVEN opened activation WHEN terms clicked THEN tangem pay terms opened`() = runTest {
+    fun `GIVEN opened activation WHEN terms clicked THEN virtual account terms opened`() = runTest {
         // Arrange
         val activationModel = createModel()
 
@@ -228,6 +228,7 @@ internal class MoneyAccountActivationModelTest {
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("0011")
-        const val TERMS_URL = "https://paera.com/tangempay"
+        const val TERMS_URL =
+            "https://209ac998-318c-47bf-9d28-3253dc0b1670.filesusr.com/ugd/58afc4_064f2e243c72419ca67e8850338d68aa.pdf"
     }
 }

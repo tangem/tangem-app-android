@@ -64,6 +64,8 @@ import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnaly
 import com.tangem.feature.wallet.presentation.wallet.analytics.utils.SelectedWalletAnalyticsSender
 import com.tangem.feature.wallet.presentation.wallet.analytics.utils.WalletTangemPayAnalyticsEventSender
 import com.tangem.feature.wallet.presentation.wallet.domain.OnrampStatusFactory
+import com.tangem.feature.wallet.presentation.wallet.domain.ShtorkaAutoOpenController
+import com.tangem.feature.wallet.presentation.wallet.domain.ShtorkaAutoOpenTrigger
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletContentFetcher
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletImageResolver
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletNameMigrationUseCase
@@ -81,6 +83,7 @@ import com.tangem.feature.wallet.presentation.wallet.ui.components.tangempay.Kyc
 import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvider
 import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.biometry.AskBiometryComponent
+import com.tangem.features.feed.v2.FeedV2Component
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.send.api.SendFeatureEntry
@@ -161,9 +164,10 @@ internal class WalletModel @Inject constructor(
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
     private val walletTangemPayAnalyticsEventSender: WalletTangemPayAnalyticsEventSender,
+    shtorkaAutoOpenTriggerFactory: ShtorkaAutoOpenTrigger.Factory,
     val screenLifecycleProvider: ScreenLifecycleProvider,
     val innerWalletRouter: InnerWalletRouter,
-) : Model() {
+) : Model(), FeedV2Component.ModelCallback {
 
     val askBiometryModelCallbacks = AskBiometryModelCallbacks()
     val tangemPayKycRejectedCallbacks = TangemPayKycRejectedCallbacks()
@@ -180,12 +184,26 @@ internal class WalletModel @Inject constructor(
 
     private val refreshedYieldSupplyApy = modelScope.async(dispatchers.default) { yieldSupplyApyUpdateUseCase() }
     private val isSurfaceBusy = MutableStateFlow(false)
+    private val isDialogShown = MutableStateFlow(false)
+    private val isDialogPending = MutableStateFlow(false)
     private val hasUserInteracted = MutableStateFlow(false)
     val userInteractionTracker = object : UserInteractionTracker {
         override fun onUserInteraction() {
             hasUserInteracted.value = true
         }
     }
+
+    val shtorkaAutoOpen: ShtorkaAutoOpenController = shtorkaAutoOpenTriggerFactory.create(
+        scope = modelScope,
+        isScreenBusy = combine(
+            flow = screenLifecycleProvider.isBackgroundState,
+            flow2 = isDialogShown,
+            flow3 = isDialogPending,
+            flow4 = uiState.map { state -> state.shouldShowMarketsOnboarding },
+        ) { isBackground, isDialogShown, isDialogPending, isTooltipShown ->
+            isBackground || isDialogShown || isDialogPending || isTooltipShown
+        },
+    )
 
     init {
         trackScreenOpened()
@@ -225,8 +243,23 @@ internal class WalletModel @Inject constructor(
         walletTangemPayAnalyticsEventSender.onResume()
     }
 
-    fun onDialogShown() {
-        isSurfaceBusy.value = true
+    fun onDialogSlotChange(isShown: Boolean) {
+        isDialogShown.value = isShown
+        if (isShown) isSurfaceBusy.value = true
+    }
+
+    override fun onContentUsed() {
+        shtorkaAutoOpen.onShtorkaUsed()
+    }
+
+    private suspend fun activateDialogAfterDelay(config: WalletDialogConfig) {
+        isDialogPending.value = true
+        try {
+            delay(timeMillis = 1_800)
+            innerWalletRouter.dialogNavigation.activate(configuration = config)
+        } finally {
+            isDialogPending.value = false
+        }
     }
 
     private fun suggestToOpenMarketsOnResume() {
@@ -280,11 +313,7 @@ internal class WalletModel @Inject constructor(
         modelScope.launch(dispatchers.main) {
             if (shouldShowAskBiometryBottomSheet()) {
                 isSurfaceBusy.value = true
-                delay(timeMillis = 1_800)
-
-                innerWalletRouter.dialogNavigation.activate(
-                    configuration = WalletDialogConfig.AskForBiometry,
-                )
+                activateDialogAfterDelay(WalletDialogConfig.AskForBiometry)
             }
         }
     }
@@ -464,11 +493,7 @@ internal class WalletModel @Inject constructor(
             }
 
             isSurfaceBusy.value = true
-            delay(timeMillis = 1_800)
-
-            innerWalletRouter.dialogNavigation.activate(
-                configuration = WalletDialogConfig.AskForPushNotifications,
-            )
+            activateDialogAfterDelay(WalletDialogConfig.AskForPushNotifications)
         }
     }
 
@@ -913,7 +938,7 @@ internal class WalletModel @Inject constructor(
                     WalletDialogConfig.TangemPayTransactionDetails(
                         isBalanceHidden = stateHolder.value.isHidingMode,
                         transaction = data.transaction,
-                        walletId = stateHolder.getSelectedWalletId(),
+                        walletId = data.userWalletId,
                         customerId = data.customerId,
                     ),
                 )
@@ -1052,7 +1077,7 @@ internal class WalletModel @Inject constructor(
         }
 
         override fun onBottomSheetShown() {
-            onDialogShown()
+            isSurfaceBusy.value = true
         }
     }
 

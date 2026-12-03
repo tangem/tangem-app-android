@@ -25,6 +25,27 @@ internal sealed interface PortfolioBlockUM {
         val onAddFundsClick: () -> Unit,
     ) : PortfolioBlockUM
 
+    data class GetToken(
+        val tokenName: String,
+        val onClick: () -> Unit,
+    ) : PortfolioBlockUM
+
+    data class Funded(
+        val totalBalance: TextReference,
+        val isBalanceHidden: Boolean,
+        val onRowClick: () -> Unit,
+        val action: FundedAction,
+    ) : PortfolioBlockUM
+
+    sealed interface FundedAction {
+
+        val onClick: () -> Unit
+
+        data class Swap(override val onClick: () -> Unit) : FundedAction
+
+        data class AddFunds(override val onClick: () -> Unit) : FundedAction
+    }
+
     data class Unsupported(
         val tokenIcon: CurrencyIconState,
     ) : PortfolioBlockUM

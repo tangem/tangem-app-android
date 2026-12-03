@@ -11,7 +11,7 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.components.label.entity.LabelLeadingContentUM
 import com.tangem.core.ui.components.label.entity.LabelUM
 import com.tangem.core.ui.ds.badge.*
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.ImmutableList

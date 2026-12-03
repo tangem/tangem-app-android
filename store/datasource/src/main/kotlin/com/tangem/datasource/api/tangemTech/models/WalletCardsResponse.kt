@@ -2,6 +2,7 @@ package com.tangem.datasource.api.tangemTech.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Response of `GET v1/user-wallets/wallets/{wallet_id}/cards`.
@@ -11,6 +12,7 @@ import com.squareup.moshi.JsonClass
  *
  * @property cards cards associated with the wallet, empty if the backend has no data about the wallet
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class WalletCardsResponse(
     @Json(name = "cards") val cards: List<WalletCardDTO> = emptyList(),

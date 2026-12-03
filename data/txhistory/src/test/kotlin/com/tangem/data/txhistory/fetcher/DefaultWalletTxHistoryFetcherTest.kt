@@ -27,6 +27,8 @@ internal class DefaultWalletTxHistoryFetcherTest {
     private val expressFetcher: DefaultExpressTxHistoryFetcher = mockk(relaxed = true)
     private val jointOperationFetcherFactory: DefaultJointOperationTxHistoryFetcher.Factory = mockk()
     private val jointOperationFetcher: DefaultJointOperationTxHistoryFetcher = mockk(relaxed = true)
+    private val earnVaultFetcherFactory: DefaultEarnVaultTxHistoryFetcher.Factory = mockk()
+    private val earnVaultFetcher: DefaultEarnVaultTxHistoryFetcher = mockk(relaxed = true)
 
     private val accountListFlow = MutableStateFlow(WITH_JOINT_ACCOUNT)
 
@@ -40,11 +42,14 @@ internal class DefaultWalletTxHistoryFetcherTest {
             expressFetcher,
             jointOperationFetcherFactory,
             jointOperationFetcher,
+            earnVaultFetcherFactory,
+            earnVaultFetcher,
         )
         accountListFlow.value = WITH_JOINT_ACCOUNT
         every { singleAccountListSupplier(WALLET_ID) } returns accountListFlow
         every { expressFetcherFactory.create(WALLET_ID) } returns expressFetcher
         every { jointOperationFetcherFactory.create(WALLET_ID) } returns jointOperationFetcher
+        every { earnVaultFetcherFactory.create(WALLET_ID) } returns earnVaultFetcher
     }
 
     @Test
@@ -225,6 +230,52 @@ internal class DefaultWalletTxHistoryFetcherTest {
         verify(exactly = 1) { jointOperationFetcher.close() }
     }
 
+    @Test
+    fun `GIVEN token details trigger WHEN invoke THEN routed to the earn vault fetcher`() = runTest {
+        // Arrange
+        val fetcher = createFetcher(createUtils())
+        advanceUntilIdle()
+        val trigger = TxHistoryFetchTrigger.TokenDetailsOpen(
+            walletId = WALLET_ID,
+            currency = currency,
+            modelScope = this,
+        )
+
+        // Act
+        fetcher.invoke(trigger)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { earnVaultFetcher.invoke(trigger) }
+    }
+
+    @Test
+    fun `GIVEN wallet selected trigger WHEN invoke THEN not routed to the earn vault fetcher`() = runTest {
+        // Arrange
+        val fetcher = createFetcher(createUtils())
+        advanceUntilIdle()
+
+        // Act
+        fetcher.invoke(TxHistoryFetchTrigger.WalletSelected(walletId = WALLET_ID))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { earnVaultFetcher.invoke(any()) }
+    }
+
+    @Test
+    fun `GIVEN wallet fetcher WHEN close THEN earn vault fetcher closed`() = runTest {
+        // Arrange
+        val fetcher = createFetcher(createUtils())
+        advanceUntilIdle()
+
+        // Act
+        fetcher.close()
+
+        // Assert
+        verify(exactly = 1) { earnVaultFetcher.close() }
+    }
+
     private fun TestScope.createUtils(): DefaultTxHistoryFetcherUtils = DefaultTxHistoryFetcherUtils(
         appScope = TestAppCoroutineScope(testScope = this),
         analyticsEventHandler = mockk(relaxed = true),
@@ -237,6 +288,7 @@ internal class DefaultWalletTxHistoryFetcherTest {
         singleAccountListSupplier = singleAccountListSupplier,
         expressTxHistoryFetcher = expressFetcherFactory,
         jointOperationTxHistoryFetcher = jointOperationFetcherFactory,
+        earnVaultTxHistoryFetcher = earnVaultFetcherFactory,
     )
 
     private companion object {

@@ -5,6 +5,8 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pushNew
+import com.tangem.domain.jointaccount.model.FinishedJointOperation
+import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.features.addressbook.AddressBookFeatureEntry
 import com.tangem.features.addressbook.AddressBookOpenMode
 import com.tangem.features.txhistory.joint.operation.route.JointOperationRoutes
@@ -17,7 +19,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
@@ -236,6 +238,8 @@ internal class TxHistoryDetailsModel @Inject constructor(
             if (um is TxHistoryDetailsUM.SingleAsset && signatures != null) {
                 um.withCosign(
                     signatures = signatures,
+                    isCancelled = (txInfo as? JointOperationTx)?.operation?.status ==
+                        FinishedJointOperation.Status.CANCELLED,
                     onSignersClick = { stackNavigation.pushNew(JointOperationRoutes.Signers) },
                 )
             } else {

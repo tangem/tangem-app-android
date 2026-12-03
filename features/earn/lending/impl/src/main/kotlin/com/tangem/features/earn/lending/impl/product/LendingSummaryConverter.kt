@@ -1,11 +1,14 @@
 package com.tangem.features.earn.lending.impl.product
 
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.earn.lending.impl.supplier.LendingAssetState
 import com.tangem.features.earn.lending.impl.supplier.LendingSnapshot
 import com.tangem.features.earn.product.api.navigation.EarnNavigationAction
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
+import com.tangem.features.earn.product.api.product.EarnProductCard
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnRisk
 import com.tangem.features.earn.product.api.rate.EarnRateBadgeConverter
@@ -36,6 +39,14 @@ internal class LendingSummaryConverter(
             source = state.source,
             onClickAction = position?.let { EarnNavigationAction.OpenPosition }
                 ?: EarnNavigationAction.OpenPicker,
+            card = CARD,
+        )
+    }
+
+    private companion object {
+        val CARD = EarnProductCard(
+            label = resourceReference(R.string.earn_yield_picker_card_lending_label),
+            withdrawals = resourceReference(R.string.earn_yield_picker_card_instant_withdrawals),
         )
     }
 }

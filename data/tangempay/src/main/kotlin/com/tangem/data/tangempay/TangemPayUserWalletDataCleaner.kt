@@ -11,6 +11,9 @@ import com.tangem.domain.common.wallets.UserWalletDataCleaner
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
+import com.tangem.domain.tangempay.repository.BankWithdrawAttemptStore
+import com.tangem.utils.coroutines.runSuspendCatching
+import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 
 @Suppress("LongParameterList")
@@ -24,6 +27,7 @@ internal class TangemPayUserWalletDataCleaner @Inject constructor(
     private val requestPerformer: TangemPayRequestPerformer,
     private val orderPoller: OrderPoller,
     private val ordersStore: OrdersStore,
+    private val bankWithdrawAttemptStore: BankWithdrawAttemptStore,
 ) : UserWalletDataCleaner {
 
     override suspend fun clear(userWalletIds: List<UserWalletId>) {
@@ -45,5 +49,7 @@ internal class TangemPayUserWalletDataCleaner @Inject constructor(
         tangemPayStorage.clearAll(userWalletId = userWalletId, customerWalletAddress = customerWalletAddress)
         tangemPayStorage.clearIsTangemPayDeactivated(userWalletId)
         ordersStore.clear(userWalletId)
+        runSuspendCatching { bankWithdrawAttemptStore.clear(userWalletId) }
+            .onFailure { TangemLogger.e("Failed to clear the bank withdraw attempts of $userWalletId", it) }
     }
 }

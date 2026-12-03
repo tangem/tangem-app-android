@@ -4,7 +4,7 @@ import arrow.core.getOrElse
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
@@ -13,6 +13,7 @@ import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
+import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.domain.polymarket.model.findOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
@@ -26,6 +27,7 @@ import com.tangem.features.polymarket.impl.positiondetails.PolymarketPositionDet
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Content
 import com.tangem.features.polymarket.impl.soccer.model.findChildMarket
+import com.tangem.features.polymarket.impl.soccer.model.withMatchIcon
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Job
@@ -60,6 +62,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     private var position: PolymarketPosition.Open? = null
     private var hasShownPosition = false
     private var event: PolymarketEvent? = null
+    private var match: PolymarketSoccerEvent? = null
     private var matchMarket: PolymarketMarket? = null
     private var isEventSettled = false
 
@@ -91,6 +94,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
         val shownSize = position?.size
         position = null
         event = null
+        match = null
         matchMarket = null
         isEventSettled = false
         uiState.update { it.copy(content = Content.Loading) }
@@ -135,7 +139,8 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
         }
         position = loaded
         hasShownPosition = true
-        val isMarketKnown = event?.id == loaded.eventId || matchMarket?.let { it.id == loaded.marketId } == true
+        val isMarketKnown = event?.id == loaded.eventId ||
+            loaded.parentEventId != null && match != null && matchMarket?.id == loaded.marketId
         val isEventKnown = isMarketKnown || eventJob?.isActive == true
         val eventId = loaded.eventId
         if (eventId != null && !isEventKnown) loadEvent(eventId = eventId, parentEventId = loaded.parentEventId)
@@ -169,17 +174,23 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     /** A child event of a match cannot be read by its id: its market comes with the match. */
     private suspend fun readMatchMarket(eventId: String, parentEventId: String): Boolean {
         val result = withContext(dispatchers.default) { getMatch(params.userWalletId, parentEventId) }
-        val held = position?.takeIf { it.eventId == eventId } ?: return false
+        val held = position?.takeIf { it.eventId == eventId && it.parentEventId == parentEventId } ?: return false
         result.fold(
             ifLeft = { TangemLogger.e("Failed to load position match: $it") },
-            ifRight = { match -> matchMarket = held.marketId?.let { match.findChildMarket(marketId = it) } },
+            ifRight = { loadedMatch ->
+                match = loadedMatch
+                matchMarket = held.marketId
+                    ?.let { loadedMatch.findChildMarket(marketId = it)?.withMatchIcon(loadedMatch) }
+            },
         )
         return true
     }
 
     private fun publishPosition() {
         val loaded = position ?: return
-        val content = converter.convert(PolymarketPositionDetailsConverter.Input(position = loaded, event = event))
+        val content = converter.convert(
+            PolymarketPositionDetailsConverter.Input(position = loaded, event = event, match = match),
+        )
         uiState.update { state ->
             state.copy(
                 content = content.copy(

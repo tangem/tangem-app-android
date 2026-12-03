@@ -3,12 +3,13 @@ package com.tangem.features.tangempay.model
 import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
+import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
@@ -17,11 +18,14 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
+import com.tangem.domain.wallets.usecase.SelectWalletUseCase
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
@@ -29,6 +33,8 @@ import com.tangem.features.tangempay.eligibility.TangemPayWalletSelectorComponen
 import com.tangem.features.tangempay.model.transformers.TangemPayOnboardingButtonLoadingTransformer
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
 import com.tangem.features.tangempay.ui.TangemPayOnboardingScreenState
+import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +58,8 @@ internal class TangemPayOnboardingModel @Inject constructor(
     private val onboardingStarter: TangemPayOnboardingStarter,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val uiMessageSender: UiMessageSender,
+    private val selectWalletUseCase: SelectWalletUseCase,
+    private val walletDeepLinkActionTrigger: WalletDeepLinkActionTrigger,
     videoFactory: LoopingVideoController.Factory,
 ) : Model(), TangemPayWalletSelectorComponent.Listener {
 
@@ -107,9 +115,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
         params is TangemPayOnboardingComponent.Params.FromAllServices
 
     private val starterCallbacks = TangemPayOnboardingStarter.Callbacks(
-        onLoadingChange = { isLoading ->
-            uiState.transformerUpdate(TangemPayOnboardingButtonLoadingTransformer(isLoading = isLoading))
-        },
+        onLoadingChange = ::setButtonLoading,
         onExit = ::back,
         onWalletSelectorRequested = ::openWalletSelector,
         shouldKeepBackStack = isPermanentEntry,
@@ -270,6 +276,44 @@ internal class TangemPayOnboardingModel @Inject constructor(
     override fun onWalletSelected(userWalletId: UserWalletId) {
         bottomSheetNavigation.dismiss()
         modelScope.launch { checkCustomerInfo(userWalletId) }
+    }
+
+    override fun onAddedWalletSelected(userWalletId: UserWalletId) {
+        bottomSheetNavigation.dismiss()
+        modelScope.launch { openAddedWallet(userWalletId) }
+    }
+
+    /** An approved customer finds the payment account on the wallet's Main; any other one is still in KYC. */
+    private suspend fun openAddedWallet(userWalletId: UserWalletId) {
+        setButtonLoading(isLoading = true)
+        val customerInfo = repository.getCustomerInfo(userWalletId = userWalletId).getOrElse { error ->
+            TangemLogger.e("[TangemPay] Failed to get customer info of an added wallet: ${error.errorCode}")
+            setButtonLoading(isLoading = false)
+            showError()
+            return
+        }
+        if (customerInfo.kycStatus == KycStatus.APPROVED) {
+            openWalletMain(userWalletId)
+        } else {
+            router.replaceCurrent(KycFeatureEntry(userWalletId = userWalletId))
+        }
+    }
+
+    private suspend fun openWalletMain(userWalletId: UserWalletId) {
+        selectWalletUseCase(userWalletId).onLeft { error ->
+            TangemLogger.e("[TangemPay] Failed to select an added wallet: $error")
+            setButtonLoading(isLoading = false)
+            showError()
+            return
+        }
+        router.popTo(
+            route = WalletFeatureEntry,
+            onComplete = { walletDeepLinkActionTrigger.selectWallet(userWalletId) },
+        )
+    }
+
+    private fun setButtonLoading(isLoading: Boolean) {
+        uiState.transformerUpdate(TangemPayOnboardingButtonLoadingTransformer(isLoading = isLoading))
     }
 
     override fun onWalletSelectorDismiss() {

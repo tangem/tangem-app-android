@@ -30,7 +30,7 @@ data class PolymarketDepositRequisites(val networks: List<PolymarketDepositNetwo
         PolymarketDepositOption(asset = asset, target = PolymarketDepositTarget(network = network, token = token))
     }
 
-    private companion object {
+    internal companion object {
         val POLYGON_CHAIN_ID: String = PolymarketContracts.CHAIN_ID.toString()
     }
 }

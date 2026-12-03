@@ -2,22 +2,28 @@ package com.tangem.grow.datasource.polymarket.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketPositionsResponse(
     @Json(name = "positions") val positions: List<PolymarketOpenPositionDto>,
     @Json(name = "nextCursor") val nextCursor: String? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketClosedPositionsResponse(
     @Json(name = "positions") val positions: List<PolymarketClosedPositionDto>,
     @Json(name = "nextCursor") val nextCursor: String? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketPositionResponse(@Json(name = "position") val position: PolymarketOpenPositionDto?)
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketOpenPositionDto(
     @Json(name = "conditionId") val conditionId: String,
@@ -33,10 +39,10 @@ data class PolymarketOpenPositionDto(
     @Json(name = "percentPnl") val percentPnl: String,
     @Json(name = "realizedPnl") val realizedPnl: String,
     @Json(name = "totalBought") val totalBought: String,
-    @Json(name = "redeemable") val isRedeemable: Boolean,
-    @Json(name = "negRisk") val isNegRisk: Boolean,
-    @Json(name = "acceptingOrders") val isAcceptingOrders: Boolean,
-    @Json(name = "live") val isLive: Boolean,
+    @SerialName("redeemable") @Json(name = "redeemable") val isRedeemable: Boolean,
+    @SerialName("negRisk") @Json(name = "negRisk") val isNegRisk: Boolean,
+    @SerialName("acceptingOrders") @Json(name = "acceptingOrders") val isAcceptingOrders: Boolean,
+    @SerialName("live") @Json(name = "live") val isLive: Boolean,
     @Json(name = "resolutionStatus") val resolutionStatus: String,
     @Json(name = "icon") val icon: String? = null,
     @Json(name = "endDate") val endDate: String? = null,
@@ -49,12 +55,13 @@ data class PolymarketOpenPositionDto(
     @Json(name = "parentEventId") val parentEventId: String? = null,
     @Json(name = "score") val score: String? = null,
     @Json(name = "period") val period: String? = null,
-    @Json(name = "ended") val isEnded: Boolean? = null,
+    @SerialName("ended") @Json(name = "ended") val isEnded: Boolean? = null,
     @Json(name = "dataFetchedAt") val dataFetchedAt: String? = null,
     @Json(name = "version") val version: String? = null,
     @Json(name = "resolutionSource") val resolutionSource: String? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketClosedPositionDto(
     @Json(name = "conditionId") val conditionId: String,

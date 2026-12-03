@@ -21,8 +21,8 @@ import com.arkivanov.essenty.lifecycle.pause
 import com.arkivanov.essenty.lifecycle.resume
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.di.ModelComponent
-import com.tangem.core.decompose.navigation.DummyRouter
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.DummyRouter
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.DefaultUiMessageSender
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.EventMessageEffect

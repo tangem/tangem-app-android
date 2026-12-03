@@ -1,5 +1,6 @@
 package com.tangem.domain.settings.repositories
 
+import com.tangem.domain.settings.models.ShtorkaAutoOpenState
 import com.tangem.domain.settings.usercountry.models.UserCountry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,12 @@ interface SettingsRepository {
     suspend fun shouldShowMarketsTooltip(): Boolean
 
     suspend fun setMarketsTooltipShown(value: Boolean)
+
+    fun getShtorkaAutoOpenState(): Flow<ShtorkaAutoOpenState>
+
+    suspend fun setShtorkaAutoOpenedAt(millis: Long)
+
+    suspend fun disableShtorkaAutoOpen()
 
     fun getUserCountryCodeSync(): UserCountry?
 

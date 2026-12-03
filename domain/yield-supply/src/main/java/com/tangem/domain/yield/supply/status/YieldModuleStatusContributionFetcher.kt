@@ -12,16 +12,18 @@ import com.tangem.domain.models.yield.supply.YieldSupplyBalanceFetcher
  */
 class YieldModuleStatusContributionFetcher(
     private val yieldModuleStatusFetcher: YieldModuleStatusFetcher,
+    private val isJointAccountYieldModeEnabled: () -> Boolean,
 ) : YieldSupplyBalanceFetcher {
 
     override suspend fun fetch(
         userWalletId: UserWalletId,
         currencies: Collection<CryptoCurrency>,
     ): Either<Throwable, Unit> {
-        // A joint account is a Safe contract and owns no Yield Module
+        // The Yield Module of a joint account belongs to its Safe and is read only while its Yield Mode is on
+        val isJointIncluded = isJointAccountYieldModeEnabled()
         val tokens = currencies
             .filterIsInstance<CryptoCurrency.Token>()
-            .filterNotTo(hashSetOf()) { it.isJoint }
+            .filterNotTo(hashSetOf()) { it.isJoint && !isJointIncluded }
 
         if (tokens.isEmpty()) return Unit.right()
 

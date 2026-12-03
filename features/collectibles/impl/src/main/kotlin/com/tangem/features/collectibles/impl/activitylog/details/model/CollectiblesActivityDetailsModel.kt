@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.res.R
@@ -91,7 +91,7 @@ internal class CollectiblesActivityDetailsModel @Inject constructor(
                 return@launch
             }
 
-            getExplorerTransactionUrlUseCase(txHash = event.txId, currency = usdcToken).fold(
+            getExplorerTransactionUrlUseCase(txHash = event.txHash, currency = usdcToken).fold(
                 ifLeft = { error -> TangemLogger.e("Collectibles: no explorer url for the activity event: $error") },
                 ifRight = { url -> urlOpener.openUrl(url) },
             )

@@ -8,6 +8,8 @@ import com.tangem.domain.express.models.ExpressExchangeStatus
 import com.tangem.domain.express.models.OnrampTransaction
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
+import com.tangem.domain.txhistory.model.EarnVaultOperation
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
@@ -43,7 +45,13 @@ import kotlin.math.abs
  * Finished joint operations ([joint]) claim their relayer transaction by hash before any express op, and stay standalone
  * when it is not in the loaded page — a cancelled one never has it. A failed one carries it too, for the refund the Safe
  * paid. Only the transfer row is claimed: a hash holding nothing but the refund passes through as the fee row it is,
- * rather than standing for the transfer.
+ * rather than standing for the transfer. A Yield Mode operation claims every row of its hash but the refund: the
+ * deployment, the approval and the entry are steps of the one operation its chip stands for.
+ *
+ * Earn vault operations ([vault]) come next and claim *every* row under any of their hashes (the main tx, the
+ * wrap/approve steps, the settlement) that a joint operation has not, carrying them as legs: one operation is one row.
+ * Operations shown in another currency of the network ([EarnVaultOverlay.claimOnly]) still claim their rows here but
+ * add none of their own, so a vault step never surfaces as a bare transfer.
  *
  * On-chain transactions no express op claimed pass through as [OnChainTx]. Claiming is per *tx identity*
  * ([identityKey]), not per hash: one on-chain hash can surface as several rows — the deal's payload and the events
@@ -59,6 +67,7 @@ internal fun mergeTxHistoryInfos(
     express: List<ExpressTx>,
     currency: CryptoCurrency,
     joint: List<JointOperationTx> = emptyList(),
+    vault: EarnVaultOverlay = EarnVaultOverlay.EMPTY,
 ): List<TxHistoryInfo> {
     val currencyAssetId: ExpressAsset.ID = ExpressAsset.ID(currency)
     val isUtxoNetwork: Boolean = currency.network.toBlockchain().isUTXO
@@ -68,18 +77,24 @@ internal fun mergeTxHistoryInfos(
 
     // Phase 0 — a finished joint operation claims its relayer transaction by hash.
     joint.forEach { op ->
-        val leg = op.operation.txHash
+        val sameHash = op.operation.txHash
             ?.asHashKey()
             ?.let(onChainByHash::get)
-            ?.firstOrNull { it.type.isDealPayload() }
-            ?.takeIf { claimedKeys.add(it.identityKey()) }
-        result += if (leg != null) op.copy(txInfo = OnChainTx.BSDK(leg)) else op
+            .orEmpty()
+        val leg = op.claimLeg(sameHash = sameHash, claimedKeys = claimedKeys)
+        result += if (leg != null) op.withTxInfo(OnChainTx.BSDK(leg)) else op
     }
+
+    result += vault.claimLegs(onChainByHash, claimedKeys)
 
     // Phase 1 — deterministic hash match takes priority (payin_hash / payout_hash via ExpressTx.matchHash).
     val unmatched = mutableListOf<ExpressTx>()
     express.forEach { op ->
-        val byHash = op.matchHash?.asHashKey()?.let(onChainByHash::get)?.expressLeg(op)
+        val byHash = op.matchHash
+            ?.asHashKey()
+            ?.let(onChainByHash::get)
+            ?.filter { it.identityKey() !in claimedKeys }
+            ?.expressLeg(op)
         if (byHash != null) {
             result += op.withMatchedOnChain(OnChainTx.BSDK(byHash))
             claimedKeys += byHash.identityKey()
@@ -168,6 +183,50 @@ internal fun mergeTangemPay(onChain: List<OnChainTx.TangemPay>, express: List<Ex
 }
 
 /**
+ * The shown rows carrying their legs, plus the late settlements that took a loaded one; the claim-only operations
+ * take theirs out of the timeline.
+ */
+private fun EarnVaultOverlay.claimLegs(
+    onChainByHash: Map<String, List<TxInfo>>,
+    claimedKeys: MutableSet<String>,
+): List<EarnVaultTx> {
+    val rows = shown.map { row -> row.withClaimedLegs(onChainByHash, claimedKeys) }
+    val settledRows = lateSettlements
+        .map { row -> row.withClaimedLegs(onChainByHash, claimedKeys) }
+        .filter { row -> row.legs.isNotEmpty() }
+    claimOnly.forEach { operation -> operation.claimLegs(onChainByHash, claimedKeys) }
+    return rows + settledRows
+}
+
+private fun EarnVaultTx.withClaimedLegs(
+    onChainByHash: Map<String, List<TxInfo>>,
+    claimedKeys: MutableSet<String>,
+): EarnVaultTx = copy(legs = operation.claimLegs(onChainByHash, claimedKeys))
+
+private fun EarnVaultOperation.claimLegs(
+    onChainByHash: Map<String, List<TxInfo>>,
+    claimedKeys: MutableSet<String>,
+): List<OnChainTx.BSDK> = hashes.asSequence()
+    .flatMap { hash -> onChainByHash[hash.asHashKey()].orEmpty() }
+    .filter { claimedKeys.add(it.identityKey()) }
+    .map(OnChainTx::BSDK)
+    .toList()
+
+/**
+ * The row of the relayer transaction a joint operation carries, marking what it stands for as claimed. A transfer
+ * claims its payload only. A Yield Mode operation claims every step — the deployment, the approval, the entry are the
+ * one operation its chip stands for — but the refund, which stays the fee row it is.
+ */
+private fun JointOperationTx.claimLeg(sameHash: List<TxInfo>, claimedKeys: MutableSet<String>): TxInfo? = when (this) {
+    is JointOperationTx.Transfer -> sameHash
+        .firstOrNull { it.type.isDealPayload() }
+        ?.takeIf { claimedKeys.add(it.identityKey()) }
+    is JointOperationTx.Yield -> sameHash
+        .filter { it.type !is TxInfo.TransactionType.GaslessFee && claimedKeys.add(it.identityKey()) }
+        .firstOrNull()
+}
+
+/**
  * Which tx of this same-hash group is the express op's on-chain leg.
  *
  * One hash reaches the merge as several rows: the deal's payload, plus the events kept out of it because they carry a
@@ -203,6 +262,7 @@ private fun TxInfo.TransactionType.isDealPayload(): Boolean = when (this) {
     is TxInfo.TransactionType.GaslessFee,
     is TxInfo.TransactionType.YieldSupply.Exit,
     is TxInfo.TransactionType.YieldSupply.Send,
+    is TxInfo.TransactionType.AccountActivation,
     -> false
     else -> true
 }

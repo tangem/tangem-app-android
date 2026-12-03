@@ -27,6 +27,7 @@ import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.savedRecipientDraft
 import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.utils.time.CurrentTimeProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -46,6 +47,13 @@ internal class RouteBankWithdrawCompletionTest {
     private val userWalletId = UserWalletId("011")
     private val bankOfframpOrderRepository: BankOfframpOrderRepository = mockk()
     private val moneyAccountTransfer: MoneyAccountTransfer = mockk()
+    private val attemptStore = FakeBankWithdrawAttemptStore()
+    private val attempts = BankWithdrawAttempts(
+        store = attemptStore,
+        getGaslessExecutorNonceUseCase = mockk(),
+        getEvmTransactionExecutionUseCase = mockk(),
+        currentTimeProvider = CurrentTimeProvider { 0L },
+    )
     private val draft = savedRecipientDraft().copy(networkFee = NETWORK_FEE)
     private val token = requireNotNull(draft.source).token
     private val changedDestinations = mutableListOf<OfframpDestination>()
@@ -68,9 +76,11 @@ internal class RouteBankWithdrawCompletionTest {
         changedDestinations.clear()
         changedNetworkFees.clear()
         states.clear()
+        attemptStore.reset()
         coEvery { bankOfframpOrderRepository.createRoute(userWalletId, any(), any(), any(), any()) } returns
             route().right()
-        coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any()) } returns Unit.right()
+        coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any(), any(), any()) } returns
+            TX_HASH.right()
     }
 
     @Test
@@ -83,7 +93,7 @@ internal class RouteBankWithdrawCompletionTest {
 
         // Assert
         coVerify(exactly = 0) { bankOfframpOrderRepository.createRoute(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
         assertThat(states).isEmpty()
     }
 
@@ -107,7 +117,15 @@ internal class RouteBankWithdrawCompletionTest {
                 )
             }
             coVerify(exactly = 1) {
-                moneyAccountTransfer.send(userWalletId, token, BigDecimal("501.00"), DEPOSIT_ADDRESS, NETWORK_FEE)
+                moneyAccountTransfer.send(
+                    userWalletId,
+                    token,
+                    BigDecimal("501.00"),
+                    DEPOSIT_ADDRESS,
+                    NETWORK_FEE,
+                    null,
+                    any(),
+                )
             }
             assertThat(changedDestinations).isEmpty()
             assertThat(changedNetworkFees).isEmpty()
@@ -130,7 +148,7 @@ internal class RouteBankWithdrawCompletionTest {
             assertThat(changedDestinations).containsExactly(
                 requireNotNull(draft.destination).copy(fee = repriced.fee, eta = repriced.eta),
             )
-            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
             assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Idle).inOrder()
         }
 
@@ -148,7 +166,7 @@ internal class RouteBankWithdrawCompletionTest {
 
             // Assert
             coVerify(exactly = 1) { bankOfframpOrderRepository.createRoute(any(), any(), any(), any(), any()) }
-            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
             assertThat(changedDestinations).isEmpty()
             assertThat(states).containsExactly(
                 CompletionState.Sending,
@@ -173,7 +191,15 @@ internal class RouteBankWithdrawCompletionTest {
             // Assert
             coVerify(exactly = 1) { bankOfframpOrderRepository.createRoute(any(), any(), any(), any(), any()) }
             coVerify(exactly = 1) {
-                moneyAccountTransfer.send(userWalletId, token, BigDecimal("501.50"), DEPOSIT_ADDRESS, NETWORK_FEE)
+                moneyAccountTransfer.send(
+                    userWalletId,
+                    token,
+                    BigDecimal("501.50"),
+                    DEPOSIT_ADDRESS,
+                    NETWORK_FEE,
+                    null,
+                    any(),
+                )
             }
             assertThat(states.last()).isEqualTo(CompletionState.Completed)
         }
@@ -182,7 +208,7 @@ internal class RouteBankWithdrawCompletionTest {
     fun `GIVEN network fee above the shown one WHEN complete THEN draft gets the new fee and idle reported`() =
         runTest {
             // Arrange
-            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any()) } returns
+            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any(), any(), any()) } returns
                 MoneyAccountTransferError.NetworkFeeIncreased(RAISED_NETWORK_FEE).left()
             val completion = createCompletion()
 
@@ -199,8 +225,8 @@ internal class RouteBankWithdrawCompletionTest {
     fun `GIVEN network fee rose WHEN complete with the updated draft THEN same route used and new fee is the cap`() =
         runTest {
             // Arrange
-            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any()) }.returnsMany(
-                listOf(MoneyAccountTransferError.NetworkFeeIncreased(RAISED_NETWORK_FEE).left(), Unit.right()),
+            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any(), any(), any()) }.returnsMany(
+                listOf(MoneyAccountTransferError.NetworkFeeIncreased(RAISED_NETWORK_FEE).left(), TX_HASH.right()),
             )
             val completion = createCompletion()
             completion.complete(draft, states::add)
@@ -217,6 +243,8 @@ internal class RouteBankWithdrawCompletionTest {
                     amount = BigDecimal("501.00"),
                     destination = DEPOSIT_ADDRESS,
                     maxNetworkFee = RAISED_NETWORK_FEE,
+                    executorNonce = null,
+                    onSigned = any(),
                 )
             }
             assertThat(states.last()).isEqualTo(CompletionState.Completed)
@@ -235,7 +263,7 @@ internal class RouteBankWithdrawCompletionTest {
             completion.complete(draft, states::add)
 
             // Assert
-            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
             assertThat(states).containsExactly(CompletionState.Sending, model.state).inOrder()
         }
 
@@ -263,8 +291,8 @@ internal class RouteBankWithdrawCompletionTest {
     fun `GIVEN transfer not sent WHEN complete again THEN the same route is reused and the transfer retried`() =
         runTest {
             // Arrange
-            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any()) }
-                .returnsMany(listOf(MoneyAccountTransferError.NotSent.left(), Unit.right()))
+            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any(), any(), any()) }
+                .returnsMany(listOf(MoneyAccountTransferError.NotSent.left(), TX_HASH.right()))
             val completion = createCompletion()
 
             // Act
@@ -273,7 +301,7 @@ internal class RouteBankWithdrawCompletionTest {
 
             // Assert
             coVerify(exactly = 1) { bankOfframpOrderRepository.createRoute(any(), any(), any(), any(), any()) }
-            coVerify(exactly = 2) { moneyAccountTransfer.send(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 2) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
             assertThat(states).containsExactly(
                 CompletionState.Sending,
                 CompletionState.Failed(PreviewFailure.General),
@@ -288,7 +316,7 @@ internal class RouteBankWithdrawCompletionTest {
         model: ChangedAttemptModel,
     ) = runTest {
         // Arrange
-        coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any()) } returns
+        coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any(), any(), any()) } returns
             MoneyAccountTransferError.NotSent.left()
         val completion = createCompletion()
         completion.complete(draft, states::add)
@@ -312,7 +340,7 @@ internal class RouteBankWithdrawCompletionTest {
     fun `GIVEN transfer outcome unknown WHEN complete again THEN no second transfer and the failure stays`() =
         runTest {
             // Arrange
-            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any()) } returns
+            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any(), any(), any()) } returns
                 MoneyAccountTransferError.OutcomeUnknown.left()
             val completion = createCompletion()
 
@@ -322,7 +350,7 @@ internal class RouteBankWithdrawCompletionTest {
 
             // Assert
             coVerify(exactly = 1) { bankOfframpOrderRepository.createRoute(any(), any(), any(), any(), any()) }
-            coVerify(exactly = 1) { moneyAccountTransfer.send(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
             assertThat(states).containsExactly(
                 CompletionState.Sending,
                 CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown),
@@ -333,7 +361,7 @@ internal class RouteBankWithdrawCompletionTest {
     @Test
     fun `GIVEN signature cancelled WHEN complete THEN idle reported`() = runTest {
         // Arrange
-        coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any()) } returns
+        coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any(), any(), any()) } returns
             MoneyAccountTransferError.Cancelled.left()
         val completion = createCompletion()
 
@@ -361,10 +389,8 @@ internal class RouteBankWithdrawCompletionTest {
     fun `GIVEN new recipient route reused after a failed transfer WHEN complete again THEN saved reported once`() =
         runTest {
             // Arrange
-            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any()) } returnsMany listOf(
-                MoneyAccountTransferError.NotSent.left(),
-                Unit.right(),
-            )
+            coEvery { moneyAccountTransfer.send(userWalletId, any(), any(), any(), any(), any(), any()) }
+                .returnsMany(listOf(MoneyAccountTransferError.NotSent.left(), TX_HASH.right()))
             val completion = createCompletion()
             completion.complete(newRecipientDraft, states::add)
 
@@ -435,7 +461,8 @@ internal class RouteBankWithdrawCompletionTest {
         onNetworkFeeChanged = changedNetworkFees::add,
         newRecipientListener = newRecipientListener,
         bankOfframpOrderRepository = bankOfframpOrderRepository,
-        moneyAccountTransfer = moneyAccountTransfer,
+        bankWithdrawTransfer = BankWithdrawTransfer(moneyAccountTransfer = moneyAccountTransfer, attempts = attempts),
+        attempts = attempts,
     )
 
     private fun provideRecipientRefusalModels() = listOf(
@@ -544,6 +571,7 @@ internal class RouteBankWithdrawCompletionTest {
 
     private companion object {
         const val PRODUCT_INSTANCE_ID = "pi-1"
+        const val TX_HASH = "0xhash"
         const val DEPOSIT_ADDRESS = "0x0000000000000000000000000000000000000003"
         val SAVED_RECIPIENT = BankOfframpRecipient.Saved(bankAccountId = "acc-1")
         val NETWORK_FEE = BigDecimal("0.03")

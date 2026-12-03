@@ -52,6 +52,7 @@ class MockedGaslessTransactionRepository(
         userAddress: String,
         network: Network,
         eip7702Auth: Eip7702Authorization?,
+        isSingleDelivery: Boolean,
     ): GaslessSignedTransactionResult = GaslessSignedTransactionResult(
         txHash = "0x000",
     )
@@ -62,6 +63,7 @@ class MockedGaslessTransactionRepository(
         userAddress: String,
         network: Network,
         eip7702Auth: Eip7702Authorization?,
+        isSingleDelivery: Boolean,
     ): GaslessSignedTransactionResult = GaslessSignedTransactionResult(
         txHash = "0x000",
     )

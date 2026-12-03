@@ -40,10 +40,10 @@ import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletCo
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.MultiWalletFinalizeComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.ui.state.MultiWalletFinalizeUM
-import com.tangem.features.onboarding.v2.multiwallet.impl.common.AccessCodePasswordSaver
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.WalletCardsBackupReporter
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState
 import com.tangem.operations.backup.BackupService
+import com.tangem.sdk.api.AccessCodePasswordSaver
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -863,7 +863,7 @@ internal class MultiWalletFinalizeModelTest {
             coVerifyOrder {
                 backupService.discardSavedBackup()
                 accessCodePasswordSaver.offerToSave(
-                    primaryCardId = "primary-id-aaaa",
+                    cardId = "primary-id-aaaa",
                     isRing = false,
                     accessCode = ACCESS_CODE,
                 )
@@ -887,7 +887,7 @@ internal class MultiWalletFinalizeModelTest {
         // Assert
         coVerify {
             accessCodePasswordSaver.offerToSave(
-                primaryCardId = "primary-id-aaaa",
+                cardId = "primary-id-aaaa",
                 isRing = true,
                 accessCode = ACCESS_CODE,
             )

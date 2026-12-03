@@ -2,7 +2,10 @@ package com.tangem.store.datasource.markets.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class CoinCategoriesResponse(
     @Json(name = "categories") val categories: List<Category>,
@@ -18,6 +21,7 @@ data class CoinCategoriesResponse(
      * @param isRestricted category is region-restricted for the current user
      * @param sectors     sub-groups of the category; empty when the category has none
      */
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Category(
         @Json(name = "id") val id: String,
@@ -25,8 +29,8 @@ data class CoinCategoriesResponse(
         @Json(name = "displayName") val displayName: String,
         @Json(name = "displayOrder") val displayOrder: Int,
         @Json(name = "tokensCount") val tokensCount: Int,
-        @Json(name = "restricted") val isRestricted: Boolean = false,
-        @Json(name = "visible") val isVisible: Boolean,
+        @SerialName("restricted") @Json(name = "restricted") val isRestricted: Boolean = false,
+        @SerialName("visible") @Json(name = "visible") val isVisible: Boolean,
         @Json(name = "sectors") val sectors: List<Sector> = emptyList(),
     ) {
 
@@ -39,6 +43,7 @@ data class CoinCategoriesResponse(
          * @param displayOrder curated position of the sector within its category
          * @param tokensCount  number of coins in the sector
          */
+        @Serializable
         @JsonClass(generateAdapter = true)
         data class Sector(
             @Json(name = "id") val id: String,

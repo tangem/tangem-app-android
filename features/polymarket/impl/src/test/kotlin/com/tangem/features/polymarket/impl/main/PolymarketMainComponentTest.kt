@@ -11,7 +11,7 @@ import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ModelsEntryPoint
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
@@ -23,6 +23,7 @@ import com.tangem.domain.polymarket.model.PolymarketEventsUpdateRequest
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresenceUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCategoriesUseCase
@@ -64,6 +65,9 @@ internal class PolymarketMainComponentTest {
     private val getPolymarketCategoriesUseCase: GetPolymarketCategoriesUseCase = mockk()
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val refreshRequisites: RefreshPredictionDepositRequisitesInteractor = mockk(relaxed = true)
+    private val checkWithdrawAvailability: CheckPredictionWithdrawAvailabilityUseCase = mockk {
+        coEvery { this@mockk.invoke(any(), any()) } returns true
+    }
     private val checkGeoblock: CheckPolymarketGeoblockUseCase = mockk<CheckPolymarketGeoblockUseCase>().also {
         coEvery { it() } returns PolymarketGeoblock.ALLOWED.right()
     }
@@ -159,6 +163,7 @@ internal class PolymarketMainComponentTest {
         getPolymarketCategoriesUseCase = getPolymarketCategoriesUseCase,
         predictionAccountStatusSupplier = predictionAccountStatusSupplier,
         refreshPredictionDepositRequisitesInteractor = refreshRequisites,
+        checkPredictionWithdrawAvailabilityUseCase = checkWithdrawAvailability,
         regionAccess = PredictionRegionAccess(
             checkPolymarketGeoblockUseCase = checkGeoblock,
             dispatchers = TestingCoroutineDispatcherProvider(),
@@ -175,6 +180,7 @@ internal class PolymarketMainComponentTest {
         fastTradingBannerSource = mockk {
             every { observe(any(), any(), any()) } returns flowOf(null)
         },
+        remoteOnboardingStory = mockk { coEvery { load() } returns false },
         polymarketFeatureToggles = mockk {
             every { isPolymarketPhaseTwoEnabled } returns false
             every { isPolymarketSportsEnabled } returns false

@@ -10,6 +10,7 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.subscribe
+import com.tangem.common.ui.blockaid.BlockaidBottomSheetComponent
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
@@ -41,6 +42,14 @@ internal class CollectiblesPackOpeningComponent @AssistedInject constructor(
         childFactory = ::bottomSheetChild,
     )
 
+    private val buybackBlockaidSlot = childSlot(
+        source = model.buybackBlockaidNavigation,
+        serializer = null,
+        key = "buybackBlockaid",
+        handleBackButton = false,
+        childFactory = { _, _ -> BlockaidBottomSheetComponent(state = model.buybackBlockaidSheetUM) },
+    )
+
     init {
         // Takes the system back too, which would otherwise close the screen mid-purchase past the hidden back button
         backHandler.register(BackCallback { model.uiState.value.onBackClick() })
@@ -51,6 +60,7 @@ internal class CollectiblesPackOpeningComponent @AssistedInject constructor(
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
         val bottomSheet by bottomSheetSlot.subscribeAsState()
+        val buybackBlockaidSheet by buybackBlockaidSlot.subscribeAsState()
         val isDarkTheme = LocalIsInDarkTheme.current
 
         LaunchedEffect(isDarkTheme) { model.onThemeChanged(isDarkTheme) }
@@ -58,6 +68,7 @@ internal class CollectiblesPackOpeningComponent @AssistedInject constructor(
         CollectiblesPackOpeningScreen(state = state, modifier = modifier)
 
         bottomSheet.child?.instance?.BottomSheet()
+        buybackBlockaidSheet.child?.instance?.BottomSheet()
     }
 
     private fun bottomSheetChild(

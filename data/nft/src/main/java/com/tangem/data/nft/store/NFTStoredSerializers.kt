@@ -122,9 +122,8 @@ internal object NFTAssetIdentifierSerializer : LabeledSerializer<NFTAsset.Identi
 }
 
 /**
- * Caches written before the wallet NFTs endpoint stored the Metaplex enum index instead of the name. Shared by
- * both cache serializers (kotlinx here, Moshi via [SolanaIdentifierJsonAdapterFactory]) so a numeric-looking value
- * maps to its name on either path; anything else (already a name, or unrecognized) is kept as is.
+ * Caches written before the wallet NFTs endpoint stored the Metaplex enum index instead of the name, so a
+ * numeric-looking value maps to its name; anything else (already a name, or unrecognized) is kept as is.
  */
 internal fun normalizeLegacySolanaTokenStandard(rawValue: String?): String? {
     val metaplexIndex = rawValue?.toIntOrNull() ?: return rawValue

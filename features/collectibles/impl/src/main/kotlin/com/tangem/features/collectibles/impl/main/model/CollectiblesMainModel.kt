@@ -7,7 +7,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
@@ -26,6 +26,7 @@ import com.tangem.domain.models.account.CollectiblesVaultBalance
 import com.tangem.domain.tokens.GetViewedTokenReceiveWarningUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
+import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
@@ -64,7 +65,7 @@ import javax.inject.Inject
 
 /**
  * Model of the screen's own chrome — balance, actions, the collection widget and the menu. The packs catalogue
- * itself lives in the embedded discovery component, and the collection is a stand-in until its service exists.
+ * itself lives in the embedded discovery component.
  */
 @Suppress("LongParameterList", "LargeClass")
 @ModelScoped
@@ -100,7 +101,10 @@ internal class CollectiblesMainModel @Inject constructor(
         onDismiss = ::onMenuDismiss,
         onItemClick = ::onMenuItemClick,
     )
-    private val relinkConverter = CollectiblesRelinkConverter(onRelinkClick = ::onRelinkClick)
+    private val relinkConverter = CollectiblesRelinkConverter(
+        isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+        onRelinkClick = ::onRelinkClick,
+    )
     private val pendingPacksConverter = CollectiblesPendingPacksConverter(
         onOpenPackClick = { pack ->
             reopenPack(txId = pack.txId, machineId = pack.machineId, isTurboEnabled = pack.isTurboModeEnabled)

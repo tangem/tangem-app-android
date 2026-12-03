@@ -132,7 +132,7 @@ sealed class WalletScreenAnalyticsEvent {
 
         class NoticePermanentUpgradeBanner(
             userWalletId: UserWalletId,
-        ) : MainScreen(event = "Notice - Permanent Upgrade Banner"), OneTimePerSessionEvent {
+        ) : MainScreen(event = "Notice - Permanent Upgrade Banner"), OncePerSignInSessionEvent {
             override val oneTimeEventId: String = "$event ${userWalletId.stringValue}"
         }
 
@@ -169,4 +169,6 @@ sealed class WalletScreenAnalyticsEvent {
         class ButtonAllowPush : PushBannerPromo(event = "Button - Allow Push")
         class ButtonLaterPush : PushBannerPromo(event = "Button - Later Push")
     }
+
+    class MarketsScreenAutoOpen : AnalyticsEvent(category = "Markets", event = "Markets Screen Auto Open")
 }

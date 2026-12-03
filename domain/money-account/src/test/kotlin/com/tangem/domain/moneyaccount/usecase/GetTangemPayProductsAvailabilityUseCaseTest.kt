@@ -5,9 +5,12 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_DERIVATION_PATH
+import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_EUR_DERIVATION_PATH
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.CustomerSummary
-import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountEur
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
 import com.tangem.test.core.ProvideTestModels
@@ -33,13 +36,13 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
         getCustomerSummaryUseCase = getCustomerSummaryUseCase,
     )
 
-    private val allProducts = setOf(TangemPayProduct.BANKING_ACCOUNT, TangemPayProduct.PAYMENT_ACCOUNT)
+    private val allProducts = TangemPayProduct.entries.toSet()
 
     @BeforeEach
     fun setup() {
         clearMocks(isMoneyAccountPathOccupiedUseCase, getCustomerSummaryUseCase)
         coEvery { getCustomerSummaryUseCase(userWalletId) } returns summary().right()
-        coEvery { isMoneyAccountPathOccupiedUseCase(userWalletId) } returns false
+        coEvery { isMoneyAccountPathOccupiedUseCase(userWalletId, any()) } returns false
     }
 
     @ParameterizedTest
@@ -49,7 +52,11 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
     ) = runTest {
         // Arrange
         coEvery { getCustomerSummaryUseCase(userWalletId) } returns
-            summary(moneyStatus = model.moneyStatus, paymentStatus = model.paymentStatus).right()
+            summary(
+                moneyStatus = model.moneyStatus,
+                paymentStatus = model.paymentStatus,
+                eurStatus = model.eurStatus,
+            ).right()
 
         // Act
         val result = useCase(userWalletId)
@@ -60,69 +67,117 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
 
     private fun provideTestModels(): List<StatusModel> {
         val activatableMoneyStatuses = setOf(
-            MoneyAccount.Activation.Status.NOT_STARTED,
-            MoneyAccount.Activation.Status.FAILED,
+            MoneyAccountUsd.Activation.Status.NOT_STARTED,
+            MoneyAccountUsd.Activation.Status.FAILED,
         )
         val activatablePaymentStatuses = setOf(
             PaymentAccount.Activation.Status.NOT_STARTED,
             PaymentAccount.Activation.Status.FAILED,
         )
-        val moneyModels = MoneyAccount.Activation.Status.entries.map { status ->
+        val activatableEurStatuses = setOf(
+            MoneyAccountEur.Activation.Status.NOT_STARTED,
+            MoneyAccountEur.Activation.Status.FAILED,
+        )
+        val moneyModels = MoneyAccountUsd.Activation.Status.entries.map { status ->
             StatusModel(
                 moneyStatus = status,
                 paymentStatus = PaymentAccount.Activation.Status.NOT_STARTED,
+                eurStatus = MoneyAccountEur.Activation.Status.NOT_STARTED,
                 expected = if (status in activatableMoneyStatuses) {
                     allProducts
                 } else {
-                    setOf(TangemPayProduct.PAYMENT_ACCOUNT)
+                    allProducts - TangemPayProduct.BANKING_ACCOUNT
                 },
             )
         }
         val paymentModels = PaymentAccount.Activation.Status.entries.map { status ->
             StatusModel(
-                moneyStatus = MoneyAccount.Activation.Status.NOT_STARTED,
+                moneyStatus = MoneyAccountUsd.Activation.Status.NOT_STARTED,
                 paymentStatus = status,
+                eurStatus = MoneyAccountEur.Activation.Status.NOT_STARTED,
                 expected = if (status in activatablePaymentStatuses) {
                     allProducts
                 } else {
-                    setOf(TangemPayProduct.BANKING_ACCOUNT)
+                    allProducts - TangemPayProduct.PAYMENT_ACCOUNT
                 },
             )
         }
-        return moneyModels + paymentModels
+        val eurModels = MoneyAccountEur.Activation.Status.entries.map { status ->
+            StatusModel(
+                moneyStatus = MoneyAccountUsd.Activation.Status.NOT_STARTED,
+                paymentStatus = PaymentAccount.Activation.Status.NOT_STARTED,
+                eurStatus = status,
+                expected = if (status in activatableEurStatuses) {
+                    allProducts
+                } else {
+                    allProducts - TangemPayProduct.BANKING_ACCOUNT_EUR
+                },
+            )
+        }
+        return moneyModels + paymentModels + eurModels
     }
 
     @Test
     fun `GIVEN money account path occupied WHEN invoke THEN banking account is excluded`() = runTest {
         // Arrange
-        coEvery { isMoneyAccountPathOccupiedUseCase(userWalletId) } returns true
+        coEvery { isMoneyAccountPathOccupiedUseCase(userWalletId, MONEY_ACCOUNT_DERIVATION_PATH) } returns true
 
         // Act
         val result = useCase(userWalletId)
 
         // Assert
-        assertThat(result).isEqualTo(setOf(TangemPayProduct.PAYMENT_ACCOUNT).right())
+        assertThat(result).isEqualTo(
+            setOf(TangemPayProduct.PAYMENT_ACCOUNT, TangemPayProduct.BANKING_ACCOUNT_EUR).right(),
+        )
+    }
+
+    @Test
+    fun `GIVEN eur money account path occupied WHEN invoke THEN eur banking account is excluded`() = runTest {
+        // Arrange
+        coEvery { isMoneyAccountPathOccupiedUseCase(userWalletId, MONEY_ACCOUNT_EUR_DERIVATION_PATH) } returns true
+
+        // Act
+        val result = useCase(userWalletId)
+
+        // Assert
+        assertThat(result).isEqualTo(
+            setOf(TangemPayProduct.PAYMENT_ACCOUNT, TangemPayProduct.BANKING_ACCOUNT).right(),
+        )
     }
 
     @Test
     fun `GIVEN money account completed WHEN invoke THEN path is not checked`() = runTest {
         // Arrange
         coEvery { getCustomerSummaryUseCase(userWalletId) } returns
-            summary(moneyStatus = MoneyAccount.Activation.Status.COMPLETED).right()
+            summary(moneyStatus = MoneyAccountUsd.Activation.Status.COMPLETED).right()
 
         // Act
         useCase(userWalletId)
 
         // Assert
-        coVerify(exactly = 0) { isMoneyAccountPathOccupiedUseCase(any()) }
+        coVerify(exactly = 0) { isMoneyAccountPathOccupiedUseCase(any(), MONEY_ACCOUNT_DERIVATION_PATH) }
     }
 
     @Test
-    fun `GIVEN both accounts completed WHEN invoke THEN no products returned`() = runTest {
+    fun `GIVEN eur money account completed WHEN invoke THEN eur path is not checked`() = runTest {
+        // Arrange
+        coEvery { getCustomerSummaryUseCase(userWalletId) } returns
+            summary(eurStatus = MoneyAccountEur.Activation.Status.COMPLETED).right()
+
+        // Act
+        useCase(userWalletId)
+
+        // Assert
+        coVerify(exactly = 0) { isMoneyAccountPathOccupiedUseCase(any(), MONEY_ACCOUNT_EUR_DERIVATION_PATH) }
+    }
+
+    @Test
+    fun `GIVEN all accounts completed WHEN invoke THEN no products returned`() = runTest {
         // Arrange
         coEvery { getCustomerSummaryUseCase(userWalletId) } returns summary(
-            moneyStatus = MoneyAccount.Activation.Status.COMPLETED,
+            moneyStatus = MoneyAccountUsd.Activation.Status.COMPLETED,
             paymentStatus = PaymentAccount.Activation.Status.COMPLETED,
+            eurStatus = MoneyAccountEur.Activation.Status.COMPLETED,
         ).right()
 
         // Act
@@ -142,12 +197,13 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
 
         // Assert
         assertThat(result).isEqualTo(TangemPayApiError.Unspecified.left())
-        coVerify(exactly = 0) { isMoneyAccountPathOccupiedUseCase(any()) }
+        coVerify(exactly = 0) { isMoneyAccountPathOccupiedUseCase(any(), any()) }
     }
 
     private fun summary(
-        moneyStatus: MoneyAccount.Activation.Status = MoneyAccount.Activation.Status.NOT_STARTED,
+        moneyStatus: MoneyAccountUsd.Activation.Status = MoneyAccountUsd.Activation.Status.NOT_STARTED,
         paymentStatus: PaymentAccount.Activation.Status = PaymentAccount.Activation.Status.NOT_STARTED,
+        eurStatus: MoneyAccountEur.Activation.Status = MoneyAccountEur.Activation.Status.NOT_STARTED,
     ) = CustomerSummary(
         customerId = "customer_id",
         customerStatus = CustomerSummary.CustomerStatus.ACTIVE,
@@ -158,17 +214,27 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
             activation = PaymentAccount.Activation(status = paymentStatus, step = null, failureReason = null),
             cards = CustomerSummary.Cards(active = 0, frozen = 0, pending = 0),
         ),
-        moneyAccount = MoneyAccount(
+        moneyAccountUsd = MoneyAccountUsd(
             id = null,
-            activation = MoneyAccount.Activation(status = moneyStatus, step = null, failureReason = null),
+            activation = MoneyAccountUsd.Activation(status = moneyStatus, step = null, failureReason = null),
+        ),
+        moneyAccountEur = MoneyAccountEur(
+            id = null,
+            orderId = null,
+            activation = MoneyAccountEur.Activation(
+                status = eurStatus,
+                step = null,
+                failureReason = null,
+            ),
         ),
     )
 
     data class StatusModel(
-        val moneyStatus: MoneyAccount.Activation.Status,
+        val moneyStatus: MoneyAccountUsd.Activation.Status,
         val paymentStatus: PaymentAccount.Activation.Status,
+        val eurStatus: MoneyAccountEur.Activation.Status,
         val expected: Set<TangemPayProduct>,
     ) {
-        override fun toString(): String = "money=$moneyStatus, payment=$paymentStatus"
+        override fun toString(): String = "money=$moneyStatus, payment=$paymentStatus, eur=$eurStatus"
     }
 }

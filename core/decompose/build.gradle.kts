@@ -29,6 +29,7 @@ dependencies {
     // endregion
 
     // region Core modules
+    api(projects.core.navigation)
     api(projects.core.utils)
     // endregion
 

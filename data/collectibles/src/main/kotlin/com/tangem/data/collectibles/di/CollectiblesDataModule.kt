@@ -5,6 +5,8 @@ import androidx.datastore.dataStoreFile
 import com.tangem.core.local.datastore.KotlinxDataStoreSerializer
 import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.data.collectibles.DefaultCollectiblesRepository
+import com.tangem.data.collectibles.blockaid.DefaultBuybackBlockaidGate
+import com.tangem.domain.collectibles.blockaid.BuybackBlockaidGate
 import com.tangem.data.collectibles.account.DefaultCollectiblesAccountRepository
 import com.tangem.data.collectibles.account.converter.CollectiblesAccountStatusValueDTOConverter
 import com.tangem.data.collectibles.account.entity.CollectiblesAccountDTO
@@ -70,6 +72,10 @@ import kotlin.time.TimeSource
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface CollectiblesDataModule {
+
+    @Binds
+    @Singleton
+    fun bindBuybackBlockaidGate(impl: DefaultBuybackBlockaidGate): BuybackBlockaidGate
 
     @Binds
     @Singleton

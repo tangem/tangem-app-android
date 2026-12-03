@@ -21,15 +21,15 @@ import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.AssetRequirementsCondition
 import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedForNetwork
+import com.tangem.feature.swap.domain.ResolvedFlow
 import com.tangem.feature.swap.domain.models.ExpressDataError
 import com.tangem.feature.swap.domain.models.SwapAmount
-import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
-import com.tangem.feature.swap.domain.models.domain.ExpressTxType
 import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
 import com.tangem.feature.swap.domain.models.ui.PermissionDataState
 import com.tangem.feature.swap.domain.models.ui.PriceImpact
 import com.tangem.feature.swap.domain.models.ui.SwapFee
 import com.tangem.feature.swap.domain.models.ui.SwapState
+import com.tangem.feature.swap.domain.quoteFlow
 import com.tangem.feature.swap.models.PredictionTopUpLimits
 import com.tangem.feature.swap.models.UiActions
 import com.tangem.feature.swap.models.states.SwapNotificationUM
@@ -52,6 +52,7 @@ internal class SwapNotificationsFactory(
     private val appCurrencyProvider: Provider<AppCurrency> = Provider { AppCurrency.Default },
     private val predictionTopUpLimitsProvider: Provider<PredictionTopUpLimits?> = Provider { null },
     private val isLiquidityWordingProvider: Provider<Boolean> = Provider { false },
+    private val isMaxFeeCoverageEnabled: Provider<Boolean> = Provider { false },
 ) {
 
     fun getGeneralErrorStateNotifications(
@@ -131,6 +132,7 @@ internal class SwapNotificationsFactory(
         isFeeCurrencyInStack: Boolean,
         isHighNetworkFee: Boolean = false,
         lowSlippage: TextReference? = null,
+        enteredAmount: BigDecimal? = null,
     ): ImmutableList<NotificationUM> {
         val warnings = buildList {
             maybeAddPredictionTopUpLimitWarning(quoteModel)
@@ -140,7 +142,7 @@ internal class SwapNotificationsFactory(
             maybeAddDomainWarnings(quoteModel, feeCryptoCurrencyStatus, swapFee)
             maybeAddNeedReserveToCreateAccountWarning(quoteModel)
             maybeAddPermissionNeededWarning(quoteModel)
-            maybeAddNetworkFeeCoverageWarning(quoteModel, swapFee)
+            maybeAddNetworkFeeCoverageWarning(quoteModel, swapFee, enteredAmount)
             maybeAddUnableCoverFeeWarning(
                 quoteModel = quoteModel,
                 feeCryptoCurrencyStatus = feeCryptoCurrencyStatus,
@@ -319,16 +321,43 @@ internal class SwapNotificationsFactory(
     private fun MutableList<NotificationUM>.maybeAddNetworkFeeCoverageWarning(
         quoteModel: SwapState.QuotesLoadedState,
         swapFee: SwapFee?,
+        enteredAmount: BigDecimal?,
     ) {
-        when (quoteModel.preparedSwapConfigState.balanceStatus) {
+        when (val balanceStatus = quoteModel.preparedSwapConfigState.balanceStatus) {
             is SwapBalanceStatus.FeeAdjustedAmount -> {
                 if (swapFee == null) return
-                if (needShowNetworkFeeCoverageWarningShow(quoteModel)) {
+                if (!needShowNetworkFeeCoverageWarningShow(quoteModel)) return
+                if (isMaxFeeCoverageEnabled() && enteredAmount != null) {
+                    val reducedBy = enteredAmount - balanceStatus.adjustedAmount.value
+                    if (reducedBy.signum() <= 0) return
+                    // A DEX cut includes headroom, so it names the fee instead
+                    if (quoteModel.quoteFlow == ResolvedFlow.DexLike) {
+                        add(formatFeeCoverageNotification(swapFee))
+                    } else {
+                        add(formatAmountCutNotification(quoteModel, reducedBy))
+                    }
+                } else {
                     add(formatFeeCoverageNotification(swapFee))
                 }
             }
             else -> Unit
         }
+    }
+
+    /** The amount the entered one was actually cut by, which can differ from the current fee once that moved. */
+    private fun formatAmountCutNotification(
+        quoteModel: SwapState.QuotesLoadedState,
+        reducedBy: BigDecimal,
+    ): NotificationUM.Warning.FeeCoverageNotification {
+        val fromStatus = quoteModel.fromTokenInfo.swapCurrencyStatus.status
+        val cryptoAmount = reducedBy.format {
+            crypto(symbol = fromStatus.currency.symbol, decimals = fromStatus.currency.decimals)
+        }
+        val appCurrency = appCurrencyProvider()
+        val fiatAmount = fromStatus.value.fiatRate?.multiply(reducedBy).format {
+            fiat(fiatCurrencyCode = appCurrency.code, fiatCurrencySymbol = appCurrency.symbol)
+        }
+        return NotificationUM.Warning.FeeCoverageNotification(cryptoAmount = cryptoAmount, fiatAmount = fiatAmount)
     }
 
     private fun formatFeeCoverageNotification(swapFee: SwapFee): NotificationUM.Warning.FeeCoverageNotification {
@@ -363,11 +392,6 @@ internal class SwapNotificationsFactory(
         val insufficientFee = balanceStatus as? SwapBalanceStatus.InsufficientFee
         val isPermissionResolved = quoteModel.permissionState !is PermissionDataState.PermissionLoading
 
-        // A DEX-typed provider whose quote returned txType=SEND executes as a CEX-style transfer,
-        // so it must follow the same gasless suppression rule as a real CEX provider.
-        val isCexLikeFlow = quoteModel.swapProvider.type == ExchangeProviderType.CEX ||
-            quoteModel.txType == ExpressTxType.SEND
-
         val isNotEnoughFee = insufficientFee != null
 
         // Suppress only while the gasless selector has not resolved a fee token yet — until then the
@@ -375,7 +399,7 @@ internal class SwapNotificationsFactory(
         // [swapFee] is known it names the token that actually pays, so an insufficient balance is final
         // and must be surfaced. On networks without gasless support the warning always shows.
         val isFeeTokenUnresolved = swapFee == null &&
-            isEvmGaslessFeeSupportedForNetwork(fromCurrency.network) && isCexLikeFlow
+            isEvmGaslessFeeSupportedForNetwork(fromCurrency.network) && quoteModel.quoteFlow == ResolvedFlow.CexLike
         if (isPermissionResolved && !isFeeTokenUnresolved && isNotEnoughFee) {
             add(
                 if (fromCurrency.id == feeCryptoCurrencyStatus.currency.id) {

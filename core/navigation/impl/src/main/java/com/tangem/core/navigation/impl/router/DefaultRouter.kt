@@ -2,10 +2,10 @@ package com.tangem.core.navigation.impl.router
 
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pop
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.withDefaultCompletion
 import com.tangem.core.decompose.utils.stack
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.withDefaultCompletion
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Runnable

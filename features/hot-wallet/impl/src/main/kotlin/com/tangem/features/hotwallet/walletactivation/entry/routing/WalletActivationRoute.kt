@@ -1,6 +1,6 @@
 package com.tangem.features.hotwallet.walletactivation.entry.routing
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import kotlinx.serialization.Serializable
 
 internal sealed class WalletActivationRoute : Route {

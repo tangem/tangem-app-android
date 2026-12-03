@@ -161,7 +161,7 @@ internal class IntroductionStories(
         pendingStoreAction = action
         scope.launch {
             // The url the story carries is the bare storefront; the generated one adds the language, the utm
-            // campaign and the referral promocode, which is what every other buy entry point reports on.
+            // campaign and the promo codes, which is what every other buy entry point reports on.
             tangemShopOpener.open(TangemShopOpener.Source.Creation)
         }
     }

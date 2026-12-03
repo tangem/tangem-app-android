@@ -1,6 +1,6 @@
 package com.tangem.features.tangempay.verified
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

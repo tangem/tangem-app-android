@@ -45,6 +45,7 @@ internal class TangemPayBankWithdrawPreviewComponent(
     data class Params(
         val sourceAccount: BankWithdrawSourceAccount,
         val draft: StateFlow<BankWithdrawDraft>,
+        val isSuccessShown: StateFlow<Boolean>,
         val onOrderCreated: (BankOfframpOrderResult) -> Unit,
         val onTransferSent: (BankOfframpTransfer) -> Unit,
         val onDestinationChanged: (OfframpDestination) -> Unit,

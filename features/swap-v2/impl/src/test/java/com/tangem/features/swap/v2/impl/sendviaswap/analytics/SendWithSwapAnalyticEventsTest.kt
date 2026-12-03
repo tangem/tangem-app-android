@@ -9,6 +9,8 @@ import com.tangem.domain.models.network.Network
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 /**
  * Pins the OTel allowlist contract of the marked events in this module: every allowed param must
@@ -50,5 +52,93 @@ internal class SendWithSwapAnalyticEventsTest {
         // Assert
         assertThat(event.otelParamOverrides).containsExactly(SEND_TOKEN, OtelIncludedEvent.CUSTOM_TOKEN)
         assertThat(event.params[SEND_TOKEN]).isEqualTo("ETH")
+    }
+
+    @Test
+    fun `GIVEN amount ready event WHEN built THEN id and params follow the spec`() {
+        // Act
+        val event = SendWithSwapAnalyticEvents.AmountReady(
+            providerType = "CEX",
+            feeToken = SendWithSwapAnalyticEvents.FeeTokenKind.COIN,
+            isReduced = true,
+            requotes = 2,
+            durationMillis = 2500L,
+        )
+
+        // Assert
+        assertThat(event.id).isEqualTo("[Token / Send] Send With Swap Amount Ready")
+        assertThat(event.params).isEqualTo(
+            mapOf(
+                "Provider Type" to "CEX",
+                "Fee Token" to "Coin",
+                "Reduced" to "Yes",
+                "Requotes" to "2",
+                "Duration" to "2500",
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN fee loaded event WHEN built THEN id and params follow the spec`() {
+        // Act
+        val event = SendWithSwapAnalyticEvents.FeeLoaded(
+            providerType = "CEX",
+            feeToken = SendWithSwapAnalyticEvents.FeeTokenKind.TOKEN,
+            isSuccess = false,
+            durationMillis = 700L,
+        )
+
+        // Assert
+        assertThat(event.id).isEqualTo("[Token / Send] Send With Swap Fee Loaded")
+        assertThat(event.params).isEqualTo(
+            mapOf(
+                "Provider Type" to "CEX",
+                "Fee Token" to "Token",
+                "Result" to "Error",
+                "Duration" to "700",
+            ),
+        )
+    }
+
+    @ParameterizedTest
+    @CsvSource("COIN, Coin", "TOKEN, Token", "AUTO, Auto")
+    fun `GIVEN fee token kind WHEN fee loaded built THEN Fee Token follows the spec`(kind: String, expected: String) {
+        // Act
+        val event = SendWithSwapAnalyticEvents.FeeLoaded(
+            providerType = "CEX",
+            feeToken = SendWithSwapAnalyticEvents.FeeTokenKind.valueOf(kind),
+            isSuccess = true,
+            durationMillis = 0L,
+        )
+
+        // Assert
+        assertThat(event.params["Fee Token"]).isEqualTo(expected)
+    }
+
+    @ParameterizedTest
+    @CsvSource("true, Yes, OK", "false, No, Error")
+    fun `GIVEN flag WHEN events built THEN Reduced and Result follow the spec`(
+        flag: Boolean,
+        expectedReduced: String,
+        expectedResult: String,
+    ) {
+        // Act
+        val amountReady = SendWithSwapAnalyticEvents.AmountReady(
+            providerType = "CEX",
+            feeToken = SendWithSwapAnalyticEvents.FeeTokenKind.COIN,
+            isReduced = flag,
+            requotes = 0,
+            durationMillis = 0L,
+        )
+        val feeLoaded = SendWithSwapAnalyticEvents.FeeLoaded(
+            providerType = "CEX",
+            feeToken = SendWithSwapAnalyticEvents.FeeTokenKind.COIN,
+            isSuccess = flag,
+            durationMillis = 0L,
+        )
+
+        // Assert
+        assertThat(amountReady.params["Reduced"]).isEqualTo(expectedReduced)
+        assertThat(feeLoaded.params["Result"]).isEqualTo(expectedResult)
     }
 }

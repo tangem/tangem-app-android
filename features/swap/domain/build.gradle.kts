@@ -47,6 +47,7 @@ dependencies {
     api(projects.domain.tangempay)
     api(projects.domain.tangempay.models)
     api(projects.domain.walletManager)
+    implementation(projects.domain.walletManager.models)
     api(projects.domain.yieldSupply)
 
     /** Common modules */
