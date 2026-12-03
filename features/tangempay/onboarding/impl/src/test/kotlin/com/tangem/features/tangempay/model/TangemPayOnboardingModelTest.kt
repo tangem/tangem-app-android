@@ -396,32 +396,89 @@ internal class TangemPayOnboardingModelTest {
             model.onDestroy()
         }
 
-    @ParameterizedTest
-    @MethodSource("provideAllServicesWallets")
-    fun `GIVEN All Services entry WHEN get card clicked THEN wallet selector opened whatever the eligible count`(
-        walletsIds: List<UserWalletId>,
-    ) = runTest {
-        // Arrange
-        coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = true) } returns walletsIds
-        coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false) } returns walletsIds
-        val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
-        val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
-        model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
-        advanceUntilIdle()
-        val content = model.uiState.value as TangemPayOnboardingScreenState.Content
+    @Test
+    fun `GIVEN All Services entry AND no compatible wallet WHEN get card clicked THEN error shown without selector`() =
+        runTest {
+            // Arrange
+            coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = true) } returns
+                emptyList()
+            coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false) } returns
+                emptyList()
+            val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+            val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
+            model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
+            advanceUntilIdle()
+            val content = model.uiState.value as TangemPayOnboardingScreenState.Content
 
-        // Act
-        content.buttonConfig.onClick.invoke()
-        advanceUntilIdle()
+            // Act
+            content.buttonConfig.onClick.invoke()
+            advanceUntilIdle()
 
-        // Assert
-        assertThat(openedSheets).containsExactly(TangemPayOnboardingNavigation.WalletSelector(walletsIds))
-        verify(exactly = 0) { uiMessageSender.send(any()) }
-        coVerify(exactly = 0) { repository.getCustomerInfo(any()) }
-        model.onDestroy()
-    }
+            // Assert
+            assertThat(openedSheets).isEmpty()
+            verify(exactly = 1) { uiMessageSender.send(any()) }
+            verify(exactly = 0) { analytics.send(TangemPayAnalyticsEvents.ChooseWalletPopup()) }
+            coVerify(exactly = 0) { repository.getCustomerInfo(any()) }
+            model.onDestroy()
+        }
 
-    private fun provideAllServicesWallets() = listOf(emptyList(), listOf(UserWalletId("011")))
+    @Test
+    fun `GIVEN All Services entry AND single offer wallet WHEN get card clicked THEN residency step opened without selector`() =
+        runTest {
+            // Arrange
+            coEvery { produceInitialDataUseCase(OFFER_WALLET_ID) } returns Unit.right()
+            coEvery { repository.getCustomerInfo(OFFER_WALLET_ID) } returns
+                buildCustomerInfo(kycStatus = KycStatus.PENDING).right()
+            val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+            val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
+            model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
+            advanceUntilIdle()
+            val content = model.uiState.value as TangemPayOnboardingScreenState.Content
+
+            // Act
+            content.buttonConfig.onClick.invoke()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(openedSheets).isEmpty()
+            verify(exactly = 0) { analytics.send(TangemPayAnalyticsEvents.ChooseWalletPopup()) }
+            verify(exactly = 1) {
+                router.replaceCurrent(TangemPayEligibilityFeatureEntry(userWalletId = OFFER_WALLET_ID), any())
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN All Services entry AND single wallet already has Tangem Pay WHEN get card clicked THEN its Main opened without selector`() =
+        runTest {
+            // Arrange
+            coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = true) } returns
+                emptyList()
+            coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false) } returns
+                listOf(ADDED_WALLET_ID)
+            coEvery { repository.getCustomerInfo(ADDED_WALLET_ID) } returns
+                buildCustomerInfo(kycStatus = KycStatus.APPROVED).right()
+            coEvery { selectWalletUseCase(ADDED_WALLET_ID) } returns mockk<UserWallet>().right()
+            val onPopped = slot<(Boolean) -> Unit>()
+            every { router.popTo(route = WalletFeatureEntry, onComplete = capture(onPopped)) } returns Unit
+            val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+            val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
+            model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
+            advanceUntilIdle()
+            val content = model.uiState.value as TangemPayOnboardingScreenState.Content
+
+            // Act
+            content.buttonConfig.onClick.invoke()
+            advanceUntilIdle()
+            onPopped.captured.invoke(true)
+
+            // Assert
+            assertThat(openedSheets).isEmpty()
+            verify(exactly = 0) { analytics.send(TangemPayAnalyticsEvents.ChooseWalletPopup()) }
+            verify(exactly = 1) { walletDeepLinkActionTrigger.selectWallet(ADDED_WALLET_ID) }
+            coVerify(exactly = 0) { produceInitialDataUseCase(any()) }
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN a wallet already has Tangem Pay WHEN get card clicked from All Services THEN it is marked added`() =
@@ -450,6 +507,7 @@ internal class TangemPayOnboardingModelTest {
                     addedWalletsIds = setOf(customerWalletId),
                 ),
             )
+            verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.ChooseWalletPopup()) }
             model.onDestroy()
         }
 
