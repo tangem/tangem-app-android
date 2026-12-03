@@ -266,7 +266,8 @@ The backend compares `updatedAt` strictly (`>`, truncated to milliseconds), take
 batch, and accepts `cursor` only together with the `updatedSince` it was issued with. Without a `deltaCursor` (walk done by an older build, or
 rows with no `updatedAt`) a sync falls back to reading from the head until a page brings no new rows, then
 re-reading by id the open rows (`SUBMITTED`, `WITHDRAWAL_IN_PROGRESS`) the head pass did not cover — a queued
-withdrawal can be older than newer finished rows — and stores the latest `updatedAt` of both as the cursor. Rows
+withdrawal can be older than newer finished rows — and stores the latest `updatedAt` of both as the cursor, unless a
+refresh failed with anything but a 404 (a replaced row or a disabled market). Rows
 and sync state are removed with the wallet by `EarnVaultHistoryUserWalletDataCleaner`.
 
 ### 1.8 What part 1 does not cover

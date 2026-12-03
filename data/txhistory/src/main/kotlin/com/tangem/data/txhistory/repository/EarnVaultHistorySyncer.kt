@@ -2,6 +2,7 @@ package com.tangem.data.txhistory.repository
 
 import arrow.core.Either
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.data.txhistory.repository.converter.EarnVaultTransactionEntityConverter
 import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
@@ -78,10 +79,10 @@ internal class EarnVaultHistorySyncer @Inject constructor(
 
     private suspend fun syncByWalk(target: Target, isInitial: Boolean) {
         val headItems = syncHead(target, isInitial)
-        val refreshedItems = refreshOpenRows(target, updatedIds = headItems.mapTo(mutableSetOf()) { it.id })
-        val receivedItems = headItems + refreshedItems
+        val refresh = refreshOpenRows(target, updatedIds = headItems.mapTo(mutableSetOf()) { it.id })
+        val receivedItems = headItems + refresh.items
         val deltaCursor = latestUpdatedAt(current = null, items = receivedItems)
-            .takeUnless { target.hasUnknownVault(receivedItems) }
+            .takeUnless { target.hasUnknownVault(receivedItems) || !refresh.isComplete }
 
         when {
             isInitial -> historySyncStateDao.upsert(
@@ -129,22 +130,33 @@ internal class EarnVaultHistorySyncer @Inject constructor(
         return dao.existingIds(walletId, ids).toSet() != ids.toSet()
     }
 
-    private suspend fun refreshOpenRows(target: Target, updatedIds: Set<String>): List<EarnVaultTransactionDto> {
+    private suspend fun refreshOpenRows(target: Target, updatedIds: Set<String>): OpenRowsRefresh {
         val openIds = dao.openIds(
             userWalletId = target.walletId,
             networkId = target.networkId,
             address = target.address,
             statuses = OPEN_STATUSES,
         )
-        return openIds.filterNot { it in updatedIds }.mapNotNull { id ->
+        val items = mutableListOf<EarnVaultTransactionDto>()
+        var isComplete = true
+        openIds.filterNot { it in updatedIds }.forEach { id ->
             when (val response = api.getTransaction(id)) {
-                is ApiResponse.Success -> response.data.also { upsert(toEntities(target, listOf(it))) }
+                is ApiResponse.Success -> {
+                    upsert(toEntities(target, listOf(response.data)))
+                    items += response.data
+                }
                 is ApiResponse.Error -> {
                     TangemLogger.e("Earn vault transaction $id refresh failed", response.cause)
-                    null
+                    isComplete = isComplete && response.cause.isNotFound()
                 }
             }
         }
+        return OpenRowsRefresh(items = items, isComplete = isComplete)
+    }
+
+    /** The backend answers 404 for a replaced row and for a row of a disabled market: asking again changes nothing */
+    private fun ApiResponseError.isNotFound(): Boolean {
+        return (this as? ApiResponseError.HttpException)?.code == ApiResponseError.HttpException.Code.NOT_FOUND
     }
 
     /** Keeps the backend's own string: it is sent back as is */
@@ -204,6 +216,9 @@ internal class EarnVaultHistorySyncer @Inject constructor(
          */
         fun hasUnknownVault(items: List<EarnVaultTransactionDto>): Boolean = items.any { findMarket(it) == null }
     }
+
+    /** An incomplete refresh keeps the delta cursor unset: a missed change older than the head would never come back */
+    private data class OpenRowsRefresh(val items: List<EarnVaultTransactionDto>, val isComplete: Boolean)
 
     private companion object {
         const val PAGE_LIMIT = 100

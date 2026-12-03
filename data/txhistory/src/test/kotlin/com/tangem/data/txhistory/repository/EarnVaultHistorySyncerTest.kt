@@ -485,6 +485,47 @@ internal class EarnVaultHistorySyncerTest {
         coVerify(exactly = 0) { historySyncStateDao.updateDeltaCursor(any(), any(), any()) }
     }
 
+    @Test
+    fun `GIVEN open row refresh fails WHEN walk THEN delta cursor is not stored`() = runTest {
+        // Arrange
+        val head = createEarnVaultTransactionDto(id = "a", updatedAt = "2026-12-02T12:00:00Z")
+        stubInitialWalkDone(isDone = true)
+        coEvery { dao.existingIds(WALLET, listOf("a")) } returns listOf("a")
+        coEvery { dao.openIds(WALLET, NETWORK, ADDRESS, any()) } returns listOf("q1")
+        stubPage(cursor = null, items = listOf(head), nextCursor = null)
+        coEvery { api.getTransaction("q1") } returns ApiResponse.Error(ApiResponseError.NetworkException()).cast()
+
+        // Act
+        val actual = syncer.sync(USER_WALLET_ID, NETWORK, ADDRESS, MARKETS)
+
+        // Assert
+        assertEitherRight(actual)
+        coVerify(exactly = 0) { historySyncStateDao.updateDeltaCursor(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN open row refresh answers not found WHEN walk THEN delta cursor is stored`() = runTest {
+        // Arrange
+        val head = createEarnVaultTransactionDto(id = "a", updatedAt = "2026-12-02T12:00:00Z")
+        val notFound = ApiResponseError.HttpException(
+            code = ApiResponseError.HttpException.Code.NOT_FOUND,
+            message = null,
+            errorBody = null,
+        )
+        stubInitialWalkDone(isDone = true)
+        coEvery { dao.existingIds(WALLET, listOf("a")) } returns listOf("a")
+        coEvery { dao.openIds(WALLET, NETWORK, ADDRESS, any()) } returns listOf("q1")
+        stubPage(cursor = null, items = listOf(head), nextCursor = null)
+        coEvery { api.getTransaction("q1") } returns ApiResponse.Error(notFound).cast()
+
+        // Act
+        val actual = syncer.sync(USER_WALLET_ID, NETWORK, ADDRESS, MARKETS)
+
+        // Assert
+        assertEitherRight(actual)
+        coVerify(exactly = 1) { historySyncStateDao.updateDeltaCursor(SYNC_TYPE, WALLET, "2026-12-02T12:00:00Z") }
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> ApiResponse.Error.cast(): ApiResponse<T> = this as ApiResponse<T>
 
