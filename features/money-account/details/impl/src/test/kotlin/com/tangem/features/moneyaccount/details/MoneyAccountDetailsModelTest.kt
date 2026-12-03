@@ -46,7 +46,7 @@ import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.Bala
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBankCredentialsUseCase
+import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.moneyaccount.usecase.RenewTangemPaySessionUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents
@@ -67,6 +67,8 @@ import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.domain.models.tangempay.TangemPayProduct
+import com.tangem.domain.tangempay.model.BankDetails
 import com.tangem.domain.tangempay.model.KycAdditionalInfoAccount
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
@@ -130,7 +132,7 @@ internal class MoneyAccountDetailsModelTest {
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val getExploreUrlUseCase: GetExploreUrlUseCase = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
-    private val getMoneyAccountBankCredentialsUseCase: GetMoneyAccountBankCredentialsUseCase = mockk()
+    private val getBankDetailsUseCase: GetBankDetailsUseCase = mockk()
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
     private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher = mockk()
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter = mockk(relaxed = true)
@@ -145,7 +147,7 @@ internal class MoneyAccountDetailsModelTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(moneyAccountStatusSupplier, router, sendFeedbackEmailUseCase, urlOpener, analytics)
-        clearMocks(getMoneyAccountBankCredentialsUseCase, moneyAccountStatusFetcher, txHistoryContentUpdateEmitter)
+        clearMocks(getBankDetailsUseCase, moneyAccountStatusFetcher, txHistoryContentUpdateEmitter)
         clearMocks(renewTangemPaySessionUseCase, uiMessageSender, getBalanceHidingSettingsUseCase)
         clearMocks(moneyAccountFeatureToggles, getExploreUrlUseCase, getUserWalletUseCase)
         clearMocks(kycAdditionalInfoPopupStore, feedbackFeatureToggles)
@@ -378,15 +380,11 @@ internal class MoneyAccountDetailsModelTest {
                 model.onDestroy()
             }
 
-        @ParameterizedTest
-        @ValueSource(booleans = [false, true])
-        fun `GIVEN error sheet WHEN retried THEN credentials requested again, details pushed and retry event sent`(
-            isMxnEnabled: Boolean,
-        ) = runTest {
+        @Test
+        fun `GIVEN error sheet WHEN retried THEN details pushed and retry event sent`() = runTest {
             // Arrange
-            every { moneyAccountFeatureToggles.isMxnEnabled } returns isMxnEnabled
-            coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, isMxnEnabled) } returns
-                listOf(CREDENTIALS).right()
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
+                BankDetails(credentials = listOf(CREDENTIALS), onrampFees = null).right()
             val model = createModel(activeAccount(balance = balance()))
             advanceUntilIdle()
 
@@ -403,7 +401,7 @@ internal class MoneyAccountDetailsModelTest {
         @Test
         fun `GIVEN credentials fail WHEN error sheet retried THEN error returned and the error sheet kept`() = runTest {
             // Arrange
-            coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, false) } returns
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
                 TangemPayApiError.ServerUnavailable.left()
             val model = createModel(activeAccount(balance = balance()))
             val openedSheets = model.bottomSheetNavigation.trackSlot()
@@ -417,6 +415,27 @@ internal class MoneyAccountDetailsModelTest {
             assertThat(actual).isEqualTo(TangemPayApiError.ServerUnavailable.left())
             assertThat(openedSheets.last()).isEqualTo(MoneyAccountDetailsNavigation.BankDetailsError)
             verify(exactly = 0) { router.push(any(), any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN add funds sheet WHEN bank details clicked THEN details opened to load the credentials`() = runTest {
+            // Arrange
+            val model = createModel(activeAccount(balance = balance()))
+            val openedSheets = model.bottomSheetNavigation.trackSlot()
+            advanceUntilIdle()
+            model.uiState.value.onAddFundsClick()
+
+            // Act
+            model.onBankDetailsClick()
+
+            // Assert
+            assertThat(openedSheets).containsExactly(
+                MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                null,
+            ).inOrder()
+            verify(exactly = 1) { router.push(MoneyAccountDetailsRoute.BankDetails(), any()) }
+            verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown>()) }
             model.onDestroy()
         }
 
@@ -1766,7 +1785,7 @@ internal class MoneyAccountDetailsModelTest {
             urlOpener = urlOpener,
             getExploreUrlUseCase = getExploreUrlUseCase,
             analytics = analytics,
-            getMoneyAccountBankCredentialsUseCase = getMoneyAccountBankCredentialsUseCase,
+            getBankDetailsUseCase = getBankDetailsUseCase,
             moneyAccountFeatureToggles = moneyAccountFeatureToggles,
             moneyAccountStatusFetcher = moneyAccountStatusFetcher,
             txHistoryContentUpdateEmitter = txHistoryContentUpdateEmitter,

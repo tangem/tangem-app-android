@@ -1,4 +1,4 @@
-package com.tangem.features.moneyaccount.details
+package com.tangem.features.tangempay.addfunds.bankTransferOnramp.details
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
@@ -6,14 +6,11 @@ import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositRail
 import com.tangem.domain.tangempay.model.BankCredentials
-import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
-import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent.RequisiteField
-import javax.inject.Inject
 
-internal class MoneyAccountBankDetailsAnalytics @Inject constructor(
+internal class MoneyAccountBankDetailsAnalytics(
     private val analytics: AnalyticsEventHandler,
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
-) : TangemPayBankTransferOnrampDetailsComponent.Analytics {
+) : BankDetailsAnalytics {
 
     override fun onDetailsShown(credentials: BankCredentials) {
         analytics.send(
@@ -22,6 +19,22 @@ internal class MoneyAccountBankDetailsAnalytics @Inject constructor(
                 rail = DepositRail.of(credentials).takeIf { moneyAccountFeatureToggles.isMxnEnabled },
             ),
         )
+    }
+
+    override fun onDetailsLoaded(credentials: List<BankCredentials>) {
+        analytics.send(
+            MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(
+                currency = DepositCurrency.singleOf(credentials).takeIf { moneyAccountFeatureToggles.isMxnEnabled },
+            ),
+        )
+    }
+
+    override fun onLoadFailed() {
+        analytics.send(MoneyAccountAnalyticsEvents.DetailsLoadFailed())
+    }
+
+    override fun onRetryClicked() {
+        analytics.send(MoneyAccountAnalyticsEvents.DetailsRetryTapped())
     }
 
     override fun onFieldCopied(field: RequisiteField, credentials: BankCredentials) {
