@@ -43,7 +43,7 @@ internal class PolymarketSoccerConverterTest {
     }
 
     @Test
-    fun `GIVEN the my bets sheet open WHEN nothing is held THEN the sheet is not shown`() {
+    fun `GIVEN the my bets sheet open WHEN nothing is held THEN there is no my bets section`() {
         // Arrange
         val event = soccerEvent(listOf(twoWayCard()))
 
@@ -52,11 +52,12 @@ internal class PolymarketSoccerConverterTest {
             event = event,
             selection = PolymarketSoccerSelection().reconcile(event),
             held = PolymarketHeldOutcomes(),
+            isMyBetsEnabled = true,
             isMyBetsShown = true,
         )
 
         // Assert
-        assertThat(actual.myBets?.isSheetShown ?: false).isFalse()
+        assertThat(actual.myBets).isNull()
     }
 
     @Test
@@ -69,10 +70,29 @@ internal class PolymarketSoccerConverterTest {
             event = event,
             selection = PolymarketSoccerSelection().reconcile(event),
             held = PolymarketHeldOutcomes(confirming = setOf("left-asset")),
+            isMyBetsEnabled = true,
             isMyBetsShown = true,
         )
 
         // Assert
         assertThat(actual.myBets?.isSheetShown).isTrue()
+    }
+
+    @Test
+    fun `GIVEN my bets disabled WHEN a bet is held THEN there is no my bets section`() {
+        // Arrange
+        val event = soccerEvent(listOf(twoWayCard()))
+
+        // Act
+        val actual = PolymarketSoccerConverter {}.convert(
+            event = event,
+            selection = PolymarketSoccerSelection().reconcile(event),
+            held = PolymarketHeldOutcomes(confirming = setOf("left-asset")),
+            isMyBetsEnabled = false,
+            isMyBetsShown = true,
+        )
+
+        // Assert
+        assertThat(actual.myBets).isNull()
     }
 }

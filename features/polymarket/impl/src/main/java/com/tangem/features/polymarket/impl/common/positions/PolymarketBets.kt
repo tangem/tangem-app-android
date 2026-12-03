@@ -48,15 +48,15 @@ internal fun PolymarketBets(
     bets: ImmutableList<PolymarketBetUM>,
     onCashOutClick: (PolymarketBetUM) -> Unit,
     modifier: Modifier = Modifier,
-    title: TextReference = resourceReference(R.string.prediction_history_your_bet),
+    title: TextReference? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             modifier = Modifier.semantics { heading() },
-            text = title.resolveReference(),
+            text = (title ?: resourceReference(R.string.prediction_history_your_bet)).resolveReference(),
             color = TangemTheme.colors3.text.secondary,
             style = TangemTheme.typography3.caption.medium,
-            maxLines = 1,
+            maxLines = if (title == null) 1 else Int.MAX_VALUE,
         )
         bets.forEachIndexed { index, bet ->
             key(bet.assetId) {

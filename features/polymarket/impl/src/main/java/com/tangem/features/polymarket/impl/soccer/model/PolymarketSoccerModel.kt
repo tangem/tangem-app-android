@@ -92,9 +92,9 @@ internal class PolymarketSoccerModel @Inject constructor(
     private var resnapshotRevision = 0L
     private var isStaleReported = false
     private var isDescriptionExpanded = false
-    private var isMyBetsShown = false
     private var isChartResumed = false
 
+    private val myBetsSheet = PolymarketSoccerMyBetsSheet()
     private val staleReporter = PolymarketStaleDataReporter(::showStaleMessage)
     private val prices = PolymarketSoccerPrices(
         scope = modelScope,
@@ -188,9 +188,16 @@ internal class PolymarketSoccerModel @Inject constructor(
         showContent()
     }
 
-    fun onMyBetsClick() = showMyBets(isShown = true)
+    fun onMyBetsClick() {
+        myBetsSheet.open()
+        showContent()
+    }
 
-    fun onMyBetsDismiss() = showMyBets(isShown = false)
+    fun onMyBetsDismiss() {
+        myBetsSheet.close()
+        showContent()
+        runPendingCashOut()
+    }
 
     fun onRules(rules: PolymarketSoccerCardUM.Rules) {
         rulesNavigation.activate(rules)
@@ -218,9 +225,21 @@ internal class PolymarketSoccerModel @Inject constructor(
     }
 
     fun onCashOutClick(bet: PolymarketBetUM) {
+        if (!myBetsSheet.closeForCashOut(bet)) return cashOut(bet)
+        showContent()
+        modelScope.launch {
+            delay(MY_BETS_DISMISS_TIMEOUT)
+            runPendingCashOut()
+        }
+    }
+
+    private fun runPendingCashOut() {
+        myBetsSheet.takePendingCashOut()?.let(::cashOut)
+    }
+
+    private fun cashOut(bet: PolymarketBetUM) {
         val loaded = event ?: return
         val market = loaded.findMarket(bet.marketId) ?: return
-        showMyBets(isShown = false)
         orders.cashOut(
             eventTitle = loaded.title,
             held = positions.state.value,
@@ -348,19 +367,14 @@ internal class PolymarketSoccerModel @Inject constructor(
             event = loaded,
             selection = selection,
             held = positions.state.value,
-            isMyBetsShown = isMyBetsShown,
+            isMyBetsEnabled = toggles.isPolymarketSportsEnabled,
+            isMyBetsShown = myBetsSheet.isShown,
         )
-        isMyBetsShown = content.myBets?.isSheetShown == true
+        if (content.myBets == null) myBetsSheet.close()
         uiState.value = content.copy(
             isDescriptionExpanded = isDescriptionExpanded,
             sports = loaded.sportsUM(sportsGame),
         ).withPrices(prices.state.value)
-    }
-
-    private fun showMyBets(isShown: Boolean) {
-        if (isMyBetsShown == isShown) return
-        isMyBetsShown = isShown
-        showContent()
     }
 
     private fun updateSports(state: PolymarketSportsState) {
@@ -404,6 +418,7 @@ internal class PolymarketSoccerModel @Inject constructor(
 }
 
 private val POLL_INTERVAL = 10.seconds
+private val MY_BETS_DISMISS_TIMEOUT = 1.seconds
 
 private fun PolymarketSoccerEvent.findMarket(marketId: String) =
     tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }.firstOrNull { it.id == marketId }
