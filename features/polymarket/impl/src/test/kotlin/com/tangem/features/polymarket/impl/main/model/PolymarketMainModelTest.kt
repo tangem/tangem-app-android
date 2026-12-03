@@ -6,8 +6,8 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBanner
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
+import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBanner
+import com.tangem.features.polymarket.impl.fasttrading.banner.FakeFastTradingBanner
 import com.tangem.features.polymarket.impl.fasttrading.banner.ui.PolymarketFastTradingBannerUM
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
@@ -24,6 +24,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.core.error.DataError
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
@@ -167,14 +168,9 @@ internal class PolymarketMainModelTest {
     }
 
 
-    private val fastTradingBanner = MutableStateFlow<PolymarketFastTradingBanner?>(value = null)
-    private val fastTradingRechecks = slot<Flow<Unit>>()
-    private val fastTradingBannerSource: PolymarketFastTradingBannerSource = mockk {
-        every { observe(any(), capture(fastTradingRechecks), any()) } returns fastTradingBanner
-        every { isHotWallet(any()) } returns false
-        coEvery { refresh(any()) } just Runs
-        coEvery { dismiss(any(), any()) } just Runs
-    }
+    private val fakeFastTradingBanner = FakeFastTradingBanner()
+    private val fastTradingBanner = fakeFastTradingBanner.banner
+    private val fastTradingRechecks = fakeFastTradingBanner.rechecks
 
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory = mockk()
 
@@ -922,7 +918,7 @@ internal class PolymarketMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { fastTradingBannerSource.dismiss(USER_WALLET_ID, banner) }
+            coVerify(exactly = 1) { fakeFastTradingBanner.dismiss(USER_WALLET_ID, banner) }
             model.onDestroy()
         }
 
@@ -944,7 +940,7 @@ internal class PolymarketMainModelTest {
     @Test
     fun `GIVEN a hot wallet WHEN activate and extend banners are shown THEN they carry the hot wallet`() = runTest {
         // Arrange
-        every { fastTradingBannerSource.isHotWallet(USER_WALLET_ID) } returns true
+        every { fakeFastTradingBanner.getUserWallet(USER_WALLET_ID) } returns mockk<UserWallet.Hot>().right()
         val model = createModel(testScope = this)
 
         // Act
@@ -1022,7 +1018,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(USER_WALLET_ID) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(USER_WALLET_ID) }
         model.onDestroy()
     }
 
@@ -1037,7 +1033,7 @@ internal class PolymarketMainModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(USER_WALLET_ID) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(USER_WALLET_ID) }
         model.onDestroy()
     }
 
@@ -1054,8 +1050,8 @@ internal class PolymarketMainModelTest {
         runCurrent()
 
         // Assert
-        verify(exactly = 0) { fastTradingBannerSource.observe(any(), any(), any()) }
-        coVerify(exactly = 0) { fastTradingBannerSource.refresh(any()) }
+        verify(exactly = 0) { fakeFastTradingBanner.observe(any(), any(), any()) }
+        coVerify(exactly = 0) { fakeFastTradingBanner.refresh(any()) }
         linkCheck.complete(true)
         model.onDestroy()
     }
@@ -1073,7 +1069,7 @@ internal class PolymarketMainModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 0) { fastTradingBannerSource.refresh(any()) }
+        coVerify(exactly = 0) { fakeFastTradingBanner.refresh(any()) }
         linkCheck.complete(true)
         model.onDestroy()
     }
@@ -1123,7 +1119,7 @@ internal class PolymarketMainModelTest {
         // Assert
         coVerifyOrder {
             walletLinkGate.ensureLinked(USER_WALLET_ID)
-            fastTradingBannerSource.observe(USER_WALLET_ID, any(), includesUnknownSigners = true)
+            fakeFastTradingBanner.observe(USER_WALLET_ID, any(), includesUnknownSigners = true)
         }
         model.onDestroy()
     }
@@ -1139,7 +1135,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { fastTradingBannerSource.observe(any(), any(), any()) }
+        verify(exactly = 0) { fakeFastTradingBanner.observe(any(), any(), any()) }
     }
 
     @Test
@@ -3083,7 +3079,7 @@ internal class PolymarketMainModelTest {
                 featureToggles = featureToggles,
                 collateralCurrencyFactory = mockk(relaxed = true),
             ),
-            fastTradingBannerSource = fastTradingBannerSource,
+            fastTradingBannerFactory = fakeFastTradingBanner.factory(testScope.createTestingCoroutineDispatcherProvider()),
             remoteOnboardingStory = remoteOnboardingStory,
             analyticsEventHandler = analyticsEventHandler,
             polymarketFeatureToggles = featureToggles,
