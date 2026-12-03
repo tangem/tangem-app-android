@@ -62,6 +62,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.Flow
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import com.tangem.core.res.R
@@ -85,8 +86,10 @@ internal class PolymarketSearchModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val sportsState = MutableStateFlow(PolymarketSportsState(emptyMap()))
     private val sportsResumed = mutableListOf<StateFlow<Boolean>>()
+    private val sportsEvents = mutableListOf<Flow<List<PolymarketEvent>>>()
     private val observeSports: ObservePolymarketSportsStateUseCase = mockk {
         every { this@mockk.invoke(any(), any()) } answers {
+            sportsEvents += firstArg<Flow<List<PolymarketEvent>>>()
             sportsResumed += secondArg<StateFlow<Boolean>>()
             sportsState
         }
@@ -735,6 +738,32 @@ internal class PolymarketSearchModelTest {
             assertThat(followedQuotes).containsExactly(setOf("away", "home"))
             model.onPause()
         }
+
+    @Test
+    fun `GIVEN a live game followed WHEN the query is cleared THEN the scores socket follows no games`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this, isSportsEnabled = true)
+        model.uiState.value.onQueryChange("warriors")
+        advanceUntilIdle()
+        batchState.value = resultsOf(liveMatch())
+        model.onResume()
+        runCurrent()
+        val followedGames = mutableListOf<List<PolymarketEvent>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            sportsEvents.single().collect { followedGames += it }
+        }
+
+        // Act
+        model.uiState.value.onQueryChange("")
+        advanceUntilIdle()
+        batchState.value = BatchListState(data = emptyList(), status = PaginationStatus.None)
+        runCurrent()
+
+        // Assert
+        assertThat(followedGames.first()).isNotEmpty()
+        assertThat(followedGames.last()).isEmpty()
+        model.onPause()
+    }
 
     @Test
     fun `GIVEN sports and crypto Up Down off WHEN results are shown THEN neither scores nor quotes are observed`() =

@@ -138,7 +138,7 @@ internal class PolymarketSearchModel @Inject constructor(
             .map { state -> state.data.flatMap { it.data }.distinctBy(PolymarketEvent::id) }
 
         override val loadedEvents: Flow<List<PolymarketEvent>> = searchBatchFlow.state
-            .filter { state -> state.status.hasLoadedPages() }
+            .filter { state -> state.status.hasLoadedPages() || state.status is PaginationStatus.None }
             .map { state -> state.data.flatMap { it.data }.distinctBy(PolymarketEvent::id) }
             .distinctUntilChanged()
 
