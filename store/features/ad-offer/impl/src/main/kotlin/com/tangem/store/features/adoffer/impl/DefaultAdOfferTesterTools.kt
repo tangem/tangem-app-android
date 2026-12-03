@@ -21,6 +21,8 @@ internal class DefaultAdOfferTesterTools @Inject constructor(
                 deepLinkSub1 = deepLinkSub1,
                 deepLinkSub2 = deepLinkSub2,
                 deepLinkSub3 = null,
+                deepLinkSub4 = null,
+                deepLinkSub5 = null,
                 isDeferred = true,
             ),
         )
