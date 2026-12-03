@@ -1,7 +1,10 @@
 package com.tangem.domain.transaction.usecase.gasless
 
 import arrow.core.Either
+import arrow.core.getOrElse
+import arrow.core.left
 import arrow.core.raise.either
+import com.tangem.blockchain.blockchains.solana.gasless.SolanaGaslessSignedTransaction
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.extensions.Result
 import com.tangem.domain.models.network.Network
@@ -15,6 +18,9 @@ import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.usecase.SendTransactionUseCase
 import com.tangem.domain.transaction.usecase.TransactionSignerProvider
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.utils.logging.TangemLogger
 
 /**
@@ -25,6 +31,9 @@ class CreateAndSendSolanaGaslessTransactionUseCase(
     private val solanaGaslessTransactionRepository: SolanaGaslessTransactionRepository,
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher,
     private val signerProvider: TransactionSignerProvider,
+    private val walletDeviceLinkRepository: WalletDeviceLinkRepository,
+    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
+    private val getUserWalletUseCase: GetUserWalletUseCase,
 ) {
 
     /** @param fee must carry [GaslessProtocolData.Solana], which names the sponsor and the signing network. */
@@ -51,21 +60,61 @@ class CreateAndSendSolanaGaslessTransactionUseCase(
             null -> raise(SendTransactionError.UnknownError())
         }
 
-        val signature = solanaGaslessTransactionRepository.submit(
-            userWalletId = userWallet.walletId,
-            transaction = signed.transaction,
-            lastValidBlockHeight = signed.lastValidBlockHeight,
-        )
+        val signature = submit(userWallet, signed)
             .onLeft { error ->
-                if (error is SolanaGaslessError.MaybeSent) {
+                if ((error as? SendTransactionError.SolanaGasless)?.error is SolanaGaslessError.MaybeSent) {
                     refreshNetworkStatus(userWalletId = userWallet.walletId, network = network)
                 }
             }
-            .mapLeft(SendTransactionError::SolanaGasless)
             .bind()
 
         refreshNetworkStatus(userWalletId = userWallet.walletId, network = network)
         signature
+    }
+
+    private suspend fun submit(
+        userWallet: UserWallet,
+        signed: SolanaGaslessSignedTransaction,
+    ): Either<SendTransactionError, String> {
+        val result = submitOnce(userWallet.walletId, signed)
+        val isNotLinked = (result.leftOrNull() as? SendTransactionError.SolanaGasless)?.error ==
+            SolanaGaslessError.WalletNotLinked
+        if (!isNotLinked) return result
+
+        return when (relink(userWallet)) {
+            // The service refuses a wallet before broadcasting anything, so the same bytes are safe to resubmit
+            EnsureWalletLinkedUseCase.Result.Linked -> submitOnce(userWallet.walletId, signed)
+            // The user closed the link sheet: a cancellation, not an unavailable sponsor
+            EnsureWalletLinkedUseCase.Result.Dismissed -> SendTransactionError.UserCancelledError.left()
+            else -> result
+        }
+    }
+
+    private suspend fun submitOnce(
+        userWalletId: UserWalletId,
+        signed: SolanaGaslessSignedTransaction,
+    ): Either<SendTransactionError, String> = solanaGaslessTransactionRepository.submit(
+        userWalletId = userWalletId,
+        transaction = signed.transaction,
+        lastValidBlockHeight = signed.lastValidBlockHeight,
+    ).mapLeft(SendTransactionError::SolanaGasless)
+
+    /**
+     * The local link marker may outlive the server-side binding (the wallet was unlinked elsewhere), so it is dropped
+     * first, and the user is asked to link the wallet again. The wallet is read again: the caller's copy may predate an
+     * unlock, and a locked hot wallet is not offered for linking.
+     *
+     * Returns `null` when the user could not be asked.
+     */
+    private suspend fun relink(userWallet: UserWallet): EnsureWalletLinkedUseCase.Result? {
+        TangemLogger.i("Solana gasless submit: wallet is not linked to this device, asking to link it")
+        val currentWallet = getUserWalletUseCase(userWallet.walletId).getOrElse { error ->
+            TangemLogger.e("Solana gasless submit: wallet ${userWallet.walletId} not found ($error)")
+            return null
+        }
+        walletDeviceLinkRepository.forgetLink(currentWallet).getOrElse { return null }
+        return ensureWalletLinkedUseCase.requestIfNeeded(currentWallet)
+            .also { TangemLogger.i("Solana gasless submit: link request ended with $it") }
     }
 
     /**

@@ -220,6 +220,10 @@ internal class GachaVaultErrorMappingTest {
                 expected = vault(GachaVaultError.SponsorUnavailable),
             ),
             GaslessErrorModel(
+                error = SolanaGaslessError.WalletNotLinked,
+                expected = vault(GachaVaultError.SponsorUnavailable),
+            ),
+            GaslessErrorModel(
                 error = SolanaGaslessError.Disabled,
                 expected = vault(GachaVaultError.SponsorUnavailable),
             ),

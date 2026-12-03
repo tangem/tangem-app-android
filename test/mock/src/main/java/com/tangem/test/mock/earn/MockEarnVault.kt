@@ -15,6 +15,7 @@ object MockEarnVault {
     @Suppress("LongParameterList")
     fun createMarket(
         vaultId: String = "gteth",
+        name: String = vaultId,
         networkId: String = "ethereum",
         contractAddress: String? = null,
         decimals: Int = 18,
@@ -34,7 +35,7 @@ object MockEarnVault {
         isStale: Boolean = false,
     ) = EarnVaultMarket(
         id = EarnVaultMarketId(vaultId = vaultId, networkId = networkId),
-        name = vaultId,
+        name = name,
         risk = risk,
         token = EarnVaultToken(symbol = "ETH", contractAddress = contractAddress, decimals = decimals),
         vaultAddress = "0xvault",

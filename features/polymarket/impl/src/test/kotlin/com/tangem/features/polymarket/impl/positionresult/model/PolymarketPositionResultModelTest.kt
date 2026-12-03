@@ -12,6 +12,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateEmitter
 import com.tangem.domain.polymarket.interactor.PredictionClaimFailure
 import com.tangem.domain.polymarket.interactor.SubmitPredictionClaimInteractor
@@ -163,6 +164,25 @@ internal class PolymarketPositionResultModelTest {
         }
 
     @Test
+    fun `GIVEN the claim is unconfirmed without a receipt WHEN it returns THEN the positions are invalidated and the unconfirmed alert is shown`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            coEvery { claimInteractor.claim(any()) } returns PredictionClaimFailure.Unconfirmed(receipt = null).left()
+
+            // Act
+            model.onActionClick()
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(WALLET) }
+            verify(exactly = 1) {
+                messageSender.send(DialogMessage(message = resourceReference(R.string.prediction_claim_error_unconfirmed)))
+            }
+            verify(exactly = 0) { router.pop() }
+        }
+
+    @Test
     fun `GIVEN the relayer refuses the claim WHEN it returns THEN the positions are invalidated and an alert is shown`() =
         runTest {
             // Arrange
@@ -221,7 +241,8 @@ internal class PolymarketPositionResultModelTest {
         runTest {
             // Arrange
             val model = createModel()
-            coEvery { claimInteractor.claim(any()) } returns PredictionClaimFailure.WalletBusy.left()
+            coEvery { claimInteractor.claim(any()) } returns
+                PredictionClaimFailure.WalletBusy(PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE).left()
 
             // Act
             model.onActionClick()
@@ -233,6 +254,37 @@ internal class PolymarketPositionResultModelTest {
                     match { message ->
                         message is DialogMessage &&
                             message.message == resourceReference(R.string.prediction_session_key_wallet_busy)
+                    },
+                )
+            }
+            verify(exactly = 0) { positionsUpdateEmitter.triggerUpdate(any()) }
+            verify(exactly = 0) { router.pop() }
+            assertThat(model.uiState.value.action).isEqualTo(
+                PolymarketPositionResultUM.Action.Claim(
+                    isInProgress = false,
+                    label = resourceReference(R.string.prediction_position_result_claim_action),
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN another operation holds the wallet WHEN the claim returns THEN the busy alert is shown`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            coEvery { claimInteractor.claim(any()) } returns
+                PredictionClaimFailure.WalletBusy(PolymarketDepositWalletLock.Busy.WITHDRAWAL).left()
+
+            // Act
+            model.onActionClick()
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) {
+                messageSender.send(
+                    match { message ->
+                        message is DialogMessage &&
+                            message.message == resourceReference(R.string.prediction_session_key_toast_busy)
                     },
                 )
             }

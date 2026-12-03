@@ -55,7 +55,15 @@ interface FeedV2Component {
         modifier: Modifier,
     )
 
-    interface Factory : ComponentFactory<Unit, FeedV2Component>
+    data class Params(val callback: ModelCallback)
+
+    interface ModelCallback {
+
+        /** The user tapped or scrolled the top blocks, or tapped something that expands the sheet. */
+        fun onContentUsed()
+    }
+
+    interface Factory : ComponentFactory<Params, FeedV2Component>
 
     companion object {
 

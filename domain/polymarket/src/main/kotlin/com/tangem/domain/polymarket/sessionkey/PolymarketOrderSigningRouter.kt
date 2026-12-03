@@ -17,6 +17,7 @@ class PolymarketOrderSigningRouter(
     private val sessionKeyStore: PolymarketSessionKeyStore,
     private val tradingStore: PolymarketSessionKeyTradingStore,
     private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
+    private val operationsInFlight: PolymarketSessionKeyOperationsInFlight,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
@@ -32,8 +33,15 @@ class PolymarketOrderSigningRouter(
         if (!identity.address.equals(sessionKeyAddress, ignoreCase = true)) {
             return owner(reason = "the session credentials belong to another key")
         }
+        if (isOperationInFlight(userWalletId)) return PredictionOrderSigningRoute.Owner
 
         return PredictionOrderSigningRoute.Session(identity = identity)
+    }
+
+    suspend fun isOperationInFlight(userWalletId: UserWalletId): Boolean {
+        val isInFlight = operationsInFlight.isInFlight(userWalletId)
+        if (isInFlight) TangemLogger.i("The session key may not sign the Polymarket order: an own operation runs")
+        return isInFlight
     }
 
     suspend fun sessionKeySigningWindow(userWalletId: UserWalletId): Duration? {
@@ -63,12 +71,21 @@ class PolymarketOrderSigningRouter(
         tradingStore.markRefused(addresses.userWalletId, identity.address)
     }
 
-    private suspend fun tradability(userWalletId: UserWalletId, sessionKeyAddress: String) = tradingStore.tradability(
-        userWalletId = userWalletId,
-        sessionKeyAddress = sessionKeyAddress,
-        clock = clock,
-        readWallet = { polymarketRepository.getWalletStatusByWalletId(walletId = userWalletId.stringValue) },
-    )
+    private suspend fun tradability(
+        userWalletId: UserWalletId,
+        sessionKeyAddress: String,
+    ): PolymarketSessionKeyTradability {
+        val tradability = tradingStore.tradability(
+            userWalletId = userWalletId,
+            sessionKeyAddress = sessionKeyAddress,
+            clock = clock,
+            readWallet = { polymarketRepository.getWalletStatusByWalletId(walletId = userWalletId.stringValue) },
+        )
+        if (operationsInFlight.isInFlight(userWalletId)) {
+            return PolymarketSessionKeyTradability.Untradable(reason = "an own session key operation is in progress")
+        }
+        return tradability
+    }
 
     private fun owner(reason: String): PredictionOrderSigningRoute {
         TangemLogger.i("The session key cannot sign the Polymarket order: $reason")

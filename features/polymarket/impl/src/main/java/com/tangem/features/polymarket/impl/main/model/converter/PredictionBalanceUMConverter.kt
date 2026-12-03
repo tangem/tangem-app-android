@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
@@ -17,6 +17,7 @@ import com.tangem.features.polymarket.impl.common.formatPolymarketMoneyStyled
 import com.tangem.features.polymarket.impl.common.funding.RequisitesState
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionStatus
 import com.tangem.features.polymarket.impl.main.model.PredictionBalanceMode
+import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.main.ui.state.PredictionBalanceUM
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
@@ -64,9 +65,9 @@ internal class PredictionBalanceUMConverter(
                 text = resourceReference(id = R.string.prediction_main_withdraw),
                 icon = Icons.ic_arrow_up_24,
                 isEnabled = active != null && active.balance > BigDecimal.ZERO &&
-                    value.requisites !is RequisitesState.Loading,
+                    value.withdraw != PredictionWithdrawAvailability.State.LOADING,
                 isLoading = isLoading,
-                isDimmed = value.requisites is RequisitesState.Failed,
+                isDimmed = value.withdraw == PredictionWithdrawAvailability.State.UNAVAILABLE,
                 onClick = onWithdrawClick,
             ),
         )
@@ -99,6 +100,7 @@ internal class PredictionBalanceUMConverter(
     data class Input(
         val status: PredictionAccountStatusValue,
         val requisites: RequisitesState,
+        val withdraw: PredictionWithdrawAvailability.State,
         val regionStatus: PredictionRegionStatus,
         val mode: PredictionBalanceMode,
     )

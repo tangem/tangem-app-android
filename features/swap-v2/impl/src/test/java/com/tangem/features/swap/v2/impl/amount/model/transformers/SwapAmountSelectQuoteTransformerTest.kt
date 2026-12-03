@@ -1,7 +1,12 @@
 package com.tangem.features.swap.v2.impl.amount.model.transformers
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.ui.amountScreen.models.AmountFieldModel
+import com.tangem.common.ui.amountScreen.models.AmountState
+import com.tangem.common.ui.amountScreen.models.EnterAmountBoundary
+import com.tangem.core.ui.components.atoms.text.TextEllipsis
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.express.models.ExpressError
 import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
@@ -11,6 +16,7 @@ import com.tangem.domain.swap.models.SwapAmountType
 import com.tangem.domain.swap.models.SwapCurrencies
 import com.tangem.domain.swap.models.SwapDirection
 import com.tangem.domain.swap.models.SwapRateMode
+import com.tangem.domain.tokens.model.Amount
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountFieldUM
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountUM
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
@@ -124,6 +130,108 @@ internal class SwapAmountSelectQuoteTransformerTest {
         assertThat(result).isEqualTo(prevState)
     }
 
+    @Test
+    fun `GIVEN quote for the fee-adjusted amount WHEN transform THEN field keeps the entered amount`() {
+        // Arrange
+        val prevState = buildEnteredFromState(feeAdjustedAmount = FEE_ADJUSTED)
+        val quote = buildContentQuote(fromAmount = FEE_ADJUSTED, toAmount = BigDecimal("1"))
+
+        // Act
+        val result = buildEchoingTransformer(quote).transform(prevState) as SwapAmountUM.Content
+
+        // Assert
+        assertThat(result.enteredFromAmount).isEqualTo(ENTERED)
+    }
+
+    @Test
+    fun `GIVEN fee-adjusted quote for another pair WHEN transform THEN field takes the quoted from amount`() {
+        // Arrange
+        val state = buildEnteredFromState(feeAdjustedAmount = FEE_ADJUSTED)
+        val otherPairQuote = requireNotNull(state.feeAdjustedQuote).let { quote ->
+            quote.copy(key = quote.key.copy(toCurrencyId = state.primaryCryptoCurrencyStatus.currency.id))
+        }
+        val prevState = state.copy(feeAdjustedQuote = otherPairQuote)
+        val quote = buildContentQuote(fromAmount = FEE_ADJUSTED, toAmount = BigDecimal("1"))
+
+        // Act
+        val result = buildEchoingTransformer(quote).transform(prevState) as SwapAmountUM.Content
+
+        // Assert
+        assertThat(result.enteredFromAmount).isEqualTo(FEE_ADJUSTED)
+    }
+
+    @Test
+    fun `GIVEN quote for the entered amount WHEN transform THEN field takes the quoted from amount`() {
+        // Arrange
+        val prevState = buildEnteredFromState(feeAdjustedAmount = null)
+        val quote = buildContentQuote(fromAmount = FEE_ADJUSTED, toAmount = BigDecimal("1"))
+
+        // Act
+        val result = buildEchoingTransformer(quote).transform(prevState) as SwapAmountUM.Content
+
+        // Assert
+        assertThat(result.enteredFromAmount).isEqualTo(FEE_ADJUSTED)
+    }
+
+    private fun buildEchoingTransformer(quoteUM: SwapQuoteUM) = SwapAmountSelectQuoteTransformer(
+        quoteUM = quoteUM,
+        secondaryMaximumAmountBoundary = null,
+        secondaryMinimumAmountBoundary = null,
+        isNeedApplyFCARestrictions = false,
+        isBalanceHidden = false,
+        primaryMaximumAmountBoundary = EnterAmountBoundary(amount = ENTERED, fiatRate = null),
+        primaryMinimumAmountBoundary = null,
+        primaryFiatRateUSD = null,
+        secondaryFiatRateUSD = null,
+    )
+
+    private fun buildEnteredFromState(feeAdjustedAmount: BigDecimal?): SwapAmountUM.Content {
+        val state = buildContentState(selectedAmountType = SwapAmountType.From, primaryBalance = ENTERED).copy(
+            secondaryCryptoCurrencyStatus = mockk(relaxed = true),
+            primaryAmount = SwapAmountFieldUM.Content(
+                amountType = SwapAmountType.From,
+                amountField = enteredAmountState(),
+                title = TextReference.EMPTY,
+                subtitleLeft = TextReference.EMPTY,
+                subtitleRight = TextReference.EMPTY,
+                subtitleEllipsisLeft = TextEllipsis.End,
+                subtitleEllipsisRight = TextEllipsis.End,
+                isClickEnabled = true,
+                shouldShowApproximatePrefix = false,
+            ),
+            swapRateType = ExpressRateType.Float,
+            swapRateMode = SwapRateMode.FLOAT_ONLY,
+        )
+        val key = requireNotNull(state.feeAdjustedQuoteKey)
+        return state.copy(feeAdjustedQuote = feeAdjustedAmount?.let { SwapAmountUM.FeeAdjustedQuote(key, it) })
+    }
+
+    private fun enteredAmountState(): AmountState.Data = AmountState.Data(
+        isPrimaryButtonEnabled = true,
+        accountTitleUM = mockk(relaxed = true),
+        availableBalanceCrypto = TextReference.EMPTY,
+        availableBalanceFiat = TextReference.EMPTY,
+        tokenName = TextReference.EMPTY,
+        tokenIconState = mockk(relaxed = true),
+        amountTextField = AmountFieldModel(
+            value = ENTERED.toPlainString(),
+            onValueChange = {},
+            keyboardOptions = mockk(relaxed = true),
+            keyboardActions = mockk(relaxed = true),
+            cryptoAmount = Amount(currencySymbol = "BTC", value = ENTERED, decimals = 8),
+            fiatAmount = Amount(currencySymbol = "USD", value = BigDecimal.ZERO, decimals = 2),
+            isFiatValue = false,
+            fiatValue = "0",
+            isFiatUnavailable = false,
+            isValuePasted = false,
+            onValuePastedTriggerDismiss = {},
+            isError = false,
+            isWarning = false,
+            error = TextReference.EMPTY,
+        ),
+        appCurrency = AppCurrency.Default,
+    )
+
     private fun buildTransformer(quoteUM: SwapQuoteUM): SwapAmountSelectQuoteTransformer {
         return SwapAmountSelectQuoteTransformer(
             quoteUM = quoteUM,
@@ -181,5 +289,10 @@ internal class SwapAmountSelectQuoteTransformerTest {
             appCurrency = null,
             isShowBestRateAnimation = false,
         )
+    }
+
+    private companion object {
+        val ENTERED = BigDecimal("1.5")
+        val FEE_ADJUSTED = BigDecimal("1.49")
     }
 }

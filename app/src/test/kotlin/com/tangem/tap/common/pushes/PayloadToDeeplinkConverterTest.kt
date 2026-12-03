@@ -404,6 +404,28 @@ internal class PayloadToDeeplinkConverterTest {
     }
 
     @Test
+    fun `GIVEN joint_tx_sent push payload with transaction_id WHEN convert THEN the deeplink names the operation`() {
+        // GIVEN
+        val payload = mapOf(
+            "type" to "joint_tx_sent",
+            "network_id" to "ethereum",
+            "token_id" to "0x123",
+            "user_wallet_id" to "wallet123",
+            "account_id" to "account123",
+            "transaction_id" to "operation-1",
+        )
+
+        // WHEN
+        val result = PayloadToDeeplinkConverter.convert(payload)
+
+        // THEN
+        assertThat(result).isEqualTo(
+            "tangem://token?network_id=ethereum&token_id=0x123&type=joint_tx_sent&user_wallet_id=wallet123" +
+                "&transaction_id=operation-1&account_id=account123",
+        )
+    }
+
+    @Test
     fun `GIVEN joint_tx_sent push payload with account_id WHEN convert THEN should return token deeplink with account_id`() {
         // GIVEN
         val payload = mapOf(

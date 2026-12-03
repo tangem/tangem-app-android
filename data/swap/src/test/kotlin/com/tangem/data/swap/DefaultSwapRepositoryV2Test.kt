@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Moshi
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker
 import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.express.ExpressRepository
 import com.tangem.domain.express.models.*
@@ -29,6 +30,8 @@ import com.tangem.grow.datasource.express.models.response.*
 import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -60,6 +63,10 @@ internal class DefaultSwapRepositoryV2Test {
         singleQuoteStatusFetcher = singleQuoteStatusFetcher,
         walletManagersFacade = walletManagersFacade,
         jsonDecoder = createNetworkJsonCodec(),
+        expressCallAnalyticsTracker = ExpressCallAnalyticsTracker(
+            analyticsEventHandler = mockk(relaxed = true),
+            featureTogglesManager = mockk { every { isFeatureEnabled(any()) } returns false },
+        ),
     )
 
     @BeforeEach

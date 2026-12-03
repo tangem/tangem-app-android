@@ -307,6 +307,8 @@ include(":store:features:app-settings:api")
 include(":store:features:app-settings:impl")
 include(":store:features:card-settings:api")
 include(":store:features:card-settings:impl")
+include(":store:features:shop:api")
+include(":store:features:shop:impl")
 include(":store:datasource")
 // endregion Store modules
 

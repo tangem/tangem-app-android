@@ -105,7 +105,6 @@ internal class CollectiblesMachineDetailsModelTest {
             getPrizePoolBatchFlowUseCase(
                 context = capture(batchingContextSlot),
                 batchSize = any(),
-                userWalletId = any(),
             )
         } returns batchFlow
     }

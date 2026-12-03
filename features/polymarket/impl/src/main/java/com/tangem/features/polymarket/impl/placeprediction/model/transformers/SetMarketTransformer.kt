@@ -25,7 +25,7 @@ internal class SetMarketTransformer(
     override fun transform(prevState: PlacePredictionUM): PlacePredictionUM = prevState.copy(
         market = MarketHeaderUM(
             title = market.title,
-            imageUrl = market.imageUrl ?: market.iconUrl,
+            imageUrl = market.imageUrl?.takeIf(String::isNotBlank) ?: market.iconUrl?.takeIf(String::isNotBlank),
             outcomeTitle = outcome.title,
             outcomeAccent = polymarketOutcomeAccent(
                 outcomeIndex = market.outcomes.indexOf(outcome).takeIf { it >= 0 },

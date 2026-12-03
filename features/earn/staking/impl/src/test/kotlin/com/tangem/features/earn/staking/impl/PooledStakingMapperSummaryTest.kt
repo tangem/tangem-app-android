@@ -3,6 +3,7 @@ package com.tangem.features.earn.staking.impl
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.StatusSource
@@ -14,6 +15,7 @@ import com.tangem.domain.staking.model.StakingOption
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
+import com.tangem.features.earn.product.api.product.EarnProductCard
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnRisk
 import com.tangem.features.earn.product.api.product.ProductAvailability
@@ -72,6 +74,7 @@ internal class PooledStakingMapperSummaryTest {
                 source = StatusSource.ACTUAL,
                 onClickAction = PooledStakingAction(if (model.hasPosition) manageLabel else startEarningLabel),
                 route = stakingRoute(userWalletId, ethereum),
+                card = POOLED_STAKING_CARD,
             )
         }
         assertThat(actual).isEqualTo(expected)
@@ -262,3 +265,12 @@ internal class PooledStakingMapperSummaryTest {
             "${availability::class.simpleName}, position=$hasPosition -> ${expectedAvailability ?: "no entry"}"
     }
 }
+
+private val POOLED_STAKING_CARD = EarnProductCard(
+    label = resourceReference(R.string.earn_yield_picker_card_pooled_staking_label),
+    withdrawals = pluralReference(
+        id = R.plurals.earn_yield_picker_card_withdrawal_days,
+        count = 5,
+        formatArgs = wrappedList(5),
+    ),
+)

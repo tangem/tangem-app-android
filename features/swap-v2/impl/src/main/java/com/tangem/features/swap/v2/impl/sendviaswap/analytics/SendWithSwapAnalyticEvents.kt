@@ -259,6 +259,46 @@ internal sealed class SendWithSwapAnalyticEvents(
         ),
     )
 
+    /** Confirm opened or the amount edited → the first quote for the amount the fee leaves room for. */
+    class AmountReady(
+        providerType: String,
+        feeToken: FeeTokenKind,
+        isReduced: Boolean,
+        requotes: Int,
+        durationMillis: Long,
+    ) : SendWithSwapAnalyticEvents(
+        event = "Send With Swap Amount Ready",
+        params = mapOf(
+            PROVIDER_TYPE to providerType,
+            FEE_TOKEN to feeToken.value,
+            "Reduced" to if (isReduced) "Yes" else "No",
+            "Requotes" to requotes.toString(),
+            DURATION to durationMillis.toString(),
+        ),
+    )
+
+    class FeeLoaded(
+        providerType: String,
+        feeToken: FeeTokenKind,
+        isSuccess: Boolean,
+        durationMillis: Long,
+    ) : SendWithSwapAnalyticEvents(
+        event = "Send With Swap Fee Loaded",
+        params = mapOf(
+            PROVIDER_TYPE to providerType,
+            FEE_TOKEN to feeToken.value,
+            "Result" to if (isSuccess) "OK" else "Error",
+            DURATION to durationMillis.toString(),
+        ),
+    )
+
+    /** Auto: a gasless fee whose token the estimation picks itself. */
+    enum class FeeTokenKind(val value: String) {
+        COIN("Coin"),
+        TOKEN("Token"),
+        AUTO("Auto"),
+    }
+
     enum class RateType {
         Float,
         Fixed,
@@ -271,3 +311,6 @@ internal sealed class SendWithSwapAnalyticEvents(
 }
 
 private const val NO_RESPONSE_ERROR_CODE = -1
+private const val PROVIDER_TYPE = "Provider Type"
+private const val FEE_TOKEN = "Fee Token"
+private const val DURATION = "Duration"

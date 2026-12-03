@@ -1,5 +1,6 @@
 package com.tangem.feature.swap
 
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker
 import com.tangem.domain.express.models.ExpressOperationType
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -35,6 +36,10 @@ internal class DefaultSwapRepositoryTest {
         expressExchangeSentRepository = mockk(),
         moshi = mockk(relaxed = true),
         jsonDecoder = createNetworkJsonCodec(),
+        expressCallAnalyticsTracker = ExpressCallAnalyticsTracker(
+            analyticsEventHandler = mockk(relaxed = true),
+            featureTogglesManager = mockk { every { isFeatureEnabled(any()) } returns false },
+        ),
     )
 
     @BeforeEach

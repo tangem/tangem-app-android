@@ -76,6 +76,10 @@ class StorePreferencesKeys @Inject constructor() {
 
     val shouldShowMarketsTooltipKey: Preferences.Key<Boolean> = booleanPreferencesKey(name = "shouldShowMarketsTooltip")
 
+    val shtorkaAutoOpenDisabledKey: Preferences.Key<Boolean> = booleanPreferencesKey(name = "shtorkaAutoOpenDisabled")
+
+    val shtorkaLastAutoOpenAtKey: Preferences.Key<Long> = longPreferencesKey(name = "shtorkaLastAutoOpenAt")
+
     val walletFirstUsageDateKey: Preferences.Key<Long> = longPreferencesKey(name = "walletFirstUsageDate")
 
     val isWalletNamesMigrationDoneKey: Preferences.Key<Boolean> =

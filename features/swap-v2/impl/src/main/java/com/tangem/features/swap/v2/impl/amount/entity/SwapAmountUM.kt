@@ -6,14 +6,17 @@ import com.tangem.core.ui.components.atoms.text.TextEllipsis
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.express.models.ExpressRateType
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.swap.models.SwapAmountType
 import com.tangem.domain.swap.models.SwapCurrencies
 import com.tangem.domain.swap.models.SwapDirection
+import com.tangem.domain.swap.models.SwapDirection.Companion.withSwapDirection
 import com.tangem.domain.swap.models.SwapRateMode
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
 import kotlinx.collections.immutable.ImmutableList
+import java.math.BigDecimal
 
 @Immutable
 internal sealed class SwapAmountUM {
@@ -58,7 +61,50 @@ internal sealed class SwapAmountUM {
         // extra data
         val appCurrency: AppCurrency?,
         val isShowBestRateAnimation: Boolean,
-    ) : SwapAmountUM()
+        val feeAdjustedQuote: FeeAdjustedQuote? = null,
+    ) : SwapAmountUM() {
+
+        val enteredFromAmount: BigDecimal?
+            get() {
+                val fromField = swapDirection.withSwapDirection(
+                    onDirect = { primaryAmount },
+                    onReverse = { secondaryAmount },
+                )
+                return (fromField.amountField as? AmountState.Data)?.amountTextField?.cryptoAmount?.value
+            }
+
+        val feeAdjustedQuoteKey: FeeAdjustedQuoteKey?
+            get() {
+                val enteredAmount = enteredFromAmount ?: return null
+                val primaryId = primaryCryptoCurrencyStatus.currency.id
+                val secondaryId = secondaryCryptoCurrencyStatus?.currency?.id ?: return null
+                return swapDirection.withSwapDirection(
+                    onDirect = { FeeAdjustedQuoteKey(primaryId, secondaryId, enteredAmount) },
+                    onReverse = { FeeAdjustedQuoteKey(secondaryId, primaryId, enteredAmount) },
+                )
+            }
+
+        val feeAdjustedQuoteAmount: BigDecimal?
+            get() {
+                val quote = feeAdjustedQuote ?: return null
+                if (selectedAmountType != SwapAmountType.From) return null
+                val key = feeAdjustedQuoteKey ?: return null
+                return quote.amount.takeIf { quote.key.isSameAs(key) }
+            }
+    }
+
+    /** Quoted instead of the entered amount when the fee leaves no room for it; the field keeps the entered one. */
+    data class FeeAdjustedQuote(val key: FeeAdjustedQuoteKey, val amount: BigDecimal)
+
+    data class FeeAdjustedQuoteKey(
+        val fromCurrencyId: CryptoCurrency.ID,
+        val toCurrencyId: CryptoCurrency.ID,
+        val enteredAmount: BigDecimal,
+    ) {
+        fun isSameAs(other: FeeAdjustedQuoteKey): Boolean = fromCurrencyId == other.fromCurrencyId &&
+            toCurrencyId == other.toCurrencyId &&
+            enteredAmount.compareTo(other.enteredAmount) == 0
+    }
 }
 
 @Immutable

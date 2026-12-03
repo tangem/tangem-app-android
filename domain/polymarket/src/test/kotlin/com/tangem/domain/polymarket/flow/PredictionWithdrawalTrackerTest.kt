@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import arrow.core.left
 import arrow.core.right
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
 import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.interactor.PredictionWithdrawalFailure
@@ -119,6 +121,27 @@ internal class PredictionWithdrawalTrackerTest {
         coVerify(exactly = 0) { store.clearBatch(any(), any()) }
     }
 
+    @Test
+    fun `GIVEN the resend is rejected as unauthorized WHEN tracked THEN it stops and the record stays`() = runTest {
+        // Arrange
+        stored = record(transactionId = null)
+        coEvery { submitInteractor.resend(any(), any()) } returns
+            PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left()
+        val tracker = createTracker()
+
+        // Act
+        tracker.track(WALLET_ID)
+        advanceTimeBy(20.seconds)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue) }
+        coVerify(exactly = 0) { getState(any(), any()) }
+        coVerify(exactly = 0) { store.clear(any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+        assertThat(stored).isEqualTo(record(transactionId = null))
+    }
+
     @ParameterizedTest
     @EnumSource(ResendConflict::class)
     fun `GIVEN the resend answers with a conflict WHEN tracked THEN it is not resent again and nothing is polled`(
@@ -148,7 +171,7 @@ internal class PredictionWithdrawalTrackerTest {
             coEvery {
                 submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue)
             } returnsMany listOf(
-                PredictionWithdrawalFailure.WalletBusy.left(),
+                PredictionWithdrawalFailure.WalletBusy(Busy.CLAIM).left(),
                 receipt(PredictionWithdrawalState.IN_PROGRESS).right(),
             )
             coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) } returns
@@ -177,7 +200,56 @@ internal class PredictionWithdrawalTrackerTest {
         runTest {
             // Arrange
             stored = record(transactionId = null)
-            coEvery { submitInteractor.resend(any(), any()) } returns PredictionWithdrawalFailure.WalletBusy.left()
+            coEvery { submitInteractor.resend(any(), any()) } returns
+                PredictionWithdrawalFailure.WalletBusy(Busy.CLAIM).left()
+            val tracker = createTracker()
+
+            // Act
+            tracker.track(WALLET_ID)
+            advanceTimeBy(60.seconds)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 3) { submitInteractor.resend(any(), any()) }
+            coVerify(exactly = 0) { getState(any(), any()) }
+            coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the resend is Unconfirmed once WHEN tracked THEN the batch is resent after an interval and polled`() =
+        runTest {
+            // Arrange
+            stored = record(transactionId = null)
+            coEvery {
+                submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue)
+            } returnsMany listOf(
+                PredictionWithdrawalFailure.Unconfirmed.left(),
+                receipt(PredictionWithdrawalState.IN_PROGRESS).right(),
+            )
+            coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) } returns
+                receipt(PredictionWithdrawalState.CONFIRMED).right()
+            val tracker = createTracker()
+
+            // Act
+            tracker.track(WALLET_ID)
+            runCurrent()
+            advanceTimeBy(5.seconds)
+            runCurrent()
+            advanceTimeBy(5.seconds)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { submitInteractor.resend(any(), any()) }
+            coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
+        }
+
+    @Test
+    fun `GIVEN the resend stays Unconfirmed WHEN tracked THEN it stops at the attempt cap and the record is kept`() =
+        runTest {
+            // Arrange
+            stored = record(transactionId = null)
+            coEvery { submitInteractor.resend(any(), any()) } returns PredictionWithdrawalFailure.Unconfirmed.left()
             val tracker = createTracker()
 
             // Act
@@ -198,7 +270,7 @@ internal class PredictionWithdrawalTrackerTest {
             stored = record(transactionId = null)
             coEvery { submitInteractor.resend(any(), any()) } answers {
                 stored = record(transactionId = TX_ID)
-                PredictionWithdrawalFailure.WalletBusy.left()
+                PredictionWithdrawalFailure.WalletBusy(Busy.CLAIM).left()
             }
             coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) } returns
                 receipt(PredictionWithdrawalState.CONFIRMED).right()
@@ -246,7 +318,7 @@ internal class PredictionWithdrawalTrackerTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 0) { submitInteractor.resend(any(), any()) }
+        coVerify(exactly = 0) { submitInteractor.resend(any(), any(), any()) }
         coVerify(exactly = 0) { getState(any(), any()) }
     }
 

@@ -31,6 +31,10 @@ internal sealed interface PredictionNotificationUM {
         override val isBlocking = true
     }
 
+    data object RegionUnknown : PredictionNotificationUM {
+        override val isBlocking = true
+    }
+
     data object QuoteFailed : PredictionNotificationUM {
         override val isBlocking = true
     }

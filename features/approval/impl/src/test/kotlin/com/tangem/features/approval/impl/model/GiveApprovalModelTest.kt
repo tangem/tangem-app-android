@@ -1,5 +1,6 @@
 package com.tangem.features.approval.impl.model
 
+import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.TransactionData
@@ -70,6 +71,12 @@ class GiveApprovalModelTest {
     private val transactionFeeExtended: TransactionFeeExtended = mockk(relaxed = true) {
         every { transactionFee } returns this@GiveApprovalModelTest.transactionFee
     }
+
+    private val tronAllowanceTooHigh = GetFeeError.GaslessError.TronAllowanceTooHigh(
+        balance = BigDecimal("10"),
+        required = BigDecimal("12"),
+        allowance = BigDecimal("10"),
+    )
 
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk(relaxed = true)
 
@@ -298,5 +305,53 @@ class GiveApprovalModelTest {
                 requiredAmount = any(),
             )
         }
+    }
+
+    @Test
+    fun `GIVEN token quote refuses the allowance WHEN loadFeeExtended with token THEN returns NotEnoughFunds`() =
+        runTest {
+            // Arrange
+            coEvery {
+                getFeeForTokenUseCase(transactionData = any(), userWallet = any(), token = any())
+            } returns tronAllowanceTooHigh.left()
+            val model = createModel(isTronGaslessSupported = true)
+
+            // Act
+            val result = model.loadFeeExtended(maybeToken = cryptoCurrencyStatus)
+
+            // Assert
+            assertThat(result.leftOrNull()).isEqualTo(GetFeeError.GaslessError.NotEnoughFunds)
+        }
+
+    @Test
+    fun `GIVEN auto quote refuses the allowance WHEN loadFeeExtended without token THEN returns the refusal as is`() =
+        runTest {
+            // Arrange
+            coEvery {
+                getFeeForGaslessUseCase(transactionData = any(), userWallet = any(), network = any())
+            } returns tronAllowanceTooHigh.left()
+            val model = createModel(isTronGaslessSupported = true)
+
+            // Act
+            val result = model.loadFeeExtended(maybeToken = null)
+
+            // Assert
+            assertThat(result.leftOrNull()).isEqualTo(tronAllowanceTooHigh)
+        }
+
+    @Test
+    fun `GIVEN token quote fails otherwise WHEN loadFeeExtended with token THEN returns the error as is`() = runTest {
+        // Arrange
+        val error = GetFeeError.GaslessError.DataError(cause = null)
+        coEvery {
+            getFeeForTokenUseCase(transactionData = any(), userWallet = any(), token = any())
+        } returns error.left()
+        val model = createModel(isTronGaslessSupported = true)
+
+        // Act
+        val result = model.loadFeeExtended(maybeToken = cryptoCurrencyStatus)
+
+        // Assert
+        assertThat(result.leftOrNull()).isEqualTo(error)
     }
 }

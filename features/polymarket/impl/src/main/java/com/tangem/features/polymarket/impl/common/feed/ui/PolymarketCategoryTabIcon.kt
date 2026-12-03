@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.common.feed.ui
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_at_sign_20
 import com.tangem.core.ui.res.generated.icons.ic_basketball_20
@@ -24,7 +25,6 @@ import com.tangem.core.ui.res.generated.icons.ic_tennis_20
 import com.tangem.core.ui.res.generated.icons.ic_theater_20
 import com.tangem.core.ui.res.generated.icons.ic_weather_20
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketCategoryTabUM
 

@@ -30,6 +30,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnEntrySource
+import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.api.overview.EarnOverviewFetcher
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
@@ -2280,7 +2281,13 @@ internal class EarnPickerModelTest {
                 rateBadgeConverter = EarnRateBadgeConverter(),
                 registry = registry,
             ),
-            converter = EarnPickerConverter(registry = registry, cta = cta),
+            converter = EarnPickerConverter(
+                registry = registry,
+                cta = cta,
+                toggles = object : EarnFeatureToggles {
+                    override val isGauntletVaultEnabled = false
+                },
+            ),
             singleAccountStatusListSupplier = accountStatusListSupplier,
             overviewFetcher = overviewFetcher,
             appScope = TestAppCoroutineScope(StandardTestDispatcher(testScheduler)),
