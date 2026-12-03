@@ -33,11 +33,15 @@ class PolymarketOrderSigningRouter(
         if (!identity.address.equals(sessionKeyAddress, ignoreCase = true)) {
             return owner(reason = "the session credentials belong to another key")
         }
-        if (operationsInFlight.isInFlight(userWalletId)) {
-            return owner(reason = "an own session key operation is in progress")
-        }
+        if (isOperationInFlight(addresses)) return PredictionOrderSigningRoute.Owner
 
         return PredictionOrderSigningRoute.Session(identity = identity)
+    }
+
+    suspend fun isOperationInFlight(addresses: PolymarketAddresses): Boolean {
+        val isInFlight = operationsInFlight.isInFlight(addresses.userWalletId)
+        if (isInFlight) owner(reason = "an own session key operation is in progress")
+        return isInFlight
     }
 
     suspend fun sessionKeySigningWindow(userWalletId: UserWalletId): Duration? {
@@ -71,15 +75,16 @@ class PolymarketOrderSigningRouter(
         userWalletId: UserWalletId,
         sessionKeyAddress: String,
     ): PolymarketSessionKeyTradability {
-        if (operationsInFlight.isInFlight(userWalletId)) {
-            return PolymarketSessionKeyTradability.Untradable(reason = "an own session key operation is in progress")
-        }
-        return tradingStore.tradability(
+        val tradability = tradingStore.tradability(
             userWalletId = userWalletId,
             sessionKeyAddress = sessionKeyAddress,
             clock = clock,
             readWallet = { polymarketRepository.getWalletStatusByWalletId(walletId = userWalletId.stringValue) },
         )
+        if (operationsInFlight.isInFlight(userWalletId)) {
+            return PolymarketSessionKeyTradability.Untradable(reason = "an own session key operation is in progress")
+        }
+        return tradability
     }
 
     private fun owner(reason: String): PredictionOrderSigningRoute {

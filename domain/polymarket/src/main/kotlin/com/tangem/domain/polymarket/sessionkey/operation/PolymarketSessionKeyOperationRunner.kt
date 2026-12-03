@@ -56,12 +56,16 @@ class PolymarketSessionKeyOperationRunner(
         stateOf(userWalletId).asStateFlow()
 
     override suspend fun isInFlight(userWalletId: UserWalletId): Boolean {
-        if (stateOf(userWalletId).value.running != null || userWalletId in resuming) return true
-        return pendingAuthorizations.get(userWalletId).fold(
+        if (isRunning(userWalletId)) return true
+        val isPendingInFlight = pendingAuthorizations.get(userWalletId).fold(
             ifLeft = { true },
             ifRight = { pending -> pending?.isInFlight(clock.millis()) == true },
         )
+        return isPendingInFlight || isRunning(userWalletId)
     }
+
+    private fun isRunning(userWalletId: UserWalletId): Boolean =
+        stateOf(userWalletId).value.running != null || userWalletId in resuming
 
     fun start(
         userWalletId: UserWalletId,

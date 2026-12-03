@@ -351,6 +351,12 @@ internal class PolymarketOrderSigningRouterTest {
             PeekModel(case = "an own session key operation is in progress", expected = null) {
                 isOperationInFlight = true
             },
+            PeekModel(case = "an own operation starts while the wallet is read", expected = null) {
+                coEvery { repository.getWalletStatusByWalletId(WALLET_ID) } coAnswers {
+                    isOperationInFlight = true
+                    walletState().right()
+                }
+            },
             PeekModel(case = "the key is gone from Polymarket", expected = null) {
                 every { tradingStore.isMissingOnExchange(USER_WALLET_ID, SESSION_KEY) } returns true
             },
@@ -371,6 +377,31 @@ internal class PolymarketOrderSigningRouterTest {
             coEvery { repository.getWalletStatusByWalletId(WALLET_ID) } returns
                 walletState(keys = listOf(sessionKey(validUntil = validUntil))).right()
             coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, validUntil) } returns true
+        }
+    }
+
+    @Nested
+    inner class IsOperationInFlight {
+
+        @Test
+        fun `GIVEN an own operation runs WHEN isOperationInFlight THEN it is in flight`() = runTest {
+            // Arrange
+            isOperationInFlight = true
+
+            // Act
+            val actual = router.isOperationInFlight(addresses = ADDRESSES)
+
+            // Assert
+            assertThat(actual).isTrue()
+        }
+
+        @Test
+        fun `GIVEN no own operation runs WHEN isOperationInFlight THEN nothing is in flight`() = runTest {
+            // Act
+            val actual = router.isOperationInFlight(addresses = ADDRESSES)
+
+            // Assert
+            assertThat(actual).isFalse()
         }
     }
 
