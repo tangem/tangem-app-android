@@ -26,7 +26,12 @@ class ReconcilePredictionDepositsUseCase(
     suspend fun onLaunch(userWalletId: UserWalletId) {
         if (!reconciledOnLaunch.add(userWalletId)) return
 
-        invoke(userWalletId = userWalletId).onLeft { reconciledOnLaunch.remove(userWalletId) }
+        var isReconciled = false
+        try {
+            isReconciled = invoke(userWalletId = userWalletId).isRight()
+        } finally {
+            if (!isReconciled) reconciledOnLaunch.remove(userWalletId)
+        }
     }
 
     private companion object {
