@@ -35,16 +35,21 @@ internal class EarnVaultTransactionConverterTest {
             receivedAmount = "1490000000000000000",
             status = EarnVaultTransactionStatusDto.COMPLETED,
             expectedBy = "2026-11-25T10:00:00Z",
+            completedAt = "2026-11-26T12:30:00Z",
             errorCode = EarnVaultTransactionErrorCodeDto.NOT_SENT,
+            settlementTxHash = "0x03",
         )
         val expected = EarnVaultTransaction(
             id = "tx-1",
+            vaultId = "gteth",
             type = EarnVaultTransactionType.WITHDRAW,
             amount = BigDecimal("1.500000000000000000"),
             receivedAmount = BigDecimal("1.490000000000000000"),
             status = EarnVaultTransactionStatus.COMPLETED,
             txHash = "0x02",
+            settlementTxHash = "0x03",
             expectedBy = Instant.parse("2026-11-25T10:00:00Z"),
+            completedAt = Instant.parse("2026-11-26T12:30:00Z"),
             errorCode = EarnVaultTransactionErrorCode.NOT_SENT,
         )
 
@@ -113,12 +118,15 @@ internal class EarnVaultTransactionConverterTest {
         errorCode: EarnVaultTransactionErrorCode = EarnVaultTransactionErrorCode.UNKNOWN,
     ) = EarnVaultTransaction(
         id = "tx-1",
+        vaultId = "gteth",
         type = EarnVaultTransactionType.DEPOSIT,
         amount = BigDecimal("1E-18"),
         receivedAmount = null,
         status = status,
         txHash = "0x02",
+        settlementTxHash = null,
         expectedBy = expectedBy,
+        completedAt = null,
         errorCode = errorCode,
     )
 
