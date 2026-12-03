@@ -1,13 +1,17 @@
 package com.tangem.data.tangempay.util
 
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountEur
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.spend.datasource.tangempay.models.response.CustomerSummaryResponse
 import com.tangem.utils.converter.Converter
+import javax.inject.Inject
 
-internal object CustomerSummaryConverter : Converter<CustomerSummaryResponse.Result, CustomerSummary> {
+internal class CustomerSummaryConverter @Inject constructor(
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
+) : Converter<CustomerSummaryResponse.Result, CustomerSummary> {
 
     override fun convert(value: CustomerSummaryResponse.Result): CustomerSummary {
         return CustomerSummary(
@@ -17,7 +21,9 @@ internal object CustomerSummaryConverter : Converter<CustomerSummaryResponse.Res
             kycStatus = CustomerSummary.KycStatus.fromString(value.kycStatus),
             paymentAccount = convertPaymentAccount(value.paymentAccount),
             moneyAccountUsd = convertMoneyAccountUsd(value.bankingAccount),
-            moneyAccountEur = convertMoneyAccountEur(value.bankingAccountEur),
+            moneyAccountEur = value.bankingAccountEur
+                ?.takeIf { moneyAccountFeatureToggles.isEurEnabled }
+                ?.let(::convertMoneyAccountEur),
         )
     }
 

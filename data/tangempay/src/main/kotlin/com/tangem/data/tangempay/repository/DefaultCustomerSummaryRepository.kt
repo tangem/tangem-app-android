@@ -24,6 +24,7 @@ internal class DefaultCustomerSummaryRepository @Inject constructor(
     private val requestHelper: TangemPayRequestPerformer,
     private val customerSummaryStore: TangemPayCustomerSummaryStore,
     private val userPropertiesSender: TangemPayUserPropertiesSender,
+    private val customerSummaryConverter: CustomerSummaryConverter,
 ) : CustomerSummaryRepository {
 
     private val mutexes = ConcurrentHashMap<UserWalletId, Mutex>()
@@ -54,7 +55,7 @@ internal class DefaultCustomerSummaryRepository @Inject constructor(
             tangemPayApi.getCustomerSummary(authHeader = authHeader)
         }.flatMap { response ->
             val result = response.result ?: return@flatMap TangemPayApiError.UnknownWithoutCode.left()
-            CustomerSummaryConverter.convert(result).right()
+            customerSummaryConverter.convert(result).right()
         }
     }
 }
