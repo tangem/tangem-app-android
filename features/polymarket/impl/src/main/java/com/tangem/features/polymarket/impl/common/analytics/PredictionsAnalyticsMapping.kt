@@ -12,7 +12,7 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
-import com.tangem.features.polymarket.impl.common.funding.PredictionWithdrawAvailability
+import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import java.math.BigDecimal
 
@@ -187,10 +187,6 @@ internal fun toWithdrawAnalyticsEvent(
     status.balance <= BigDecimal.ZERO -> PredictionsAnalyticsEvent.ButtonWithdraw(
         state = PredictionsAnalytics.WithdrawState.Unavailable,
         reason = PredictionsAnalytics.WithdrawReason.EmptyBalance,
-    )
-    status.depositCurrency == null -> PredictionsAnalyticsEvent.ButtonWithdraw(
-        state = PredictionsAnalytics.WithdrawState.Unavailable,
-        reason = PredictionsAnalytics.WithdrawReason.AccountUnavailable,
     )
     else -> PredictionsAnalyticsEvent.ButtonWithdraw(
         state = PredictionsAnalytics.WithdrawState.Available,
