@@ -173,10 +173,11 @@ internal class PolymarketFastTradingBannerSource(
         return validUntil.minus(DAY.multipliedBy(daysLeft - 1L))
     }
 
-    private fun PolymarketSessionKeyDeviceState.renewDueKey(): PolymarketSessionKey? = when (this) {
-        is PolymarketSessionKeyDeviceState.Active -> sessionKey.takeIf { isRenewDue }
-        is PolymarketSessionKeyDeviceState.Disabled -> sessionKey.takeIf { isRenewDue }
-        is PolymarketSessionKeyDeviceState.RenewalRequired -> sessionKey
+    private fun PolymarketSessionKeyDeviceState.renewDueKey(): PolymarketSessionKey? = when {
+        !isRenewDue -> null
+        this is PolymarketSessionKeyDeviceState.Active -> sessionKey
+        this is PolymarketSessionKeyDeviceState.Disabled -> sessionKey
+        this is PolymarketSessionKeyDeviceState.RenewalRequired -> sessionKey
         else -> null
     }
 

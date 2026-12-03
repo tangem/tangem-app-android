@@ -1032,7 +1032,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 expectedActions = listOf(FastTradingKeyActionUM.Extend, OWN_REVOKE),
             ),
             OwnActionsModel(
-                key = ownKey(validUntil = NOW.plus(Duration.ofMinutes(5))),
+                key = ownKey(validUntil = NOW.plus(Duration.ofMinutes(5)), renewAfter = NOW.plus(Duration.ofDays(1))),
                 deviceState = { PolymarketSessionKeyDeviceState.RenewalRequired(it) },
                 expectedStatus = FastTradingKeyStatusUM.Active(until = "Nov 9, 2026"),
                 isExpiringSoon = true,
@@ -1070,6 +1070,14 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 deviceState = { PolymarketSessionKeyDeviceState.Reenable(it) },
                 missingOnExchange = setOf(OWN_ADDRESS),
                 expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
+                expectedActions = listOf(FastTradingKeyActionUM.Reactivate),
+            ),
+            OwnActionsModel(
+                key = ownKey(validUntil = NOW.plus(Duration.ofDays(20))),
+                deviceState = { PolymarketSessionKeyDeviceState.Reenable(it) },
+                missingOnExchange = setOf(OWN_ADDRESS),
+                expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
+                isExpiringSoon = false,
                 expectedActions = listOf(FastTradingKeyActionUM.Reactivate),
             ),
             OwnActionsModel(
