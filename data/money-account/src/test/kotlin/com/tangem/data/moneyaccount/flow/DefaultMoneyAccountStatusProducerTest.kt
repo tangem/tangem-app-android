@@ -7,6 +7,7 @@ import com.tangem.data.moneyaccount.store.MoneyAccountStatusesStore
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -32,7 +33,7 @@ internal class DefaultMoneyAccountStatusProducerTest {
     private val storedStatus = MutableStateFlow<AccountStatus.Money?>(null)
 
     private val producer = DefaultMoneyAccountStatusProducer(
-        params = MoneyAccountStatusProducer.Params(USER_WALLET_ID),
+        params = MoneyAccountStatusProducer.Params(USER_WALLET_ID, USD),
         flowProducerTools = mockk(),
         moneyAccountStatusesStore = moneyAccountStatusesStore,
         contributionsResolver = contributionsResolver,
@@ -45,7 +46,7 @@ internal class DefaultMoneyAccountStatusProducerTest {
         clearMocks(moneyAccountStatusesStore, contributionsResolver, networkConnectionManager)
         isOnline.value = true
         storedStatus.value = moneyStatus(CACHED_VALUE)
-        every { moneyAccountStatusesStore.get(USER_WALLET_ID) } returns storedStatus
+        every { moneyAccountStatusesStore.get(USER_WALLET_ID, USD) } returns storedStatus
         every { networkConnectionManager.isOnline } returns isOnline
         every { contributionsResolver.withContributions(USER_WALLET_ID, any()) } answers { flowOf(secondArg()) }
     }
@@ -180,7 +181,7 @@ internal class DefaultMoneyAccountStatusProducerTest {
         }
 
     private fun moneyStatus(value: MoneyAccountStatusValue) = AccountStatus.Money(
-        account = Account.Money(userWalletId = USER_WALLET_ID),
+        account = Account.Money(userWalletId = USER_WALLET_ID, currency = USD),
         value = value,
     )
 

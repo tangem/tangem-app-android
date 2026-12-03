@@ -140,7 +140,7 @@ internal interface MoneyAccountDataModule {
         ): MoneyAccountStatusSupplier {
             return object : MoneyAccountStatusSupplier(
                 factory = factory,
-                keyCreator = { "money_account_status_${it.userWalletId.stringValue}" },
+                keyCreator = { "money_account_status_${it.userWalletId.stringValue}_${it.currency}" },
             ) {}
         }
 
