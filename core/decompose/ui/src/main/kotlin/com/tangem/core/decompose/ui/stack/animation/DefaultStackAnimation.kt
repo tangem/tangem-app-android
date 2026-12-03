@@ -15,6 +15,7 @@ import androidx.compose.animation.core.TransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.arkivanov.decompose.Child
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.tangem.core.decompose.ui.stack.WithStackAnimationScope
@@ -174,9 +177,32 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
         WithStackAnimationScope(item.direction.takeUnless { isTransitionIdle }, transition) {
             val animatorModifier = item.animator?.run { animate(item.direction) } ?: Modifier
             Box(modifier = if (item.isHeld) animatorModifier.inert() else animatorModifier) {
-                content(item.child)
+                WithBackHandlersDetached(isDetached = item.direction == Direction.EXIT_BACK) {
+                    content(item.child)
+                }
             }
         }
+    }
+
+    /**
+     * A child pushed to the back keeps its Compose back handlers, but disabled. A child held under an overlay stays
+     * composed, and its handlers, registered after the stack's own callback, would otherwise take the back meant for
+     * the overlay (collapse a sheet under it instead of closing it).
+     */
+    @Composable
+    private fun WithBackHandlersDetached(isDetached: Boolean, content: @Composable () -> Unit) {
+        val parent = LocalNavigationEventDispatcherOwner.current
+        if (parent == null) {
+            content()
+            return
+        }
+        CompositionLocalProvider(
+            LocalNavigationEventDispatcherOwner provides rememberNavigationEventDispatcherOwner(
+                enabled = !isDetached,
+                parent = parent,
+            ),
+            content = content,
+        )
     }
 
     /**
