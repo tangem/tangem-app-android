@@ -8,6 +8,7 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -240,7 +241,8 @@ internal class MoneyAccountCurrenciesProviderTest {
                     value = account,
                     currency = TOKEN,
                     expected = listOf(
-                        Account.Money(userWalletId = USER_WALLET_ID) to requireNotNull(account.cryptoCurrencyStatus),
+                        Account.Money(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.USD) to
+                            requireNotNull(account.cryptoCurrencyStatus),
                     ),
                 ),
                 ObserveModel(name = "network coin", value = account, currency = COIN, expected = emptyList()),
@@ -270,8 +272,17 @@ internal class MoneyAccountCurrenciesProviderTest {
     }
 
     private fun givenAccountStatus(value: MoneyAccountStatusValue) {
-        every { moneyAccountStatusSupplier(USER_WALLET_ID) } returns flowOf(
-            AccountStatus.Money(account = Account.Money(userWalletId = USER_WALLET_ID), value = value),
+        every { moneyAccountStatusSupplier(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns flowOf(
+            AccountStatus.Money(
+                account = Account.Money(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.USD),
+                value = value,
+            ),
+        )
+        every { moneyAccountStatusSupplier(USER_WALLET_ID, MoneyAccountCurrency.EUR) } returns flowOf(
+            AccountStatus.Money(
+                account = Account.Money(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.EUR),
+                value = MoneyAccountStatusValue.Empty,
+            ),
         )
     }
 

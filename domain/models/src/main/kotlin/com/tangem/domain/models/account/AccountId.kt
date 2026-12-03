@@ -41,6 +41,7 @@ data class AccountId internal constructor(
 
         const val PaymentAccountIdPrefix = "payment_"
         const val MoneyAccountIdPrefix = "money_"
+        const val MoneyEurAccountIdPrefix = "money_eur_"
         const val PredictionAccountIdPrefix = "prediction_"
 
         private val hexRegex = Regex("^[a-fA-F0-9]{64}$")
@@ -97,8 +98,15 @@ data class AccountId internal constructor(
             return AccountId(value = "$PaymentAccountIdPrefix$userWalletId", userWalletId = userWalletId)
         }
 
-        fun forMoneyAccount(userWalletId: UserWalletId): AccountId {
-            return AccountId(value = "$MoneyAccountIdPrefix$userWalletId", userWalletId = userWalletId)
+        fun forMoneyAccount(
+            userWalletId: UserWalletId,
+            currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+        ): AccountId {
+            val prefix = when (currency) {
+                MoneyAccountCurrency.USD -> MoneyAccountIdPrefix
+                MoneyAccountCurrency.EUR -> MoneyEurAccountIdPrefix
+            }
+            return AccountId(value = "$prefix$userWalletId", userWalletId = userWalletId)
         }
 
         fun forPredictionAccount(userWalletId: UserWalletId): AccountId {
