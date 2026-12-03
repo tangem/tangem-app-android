@@ -48,6 +48,9 @@ import com.tangem.features.yield.supply.impl.YieldBoostStoryPreloader
 import com.tangem.features.yield.supply.impl.common.YieldSupplyCurrencyStatusResolver
 import com.tangem.features.yield.supply.impl.common.portfolioCurrencyStatusResolver
 import com.tangem.features.yield.supply.impl.main.entity.YieldSupplyUM
+import com.tangem.features.yield.supply.impl.main.experiment.GetYieldModeButtonVariantUseCase
+import com.tangem.features.yield.supply.impl.main.experiment.YieldModeButtonVariant
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
@@ -60,9 +63,11 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.util.Locale
+import com.tangem.core.res.R as CoreResR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class YieldSupplyModelTest {
@@ -88,6 +93,7 @@ internal class YieldSupplyModelTest {
     private val isBoostPromoEnabledUseCase: IsYieldBoostPromoEnabledForTokenUseCase = mockk()
     private val getBoostedApyUseCase = GetBoostedApyUseCase()
     private val boostStoryPreloader: YieldBoostStoryPreloader = mockk(relaxed = true)
+    private val getButtonVariantUseCase: GetYieldModeButtonVariantUseCase = mockk()
 
     private val userWalletId = UserWalletId("abcdef012345")
     private val userWallet: UserWallet = mockk(relaxed = true) { every { walletId } returns userWalletId }
@@ -118,6 +124,7 @@ internal class YieldSupplyModelTest {
         every { getDustMinAmountUseCase(any(), any(), any()) } returns BigDecimal("0.1")
         every { yieldSupplyRepository.getTokenProtocolPendingStatus(any(), any()) } returns null
         every { pendingTracker.hasPendingDeposit(any(), any()) } returns false
+        every { getButtonVariantUseCase() } returns YieldModeButtonVariant.CONTROL
         stubStatus(status(isActive = false).some())
     }
 
@@ -738,6 +745,149 @@ internal class YieldSupplyModelTest {
         assertThat(route.nextScreen).isInstanceOf(YieldSupplyFeatureEntry::class.java)
     }
 
+    @Nested
+    inner class AvailableButtonText {
+
+        @Test
+        fun `GIVEN treatment WHEN available block built THEN button shows Enable`() = runTest {
+            // Arrange
+            every { getButtonVariantUseCase() } returns YieldModeButtonVariant.TREATMENT
+
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.buttonText()).isEqualTo(resourceReference(CoreResR.string.common_enable))
+            verify(exactly = 1) { getButtonVariantUseCase() }
+        }
+
+        @Test
+        fun `GIVEN control WHEN available block built THEN button shows More`() = runTest {
+            // Arrange
+            every { getButtonVariantUseCase() } returns YieldModeButtonVariant.CONTROL
+
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.buttonText()).isEqualTo(resourceReference(CoreResR.string.common_more))
+            verify(exactly = 1) { getButtonVariantUseCase() }
+        }
+
+        @Test
+        fun `GIVEN Money account WHEN available block built THEN button shows More without reading the variant`() =
+            runTest {
+                // Arrange
+                val statusResolver: YieldSupplyCurrencyStatusResolver = mockk {
+                    every { observe(userWalletId, token, AccountKind.Money) } returns
+                        flowOf(status(isActive = false).some())
+                }
+                every { getButtonVariantUseCase() } returns YieldModeButtonVariant.TREATMENT
+
+                // Act
+                val model = createModel(account = AccountKind.Money, statusResolver = statusResolver)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.buttonText()).isEqualTo(resourceReference(CoreResR.string.common_more))
+                verify(exactly = 0) { getButtonVariantUseCase() }
+            }
+
+        @Test
+        fun `GIVEN boost promo WHEN block built THEN variant not read`() = runTest {
+            // Arrange
+            coEvery { isBoostPromoEnabledUseCase(any(), any()) } returns true.right()
+            every { getButtonVariantUseCase() } returns YieldModeButtonVariant.TREATMENT
+
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value).isInstanceOf(EarnBlockUM.Promo::class.java)
+            verify(exactly = 0) { getButtonVariantUseCase() }
+        }
+
+        @Test
+        fun `GIVEN Yield Mode enabled WHEN block built THEN variant not read`() = runTest {
+            // Arrange
+            stubStatus(status(isActive = true, effectiveProtocolBalance = BigDecimal.TEN).some())
+
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiStateLegacy.value).isInstanceOf(YieldSupplyUM.Content::class.java)
+            verify(exactly = 0) { getButtonVariantUseCase() }
+        }
+
+        @Test
+        fun `GIVEN inactive market WHEN status emitted THEN variant not read`() = runTest {
+            // Arrange
+            coEvery { getTokenStatusUseCase(any()) } returns marketToken(isActive = false).right()
+
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiStateLegacy.value).isEqualTo(YieldSupplyUM.Unavailable)
+            assertThat(model.uiState.value).isNull()
+            verify(exactly = 0) { getButtonVariantUseCase() }
+        }
+
+        @Test
+        fun `GIVEN variant changes after the block appeared WHEN block rebuilt THEN text stays and variant read once`() =
+            runTest {
+                // Arrange
+                val firstList: AccountStatusList = mockk()
+                val secondList: AccountStatusList = mockk()
+                val statusLists = MutableStateFlow(firstList)
+                every { accountStatusListSupplier(userWalletId) } returns statusLists
+                stubStatus(status(isActive = false, amount = BigDecimal.TEN).some(), firstList)
+                stubStatus(status(isActive = false, amount = BigDecimal.ONE).some(), secondList)
+                coEvery { getTokenStatusUseCase(any()) } returnsMany listOf(
+                    marketToken(isActive = true, apy = BigDecimal("5")).right(),
+                    marketToken(isActive = true, apy = BigDecimal("6")).right(),
+                )
+                every { getButtonVariantUseCase() } returnsMany listOf(
+                    YieldModeButtonVariant.CONTROL,
+                    YieldModeButtonVariant.TREATMENT,
+                )
+                val model = createModel()
+                advanceUntilIdle()
+                val firstBlock = model.uiState.value
+
+                // Act
+                statusLists.value = secondList
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value).isNotEqualTo(firstBlock)
+                assertThat((model.uiStateLegacy.value as YieldSupplyUM.Available).apy).isEqualTo("6")
+                assertThat(model.buttonText()).isEqualTo(resourceReference(CoreResR.string.common_more))
+                verify(exactly = 1) { getButtonVariantUseCase() }
+            }
+
+        @Test
+        fun `GIVEN pending enter WHEN block built THEN variant not read`() = runTest {
+            // Arrange
+            coEvery { enterStatusUseCase(any(), any()) } returns
+                YieldSupplyPendingStatus.Enter(txIds = listOf("0x1")).right()
+
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiStateLegacy.value).isEqualTo(YieldSupplyUM.Processing.Enter)
+            verify(exactly = 0) { getButtonVariantUseCase() }
+        }
+    }
+
     private fun stubStatus(option: Option<CryptoCurrencyStatus>, list: AccountStatusList = accountStatusList) {
         every {
             with(CryptoCurrencyStatusOperations) { list.getCryptoCurrencyStatus(any<CryptoCurrency>()) }
@@ -774,7 +924,13 @@ internal class YieldSupplyModelTest {
         isYieldBoostPromoEnabledForTokenUseCase = isBoostPromoEnabledUseCase,
         getBoostedApyUseCase = getBoostedApyUseCase,
         boostStoryPreloader = boostStoryPreloader,
+        getYieldModeButtonVariantUseCase = getButtonVariantUseCase,
     )
+
+    private fun YieldSupplyModel.buttonText(): TextReference {
+        val block = uiState.value as EarnBlockUM.Content
+        return (block.trailingUM as EarnBlockUM.TrailingUM.Button).text
+    }
 
     private fun TestScope.createDispatchers(): TestingCoroutineDispatcherProvider {
         val dispatcher = StandardTestDispatcher(testScheduler)
