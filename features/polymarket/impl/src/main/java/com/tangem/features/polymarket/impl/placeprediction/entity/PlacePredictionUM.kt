@@ -67,7 +67,7 @@ internal data class PlacePredictionUM(
             slippage = SlippageUM.of(percent = DEFAULT_SLIPPAGE_PERCENT),
             quote = QuoteUM.Empty,
             isMarketAcceptingOrders = true,
-            tradingPermission = TradingPermissionUM.Unknown,
+            tradingPermission = TradingPermissionUM.Checking,
             notifications = persistentListOf(),
             submit = SubmitUM.Idle,
             placeAction = PlaceActionUM.Unavailable,
@@ -230,7 +230,7 @@ internal val OrderSideUM.balance: BigDecimal?
         is OrderSideUM.Sell -> balance
     }
 
-internal enum class TradingPermissionUM { Unknown, Allowed, Restricted }
+internal enum class TradingPermissionUM { Checking, Unknown, Allowed, Restricted }
 
 internal enum class PriceErrorUM { MarketClosed, EmptyBook, Unknown }
 
