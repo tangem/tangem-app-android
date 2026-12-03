@@ -6,12 +6,18 @@ import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.domain.models.account.DerivationIndex
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 
 internal fun String.toAccountId(userWalletId: UserWalletId): AccountId {
     return when {
         startsWith(AccountId.PaymentAccountIdPrefix) -> AccountId.forPaymentAccount(userWalletId).right()
-        startsWith(AccountId.MoneyAccountIdPrefix) -> AccountId.forMoneyAccount(userWalletId).right()
+        startsWith(AccountId.MoneyEurAccountIdPrefix) -> {
+            AccountId.forMoneyAccount(userWalletId, MoneyAccountCurrency.EUR).right()
+        }
+        startsWith(AccountId.MoneyAccountIdPrefix) -> {
+            AccountId.forMoneyAccount(userWalletId, MoneyAccountCurrency.USD).right()
+        }
         else -> AccountId.forCryptoPortfolio(value = this, userWalletId = userWalletId)
     }.getOrElse {
         error("Unable to create AccountId from value: $this. Cause: $it")
