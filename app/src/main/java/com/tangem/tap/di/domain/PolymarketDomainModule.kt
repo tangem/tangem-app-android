@@ -552,6 +552,7 @@ internal object PolymarketDomainModule {
         store: PredictionWithdrawalStore,
         codec: PredictionTransferCallCodec,
         depositWalletLock: PolymarketDepositWalletLock,
+        walletRelinker: PolymarketWalletRelinker,
     ): SubmitPredictionWithdrawalInteractor = SubmitPredictionWithdrawalInteractor(
         bridgeRepository = bridgeRepository,
         withdrawRepository = withdrawRepository,
@@ -560,6 +561,7 @@ internal object PolymarketDomainModule {
         store = store,
         codec = codec,
         depositWalletLock = depositWalletLock,
+        walletRelinker = walletRelinker,
     )
 
     @Provides

@@ -1017,6 +1017,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         store = store,
         codec = codec,
         depositWalletLock = lock,
+        walletRelinker = mockk(),
         clock = Clock.fixed(Instant.ofEpochSecond(epochSeconds), ZoneOffset.UTC),
     )
 
