@@ -6,7 +6,6 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.OtelIncludedEvent
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.data.markets.analytics.MarketsDataAnalyticsEvent
 import com.tangem.domain.onramp.analytics.OnrampAnalyticsEvent
 import com.tangem.domain.staking.analytics.StakingAnalyticsEvent
@@ -203,24 +202,6 @@ internal class OtelIncludedEventsContractTest {
             event = StakingAnalyticsEvent.DomainError(StakingError.DomainError(message = "boom")),
             expectedDroppedParams = setOf(AnalyticsParam.ERROR_DESCRIPTION),
             expectedInterceptorParams = setOf(AnalyticsParam.TOKEN_PARAM),
-        ),
-        ContractModel(
-            event = OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
-                creationType = AnalyticsParam.WalletCreationType.PrivateKey,
-                seedPhraseLength = 12,
-                passPhraseState = AnalyticsParam.EmptyFull.Empty,
-                referralId = "referral",
-                source = AnalyticsParam.ScreensSources.Onboarding,
-            ),
-            expectedDroppedParams = setOf(
-                "Creation Type",
-                "Passphrase",
-                "Seed Phrase Length",
-                AnalyticsParam.SOURCE,
-                AnalyticsParam.REFERRAL,
-                AnalyticsParam.REFERRAL_ID,
-            ),
-            expectedInterceptorParams = setOf(AnalyticsParam.PRODUCT_TYPE),
         ),
         ContractModel(
             event = MarketsDataAnalyticsEvent.List.Error(

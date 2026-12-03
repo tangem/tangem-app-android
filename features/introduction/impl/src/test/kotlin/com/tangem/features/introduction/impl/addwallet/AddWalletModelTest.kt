@@ -4,7 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
@@ -35,8 +34,10 @@ import com.tangem.features.introduction.impl.model.IntroductionSocialLoginHandle
 import com.tangem.features.introduction.impl.ui.state.HaveWalletUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -69,6 +70,7 @@ internal class AddWalletModelTest {
     private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
     private val resolveCloudRestoreBackups: ResolveCloudRestoreBackupsUseCase = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported = mockk()
     private val getHotWalletAdditionRestriction: GetHotWalletAdditionRestrictionUseCase = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
@@ -675,7 +677,7 @@ internal class AddWalletModelTest {
                 coVerifyOrder {
                     trackingContextProxy.addHotWalletContext()
                     analyticsEventHandler.send(
-                        OnboardingAnalyticsEvent.Onboarding.ButtonMobileWallet(source = "Add New Wallet"),
+                        onboardingAnalyticsEvents.buttonMobileWallet(source = "Add New Wallet"),
                     )
                     isHotWalletCreationSupported()
                     getHotWalletAdditionRestriction(isSocialLogin = false)
@@ -787,12 +789,11 @@ internal class AddWalletModelTest {
                 // Assert
                 assertThat(sentEvents).containsExactly(
                     IntroductionProcess.ButtonImportExistingWallet(source = AnalyticsParam.ScreensSources.AddNewWallet),
-                    OnboardingAnalyticsEvent.Backup.ImportWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                    onboardingAnalyticsEvents.importWalletRequest(
+                        cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
+                        isSelectedWalletUnrelated = true,
+                    ),
                 ).inOrder()
-                assertThat(
-                    sentEvents.filterIsInstance<OnboardingAnalyticsEvent.Backup.ImportWalletRequest>()
-                        .single().isSelectedWalletUnrelated,
-                ).isTrue()
                 assertThat(model.currentStep()).isInstanceOf(HaveWalletUM.Step.Import::class.java)
                 assertThat(model.uiState.value.sheetConfig?.isShown).isTrue()
                 coVerify(exactly = 1) { getHotWalletAdditionRestriction(isSocialLogin = false) }
@@ -936,7 +937,10 @@ internal class AddWalletModelTest {
             // Assert
             assertThat(sentEvents).containsExactly(
                 IntroductionProcess.ButtonImportExistingWallet(source = AnalyticsParam.ScreensSources.AddNewWallet),
-                OnboardingAnalyticsEvent.Backup.ImportWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(
+                        cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
+                        isSelectedWalletUnrelated = true,
+                    ),
             ).inOrder()
             coVerify(exactly = 1) { getHotWalletAdditionRestriction(any()) }
             verify(exactly = 0) { callbacks.onAddCardClick() }
@@ -1077,6 +1081,7 @@ internal class AddWalletModelTest {
             hotWalletFeatureToggles = hotWalletFeatureToggles,
             resolveCloudRestoreBackups = resolveCloudRestoreBackups,
             analyticsEventHandler = analyticsEventHandler,
+            onboardingAnalyticsEvents = onboardingAnalyticsEvents,
             isHotWalletCreationSupported = isHotWalletCreationSupported,
             getHotWalletAdditionRestriction = getHotWalletAdditionRestriction,
             userWalletsListRepository = userWalletsListRepository,

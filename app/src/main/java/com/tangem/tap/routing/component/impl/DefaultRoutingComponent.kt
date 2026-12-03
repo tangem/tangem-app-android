@@ -13,7 +13,6 @@ import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
@@ -41,6 +40,7 @@ import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.hotwallet.HotAccessCodeRequestComponent
 import com.tangem.features.hotwallet.accesscoderequest.proxy.HotWalletPasswordRequesterProxy
 import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.WalletLinkComponent
@@ -101,6 +101,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val globalPortfolioSelectorComponentFactory: GlobalPortfolioSelectorComponent.Factory,
     private val callProtectionComponentFactory: CallProtectionComponent.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val analyticsExceptionHandler: AnalyticsExceptionHandler,
     private val backupServiceProvider: BackupServiceProvider,
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
@@ -354,7 +355,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             val unfinishedBackup = onboardingRepository.getUnfinishedFinalizeOnboarding() ?: return@launch
             cardRepository.finishCardActivation(cardId = unfinishedBackup.card.cardId, hasBackupError = true)
             onboardingRepository.clearUnfinishedFinalizeOnboarding()
-            analyticsEventHandler.send(OnboardingAnalyticsEvent.Onboarding.Finished())
+            analyticsEventHandler.send(onboardingAnalyticsEvents.onboardingFinished())
         }
     }
 

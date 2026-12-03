@@ -2,7 +2,6 @@ package com.tangem.features.introduction.impl.addwallet
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
@@ -40,6 +39,7 @@ import com.tangem.features.introduction.impl.ui.state.HaveWalletUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.features.introduction.impl.ui.state.WalletOptionUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -64,6 +64,7 @@ internal class AddWalletModel @Inject constructor(
     hotWalletFeatureToggles: HotWalletFeatureToggles,
     resolveCloudRestoreBackups: ResolveCloudRestoreBackupsUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported,
     private val getHotWalletAdditionRestriction: GetHotWalletAdditionRestrictionUseCase,
     private val userWalletsListRepository: UserWalletsListRepository,
@@ -184,7 +185,7 @@ internal class AddWalletModel @Inject constructor(
         if (!canTapRow()) return
         trackingContextProxy.addHotWalletContext()
         analyticsEventHandler.send(
-            OnboardingAnalyticsEvent.Onboarding.ButtonMobileWallet(
+            onboardingAnalyticsEvents.buttonMobileWallet(
                 source = AnalyticsParam.ScreensSources.AddNewWallet.value,
             ),
         )
@@ -349,6 +350,7 @@ internal class AddWalletModel @Inject constructor(
         scope = modelScope,
         router = router,
         analyticsEventHandler = analyticsEventHandler,
+        onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         hotWalletFeatureToggles = hotWalletFeatureToggles,
         resolveCloudRestoreBackups = resolveCloudRestoreBackups,
         isLocked = ::isRowRunning,

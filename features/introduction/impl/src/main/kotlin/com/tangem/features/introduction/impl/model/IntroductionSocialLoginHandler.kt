@@ -3,7 +3,6 @@ package com.tangem.features.introduction.impl.model
 import arrow.core.getOrElse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
@@ -37,6 +36,7 @@ import com.tangem.features.introduction.impl.analytics.SocialLoginAnalyticsEvent
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.features.introduction.impl.ui.state.WalletOptionUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlin.time.Duration.Companion.seconds
@@ -59,6 +59,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
     private val socialLoginUseCase: SocialLoginUseCase,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val trackingContextProxy: TrackingContextProxy,
     private val referral: IntroductionReferral,
     private val urlOpener: UrlOpener,
@@ -252,7 +253,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
 
     private suspend fun sendWalletCreated(creationType: AnalyticsParam.WalletCreationType) {
         analyticsEventHandler.send(
-            OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
+            onboardingAnalyticsEvents.walletCreatedSuccessfully(
                 source = AnalyticsParam.ScreensSources.SocialLogin,
                 creationType = creationType,
                 seedPhraseLength = SEED_PHRASE_LENGTH,
