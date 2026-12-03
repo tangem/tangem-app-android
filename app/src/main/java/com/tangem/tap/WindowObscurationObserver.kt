@@ -5,8 +5,8 @@ import android.view.MotionEvent
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.TechAnalyticsEvent
-import com.tangem.core.analytics.models.event.TechAnalyticsEvent.WindowObscured.ObscuredState
+import com.tangem.tap.common.analytics.events.TechAnalyticsEvent
+import com.tangem.tap.common.analytics.events.TechAnalyticsEvent.WindowObscured.ObscuredState
 import com.tangem.utils.logging.TangemLogger
 
 internal object WindowObscurationObserver : DefaultLifecycleObserver {
