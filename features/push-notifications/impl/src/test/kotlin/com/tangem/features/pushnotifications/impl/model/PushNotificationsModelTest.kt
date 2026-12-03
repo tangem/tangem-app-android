@@ -98,6 +98,31 @@ internal class PushNotificationsModelTest {
     }
 
     @Test
+    fun `GIVEN onboarding treatment WHEN onSkipClick THEN records refusal without double ask and sends later event`() =
+        runTest {
+            // Arrange
+            coEvery { getDoubleAskVariantUseCase() } returns DoubleAskVariant.On
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onSkipClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.isDoubleAskSheetShown.value).isFalse()
+            val expectedEvent = PushNotificationAnalyticEvents.ButtonLater(AnalyticsParam.ScreensSources.Onboarding)
+            verify(exactly = 1) { analyticHandler.send(expectedEvent) }
+            verify(exactly = 0) {
+                analyticHandler.send(match<PushNotificationAnalyticEvents.WarningScreenShown> { true })
+            }
+            coVerify(exactly = 0) { getDoubleAskVariantUseCase() }
+            coVerify(exactly = 1) { notificationsRepository.setUserAllowToSubscribeOnPushNotifications(false) }
+            coVerify(exactly = 1) { neverRequestPermissionUseCase(any()) }
+            verify(exactly = 1) { modelCallbacks.onDenySystemPermission() }
+        }
+
+    @Test
     fun `GIVEN main bottom sheet WHEN onLaterClick THEN double ask not shown and variant not resolved`() = runTest {
         val model = createModel(
             testScope = this,
