@@ -16,6 +16,7 @@ import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
 import com.tangem.core.analytics.models.event.TechAnalyticsEvent
 import com.tangem.core.ui.components.background.northernlights.NorthernLightsCrashGuard
 import com.tangem.core.ui.components.background.northernlights.NorthernLightsCrashGuardPreferences
+import com.tangem.core.configtoggle.FeatureToggles
 import com.tangem.core.configtoggle.blockchain.ExcludedBlockchainsManager
 import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.core.remote.config.managers.ApiConfigsManager
@@ -144,6 +145,10 @@ open class TangemApplication : Application(), ImageLoaderFactory, Configuration.
             deviceRegistrar.register()
                 .onLeft { error -> TangemLogger.w("Device registration deferred: $error") }
                 .onRight {
+                    if (featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20133_DEVICE_KEY_MIGRATION_ENABLED)) {
+                        deviceRegistrar.migrateDeviceKey()
+                            .onLeft { error -> TangemLogger.e("Device key migration deferred: $error") }
+                    }
                     // Safety net: register any MOBILE wallets that missed it (created on an older app
                     // version, or after a transient failure). Requires the DPoP session from device
                     // registration, so it runs only once that succeeded. Best-effort — loading the
