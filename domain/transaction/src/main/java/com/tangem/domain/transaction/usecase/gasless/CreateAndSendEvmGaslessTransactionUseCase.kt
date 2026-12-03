@@ -1,8 +1,10 @@
 package com.tangem.domain.transaction.usecase.gasless
 
 import arrow.core.Either
+import arrow.core.raise.Raise
 import arrow.core.raise.catch
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
 import com.tangem.blockchain.blockchains.ethereum.gasless.EthereumGaslessDataProvider
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.ApprovalERC20TokenCallData
@@ -37,7 +39,9 @@ import com.tangem.domain.transaction.error.mapToGaslessSendFailure
 import com.tangem.domain.transaction.models.GaslessApproval
 import com.tangem.domain.transaction.models.GaslessBatchTransactionData
 import com.tangem.domain.transaction.models.GaslessFeePlan
+import com.tangem.domain.transaction.models.GaslessPayload
 import com.tangem.domain.transaction.models.GaslessSignedMessage
+import com.tangem.domain.transaction.models.GaslessSignedPayload
 import com.tangem.domain.transaction.models.GaslessTransactionData
 import com.tangem.domain.transaction.models.GaslessYieldWithdraw
 import com.tangem.domain.transaction.models.TransactionFeeExtended
@@ -103,25 +107,64 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         fee: TransactionFeeExtended,
         executorNonce: BigInteger?,
         onSigned: suspend (GaslessSignedMessage) -> Unit,
+    ): Either<GaslessSendFailure, String> = sendOnce(
+        userWallet = userWallet,
+        transactionDataList = listOf(transactionData),
+        fee = fee,
+        resolveExecutorNonce = { provider, address -> executorNonce ?: provider.readGaslessExecutorNonce(address) },
+    ) { context, signedData ->
+        onSigned(
+            GaslessSignedMessage(
+                executorNonce = context.executorNonce,
+                eip712Hash = signedData.eip712Hash,
+                sourceAddress = context.sourceAddress,
+            ),
+        )
+    }
+
+    /**
+     * Sends [transactionDataList] as [invoke] does, once [register] has accepted the signed meta-transaction: one it
+     * refuses or fails on is never sent. The service gets the request at most once.
+     */
+    suspend fun sendRegistered(
+        userWallet: UserWallet,
+        transactionDataList: List<TransactionData>,
+        fee: TransactionFeeExtended,
+        register: suspend (GaslessSignedPayload) -> Boolean,
+    ): Either<GaslessSendFailure, String> = sendOnce(
+        userWallet = userWallet,
+        transactionDataList = transactionDataList,
+        fee = fee,
+        resolveExecutorNonce = EthereumGaslessDataProvider::readGaslessExecutorNonce,
+    ) { context, signedData ->
+        ensure(register(context.signedPayload(signedData))) {
+            GaslessSendFailure.NotSent(SendTransactionError.DataError(NOT_REGISTERED_MESSAGE))
+        }
+    }
+
+    /** [beforeRequest] runs after the signature, cannot be cancelled and, when it raises or throws, nothing is sent */
+    private suspend fun sendOnce(
+        userWallet: UserWallet,
+        transactionDataList: List<TransactionData>,
+        fee: TransactionFeeExtended,
+        resolveExecutorNonce: suspend (EthereumGaslessDataProvider, String) -> BigInteger,
+        beforeRequest: suspend Raise<GaslessSendFailure>.(GaslessContext, SignedGaslessData) -> Unit,
     ): Either<GaslessSendFailure, String> {
         var isRequestStarted = false
         return either {
             catch(
                 block = {
-                    val uncompiledTxDataList = validateTransactionData(listOf(transactionData))
-                    val context = prepareGaslessContext(userWallet, uncompiledTxDataList, fee) { provider, address ->
-                        executorNonce ?: provider.readGaslessExecutorNonce(address)
-                    }
+                    val uncompiledTxDataList = validateTransactionData(transactionDataList)
+                    val context = prepareGaslessContext(
+                        userWallet = userWallet,
+                        transactionDataList = uncompiledTxDataList,
+                        fee = fee,
+                        resolveExecutorNonce = resolveExecutorNonce,
+                    )
                     val signedData = signGaslessTransactionByUser(userWallet, context)
                     currentCoroutineContext().ensureActive()
                     withContext(NonCancellable) {
-                        onSigned(
-                            GaslessSignedMessage(
-                                executorNonce = context.executorNonce,
-                                eip712Hash = signedData.eip712Hash,
-                                sourceAddress = context.sourceAddress,
-                            ),
-                        )
+                        beforeRequest(context, signedData)
                         isRequestStarted = true
                         val txHash = requestSignedTransaction(context, signedData, isSingleDelivery = true)
                         recordSentTransaction(
@@ -140,6 +183,14 @@ class CreateAndSendEvmGaslessTransactionUseCase(
             )
         }
     }
+
+    private fun GaslessContext.signedPayload(signedData: SignedGaslessData) = GaslessSignedPayload(
+        payload = payload,
+        signature = signedData.eip712Signature,
+        userAddress = sourceAddress,
+        chainId = chainId,
+        eip7702Auth = signedData.eip7702Auth,
+    )
 
     private suspend fun recordSentTransaction(
         userWallet: UserWallet,
@@ -359,18 +410,6 @@ class CreateAndSendEvmGaslessTransactionUseCase(
     }
 
     /**
-     * Discriminated union of the gasless transaction payload to sign and send.
-     *
-     * [Single] carries exactly one user call. [Batch] carries several user calls in execution order,
-     * wrapped by the fee-plan sub-calls of [GaslessFeePlan.TokenPay].
-     */
-    internal sealed interface GaslessPayload {
-        data class Single(val data: GaslessTransactionData) : GaslessPayload
-
-        data class Batch(val data: GaslessBatchTransactionData) : GaslessPayload
-    }
-
-    /**
      * Context containing all prepared data for gasless transaction.
      */
     private data class GaslessContext(
@@ -385,6 +424,8 @@ class CreateAndSendEvmGaslessTransactionUseCase(
     )
 
     internal companion object {
+
+        private const val NOT_REGISTERED_MESSAGE = "Signed gasless payload is not registered"
 
         /**
          * The batch runs `[approve, calls, withdraw]`: [calls] spend the allowance granted by the approve call,
