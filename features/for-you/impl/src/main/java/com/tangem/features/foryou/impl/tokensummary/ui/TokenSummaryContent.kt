@@ -139,10 +139,14 @@ private fun EmptySentimentContent(tokenSentiment: TokenSentimentUM.Empty, modifi
             style = TangemTheme.typography3.heading.small,
         )
 
-        GradientScaleBar(
-            state = GradientScaleBarState.NoData,
-            modifier = Modifier.padding(vertical = 40.dp),
-        )
+        if (tokenSentiment.hasScale) {
+            GradientScaleBar(
+                state = GradientScaleBarState.NoData,
+                modifier = Modifier.padding(vertical = 40.dp),
+            )
+        } else {
+            SpacerH32()
+        }
     }
 }
 
