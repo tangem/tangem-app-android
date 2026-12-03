@@ -2,6 +2,7 @@ package com.tangem.domain.yield.supply.status
 
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.balance.ContributionResolver
+import com.tangem.domain.models.currency.isJoint
 import com.tangem.domain.models.network.NetworkStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceProvider
@@ -27,6 +28,7 @@ import java.math.BigDecimal
 class YieldModuleStatusContributionProvider(
     private val yieldModuleStatusSupplier: YieldModuleStatusSupplier,
     private val wrappedNativeFactory: YieldSupplyWrappedNativeFactory,
+    private val isJointAccountYieldModeEnabled: () -> Boolean,
 ) : YieldSupplyBalanceProvider {
 
     override fun contributions(userWallet: UserWallet): Flow<ContributionResolver> {
@@ -45,6 +47,8 @@ class YieldModuleStatusContributionProvider(
         networkStatus: NetworkStatus?,
     ): YieldSupplyContribution? {
         val token = currency as? CryptoCurrency.Token ?: return null
+        // A status stored while Yield Mode of joint accounts was on outlives the toggle and must not count without it
+        if (token.isJoint && !isJointAccountYieldModeEnabled()) return null
         val yieldStatus = yieldStatuses.findFor(token) ?: return null
 
         if (wrappedNativeFactory.isWrappedNative(token)) return null
