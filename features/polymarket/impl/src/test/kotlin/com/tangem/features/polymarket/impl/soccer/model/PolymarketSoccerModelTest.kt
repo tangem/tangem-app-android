@@ -31,6 +31,8 @@ import com.tangem.domain.polymarket.usecase.GetPredictionPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.R
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
@@ -330,7 +332,19 @@ internal class PolymarketSoccerModelTest {
         assertThat(selected.rules?.description).isEqualTo("Rules p1")
         val market = card.markets.first { it.id == "p1" }
         verify {
-            router.push(PolymarketRoute.PlacePrediction(wallet, "child-p1", "p1", "p1-left", market.withMatchIcon()))
+            router.push(
+                PolymarketRoute.PlacePrediction(
+                    userWalletId = wallet,
+                    eventId = "child-p1",
+                    marketId = "p1",
+                    assetId = "p1-left",
+                    market = market.withMatchIcon(),
+                    outcomePresentation = PolymarketOutcomePresentation(
+                        title = "HOM +1.5",
+                        accent = PolymarketOutcomeAccent.Info,
+                    ),
+                ),
+            )
         }
         model.onDestroy()
     }
@@ -352,7 +366,17 @@ internal class PolymarketSoccerModelTest {
         // Assert
         verify {
             router.push(
-                PolymarketRoute.PlacePrediction(wallet, market.eventId, market.id, outcome.assetId, market.withMatchIcon()),
+                PolymarketRoute.PlacePrediction(
+                    userWalletId = wallet,
+                    eventId = market.eventId,
+                    marketId = market.id,
+                    assetId = outcome.assetId,
+                    market = market.withMatchIcon(),
+                    outcomePresentation = PolymarketOutcomePresentation(
+                        title = "AWY -1.5",
+                        accent = PolymarketOutcomeAccent.Error,
+                    ),
+                ),
             )
         }
         model.onDestroy()
@@ -402,6 +426,10 @@ internal class PolymarketSoccerModelTest {
                     marketId = market.id,
                     assetId = outcome.assetId,
                     market = market.withMatchIcon(),
+                    outcomePresentation = PolymarketOutcomePresentation(
+                        title = "AWY -1.5",
+                        accent = PolymarketOutcomeAccent.Error,
+                    ),
                 ),
                 eventTitle = soccerEvent(listOf(card)).title,
                 windowEndMillis = null,
@@ -862,6 +890,10 @@ internal class PolymarketSoccerModelTest {
                         marketId = market.id,
                         assetId = outcome.assetId,
                         market = market.copy(iconUrl = "league.png", imageUrl = null),
+                        outcomePresentation = PolymarketOutcomePresentation(
+                            title = "AWY -1.5",
+                            accent = PolymarketOutcomeAccent.Error,
+                        ),
                     ),
                 )
             }
