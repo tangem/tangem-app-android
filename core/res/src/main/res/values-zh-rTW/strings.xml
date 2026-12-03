@@ -1601,6 +1601,15 @@
   <string name="money_account_send_send_button">傳送 %s</string>
   <string name="money_account_send_unavailable_description">請於 5 分鐘後再試</string>
   <string name="money_account_send_unavailable_title">操作目前無法使用</string>
+  <string name="native_survey_comment_placeholder">請輸入內容</string>
+  <string name="native_survey_done_description">這能幫助我們把 Tangem 做得更好。</string>
+  <string name="native_survey_done_title">感謝您的回饋</string>
+  <string name="native_survey_invite_description">我們很想聽聽您的想法。</string>
+  <string name="native_survey_invite_title">您覺得 Tangem 用起來怎麼樣？</string>
+  <string name="native_survey_nps_scale_hint">0 表示完全不可能，10 表示非常可能</string>
+  <string name="native_survey_optional">選填</string>
+  <string name="native_survey_send_feedback">傳送回饋</string>
+  <string name="native_survey_share_feedback">分享回饋</string>
   <string name="news_all_news">所有新聞</string>
   <string name="news_like">喜歡</string>
   <string name="news_quick_recap">快速摘要</string>

@@ -1,7 +1,8 @@
 package com.tangem.features.collectibles.impl.machinedetails.model.transformer
 
 import arrow.core.Either
-import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.models.CollectibleRecentOpening
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.features.collectibles.impl.machinedetails.model.converter.CollectiblesRecentOpeningConverter
@@ -27,8 +28,7 @@ internal class CollectiblesRecentOpeningsTransformer(
         // A machine always has openings, so an empty list is not a state the backend is expected to serve
         if (openings.isNullOrEmpty()) {
             return CollectiblesMachineDetailsUM.RecentOpeningsUM.Error(
-                // TODO([REDACTED_TASK_KEY]): replace with a Lokalise key
-                message = stringReference("Failed to load recent openings.\nTap to reload"),
+                message = resourceReference(R.string.collectibles_machine_recent_openings_load_error),
                 onReloadClick = onReloadClick,
             )
         }
