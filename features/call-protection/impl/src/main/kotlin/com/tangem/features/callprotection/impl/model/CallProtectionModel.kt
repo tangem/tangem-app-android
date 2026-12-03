@@ -60,7 +60,11 @@ internal class CallProtectionModel @Inject constructor(
     }
         .distinctUntilChanged()
         .onEach { isCallActive ->
-            if (isCallActive) analyticsEventHandler.send(CallProtectionAnalyticsEvent.BannerShown())
+            if (isCallActive) {
+                analyticsEventHandler.send(CallProtectionAnalyticsEvent.BannerShown())
+            } else {
+                warningState.update { it.copy(isWarningShown = false) }
+            }
         }
 
     // Detection runs only while the UI collects the state, i.e. while the app is visible
