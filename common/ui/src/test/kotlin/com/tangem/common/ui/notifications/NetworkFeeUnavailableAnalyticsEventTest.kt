@@ -1,4 +1,4 @@
-package com.tangem.core.analytics.models.event
+package com.tangem.common.ui.notifications
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.params.ParameterizedTest

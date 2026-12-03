@@ -1,4 +1,4 @@
-package com.tangem.core.analytics.models.event
+package com.tangem.common.ui.notifications
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam

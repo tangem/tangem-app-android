@@ -1,4 +1,4 @@
-package com.tangem.core.analytics.models.event
+package com.tangem.tap.common.analytics.events
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 
@@ -8,7 +8,7 @@ import com.tangem.core.analytics.models.AnalyticsEvent
  * @param event  event name
  * @param params params
  */
-sealed class TechAnalyticsEvent(
+internal sealed class TechAnalyticsEvent(
     event: String,
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = "Tech", event = event, params = params) {
