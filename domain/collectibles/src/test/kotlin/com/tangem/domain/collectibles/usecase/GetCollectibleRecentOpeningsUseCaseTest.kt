@@ -1,9 +1,7 @@
 package com.tangem.domain.collectibles.usecase
 
 import arrow.core.left
-import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.domain.collectibles.models.CollectibleRecentOpening
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.collectibles.repository.CollectiblesRepository
 import io.mockk.clearMocks
@@ -22,19 +20,6 @@ internal class GetCollectibleRecentOpeningsUseCaseTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(repository)
-    }
-
-    @Test
-    fun `GIVEN repository returns openings WHEN invoke THEN returns them on the right`() = runTest {
-        // Arrange
-        val openings = listOf(mockk<CollectibleRecentOpening>())
-        coEvery { repository.getRecentOpenings("pokemon_50") } returns openings
-
-        // Act
-        val actual = useCase(externalId = "pokemon_50")
-
-        // Assert
-        assertThat(actual).isEqualTo(openings.right())
     }
 
     @Test

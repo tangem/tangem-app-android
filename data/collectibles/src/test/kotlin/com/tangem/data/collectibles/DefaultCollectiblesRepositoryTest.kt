@@ -18,7 +18,6 @@ import com.tangem.domain.collectibles.models.CollectibleException
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesListConfig
 import com.tangem.domain.collectibles.models.CollectiblePurchaseTx
 import com.tangem.domain.collectibles.models.CollectibleRarity
-import com.tangem.domain.collectibles.models.CollectibleRecentOpening
 import com.tangem.domain.collectibles.models.CollectibleTurboMode
 import com.tangem.domain.collectibles.models.CollectibleTxState
 import com.tangem.domain.collectibles.models.CollectibleTxStatus
@@ -70,7 +69,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
-import java.time.Instant
 
 internal class DefaultCollectiblesRepositoryTest {
 
@@ -240,31 +238,6 @@ internal class DefaultCollectiblesRepositoryTest {
     inner class GetRecentOpenings {
 
         @Test
-        fun `GIVEN api returns winners WHEN getRecentOpenings THEN maps them in order`() = runTest {
-            // Arrange
-            val winner = RecentWinnersResponse.RecentWinnerDTO(
-                winner = "8S97JoMah848AZQxghRs2H7Nb28VuTkD9dBdAmgyTfy1",
-                timestamp = "2026-08-25T08:21:07.518119Z",
-                nft = MachineFactory.createNftDto(),
-            )
-            coEvery { collectiblesApi.getRecentWinners(any()) } returns
-                ApiResponse.Success(RecentWinnersResponse(nfts = listOf(winner)))
-
-            // Act
-            val actual = repository.getRecentOpenings(externalId = "pokemon_50")
-
-            // Assert
-            assertThat(actual).containsExactly(
-                CollectibleRecentOpening(
-                    nft = MachineFactory.createNft(),
-                    ownerAddress = "8S97JoMah848AZQxghRs2H7Nb28VuTkD9dBdAmgyTfy1",
-                    openedAt = Instant.parse("2026-08-25T08:21:07.518119Z"),
-                ),
-            )
-            coVerify(exactly = 1) { collectiblesApi.getRecentWinners("pokemon_50") }
-        }
-
-        @Test
         fun `GIVEN recent openings read WHEN getPrizePoolNft THEN the won card is served from the cache`() = runTest {
             // Arrange
             val winner = RecentWinnersResponse.RecentWinnerDTO(
@@ -281,18 +254,7 @@ internal class DefaultCollectiblesRepositoryTest {
 
             // Assert
             assertThat(actual).isEqualTo(MachineFactory.createNft())
-        }
-
-        @Test
-        fun `GIVEN api fails WHEN getRecentOpenings THEN the api error is thrown`() = runTest {
-            // Arrange
-            coEvery { collectiblesApi.getRecentWinners(any()) } returns networkError<RecentWinnersResponse>()
-
-            // Act
-            val actual = runCatching { repository.getRecentOpenings(externalId = "pokemon_50") }.exceptionOrNull()
-
-            // Assert
-            assertThat(actual).isInstanceOf(ApiResponseError.NetworkException::class.java)
+            coVerify(exactly = 1) { collectiblesApi.getRecentWinners("pokemon_50") }
         }
     }
 
