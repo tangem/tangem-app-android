@@ -53,6 +53,7 @@ import com.tangem.features.send.api.subcomponents.notifications.SendNotification
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsUpdateTrigger
 import com.tangem.features.swap.v2.api.subcomponents.SwapAmountUpdateTrigger
 import com.tangem.features.swap.v2.impl.R
+import com.tangem.features.swap.v2.impl.SendWithSwapFeatureToggles
 import com.tangem.features.swap.v2.impl.amount.SwapAmountReduceTrigger
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountUM
 import com.tangem.features.swap.v2.impl.amount.model.SwapAmountQuoteUtils
@@ -67,6 +68,9 @@ import com.tangem.features.swap.v2.impl.notifications.SwapNotificationsUpdateLis
 import com.tangem.features.swap.v2.impl.notifications.SwapNotificationsUpdateTrigger
 import com.tangem.features.swap.v2.impl.sendviaswap.SendWithSwapRoute
 import com.tangem.features.swap.v2.impl.sendviaswap.analytics.SendWithSwapAnalyticEvents
+import com.tangem.features.swap.v2.impl.sendviaswap.analytics.SendWithSwapAnalyticEvents.FeeTokenKind
+import com.tangem.features.swap.v2.impl.sendviaswap.analytics.SendWithSwapFlowAnalyticsTracker
+import com.tangem.features.swap.v2.impl.sendviaswap.analytics.toFeeTokenKind
 import com.tangem.features.swap.v2.impl.sendviaswap.confirm.SendWithSwapConfirmComponent
 import com.tangem.features.swap.v2.impl.sendviaswap.confirm.model.transformers.SendWithSwapConfirmInitialStateTransformer
 import com.tangem.features.swap.v2.impl.sendviaswap.confirm.model.transformers.SendWithSwapConfirmSendingStateTransformer
@@ -76,6 +80,8 @@ import com.tangem.features.swap.v2.impl.sendviaswap.entity.SendWithSwapUM
 import com.tangem.lib.crypto.BlockchainFeeUtils.patchTransactionFeeForSwap
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.coroutines.JobHolder
+import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.extensions.orZero
 import com.tangem.utils.logging.TangemLogger
 import jakarta.inject.Inject
@@ -109,6 +115,7 @@ internal class SendWithSwapConfirmModel @Inject constructor(
     private val swapAlertFactory: SwapAlertFactory,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val appScope: AppCoroutineScope,
+    private val sendWithSwapFeatureToggles: SendWithSwapFeatureToggles,
     swapTransactionSenderFactory: SwapTransactionSender.Factory,
     paramsContainer: ParamsContainer,
 ) : Model(), FeeSelectorModelCallback, SendNotificationsComponent.ModelCallback {
@@ -124,6 +131,12 @@ internal class SendWithSwapConfirmModel @Inject constructor(
     private val swapTransactionSender = swapTransactionSenderFactory.create(params.userWallet)
 
     private var isAmountSubtractAvailable = false
+    private val amountSubtractJobHolder = JobHolder()
+    private val sendJobHolder = JobHolder()
+    private val flowAnalyticsTracker = SendWithSwapFlowAnalyticsTracker(
+        analyticsEventHandler = analyticsEventHandler,
+        isEnabled = { sendWithSwapFeatureToggles.isFeeForSentAmountEnabled },
+    )
 
     private val amountUM
         get() = uiState.value.amountUM as? SwapAmountUM.Content
@@ -175,10 +188,13 @@ internal class SendWithSwapConfirmModel @Inject constructor(
                 rateType = amountUM?.swapRateType,
                 amountType = amountUM?.selectedAmountType ?: SwapAmountType.From,
                 priceImpact = amountUM?.priceImpact,
+                requestedFromAmount = amountUM?.feeAdjustedQuoteAmount
+                    ?: amountStateFrom?.amountTextField?.cryptoAmount?.value,
             )
         }
 
     init {
+        flowAnalyticsTracker.onAmountEntered()
         updateAmountSubtractAvailability()
         initialState()
         subscribeOnNotificationUpdates()
@@ -196,6 +212,7 @@ internal class SendWithSwapConfirmModel @Inject constructor(
         // The block changes on its own, so the parent copy is kept current for navigation re-pushes
         params.callback.onAmountResult(amountUM)
         updateConfirmNotifications()
+        checkAmountReady()
     }
 
     fun onDestinationResult(destinationUM: DestinationUM) {
@@ -209,11 +226,23 @@ internal class SendWithSwapConfirmModel @Inject constructor(
      * stay stale until a successful send.
      */
     fun updateEditedState(sendWithSwapUM: SendWithSwapUM) {
+        val editedAmount = (sendWithSwapUM.amountUM as? SwapAmountUM.Content)?.enteredFromAmount
+        val currentAmount = confirmData.enteredFromAmount
+        val isAmountChanged =
+            editedAmount == null || currentAmount == null || editedAmount.compareTo(currentAmount) != 0
+        if (isAmountChanged) flowAnalyticsTracker.onAmountEntered()
         uiState.update { state ->
             state.copy(
                 amountUM = sendWithSwapUM.amountUM,
                 destinationUM = sendWithSwapUM.destinationUM,
             )
+        }
+        // The fee was estimated for the previous amount; Loading keeps Send off until the new one arrives
+        if (isAmountChanged && sendWithSwapFeatureToggles.isFeeForSentAmountEnabled) {
+            modelScope.launch {
+                feeSelectorReloadTrigger.triggerLoadingState()
+                feeSelectorReloadTrigger.triggerUpdate()
+            }
         }
         updateConfirmNotifications()
     }
@@ -273,7 +302,13 @@ internal class SendWithSwapConfirmModel @Inject constructor(
         router.push(SendWithSwapRoute.Destination(isEditMode = true))
     }
 
-    suspend fun loadFee(): Either<GetFeeError, TransactionFee> {
+    suspend fun loadFee(): Either<GetFeeError, TransactionFee> = flowAnalyticsTracker.traceFeeLoad(
+        providerType = (confirmData.quote as? SwapQuoteUM.Content)?.provider?.type?.name,
+        feeToken = FeeTokenKind.COIN,
+        load = ::loadCoinFee,
+    )
+
+    private suspend fun loadCoinFee(): Either<GetFeeError, TransactionFee> {
         val defaultError = GetFeeError.UnknownError.left()
 
         val provider = (confirmData.quote as? SwapQuoteUM.Content)?.provider ?: return defaultError
@@ -298,7 +333,18 @@ internal class SendWithSwapConfirmModel @Inject constructor(
         }
     }
 
-    suspend fun loadFeeExtended(maybeToken: CryptoCurrencyStatus?): Either<GetFeeError, TransactionFeeExtended> {
+    suspend fun loadFeeExtended(maybeToken: CryptoCurrencyStatus?): Either<GetFeeError, TransactionFeeExtended> =
+        flowAnalyticsTracker.traceFeeLoad(
+            providerType = (confirmData.quote as? SwapQuoteUM.Content)?.provider?.type?.name,
+            feeToken = maybeToken?.currency.toFeeTokenKind(),
+            isFallback = { it is GetFeeError.GaslessError.NetworkIsNotSupported },
+        ) {
+            loadFeeExtendedFor(maybeToken)
+        }
+
+    private suspend fun loadFeeExtendedFor(
+        maybeToken: CryptoCurrencyStatus?,
+    ): Either<GetFeeError, TransactionFeeExtended> {
         val defaultError = GetFeeError.UnknownError.left()
         val provider = (confirmData.quote as? SwapQuoteUM.Content)?.provider ?: return defaultError
         val amountValue = confirmData.enteredFromAmount ?: return defaultError
@@ -333,14 +379,27 @@ internal class SendWithSwapConfirmModel @Inject constructor(
         backupErrorWarningSender.forAddress(
             scope = modelScope,
             address = { confirmData.enteredDestination },
-            onProceed = { sendTransaction(confirmData) },
+            onProceed = ::sendTransaction,
         )
     }
 
     @Suppress("LongMethod")
-    private fun sendTransaction(confirmData: ConfirmData) {
-        val provider = confirmData.quote?.provider ?: return
-        modelScope.launch {
+    private fun sendTransaction() {
+        // The availability check suspends before the button is disabled, so a second tap could send twice
+        val isGuarded = sendWithSwapFeatureToggles.isFeeForSentAmountEnabled
+        if (isGuarded && sendJobHolder.isActive) return
+        val job = modelScope.launch {
+            // The availability is refreshed asynchronously after each fee result, so a tap can arrive before it
+            if (sendWithSwapFeatureToggles.isFeeForSentAmountEnabled) {
+                refreshAmountSubtractAvailability()
+                if (isFeeAdjustedQuotePending()) {
+                    requoteIfFeeAdjustedAmountChanged()
+                    return@launch
+                }
+            }
+            // Read after the check: a quote can land while it suspends, and the send must match what it approved
+            val confirmData = confirmData
+            val provider = confirmData.quote?.provider ?: return@launch
             uiState.transformerUpdate(SendWithSwapConfirmSendingStateTransformer(true))
             val feeExtended = feeUMV2?.feeExtraInfo?.transactionFeeExtended
             modelScope.launch(dispatchers.default) { sendClickAnalytics() }
@@ -422,6 +481,7 @@ internal class SendWithSwapConfirmModel @Inject constructor(
                 expressOperationType = ExpressOperationType.SEND_WITH_SWAP,
             )
         }
+        if (isGuarded) job.saveIn(sendJobHolder)
     }
 
     private fun hideProviderIfRejected(provider: ExpressProvider, error: ExpressError) {
@@ -438,19 +498,78 @@ internal class SendWithSwapConfirmModel @Inject constructor(
         params.callback.onProviderHidden(provider.providerId)
     }
 
-    private fun updateAmountSubtractAvailability() {
+    /** Compared with the requested amount, not the quoted one, so a re-quote in flight isn't asked for again. */
+    private fun requoteIfFeeAdjustedAmountChanged() {
+        val confirmData = confirmData
+        if (confirmData.fee == null) return
+        val enteredAmount = confirmData.enteredFromAmount
+        val targetAmount = feeAdjustedRequoteAmount(confirmData)
+        if (targetAmount == null || enteredAmount == null) return
+        flowAnalyticsTracker.onRequote()
         modelScope.launch {
-            // No extended fee info means no token-paid fee to reason about, so the use case falls back to
-            // the network's own FeePaidCurrency rules. Take the fee token from the same object as the fee:
-            // pairing the fee with the sent token would make the use case's contract check tautological.
-            val feeExtended = feeUMV2?.feeExtraInfo?.transactionFeeExtended
-            isAmountSubtractAvailable =
-                isAmountSubtractAvailableUseCase(
-                    userWalletId = params.userWallet.walletId,
-                    currency = primaryCurrencyStatus.currency,
-                    maybeGaslessFee = feeExtended?.let { it.feeTokenId to it.transactionFee.normal },
-                ).getOrElse { false }
+            swapAmountReduceTrigger.triggerFeeAdjustedQuote(
+                amount = targetAmount.takeIf { it.compareTo(enteredAmount) != 0 },
+            )
         }
+    }
+
+    /** Like swap, sending waits until the shown quote is for the amount the fee leaves room for. */
+    private fun isFeeAdjustedQuotePending(): Boolean {
+        val confirmData = confirmData
+        if (!sendWithSwapFeatureToggles.isFeeForSentAmountEnabled) return false
+        if (confirmData.amountType != SwapAmountType.From) return false
+        if (feeAdjustedRequoteAmount(confirmData) != null) return true
+        val requestedAmount = confirmData.requestedFromAmount ?: return false
+        val quotedAmount = (confirmData.quote as? SwapQuoteUM.Content)?.fromAmount ?: return false
+        return quotedAmount.compareTo(requestedAmount) != 0
+    }
+
+    private fun feeAdjustedRequoteAmount(confirmData: ConfirmData): BigDecimal? {
+        if (!sendWithSwapFeatureToggles.isFeeForSentAmountEnabled) return null
+        val targetAmount = confirmData.feeAdjustedFromAmount(isAmountSubtractAvailable) ?: return null
+        val requestedAmount = confirmData.requestedFromAmount ?: return null
+        return targetAmount.takeIf { it.compareTo(requestedAmount) != 0 }
+    }
+
+    private fun updateAmountSubtractAvailability() {
+        val job = modelScope.launch {
+            refreshAmountSubtractAvailability()
+            requoteIfFeeAdjustedAmountChanged()
+            checkAmountReady()
+        }
+        // A refresh for an older fee can finish after a newer one and overwrite its answer
+        if (sendWithSwapFeatureToggles.isFeeForSentAmountEnabled) job.saveIn(amountSubtractJobHolder)
+    }
+
+    private suspend fun refreshAmountSubtractAvailability() {
+        // No extended fee info means no token-paid fee to reason about, so the use case falls back to
+        // the network's own FeePaidCurrency rules. Take the fee token from the same object as the fee:
+        // pairing the fee with the sent token would make the use case's contract check tautological.
+        val feeExtended = feeUMV2?.feeExtraInfo?.transactionFeeExtended
+        isAmountSubtractAvailable =
+            isAmountSubtractAvailableUseCase(
+                userWalletId = params.userWallet.walletId,
+                currency = primaryCurrencyStatus.currency,
+                maybeGaslessFee = feeExtended?.let { it.feeTokenId to it.transactionFee.normal },
+            ).getOrElse { false }
+    }
+
+    private fun checkAmountReady() {
+        val confirmData = confirmData
+        val provider = (confirmData.quote as? SwapQuoteUM.Content)?.provider ?: return
+        if (confirmData.fee == null || isFeeAdjustedQuotePending()) return
+        val requestedAmount = confirmData.requestedFromAmount
+        val enteredAmount = confirmData.enteredFromAmount
+        flowAnalyticsTracker.onAmountReady(
+            providerType = provider.type.name,
+            isTokenFee = feeUMV2?.feeExtraInfo?.feeCryptoCurrencyStatus?.currency is CryptoCurrency.Token,
+            isReduced = requestedAmount != null && enteredAmount != null && requestedAmount < enteredAmount,
+        )
+    }
+
+    override fun onDestroy() {
+        flowAnalyticsTracker.onDestroy()
+        super.onDestroy()
     }
 
     private fun initialState() {
@@ -642,7 +761,7 @@ internal class SendWithSwapConfirmModel @Inject constructor(
             isIconVisible = isReadyToSend && !isHoldToConfirm,
             isHapticClick = isReadyToSend,
             isHoldToConfirm = isHoldToConfirm,
-            isEnabled = confirmUM.isPrimaryButtonEnabled && confirmData.fee != null,
+            isEnabled = confirmUM.isPrimaryButtonEnabled && confirmData.fee != null && !isFeeAdjustedQuotePending(),
             onClick = {
                 when (confirmUM) {
                     is ConfirmUM.Content -> if (confirmUM.isTransactionInProcess) {
