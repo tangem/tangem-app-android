@@ -419,7 +419,7 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { listener.onBankDetailsClick() }
+        verify(exactly = 1) { listener.onBankDetailsClick(TangemPayProduct.BANKING_ACCOUNT) }
         verify(exactly = 0) { listener.onBankDetailsLoaded(any()) }
         verify(exactly = 1) {
             analytics.send(
@@ -452,6 +452,73 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         assertThat(optionsModel.bankOption().description).isEqualTo(model.expectedDescription)
         coVerify(exactly = 0) { getBankDetailsUseCase(any(), any()) }
         optionsModel.onDestroy()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideEurOptionsModels")
+    fun `GIVEN EUR account WHEN model created THEN the options it allows carry the EUR descriptions`(
+        model: EurOptionsModel,
+    ) = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        every { moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled } returns true
+
+        // Act
+        val optionsModel = createModel(depositAddress = model.depositAddress, product = EUR_PRODUCT)
+
+        // Assert
+        assertThat(optionsModel.uiState.value.items.map { it.title to it.description })
+            .containsExactlyElementsIn(model.expectedOptions)
+            .inOrder()
+        optionsModel.onDestroy()
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `GIVEN EUR account and MXN toggle WHEN model created THEN bank routes not prefetched`(
+        isBankDetailsScreenLoadingEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        every { moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled } returns isBankDetailsScreenLoadingEnabled
+
+        // Act
+        val model = createModel(depositAddress = DEPOSIT_ADDRESS, product = EUR_PRODUCT)
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { getBankDetailsUseCase(any(), any()) }
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `GIVEN EUR account WHEN bank option clicked THEN EUR details opened to load and EUR method reported`(
+        isBankDetailsScreenLoadingEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        every { moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled } returns isBankDetailsScreenLoadingEnabled
+        val model = createModel(depositAddress = null, product = EUR_PRODUCT)
+
+        // Act
+        model.option(resourceReference(R.string.tangempay_topup_bank_transfer_title)).onClick?.invoke()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { listener.onBankDetailsClick(EUR_PRODUCT) }
+        verify(exactly = 0) { listener.onBankDetailsLoaded(any()) }
+        verify(exactly = 1) {
+            analytics.send(
+                MoneyAccountAnalyticsEvents.AddFundsMethodSelected(
+                    method = MoneyAccountAnalyticsEvents.AddFundsMethod.BANK_TRANSFER,
+                    currency = MoneyAccountAnalyticsEvents.DepositCurrency.EUR,
+                ),
+            )
+        }
+        verify(exactly = 1) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsMethodSelected>()) }
+        coVerify(exactly = 0) { getBankDetailsUseCase(any(), any()) }
+        model.onDestroy()
     }
 
     @Test
@@ -506,6 +573,32 @@ internal class MoneyAccountAddFundsOptionsModelTest {
             isMxnEnabled = false,
             expectedDescription = resourceReference(R.string.tangempay_topup_bank_transfer_body),
         ),
+    )
+
+    private fun provideEurOptionsModels() = listOf(
+        EurOptionsModel(
+            depositAddress = DEPOSIT_ADDRESS,
+            expectedOptions = listOf(
+                resourceReference(R.string.tangempay_topup_swap_title) to
+                    resourceReference(R.string.money_account_add_funds_eur_swap_description),
+                resourceReference(R.string.tangempay_topup_receive_title) to
+                    resourceReference(R.string.money_account_add_funds_eur_receive_description),
+                resourceReference(R.string.tangempay_topup_bank_transfer_title) to
+                    resourceReference(R.string.money_account_add_funds_eur_bank_description),
+            ),
+        ),
+        EurOptionsModel(
+            depositAddress = null,
+            expectedOptions = listOf(
+                resourceReference(R.string.tangempay_topup_bank_transfer_title) to
+                    resourceReference(R.string.money_account_add_funds_eur_bank_description),
+            ),
+        ),
+    )
+
+    data class EurOptionsModel(
+        val depositAddress: String?,
+        val expectedOptions: List<Pair<TextReference, TextReference>>,
     )
 
     data class ScreenLoadingDescriptionModel(val isMxnEnabled: Boolean, val expectedDescription: TextReference)
@@ -571,11 +664,15 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         it.title == resourceReference(R.string.tangempay_topup_bank_transfer_title)
     }
 
-    private fun TestScope.createModel(depositAddress: String?) = MoneyAccountAddFundsOptionsModel(
+    private fun TestScope.createModel(
+        depositAddress: String?,
+        product: TangemPayProduct = TangemPayProduct.BANKING_ACCOUNT,
+    ) = MoneyAccountAddFundsOptionsModel(
         paramsContainer = MutableParamsContainer(
             MoneyAccountAddFundsOptionsComponent.Params(
                 userWalletId = userWalletId,
                 depositAddress = depositAddress,
+                product = product,
                 listener = listener,
             ),
         ),
@@ -593,6 +690,8 @@ internal class MoneyAccountAddFundsOptionsModelTest {
 
     private companion object {
         const val DEPOSIT_ADDRESS = "0xdeposit"
+
+        val EUR_PRODUCT = TangemPayProduct.BANKING_ACCOUNT_EUR
 
         val CREDENTIALS = MockBankCredentials.bankCredentials()
         val ROUTES = listOf(CREDENTIALS, MockBankCredentials.speiBankCredentials())
