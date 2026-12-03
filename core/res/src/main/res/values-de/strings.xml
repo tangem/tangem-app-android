@@ -1599,7 +1599,7 @@
   <string name="joint_operation_auto_sends_footer">Wird automatisch versendet, sobald %1$s der %2$s Mitglieder unterschrieben haben</string>
   <string name="joint_operation_banner_subtitle">%1$s → %2$s</string>
   <string name="joint_operation_banner_subtitle_yield_disable">Die APY-Zinsen werden nicht mehr gutgeschrieben</string>
-  <string name="joint_operation_banner_subtitle_yield_enable">So erzielen Sie mit Aave eine jährliche Rendite (APY) von %s </string>
+  <string name="joint_operation_banner_subtitle_yield_enable">So erzielen Sie mit Aave eine jährliche Rendite (APY) von %s</string>
   <string name="joint_operation_banner_title">%1$s hat angefragt, %2$s zu senden</string>
   <string name="joint_operation_banner_title_own">Sie haben angefragt, %1$s zu senden</string>
   <string name="joint_operation_banner_title_yield_disable">%s Es wurde darum gebeten, den Yield-Modus zu deaktivieren</string>
