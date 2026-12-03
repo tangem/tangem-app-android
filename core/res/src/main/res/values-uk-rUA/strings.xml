@@ -402,7 +402,7 @@
   </plurals>
   <string name="common_decline">Відхилити</string>
   <string name="common_delete">Видалити</string>
-  <string name="common_depositing">Депозит виконується</string>
+  <string name="common_depositing">Внесення коштів</string>
   <string name="common_disable">Вимкнути</string>
   <string name="common_disabled">Вимкнуто</string>
   <string name="common_disabling">Вимкнення</string>
@@ -760,7 +760,7 @@
   <string name="earn_how_it_works_watch_it_grow_title">Стежте, як зростає баланс</string>
   <string name="earn_mostly_used">Часто використовані</string>
   <string name="earn_no_results">Немає результатів</string>
-  <string name="earn_product_asset_lending">Позика %s</string>
+  <string name="earn_product_asset_lending">Кредитування %s</string>
   <string name="earn_product_details_audits">Аудити</string>
   <string name="earn_product_details_lending_no_lockups_title">Без блокування коштів.</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">Висока ліквідність Aave дає змогу вивести ETH за запитом у межах доступного в протоколі обсягу</string>
@@ -1760,6 +1760,15 @@
   <string name="money_account_send_send_button">Надіслати %s</string>
   <string name="money_account_send_unavailable_description">Спробуйте знову через 5 хвилин</string>
   <string name="money_account_send_unavailable_title">Операція зараз недоступна</string>
+  <string name="native_survey_comment_placeholder">Напишіть щось</string>
+  <string name="native_survey_done_description">Це допомагає нам робити Tangem кращим.</string>
+  <string name="native_survey_done_title">Дякуємо за відгук</string>
+  <string name="native_survey_invite_description">Нам важлива ваша думка.</string>
+  <string name="native_survey_invite_title">Як вам Tangem?</string>
+  <string name="native_survey_nps_scale_hint">0 означає зовсім малоймовірно, 10 означає дуже ймовірно</string>
+  <string name="native_survey_optional">Необов\'язково</string>
+  <string name="native_survey_send_feedback">Надіслати відгук</string>
+  <string name="native_survey_share_feedback">Поділитися думкою</string>
   <string name="news_all_news">Всі новини</string>
   <string name="news_like">Вподобайка</string>
   <plurals name="news_published_hours_ago">
@@ -2045,8 +2054,8 @@
   <string name="organize_tokens_title">Сортування токенів</string>
   <string name="organize_tokens_ungroup">Список</string>
   <string name="phone_call_protection_banner_title">Вам телефонує не Tangem</string>
-  <string name="phone_call_protection_warning_description">Якщо той, хто телефонує, представляється співробітником Tangem, це шахрай. Можете сміливо завершити дзвінок. Нікому не повідомляйте свою сід-фразу або код доступу, не переказуйте криптовалюту та не скануйте картку на чиєсь прохання.</string>
-  <string name="phone_call_protection_warning_title">Вам телефонує не Tangem</string>
+  <string name="phone_call_protection_warning_description">Якщо той, хто телефонує, представляється співробітником Tangem, це шахрай. Можете спокійно завершити дзвінок. Нікому не повідомляйте свою сід-фразу або код доступу, не переказуйте криптовалюту та не скануйте картку на чиєсь прохання.</string>
+  <string name="phone_call_protection_warning_title">Tangem ніколи не телефонує</string>
   <string name="prediction_account_open_detailed_view">Відкрити детальний вигляд</string>
   <string name="prediction_account_subtitle">Поповніть рахунок і почніть прогнозувати</string>
   <string name="prediction_account_title">Акаунт прогнозів</string>
@@ -2103,6 +2112,8 @@
   <string name="prediction_fee_sheet_polymarket_fee">Комісія Polymarket</string>
   <string name="prediction_fee_sheet_sell_description">Продаж %1$s часток за ціною %2$s¢ кожна. Фінальна кількість часток (та відповідна сума у %3$s) може змінюватися в межах вашого ліміту просковзування %4$s залежно від доступної ліквідності ринку.</string>
   <string name="prediction_fee_sheet_total">Разом</string>
+  <string name="prediction_feed_banner_caption">Переглянути ринки</string>
+  <string name="prediction_feed_banner_message">Робіть прогнози на головні події дня</string>
   <string name="prediction_history_bought">Куплено</string>
   <string name="prediction_history_csv_average_price">Середня ціна</string>
   <string name="prediction_history_csv_date">Дата</string>
@@ -2237,8 +2248,10 @@
   <string name="prediction_position_result_split_title">Розділено %s</string>
   <string name="prediction_position_result_won_title">Ви виграли %s</string>
   <string name="prediction_positions_active">Активні</string>
+  <string name="prediction_positions_active_count">Активних: %s</string>
   <string name="prediction_positions_closed">Закриті</string>
   <string name="prediction_positions_closure_date">Дата закриття</string>
+  <string name="prediction_positions_current_value">Поточна вартість</string>
   <string name="prediction_positions_disputed">Оскаржується</string>
   <string name="prediction_positions_disputed_description">Запропонований результат перебуває на розгляді.</string>
   <string name="prediction_positions_disputed_title">На розгляді спору</string>
@@ -2246,10 +2259,12 @@
   <string name="prediction_positions_empty_finished">Завершених позицій ще немає</string>
   <string name="prediction_positions_finished">Завершені</string>
   <string name="prediction_positions_finished_title">Завершена позиція</string>
+  <string name="prediction_positions_if_you_win">У разі виграшу</string>
   <string name="prediction_positions_invested">Інвестовано</string>
   <string name="prediction_positions_load_error">Не вдалося завантажити позиції</string>
   <string name="prediction_positions_lost">Програно</string>
   <string name="prediction_positions_main_title">Мої прогнози</string>
+  <string name="prediction_positions_notional">Номінальна вартість</string>
   <string name="prediction_positions_open">Відкрита</string>
   <string name="prediction_positions_outcome">Результат</string>
   <string name="prediction_positions_payout">Виплата у разі перемоги %s</string>
@@ -2257,6 +2272,7 @@
   <string name="prediction_positions_pending_description">Ринок закрито, очікується фінальний результат.</string>
   <string name="prediction_positions_pending_title">Очікування фінального результату</string>
   <string name="prediction_positions_price_changes">Зміна ціни позиції</string>
+  <string name="prediction_positions_profit_amount">Прибуток %s</string>
   <string name="prediction_positions_quantity">Частки</string>
   <string name="prediction_positions_realized_description">Прибуток або збиток, який уже зафіксовано. Він формується з проданих (частково або повністю) часток і позицій, що завершилися виграшем, програшем або розділенням. Реалізований P&amp;L враховує всі комісії.</string>
   <string name="prediction_positions_realized_pnl">Реалізований P&amp;L</string>
@@ -2268,6 +2284,7 @@
   <string name="prediction_positions_unknown">Невідомо</string>
   <string name="prediction_positions_unrealized_description">Ваш орієнтовний прибуток або збиток у разі закриття позиції за поточною ціною. Динамічно змінюється, доки ви не продасте частки або подія не завершиться.</string>
   <string name="prediction_positions_unrealized_pnl">Нереалізований P&amp;L</string>
+  <string name="prediction_positions_value">Вартість позицій</string>
   <string name="prediction_positions_view_all_active">Переглянути всі активні позиції</string>
   <string name="prediction_positions_won">Виграно</string>
   <string name="prediction_region_restrictions_subtitle">Прогнози недоступні у вашому регіоні на основі вашої IP-адреси. Ви все одно можете переглядати події.</string>
@@ -3696,16 +3713,16 @@
   <string name="transaction_history_awaiting_signatures">Очікує підписів</string>
   <string name="transaction_history_claiming_reward">Отримання нагороди</string>
   <string name="transaction_history_contract_address">контракт: %s</string>
-  <string name="transaction_history_deposited">Депозит внесено</string>
+  <string name="transaction_history_deposited">Внесено</string>
   <string name="transaction_history_disabling_yield_mode">Вимкнення режиму дохідності</string>
   <string name="transaction_history_earned_from_stake">Зароблено на стейкінгу</string>
   <string name="transaction_history_empty_transactions">У вас ще немає транзакцій</string>
   <string name="transaction_history_error_failed_to_load">Не вдалося завантажити історію транзакцій.\nНатисніть кнопку нижче, щоб оновити інформацію</string>
   <string name="transaction_history_expected_by">Очікується до %s</string>
-  <string name="transaction_history_fee_for_sending">За відправлення</string>
-  <string name="transaction_history_fee_for_yield_mode_deployment">За розгортання режиму Yield</string>
-  <string name="transaction_history_fee_for_yield_mode_initialization">За ініціалізацію режиму Yield</string>
-  <string name="transaction_history_fee_for_yield_mode_reactivation">За реактивацію режиму Yield</string>
+  <string name="transaction_history_fee_for_sending">За надсилання</string>
+  <string name="transaction_history_fee_for_yield_mode_deployment">За розгортання режиму дохідності</string>
+  <string name="transaction_history_fee_for_yield_mode_initialization">За ініціалізацію режиму дохідності</string>
+  <string name="transaction_history_fee_for_yield_mode_reactivation">За повторну активацію режиму дохідності</string>
   <string name="transaction_history_from_inline_address">від: %%image%% %s</string>
   <string name="transaction_history_lending_provider">Кредитування на Aave</string>
   <string name="transaction_history_multiple_addresses">Кілька адрес</string>
@@ -3717,7 +3734,7 @@
   <string name="transaction_history_rewards_restaked">Нагороди рестейкнуто</string>
   <string name="transaction_history_rewards_restaking">Рестейкінг нагород</string>
   <string name="transaction_history_staking_reward">Нагорода за стейкінг</string>
-  <string name="transaction_history_status_deposit_failed">Помилка депозиту</string>
+  <string name="transaction_history_status_deposit_failed">Внесення не вдалося</string>
   <string name="transaction_history_status_send_cancelled">Надсилання скасовано</string>
   <string name="transaction_history_status_transfer_cancelled">Переказ скасовано</string>
   <string name="transaction_history_status_withdraw_failed">Виведення не вдалося</string>
@@ -3726,8 +3743,8 @@
   <string name="transaction_history_transaction_from_address">від: %s</string>
   <string name="transaction_history_transaction_to_address">до: %s</string>
   <string name="transaction_history_transaction_validator">валідатор: %s</string>
-  <string name="transaction_history_unwrapped">Розгорнуто %s</string>
-  <string name="transaction_history_withdrawal_in_progress">Виведення в процесі</string>
+  <string name="transaction_history_unwrapped">Конвертовано в %s</string>
+  <string name="transaction_history_withdrawal_in_progress">Триває виведення</string>
   <string name="transaction_history_withdrawn">Виведено</string>
   <string name="transaction_notifications_warning_description">Сповіщення ввімкнені, але не працюватимуть, доки ви не дозволите їх у налаштуваннях пристрою.</string>
   <string name="transaction_notifications_warning_title">Сповіщення про транзакції</string>
@@ -4202,7 +4219,7 @@
   <string name="yield_module_balance_info_sheet_subtitle">Наразі ваші кошти розміщені у протоколі Aave, але ви можете керувати ними в будь-який час.</string>
   <string name="yield_module_balance_info_sheet_title">Ваш %s внесений у Aave</string>
   <string name="yield_module_chart_loading_error">Неможливо завантажити графік</string>
-  <string name="yield_module_claim_go_to_yield_button">Перейти до доходності</string>
+  <string name="yield_module_claim_go_to_yield_button">Перейти до режиму дохідності</string>
   <string name="yield_module_deposit_error_notification_title">Поповнення %1$s %2$s на Aave очікує виконання.</string>
   <string name="yield_module_disable_button">Завершити заробіток</string>
   <string name="yield_module_earn_badge">APY %1$s%%</string>
