@@ -124,7 +124,10 @@ internal class PolymarketMainModel @Inject constructor(
         onBalanceModeClick = ::onBalanceModeClick,
     )
 
-    private val activeStatus = MutableStateFlow<PredictionAccountStatusValue.Active?>(value = null)
+    private val accountStatus = MutableStateFlow<PredictionAccountStatusValue>(PredictionAccountStatusValue.Loading)
+
+    private val activeStatus: PredictionAccountStatusValue.Active?
+        get() = accountStatus.value as? PredictionAccountStatusValue.Active
 
     private val balanceMode = MutableStateFlow(PredictionBalanceMode.AVAILABLE)
 
@@ -137,8 +140,13 @@ internal class PolymarketMainModel @Inject constructor(
     private val withdrawAvailability = PredictionWithdrawAvailability(
         checkAvailability = checkPredictionWithdrawAvailabilityUseCase,
         userWalletId = params.userWalletId,
-        requisites = fundingRequisites.state,
-        hasDepositAddress = activeStatus.map { it?.cryptoCurrencyStatus != null },
+        hasDepositAddress = accountStatus.map { status ->
+            if (status is PredictionAccountStatusValue.Loading) {
+                null
+            } else {
+                (status as? PredictionAccountStatusValue.Active)?.cryptoCurrencyStatus != null
+            }
+        },
         scope = modelScope,
     )
 
@@ -191,7 +199,7 @@ internal class PolymarketMainModel @Inject constructor(
             flow4 = regionAccess.status,
             flow5 = balanceMode,
             transform = { status, requisites, withdraw, regionStatus, mode ->
-                activeStatus.value = status as? PredictionAccountStatusValue.Active
+                accountStatus.value = status
 
                 balanceConverter.convert(
                     PredictionBalanceUMConverter.Input(
@@ -502,6 +510,7 @@ internal class PolymarketMainModel @Inject constructor(
     private fun onRefresh() {
         if (uiState.value.pullToRefreshConfig.isRefreshing) return
         setRefreshing(isRefreshing = true)
+        withdrawAvailability.recheck()
 
         modelScope.launch {
             runSuspendCatching {
@@ -517,9 +526,7 @@ internal class PolymarketMainModel @Inject constructor(
                         },
                     ).awaitAll()
                 }
-                val requisitesBeforeRefresh = fundingRequisites.state.value
                 fundingRequisites.refresh()
-                if (fundingRequisites.state.value == requisitesBeforeRefresh) withdrawAvailability.recheck()
             }.onFailure { error ->
                 TangemLogger.e("Failed to refresh Polymarket main screen", error)
             }
@@ -562,7 +569,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     private fun openAddFunds() {
-        if (activeStatus.value?.cryptoCurrencyStatus == null) return reportUnconfirmedAddress()
+        if (activeStatus?.cryptoCurrencyStatus == null) return reportUnconfirmedAddress()
 
         fundingSheetNavigation.activate(PolymarketFundingSheetConfig.AddFunds)
     }
@@ -579,7 +586,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     private fun openWithdraw() {
-        val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return reportUnconfirmedAddress()
+        val collateral = activeStatus?.cryptoCurrencyStatus?.currency ?: return reportUnconfirmedAddress()
         router.push(
             SwapFeatureEntry(
                 userWalletId = params.userWalletId,
@@ -596,7 +603,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     override fun onSwapClick() {
-        val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return
+        val collateral = activeStatus?.cryptoCurrencyStatus?.currency ?: return
         fundingSheetNavigation.dismiss()
         router.push(
             SwapFeatureEntry(
@@ -610,7 +617,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     override fun onReceiveClick() {
-        val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return
+        val collateral = activeStatus?.cryptoCurrencyStatus?.currency ?: return
         val requisites = fundingRequisites.ready ?: return
         fundingSheetNavigation.activate(
             receiveSheetFactory.create(

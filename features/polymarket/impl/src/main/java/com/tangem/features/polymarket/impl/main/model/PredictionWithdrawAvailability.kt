@@ -2,7 +2,6 @@ package com.tangem.features.polymarket.impl.main.model
 
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
-import com.tangem.features.polymarket.impl.common.funding.RequisitesState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -18,8 +17,7 @@ import kotlinx.coroutines.flow.update
 internal class PredictionWithdrawAvailability(
     private val checkAvailability: CheckPredictionWithdrawAvailabilityUseCase,
     private val userWalletId: UserWalletId,
-    requisites: Flow<RequisitesState>,
-    hasDepositAddress: Flow<Boolean>,
+    hasDepositAddress: Flow<Boolean?>,
     scope: CoroutineScope,
 ) {
 
@@ -29,26 +27,19 @@ internal class PredictionWithdrawAvailability(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<State> = combine(
-        requisites,
         hasDepositAddress.distinctUntilChanged(),
         probeAttempts,
-    ) { requisites, hasDepositAddress, _ -> requisites to hasDepositAddress }
-        .transformLatest { (requisites, hasDepositAddress) ->
-            when (requisites) {
-                RequisitesState.Loading -> {
-                    isSettledWithAddress = false
-                    emit(State.LOADING)
-                }
-                is RequisitesState.Ready -> {
-                    isSettledWithAddress = true
-                    emit(State.AVAILABLE)
-                }
-                RequisitesState.Failed -> if (hasDepositAddress) {
+    ) { hasDepositAddress, _ -> hasDepositAddress }
+        .transformLatest { hasDepositAddress ->
+            when (hasDepositAddress) {
+                null -> if (!isSettledWithAddress) emit(State.LOADING)
+                true -> {
                     if (!isSettledWithAddress) emit(State.LOADING)
                     val isAvailable = checkAvailability(userWalletId = userWalletId)
                     isSettledWithAddress = true
                     emit(if (isAvailable) State.AVAILABLE else State.UNAVAILABLE)
-                } else {
+                }
+                false -> {
                     isSettledWithAddress = false
                     emit(State.UNAVAILABLE)
                 }
