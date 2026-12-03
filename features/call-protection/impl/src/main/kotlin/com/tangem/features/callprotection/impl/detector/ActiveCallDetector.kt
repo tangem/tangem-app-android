@@ -18,9 +18,10 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Detects a phone or messenger call through the global audio mode: telephony sets [AudioManager.MODE_IN_CALL],
- * VoIP apps (WhatsApp, Telegram, …) set [AudioManager.MODE_IN_COMMUNICATION]. Unlike `TelephonyManager` it needs
- * no permission and also sees messenger calls.
+ * Detects a phone or messenger call through the global audio mode: telephony sets [AudioManager.MODE_RINGTONE]
+ * while an incoming call rings and [AudioManager.MODE_IN_CALL] once it is answered, VoIP apps (WhatsApp,
+ * Telegram, …) set [AudioManager.MODE_IN_COMMUNICATION]. Unlike `TelephonyManager` it needs no permission and
+ * also sees messenger calls.
  */
 internal class ActiveCallDetector @Inject constructor(
     @ApplicationContext context: Context,
@@ -53,6 +54,7 @@ internal class ActiveCallDetector @Inject constructor(
 
     @Suppress("InlinedApi")
     private fun isCallMode(mode: Int): Boolean = when (mode) {
+        AudioManager.MODE_RINGTONE,
         AudioManager.MODE_IN_CALL,
         AudioManager.MODE_IN_COMMUNICATION,
         AudioManager.MODE_CALL_SCREENING,
