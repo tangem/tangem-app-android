@@ -45,7 +45,7 @@ internal object PolymarketSoccerCardConverter {
         return PolymarketSoccerCardUM(
             id = card.id(tab),
             title = title,
-            iconUrl = card.markets.firstOrNull()?.iconUrl ?: event.iconUrl,
+            iconUrl = card.markets.firstOrNull()?.iconUrl?.takeIf(String::isNotBlank) ?: event.displayIconUrl,
             volume = stringReference(
                 card.markets.mapNotNull { it.volume }.reduceOrNull(BigDecimal::add).formatPolymarketVolume(),
             ),

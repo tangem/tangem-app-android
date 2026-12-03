@@ -11,6 +11,7 @@ import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Notice
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
+import com.tangem.features.polymarket.impl.soccer.model.soccerEvent
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -130,6 +131,46 @@ internal class PolymarketPositionDetailsConverterTest {
             TangemPriceChange.State(stringReference("$0.00"), TangemPriceChange.Direction.Neutral),
         )
         assertThat(actual.metrics.realizedPnl).isEqualTo(stringReference("<$0.01"))
+    }
+
+    @Test
+    fun `GIVEN a child market position and its match WHEN converted THEN event card and empty header icon use the match`() {
+        // Arrange
+        val position = createPolymarketPosition().copy(
+            parentEventId = "main",
+            eventTitle = "Hull City AFC vs. Nottingham Forest FC - More Markets",
+            iconUrl = "",
+        )
+        val match = soccerEvent(cards = emptyList()).copy(
+            title = "Hull City AFC vs. Nottingham Forest FC",
+            iconUrl = "",
+            imageUrl = null,
+            league = soccerEvent(cards = emptyList()).league.copy(imageUrl = "https://example.com/epl.png"),
+        )
+
+        // Act
+        val actual = converter.convert(PolymarketPositionDetailsConverter.Input(position = position, match = match))
+
+        // Assert
+        assertThat(actual.summary.iconUrl).isEqualTo("https://example.com/epl.png")
+        assertThat(actual.event?.title).isEqualTo(stringReference("Hull City AFC vs. Nottingham Forest FC"))
+        assertThat(actual.event?.iconUrl).isEqualTo("https://example.com/epl.png")
+    }
+
+    @Test
+    fun `GIVEN a child market position before match loads WHEN converted THEN event card falls back to position icon`() {
+        // Arrange
+        val position = createPolymarketPosition().copy(
+            parentEventId = "main",
+            eventTitle = "Hull City AFC vs. Nottingham Forest FC - More Markets",
+            iconUrl = "https://example.com/epl.png",
+        )
+
+        // Act
+        val actual = converter.convert(PolymarketPositionDetailsConverter.Input(position = position))
+
+        // Assert
+        assertThat(actual.event?.iconUrl).isEqualTo("https://example.com/epl.png")
     }
 
     private fun provideTestModels() = listOf(
