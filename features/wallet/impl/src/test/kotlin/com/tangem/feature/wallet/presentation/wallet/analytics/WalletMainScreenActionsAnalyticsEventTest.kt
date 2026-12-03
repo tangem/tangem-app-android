@@ -27,6 +27,10 @@ internal class WalletMainScreenActionsAnalyticsEventTest {
             expected = EventSpec(id = "[Main Screen] Enable Biometric", params = mapOf("State" to "On")),
         ),
         EventModel(
+            event = MainScreen.EnableBiometrics(AnalyticsParam.OnOffState.Off),
+            expected = EventSpec(id = "[Main Screen] Enable Biometric", params = mapOf("State" to "Off")),
+        ),
+        EventModel(
             event = MainScreen.ButtonBuy(status = AnalyticsParam.Status.Success),
             expected = EventSpec(id = "[Main Screen] Button - Buy", params = mapOf("Status" to "Success")),
         ),

@@ -58,7 +58,7 @@ internal class DefaultHotCryptoRepositoryTest {
         // Assert
         coVerify(exactly = 1) { api.getHotCrypto("usd") }
         verify(exactly = 1) {
-            analytics.send(match { it is HotTokenErrorAnalyticsEvent })
+            analytics.send(HotTokenErrorAnalyticsEvent(errorCode = ""))
         }
     }
 
