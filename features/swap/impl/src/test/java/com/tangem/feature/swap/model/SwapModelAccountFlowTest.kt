@@ -1912,6 +1912,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             stubStoredPolymarketAddresses()
             coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns
                 PredictionWithdrawalFailure.AlreadyInFlight.left()
+            coEvery { submitPredictionWithdrawalInteractor.resendUnacknowledged(any(), any()) } returns
+                PredictionWithdrawalFailure.NothingToResend.left()
             val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
             advanceUntilIdle()
             model.enterAmount("5")
@@ -1930,6 +1932,179 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN an unsent withdrawal in flight refused as unlinked WHEN the wallet gets linked THEN the stored batch is resent and tracked`() =
+        runTest {
+            // Arrange
+            stubWithdrawalInFlight(resent = unlinked())
+            coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
+            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
+                mockk<PredictionWithdrawalReceipt>().right()
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerifyOrder {
+                submitPredictionWithdrawalInteractor.resendUnacknowledged(userWalletId, userWalletId.stringValue)
+                polymarketWalletRelinker.relink(userWalletId)
+                submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue)
+                predictionWithdrawalTracker.track(userWalletId)
+            }
+            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.confirm(any()) }
+            verify(exactly = 0) { polymarketWalletRelinker.stopAsking(any()) }
+            assertInProgressAlertShown()
+            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN an unsent withdrawal in flight refused as unlinked WHEN linking is dismissed THEN it is not resent again and stays tracked`() =
+        runTest {
+            // Arrange
+            stubWithdrawalInFlight(resent = unlinked())
+            coEvery { polymarketWalletRelinker.relink(userWalletId) } returns false
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
+            coVerify(exactly = 1) { polymarketWalletRelinker.relink(userWalletId) }
+            verify(exactly = 0) { polymarketWalletRelinker.stopAsking(any()) }
+            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
+            verify(exactly = 1) { predictionWithdrawalTracker.track(userWalletId) }
+            assertInProgressAlertShown()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN an unsent withdrawal in flight WHEN it is refused as unlinked again after linking THEN linking is not asked again`() =
+        runTest {
+            // Arrange
+            stubWithdrawalInFlight(resent = unlinked())
+            coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
+            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
+                unlinked()
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
+            verify(exactly = 1) { polymarketWalletRelinker.stopAsking(userWalletId) }
+            verify(exactly = 1) { predictionWithdrawalTracker.track(userWalletId) }
+            assertInProgressAlertShown()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN an unsent withdrawal in flight WHEN its resend may still have landed THEN linking is not asked and it stays tracked`() =
+        runTest {
+            // Arrange
+            stubWithdrawalInFlight(
+                resent = PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.RelayerUnavailable).left(),
+            )
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { polymarketWalletRelinker.relink(any()) }
+            verify(exactly = 1) { predictionWithdrawalTracker.track(userWalletId) }
+            assertInProgressAlertShown()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN an unsent withdrawal in flight WHEN the relayer refuses its resend THEN an error is shown and nothing is tracked`() =
+        runTest {
+            // Arrange
+            stubWithdrawalInFlight(
+                resent = PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.RelayerRejected(detail = null)).left(),
+            )
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { polymarketWalletRelinker.relink(any()) }
+            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
+            val alert = slot<DialogMessage>()
+            verify(exactly = 1) { messageSender.send(capture(alert)) }
+            assertThat(alert.captured.message)
+                .isNotEqualTo(resourceReference(R.string.prediction_withdraw_in_progress_message))
+            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN an unsent withdrawal in flight WHEN another withdrawal holds its nonce THEN in progress is shown and nothing is tracked`() =
+        runTest {
+            // Arrange
+            stubWithdrawalInFlight(
+                resent = PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.NonceTaken(detail = null)).left(),
+            )
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { polymarketWalletRelinker.relink(any()) }
+            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
+            assertInProgressAlertShown()
+            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN an unsent withdrawal in flight WHEN its resend is accepted THEN it is tracked without linking`() = runTest {
+        // Arrange
+        stubWithdrawalInFlight(resent = mockk<PredictionWithdrawalReceipt>().right())
+        val model = createPredictionWithdrawModel()
+
+        // Act
+        model.uiState.swapButton.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { polymarketWalletRelinker.relink(any()) }
+        coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
+        verify(exactly = 1) { predictionWithdrawalTracker.track(userWalletId) }
+        assertInProgressAlertShown()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN no unsent withdrawal in flight WHEN confirmed THEN it is only tracked`() = runTest {
+        // Arrange
+        stubWithdrawalInFlight()
+        val model = createPredictionWithdrawModel()
+
+        // Act
+        model.uiState.swapButton.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
+        coVerify(exactly = 0) { polymarketWalletRelinker.relink(any()) }
+        verify(exactly = 1) { predictionWithdrawalTracker.track(userWalletId) }
+        assertInProgressAlertShown()
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN a session key operation holds the wallet WHEN confirmed THEN the wallet busy alert is shown`() = runTest {
@@ -2306,6 +2481,26 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         }
         coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns prepared.right()
         return prepared
+    }
+
+    private fun unlinked(): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> =
+        PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left()
+
+    private fun assertInProgressAlertShown() {
+        val alert = slot<DialogMessage>()
+        verify(exactly = 1) { messageSender.send(capture(alert)) }
+        assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.prediction_withdraw_in_progress_message))
+    }
+
+    private fun stubWithdrawalInFlight(
+        resent: Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> =
+            PredictionWithdrawalFailure.NothingToResend.left(),
+    ) {
+        stubPredictionWithdrawal()
+        coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns
+            PredictionWithdrawalFailure.AlreadyInFlight.left()
+        coEvery { submitPredictionWithdrawalInteractor.resendUnacknowledged(userWalletId, userWalletId.stringValue) } returns
+            resent
     }
 
     private fun stubUnlinkedWithdrawal(): PreparedPredictionWithdrawal {

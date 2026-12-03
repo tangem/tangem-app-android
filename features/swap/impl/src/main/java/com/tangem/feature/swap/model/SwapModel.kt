@@ -95,6 +95,7 @@ import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.flow.PredictionWithdrawalTracker
 import com.tangem.domain.polymarket.interactor.PredictionWithdrawalFailure
 import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInteractor
+import com.tangem.domain.polymarket.interactor.recordedNothing
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
 import com.tangem.domain.polymarket.model.PolymarketSigningError
@@ -2289,7 +2290,7 @@ internal class SwapModel @Inject constructor(
         submitPredictionWithdrawalInteractor.prepare(withdrawalParams)
             .flatMap { prepared -> confirmPredictionWithdrawal(prepared) }
             .fold(
-                ifLeft = ::handlePredictionWithdrawalFailure,
+                ifLeft = { failure -> handlePredictionWithdrawalFailure(failure) },
                 ifRight = { showPredictionWithdrawalSent() },
             )
     }
@@ -2300,14 +2301,11 @@ internal class SwapModel @Inject constructor(
         val confirmed = submitPredictionWithdrawalInteractor.confirm(prepared)
         if (!confirmed.isRefusedAsUnlinked()) return confirmed
 
-        val userWalletId = prepared.userWalletId
-
-        val result = if (polymarketWalletRelinker.relink(userWalletId)) {
-            submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = prepared.walletId)
-                .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
-        } else {
-            confirmed
-        }
+        val result = resendPredictionWithdrawalOnceLinked(
+            userWalletId = prepared.userWalletId,
+            walletId = prepared.walletId,
+            refused = confirmed,
+        )
         if (result.isRefusedAsUnlinked()) {
             submitPredictionWithdrawalInteractor.discardUnsent(prepared)
                 .onLeft { TangemLogger.e("onTransferClick: the unlinked withdrawal was not discarded: $it") }
@@ -2315,11 +2313,39 @@ internal class SwapModel @Inject constructor(
         return result
     }
 
+    private suspend fun resendUnacknowledgedPredictionWithdrawal():
+        Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
+        val userWalletId = params.userWalletId
+        val walletId = userWalletId.stringValue
+        val resent = submitPredictionWithdrawalInteractor.resendUnacknowledged(
+            userWalletId = userWalletId,
+            walletId = walletId,
+        )
+        return resendPredictionWithdrawalOnceLinked(userWalletId = userWalletId, walletId = walletId, refused = resent)
+    }
+
+    private suspend fun resendPredictionWithdrawalOnceLinked(
+        userWalletId: UserWalletId,
+        walletId: String,
+        refused: Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt>,
+    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
+        if (!refused.isRefusedAsUnlinked() || !polymarketWalletRelinker.relink(userWalletId)) return refused
+
+        return submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = walletId)
+            .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
+    }
+
     private fun Either<PredictionWithdrawalFailure, *>.isRefusedAsUnlinked(): Boolean =
         leftOrNull() == PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized)
 
     private fun PredictionWithdrawalFailure.isAnotherWithdrawalInFlight(): Boolean =
         (this as? PredictionWithdrawalFailure.Rejected)?.error is PredictionWithdrawError.NonceTaken
+
+    private fun showAnotherPredictionWithdrawalInFlight() {
+        TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
+        startLoadingQuotesFromLastState()
+        showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+    }
 
     private fun showPredictionWithdrawalSent() {
         predictionWithdrawalTracker.track(params.userWalletId)
@@ -2349,16 +2375,33 @@ internal class SwapModel @Inject constructor(
         )
     }
 
-    private fun handlePredictionWithdrawalFailure(failure: PredictionWithdrawalFailure) {
+    private suspend fun handlePredictionWithdrawalFailure(failure: PredictionWithdrawalFailure) {
         if (failure.isAnotherWithdrawalInFlight()) {
-            TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
-            startLoadingQuotesFromLastState()
-            showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+            showAnotherPredictionWithdrawalInFlight()
             return
         }
         when (failure) {
             PredictionWithdrawalFailure.AlreadyInFlight -> {
                 TangemLogger.i("onTransferClick: a prediction withdrawal is already in flight, tracking it")
+                val resent = resendUnacknowledgedPredictionWithdrawal()
+                if (resent.leftOrNull()?.isAnotherWithdrawalInFlight() == true) {
+                    showAnotherPredictionWithdrawalInFlight()
+                    return
+                }
+                val refusal = (resent.leftOrNull() as? PredictionWithdrawalFailure.Rejected)?.error
+                if (refusal?.recordedNothing() == true) {
+                    TangemLogger.e("onTransferClick: the prediction withdrawal in flight was refused: $refusal")
+                    startLoadingQuotesFromLastState()
+                    showAlert()
+                    return
+                }
+                resent.onLeft { notResent ->
+                    if (notResent != PredictionWithdrawalFailure.NothingToResend) {
+                        TangemLogger.e(
+                            "onTransferClick: the prediction withdrawal in flight was not resent: $notResent",
+                        )
+                    }
+                }
                 predictionWithdrawalTracker.track(params.userWalletId)
                 startLoadingQuotesFromLastState()
                 showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
