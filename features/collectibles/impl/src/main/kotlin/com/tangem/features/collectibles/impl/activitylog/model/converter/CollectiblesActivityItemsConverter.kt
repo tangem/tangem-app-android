@@ -17,6 +17,7 @@ import com.tangem.core.ui.utils.toDateFormatWithTodayYesterday
 import com.tangem.domain.collectibles.models.CollectibleActivityEvent
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.ActivityItemUM
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
+import com.tangem.features.collectibles.impl.common.formatter.toBriefAddress
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -112,11 +113,14 @@ internal class CollectiblesActivityItemsConverter(
         onClick = { onEventClick(event) },
     )
 
-    private fun addressSubtitle(@StringRes template: Int, address: String) = TangemTransactionRow.Subtitle.Entity(
-        template = resourceReference(id = template, formatArgs = wrappedList(address)),
-        avatar = TangemAvatar.UiState.Address(address = address),
-        address = address,
-    )
+    private fun addressSubtitle(@StringRes template: Int, address: String): TangemTransactionRow.Subtitle.Entity {
+        val briefAddress = address.toBriefAddress()
+        return TangemTransactionRow.Subtitle.Entity(
+            template = resourceReference(id = template, formatArgs = wrappedList(briefAddress)),
+            avatar = TangemAvatar.UiState.Address(address = address),
+            address = briefAddress,
+        )
+    }
 
     private fun cardSubtitle(card: CollectibleActivityEvent.Card) = TangemTransactionRow.Subtitle.Text(
         label = stringReference(card.title),
