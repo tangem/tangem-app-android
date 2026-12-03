@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.ds2.row.TangemRow
@@ -34,7 +35,7 @@ import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.extensions.resolveReference
-import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesStatus
@@ -47,8 +48,7 @@ internal fun CollectiblesRecentOpenings(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        // TODO([REDACTED_TASK_KEY]): replace with a Lokalise key
-        CollectiblesSectionHeading(title = stringReference("Recent openings"))
+        CollectiblesSectionHeading(title = resourceReference(R.string.collectibles_machine_recent_openings_section))
         Box(
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -199,7 +199,7 @@ private class CollectiblesRecentOpeningsProvider :
         CollectiblesMachineDetailsUM.RecentOpeningsUM.Content(CollectiblesRecentOpeningsPreviewData.singleOpening),
         CollectiblesMachineDetailsUM.RecentOpeningsUM.Loading,
         CollectiblesMachineDetailsUM.RecentOpeningsUM.Error(
-            message = stringReference("Failed to load recent openings.\nTap to reload"),
+            message = resourceReference(R.string.collectibles_machine_recent_openings_load_error),
             onReloadClick = {},
         ),
     )
