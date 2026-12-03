@@ -80,7 +80,7 @@ internal class PolymarketBetConverterTest {
     }
 
     @Test
-    fun `GIVEN a held outcome with no price at all WHEN converted THEN its value is a dash`() {
+    fun `GIVEN a held outcome priced at zero WHEN converted THEN it is valued as a full loss`() {
         // Arrange
         val held = PolymarketHeldOutcomes(positions = mapOf(ASSET to position(size = "10", avgPrice = "0.40", curPrice = "0")))
 
@@ -88,7 +88,11 @@ internal class PolymarketBetConverterTest {
         val bet = convert(held)
 
         // Assert
-        assertThat(bet?.value).isEqualTo(PolymarketBetUM.Value.Status(stringReference(DASH_SIGN)))
+        assertThat(bet?.value).isEqualTo(
+            PolymarketBetUM.Value.Change(
+                TangemPriceChange.State(stringReference("${money("0")} (-100.00%)"), TangemPriceChange.Direction.Down),
+            ),
+        )
     }
 
     @Test

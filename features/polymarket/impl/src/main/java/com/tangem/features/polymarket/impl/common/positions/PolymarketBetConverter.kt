@@ -56,7 +56,7 @@ internal object PolymarketBetConverter {
             outcome = outcome,
             accent = accent,
             shares = shares(position.size),
-            value = value(position = position, price = bid ?: position.curPrice?.takeIf { it.signum() > 0 }),
+            value = value(position = position, price = bid ?: position.curPrice),
             cashOut = bid?.let { price ->
                 resourceReference(
                     R.string.prediction_crypto_cash_out_amount,

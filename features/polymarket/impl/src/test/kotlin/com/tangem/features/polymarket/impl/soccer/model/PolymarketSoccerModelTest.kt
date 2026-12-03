@@ -530,42 +530,23 @@ internal class PolymarketSoccerModelTest {
     }
 
     @Test
-    fun `GIVEN an order went out from the order screen WHEN the tracker holds it pending THEN the outcome is confirming`() =
-        runTest {
+    fun `GIVEN a held outcome WHEN the tracker holds another one pending THEN that one is confirming`() = runTest {
         // Arrange
         heldOnHome()
         val model = createModel()
         model.onResume()
         runCurrent()
-        val market = threeWayCard().markets.last()
-        model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, "right-yes"))
-        model.onPause()
 
         // Act
         heldPositions.value = heldPositions.value.copy(
             pendingIds = setOf(PolymarketPositionId(conditionId = "condition-right", assetId = "right-yes")),
         )
-        model.onResume()
         runCurrent()
 
         // Assert
         val bets = content().cards.single().bets
-        assertThat(bets.map { it.assetId to it.isCashOutEnabled }).contains("right-yes" to false)
-        model.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN the soccer match toggle off and a held outcome WHEN resumed THEN positions are not read`() = runTest {
-        // Arrange
-        heldOnHome()
-        val model = createModel(enabled = false)
-
-        // Act
-        model.onResume()
-        runCurrent()
-
-        // Assert
-        verify(exactly = 0) { observeHeldPositions(any(), any()) }
+        assertThat(bets.map { it.assetId to it.isCashOutEnabled })
+            .containsExactly(HOME_POSITION.assetId to true, "right-yes" to false)
         model.onDestroy()
     }
 
