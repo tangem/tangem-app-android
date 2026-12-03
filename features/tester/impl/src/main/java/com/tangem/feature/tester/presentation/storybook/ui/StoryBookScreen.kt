@@ -16,7 +16,6 @@ import com.tangem.feature.tester.presentation.storybook.entity.PolymarketProbabi
 import com.tangem.feature.tester.presentation.storybook.entity.PolymarketCryptoChartStory
 import com.tangem.feature.tester.presentation.storybook.page.polymarket.crypto.PolymarketCryptoChartStory
 import com.tangem.feature.tester.presentation.storybook.entity.PolymarketEventChartStory
-import com.tangem.feature.tester.presentation.storybook.entity.OpportunitiesBGStory
 import com.tangem.feature.tester.presentation.storybook.entity.PlaceholderStory
 import com.tangem.feature.tester.presentation.storybook.entity.ProgressIndicatorStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemBadgeStory
@@ -88,7 +87,6 @@ import com.tangem.feature.tester.presentation.storybook.page.ds.tokenrowv2.Tange
 import com.tangem.feature.tester.presentation.storybook.page.ds.transactionrow.TangemTransactionRowStory
 import com.tangem.feature.tester.presentation.storybook.page.ds.topnavigation.TangemTopNavigationStory
 import com.tangem.feature.tester.presentation.storybook.page.headerrow.TangemHeaderRowStory
-import com.tangem.feature.tester.presentation.storybook.page.opportunities.OpportunitiesBGStory
 import com.tangem.feature.tester.presentation.storybook.page.pagerindicator.TangemPagerIndicatorStory
 import com.tangem.feature.tester.presentation.storybook.page.placeholder.PlaceholderStory
 import com.tangem.feature.tester.presentation.storybook.page.polymarket.counter.PolymarketCounterStory
@@ -126,7 +124,6 @@ internal fun StoryBookScreen(state: StoryBookUM, modifier: Modifier = Modifier) 
                 StoriesV2Story -> StoriesV2Story()
                 is NorthernLightsStory -> NorthernLightsStory(state = storyState)
                 is TangemBadgeStory -> TangemBadgeStory(state = storyState)
-                OpportunitiesBGStory -> OpportunitiesBGStory()
                 is TangemCheckboxStory -> TangemCheckboxStory(state = storyState)
                 is TangemTokenRowStory -> TangemTokenRowStory(state = storyState)
                 is TangemHeaderRowStory -> TangemHeaderRowStory(state = storyState)

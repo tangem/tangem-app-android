@@ -87,6 +87,7 @@ import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
 import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.collectibles.usecase.WithdrawFromCollectiblesVaultUseCase
@@ -94,6 +95,7 @@ import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.flow.PredictionWithdrawalTracker
 import com.tangem.domain.polymarket.interactor.PredictionWithdrawalFailure
 import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInteractor
+import com.tangem.domain.polymarket.interactor.recordedNothing
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
 import com.tangem.domain.polymarket.model.PolymarketSigningError
@@ -133,7 +135,9 @@ import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
 import com.tangem.domain.txhistory.fetcher.TxHistoryFetchTrigger
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.feature.swap.analytics.SwapEvents
+import com.tangem.feature.swap.analytics.SwapFlowAnalyticsTracker
 import com.tangem.feature.swap.analytics.SwapQuotePerformanceTracker
+import com.tangem.feature.swap.analytics.toFeeTokenKind
 import com.tangem.core.analytics.api.PerformanceTracer
 import com.tangem.feature.swap.component.SwapFeeSelectorBlockComponent
 import com.tangem.feature.swap.component.slippage.SwapSlippageComponent
@@ -382,6 +386,10 @@ internal class SwapModel @Inject constructor(
     private val transferModeDebouncer = Debouncer()
     private val singleTaskScheduler = SingleTaskScheduler<Map<SwapProvider, SwapState>>()
     private val performanceTracker = SwapQuotePerformanceTracker(performanceTracer)
+    private val flowAnalyticsTracker = SwapFlowAnalyticsTracker(
+        analyticsEventHandler = analyticsEventHandler,
+        isEnabled = { swapFeatureToggles.isMaxFeeCoverageEnabled },
+    )
 
     val dataStateStateFlow = MutableStateFlow(SwapProcessDataState())
     var dataState
@@ -632,6 +640,7 @@ internal class SwapModel @Inject constructor(
         singleTaskScheduler.cancelTask()
         swapInteractor.clearTronReapprovals()
         performanceTracker.onDestroy()
+        flowAnalyticsTracker.onDestroy()
         super.onDestroy()
     }
 
@@ -1319,6 +1328,7 @@ internal class SwapModel @Inject constructor(
             )
             feeSelectorRepository.state.value = FeeSelectorUM.Loading
             performanceTracker.onLoadingStarted(toProvidersList.size)
+            flowAnalyticsTracker.onAmountEntered()
         }
         singleTaskScheduler.scheduleTask(
             modelScope,
@@ -1972,6 +1982,16 @@ internal class SwapModel @Inject constructor(
                             showAlert(resourceReference(R.string.swapping_fee_estimation_error_text))
                             return@onSuccess
                         }
+                        val dexTransaction =
+                            lastLoadedQuotesState.swapDataModel?.transaction as? ExpressTransactionModel.DEX
+                        flowAnalyticsTracker.onSwapSent(
+                            providerType = provider.type.name,
+                            providerId = provider.providerId,
+                            network = fromSwapCurrencyStatus.currency.network.rawId,
+                            feeToken = swapFee.selectedFeeToken.currency.toFeeTokenKind(),
+                            expressGas = dexTransaction?.gas,
+                            sentGas = (swapFee.fee as? Fee.Ethereum)?.gasLimit,
+                        )
                         sendTransactionSentEvent(
                             fromToken = fromSwapCurrencyStatus.currency,
                             feeType = AnalyticsParam.FeeType.fromString(swapFee.feeBucket.toAnalyticsName()),
@@ -2270,7 +2290,7 @@ internal class SwapModel @Inject constructor(
         submitPredictionWithdrawalInteractor.prepare(withdrawalParams)
             .flatMap { prepared -> confirmPredictionWithdrawal(prepared) }
             .fold(
-                ifLeft = ::handlePredictionWithdrawalFailure,
+                ifLeft = { failure -> handlePredictionWithdrawalFailure(failure) },
                 ifRight = { showPredictionWithdrawalSent() },
             )
     }
@@ -2281,14 +2301,12 @@ internal class SwapModel @Inject constructor(
         val confirmed = submitPredictionWithdrawalInteractor.confirm(prepared)
         if (!confirmed.isRefusedAsUnlinked()) return confirmed
 
-        val userWalletId = prepared.userWalletId
-
-        val result = if (polymarketWalletRelinker.relink(userWalletId)) {
-            submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = prepared.walletId)
-                .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
-        } else {
-            confirmed
-        }
+        val result = resendPredictionWithdrawalOnceLinked(
+            userWalletId = prepared.userWalletId,
+            walletId = prepared.walletId,
+            refused = confirmed,
+            followsRefusal = true,
+        )
         if (result.isRefusedAsUnlinked()) {
             submitPredictionWithdrawalInteractor.discardUnsent(prepared)
                 .onLeft { TangemLogger.e("onTransferClick: the unlinked withdrawal was not discarded: $it") }
@@ -2296,11 +2314,55 @@ internal class SwapModel @Inject constructor(
         return result
     }
 
+    private suspend fun resendUnacknowledgedPredictionWithdrawal():
+        Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
+        val userWalletId = params.userWalletId
+        val walletId = userWalletId.stringValue
+        val resent = submitPredictionWithdrawalInteractor.resendUnacknowledged(
+            userWalletId = userWalletId,
+            walletId = walletId,
+        )
+        return resendPredictionWithdrawalOnceLinked(
+            userWalletId = userWalletId,
+            walletId = walletId,
+            refused = resent,
+            followsRefusal = false,
+        )
+    }
+
+    private suspend fun resendPredictionWithdrawalOnceLinked(
+        userWalletId: UserWalletId,
+        walletId: String,
+        refused: Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt>,
+        followsRefusal: Boolean,
+    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
+        if (!refused.isRefusedAsUnlinked() || !polymarketWalletRelinker.relink(userWalletId)) return refused
+
+        return submitPredictionWithdrawalInteractor.resend(
+            userWalletId = userWalletId,
+            walletId = walletId,
+            followsRefusal = followsRefusal,
+        )
+            .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
+    }
+
     private fun Either<PredictionWithdrawalFailure, *>.isRefusedAsUnlinked(): Boolean =
         leftOrNull() == PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized)
 
     private fun PredictionWithdrawalFailure.isAnotherWithdrawalInFlight(): Boolean =
         (this as? PredictionWithdrawalFailure.Rejected)?.error is PredictionWithdrawError.NonceTaken
+
+    private fun showAnotherPredictionWithdrawalInFlight() {
+        TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
+        startLoadingQuotesFromLastState()
+        showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+    }
+
+    private fun trackPredictionWithdrawalInFlight() {
+        predictionWithdrawalTracker.track(params.userWalletId)
+        startLoadingQuotesFromLastState()
+        showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+    }
 
     private fun showPredictionWithdrawalSent() {
         predictionWithdrawalTracker.track(params.userWalletId)
@@ -2330,23 +2392,47 @@ internal class SwapModel @Inject constructor(
         )
     }
 
-    private fun handlePredictionWithdrawalFailure(failure: PredictionWithdrawalFailure) {
+    private suspend fun handlePredictionWithdrawalFailure(failure: PredictionWithdrawalFailure) {
         if (failure.isAnotherWithdrawalInFlight()) {
-            TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
-            startLoadingQuotesFromLastState()
-            showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+            showAnotherPredictionWithdrawalInFlight()
             return
         }
         when (failure) {
+            PredictionWithdrawalFailure.Unconfirmed -> {
+                TangemLogger.i("onTransferClick: the resent prediction withdrawal is unconfirmed, tracking it")
+                trackPredictionWithdrawalInFlight()
+            }
             PredictionWithdrawalFailure.AlreadyInFlight -> {
                 TangemLogger.i("onTransferClick: a prediction withdrawal is already in flight, tracking it")
-                predictionWithdrawalTracker.track(params.userWalletId)
-                startLoadingQuotesFromLastState()
-                showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+                val resent = resendUnacknowledgedPredictionWithdrawal()
+                if (resent.leftOrNull()?.isAnotherWithdrawalInFlight() == true) {
+                    showAnotherPredictionWithdrawalInFlight()
+                    return
+                }
+                val refusal = (resent.leftOrNull() as? PredictionWithdrawalFailure.Rejected)?.error
+                if (refusal?.recordedNothing() == true) {
+                    TangemLogger.e("onTransferClick: the prediction withdrawal in flight was refused: $refusal")
+                    startLoadingQuotesFromLastState()
+                    showAlert()
+                    return
+                }
+                resent.onLeft { notResent ->
+                    if (notResent != PredictionWithdrawalFailure.NothingToResend) {
+                        TangemLogger.e(
+                            "onTransferClick: the prediction withdrawal in flight was not resent: $notResent",
+                        )
+                    }
+                }
+                trackPredictionWithdrawalInFlight()
             }
-            PredictionWithdrawalFailure.WalletBusy -> {
+            is PredictionWithdrawalFailure.WalletBusy -> {
                 startLoadingQuotesFromLastState()
-                showAlert(resourceReference(R.string.prediction_session_key_wallet_busy))
+                val message = if (failure.by == PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE) {
+                    R.string.prediction_session_key_wallet_busy
+                } else {
+                    R.string.prediction_session_key_toast_busy
+                }
+                showAlert(resourceReference(message))
             }
             is PredictionWithdrawalFailure.SigningFailed -> {
                 if (failure.error == PolymarketSigningError.UserCancelled) {
@@ -2929,9 +3015,22 @@ internal class SwapModel @Inject constructor(
      * amount. While the fee sheet is open quotes are paused, and the next quote after it closes asks again.
      */
     private fun requoteIfFeeAdjustedAmountChanged(state: SwapState.QuotesLoadedState): Boolean {
+        // The fee in an open sheet isn't final yet, so neither the cut amount nor Amount Ready is decided
+        if (isFeeChoosingInProgress) return false
         val nextState = dataState.withFeeAdjustedRequestFor(state)
-            ?.takeIf { swapFeatureToggles.isMaxFeeCoverageEnabled && !isFeeChoosingInProgress }
-        if (nextState == null) return false
+            ?.takeIf { swapFeatureToggles.isMaxFeeCoverageEnabled }
+        if (nextState == null) {
+            // A fee can still land on the previous amount's quote
+            if (dataState.isSelectedQuoteForRequest(state)) {
+                flowAnalyticsTracker.onAmountReady(
+                    providerType = state.swapProvider.type.name,
+                    isTokenFee = getSelectedSwapFee()?.selectedFeeToken?.currency is CryptoCurrency.Token,
+                    isReduced = dataState.isRequestFeeAdjusted,
+                )
+            }
+            return false
+        }
+        flowAnalyticsTracker.onRequote()
         dataState = nextState
         // Only the chosen provider's quote decides whether the cut amount fits; the rest catch up on the next tick.
         // A CEX-like fee doesn't depend on the quote, so it isn't reloaded.
@@ -4021,7 +4120,13 @@ internal class SwapModel @Inject constructor(
             }
         }
 
-        override suspend fun loadFee(): Either<GetFeeError, TransactionFee> {
+        override suspend fun loadFee(): Either<GetFeeError, TransactionFee> = flowAnalyticsTracker.traceFeeLoad(
+            providerType = dataState.selectedProvider?.type?.name,
+            feeToken = SwapEvents.FeeTokenKind.COIN,
+            load = ::loadCoinFee,
+        )
+
+        private suspend fun loadCoinFee(): Either<GetFeeError, TransactionFee> {
             val fromSwapCurrencyStatus =
                 dataState.fromSwapCurrencyStatus ?: return Either.Left(GetFeeError.UnknownError)
             val isFeePaidOnlyInAccountToken = fromSwapCurrencyStatus.account is Account.Money
@@ -4108,6 +4213,16 @@ internal class SwapModel @Inject constructor(
         }
 
         override suspend fun loadFeeExtended(
+            selectedToken: CryptoCurrencyStatus?,
+        ): Either<GetFeeError, TransactionFeeExtended> = flowAnalyticsTracker.traceFeeLoad(
+            providerType = dataState.selectedProvider?.type?.name,
+            feeToken = selectedToken?.currency.toFeeTokenKind(),
+            isFallback = { it is GetFeeError.GaslessError.NetworkIsNotSupported },
+        ) {
+            loadFeeExtendedFor(selectedToken)
+        }
+
+        private suspend fun loadFeeExtendedFor(
             selectedToken: CryptoCurrencyStatus?,
         ): Either<GetFeeError, TransactionFeeExtended> {
             val fromSwapCurrencyStatus =

@@ -2,6 +2,8 @@ package com.tangem.data.txhistory.list.chain
 
 import com.tangem.data.txhistory.list.FinishedJointOperations
 import com.google.common.truth.Truth.assertThat
+import com.tangem.data.txhistory.list.EarnVaultOverlay
+import com.tangem.data.txhistory.list.EarnVaultTransfers
 import com.tangem.domain.express.models.ExchangeTransaction
 import com.tangem.domain.express.models.ExpressAsset.ID as ExpressAssetId
 import com.tangem.domain.express.models.ExpressExchangeStatus
@@ -11,8 +13,10 @@ import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.quotes.GetCurrencyUSDQuoteUseCase
+import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistoryEnvironment
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistoryState
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryListBatchFlow
@@ -27,6 +31,9 @@ import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.BatchListState
 import com.tangem.pagination.PaginationStatus
 import com.tangem.test.core.getEmittedValues
+import com.tangem.test.mock.earn.MockEarnVault
+import com.tangem.utils.annotations.RemoveWithToggle
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -39,6 +46,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.plus
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -63,6 +71,14 @@ internal class BsdkOnChainHistoryTest {
     private val currencyUSDQuote = mockk<GetCurrencyUSDQuoteUseCase>()
     private val finishedJointOperations = mockk<FinishedJointOperations> {
         every { observe(any(), any(), any()) } returns flowOf(emptyList())
+    }
+    private val earnVaultTransfers = mockk<EarnVaultTransfers>()
+    private val txHistoryFeatureToggles = mockk<TxHistoryFeatureToggles>()
+
+    @BeforeEach
+    fun resetVaultOverlay() {
+        clearMocks(earnVaultTransfers)
+        every { earnVaultTransfers.observe(any(), any(), any()) } returns flowOf(EarnVaultOverlay.EMPTY)
     }
 
     // region state mapping
@@ -123,6 +139,24 @@ internal class BsdkOnChainHistoryTest {
 
         val enriched = (states.last() as HistoryState.Content).items.filterIsInstance<ExpressTx.Swap>().single()
         assertThat(enriched.txInfo).isInstanceOf(OnChainTx.BSDK::class.java)
+    }
+
+    @Test
+    fun `GIVEN vault operation WHEN loading THEN row absorbs its on-chain tx in Content`() = runTest {
+        // Arrange
+        val vaultRow = createVaultTx(txHash = "match")
+        every { earnVaultTransfers.observe(userWalletId, currency, any()) } returns
+            flowOf(EarnVaultOverlay(shown = listOf(vaultRow), claimOnly = emptyList()))
+
+        // Act
+        val states = collect(state(items = 25, status = PaginationStatus.EndOfPagination, firstTxHash = "match"))
+        advanceUntilIdle()
+
+        // Assert
+        val items = (states.last() as HistoryState.Content).items
+        val actual = items.filterIsInstance<EarnVaultTx>().single()
+        assertThat(actual.legs.map { it.txInfo.txHash }).containsExactly("match")
+        assertThat(items).hasSize(25)
     }
 
     // endregion
@@ -301,6 +335,55 @@ internal class BsdkOnChainHistoryTest {
 
     // endregion
 
+    // region account activation toggle
+
+    @RemoveWithToggle("AND_19401_XRPL_ACCOUNT_ACTIVATION_ENABLED")
+    @Test
+    fun `GIVEN account activation toggle off WHEN loading THEN activation row is hidden`() = runTest {
+        // Arrange
+        val received = createTxInfo(txHash = "activation", isOutgoing = false)
+        val activation = createTxInfo(
+            txHash = "activation",
+            isOutgoing = false,
+            type = TxInfo.TransactionType.AccountActivation,
+        )
+
+        // Act
+        val states = collect(
+            batchState = state(txs = listOf(received, activation), status = PaginationStatus.EndOfPagination),
+            isAccountActivationEnabled = false,
+        )
+        advanceUntilIdle()
+
+        // Assert
+        val items = (states.last() as HistoryState.Content).items
+        assertThat(items).containsExactly(OnChainTx.BSDK(received))
+    }
+
+    @Test
+    fun `GIVEN account activation toggle on WHEN loading THEN activation row is shown`() = runTest {
+        // Arrange
+        val received = createTxInfo(txHash = "activation", isOutgoing = false)
+        val activation = createTxInfo(
+            txHash = "activation",
+            isOutgoing = false,
+            type = TxInfo.TransactionType.AccountActivation,
+        )
+
+        // Act
+        val states = collect(
+            batchState = state(txs = listOf(received, activation), status = PaginationStatus.EndOfPagination),
+            isAccountActivationEnabled = true,
+        )
+        advanceUntilIdle()
+
+        // Assert
+        val items = (states.last() as HistoryState.Content).items
+        assertThat(items).containsExactly(OnChainTx.BSDK(received), OnChainTx.BSDK(activation))
+    }
+
+    // endregion
+
     // region auto-load
 
     @Test
@@ -358,9 +441,10 @@ internal class BsdkOnChainHistoryTest {
         batchState: BatchListState<Int, PaginationWrapper<TxInfo>>,
         express: List<ExpressTx> = emptyList(),
         usdQuote: BigDecimal? = null,
+        isAccountActivationEnabled: Boolean = true,
     ): List<HistoryState> {
         stubRepository(batchState, express)
-        return getEmittedValues(createSut(usdQuote).history())
+        return getEmittedValues(createSut(usdQuote, isAccountActivationEnabled = isAccountActivationEnabled).history())
     }
 
     /**
@@ -407,12 +491,16 @@ internal class BsdkOnChainHistoryTest {
     private fun TestScope.createSut(
         usdQuote: BigDecimal? = null,
         shouldUseCacheWhenOffline: Boolean = false,
+        isAccountActivationEnabled: Boolean = true,
     ): BsdkOnChainHistory {
         coEvery { currencyUSDQuote(rawCurrencyId) } returns usdQuote
+        every { txHistoryFeatureToggles.isAccountActivationEnabled } returns isAccountActivationEnabled
         return BsdkOnChainHistory(
             repository = repository,
             currencyUSDQuote = currencyUSDQuote,
             finishedJointOperations = finishedJointOperations,
+            earnVaultTransfers = earnVaultTransfers,
+            txHistoryFeatureToggles = txHistoryFeatureToggles,
             env = HistoryEnvironment(
                 userWalletId = userWalletId,
                 currency = currency,
@@ -470,6 +558,12 @@ internal class BsdkOnChainHistoryTest {
         status = TxInfo.TransactionStatus.Confirmed,
         type = type,
         amount = amount,
+    )
+
+    private fun createVaultTx(txHash: String) = EarnVaultTx(
+        operation = MockEarnVault.createEarnVaultOperation(id = "vault-1", txHash = txHash),
+        isIncoming = false,
+        legs = emptyList(),
     )
 
     private fun createSwap(matchHash: String) = ExpressTx.Swap(

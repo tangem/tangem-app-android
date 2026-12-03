@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.verified
 
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import javax.annotation.concurrent.Immutable
 

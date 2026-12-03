@@ -83,7 +83,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
     }
 
     private fun onTermsClick() {
-        urlOpener.openUrl(TangemPayConstants.tangemPayLink())
+        urlOpener.openUrl(TangemPayConstants.virtualAccountTermsLink())
     }
 
     private fun showErrorDialog() {

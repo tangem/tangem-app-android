@@ -11,6 +11,11 @@ object TangemPayTestTags {
     // KYC (Sumsub) loading screen the onboarding hands over to
     const val KYC_SCREEN = "TANGEM_PAY_KYC_SCREEN"
 
+    // 'You're verified' screen
+    const val VERIFIED_SUCCESS_ICON = "TANGEM_PAY_VERIFIED_SUCCESS_ICON"
+    const val VERIFIED_MONEY_ACCOUNT_ROW = "TANGEM_PAY_VERIFIED_MONEY_ACCOUNT_ROW"
+    const val VERIFIED_PAYMENT_ACCOUNT_ROW = "TANGEM_PAY_VERIFIED_PAYMENT_ACCOUNT_ROW"
+
     // Region restriction screen the onboarding deeplink shows for an INVALID link
     const val ONBOARDING_UNAVAILABLE_ICON = "TANGEM_PAY_ONBOARDING_UNAVAILABLE_ICON"
 
@@ -20,6 +25,7 @@ object TangemPayTestTags {
     const val PAYMENT_ACCOUNT_INACTIVE_BADGE = "TANGEM_PAY_PAYMENT_ACCOUNT_INACTIVE_BADGE"
     const val PAYMENT_ACCOUNT_CARD_BUTTON = "TANGEM_PAY_PAYMENT_ACCOUNT_CARD_BUTTON"
     const val PAYMENT_ACCOUNT_CARD_FROZEN_ICON = "TANGEM_PAY_PAYMENT_ACCOUNT_CARD_FROZEN_ICON"
+    const val PAYMENT_ACCOUNT_CARD_IN_PROGRESS_ICON = "TANGEM_PAY_PAYMENT_ACCOUNT_CARD_IN_PROGRESS_ICON"
     const val PAYMENT_ACCOUNT_ADD_CARD_BUTTON = "TANGEM_PAY_PAYMENT_ACCOUNT_ADD_CARD_BUTTON"
 
     // Reload button shown in the transaction-history "failed to load" state
@@ -56,6 +62,7 @@ object TangemPayTestTags {
 
     // Card page top bar more-actions menu (redesign)
     const val CARD_PAGE_MORE_BUTTON = "TANGEM_PAY_CARD_PAGE_MORE_BUTTON"
+    const val CARD_ACTIONS_BUTTON = "TANGEM_PAY_CARD_ACTIONS_BUTTON"
 
     // 'Close your card?' confirmation bottom sheet
     const val CLOSE_CARD_SHEET_ICON = "TANGEM_PAY_CLOSE_CARD_SHEET_ICON"

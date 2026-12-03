@@ -18,6 +18,7 @@ import com.tangem.domain.yield.supply.status.YieldModuleStatusContributionFetche
 import com.tangem.domain.yield.supply.status.YieldModuleStatusContributionProvider
 import com.tangem.domain.yield.supply.status.YieldModuleStatusFetcher
 import com.tangem.domain.yield.supply.status.YieldModuleStatusSupplier
+import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.utils.coroutines.AppCoroutineScope
 import dagger.Module
 import dagger.Provides
@@ -63,8 +64,12 @@ internal object YieldModuleStatusModule {
     @Provides
     fun provideYieldSupplyBalanceFetcher(
         yieldModuleStatusFetcher: YieldModuleStatusFetcher,
+        jointAccountFeatureToggles: JointAccountFeatureToggles,
     ): YieldSupplyBalanceFetcher {
-        return YieldModuleStatusContributionFetcher(yieldModuleStatusFetcher = yieldModuleStatusFetcher)
+        return YieldModuleStatusContributionFetcher(
+            yieldModuleStatusFetcher = yieldModuleStatusFetcher,
+            isJointAccountYieldModeEnabled = { jointAccountFeatureToggles.isJointAccountYieldModeEnabled },
+        )
     }
 
     @Provides
@@ -77,10 +82,12 @@ internal object YieldModuleStatusModule {
     fun provideYieldSupplyBalanceProvider(
         yieldModuleStatusSupplier: YieldModuleStatusSupplier,
         wrappedNativeFactory: YieldSupplyWrappedNativeFactory,
+        jointAccountFeatureToggles: JointAccountFeatureToggles,
     ): YieldSupplyBalanceProvider {
         return YieldModuleStatusContributionProvider(
             yieldModuleStatusSupplier = yieldModuleStatusSupplier,
             wrappedNativeFactory = wrappedNativeFactory,
+            isJointAccountYieldModeEnabled = { jointAccountFeatureToggles.isJointAccountYieldModeEnabled },
         )
     }
 

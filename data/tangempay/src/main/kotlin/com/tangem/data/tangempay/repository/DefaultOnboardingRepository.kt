@@ -41,6 +41,7 @@ import com.tangem.domain.tangempay.model.AccountFeeGroupType
 import com.tangem.domain.tangempay.model.CustomerInfo
 import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.repository.OnboardingRepository
+import com.tangem.domain.tangempay.repository.TangemPayKycStore
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
@@ -49,6 +50,8 @@ import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.wallets.derivations.DerivationsRepository
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.coroutines.runSuspendCatching
+import com.tangem.utils.logging.TangemLogger
 import dagger.Lazy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -77,6 +80,7 @@ internal class DefaultOnboardingRepository @Inject constructor(
     private val orderPoller: Lazy<OrderPoller>,
     private val ordersStore: OrdersStore,
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
+    private val kycStore: TangemPayKycStore,
 ) : OnboardingRepository {
 
     override suspend fun validateDeeplink(link: String): Either<TangemPayApiError, Boolean> {
@@ -327,7 +331,7 @@ internal class DefaultOnboardingRepository @Inject constructor(
         response: CustomerMeResponse.Result,
     ): CustomerInfo {
         val customerInfo = CustomerInfoConverter.convert(response)
-        sendKycAnalytics(customerInfo.kycStatus)
+        sendKycAnalytics(userWalletId = userWalletId, kycStatus = customerInfo.kycStatus)
 
         // Keep the per-card frozen state up to date for every card.
         customerInfo.cardProductInstances.forEach { instance ->
@@ -337,17 +341,25 @@ internal class DefaultOnboardingRepository @Inject constructor(
         return customerInfo.also { customerInfoStore.update { cache -> cache + (userWalletId to it) } }
     }
 
-    private fun sendKycAnalytics(kycStatus: KycStatus) {
-        val event = when (kycStatus) {
-            KycStatus.APPROVED -> TangemPayAnalyticsEvents.KycPassedAndOrderCreated()
-            KycStatus.REJECTED -> TangemPayAnalyticsEvents.KycRejected()
+    private suspend fun sendKycAnalytics(userWalletId: UserWalletId, kycStatus: KycStatus) {
+        if (kycStatus == KycStatus.UNKNOWN) return
+
+        val isStatusChanged = rememberKycStatus(userWalletId, kycStatus)
+        when (kycStatus) {
+            KycStatus.APPROVED -> analytics.send(TangemPayAnalyticsEvents.KycPassedAndOrderCreated())
+            KycStatus.REJECTED -> if (isStatusChanged) analytics.send(TangemPayAnalyticsEvents.KycRejected())
             KycStatus.UNKNOWN,
             KycStatus.REQUIRED,
             KycStatus.INIT,
             KycStatus.PENDING,
-            -> return
+            -> Unit
         }
-        analytics.send(event)
+    }
+
+    private suspend fun rememberKycStatus(userWalletId: UserWalletId, kycStatus: KycStatus): Boolean {
+        return runSuspendCatching { kycStore.getAndSetKycStatus(userWalletId, kycStatus) != kycStatus }
+            .onFailure { TangemLogger.e("Failed to remember the KYC status of $userWalletId", it) }
+            .getOrDefault(false)
     }
 
     override suspend fun hasTangemPayInWallet(userWalletId: UserWalletId): Either<TangemPayApiError, Boolean> {

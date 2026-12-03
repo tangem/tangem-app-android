@@ -156,6 +156,7 @@ internal class PolymarketOnboardingComponentTest {
         imagePreloader = mockk(relaxed = true),
         featureToggles = mockk(relaxed = true),
         fastTradingHandover = mockk(relaxed = true),
+        remoteOnboardingStory = mockk(relaxed = true),
         videoFactory = mockk { every { create(any(), any(), any(), any(), any()) } returns mockk(relaxed = true) },
         dispatchers = TestingCoroutineDispatcherProvider(),
     )

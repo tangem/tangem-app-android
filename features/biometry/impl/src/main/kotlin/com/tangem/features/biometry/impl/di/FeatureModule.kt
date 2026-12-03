@@ -3,7 +3,9 @@ package com.tangem.features.biometry.impl.di
 import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.features.biometry.AskBiometryComponent
+import com.tangem.features.biometry.OnboardingAskBiometryComponent
 import com.tangem.features.biometry.impl.DefaultAskBiometryComponent
+import com.tangem.features.biometry.impl.DefaultOnboardingAskBiometryComponent
 import com.tangem.features.biometry.impl.model.AskBiometryModel
 import dagger.Binds
 import dagger.Module
@@ -18,6 +20,11 @@ internal interface FeatureModule {
 
     @Binds
     fun bindComponentFactory(impl: DefaultAskBiometryComponent.Factory): AskBiometryComponent.Factory
+
+    @Binds
+    fun bindOnboardingComponentFactory(
+        impl: DefaultOnboardingAskBiometryComponent.Factory,
+    ): OnboardingAskBiometryComponent.Factory
 }
 
 @Module

@@ -6,10 +6,7 @@ import com.tangem.core.ui.extensions.TextReference
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * State of the Collectibles Onboarding screen.
- *
- * Carries the marketing copy as well as the runtime flags: the copy is still hardcoded, so keeping it in the
- * state means the screen does not have to change when it moves to Lokalise.
+ * State of the Collectibles Onboarding screen: the marketing copy and the runtime flags.
  *
  * @property title headline above the benefit cards.
  * @property subtitle supporting paragraph under the headline.

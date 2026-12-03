@@ -10,10 +10,12 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBankCredentialsUseCase
-import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
+import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.domain.tangempay.model.BankDetails
 import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -34,6 +36,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -43,13 +46,14 @@ internal class MoneyAccountAddFundsOptionsModelTest {
 
     private val listener: MoneyAccountAddFundsOptionsListener = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
-    private val getMoneyAccountBankCredentialsUseCase: GetMoneyAccountBankCredentialsUseCase = mockk()
+    private val getBankDetailsUseCase: GetBankDetailsUseCase = mockk()
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(listener, analytics, getMoneyAccountBankCredentialsUseCase, moneyAccountFeatureToggles)
+        clearMocks(listener, analytics, getBankDetailsUseCase, moneyAccountFeatureToggles)
         every { moneyAccountFeatureToggles.isMxnEnabled } returns false
+        every { moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled } returns false
     }
 
     @Test
@@ -66,7 +70,8 @@ internal class MoneyAccountAddFundsOptionsModelTest {
     @MethodSource("provideMethodModels")
     fun `GIVEN option WHEN clicked THEN its add funds method reported`(model: MethodModel) = runTest {
         // Arrange
-        coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, false) } returns listOf(CREDENTIALS).right()
+        coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
+            details(listOf(CREDENTIALS))
         val optionsModel = createModel(depositAddress = DEPOSIT_ADDRESS)
 
         // Act
@@ -91,7 +96,9 @@ internal class MoneyAccountAddFundsOptionsModelTest {
             // Arrange
             every { moneyAccountFeatureToggles.isMxnEnabled } returns true
             val pending = CompletableDeferred<Either<TangemPayApiError, List<BankCredentials>>>()
-            coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, true) } coAnswers { pending.await() }
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } coAnswers {
+                pending.await().toDetails()
+            }
             val model = createModel(depositAddress = DEPOSIT_ADDRESS)
             model.bankOption().onClick?.invoke()
             verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsMethodSelected>()) }
@@ -117,9 +124,9 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         runTest {
             // Arrange
             every { moneyAccountFeatureToggles.isMxnEnabled } returns true
-            coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, true) } returnsMany listOf(
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returnsMany listOf(
                 TangemPayApiError.ServerUnavailable.left(),
-                listOf(MockBankCredentials.speiBankCredentials()).right(),
+                details(listOf(MockBankCredentials.speiBankCredentials())),
             )
             val model = createModel(depositAddress = DEPOSIT_ADDRESS)
             advanceUntilIdle()
@@ -147,7 +154,8 @@ internal class MoneyAccountAddFundsOptionsModelTest {
     ) = runTest {
         // Arrange
         every { moneyAccountFeatureToggles.isMxnEnabled } returns true
-        coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, true) } returns model.credentials
+        coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
+            model.credentials.toDetails()
         val optionsModel = createModel(depositAddress = DEPOSIT_ADDRESS)
         advanceUntilIdle()
 
@@ -211,7 +219,8 @@ internal class MoneyAccountAddFundsOptionsModelTest {
     @Test
     fun `GIVEN credentials load WHEN bank option clicked THEN listener receives them`() = runTest {
         // Arrange
-        coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, false) } returns listOf(CREDENTIALS).right()
+        coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
+            details(listOf(CREDENTIALS))
         val model = createModel(depositAddress = DEPOSIT_ADDRESS)
 
         // Act
@@ -231,7 +240,7 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 0) { getMoneyAccountBankCredentialsUseCase(any(), any()) }
+        coVerify(exactly = 0) { getBankDetailsUseCase(any(), any()) }
         model.onDestroy()
     }
 
@@ -242,7 +251,8 @@ internal class MoneyAccountAddFundsOptionsModelTest {
     ) = runTest {
         // Arrange
         every { moneyAccountFeatureToggles.isMxnEnabled } returns true
-        coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, true) } returns model.credentials
+        coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
+            model.credentials.toDetails()
 
         // Act
         val optionsModel = createModel(depositAddress = DEPOSIT_ADDRESS)
@@ -250,7 +260,7 @@ internal class MoneyAccountAddFundsOptionsModelTest {
 
         // Assert
         assertThat(optionsModel.bankOption().description).isEqualTo(model.expectedDescription)
-        coVerify(exactly = 1) { getMoneyAccountBankCredentialsUseCase(userWalletId, true) }
+        coVerify(exactly = 1) { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) }
         optionsModel.onDestroy()
     }
 
@@ -259,7 +269,7 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         runTest {
             // Arrange
             every { moneyAccountFeatureToggles.isMxnEnabled } returns true
-            coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, true) } returns ROUTES.right()
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns details(ROUTES)
             val model = createModel(depositAddress = DEPOSIT_ADDRESS)
             advanceUntilIdle()
 
@@ -269,7 +279,7 @@ internal class MoneyAccountAddFundsOptionsModelTest {
 
             // Assert
             verify(exactly = 1) { listener.onBankDetailsLoaded(ROUTES) }
-            coVerify(exactly = 1) { getMoneyAccountBankCredentialsUseCase(userWalletId, true) }
+            coVerify(exactly = 1) { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) }
             model.onDestroy()
         }
 
@@ -278,7 +288,9 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         // Arrange
         every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val pending = CompletableDeferred<Either<TangemPayApiError, List<BankCredentials>>>()
-        coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, true) } coAnswers { pending.await() }
+        coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } coAnswers {
+            pending.await().toDetails()
+        }
         val model = createModel(depositAddress = DEPOSIT_ADDRESS)
         advanceUntilIdle()
 
@@ -293,7 +305,7 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         assertThat(loadingOption.isLoading).isTrue()
         assertThat(model.bankOption().isLoading).isTrue()
         verify(exactly = 1) { listener.onBankDetailsLoaded(ROUTES) }
-        coVerify(exactly = 1) { getMoneyAccountBankCredentialsUseCase(userWalletId, true) }
+        coVerify(exactly = 1) { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) }
         model.onDestroy()
     }
 
@@ -302,7 +314,7 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         runTest {
             // Arrange
             every { moneyAccountFeatureToggles.isMxnEnabled } returns true
-            coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, true) } returns
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
                 TangemPayApiError.ServerUnavailable.left()
             val model = createModel(depositAddress = DEPOSIT_ADDRESS)
             advanceUntilIdle()
@@ -315,7 +327,7 @@ internal class MoneyAccountAddFundsOptionsModelTest {
             verify(exactly = 1) { listener.onBankingDetailsLoadFailed() }
             verify(exactly = 0) { listener.onBankDetailsLoaded(any()) }
             assertThat(model.bankOption().isLoading).isFalse()
-            coVerify(exactly = 2) { getMoneyAccountBankCredentialsUseCase(userWalletId, true) }
+            coVerify(exactly = 2) { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) }
             model.onDestroy()
         }
 
@@ -323,9 +335,9 @@ internal class MoneyAccountAddFundsOptionsModelTest {
     fun `GIVEN MXN toggle and failed prefetch WHEN bank option clicked THEN routes requested again`() = runTest {
         // Arrange
         every { moneyAccountFeatureToggles.isMxnEnabled } returns true
-        coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, true) } returnsMany listOf(
+        coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returnsMany listOf(
             TangemPayApiError.ServerUnavailable.left(),
-            ROUTES.right(),
+            details(ROUTES),
         )
         val model = createModel(depositAddress = DEPOSIT_ADDRESS)
         advanceUntilIdle()
@@ -336,14 +348,14 @@ internal class MoneyAccountAddFundsOptionsModelTest {
 
         // Assert
         verify(exactly = 1) { listener.onBankDetailsLoaded(ROUTES) }
-        coVerify(exactly = 2) { getMoneyAccountBankCredentialsUseCase(userWalletId, true) }
+        coVerify(exactly = 2) { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) }
         model.onDestroy()
     }
 
     @Test
     fun `GIVEN credentials fail WHEN bank option clicked THEN listener notified and loading reset`() = runTest {
         // Arrange
-        coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, false) } returns
+        coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
             TangemPayApiError.ServerUnavailable.left()
         val model = createModel(depositAddress = DEPOSIT_ADDRESS)
 
@@ -364,7 +376,9 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         runTest {
             // Arrange
             val pending = CompletableDeferred<Either<TangemPayApiError, List<BankCredentials>>>()
-            coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, false) } coAnswers { pending.await() }
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } coAnswers {
+                pending.await().toDetails()
+            }
             val model = createModel(depositAddress = DEPOSIT_ADDRESS)
             val onBankClick = requireNotNull(model.bankOption().onClick)
 
@@ -376,7 +390,7 @@ internal class MoneyAccountAddFundsOptionsModelTest {
             // Assert
             assertThat(model.bankOption().isLoading).isTrue()
             assertThat(model.bankOption().onClick).isNull()
-            coVerify(exactly = 1) { getMoneyAccountBankCredentialsUseCase(userWalletId, false) }
+            coVerify(exactly = 1) { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) }
             verify(exactly = 1) {
                 analytics.send(
                     MoneyAccountAnalyticsEvents.AddFundsMethodSelected(
@@ -389,6 +403,56 @@ internal class MoneyAccountAddFundsOptionsModelTest {
             advanceUntilIdle()
             model.onDestroy()
         }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `GIVEN screen loading toggle WHEN bank option clicked THEN details opened without loading them`(
+        isMxnEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled } returns true
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns isMxnEnabled
+        val model = createModel(depositAddress = DEPOSIT_ADDRESS)
+
+        // Act
+        model.bankOption().onClick?.invoke()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { listener.onBankDetailsClick() }
+        verify(exactly = 0) { listener.onBankDetailsLoaded(any()) }
+        verify(exactly = 1) {
+            analytics.send(
+                MoneyAccountAnalyticsEvents.AddFundsMethodSelected(
+                    method = MoneyAccountAnalyticsEvents.AddFundsMethod.BANK_TRANSFER,
+                    currency = null,
+                ),
+            )
+        }
+        verify(exactly = 1) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsMethodSelected>()) }
+        coVerify(exactly = 0) { getBankDetailsUseCase(any(), any()) }
+        assertThat(model.bankOption().isLoading).isFalse()
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideScreenLoadingDescriptionModels")
+    fun `GIVEN screen loading toggle WHEN model created THEN bank option named by MXN toggle without a request`(
+        model: ScreenLoadingDescriptionModel,
+    ) = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled } returns true
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns model.isMxnEnabled
+
+        // Act
+        val optionsModel = createModel(depositAddress = DEPOSIT_ADDRESS)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(optionsModel.bankOption().description).isEqualTo(model.expectedDescription)
+        coVerify(exactly = 0) { getBankDetailsUseCase(any(), any()) }
+        optionsModel.onDestroy()
+    }
 
     @Test
     fun `GIVEN model WHEN dismissed THEN listener notified`() = runTest {
@@ -432,6 +496,19 @@ internal class MoneyAccountAddFundsOptionsModelTest {
             expectedDescription = resourceReference(R.string.tangempay_topup_bank_transfer_body),
         ),
     )
+
+    private fun provideScreenLoadingDescriptionModels() = listOf(
+        ScreenLoadingDescriptionModel(
+            isMxnEnabled = true,
+            expectedDescription = resourceReference(R.string.money_account_add_funds_bank_description),
+        ),
+        ScreenLoadingDescriptionModel(
+            isMxnEnabled = false,
+            expectedDescription = resourceReference(R.string.tangempay_topup_bank_transfer_body),
+        ),
+    )
+
+    data class ScreenLoadingDescriptionModel(val isMxnEnabled: Boolean, val expectedDescription: TextReference)
 
     data class OptionsModel(val depositAddress: String?, val expectedTitles: List<TextReference>)
 
@@ -504,9 +581,15 @@ internal class MoneyAccountAddFundsOptionsModelTest {
         ),
         dispatchers = createTestingCoroutineDispatcherProvider(),
         analytics = analytics,
-        getMoneyAccountBankCredentialsUseCase = getMoneyAccountBankCredentialsUseCase,
+        getBankDetailsUseCase = getBankDetailsUseCase,
         moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     )
+
+    private fun details(credentials: List<BankCredentials>) =
+        BankDetails(credentials = credentials, onrampFees = null).right()
+
+    private fun Either<TangemPayApiError, List<BankCredentials>>.toDetails() =
+        map { credentials -> BankDetails(credentials = credentials, onrampFees = null) }
 
     private companion object {
         const val DEPOSIT_ADDRESS = "0xdeposit"

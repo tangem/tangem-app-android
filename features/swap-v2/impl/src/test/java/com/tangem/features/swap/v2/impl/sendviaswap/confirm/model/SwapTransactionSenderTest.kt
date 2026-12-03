@@ -16,6 +16,7 @@ import com.tangem.domain.express.models.ExpressOperationType
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.express.models.ExpressRateType
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.swap.models.SwapAmountType
@@ -30,6 +31,7 @@ import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.usecase.CreateTransferTransactionUseCase
 import com.tangem.domain.transaction.usecase.SendTransactionUseCase
 import com.tangem.domain.transaction.usecase.gasless.CreateAndSendGaslessTransactionUseCase
+import com.tangem.features.swap.v2.impl.SendWithSwapFeatureToggles
 import com.tangem.features.swap.v2.impl.common.ConfirmData
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
 import com.tangem.test.core.ProvideTestModels
@@ -57,6 +59,7 @@ internal class SwapTransactionSenderTest {
     private val swapTransactionSentUseCase: SwapTransactionSentUseCase = mockk()
     private val sendTransactionUseCase: SendTransactionUseCase = mockk()
     private val createAndSendGaslessTransactionUseCase: CreateAndSendGaslessTransactionUseCase = mockk()
+    private val sendWithSwapFeatureToggles: SendWithSwapFeatureToggles = mockk(relaxed = true)
     private val userWallet: UserWallet = mockk(relaxed = true) {
         every { walletId } returns USER_WALLET_ID
     }
@@ -67,6 +70,7 @@ internal class SwapTransactionSenderTest {
         swapTransactionSentUseCase = swapTransactionSentUseCase,
         sendTransactionUseCase = sendTransactionUseCase,
         createAndSendGaslessTransactionUseCase = createAndSendGaslessTransactionUseCase,
+        sendWithSwapFeatureToggles = sendWithSwapFeatureToggles,
         userWallet = userWallet,
     )
 
@@ -77,6 +81,12 @@ internal class SwapTransactionSenderTest {
     )
     private val toStatus = CryptoCurrencyStatus(
         currency = currencyFactory.createCoin(Blockchain.Bitcoin),
+        value = CryptoCurrencyStatus.Loading,
+    )
+    private val memoFromStatus = CryptoCurrencyStatus(
+        currency = currencyFactory.createCoin(Blockchain.TON).let { coin ->
+            coin.copy(network = coin.network.copy(transactionExtrasType = Network.TransactionExtrasType.MEMO))
+        },
         value = CryptoCurrencyStatus.Loading,
     )
     private val cexProvider = expressProvider(type = ExpressProviderType.CEX)
@@ -94,6 +104,7 @@ internal class SwapTransactionSenderTest {
             swapTransactionSentUseCase,
             sendTransactionUseCase,
             createAndSendGaslessTransactionUseCase,
+            sendWithSwapFeatureToggles,
         )
         sentSuccesses.clear()
         expressErrors.clear()
@@ -213,15 +224,49 @@ internal class SwapTransactionSenderTest {
             assertThat(expressErrors).isEmpty()
         }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN extra id on a source network without memo WHEN sendTransaction THEN refused before building`(
+        model: SourceWithoutMemoModel,
+    ) = runTest {
+        // Arrange
+        stubSwapData(cexSwapData(txExtraId = EXTRA_ID).right())
+
+        // Act
+        send(confirmData = confirmData(fromStatus = model.fromStatus))
+
+        // Assert
+        assertThat(expressErrors).containsExactly(ExpressError.UnknownError())
+        coVerify(exactly = 0) { anyTransferTransaction() }
+    }
+
+    private fun provideTestModels() = listOf(
+        SourceWithoutMemoModel(description = "Ethereum coin", fromStatus = fromStatus),
+        SourceWithoutMemoModel(
+            description = "Polygon token",
+            fromStatus = CryptoCurrencyStatus(
+                currency = currencyFactory.createToken(Blockchain.Polygon),
+                value = CryptoCurrencyStatus.Loading,
+            ),
+        ),
+        SourceWithoutMemoModel(
+            description = "Tron token",
+            fromStatus = CryptoCurrencyStatus(
+                currency = currencyFactory.createToken(Blockchain.Tron),
+                value = CryptoCurrencyStatus.Loading,
+            ),
+        ),
+    )
+
     @Test
-    fun `GIVEN extra id required but tx has no extras WHEN sendTransaction THEN unknown express error reported`() =
+    fun `GIVEN extra id the built tx does not carry WHEN sendTransaction THEN unknown express error reported`() =
         runTest {
             // Arrange
-            stubSwapData(cexSwapData(txExtraId = "memo-42").right())
+            stubSwapData(cexSwapData(txExtraId = EXTRA_ID).right())
             stubTransferTransaction(uncompiledTx(extras = null).right())
 
             // Act
-            send()
+            send(confirmData = confirmData(fromStatus = memoFromStatus))
 
             // Assert
             assertThat(expressErrors).containsExactly(ExpressError.UnknownError())
@@ -232,18 +277,28 @@ internal class SwapTransactionSenderTest {
         }
 
     @Test
-    fun `GIVEN extra id and tx extras present WHEN sendTransaction THEN transaction sent`() = runTest {
+    fun `GIVEN extra id on a source network with memo WHEN sendTransaction THEN sent with that memo`() = runTest {
         // Arrange
-        val swapData = cexSwapData(txExtraId = "memo-42")
-        stubSwapData(swapData.right())
+        stubSwapData(cexSwapData(txExtraId = EXTRA_ID).right())
         stubTransferTransaction(uncompiledTx(extras = mockk<TransactionExtras>(relaxed = true)).right())
         stubSendTransaction(TX_HASH.right())
         stubSwapTransactionSent()
 
         // Act
-        send()
+        send(confirmData = confirmData(fromStatus = memoFromStatus))
 
         // Assert
+        coVerify(exactly = 1) {
+            createTransferTransactionUseCase(
+                amount = any(),
+                fee = any(),
+                memo = EXTRA_ID,
+                destination = PAY_IN_ADDRESS,
+                userWalletId = any(),
+                network = memoFromStatus.currency.network,
+                nonce = any(),
+            )
+        }
         assertThat(expressErrors).isEmpty()
         assertThat(sentSuccesses.map { it.first }).containsExactly(TX_HASH)
     }
@@ -474,6 +529,78 @@ internal class SwapTransactionSenderTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FeeForSentAmount {
+
+        private val fundedFromStatus: CryptoCurrencyStatus = mockk(relaxed = true) {
+            every { currency } returns fromStatus.currency
+            every { value.amount } returns FROM_AMOUNT
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN max amount WHEN sendTransaction THEN sends exactly the balance minus the fee`(
+            model: SentAmountModel,
+        ) = runTest {
+            // Arrange
+            every { sendWithSwapFeatureToggles.isFeeForSentAmountEnabled } returns model.isToggleOn
+            stubSwapData(cexSwapData().right())
+            stubTransferTransaction(uncompiledTx().right())
+            stubSendTransaction(TX_HASH.right())
+            stubSwapTransactionSent()
+
+            // Act
+            send(
+                confirmData = confirmData(fromStatus = fundedFromStatus, requestedFromAmount = model.requestedFromAmount),
+                isAmountSubtractAvailable = true,
+            )
+
+            // Assert
+            coVerify(exactly = 1) {
+                createTransferTransactionUseCase(
+                    amount = match { it.value?.compareTo(model.expectedSentAmount) == 0 },
+                    fee = any(),
+                    memo = any(),
+                    destination = any(),
+                    userWalletId = any(),
+                    network = any(),
+                    nonce = any(),
+                )
+            }
+        }
+
+        private fun provideTestModels() = listOf(
+            SentAmountModel(
+                name = "GIVEN toggle on AND cut requested THEN sends exactly the balance minus the fee",
+                isToggleOn = true,
+                requestedFromAmount = BigDecimal("1.499"),
+                expectedSentAmount = BigDecimal("1.499"),
+            ),
+            SentAmountModel(
+                name = "GIVEN toggle on AND entered amount requested THEN still sends exactly the balance minus the fee",
+                isToggleOn = true,
+                requestedFromAmount = FROM_AMOUNT,
+                expectedSentAmount = BigDecimal("1.499"),
+            ),
+            SentAmountModel(
+                name = "GIVEN toggle off THEN sends balance minus fee as before",
+                isToggleOn = false,
+                requestedFromAmount = BigDecimal("1.499"),
+                expectedSentAmount = BigDecimal("1.499"),
+            ),
+        )
+    }
+
+    data class SentAmountModel(
+        val name: String,
+        val isToggleOn: Boolean,
+        val requestedFromAmount: BigDecimal,
+        val expectedSentAmount: BigDecimal,
+    ) {
+        override fun toString() = name
+    }
+
     data class AmountTypeModel(
         val amountType: SwapAmountType,
         val expectedSwapDataAmount: BigDecimal,
@@ -484,10 +611,18 @@ internal class SwapTransactionSenderTest {
         override fun toString(): String = description
     }
 
-    private suspend fun send(confirmData: ConfirmData = confirmData(), feeExtended: TransactionFeeExtended? = null) {
+    data class SourceWithoutMemoModel(val description: String, val fromStatus: CryptoCurrencyStatus) {
+        override fun toString(): String = description
+    }
+
+    private suspend fun send(
+        confirmData: ConfirmData = confirmData(),
+        feeExtended: TransactionFeeExtended? = null,
+        isAmountSubtractAvailable: Boolean = false,
+    ) {
         sender.sendTransaction(
             confirmData = confirmData,
-            isAmountSubtractAvailable = false,
+            isAmountSubtractAvailable = isAmountSubtractAvailable,
             onSendSuccess = { txHash, timestamp, swapData -> sentSuccesses += Triple(txHash, timestamp, swapData) },
             onExpressError = { expressErrors += it },
             onSendError = { sendErrors += it },
@@ -567,6 +702,7 @@ internal class SwapTransactionSenderTest {
         fromStatus: CryptoCurrencyStatus? = this.fromStatus,
         toStatus: CryptoCurrencyStatus? = this.toStatus,
         rateType: ExpressRateType? = ExpressRateType.Float,
+        requestedFromAmount: BigDecimal? = null,
     ) = ConfirmData(
         enteredFromAmount = enteredFromAmount,
         enteredToAmount = enteredToAmount,
@@ -583,6 +719,7 @@ internal class SwapTransactionSenderTest {
         rateType = rateType,
         amountType = amountType,
         priceImpact = null,
+        requestedFromAmount = requestedFromAmount,
     )
 
     private fun cexSwapData(txExtraId: String? = null) = SwapDataModel(
@@ -634,5 +771,6 @@ internal class SwapTransactionSenderTest {
         const val PAY_IN_ADDRESS = "0xPayIn"
         const val QUOTE_ID = "quote-id"
         const val TX_HASH = "0xhash"
+        const val EXTRA_ID = "123456"
     }
 }

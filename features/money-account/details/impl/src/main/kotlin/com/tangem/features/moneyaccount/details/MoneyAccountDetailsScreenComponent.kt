@@ -25,6 +25,7 @@ import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComp
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.txhistory.component.TxHistoryComponent
 import com.tangem.features.yield.supply.api.YieldSupplyComponent
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapNotNull
@@ -36,6 +37,7 @@ internal class MoneyAccountDetailsScreenComponent(
     private val params: MoneyAccountDetailsComponent.Params,
     txHistoryComponentFactory: TxHistoryComponent.Factory,
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val bankingDetailsErrorComponentFactory: TangemPayBankingDetailsErrorComponent.Factory,
     private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
     yieldSupplyComponentFactory: YieldSupplyComponent.Factory,

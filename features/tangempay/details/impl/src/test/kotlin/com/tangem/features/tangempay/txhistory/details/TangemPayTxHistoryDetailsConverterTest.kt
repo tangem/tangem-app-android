@@ -3,7 +3,7 @@ package com.tangem.features.tangempay.txhistory.details
 import android.text.format.DateFormat
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.generated.icons.Icons

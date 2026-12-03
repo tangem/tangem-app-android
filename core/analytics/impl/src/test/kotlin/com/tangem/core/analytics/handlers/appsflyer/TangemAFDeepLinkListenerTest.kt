@@ -4,12 +4,14 @@ import com.appsflyer.deeplink.DeepLink
 import com.appsflyer.deeplink.DeepLinkResult
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
+import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -17,12 +19,17 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class TangemAFDeepLinkListenerTest {
 
     private val deepLinkHandler: AppsFlyerDeepLinkHandler = mockk(relaxUnitFun = true)
+    private val firstLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
+    private val secondLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
 
-    private val listener = TangemAFDeepLinkListener(deepLinkHandler = deepLinkHandler)
+    private val listener = TangemAFDeepLinkListener(
+        deepLinkHandler = deepLinkHandler,
+        linkParamsHandlers = setOf(firstLinkParamsHandler, secondLinkParamsHandler),
+    )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(deepLinkHandler)
+        clearMocks(deepLinkHandler, firstLinkParamsHandler, secondLinkParamsHandler)
     }
 
     @ParameterizedTest
@@ -34,9 +41,35 @@ internal class TangemAFDeepLinkListenerTest {
         // Assert
         if (model.expected != null) {
             verify(exactly = 1) { deepLinkHandler.handle(deepLink = model.expected) }
+            verify(exactly = 1) { firstLinkParamsHandler.handle(deepLink = model.expected) }
+            verify(exactly = 1) { secondLinkParamsHandler.handle(deepLink = model.expected) }
         } else {
             verify(inverse = true) { deepLinkHandler.handle(deepLink = any()) }
+            verify(inverse = true) { firstLinkParamsHandler.handle(deepLink = any()) }
+            verify(inverse = true) { secondLinkParamsHandler.handle(deepLink = any()) }
         }
+    }
+
+    @Test
+    fun `GIVEN a link params handler throws WHEN onDeepLinking THEN the next handler still gets the link`() {
+        // Arrange
+        every { firstLinkParamsHandler.handle(deepLink = any()) } throws IllegalStateException("broken")
+        val deepLinkResult = createFoundResult(
+            deepLinkValue = null,
+            afDp = null,
+            refcode = null,
+            campaign = null,
+            uid = null,
+            extraPromoCode = "SEEDLESS",
+            deliveryPromoCode = null,
+            isDeferred = false,
+        )
+
+        // Act
+        listener.onDeepLinking(p0 = deepLinkResult)
+
+        // Assert
+        verify(exactly = 1) { secondLinkParamsHandler.handle(deepLink = any()) }
     }
 
     private fun provideTestModels() = listOf(
@@ -55,6 +88,8 @@ internal class TangemAFDeepLinkListenerTest {
                 refcode = "refcode",
                 campaign = "campaign",
                 uid = "uid",
+                extraPromoCode = "SEEDLESS",
+                deliveryPromoCode = "FREESHIP",
                 isDeferred = true,
             ),
             expected = AppsFlyerDeepLink(
@@ -63,6 +98,8 @@ internal class TangemAFDeepLinkListenerTest {
                 deepLinkSub1 = "refcode",
                 deepLinkSub2 = "campaign",
                 deepLinkSub3 = "uid",
+                deepLinkSub4 = "SEEDLESS",
+                deepLinkSub5 = "FREESHIP",
                 isDeferred = true,
             ),
         ),
@@ -73,6 +110,8 @@ internal class TangemAFDeepLinkListenerTest {
                 refcode = null,
                 campaign = null,
                 uid = null,
+                extraPromoCode = null,
+                deliveryPromoCode = null,
                 isDeferred = null,
             ),
             expected = AppsFlyerDeepLink(
@@ -81,6 +120,8 @@ internal class TangemAFDeepLinkListenerTest {
                 deepLinkSub1 = null,
                 deepLinkSub2 = null,
                 deepLinkSub3 = null,
+                deepLinkSub4 = null,
+                deepLinkSub5 = null,
                 isDeferred = null,
             ),
         ),
@@ -97,6 +138,8 @@ internal class TangemAFDeepLinkListenerTest {
         refcode: String?,
         campaign: String?,
         uid: String?,
+        extraPromoCode: String?,
+        deliveryPromoCode: String?,
         isDeferred: Boolean?,
     ): DeepLinkResult {
         val deepLink = mockk<DeepLink> {
@@ -105,6 +148,8 @@ internal class TangemAFDeepLinkListenerTest {
             every { getStringValue("deep_link_sub1") } returns refcode
             every { getStringValue("deep_link_sub2") } returns campaign
             every { getStringValue("deep_link_sub3") } returns uid
+            every { getStringValue("deep_link_sub4") } returns extraPromoCode
+            every { getStringValue("deep_link_sub5") } returns deliveryPromoCode
             every { this@mockk.isDeferred } returns isDeferred
             every { clickEvent } returns null
         }

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import kotlin.time.TestTimeSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PolymarketConfigurationSourceTest {
@@ -120,6 +121,144 @@ internal class PolymarketConfigurationSourceTest {
         assertThat(second.await()).isEqualTo(expected)
         coVerify(exactly = 1) { api.getConfiguration(WALLET_ID) }
     }
+
+    @Test
+    fun `GIVEN cached configuration WHEN refreshed for matching key THEN a new response replaces the cached value`() =
+        runTest {
+            // Arrange
+            val source = PolymarketConfigurationSource(api, createTestingCoroutineDispatcherProvider())
+            coEvery { api.getConfiguration(WALLET_ID) } returnsMany listOf(
+                ApiResponse.Success(
+                    PolymarketConfigurationResponse(builderCode = BUILDER_CODE, chainlinkApiKey = null),
+                ),
+                ApiResponse.Success(
+                    PolymarketConfigurationResponse(builderCode = BUILDER_CODE, chainlinkApiKey = CHAINLINK_KEY),
+                ),
+            )
+            source.get(WALLET_ID)
+
+            // Act
+            val refreshed = source.refresh(WALLET_ID, rejectedKey = null)
+            val cached = source.get(WALLET_ID)
+
+            // Assert
+            val expected = PolymarketConfiguration(builderCode = BUILDER_CODE, chainlinkApiKey = CHAINLINK_KEY).right()
+            assertThat(refreshed).isEqualTo(expected)
+            assertThat(cached).isEqualTo(expected)
+            assertThat(source.chainlinkApiKey.value).isEqualTo(CHAINLINK_KEY)
+            coVerify(exactly = 2) { api.getConfiguration(WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN concurrent refresh calls for same rejected key WHEN first updates key THEN second skips network call`() =
+        runTest {
+            // Arrange
+            val source = PolymarketConfigurationSource(api, createTestingCoroutineDispatcherProvider())
+            coEvery { api.getConfiguration(WALLET_ID) } returnsMany listOf(
+                ApiResponse.Success(
+                    PolymarketConfigurationResponse(builderCode = BUILDER_CODE, chainlinkApiKey = CHAINLINK_KEY),
+                ),
+                ApiResponse.Success(
+                    PolymarketConfigurationResponse(builderCode = BUILDER_CODE, chainlinkApiKey = "cl-key-rotated"),
+                ),
+            )
+            source.get(WALLET_ID)
+
+            // Act
+            val first = source.refresh(WALLET_ID, rejectedKey = CHAINLINK_KEY)
+            val second = source.refresh(WALLET_ID, rejectedKey = CHAINLINK_KEY)
+
+            // Assert
+            val expected = PolymarketConfiguration(
+                builderCode = BUILDER_CODE,
+                chainlinkApiKey = "cl-key-rotated",
+            ).right()
+            assertThat(first).isEqualTo(expected)
+            assertThat(second).isEqualTo(expected)
+            coVerify(exactly = 2) { api.getConfiguration(WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN cached configuration WHEN refresh fails THEN previous cached value is preserved`() = runTest {
+        // Arrange
+        val source = PolymarketConfigurationSource(api, createTestingCoroutineDispatcherProvider())
+        coEvery { api.getConfiguration(WALLET_ID) } returnsMany listOf(
+            ApiResponse.Success(
+                PolymarketConfigurationResponse(builderCode = BUILDER_CODE, chainlinkApiKey = CHAINLINK_KEY),
+            ),
+            networkError(),
+        )
+        source.get(WALLET_ID)
+
+        // Act
+        val failedRefresh = source.refresh(WALLET_ID, rejectedKey = CHAINLINK_KEY)
+        val cached = source.get(WALLET_ID)
+
+        // Assert
+        assertThat(failedRefresh.leftOrNull()).isInstanceOf(DataError.NetworkError.NoInternetConnection::class.java)
+        assertThat(cached).isEqualTo(
+            PolymarketConfiguration(builderCode = BUILDER_CODE, chainlinkApiKey = CHAINLINK_KEY).right(),
+        )
+        assertThat(source.chainlinkApiKey.value).isEqualTo(CHAINLINK_KEY)
+        coVerify(exactly = 2) { api.getConfiguration(WALLET_ID) }
+    }
+
+    @Test
+    fun `GIVEN disabled Chainlink key WHEN cache TTL expires THEN get re-fetches and picks up newly enabled key`() =
+        runTest {
+            // Arrange
+            val timeSource = TestTimeSource()
+            val source = PolymarketConfigurationSource(api, createTestingCoroutineDispatcherProvider(), timeSource)
+            coEvery { api.getConfiguration(WALLET_ID) } returnsMany listOf(
+                ApiResponse.Success(
+                    PolymarketConfigurationResponse(builderCode = BUILDER_CODE, chainlinkApiKey = null),
+                ),
+                ApiResponse.Success(
+                    PolymarketConfigurationResponse(builderCode = BUILDER_CODE, chainlinkApiKey = CHAINLINK_KEY),
+                ),
+            )
+            source.get(WALLET_ID)
+
+            // Act
+            val beforeExpiry = source.get(WALLET_ID)
+            timeSource += PolymarketConfigurationSource.NULL_KEY_CACHE_TTL
+            val afterExpiry = source.get(WALLET_ID)
+
+            // Assert
+            assertThat(beforeExpiry).isEqualTo(
+                PolymarketConfiguration(builderCode = BUILDER_CODE, chainlinkApiKey = null).right(),
+            )
+            assertThat(afterExpiry).isEqualTo(
+                PolymarketConfiguration(builderCode = BUILDER_CODE, chainlinkApiKey = CHAINLINK_KEY).right(),
+            )
+            assertThat(source.chainlinkApiKey.value).isEqualTo(CHAINLINK_KEY)
+            coVerify(exactly = 2) { api.getConfiguration(WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN expired disabled Chainlink key WHEN re-fetch fails THEN previously cached builderCode is returned`() =
+        runTest {
+            // Arrange
+            val timeSource = TestTimeSource()
+            val source = PolymarketConfigurationSource(api, createTestingCoroutineDispatcherProvider(), timeSource)
+            coEvery { api.getConfiguration(WALLET_ID) } returnsMany listOf(
+                ApiResponse.Success(
+                    PolymarketConfigurationResponse(builderCode = BUILDER_CODE, chainlinkApiKey = null),
+                ),
+                networkError(),
+            )
+            source.get(WALLET_ID)
+            timeSource += PolymarketConfigurationSource.NULL_KEY_CACHE_TTL
+
+            // Act
+            val result = source.get(WALLET_ID)
+
+            // Assert
+            assertThat(result).isEqualTo(
+                PolymarketConfiguration(builderCode = BUILDER_CODE, chainlinkApiKey = null).right(),
+            )
+            coVerify(exactly = 2) { api.getConfiguration(WALLET_ID) }
+        }
 
     @Test
     fun `GIVEN configuration with a Chainlink key WHEN converted to string THEN the key value is not exposed`() {

@@ -41,6 +41,7 @@ import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.BuildPredictionOrderDraftUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketPositionsSessionUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCase
 import com.tangem.domain.polymarket.usecase.DeployDepositWalletUseCase
@@ -56,6 +57,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawSourceStatusUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawalStateUseCase
 import com.tangem.domain.polymarket.usecase.InvalidatePolymarketCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresenceUseCase
@@ -65,6 +67,9 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperation
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.domain.polymarket.usecase.ObservePredictionsFeedAvailabilityUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
+import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketWalletStatusUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
@@ -339,11 +344,13 @@ internal object PolymarketDomainModule {
         sessionKeyStore: PolymarketSessionKeyStore,
         tradingStore: PolymarketSessionKeyTradingStore,
         sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
+        operationRunner: PolymarketSessionKeyOperationRunner,
     ): PolymarketOrderSigningRouter = PolymarketOrderSigningRouter(
         polymarketRepository = polymarketRepository,
         sessionKeyStore = sessionKeyStore,
         tradingStore = tradingStore,
         sessionCredentialsProvider = sessionCredentialsProvider,
+        operationsInFlight = operationRunner,
     )
 
     @Provides
@@ -417,6 +424,7 @@ internal object PolymarketDomainModule {
         predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
         fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
         walletRelinker: PolymarketWalletRelinker,
+        depositWalletLock: PolymarketDepositWalletLock,
     ): RunPolymarketOnboardingInteractor = RunPolymarketOnboardingInteractor(
         signingSession = signingSession,
         deriveAddresses = deriveAddresses,
@@ -431,6 +439,7 @@ internal object PolymarketDomainModule {
         predictionAccountStatusFetcher = predictionAccountStatusFetcher,
         fastTradingSigning = fastTradingSigning,
         walletRelinker = walletRelinker,
+        depositWalletLock = depositWalletLock,
     )
 
     @Provides
@@ -457,6 +466,24 @@ internal object PolymarketDomainModule {
         deriveAddresses = deriveAddresses,
         requisitesStore = requisitesStore,
         depositAddressWriter = depositAddressWriter,
+    )
+
+    @Provides
+    @Singleton
+    fun provideCheckPredictionWithdrawAvailabilityUseCase(
+        bridgeRepository: PolymarketBridgeRepository,
+        deriveAddresses: DerivePolymarketAddressesUseCase,
+    ): CheckPredictionWithdrawAvailabilityUseCase = CheckPredictionWithdrawAvailabilityUseCase(
+        bridgeRepository = bridgeRepository,
+        deriveAddresses = deriveAddresses,
+    )
+
+    @Provides
+    @Singleton
+    fun provideGetPredictionWithdrawSourceStatusUseCase(
+        deriveAddresses: DerivePolymarketAddressesUseCase,
+    ): GetPredictionWithdrawSourceStatusUseCase = GetPredictionWithdrawSourceStatusUseCase(
+        deriveAddresses = deriveAddresses,
     )
 
     @Provides
@@ -517,7 +544,13 @@ internal object PolymarketDomainModule {
     @Singleton
     fun providePolymarketDepositWalletLock(
         pendingAuthorizations: PolymarketPendingAuthorizationStore,
-    ): PolymarketDepositWalletLock = PolymarketDepositWalletLock(pendingAuthorizations = pendingAuthorizations)
+        withdrawalStore: PredictionWithdrawalStore,
+        appCoroutineScope: AppCoroutineScope,
+    ): PolymarketDepositWalletLock = PolymarketDepositWalletLock(
+        pendingAuthorizations = pendingAuthorizations,
+        withdrawals = withdrawalStore,
+        appScope = appCoroutineScope,
+    )
 
     @Provides
     @Singleton
@@ -619,6 +652,18 @@ internal object PolymarketDomainModule {
     ): ObservePolymarketFastTradingUseCase = ObservePolymarketFastTradingUseCase(
         stateService = stateService,
         runner = runner,
+    )
+
+    @Provides
+    @Singleton
+    fun provideObservePredictionsFeedAvailabilityUseCase(
+        userWalletsListRepository: UserWalletsListRepository,
+        getPolymarketEligibleWallets: GetPolymarketEligibleWalletsUseCase,
+        polymarketOnboardedStore: PolymarketOnboardedStore,
+    ): ObservePredictionsFeedAvailabilityUseCase = ObservePredictionsFeedAvailabilityUseCase(
+        userWalletsListRepository = userWalletsListRepository,
+        getPolymarketEligibleWallets = getPolymarketEligibleWallets,
+        polymarketOnboardedStore = polymarketOnboardedStore,
     )
 
     @Provides
