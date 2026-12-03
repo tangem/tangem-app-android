@@ -25,6 +25,8 @@ import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.ReceiveAddressModel
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.MoneyAccountStatusValue
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.isColdWallet
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
@@ -345,7 +347,12 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     }
 
     private fun openKyc() {
-        router.push(KycFeatureEntry(userWalletId = params.userWalletId))
+        router.push(
+            KycFeatureEntry(
+                userWalletId = params.userWalletId,
+                origin = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null),
+            ),
+        )
     }
 
     private fun sendSupportEmail(source: PaySupportSource?) {

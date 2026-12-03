@@ -6,6 +6,8 @@ import com.sumsub.sns.core.SNSMobileSDK
 import com.sumsub.sns.core.data.listener.TokenExpirationHandler
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.KycStartInfo
 import com.tangem.features.kyc.theme.TangemSNSIconHandler
 import com.tangem.features.kyc.theme.TangemSNSTheme
@@ -17,9 +19,10 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-class DefaultKycComponent @AssistedInject constructor(
+internal class DefaultKycComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
-    @Assisted params: KycComponent.Params,
+    @Assisted private val params: KycComponent.Params,
+    private val sdkSessionTracker: KycSdkSessionTracker,
 ) : KycComponent, AppComponentContext by appComponentContext {
 
     private val model: DefaultKycModel = getOrCreateModel(params)
@@ -46,6 +49,11 @@ class DefaultKycComponent @AssistedInject constructor(
             .withTheme(TangemSNSTheme.theme(activity))
             .withIconHandler(TangemSNSIconHandler())
             .withLocale(Locale(startInfo.locale))
+            .withSessionTracking(
+                tracker = sdkSessionTracker,
+                userWalletId = params.userWalletId,
+                origin = params.origin,
+            )
             .build()
         snsSdk.launch()
     }
@@ -60,3 +68,16 @@ class DefaultKycComponent @AssistedInject constructor(
         override fun create(context: AppComponentContext, params: KycComponent.Params): DefaultKycComponent
     }
 }
+
+private fun SNSMobileSDK.Builder.withSessionTracking(
+    tracker: KycSdkSessionTracker,
+    userWalletId: UserWalletId,
+    origin: KycOrigin,
+): SNSMobileSDK.Builder = withHandlers(
+    onStateChanged = { newState, _ ->
+        KycSdkStateConverter.toKycSdkState(newState)?.let { tracker.onStateChanged(userWalletId, it) }
+    },
+    onCompleted = { result, state ->
+        tracker.onClosed(origin, KycSdkStateConverter.toClosedStatus(result, state))
+    },
+)

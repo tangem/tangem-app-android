@@ -14,6 +14,9 @@ import com.tangem.core.media.VideoFrameSize
 import com.tangem.core.error.UniversalError
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.kyc.KycCase
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -539,6 +542,26 @@ internal class TangemPayOnboardingModelTest {
     }
 
     @Test
+    fun `GIVEN continue onboarding with kyc origin WHEN model created THEN KYC opened with that origin`() = runTest {
+        // Arrange
+        val origin = KycOrigin(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED)
+
+        // Act
+        val model = createModel(TangemPayOnboardingComponent.Params.ContinueOnboarding(OFFER_WALLET_ID, origin))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            router.replaceAll(
+                WalletFeatureEntry,
+                KycFeatureEntry(userWalletId = OFFER_WALLET_ID, origin = origin),
+                onComplete = any(),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN onboarding WHEN model created THEN bundle video created`() = runTest {
         // Act
         val model = createModel(TangemPayOnboardingComponent.Params.FromBannerOnMain)
@@ -606,7 +629,15 @@ internal class TangemPayOnboardingModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceCurrent(KycFeatureEntry(userWalletId = ADDED_WALLET_ID), any()) }
+        verify(exactly = 1) {
+            router.replaceCurrent(
+                KycFeatureEntry(
+                    userWalletId = ADDED_WALLET_ID,
+                    origin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                ),
+                any(),
+            )
+        }
         verify(exactly = 0) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         coVerify(exactly = 0) { selectWalletUseCase(any()) }
         model.onDestroy()
@@ -682,7 +713,10 @@ internal class TangemPayOnboardingModelTest {
             expectedEntryPoint = TangemPayEntryPoint.DEEPLINK,
         ),
         EntryChannelModel(
-            params = TangemPayOnboardingComponent.Params.ContinueOnboarding(OFFER_WALLET_ID),
+            params = TangemPayOnboardingComponent.Params.ContinueOnboarding(
+                OFFER_WALLET_ID,
+                KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+            ),
             expectedChannel = null,
             expectedEntryPoint = null,
         ),
