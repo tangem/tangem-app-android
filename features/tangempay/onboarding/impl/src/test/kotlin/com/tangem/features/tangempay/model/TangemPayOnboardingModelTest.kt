@@ -27,7 +27,6 @@ import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
-import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
@@ -630,7 +629,15 @@ internal class TangemPayOnboardingModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceCurrent(KycFeatureEntry(userWalletId = ADDED_WALLET_ID), any()) }
+        verify(exactly = 1) {
+            router.replaceCurrent(
+                KycFeatureEntry(
+                    userWalletId = ADDED_WALLET_ID,
+                    origin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                ),
+                any(),
+            )
+        }
         verify(exactly = 0) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         coVerify(exactly = 0) { selectWalletUseCase(any()) }
         model.onDestroy()
