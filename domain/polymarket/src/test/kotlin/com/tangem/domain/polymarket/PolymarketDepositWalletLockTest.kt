@@ -587,6 +587,277 @@ internal class PolymarketDepositWalletLockTest {
             assertThat(afterDeadline).isEqualTo(BATCH_RESULT.right())
         }
 
+    @Test
+    fun `GIVEN a hold of the named kind WHEN released by kind THEN the wallet is free`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.APPROVALS)
+
+        // Act
+        lock.releaseIfHeldBy(WALLET, Busy.APPROVALS)
+
+        // Assert
+        assertThat(lock.heldBy(WALLET)).isNull()
+    }
+
+    @Test
+    fun `GIVEN a hold of another kind WHEN released by kind THEN it stays`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.CLAIM)
+
+        // Act
+        lock.releaseIfHeldBy(WALLET, Busy.APPROVALS)
+
+        // Assert
+        assertThat(lock.heldBy(WALLET)).isEqualTo(Busy.CLAIM)
+    }
+
+    @Test
+    fun `GIVEN an approvals hold WHEN a batch replacing approvals starts THEN it runs and holds anew`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.APPROVALS)
+
+        // Act
+        val actual = lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) {
+            hold(Busy.APPROVALS, deadlineIn(seconds = 600))
+            BATCH_RESULT
+        }
+
+        // Assert
+        assertThat(actual).isEqualTo(BATCH_RESULT.right())
+        assertThat(lock.heldBy(WALLET)).isEqualTo(Busy.APPROVALS)
+    }
+
+    @Test
+    fun `GIVEN a claim hold WHEN a batch replacing approvals starts THEN it is busy`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.CLAIM)
+        var isBatchRun = false
+
+        // Act
+        val actual = lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { isBatchRun = true }
+
+        // Assert
+        assertThat(actual).isEqualTo(Busy.CLAIM.left())
+        assertThat(isBatchRun).isFalse()
+    }
+
+    @Test
+    fun `GIVEN an approvals hold was replaced WHEN the replaced one is released THEN the new one stays`() = runTest {
+        // Arrange
+        val lock = createLock()
+        val replaced = holdIn(lock, by = Busy.APPROVALS)
+        lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { hold(Busy.APPROVALS, deadlineIn(seconds = 600)) }
+
+        // Act
+        replaced.release()
+        replaced.releaseWhen(pollEvery = 1.seconds) { true }
+        runCurrent()
+
+        // Assert
+        assertThat(lock.heldBy(WALLET)).isEqualTo(Busy.APPROVALS)
+    }
+
+    @Test
+    fun `GIVEN an approvals hold was replaced WHEN the replacing one is released THEN the later deadline holds`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            holdIn(lock, by = Busy.APPROVALS, deadline = deadlineIn(seconds = 300))
+            val replacing = replaceApprovalsIn(lock, deadline = deadlineIn(seconds = 600))
+
+            // Act
+            replacing.release()
+            val heldAfterRelease = lock.heldBy(WALLET)
+            advanceTimeBy(599.seconds)
+            val heldBeforeLaterDeadline = lock.heldBy(WALLET)
+            advanceTimeBy(1.seconds)
+
+            // Assert
+            assertThat(heldAfterRelease).isEqualTo(Busy.APPROVALS)
+            assertThat(heldBeforeLaterDeadline).isEqualTo(Busy.APPROVALS)
+            assertThat(lock.heldBy(WALLET)).isNull()
+        }
+
+    @Test
+    fun `GIVEN an approvals hold is replaced twice WHEN time passes THEN one hold lasts to the latest deadline`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            holdIn(lock, by = Busy.APPROVALS, deadline = deadlineIn(seconds = 600))
+            replaceApprovalsIn(lock, deadline = deadlineIn(seconds = 300))
+            val last = replaceApprovalsIn(lock, deadline = deadlineIn(seconds = 200))
+
+            // Act
+            last.release()
+            advanceTimeBy(599.seconds)
+            val heldBeforeLatestDeadline = lock.heldBy(WALLET)
+            advanceTimeBy(1.seconds)
+
+            // Assert
+            assertThat(heldBeforeLatestDeadline).isEqualTo(Busy.APPROVALS)
+            assertThat(lock.heldBy(WALLET)).isNull()
+        }
+
+    @Test
+    fun `GIVEN an approvals hold and an authorization in flight WHEN approvals replace it THEN it is still busy`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            holdIn(lock, by = Busy.APPROVALS)
+            pendingAuthorizations.store(WALLET, createPendingAuthorization(deadline = deadlineIn(seconds = 600)))
+            var isBatchRun = false
+
+            // Act
+            val actual = lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { isBatchRun = true }
+
+            // Assert
+            assertThat(actual).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
+            assertThat(isBatchRun).isFalse()
+        }
+
+    @Test
+    fun `GIVEN an approvals hold and a recorded withdrawal WHEN approvals replace it THEN it is still busy`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            holdIn(lock, by = Busy.APPROVALS)
+            withdrawals.save(WALLET, withdrawalRecord(deadline = deadlineIn(seconds = 600)))
+            var isBatchRun = false
+
+            // Act
+            val actual = lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { isBatchRun = true }
+
+            // Assert
+            assertThat(actual).isEqualTo(Busy.WITHDRAWAL.left())
+            assertThat(isBatchRun).isFalse()
+        }
+
+    @Test
+    fun `GIVEN a section replacing approvals WHEN it holds for another kind THEN it fails`() = runTest {
+        // Arrange
+        val lock = createLock()
+
+        // Act
+        val actual = runCatching {
+            lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { hold(Busy.CLAIM, deadlineIn(seconds = 600)) }
+        }.exceptionOrNull()
+
+        // Assert
+        assertThat(actual).isInstanceOf(IllegalStateException::class.java)
+        assertThat(lock.heldBy(WALLET)).isNull()
+    }
+
+    @Test
+    fun `GIVEN an approvals hold is replaced by an earlier deadline WHEN time passes THEN the later deadline holds`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            holdIn(lock, by = Busy.APPROVALS, deadline = deadlineIn(seconds = 600))
+            replaceApprovalsIn(lock, deadline = deadlineIn(seconds = 300))
+
+            // Act
+            advanceTimeBy(599.seconds)
+            val heldBeforeLaterDeadline = lock.heldBy(WALLET)
+            advanceTimeBy(1.seconds)
+
+            // Assert
+            assertThat(heldBeforeLaterDeadline).isEqualTo(Busy.APPROVALS)
+            assertThat(lock.heldBy(WALLET)).isNull()
+        }
+
+    @Test
+    fun `GIVEN an approvals hold was replaced WHEN released by kind THEN the wallet is free`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.APPROVALS)
+        replaceApprovalsIn(lock, deadline = deadlineIn(seconds = 600))
+
+        // Act
+        lock.releaseIfHeldBy(WALLET, Busy.APPROVALS)
+
+        // Assert
+        assertThat(lock.heldBy(WALLET)).isNull()
+    }
+
+    @Test
+    fun `GIVEN an approvals hold was replaced WHEN the replacing one settles THEN the wallet is free`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.APPROVALS)
+        val replacing = replaceApprovalsIn(lock, deadline = deadlineIn(seconds = 600))
+
+        // Act
+        replacing.releaseWhen(pollEvery = 1.seconds) { true }
+        runCurrent()
+
+        // Assert
+        assertThat(lock.heldBy(WALLET)).isNull()
+    }
+
+    @Test
+    fun `GIVEN a hold of the replaced kind WHEN the batch refusal is read THEN there is none`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.APPROVALS)
+
+        // Act
+        val actual = lock.batchRefusal(WALLET, replacing = Busy.APPROVALS)
+
+        // Assert
+        assertThat(actual).isNull()
+        assertThat(lock.heldBy(WALLET)).isEqualTo(Busy.APPROVALS)
+    }
+
+    @Test
+    fun `GIVEN a claim hold WHEN the batch refusal is read THEN it is the claim`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.CLAIM)
+
+        // Act
+        val actual = lock.batchRefusal(WALLET, replacing = Busy.APPROVALS)
+
+        // Assert
+        assertThat(actual).isEqualTo(Busy.CLAIM)
+    }
+
+    @Test
+    fun `GIVEN a recorded withdrawal WHEN the batch refusal is read THEN it is the withdrawal`() = runTest {
+        // Arrange
+        val lock = createLock()
+        withdrawals.save(WALLET, withdrawalRecord(deadline = deadlineIn(seconds = 600)))
+
+        // Act
+        val actual = lock.batchRefusal(WALLET)
+
+        // Assert
+        assertThat(actual).isEqualTo(Busy.WITHDRAWAL)
+    }
+
+    @Test
+    fun `GIVEN a session key operation runs WHEN the batch refusal is read THEN it is a fast trading change`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            val operating = CompletableDeferred<Unit>()
+            launch { lock.withSessionKeyOperation(WALLET) { operating.await() } }
+            runCurrent()
+
+            // Act
+            val actual = lock.batchRefusal(WALLET)
+
+            // Assert
+            assertThat(actual).isEqualTo(Busy.FAST_TRADING_CHANGE)
+            operating.complete(Unit)
+        }
+
+    private suspend fun replaceApprovalsIn(lock: PolymarketDepositWalletLock, deadline: String) =
+        lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { hold(Busy.APPROVALS, deadline) }.getOrNull()!!
+
     private fun TestScope.createLock(appScope: CoroutineScope = backgroundScope) = PolymarketDepositWalletLock(
         pendingAuthorizations = pendingAuthorizations,
         withdrawals = withdrawals,
