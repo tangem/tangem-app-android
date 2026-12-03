@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -77,6 +78,7 @@ internal fun TokenSummaryContent(
                 is TokenSentimentUM.Content -> SentimentsContent(
                     tokenSentiment = tokenSentiment,
                     aiInsight = tokenSummary.aiInsight,
+                    onOutlookInfoClick = tokenSummary.onOutlookInfoClick,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 is TokenSentimentUM.Empty -> EmptySentimentContent(
@@ -187,19 +189,42 @@ private fun LoadingSentimentContent(modifier: Modifier = Modifier) {
 private fun SentimentsContent(
     tokenSentiment: TokenSentimentUM.Content,
     aiInsight: AiInsightUM,
+    onOutlookInfoClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = stringResourceSafe(R.string.token_summary_title),
-            color = TangemTheme.colors3.text.secondary,
-            style = TangemTheme.typography3.heading.small,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = if (tokenSentiment.isOutlookInfoVisible) {
+                Modifier.clickableSingle(
+                    onClickLabel = stringResourceSafe(R.string.common_more_info),
+                    role = Role.Button,
+                    onClick = onOutlookInfoClick,
+                )
+            } else {
+                Modifier
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResourceSafe(R.string.token_summary_title),
+                color = TangemTheme.colors3.text.secondary,
+                style = TangemTheme.typography3.heading.small,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (tokenSentiment.isOutlookInfoVisible) {
+                Icon(
+                    modifier = Modifier.size(16.dp),
+                    painter = painterResource(id = R.drawable.ic_information_24),
+                    contentDescription = null,
+                    tint = TangemTheme.colors3.icon.tertiary,
+                )
+            }
+        }
 
         SpacerH4()
 

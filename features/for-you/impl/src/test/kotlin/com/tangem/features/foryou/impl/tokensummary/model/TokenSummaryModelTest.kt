@@ -32,6 +32,7 @@ import com.tangem.features.foryou.impl.tokensummary.entity.TokenIndicatorUM
 import com.tangem.domain.markets.CoinIndicators.Reading.Timeframe
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSentimentUM
 import com.tangem.features.foryou.impl.tokensummary.model.converter.TokenSentimentConverter
+import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryBottomSheetConfig
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryUm
 import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import com.tangem.features.foryou.model.ForYouPeriod
@@ -374,6 +375,24 @@ internal class TokenSummaryModelTest {
                 assertThat(model.uiState.value.tokenSentiment).isEqualTo(TokenSentimentUM.Empty.NoResponse)
                 response.complete(Unit.right())
             }
+    }
+
+    @Nested
+    inner class OutlookInfo {
+
+        @Test
+        fun `GIVEN token summary WHEN outlook info clicked THEN outlook info sheet is opened`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            val activated = mutableListOf<TokenSummaryBottomSheetConfig?>()
+            model.bottomSheetNavigation.subscribe { event -> activated += event.transformer(null) }
+
+            // Act
+            model.uiState.value.onOutlookInfoClick()
+
+            // Assert
+            assertThat(activated).containsExactly(TokenSummaryBottomSheetConfig.OutlookInfo)
+        }
     }
 
     /** The clicked row: analytics reports its [IndicatorType], not the backend name shown as [title] */
