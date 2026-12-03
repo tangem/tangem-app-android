@@ -205,7 +205,7 @@ internal class EarnFlowConverterTest {
             status = testStatus(),
             explorerUrl = explorerUrl,
             subtitle = null,
-            product = testFlowProduct,
+            provider = testFlowProduct.provider,
             callbacks = EarnResultCallbacks(
                 onInfoClick = {},
                 onExit = onExit,
