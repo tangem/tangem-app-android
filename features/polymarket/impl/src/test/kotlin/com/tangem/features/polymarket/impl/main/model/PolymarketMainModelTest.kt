@@ -3307,9 +3307,9 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN requisites loading WHEN withdraw clicked THEN does not send ButtonWithdraw`() = runTest {
+    fun `GIVEN withdraw availability loading WHEN withdraw clicked THEN does not send ButtonWithdraw`() = runTest {
         // Arrange
-        coEvery { refreshRequisites(any()) } coAnswers { awaitCancellation() }
+        coEvery { checkWithdrawAvailability(any(), any()) } coAnswers { awaitCancellation() }
         statusFlow.value = activeStatus(depositAddress = DEPOSIT_ADDRESS, balance = "10")
         val model = createModel(testScope = this)
         runCurrent()

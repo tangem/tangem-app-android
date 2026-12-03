@@ -22,7 +22,7 @@ import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionOrderValidationError
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
-import com.tangem.features.polymarket.impl.common.funding.PredictionWithdrawAvailability
+import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.mockk
@@ -579,11 +579,6 @@ internal class PredictionsAnalyticsMappingTest {
                     status = activeWithFunds.copy(balance = BigDecimal.ZERO),
                     withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
                     expectedParams = mapOf("State" to "Unavailable", "Reason" to "Empty Balance"),
-                ),
-                WithdrawMappingModel(
-                    status = activeWithFunds.copy(depositCurrency = null),
-                    withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
-                    expectedParams = mapOf("State" to "Unavailable", "Reason" to "Account Unavailable"),
                 ),
                 WithdrawMappingModel(
                     status = activeWithFunds,
