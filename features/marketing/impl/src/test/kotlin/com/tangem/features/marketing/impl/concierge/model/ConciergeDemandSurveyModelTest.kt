@@ -4,9 +4,10 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
@@ -36,10 +37,11 @@ internal class ConciergeDemandSurveyModelTest {
     private val submitDemandSurveyUseCase: SubmitDemandSurveyUseCase = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val router: Router = mockk(relaxed = true)
+    private val urlOpener: UrlOpener = mockk(relaxUnitFun = true)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(submitDemandSurveyUseCase, uiMessageSender, router)
+        clearMocks(submitDemandSurveyUseCase, uiMessageSender, router, urlOpener)
     }
 
     @Test
@@ -55,11 +57,28 @@ internal class ConciergeDemandSurveyModelTest {
             "frequency",
             "needed_currency",
             "current_solution",
-            "funds_owner",
             "business_interest",
         ).inOrder()
+        assertThat(state.questions.filter { it.isOptional }.map { it.key })
+            .containsExactly("current_solution", "business_interest").inOrder()
+        assertThat(state.questions.first { it.key == "current_solution" }.options.map { it.key })
+            .containsExactly("exchange", "otc_desk", "other").inOrder()
         assertThat(state.questions.flatMap { it.options }.none { it.isSelected }).isTrue()
         assertThat(state.isSubmitEnabled).isFalse()
+    }
+
+    @Test
+    fun `GIVEN survey WHEN privacy policy tapped THEN opens Concierge waitlist privacy notice`() = runTest {
+        // Arrange
+        val model = createModel()
+
+        // Act
+        model.uiState.value.onPrivacyPolicyClick()
+
+        // Assert
+        verify(exactly = 1) {
+            urlOpener.openUrl("https://tangem.com/docs/en/concierge-waitlist-privacy-notice.pdf")
+        }
     }
 
     @Test
@@ -69,7 +88,7 @@ internal class ConciergeDemandSurveyModelTest {
         model.select("goal", "buy")
         model.select("transaction_size", "500k_1m")
         model.select("frequency", "one_off")
-        model.select("current_solution", "p2p")
+        model.select("current_solution", "exchange")
         val isEnabledBefore = model.uiState.value.isSubmitEnabled
 
         // Act
@@ -98,10 +117,10 @@ internal class ConciergeDemandSurveyModelTest {
     fun `GIVEN optional answer selected WHEN the same option tapped again THEN deselected`() = runTest {
         // Arrange
         val model = createModel()
-        model.select("current_solution", "cash_exchange")
+        model.select("current_solution", "other")
 
         // Act
-        model.select("current_solution", "cash_exchange")
+        model.select("current_solution", "other")
 
         // Assert
         val options = model.uiState.value.questions.first { it.key == "current_solution" }.options
@@ -127,7 +146,7 @@ internal class ConciergeDemandSurveyModelTest {
         // Arrange
         coEvery { submitDemandSurveyUseCase(any(), any()) } returns Unit.right()
         val model = createModel()
-        model.select("business_interest", "yes")
+        model.select("current_solution", "other")
         model.answerRequired()
 
         // Act
@@ -143,7 +162,7 @@ internal class ConciergeDemandSurveyModelTest {
                     SurveyAnswer(questionKey = "transaction_size", answerKey = "1m_plus"),
                     SurveyAnswer(questionKey = "frequency", answerKey = "weekly_or_more"),
                     SurveyAnswer(questionKey = "needed_currency", answerKey = "eur"),
-                    SurveyAnswer(questionKey = "business_interest", answerKey = "yes"),
+                    SurveyAnswer(questionKey = "current_solution", answerKey = "other"),
                 ),
             )
         }
@@ -296,6 +315,7 @@ internal class ConciergeDemandSurveyModelTest {
         router = router,
         submitDemandSurveyUseCase = submitDemandSurveyUseCase,
         uiMessageSender = uiMessageSender,
+        urlOpener = urlOpener,
     )
 
     private fun trackStacks(model: ConciergeDemandSurveyModel): List<List<ConciergeDemandSurveyRoute>> {
