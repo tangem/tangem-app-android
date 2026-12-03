@@ -14,11 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
@@ -40,6 +41,7 @@ import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardU
 
 private const val ROOMY_OUTCOME_COUNT = 2
 private val CompactOutcomePadding = 8.dp
+private val OutcomeSpacing = 8.dp
 
 @Composable
 internal fun PolymarketSoccerCard(
@@ -104,7 +106,7 @@ private fun OutcomeButtons(
     outcomes: ImmutableList<PolymarketSoccerCardUM.Outcome>,
     onOutcomeClick: (PolymarketSoccerCardUM.Target) -> Unit,
 ) {
-    TangemButtonGroup(modifier = Modifier.fillMaxWidth(), orientation = TangemButtonGroup.Orientation.Horizontal) {
+    OutcomeRow(modifier = Modifier.fillMaxWidth()) {
         outcomes.forEach { outcome ->
             key(outcome.target) {
                 PolymarketOutcomeButton(
@@ -116,6 +118,35 @@ private fun OutcomeButtons(
                     hasPrediction = outcome.hasPrediction,
                     horizontalPadding = CompactOutcomePadding.takeIf { outcomes.size > ROOMY_OUTCOME_COUNT },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutcomeRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        if (measurables.isEmpty()) return@Layout layout(constraints.minWidth, constraints.minHeight) {}
+        val spacing = OutcomeSpacing.roundToPx()
+        val placeables = if (constraints.hasBoundedWidth) {
+            val available = (constraints.maxWidth - spacing * (measurables.size - 1)).coerceAtLeast(0)
+            val intrinsicHeight = if (constraints.hasBoundedHeight) constraints.maxHeight else Constraints.Infinity
+            val contentWidths = measurables.map { it.maxIntrinsicWidth(intrinsicHeight) }
+            val widths = PolymarketOutcomeWidths.distribute(available, contentWidths)
+            measurables.mapIndexed { index, measurable ->
+                measurable.measure(Constraints.fixedWidth(widths[index]).copy(maxHeight = constraints.maxHeight))
+            }
+        } else {
+            measurables.map { it.measure(Constraints(maxHeight = constraints.maxHeight)) }
+        }
+        val width = (placeables.sumOf { it.width } + spacing * (placeables.size - 1))
+            .coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = placeables.maxOf { it.height }.coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) {
+            var x = 0
+            placeables.forEach { placeable ->
+                placeable.placeRelative(x, (height - placeable.height) / 2)
+                x += placeable.width + spacing
             }
         }
     }
