@@ -10,6 +10,7 @@ import com.tangem.domain.models.account.VirtualAccountOnramp
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.TangemPayTopUpData
+import com.tangem.utils.annotations.RemoveWithToggle
 import java.math.BigDecimal
 
 internal class TangemPayAddFundsComponent(
@@ -43,6 +44,9 @@ internal class TangemPayAddFundsComponent(
 internal interface AddFundsListener {
     fun onClickReceive(data: TangemPayTopUpData)
     fun onClickSwap(data: TangemPayTopUpData)
+
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onBankingDetailsLoadFailed(productInstanceId: String)
+
     fun onDismissAddFunds()
 }
