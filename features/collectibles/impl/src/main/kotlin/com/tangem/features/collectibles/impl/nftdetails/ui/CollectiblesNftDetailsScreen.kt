@@ -74,6 +74,7 @@ internal fun CollectiblesNftDetailsScreen(
     onBuybackClick: () -> Unit,
     onPhysicalDeliveryClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onCardTap: () -> Unit = {},
 ) {
     val content = state as? CollectiblesNftDetailsUM.Content
     val hasFooter = content?.buyback != null || content?.physicalDelivery != null
@@ -113,6 +114,7 @@ internal fun CollectiblesNftDetailsScreen(
         when (state) {
             is CollectiblesNftDetailsUM.Content -> NftDetailsContent(
                 state = state,
+                onCardTap = onCardTap,
                 contentPadding = PaddingValues(top = contentPadding.calculateTopPadding(), bottom = bottomInset),
             )
             CollectiblesNftDetailsUM.Loading -> Unit
@@ -121,7 +123,11 @@ internal fun CollectiblesNftDetailsScreen(
 }
 
 @Composable
-private fun NftDetailsContent(state: CollectiblesNftDetailsUM.Content, contentPadding: PaddingValues) {
+private fun NftDetailsContent(
+    state: CollectiblesNftDetailsUM.Content,
+    contentPadding: PaddingValues,
+    onCardTap: () -> Unit,
+) {
     Box(modifier = Modifier.fillMaxSize()) {
         val caseBackdrop = rememberHazeState()
 
@@ -144,7 +150,7 @@ private fun NftDetailsContent(state: CollectiblesNftDetailsUM.Content, contentPa
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CompositionLocalProvider(LocalHazeState provides caseBackdrop) {
-                NftCase(state = state)
+                NftCase(state = state, onCardTap = onCardTap)
             }
             Spacer(modifier = Modifier.height(32.dp))
             NftTitle(state = state)
@@ -155,7 +161,7 @@ private fun NftDetailsContent(state: CollectiblesNftDetailsUM.Content, contentPa
 }
 
 @Composable
-private fun NftCase(state: CollectiblesNftDetailsUM.Content) {
+private fun NftCase(state: CollectiblesNftDetailsUM.Content, onCardTap: () -> Unit) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,6 +182,7 @@ private fun NftCase(state: CollectiblesNftDetailsUM.Content) {
                 progress = RewardCardProgress.Settled,
                 cameraDistance = cameraDistance,
                 onFrontAspectLoaded = { loadedAspect = it },
+                onTap = onCardTap,
             )
         }
     }
