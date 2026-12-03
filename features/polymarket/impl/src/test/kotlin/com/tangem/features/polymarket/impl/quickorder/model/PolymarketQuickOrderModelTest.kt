@@ -745,7 +745,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             assertThat(dismissals).isEqualTo(0)
             verify(exactly = 0) { messageSender.send(any()) }
             verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
-            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+            verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, any()) }
         }
 
     @Test
@@ -1098,7 +1098,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             shares = shares,
             fill = fill,
         )
-        verify(exactly = 1) { heldPositionsTracker.reportOrder(USER_WALLET_ID, order) }
+        verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, order) }
     }
 
     private companion object {

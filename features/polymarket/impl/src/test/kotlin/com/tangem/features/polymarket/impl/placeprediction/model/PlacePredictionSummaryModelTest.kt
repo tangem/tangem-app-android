@@ -198,7 +198,6 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
-            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
             val order = PolymarketPlacedOrder(
                 conditionId = null,
                 assetId = ASSET_ID,
@@ -206,7 +205,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 shares = BigDecimal("23.2"),
                 fill = PolymarketPlacedOrder.Fill.Confirmed(isPositionClosed = false),
             )
-            verify(exactly = 1) { heldPositionsTracker.reportOrder(USER_WALLET_ID, order) }
+            verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, order) }
 
             model.onDestroy()
         }
@@ -229,8 +228,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             verify(exactly = 0) { fundingWindow.open(userWalletId = any()) }
-            verify(exactly = 0) { positionsUpdateEmitter.triggerUpdate(any()) }
-            verify(exactly = 0) { heldPositionsTracker.reportOrder(any(), any()) }
+            verify(exactly = 0) { reportOrderUseCase(any(), any()) }
 
             model.onDestroy()
         }
@@ -255,7 +253,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
-            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+            verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, any()) }
 
             model.onDestroy()
         }
@@ -279,8 +277,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             verify(exactly = 0) { fundingWindow.open(userWalletId = any()) }
-            verify(exactly = 0) { positionsUpdateEmitter.triggerUpdate(any()) }
-            verify(exactly = 0) { heldPositionsTracker.reportOrder(any(), any()) }
+            verify(exactly = 0) { reportOrderUseCase(any(), any()) }
 
             model.onDestroy()
         }
@@ -1111,7 +1108,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 coVerify(exactly = 0) { getBalanceInteractor(addresses = any()) }
                 assertThat(request.captured.quoteRequest.side).isEqualTo(PredictionOrderSide.SELL)
                 assertThat(request.captured.quote).isEqualTo(createSellQuote())
-                verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+                verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, any()) }
 
                 model.onDestroy()
             }
