@@ -562,7 +562,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     private fun openAddFunds() {
-        if (activeStatus?.cryptoCurrencyStatus == null) return reportUnconfirmedAddress()
+        if (activeStatus?.cryptoCurrencyStatus == null) return reportUnknownError()
 
         fundingSheetNavigation.activate(PolymarketFundingSheetConfig.AddFunds)
     }
@@ -579,7 +579,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     private fun openWithdraw() {
-        val collateral = activeStatus?.depositCurrency ?: return reportUnconfirmedAddress()
+        val collateral = activeStatus?.depositCurrency ?: return reportUnknownError()
         router.push(
             SwapFeatureEntry(
                 userWalletId = params.userWalletId,
@@ -591,7 +591,7 @@ internal class PolymarketMainModel @Inject constructor(
         )
     }
 
-    private fun reportUnconfirmedAddress() {
+    private fun reportUnknownError() {
         messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_unknown_error)))
     }
 

@@ -13,8 +13,8 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
-import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawSourceStatusUseCase
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.swap.models.isSwapTargetOnly
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
@@ -53,7 +53,7 @@ internal class InitialCurrenciesResolver @Inject constructor(
     private val rampStateManager: RampStateManager,
     private val accountUnderlyingCurrencies: AccountUnderlyingCurrencies,
     private val getPredictionDepositCurrencyStatusesUseCase: GetPredictionDepositCurrencyStatusesUseCase,
-    private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
+    private val getPredictionWithdrawSourceStatusUseCase: GetPredictionWithdrawSourceStatusUseCase,
 ) {
 
     /**
@@ -394,13 +394,11 @@ internal class InitialCurrenciesResolver @Inject constructor(
         accountStatus: AccountStatus.Prediction,
         accountFlow: AccountFlow?,
     ): List<CryptoCurrencyStatus> {
-        val active = accountStatus.value as? PredictionAccountStatusValue.Active ?: return emptyList()
-        if (accountFlow !is AccountFlow.PredictionWithdraw) return listOfNotNull(active.cryptoCurrencyStatus)
+        if (accountFlow is AccountFlow.PredictionWithdraw) {
+            return listOfNotNull(getPredictionWithdrawSourceStatusUseCase(userWalletId, accountStatus.value))
+        }
 
-        val depositWallet = derivePolymarketAddressesUseCase.stored(userWalletId)?.depositWalletAddress
-            ?: return emptyList()
-
-        return listOf(active.depositStatus(currency = active.depositCurrency, address = depositWallet))
+        return listOfNotNull((accountStatus.value as? PredictionAccountStatusValue.Active)?.cryptoCurrencyStatus)
     }
 
     /** Every currency the payment account is issued on — the same set the token selector lists. */
