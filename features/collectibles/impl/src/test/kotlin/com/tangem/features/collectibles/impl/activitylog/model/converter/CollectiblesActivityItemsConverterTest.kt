@@ -271,9 +271,9 @@ internal class CollectiblesActivityItemsConverterTest {
     )
 
     private fun addressSubtitle(template: Int) = TangemTransactionRow.Subtitle.Entity(
-        template = resourceReference(id = template, formatArgs = wrappedList(ADDRESS)),
+        template = resourceReference(id = template, formatArgs = wrappedList(BRIEF_ADDRESS)),
         avatar = TangemAvatar.UiState.Address(address = ADDRESS),
-        address = ADDRESS,
+        address = BRIEF_ADDRESS,
     )
 
     private fun createFundsAdded(
@@ -294,6 +294,7 @@ internal class CollectiblesActivityItemsConverterTest {
         /** Noon in the device's zone, so a day either way never crosses into another date. */
         val NOW: Instant = ZonedDateTime.of(2026, 11, 26, 12, 0, 0, 0, ZoneId.systemDefault()).toInstant()
         const val ADDRESS = "5QwXk9vJ3yHbZr7NmT2pLcE8dFgA4sU6hR1oWiBn32b8"
+        const val BRIEF_ADDRESS = "5Qw...32b8"
         const val TX_ID = "tx"
         const val MACHINE = "Pokemon 150"
         val CARD = CollectibleActivityEvent.Card(year = "2024", serialNumber = "200", cardName = "Series Ore")
