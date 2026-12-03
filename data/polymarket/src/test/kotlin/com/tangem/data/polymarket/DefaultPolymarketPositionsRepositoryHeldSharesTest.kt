@@ -77,7 +77,7 @@ internal class DefaultPolymarketPositionsRepositoryHeldSharesTest {
                     curPrice = BigDecimal("0.072"),
                 ),
             ),
-            fetchedAt = Instant.parse("2026-12-02T11:21:21.48Z"),
+            fetchedAt = mapOf(requested to Instant.parse("2026-12-02T11:21:21.48Z")),
         )
         assertThat(actual).isEqualTo(Either.Right(expected))
         coVerify(exactly = 1) {
@@ -105,7 +105,7 @@ internal class DefaultPolymarketPositionsRepositoryHeldSharesTest {
                     curPrice = null,
                 ),
             ),
-            fetchedAt = null,
+            fetchedAt = emptyMap(),
         )
         assertThat(actual).isEqualTo(Either.Right(expected))
     }
@@ -116,7 +116,7 @@ internal class DefaultPolymarketPositionsRepositoryHeldSharesTest {
         val actual = repository.getHeldShares(addresses, setOf(INVALID_ID, "0x12"))
 
         // Assert
-        assertThat(actual).isEqualTo(Either.Right(PolymarketHeldSharesSnapshot(shares = emptyList(), fetchedAt = null)))
+        assertThat(actual).isEqualTo(Either.Right(PolymarketHeldSharesSnapshot(shares = emptyList(), fetchedAt = emptyMap())))
         coVerify(exactly = 0) { api.getOwnedShares(any(), any()) }
     }
 
@@ -135,7 +135,7 @@ internal class DefaultPolymarketPositionsRepositoryHeldSharesTest {
     }
 
     @Test
-    fun `GIVEN more than 200 ids WHEN reading held shares THEN they are sent in chunks and merged`() = runTest {
+    fun `GIVEN more than 200 ids WHEN reading held shares THEN they are sent in chunks and each keeps its own time`() = runTest {
         // Arrange
         val conditionIds = (1..201).map { index -> "0x" + index.toString(radix = 16).padStart(64, '0') }.toSet()
         val requests = mutableListOf<PolymarketOwnedSharesRequest>()
@@ -154,7 +154,11 @@ internal class DefaultPolymarketPositionsRepositoryHeldSharesTest {
         assertThat(requests.map { it.conditionIds.size }).containsExactly(200, 1).inOrder()
         assertThat(requests.flatMap { it.conditionIds }).containsExactlyElementsIn(conditionIds)
         assertThat(actual.getOrNull()?.shares?.size).isEqualTo(2)
-        assertThat(actual.getOrNull()?.fetchedAt).isEqualTo(Instant.parse("2026-12-02T11:00:01Z"))
+        val fetchedAt = actual.getOrNull()?.fetchedAt.orEmpty()
+        assertThat(fetchedAt.keys).containsExactlyElementsIn(conditionIds)
+        assertThat(requests[0].conditionIds.map(fetchedAt::getValue).toSet())
+            .containsExactly(Instant.parse("2026-12-02T11:00:02Z"))
+        assertThat(fetchedAt.getValue(requests[1].conditionIds.single())).isEqualTo(Instant.parse("2026-12-02T11:00:01Z"))
     }
 
     @Test
