@@ -47,6 +47,11 @@ internal sealed interface VaultSendError {
         val failedStep: EarnVaultStepType,
         val error: SendTransactionError,
     ) : VaultSendError
+
+    data class NotSent(val error: SendTransactionError) : VaultSendError
+
+    /** The gasless service gave no answer: the batch may still go on chain */
+    data class OutcomeUnknown(val error: SendTransactionError) : VaultSendError
 }
 
 internal class DefaultVaultBatchSender @Inject constructor(
