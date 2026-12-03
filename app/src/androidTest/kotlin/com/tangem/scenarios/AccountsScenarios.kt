@@ -10,6 +10,7 @@ import com.tangem.screens.accounts.onAccountInfoEditorScreen
 import com.tangem.screens.accounts.onArchivedAccountsScreen
 import com.tangem.screens.onDetailsScreen
 import com.tangem.screens.onDialog
+import com.tangem.screens.onMainScreen
 import com.tangem.screens.onMainScreenTopBar
 import com.tangem.screens.onWalletSettingsScreen
 import com.tangem.utils.logging.TangemLogger
@@ -210,3 +211,15 @@ fun BaseTestCase.awaitCryptoPortfolioAccount(derivationIndex: Int): Account.Cryp
 fun Account.CryptoPortfolio.derivationPathsForToken(tokenName: String): List<String> = cryptoCurrencies
     .filter { it.name.equals(tokenName, ignoreCase = true) }
     .mapNotNull { it.network.derivationPath.value }
+
+fun BaseTestCase.expandAccountAndOpenToken(accountName: String, tokenName: String) {
+    step("Click on account '$accountName'") {
+        onMainScreen { findAccountSectionByName(accountName).performClick() }
+    }
+    step("Assert token '$tokenName' is displayed") {
+        awaitSuccess { onMainScreen { findTokenInAnyAccountByName(tokenName).assertIsDisplayed() } }
+    }
+    step("Click on token '$tokenName'") {
+        openTokenDetailsFromAccountSection(tokenName)
+    }
+}
