@@ -132,6 +132,44 @@ internal class JointYieldIntentFactoryTest {
     }
 
     @Test
+    fun `GIVEN a token WHEN send THEN the transfer goes through the module read from the network`() = runTest {
+        // Act
+        val actual = factory.send(
+            userWalletId = MockAccounts.userWalletId,
+            token = token,
+            recipient = RECIPIENT,
+            amountWei = BigInteger.TEN,
+        )
+
+        // Assert
+        val expected = JointYieldIntent.Send(
+            tokenContract = TOKEN,
+            moduleAddress = MODULE,
+            recipient = RECIPIENT,
+            amountWei = BigInteger.TEN,
+        )
+        assertThat(actual).isEqualTo(expected.right())
+    }
+
+    @Test
+    fun `GIVEN the module address cannot be read WHEN send THEN Failed with the cause`() = runTest {
+        // Arrange
+        val cause = IllegalStateException("rpc")
+        coEvery { networkReader.getYieldModuleAddress(MockAccounts.userWalletId, network) } returns cause.left()
+
+        // Act
+        val actual = factory.send(
+            userWalletId = MockAccounts.userWalletId,
+            token = token,
+            recipient = RECIPIENT,
+            amountWei = BigInteger.TEN,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(JointOperationCreateError.Failed(cause).left())
+    }
+
+    @Test
     fun `GIVEN the token is not active WHEN disable THEN YieldStateReached`() = runTest {
         // Arrange
         stubState(state(isInitialized = true, isActive = false))
@@ -162,6 +200,7 @@ internal class JointYieldIntentFactoryTest {
         const val TOKEN = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
         const val MODULE = "0x2222222222222222222222222222222222222222"
         const val FACTORY = "0x3333333333333333333333333333333333333333"
+        const val RECIPIENT = "0x4444444444444444444444444444444444444444"
         val MAX_FEE: BigInteger = BigInteger("1000000")
     }
 }

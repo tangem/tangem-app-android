@@ -324,7 +324,7 @@ internal class SendConfirmModel @Inject constructor(
         jointSendDelegate
             .prepareOperation(
                 account = account,
-                currency = cryptoCurrency,
+                currencyStatus = cryptoCurrencyStatus,
                 amount = amount,
                 destinationUM = uiState.value.destinationUM,
                 feeToken = feeToken.takeIf { isFeeInSmartGasToken() } as? CryptoCurrency.Token,
