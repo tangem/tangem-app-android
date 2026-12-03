@@ -342,6 +342,22 @@ internal class SubmitPredictionWithdrawalInteractorWithdrawTest {
         }
 
     @Test
+    fun `GIVEN an unsent withdrawal in flight WHEN the relayer rejects its resend THEN it stays in flight and is kept`() =
+        runTest {
+            // Arrange
+            store.save(USER_WALLET_ID, record(transactionId = null))
+            coEvery { withdrawRepository.submit(any(), any()) } returns
+                PredictionWithdrawError.RelayerRejected(detail = null).left()
+
+            // Act
+            val actual = interactor.withdraw(params())
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalOutcome.IN_FLIGHT.right())
+            assertThat(store.get(USER_WALLET_ID)).isEqualTo(record(transactionId = null))
+        }
+
+    @Test
     fun `GIVEN an unsent withdrawal in flight past its deadline WHEN withdrawn THEN it stays in flight and is not resent`() =
         runTest {
             // Arrange
