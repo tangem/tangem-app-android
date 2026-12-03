@@ -438,6 +438,7 @@ internal class WalletWarningsClickIntentsTest {
             getUserWalletUseCase = mockk(relaxed = true),
             nonBiometricUnlockWalletUseCase = mockk(relaxed = true),
             analyticsEventHandler = analyticsEventHandler,
+            forceUpdateAnalyticsEvents = mockk(relaxed = true),
             dispatchers = scope.createTestingCoroutineDispatcherProvider(),
             getWalletMetaInfoUseCase = mockk(relaxed = true),
             sendFeedbackEmailUseCase = mockk(relaxed = true),
