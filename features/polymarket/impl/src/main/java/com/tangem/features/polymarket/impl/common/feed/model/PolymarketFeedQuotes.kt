@@ -26,7 +26,7 @@ internal class PolymarketFeedQuotes(
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     fun observe(
-        feed: PolymarketCategoryFeed,
+        feed: PolymarketWindowList,
         sports: StateFlow<PolymarketSportsState>,
         isResumed: StateFlow<Boolean>,
         now: Flow<Long> = flowOf(0L),
@@ -35,15 +35,15 @@ internal class PolymarketFeedQuotes(
         return channelFlow {
             var displayed = emptyMap<String, PolymarketLiveQuote>()
             combine(
-                flow = feed.batchFlow.state,
+                flow = feed.events,
                 flow2 = sports,
                 flow3 = feed.visibleEventIds,
                 flow4 = isResumed,
                 flow5 = now,
-            ) { state, games, visible, resumed, nowMillis ->
+            ) { events, games, visible, resumed, nowMillis ->
                 if (resumed) {
                     assetIds(
-                        events = state.data.flatMap { it.data.events }.distinctBy(PolymarketEvent::id),
+                        events = events,
                         sports = games,
                         visible = visible,
                         nowMillis = nowMillis,

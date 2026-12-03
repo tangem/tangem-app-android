@@ -10,8 +10,8 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   the price animation, the network choice on Add funds. A category browsed by subcategories (crypto with
   Up/Down on) opens its screen without it.
 - `TWI_1880_POLYMARKET_SPORTS_ENABLED` (`isPolymarketSportsEnabled`) alone switches live sports on the feed and
-  the category screen: the scores socket, the score cards and live quotes of live events. Search has no live
-  data. The match screen opens per sport (`isMatchScreenEnabled`): `TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED`
+  the category screen and in search: the scores socket, the score cards and live quotes of live events. The
+  match screen opens per sport (`isMatchScreenEnabled`): `TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED`
   for soccer, `TWI_1882_POLYMARKET_AMERICAN_FOOTBALL_MATCH_ENABLED` for american football. It shows the BFF's
   own labels. No sports toggle needs phase two or another one, as on iOS: with its match toggle off a score
   card opens the generic event screen. Scores and the match screen have their own rules:
@@ -83,7 +83,7 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   screen: the single-step Order (on) and the legacy Amount → Summary (off). The third is the quick order
   (`quickorder/`): a sheet with a model of its own, over the crypto Up/Down screen and from a crypto Up/Down card
   (Main, Category, Search) whatever that toggle says. With fast orders on it also opens over the match screen and,
-  with sports on too, over the generic screen of a live event and from a feed's live game card (Main, Category). It
+  with sports on too, over the generic screen of a live event and from a live game card (Main, Category, Search). It
   ends in a toast and the screen underneath; only an order whose fill is not known yet is reported inside the
   sheet. A market without a window has no countdown or expiry: a closed one shows MarketClosed, as the order
   screens do.
