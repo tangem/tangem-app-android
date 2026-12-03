@@ -57,6 +57,8 @@ class SubmitPredictionOrderInteractor(
             return PredictionSubmitOrderError.SessionKeyUnavailable.left()
         }
         if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
+        val isOperationInFlight = router.isOperationInFlight(addresses = request.addresses)
+        if (isOperationInFlight) return PredictionSubmitOrderError.SessionKeyUnavailable.left()
 
         onStep(PredictionOrderSubmitStep.POSTING)
         val result = placeOrder(

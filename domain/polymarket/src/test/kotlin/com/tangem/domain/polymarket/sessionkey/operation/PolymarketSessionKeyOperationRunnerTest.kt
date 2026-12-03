@@ -340,6 +340,22 @@ internal class PolymarketSessionKeyOperationRunnerTest {
         }
 
         @Test
+        fun `GIVEN an operation starts while the kept renewal pair is read WHEN asked THEN it is in flight`() = runTest {
+            // Arrange
+            coEvery { manage.setEnabled(USER_WALLET_ID, OWN, false) } coAnswers { awaitCancellation() }
+            val runner = runner()
+            pendingAuthorizations.beforeRead = {
+                runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.SetEnabled(OWN, isEnabled = false))
+            }
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isTrue()
+        }
+
+        @Test
         fun `GIVEN the kept renewal pair is unreadable WHEN asked THEN it is in flight`() = runTest {
             // Arrange
             pendingAuthorizations.readFailure = PolymarketSessionKeyError.Failure(IllegalStateException("Keystore"))
