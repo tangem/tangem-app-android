@@ -4,10 +4,8 @@ import androidx.annotation.MainThread
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketHeldPositions
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
-import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
-import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
 import kotlinx.coroutines.CoroutineScope
@@ -58,12 +56,6 @@ internal class PolymarketEventPositions(
         followJob.cancel()
         state.update { it.copy(bestBids = emptyMap()) }
     }
-
-    @Suppress("UnusedParameter", "EmptyFunctionBlock")
-    fun expectOrder(assetId: String, side: PredictionOrderSide) {}
-
-    @Suppress("UnusedParameter", "EmptyFunctionBlock")
-    fun onOrderPlaced(placement: PolymarketQuickOrderPlacement) {}
 
     private fun observeHeld(conditionIdsByAssetId: Map<String, String>): Flow<PolymarketHeldOutcomes> {
         if (conditionIdsByAssetId.isEmpty()) return flowOf(PolymarketHeldOutcomes())
