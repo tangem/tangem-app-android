@@ -17,7 +17,6 @@ import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSigningError
-import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
@@ -65,7 +64,7 @@ class SignJointOperationUseCase(
         account: Account.Joint,
         network: Network,
         operationId: String,
-        displayed: JointTransferIntent,
+        displayed: JointOperationIntent,
     ): Either<JointOperationSignError, PreparedJointOperation.Signing> = either {
         val userWalletId = account.accountId.userWalletId
 
@@ -103,9 +102,10 @@ class SignJointOperationUseCase(
             .verify(
                 jointAccount = jointAccount,
                 operation = operation,
-                displayed = JointOperationIntent.Transfer(transfer = displayed),
+                displayed = displayed,
                 ownerAddress = ownerAddress,
                 refundBounds = refundBounds(account = account, network = network, operation = operation),
+                yieldBounds = yieldBounds(userWalletId = userWalletId, network = network, displayed = displayed),
             )
             .bind()
 
@@ -270,6 +270,26 @@ class SignJointOperationUseCase(
             )
             .mapLeft(::toSignError)
             .bind()
+    }
+
+    // Read for every signature, not taken from the display gate's cache: the answer decides what gets signed
+    private suspend fun Raise<JointOperationSignError>.yieldBounds(
+        userWalletId: UserWalletId,
+        network: Network,
+        displayed: JointOperationIntent,
+    ): JointOperationVerifier.YieldBounds? {
+        if (displayed !is JointOperationIntent.Yield) return null
+
+        return JointOperationVerifier.YieldBounds(
+            moduleAddress = networkReader.getYieldModuleAddress(userWalletId = userWalletId, network = network)
+                .mapLeft(JointOperationSignError::Failed)
+                .bind(),
+            factoryAddress = networkReader.getYieldFactoryAddress(userWalletId = userWalletId, network = network)
+                .mapLeft(JointOperationSignError::Failed)
+                .bind(),
+            // The fee a module may charge is shown to the co-signer, not capped
+            maxNetworkFee = null,
+        )
     }
 
     private suspend fun Raise<JointOperationSignError>.refundBounds(
