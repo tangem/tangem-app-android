@@ -40,7 +40,7 @@ class PolymarketOrderSigningRouter(
 
     suspend fun isOperationInFlight(userWalletId: UserWalletId): Boolean {
         val isInFlight = operationsInFlight.isInFlight(userWalletId)
-        if (isInFlight) TangemLogger.i("The owner signs the Polymarket order: an own session key operation runs")
+        if (isInFlight) TangemLogger.i("The session key may not sign the Polymarket order: an own operation runs")
         return isInFlight
     }
 
