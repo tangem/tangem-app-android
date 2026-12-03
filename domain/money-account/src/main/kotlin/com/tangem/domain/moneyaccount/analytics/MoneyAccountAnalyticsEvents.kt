@@ -271,10 +271,15 @@ sealed class MoneyAccountAnalyticsEvents(
     enum class DepositCurrency(val value: String) {
         USD("usd"),
         MXN("mxn"),
+        EUR("eur"),
         ;
 
         companion object {
-            fun of(credentials: BankCredentials): DepositCurrency = if (credentials.isSpei) MXN else USD
+            fun of(credentials: BankCredentials): DepositCurrency = when {
+                credentials.isSpei -> MXN
+                credentials.isSepa -> EUR
+                else -> USD
+            }
 
             fun singleOf(credentials: List<BankCredentials>): DepositCurrency? =
                 credentials.map(::of).distinct().singleOrNull()
@@ -284,10 +289,15 @@ sealed class MoneyAccountAnalyticsEvents(
     enum class DepositRail(val value: String) {
         ACH_WIRE("ach_wire"),
         SPEI("spei"),
+        SEPA("sepa"),
         ;
 
         companion object {
-            fun of(credentials: BankCredentials): DepositRail = if (credentials.isSpei) SPEI else ACH_WIRE
+            fun of(credentials: BankCredentials): DepositRail = when {
+                credentials.isSpei -> SPEI
+                credentials.isSepa -> SEPA
+                else -> ACH_WIRE
+            }
         }
     }
 

@@ -9,6 +9,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
@@ -22,6 +23,7 @@ import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayO
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUMConverter
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayRouteFeeUMConverter
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
+import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.ImmutableList
@@ -71,10 +73,14 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
                 status = Status.Loading,
                 tabs = persistentListOf(),
                 requisites = persistentListOf(),
+                requisitesNotes = persistentListOf(),
                 fees = TangemPayOnrampFeesUM.Loading,
                 isSwiftWarningShown = false,
                 minimumDeposit = null,
                 dailyDepositLimit = null,
+                limitNotice = null,
+                disclaimer = resourceReference(R.string.money_account_eur_disclaimer)
+                    .takeIf { params.product == TangemPayProduct.BANKING_ACCOUNT_EUR },
                 onShareClick = ::onShareClick,
                 onCloseClick = ::onCloseClick,
             ),
@@ -164,8 +170,12 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
         val selected = copy(
             tabs = createTabs(selectedIndex = index),
             requisites = requisitesConverter.convert(credentials),
-            isSwiftWarningShown = !credentials.isSpei,
-            minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials)?.takeIf { isMxnEnabled },
+            requisitesNotes = TangemPayRequisitesNotesUMConverter.convert(credentials),
+            isSwiftWarningShown = !credentials.isSpei && !credentials.isSepa,
+            minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials)
+                ?.takeIf { isMxnEnabled || credentials.isSepa },
+            limitNotice = resourceReference(R.string.tangempay_bank_transfer_details_eur_limit_notice)
+                .takeIf { credentials.isSepa },
         )
         if (hasOnrampFees) {
             return selected.copy(dailyDepositLimit = dailyDepositLimitConverter.convert(credentials))
@@ -196,6 +206,6 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
     private fun onShareClick() {
         analytics.onShareClicked(selectedCredentials)
         val requisites = uiState.value.requisites
-        shareManager.shareText(requisites.joinToString(separator = "\n") { "${it.key}: ${it.value}" })
+        shareManager.shareText(requisites.joinToString(separator = "\n") { "${it.key}: ${it.copyValue}" })
     }
 }

@@ -56,6 +56,30 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
     }
 
     @Test
+    fun `GIVEN MXN toggle off and SEPA route WHEN details shown, copied and shared THEN events carry eur and sepa`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
+
+        // Act
+        analytics.onDetailsShown(SEPA)
+        analytics.onFieldCopied(field = RequisiteField.IBAN, credentials = SEPA)
+        analytics.onShareClicked(SEPA)
+
+        // Assert
+        assertThat(sentEvents.map { it.toSent() }).containsExactly(
+            SentEvent(
+                id = "[Cash Account] Account Details Screen Opened",
+                params = mapOf("route_state" to "active", "currency" to "eur", "rail" to "sepa"),
+            ),
+            SentEvent(
+                id = "[Cash Account] Details Field Copied",
+                params = mapOf("field" to "iban", "currency" to "eur"),
+            ),
+            SentEvent(id = "[Cash Account] Details Shared", params = mapOf("currency" to "eur")),
+        ).inOrder()
+    }
+
+    @Test
     fun `GIVEN details request fails or is retried WHEN reported THEN load failed and retry tapped events sent`() {
         // Act
         analytics.onLoadFailed()
@@ -94,6 +118,8 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
             LoadedModel(credentials = listOf(SPEI), isMxnEnabled = true, expectedParams = mapOf("currency" to "mxn")),
             LoadedModel(credentials = listOf(ACH, SPEI), isMxnEnabled = true, expectedParams = emptyMap()),
             LoadedModel(credentials = listOf(ACH), isMxnEnabled = false, expectedParams = emptyMap()),
+            LoadedModel(credentials = listOf(SEPA), isMxnEnabled = true, expectedParams = mapOf("currency" to "eur")),
+            LoadedModel(credentials = listOf(SEPA), isMxnEnabled = false, expectedParams = mapOf("currency" to "eur")),
         )
     }
 
@@ -126,6 +152,7 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
             RouteModel(credentials = ACH, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = WIRE, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = SPEI, expectedCurrency = "mxn", expectedRail = "spei"),
+            RouteModel(credentials = SEPA, expectedCurrency = "eur", expectedRail = "sepa"),
         )
     }
 
@@ -150,6 +177,7 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
         private fun provideTestModels() = listOf(
             RouteModel(credentials = ACH, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = SPEI, expectedCurrency = "mxn", expectedRail = "spei"),
+            RouteModel(credentials = SEPA, expectedCurrency = "eur", expectedRail = "sepa"),
         )
     }
 
@@ -187,6 +215,17 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
             ),
             FieldModel(RequisiteField.BANK_NAME, ACH, expectedField = "bank_name", expectedCurrency = "usd"),
             FieldModel(RequisiteField.BANK_ADDRESS, ACH, expectedField = "bank_address", expectedCurrency = "usd"),
+            FieldModel(RequisiteField.IBAN, SEPA, expectedField = "iban", expectedCurrency = "eur"),
+            FieldModel(RequisiteField.BIC, SEPA, expectedField = "bic", expectedCurrency = "eur"),
+            FieldModel(RequisiteField.BENEFICIARY_NAME, SEPA, expectedField = "beneficiary", expectedCurrency = "eur"),
+            FieldModel(RequisiteField.BANK_NAME, SEPA, expectedField = "bank_name", expectedCurrency = "eur"),
+            FieldModel(RequisiteField.BANK_ADDRESS, SEPA, expectedField = "bank_address", expectedCurrency = "eur"),
+            FieldModel(
+                field = RequisiteField.PAYMENT_REFERENCE,
+                credentials = SEPA,
+                expectedField = "payment_reference",
+                expectedCurrency = "eur",
+            ),
         )
     }
 
@@ -213,5 +252,6 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
         val ACH = MockBankCredentials.bankCredentials(rail = "ACH")
         val WIRE = MockBankCredentials.bankCredentials(rail = "WIRE")
         val SPEI = MockBankCredentials.speiBankCredentials()
+        val SEPA = MockBankCredentials.sepaBankCredentials()
     }
 }

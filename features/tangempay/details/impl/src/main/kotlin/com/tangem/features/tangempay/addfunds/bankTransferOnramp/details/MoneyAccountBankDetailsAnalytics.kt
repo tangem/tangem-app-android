@@ -13,10 +13,11 @@ internal class MoneyAccountBankDetailsAnalytics(
 ) : BankDetailsAnalytics {
 
     override fun onDetailsShown(credentials: BankCredentials) {
+        val currency = credentials.reportedCurrency()
         analytics.send(
             MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened(
-                currency = credentials.currencyIfMxnEnabled(),
-                rail = DepositRail.of(credentials).takeIf { moneyAccountFeatureToggles.isMxnEnabled },
+                currency = currency,
+                rail = DepositRail.of(credentials).takeIf { currency != null },
             ),
         )
     }
@@ -24,7 +25,7 @@ internal class MoneyAccountBankDetailsAnalytics(
     override fun onDetailsLoaded(credentials: List<BankCredentials>) {
         analytics.send(
             MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(
-                currency = DepositCurrency.singleOf(credentials).takeIf { moneyAccountFeatureToggles.isMxnEnabled },
+                currency = DepositCurrency.singleOf(credentials)?.takeIfReported(),
             ),
         )
     }
@@ -41,25 +42,30 @@ internal class MoneyAccountBankDetailsAnalytics(
         analytics.send(
             MoneyAccountAnalyticsEvents.DetailsFieldCopied(
                 field = field.toFieldName(),
-                currency = credentials.currencyIfMxnEnabled(),
+                currency = credentials.reportedCurrency(),
             ),
         )
     }
 
     override fun onShareClicked(credentials: BankCredentials) {
-        analytics.send(MoneyAccountAnalyticsEvents.DetailsShared(currency = credentials.currencyIfMxnEnabled()))
+        analytics.send(MoneyAccountAnalyticsEvents.DetailsShared(currency = credentials.reportedCurrency()))
     }
 
-    private fun BankCredentials.currencyIfMxnEnabled(): DepositCurrency? =
-        DepositCurrency.of(this).takeIf { moneyAccountFeatureToggles.isMxnEnabled }
+    private fun BankCredentials.reportedCurrency(): DepositCurrency? = DepositCurrency.of(this).takeIfReported()
+
+    private fun DepositCurrency.takeIfReported(): DepositCurrency? =
+        takeIf { this == DepositCurrency.EUR || moneyAccountFeatureToggles.isMxnEnabled }
 
     private fun RequisiteField.toFieldName(): String = when (this) {
         RequisiteField.ACCOUNT_NUMBER -> "account_number"
         RequisiteField.CLABE -> "clabe"
+        RequisiteField.IBAN -> "iban"
+        RequisiteField.BIC -> "bic"
         RequisiteField.ROUTING_NUMBER -> "routing_number"
         RequisiteField.BENEFICIARY_NAME -> "beneficiary"
         RequisiteField.BENEFICIARY_ADDRESS -> "beneficiary_address"
         RequisiteField.BANK_NAME -> "bank_name"
         RequisiteField.BANK_ADDRESS -> "bank_address"
+        RequisiteField.PAYMENT_REFERENCE -> "payment_reference"
     }
 }

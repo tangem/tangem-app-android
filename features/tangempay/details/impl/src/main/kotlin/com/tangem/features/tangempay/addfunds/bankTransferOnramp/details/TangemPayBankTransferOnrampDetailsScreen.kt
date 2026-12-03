@@ -126,15 +126,20 @@ private fun LoadedContent(state: TangemPayBankTransferOnrampDetailsScreenUM, mod
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             RequisitesCard(requisites = state.requisites)
+            state.requisitesNotes.forEach { note -> SectionCaption(text = note) }
             if (!state.fees.isEmpty) {
                 FeesSection(fees = state.fees, isSwiftWarningShown = state.isSwiftWarningShown)
             }
-            if (state.minimumDeposit != null || state.dailyDepositLimit != null) {
+            if (state.minimumDeposit != null || state.dailyDepositLimit != null || state.limitNotice != null) {
                 LimitationsBlock(
                     minimumDeposit = state.minimumDeposit,
                     dailyDepositLimit = state.dailyDepositLimit,
+                    limitNotice = state.limitNotice,
                     modifier = Modifier.padding(top = 16.dp),
                 )
+            }
+            state.disclaimer?.let { disclaimer ->
+                SectionCaption(text = disclaimer, modifier = Modifier.padding(top = 16.dp))
             }
         }
     }
@@ -238,6 +243,7 @@ private fun RequisiteRow(row: RequisiteUM, divider: Boolean) {
 private fun LimitationsBlock(
     minimumDeposit: TextReference?,
     dailyDepositLimit: DailyDepositLimitUM?,
+    limitNotice: TextReference?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -248,8 +254,11 @@ private fun LimitationsBlock(
                 .clip(CardShape)
                 .background(TangemTheme.colors3.bg.secondary),
         ) {
-            minimumDeposit?.let { value -> MinimumDeposit(value = value, divider = dailyDepositLimit != null) }
+            minimumDeposit?.let { value ->
+                MinimumDeposit(value = value, divider = dailyDepositLimit != null || limitNotice != null)
+            }
             dailyDepositLimit?.let { limit -> DailyDepositLimit(limit = limit) }
+            limitNotice?.let { notice -> LimitHint(text = notice) }
         }
     }
 }
@@ -274,15 +283,21 @@ private fun DailyDepositLimit(limit: DailyDepositLimitUM) {
         titleModifier = Modifier.testTag(VirtualAccountRequisitesBottomSheetTestTags.DEPOSIT_LIMIT_TITLE),
     )
     limit.hint?.let { hint ->
-        Text(
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .testTag(VirtualAccountRequisitesBottomSheetTestTags.DEPOSIT_LIMIT_SUBTITLE),
-            text = hint.resolveReference(),
-            style = TangemTheme.typography3.caption.medium,
-            color = TangemTheme.colors3.text.secondary,
+        LimitHint(
+            text = hint,
+            modifier = Modifier.testTag(VirtualAccountRequisitesBottomSheetTestTags.DEPOSIT_LIMIT_SUBTITLE),
         )
     }
+}
+
+@Composable
+private fun LimitHint(text: TextReference, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        text = text.resolveReference(),
+        style = TangemTheme.typography3.caption.medium,
+        color = TangemTheme.colors3.text.secondary,
+    )
 }
 
 @Composable
@@ -354,6 +369,7 @@ private class BankTransferOnrampDetailsPreviewProvider :
                 tabs = previewTabs(selectedId = "USD"),
             ),
             previewSpeiState(),
+            previewSepaState(),
             previewState(fees = TangemPayOnrampFeesUM.Loading, status = Status.Loading),
             previewState(fees = TangemPayOnrampFeesUM.Loading, status = Status.Error(onRetryClick = {})),
         ),
@@ -375,11 +391,39 @@ private fun previewState(
         previewRequisite(key = "Bank name", value = "SSB Bank"),
         previewRequisite(key = "Bank address", value = "8700 Perry Highway, Pittsburgh, PA 15237, US"),
     ),
+    requisitesNotes = persistentListOf(),
     fees = fees,
     isSwiftWarningShown = true,
     minimumDeposit = minimumDeposit,
     dailyDepositLimit = dailyDepositLimit,
+    limitNotice = null,
+    disclaimer = null,
     tabs = tabs,
+    onShareClick = {},
+    onCloseClick = {},
+)
+
+private fun previewSepaState() = TangemPayBankTransferOnrampDetailsScreenUM(
+    status = Status.Loaded,
+    tabs = persistentListOf(),
+    requisites = persistentListOf(
+        previewRequisite(key = "Beneficiary name", value = "Ivan Ivanov"),
+        previewRequisite(key = "IBAN", value = "DE89 3704 0044 0532 0130 00", copyValue = "DE89370400440532013000"),
+        previewRequisite(key = "BIC/SWIFT code", value = "COBADEFFXXX"),
+        previewRequisite(key = "Bank name", value = "Commerzbank"),
+        previewRequisite(key = "Bank address", value = "Kaiserplatz, 60311 Frankfurt am Main, DE"),
+    ),
+    requisitesNotes = persistentListOf(
+        resourceReference(R.string.tangempay_bank_transfer_details_first_party_notice),
+    ),
+    fees = TangemPayOnrampFeesUM.Content(
+        rows = persistentListOf(previewFee(type = "SEPA", title = "SEPA", value = "€1")),
+    ),
+    isSwiftWarningShown = false,
+    minimumDeposit = stringReference("€2"),
+    dailyDepositLimit = null,
+    limitNotice = resourceReference(R.string.tangempay_bank_transfer_details_eur_limit_notice),
+    disclaimer = resourceReference(R.string.money_account_eur_disclaimer),
     onShareClick = {},
     onCloseClick = {},
 )
@@ -388,6 +432,7 @@ private fun previewSpeiState() = TangemPayBankTransferOnrampDetailsScreenUM(
     status = Status.Loaded,
     tabs = previewTabs(selectedId = "MXN"),
     requisites = persistentListOf(previewRequisite(key = "CLABE", value = "646180157000000004")),
+    requisitesNotes = persistentListOf(),
     fees = TangemPayOnrampFeesUM.Content(
         rows = persistentListOf(
             TangemPayOnrampFeesUM.FeeRow(type = "SPEI", title = stringReference("SPEI"), value = "MX$10 + 1%"),
@@ -405,6 +450,8 @@ private fun previewSpeiState() = TangemPayBankTransferOnrampDetailsScreenUM(
     isSwiftWarningShown = false,
     minimumDeposit = stringReference("MX$38"),
     dailyDepositLimit = null,
+    limitNotice = null,
+    disclaimer = null,
     onShareClick = {},
     onCloseClick = {},
 )
@@ -414,15 +461,16 @@ private fun previewTabs(selectedId: String) = persistentListOf<TangemTabItemUM>(
     TangemTabItemUM.Content(id = "MXN", label = stringReference("MXN"), isSelected = selectedId == "MXN", onClick = {}),
 )
 
-private fun previewFee(type: String, title: String) = TangemPayOnrampFeesUM.FeeRow(
+private fun previewFee(type: String, title: String, value: String = "$0") = TangemPayOnrampFeesUM.FeeRow(
     type = type,
     title = stringReference(title),
-    value = "$0",
+    value = value,
 )
 
-private fun previewRequisite(key: String, value: String) = RequisiteUM(
+private fun previewRequisite(key: String, value: String, copyValue: String = value) = RequisiteUM(
     key = key,
     title = stringReference(key),
     value = value,
+    copyValue = copyValue,
     onCopyClick = {},
 )
