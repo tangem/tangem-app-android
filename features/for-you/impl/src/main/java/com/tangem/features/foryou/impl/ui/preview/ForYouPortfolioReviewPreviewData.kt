@@ -24,7 +24,7 @@ internal object ForYouPortfolioReviewPreviewData {
     val reviewContent = PortfolioReviewUM.Content(
         marketChartUM = MarketChartUM.Loaded(
             donutChart = DonutChartUM.Loaded(
-                totalAmount = "10000$",
+                totalAmount = stringReference("10000$"),
                 // Colours are assigned in segment order (rank), matching the transformer's palette-by-index.
                 donutSegmentList = persistentListOf(
                     DonutSegmentUM(
