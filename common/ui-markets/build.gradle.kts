@@ -54,6 +54,7 @@ dependencies {
     // endregion
 
     // region Project - Features
+    implementation(projects.features.jointAccount.api)
     implementation(projects.features.staking.api)
     implementation(projects.features.onramp.api)
     implementation(projects.features.send.api)

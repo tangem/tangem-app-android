@@ -7,6 +7,10 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorAction
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorSource
 import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.onramp.deeplink.MarketingDeeplink
@@ -20,8 +24,6 @@ import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
-import com.tangem.core.analytics.models.event.TransferAnalyticsEvent
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -164,6 +166,8 @@ internal class TokenDetailsModel @Inject constructor(
     private val dismissIncompleteTransactionUseCase: DismissIncompleteTransactionUseCase,
     private val offrampLauncher: OfframpLauncher,
     private val analyticsEventsHandler: AnalyticsEventHandler,
+    private val jointAccountAnalyticsEvents: ExternalJointAccountAnalyticsEvents,
+    private val manageFundsAnalyticsEvents: ExternalManageFundsAnalyticsEvents,
     private val vibratorHapticManager: VibratorHapticManager,
     private val clipboardManager: ClipboardManager,
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
@@ -395,6 +399,7 @@ internal class TokenDetailsModel @Inject constructor(
                         networkSource = networkSource,
                         clickIntents = this@TokenDetailsModel,
                         analyticsEventHandler = analyticsEventsHandler,
+                        manageFundsAnalyticsEvents = manageFundsAnalyticsEvents,
                         onActionDispatched = bottomSheetNavigation::dismiss,
                         isJointAccount = account is Account.Joint,
                     ),
@@ -683,7 +688,7 @@ internal class TokenDetailsModel @Inject constructor(
         modelScope.launch {
             if (!isJointOperationSlotFree()) return@launch
             analyticsEventsHandler.send(
-                TransferAnalyticsEvent.MethodScreenOpened(source = AnalyticsParam.ScreensSources.Token),
+                manageFundsAnalyticsEvents.transferScreenOpened(source = AnalyticsParam.ScreensSources.Token),
             )
             bottomSheetNavigation.activate(TokenDetailsBottomSheetConfig.Transfer)
         }
@@ -930,7 +935,7 @@ internal class TokenDetailsModel @Inject constructor(
             ),
         )
 
-        val fakedoorAction = JointAccountFakedoorAnalyticsEvent.Action.Sell
+        val fakedoorAction = FakedoorAction.Sell
         if (handleUnavailabilityReason(unavailabilityReason, fakedoorAction = fakedoorAction)) {
             return
         }
@@ -978,7 +983,7 @@ internal class TokenDetailsModel @Inject constructor(
     }
 
     override fun onSwapAndSendClick(unavailabilityReason: ScenarioUnavailabilityReason) {
-        val fakedoorAction = JointAccountFakedoorAnalyticsEvent.Action.SwapAndSend
+        val fakedoorAction = FakedoorAction.SwapAndSend
         if (handleUnavailabilityReason(unavailabilityReason, fakedoorAction = fakedoorAction)) {
             return
         }
@@ -1002,7 +1007,7 @@ internal class TokenDetailsModel @Inject constructor(
             ),
         )
 
-        val fakedoorAction = JointAccountFakedoorAnalyticsEvent.Action.Swap
+        val fakedoorAction = FakedoorAction.Swap
         if (handleUnavailabilityReason(unavailabilityReason, fakedoorAction = fakedoorAction)) {
             return
         }
@@ -1389,17 +1394,16 @@ internal class TokenDetailsModel @Inject constructor(
 
     private fun handleUnavailabilityReason(
         unavailabilityReason: ScenarioUnavailabilityReason,
-        fakedoorAction: JointAccountFakedoorAnalyticsEvent.Action? = null,
+        fakedoorAction: FakedoorAction? = null,
     ): Boolean {
         if (unavailabilityReason == ScenarioUnavailabilityReason.None) return false
 
         if (unavailabilityReason == ScenarioUnavailabilityReason.JointAccount && fakedoorAction != null) {
             analyticsEventsHandler.send(
-                JointAccountFakedoorAnalyticsEvent(
-                    source = JointAccountFakedoorAnalyticsEvent.Source.Transfer,
+                jointAccountAnalyticsEvents.fakedoorPopupDisplayed(
+                    source = FakedoorSource.Transfer,
                     action = fakedoorAction,
-                    blockchain = cryptoCurrency.network.name,
-                    token = cryptoCurrency.symbol,
+                    currency = cryptoCurrency,
                 ),
             )
         }
