@@ -48,7 +48,7 @@ private fun SoccerCardsPreview() {
                 onCashOutClick = {},
             )
             PolymarketSoccerCard(
-                state = moneyline.withBet(home),
+                state = moneyline.withHeldDraw(home = home, draw = draw, away = away),
                 onOutcomeClick = {},
                 onRulesClick = {},
                 onPositionChange = {},
@@ -87,8 +87,21 @@ private fun SoccerCardsPreview() {
     }
 }
 
+private fun PolymarketSoccerCardUM.withHeldDraw(
+    home: PolymarketSoccerCardUM.Outcome,
+    draw: PolymarketSoccerCardUM.Outcome,
+    away: PolymarketSoccerCardUM.Outcome,
+) = copy(
+    content = PolymarketSoccerCardUM.Content.Buttons(
+        persistentListOf(
+            home.copy(title = stringReference("Manchester United")),
+            draw.copy(hasPrediction = true),
+            away.copy(title = stringReference("Chelsea FC")),
+        ),
+    ),
+).withBet(draw)
+
 private fun PolymarketSoccerCardUM.withBet(held: PolymarketSoccerCardUM.Outcome) = copy(
-    content = PolymarketSoccerCardUM.Content.Buttons(persistentListOf(held.copy(hasPrediction = true))),
     bets = persistentListOf(
         PolymarketBetUM(
             marketId = id,

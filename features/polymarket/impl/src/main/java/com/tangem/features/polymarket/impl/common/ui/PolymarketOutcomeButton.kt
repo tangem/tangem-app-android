@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -81,6 +82,7 @@ internal fun PolymarketOutcomeButton(
     hasPrediction: Boolean = false,
     isEnabled: Boolean = true,
     horizontalPadding: Dp? = null,
+    label: PolymarketOutcomeButton.Label = PolymarketOutcomeButton.Label.Inline,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -107,28 +109,46 @@ internal fun PolymarketOutcomeButton(
         interactionSource = interactionSource,
     ) {
         CompositionLocalProvider(LocalDensity provides cappedFontScaleDensity()) {
-            Row(
-                modifier = Modifier
-                    .heightIn(min = dimensions.height)
-                    .widthIn(min = dimensions.minWidth)
-                    .padding(horizontal = horizontalPadding ?: dimensions.horizontalPadding),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (hasPrediction) PredictionMark(tint = colors.icon)
-                Text(
-                    modifier = Modifier.weight(weight = 1f, fill = false),
-                    text = title.resolveReference(),
-                    color = colors.content,
-                    style = labelStyle(),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                price?.let { Price(text = it.resolveReference(), color = colors.content) }
+            val contentModifier = Modifier
+                .heightIn(min = dimensions.height)
+                .widthIn(min = dimensions.minWidth)
+                .padding(horizontal = horizontalPadding ?: dimensions.horizontalPadding)
+            when (label) {
+                PolymarketOutcomeButton.Label.Inline -> Row(
+                    modifier = contentModifier,
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TitleLine(title = title, hasPrediction = hasPrediction, colors = colors)
+                    price?.let { Price(text = it.resolveReference(), color = colors.content) }
+                }
+                PolymarketOutcomeButton.Label.Stacked -> Column(
+                    modifier = contentModifier.padding(vertical = StackedVerticalPadding),
+                    verticalArrangement = Arrangement.spacedBy(StackedLineGap, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        TitleLine(title = title, hasPrediction = hasPrediction, colors = colors)
+                    }
+                    price?.let { Price(text = it.resolveReference(), color = colors.content, separator = "") }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun RowScope.TitleLine(title: TextReference, hasPrediction: Boolean, colors: AppearanceColors) {
+    if (hasPrediction) PredictionMark(tint = colors.icon)
+    Text(
+        modifier = Modifier.weight(weight = 1f, fill = false),
+        text = title.resolveReference(),
+        color = colors.content,
+        style = labelStyle(),
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -144,9 +164,9 @@ private fun PredictionMark(tint: Color) {
 }
 
 @Composable
-private fun Price(text: String, color: Color) {
+private fun Price(text: String, color: Color, separator: String = PRICE_SEPARATOR) {
     if (LocalPolymarketPriceAnimationEnabled.current) {
-        Text(text = PRICE_SEPARATOR, color = color, style = labelStyle(), softWrap = false)
+        if (separator.isNotEmpty()) Text(text = separator, color = color, style = labelStyle(), softWrap = false)
         val locale = Locale.getDefault()
         val decimalSeparator = remember(locale) { DecimalFormatSymbols.getInstance(locale).decimalSeparator }
         TextAnimatedCounter(
@@ -156,7 +176,7 @@ private fun Price(text: String, color: Color) {
             animationSpec = tween(durationMillis = PRICE_ANIMATION_DURATION, easing = PriceAnimationEasing),
         )
     } else {
-        Text(text = PRICE_SEPARATOR + text, color = color, style = labelStyle(), maxLines = 1, softWrap = false)
+        Text(text = separator + text, color = color, style = labelStyle(), maxLines = 1, softWrap = false)
     }
 }
 
@@ -167,6 +187,11 @@ internal object PolymarketOutcomeButton {
         Info,
         Error,
         Neutral,
+    }
+
+    enum class Label {
+        Inline,
+        Stacked,
     }
 
     /** Height preset, named after the design-system button size it matches. */
@@ -240,6 +265,8 @@ private const val DISABLED_ALPHA = 0.4f
 private val FOCUS_RING_WIDTH = 2.dp
 private val PredictionMarkSize = 20.dp
 private val PredictionMarkGap = 6.dp
+private val StackedVerticalPadding = 6.dp
+private val StackedLineGap = 2.dp
 
 @Preview(name = "Light", showBackground = true, widthDp = 360)
 @Preview(name = "Dark", showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -266,6 +293,21 @@ private fun PolymarketOutcomeButtonPreview() {
                     size = PolymarketOutcomeButton.Size.X9,
                     onClick = {},
                 )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Manchester United", "Draw", "Away").forEachIndexed { index, title ->
+                    PolymarketOutcomeButton(
+                        modifier = Modifier.weight(1f),
+                        title = stringReference(title),
+                        price = stringReference("33¢"),
+                        hasPrediction = index == 1,
+                        appearance = PolymarketOutcomeButton.Appearance.Neutral,
+                        size = PolymarketOutcomeButton.Size.X9,
+                        onClick = {},
+                        horizontalPadding = 8.dp,
+                        label = PolymarketOutcomeButton.Label.Stacked,
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PolymarketOutcomeButton(
