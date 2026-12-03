@@ -5,7 +5,7 @@ import com.tangem.common.ui.cosign.CosignRequestRowUM
 import com.tangem.common.ui.cosign.SignatureProgressUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TxIcon
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference

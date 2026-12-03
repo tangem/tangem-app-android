@@ -3,7 +3,7 @@ package com.tangem.features.jointaccount.supportednetworks.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.extensions.getActiveIconRes
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.domain.models.network.Network
 import com.tangem.features.jointaccount.supportednetworks.ui.state.JointSupportedNetworksUM.NetworkItemUM
 import org.junit.jupiter.api.Test
