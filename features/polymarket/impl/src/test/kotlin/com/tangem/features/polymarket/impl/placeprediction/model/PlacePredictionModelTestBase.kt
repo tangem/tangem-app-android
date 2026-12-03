@@ -183,6 +183,7 @@ internal abstract class PlacePredictionModelTestBase {
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns false
         coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+        coEvery { signingRouter.isOperationInFlight(userWalletId = any()) } returns false
         coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
             createPosition().right()
     }
