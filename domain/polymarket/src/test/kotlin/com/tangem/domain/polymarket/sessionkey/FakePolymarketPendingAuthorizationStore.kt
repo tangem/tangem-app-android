@@ -20,12 +20,16 @@ internal class FakePolymarketPendingAuthorizationStore : PolymarketPendingAuthor
 
     var afterClear: suspend () -> Unit = {}
 
+    var beforeRead: suspend () -> Unit = {}
+
     fun stored(userWalletId: UserWalletId): PolymarketPendingAuthorization? = entries[userWalletId]
 
     override suspend fun get(
         userWalletId: UserWalletId,
-    ): Either<PolymarketSessionKeyError, PolymarketPendingAuthorization?> =
-        readFailure?.left() ?: entries[userWalletId].right()
+    ): Either<PolymarketSessionKeyError, PolymarketPendingAuthorization?> {
+        beforeRead()
+        return readFailure?.left() ?: entries[userWalletId].right()
+    }
 
     override suspend fun store(
         userWalletId: UserWalletId,
