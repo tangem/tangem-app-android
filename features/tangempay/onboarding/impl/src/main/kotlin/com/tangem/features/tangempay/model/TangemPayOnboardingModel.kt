@@ -137,7 +137,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
                         .onLeft { back() }
                 }
                 is TangemPayOnboardingComponent.Params.ContinueOnboarding -> {
-                    onboardingStarter.openKyc(userWalletId = params.userWalletId)
+                    onboardingStarter.openKyc(userWalletId = params.userWalletId, origin = params.kycOrigin)
                 }
                 is TangemPayOnboardingComponent.Params.HotWalletOnboarding -> {
                     onboardingStarter.startOnboarding(

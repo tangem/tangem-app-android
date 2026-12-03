@@ -32,6 +32,8 @@ import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.*
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.tangempay.TangemPayDetailsInitialRoute
 import com.tangem.domain.models.wallet.isColdWallet
 import com.tangem.domain.tangempay.TangemPayCurrencyFactory
@@ -392,7 +394,12 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     private fun openKyc() {
-        router.push(KycFeatureEntry(userWalletId = userWalletId))
+        router.push(
+            KycFeatureEntry(
+                userWalletId = userWalletId,
+                origin = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null),
+            ),
+        )
     }
 
     override fun onCardIssueFailedSupportClick() {
@@ -646,6 +653,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     private fun removeAccount() {
+        analytics.send(TangemPayAnalyticsEvents.KycCancelled(source = KycSource.REMOVE_ACCOUNT, kycCase = null))
         modelScope.launch {
             onboardingRepository.disableTangemPay(userWalletId)
                 .onRight {

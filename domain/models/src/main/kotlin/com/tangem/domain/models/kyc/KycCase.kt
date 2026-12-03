@@ -1,0 +1,18 @@
+package com.tangem.domain.models.kyc
+
+enum class KycCase {
+    DECLINED,
+    FINAL_DECLINED,
+    ISSUER_DECLINED,
+    RETAKE_PHOTO,
+    CHECK_ADDRESS,
+    NOT_FINISHED,
+    NEEDS_FIXING,
+    ON_REVIEW,
+    UNKNOWN,
+    UNKNOWN_LONG,
+    TAKING_LONGER,
+    REGION_UNAVAILABLE,
+    RESIDENCY,
+    CLOSED_WITH_BALANCE,
+}
