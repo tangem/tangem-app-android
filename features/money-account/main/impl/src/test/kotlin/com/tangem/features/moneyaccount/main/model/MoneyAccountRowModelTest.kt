@@ -9,6 +9,16 @@ import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
+import com.tangem.domain.account.models.AccountStatusList
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
+import com.tangem.domain.models.account.MoneyAccountStatusValue
+import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
+import io.mockk.every
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
@@ -131,9 +141,85 @@ internal class MoneyAccountRowModelTest {
         model.onDestroy()
     }
 
-    private fun createModel(scope: TestScope): MoneyAccountRowModel {
+    @Test
+    fun `GIVEN usd active and eur not started WHEN eur state collected THEN eur status converted`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns false
+        every { singleAccountStatusListSupplier(userWalletId) } returns flowOf(
+            accountStatusList(
+                moneyStatus(currency = MoneyAccountCurrency.USD, value = activeValue()),
+                moneyStatus(currency = MoneyAccountCurrency.EUR, value = notStartedValue()),
+            ),
+        )
+        val model = createModel(scope = this, currency = MoneyAccountCurrency.EUR)
+        val state = model.state(userWalletId)
+
+        // Act
+        backgroundScope.launch { state.collect {} }
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(state.value).isInstanceOf(MoneyAccountMainUM.NotStarted::class.java)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN active eur account WHEN row clicked THEN account opening reported and details opened`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns false
+        every { singleAccountStatusListSupplier(userWalletId) } returns flowOf(
+            accountStatusList(moneyStatus(currency = MoneyAccountCurrency.EUR, value = activeValue())),
+        )
+        val model = createModel(scope = this, currency = MoneyAccountCurrency.EUR)
+        val state = model.state(userWalletId)
+        backgroundScope.launch { state.collect {} }
+        advanceUntilIdle()
+        val content = state.value as MoneyAccountMainUM.Content
+
+        // Act
+        content.onClick()
+
+        // Assert
+        verifyOrder {
+            callback.onMoneyAccountOpened(userWalletId = userWalletId)
+            router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId), any())
+        }
+        model.onDestroy()
+    }
+
+    private fun accountStatusList(vararg statuses: AccountStatus): AccountStatusList = mockk {
+        every { accountStatuses } returns statuses.toList()
+    }
+
+    private fun moneyStatus(currency: MoneyAccountCurrency, value: MoneyAccountStatusValue) = AccountStatus.Money(
+        account = Account.Money(userWalletId = userWalletId, currency = currency),
+        value = value,
+    )
+
+    private fun notStartedValue() = MoneyAccountStatusValue.Onboarding.NotStarted(
+        source = StatusSource.ACTUAL,
+        customerId = "customer",
+    )
+
+    private fun activeValue() = MoneyAccountStatusValue.Account.Active(
+        source = StatusSource.ACTUAL,
+        cryptoCurrency = mockk(relaxed = true),
+        balance = null,
+        customerId = "customer",
+        productInstanceId = "instance",
+        error = null,
+        isBankOfframpAvailable = null,
+        isKycAdditionalInfoRequired = false,
+    )
+
+    private fun createModel(
+        scope: TestScope,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ): MoneyAccountRowModel {
         return MoneyAccountRowModel(
-            paramsContainer = MutableParamsContainer(MoneyAccountRowComponent.Params(callback = callback)),
+            paramsContainer = MutableParamsContainer(
+                MoneyAccountRowComponent.Params(currency = currency, callback = callback),
+            ),
             dispatchers = scope.createTestingCoroutineDispatcherProvider(),
             singleAccountStatusListSupplier = singleAccountStatusListSupplier,
             moneyAccountFeatureToggles = moneyAccountFeatureToggles,

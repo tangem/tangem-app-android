@@ -1944,6 +1944,7 @@
   <string name="money_account_banner_proceed">Proceed</string>
   <string name="money_account_close_account">Close account</string>
   <string name="money_account_eur_main_name">EUR account</string>
+  <string name="money_account_eur_main_status_active">SEPA</string>
   <string name="money_account_main_details_button">Details</string>
   <string name="money_account_main_name">USD account</string>
   <string name="money_account_main_status_action_required">Action required</string>

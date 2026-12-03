@@ -9,6 +9,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.YieldSupplyContribution
@@ -107,6 +108,21 @@ internal class MoneyAccountMainBlockConverterTest {
         val content = result as MoneyAccountMainUM.Content
         assertThat(content.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_active_v2))
         assertThat(content.isActionRequired).isFalse()
+    }
+
+    @Test
+    fun `GIVEN active eur account WHEN convert THEN content with sepa subtitle`() {
+        // Arrange
+        val status = moneyAccount(
+            value = activeValue(isKycAdditionalInfoRequired = false),
+            currency = MoneyAccountCurrency.EUR,
+        )
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_eur_main_status_active))
     }
 
     @ParameterizedTest
@@ -251,8 +267,14 @@ internal class MoneyAccountMainBlockConverterTest {
         effectiveProtocolBalance = null,
     )
 
-    private fun moneyAccount(value: MoneyAccountStatusValue): AccountStatus.Money {
-        return AccountStatus.Money(account = Account.Money(USER_WALLET_ID), value = value)
+    private fun moneyAccount(
+        value: MoneyAccountStatusValue,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ): AccountStatus.Money {
+        return AccountStatus.Money(
+            account = Account.Money(userWalletId = USER_WALLET_ID, currency = currency),
+            value = value,
+        )
     }
 
     private fun activeValue(

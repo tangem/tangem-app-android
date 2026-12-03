@@ -13,6 +13,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.tangempay.TangemPayCard
@@ -47,7 +48,7 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter(expandedAccounts = emptySet()).convert(
             paymentStatus = paymentStatus(loadedValue(balance = BigDecimal.ONE)),
-            moneyStatus = null,
+            moneyStatuses = emptyList(),
             tangemPayMainUM = TangemPayMainUM.Loading,
         )
 
@@ -60,7 +61,7 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter(expandedAccounts = emptySet()).convert(
             paymentStatus = paymentStatus(loadedValue(balance = BigDecimal.ONE)),
-            moneyStatus = moneyStatus(activeValue(balance = BigDecimal.ONE)),
+            moneyStatuses = listOf(moneyStatus(activeValue(balance = BigDecimal.ONE))),
             tangemPayMainUM = TangemPayMainUM.Empty,
         )
 
@@ -74,7 +75,7 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter(expandedAccounts = emptySet()).convert(
             paymentStatus = paymentStatus(loadedValue(balance = BigDecimal.ONE)),
-            moneyStatus = moneyStatus(error),
+            moneyStatuses = listOf(moneyStatus(error)),
             tangemPayMainUM = TangemPayMainUM.Loading,
         )
 
@@ -90,7 +91,7 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter.convert(
             paymentStatus = paymentStatus(loadedValue(balance = BigDecimal("1545.35"))),
-            moneyStatus = moneyStatus(activeValue(balance = BigDecimal("340.00"))),
+            moneyStatuses = listOf(moneyStatus(activeValue(balance = BigDecimal("340.00")))),
             tangemPayMainUM = TangemPayMainUM.Loading,
         ) as TangemPayGroupUM.Content
         result.onClick()
@@ -115,7 +116,7 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter.convert(
             paymentStatus = paymentStatus(loadedValue(balance = BigDecimal.ONE)),
-            moneyStatus = moneyStatus(activeValue(balance = BigDecimal.ONE)),
+            moneyStatuses = listOf(moneyStatus(activeValue(balance = BigDecimal.ONE))),
             tangemPayMainUM = TangemPayMainUM.Loading,
         ) as TangemPayGroupUM.Content
         result.onClick()
@@ -130,7 +131,7 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter(expandedAccounts = emptySet()).convert(
             paymentStatus = paymentStatus(PaymentAccountStatusValue.Loading),
-            moneyStatus = moneyStatus(activeValue(balance = BigDecimal("340.00"))),
+            moneyStatuses = listOf(moneyStatus(activeValue(balance = BigDecimal("340.00")))),
             tangemPayMainUM = TangemPayMainUM.Loading,
         ) as TangemPayGroupUM.Content
 
@@ -150,13 +151,13 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter(expandedAccounts = emptySet()).convert(
             paymentStatus = paymentStatus(loadedValue(balance = null)),
-            moneyStatus = moneyStatus(
+            moneyStatuses = listOf(moneyStatus(
                 MoneyAccountStatusValue.Onboarding.Activating(
                     source = StatusSource.ACTUAL,
                     customerId = "customer",
                     step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
                 ),
-            ),
+            )),
             tangemPayMainUM = TangemPayMainUM.Loading,
         ) as TangemPayGroupUM.Content
 
@@ -169,9 +170,9 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter(expandedAccounts = emptySet()).convert(
             paymentStatus = paymentStatus(loadedValue(balance = BigDecimal("1545.35"))),
-            moneyStatus = moneyStatus(
+            moneyStatuses = listOf(moneyStatus(
                 MoneyAccountStatusValue.Onboarding.NotStarted(source = StatusSource.ACTUAL, customerId = "customer"),
-            ),
+            )),
             tangemPayMainUM = TangemPayMainUM.Loading,
         ) as TangemPayGroupUM.Content
 
@@ -194,12 +195,12 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter(expandedAccounts = emptySet()).convert(
             paymentStatus = paymentStatus(loadedValue(balance = BigDecimal("1545.35"))),
-            moneyStatus = moneyStatus(
+            moneyStatuses = listOf(moneyStatus(
                 activeValue(
                     balance = BigDecimal("340.00"),
                     isKycAdditionalInfoRequired = model.isMoneyKycAdditionalInfoRequired,
                 ),
-            ),
+            )),
             tangemPayMainUM = model.tangemPayMainUM,
         ) as TangemPayGroupUM.Content
 
@@ -211,6 +212,86 @@ internal class TangemPayGroupConverterTest {
                 isExpanded = false,
                 onClick = result.onClick,
                 isActionRequired = model.expectedIsActionRequired,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN usd and eur not started WHEN convert THEN three accounts counted and pay balance shown`() {
+        // Arrange
+        val converter = converter(expandedAccounts = emptySet())
+
+        // Act
+        val result = converter.convert(
+            paymentStatus = paymentStatus(loadedValue(balance = BigDecimal("1545.35"))),
+            moneyStatuses = listOf(
+                moneyStatus(activeValue(balance = BigDecimal("340.00"))),
+                moneyStatus(value = notStartedValue(), currency = MoneyAccountCurrency.EUR),
+            ),
+            tangemPayMainUM = TangemPayMainUM.Loading,
+        ) as TangemPayGroupUM.Content
+
+        // Assert
+        assertThat(result).isEqualTo(
+            expectedContent(
+                balance = usd(BigDecimal("1885.35")),
+                isBalanceFlickering = false,
+                isExpanded = false,
+                onClick = result.onClick,
+                accountsCount = 3,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN active eur account WHEN convert THEN group balance hidden`() {
+        // Arrange
+        val converter = converter(expandedAccounts = emptySet())
+
+        // Act
+        val result = converter.convert(
+            paymentStatus = paymentStatus(loadedValue(balance = BigDecimal("1545.35"))),
+            moneyStatuses = listOf(
+                moneyStatus(activeValue(balance = BigDecimal("340.00"))),
+                moneyStatus(value = activeValue(balance = BigDecimal.TEN), currency = MoneyAccountCurrency.EUR),
+            ),
+            tangemPayMainUM = TangemPayMainUM.Loading,
+        ) as TangemPayGroupUM.Content
+
+        // Assert
+        assertThat(result).isEqualTo(
+            expectedContent(
+                balance = null,
+                isBalanceFlickering = false,
+                isExpanded = false,
+                onClick = result.onClick,
+                accountsCount = 3,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN usd hidden and eur visible WHEN convert THEN group shown with eur only`() {
+        // Arrange
+        val converter = converter(expandedAccounts = emptySet())
+
+        // Act
+        val result = converter.convert(
+            paymentStatus = paymentStatus(loadedValue(balance = BigDecimal("1545.35"))),
+            moneyStatuses = listOf(
+                moneyStatus(MoneyAccountStatusValue.Empty),
+                moneyStatus(value = notStartedValue(), currency = MoneyAccountCurrency.EUR),
+            ),
+            tangemPayMainUM = TangemPayMainUM.Loading,
+        ) as TangemPayGroupUM.Content
+
+        // Assert
+        assertThat(result).isEqualTo(
+            expectedContent(
+                balance = usd(BigDecimal("1545.35")),
+                isBalanceFlickering = false,
+                isExpanded = false,
+                onClick = result.onClick,
             ),
         )
     }
@@ -276,6 +357,7 @@ internal class TangemPayGroupConverterTest {
         isExpanded: Boolean,
         onClick: () -> Unit,
         isActionRequired: Boolean = false,
+        accountsCount: Int = 2,
     ) = TangemPayGroupUM.Content(
         id = "TangemPayGroup",
         title = resourceReference(R.string.tangempay_main_group_title),
@@ -284,8 +366,8 @@ internal class TangemPayGroupConverterTest {
         } else {
             pluralReference(
                 id = R.plurals.tangempay_main_group_subtitle,
-                count = 2,
-                formatArgs = wrappedList(2),
+                count = accountsCount,
+                formatArgs = wrappedList(accountsCount),
             )
         },
         balance = balance,
@@ -302,8 +384,13 @@ internal class TangemPayGroupConverterTest {
     private fun paymentStatus(value: PaymentAccountStatusValue) =
         AccountStatus.Payment(account = paymentAccount, value = value)
 
-    private fun moneyStatus(value: MoneyAccountStatusValue) =
-        AccountStatus.Money(account = Account.Money(UserWalletId("0011")), value = value)
+    private fun moneyStatus(
+        value: MoneyAccountStatusValue,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ) = AccountStatus.Money(
+        account = Account.Money(userWalletId = UserWalletId("0011"), currency = currency),
+        value = value,
+    )
 
     private fun loadedValue(balance: BigDecimal?) = PaymentAccountStatusValue.Loaded(
         source = StatusSource.ACTUAL,
@@ -325,6 +412,9 @@ internal class TangemPayGroupConverterTest {
         isPaymentAccountIssuing = false,
         isKycAdditionalInfoRequired = false,
     )
+
+    private fun notStartedValue() =
+        MoneyAccountStatusValue.Onboarding.NotStarted(source = StatusSource.ACTUAL, customerId = "customer")
 
     private fun activeValue(
         balance: BigDecimal,

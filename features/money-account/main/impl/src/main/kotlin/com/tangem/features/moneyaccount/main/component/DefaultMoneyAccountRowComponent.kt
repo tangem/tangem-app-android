@@ -14,6 +14,7 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.moneyaccount.main.model.MoneyAccountRowModel
 import com.tangem.features.moneyaccount.main.model.MoneyAccountRowSheetConfig
+import com.tangem.features.moneyaccount.main.ui.MoneyAccountCurrencyRowContent
 import com.tangem.features.moneyaccount.main.ui.MoneyAccountMainBlockContent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -50,9 +51,8 @@ internal class DefaultMoneyAccountRowComponent @AssistedInject constructor(
 
     @Composable
     override fun Row(userWalletId: UserWalletId, isBalanceHidden: Boolean, modifier: Modifier) {
-        val state by model.state(userWalletId).collectAsStateWithLifecycle()
-        MoneyAccountMainBlockContent(
-            state = state,
+        RowContent(
+            userWalletId = userWalletId,
             isBalanceHidden = isBalanceHidden,
             isGrouped = false,
             modifier = modifier.animateContentSize(),
@@ -61,13 +61,38 @@ internal class DefaultMoneyAccountRowComponent @AssistedInject constructor(
 
     @Composable
     override fun GroupedRow(userWalletId: UserWalletId, isBalanceHidden: Boolean, modifier: Modifier) {
-        val state by model.state(userWalletId).collectAsStateWithLifecycle()
-        MoneyAccountMainBlockContent(
-            state = state,
+        RowContent(
+            userWalletId = userWalletId,
             isBalanceHidden = isBalanceHidden,
             isGrouped = true,
             modifier = modifier,
         )
+    }
+
+    @Composable
+    private fun RowContent(
+        userWalletId: UserWalletId,
+        isBalanceHidden: Boolean,
+        isGrouped: Boolean,
+        modifier: Modifier = Modifier,
+    ) {
+        if (model.isCurrencyRowEnabled) {
+            val state by model.currencyRowState(userWalletId).collectAsStateWithLifecycle()
+            MoneyAccountCurrencyRowContent(
+                state = state,
+                isBalanceHidden = isBalanceHidden,
+                isGrouped = isGrouped,
+                modifier = modifier,
+            )
+        } else {
+            val state by model.state(userWalletId).collectAsStateWithLifecycle()
+            MoneyAccountMainBlockContent(
+                state = state,
+                isBalanceHidden = isBalanceHidden,
+                isGrouped = isGrouped,
+                modifier = modifier,
+            )
+        }
     }
 
     @Composable

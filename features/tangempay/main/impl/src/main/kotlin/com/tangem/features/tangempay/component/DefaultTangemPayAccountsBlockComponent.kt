@@ -9,6 +9,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.message.modal.MessageModal
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.tangempay.model.TangemPayAccountsBlockModel
@@ -25,10 +26,12 @@ internal class DefaultTangemPayAccountsBlockComponent @AssistedInject constructo
 
     private val model: TangemPayAccountsBlockModel = getOrCreateModel(params = params)
 
-    private val moneyAccountComponent = moneyAccountMainBlockComponentFactory.create(
-        context = child(key = "moneyAccountMainBlock"),
-        params = MoneyAccountRowComponent.Params(callback = model),
-    )
+    private val moneyAccountComponents = MoneyAccountCurrency.entries.associateWith { currency ->
+        moneyAccountMainBlockComponentFactory.create(
+            context = child(key = "moneyAccountRow_${currency.name}"),
+            params = MoneyAccountRowComponent.Params(currency = currency, callback = model),
+        )
+    }
 
     override fun LazyListScope.tangemPayAccountsBlock(
         userWalletId: UserWalletId,
@@ -39,7 +42,8 @@ internal class DefaultTangemPayAccountsBlockComponent @AssistedInject constructo
             state = model.state(userWalletId),
             isBalanceHidden = isBalanceHidden,
             modifier = modifier,
-            moneyAccountRow = { isGrouped, rowModifier ->
+            moneyAccountRow = { currency, isGrouped, rowModifier ->
+                val moneyAccountComponent = moneyAccountComponents.getValue(currency)
                 if (isGrouped) {
                     moneyAccountComponent.GroupedRow(
                         userWalletId = userWalletId,
@@ -63,7 +67,7 @@ internal class DefaultTangemPayAccountsBlockComponent @AssistedInject constructo
         kycRejectedModal?.let { state ->
             MessageModal(state = state, onDismissRequest = model::onKycRejectedDismiss)
         }
-        moneyAccountComponent.BottomSheet()
+        moneyAccountComponents.values.forEach { it.BottomSheet() }
     }
 
     @AssistedFactory

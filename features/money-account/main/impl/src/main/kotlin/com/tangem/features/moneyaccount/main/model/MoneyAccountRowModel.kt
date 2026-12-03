@@ -30,6 +30,8 @@ import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFea
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
+import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountCurrencyRowUM
+import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountCurrencyAppearanceConverter
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockConverter
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockIntents
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -58,12 +60,21 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     private val params = paramsContainer.require<MoneyAccountRowComponent.Params>()
     private val states = mutableMapOf<UserWalletId, StateFlow<MoneyAccountMainUM>>()
+    private val currencyRowStates = mutableMapOf<UserWalletId, StateFlow<MoneyAccountCurrencyRowUM>>()
+    private val appearance = MoneyAccountCurrencyAppearanceConverter().convert(params.currency)
 
     val bottomSheetNavigation = SlotNavigation<MoneyAccountRowSheetConfig>()
 
+    val isCurrencyRowEnabled: Boolean
+        get() = moneyAccountFeatureToggles.isEurEnabled
+
     fun state(userWalletId: UserWalletId): StateFlow<MoneyAccountMainUM> = states.getOrPut(userWalletId) {
         singleAccountStatusListSupplier(userWalletId)
-            .map { accountList -> accountList.accountStatuses.filterIsInstance<AccountStatus.Money>().firstOrNull() }
+            .map { accountList ->
+                accountList.accountStatuses
+                    .filterIsInstance<AccountStatus.Money>()
+                    .firstOrNull { it.account.currency == params.currency }
+            }
             .filterNotNull()
             .distinctUntilChanged()
             .map { status ->
@@ -78,6 +89,17 @@ internal class MoneyAccountRowModel @Inject constructor(
                 initialValue = MoneyAccountMainUM.Empty,
             )
     }
+
+    fun currencyRowState(userWalletId: UserWalletId): StateFlow<MoneyAccountCurrencyRowUM> =
+        currencyRowStates.getOrPut(userWalletId) {
+            state(userWalletId)
+                .map { state -> MoneyAccountCurrencyRowUM(appearance = appearance, state = state) }
+                .stateIn(
+                    scope = modelScope,
+                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                    initialValue = MoneyAccountCurrencyRowUM(appearance = appearance, state = MoneyAccountMainUM.Empty),
+                )
+        }
 
     override fun onMoneyAccountNotStartedClicked(userWalletId: UserWalletId) {
         bottomSheetNavigation.activate(MoneyAccountRowSheetConfig.Activation(userWalletId = userWalletId))
