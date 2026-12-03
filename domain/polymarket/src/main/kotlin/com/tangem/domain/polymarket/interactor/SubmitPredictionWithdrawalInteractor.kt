@@ -121,10 +121,7 @@ class SubmitPredictionWithdrawalInteractor(
         val notResent = resent.leftOrNull() ?: return PredictionWithdrawalOutcome.IN_FLIGHT.right()
 
         val refusal = (notResent as? PredictionWithdrawalFailure.Rejected)?.error
-        if (refusal?.recordedNothing() == true) {
-            TangemLogger.e("The prediction withdrawal in flight was refused: $refusal")
-            return notResent.left()
-        }
+        if (refusal?.recordedNothing() == true) return notResent.left()
         if (notResent != PredictionWithdrawalFailure.NothingToResend) {
             TangemLogger.e("The prediction withdrawal in flight was not resent: $notResent")
         }
