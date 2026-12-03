@@ -98,7 +98,8 @@ internal class SwapAmountSelectQuoteTransformer(
         val primaryProviderErrorConverter = SwapAmountErrorConverter(
             cryptoCurrency = prevState.primaryCryptoCurrencyStatus.currency,
         )
-        val fromAmount = quoteContent?.fromAmount
+        // The field keeps the entered amount; the fee-adjusted cut is shown as a notice
+        val fromAmount = quoteContent?.fromAmount?.takeIf { prevState.feeAdjustedQuoteAmount == null }
         return when {
             fromAmount != null && primaryMaximumAmountBoundary != null -> {
                 primarySwapAmountField?.let { fromField ->

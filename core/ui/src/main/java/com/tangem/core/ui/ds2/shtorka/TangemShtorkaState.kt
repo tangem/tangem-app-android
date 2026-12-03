@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlin.math.sign
 
@@ -105,6 +108,12 @@ class TangemShtorkaState internal constructor(
     val currentDetent: TangemShtorka.Detent
         get() = anchoredDraggableState.currentValue
 
+    /** Every completed settle; a settle cut short by a gesture or another settle emits nothing. */
+    val settles: SharedFlow<TangemShtorka.Settle>
+        field = MutableSharedFlow(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    private var isMovedByUser = false
+
     /** The detent the shtorka is moving towards; equals [currentDetent] when settled. */
     val targetDetent: TangemShtorka.Detent
         get() = anchoredDraggableState.targetValue
@@ -129,10 +138,14 @@ class TangemShtorkaState internal constructor(
         }
     }
 
-    /** Animate to [detent], cancelling any ongoing settle. [detent] must be one of [detents]. */
-    fun animateTo(detent: TangemShtorka.Detent) {
+    /**
+     * Animate to [detent], cancelling any ongoing settle. [detent] must be one of [detents].
+     * The returned job is cancelled if a gesture or another settle cuts the animation short.
+     */
+    fun animateTo(detent: TangemShtorka.Detent): Job {
         require(detent in detents) { "detent must be one of detents" }
-        launchSettle {
+        isMovedByUser = false
+        return launchSettle(isByGesture = false) {
             anchoredDraggableState.animateToWithDecay(
                 targetValue = detent,
                 velocity = 0f,
@@ -145,6 +158,7 @@ class TangemShtorkaState internal constructor(
     /** Consume a direct drag [delta]: move between anchors, spill the remainder into overdrag. */
     internal fun dispatchDrag(delta: Float) {
         cancelSettle()
+        if (delta != 0f) isMovedByUser = true
         if (rawOverdrag != 0f) {
             val newRaw = rawOverdrag + delta
             if (newRaw.sign == rawOverdrag.sign) {
@@ -162,7 +176,9 @@ class TangemShtorkaState internal constructor(
     /** Consume a nested-scroll [delta] — no overdrag, the inner list shows its own overscroll. */
     internal fun dispatchNestedDrag(delta: Float): Float {
         cancelSettle()
-        return anchoredDraggableState.dispatchRawDelta(delta)
+        val consumed = anchoredDraggableState.dispatchRawDelta(delta)
+        if (consumed != 0f) isMovedByUser = true
+        return consumed
     }
 
     /**
@@ -171,7 +187,9 @@ class TangemShtorkaState internal constructor(
      * relax the overdrag back to zero.
      */
     internal fun startSettle(velocity: Float) {
-        launchSettle {
+        val isByGesture = isMovedByUser
+        isMovedByUser = false
+        launchSettle(isByGesture = isByGesture) {
             if (rawOverdrag != 0f) {
                 launch { relaxOverdrag(velocity) }
             }
@@ -199,14 +217,24 @@ class TangemShtorkaState internal constructor(
         isSettling = false
     }
 
-    private fun launchSettle(block: suspend CoroutineScope.() -> Unit) {
+    private fun launchSettle(isByGesture: Boolean, block: suspend CoroutineScope.() -> Unit): Job {
+        val fromDetent = anchoredDraggableState.settledValue
         settleJob?.cancel()
         val job = scope.launch(block = block)
         settleJob = job
         isSettling = true
-        job.invokeOnCompletion {
+        job.invokeOnCompletion { cause ->
             if (settleJob === job) isSettling = false
+            if (cause == null) {
+                val settle = TangemShtorka.Settle(
+                    fromDetent = fromDetent,
+                    detent = anchoredDraggableState.settledValue,
+                    isByGesture = isByGesture,
+                )
+                settles.tryEmit(settle)
+            }
         }
+        return job
     }
 
     @Suppress("MagicNumber")

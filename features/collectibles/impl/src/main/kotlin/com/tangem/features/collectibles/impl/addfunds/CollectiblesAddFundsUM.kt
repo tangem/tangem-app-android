@@ -1,7 +1,7 @@
 package com.tangem.features.collectibles.impl.addfunds
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import kotlinx.collections.immutable.ImmutableList
 

@@ -9,5 +9,6 @@ internal data class TokenSummaryUm(
     val tokenSentiment: TokenSentimentUM,
     val bottomButton: BottomButtonUM,
     val onInfoClick: (TokenIndicatorUM.Loaded) -> Unit,
+    val onOutlookInfoClick: () -> Unit,
     val onCloseClick: () -> Unit,
 )

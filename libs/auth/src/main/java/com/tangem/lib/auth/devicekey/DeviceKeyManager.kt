@@ -3,7 +3,7 @@ package com.tangem.lib.auth.devicekey
 import arrow.core.Option
 
 /**
- * Manages a device-bound secp256r1 keypair in Android Keystore (TEE/StrongBox).
+ * Manages a device-bound secp256r1 keypair in Android Keystore (TEE).
  * The private key never leaves the secure hardware.
  */
 interface DeviceKeyManager {
@@ -45,4 +45,33 @@ interface DeviceKeyManager {
      * @throws DeviceKeySigningException if signing fails
      */
     suspend fun signDer(data: ByteArray): ByteArray
+
+    /**
+     * Whether the device key is one an older app version generated in StrongBox, to be moved to a TEE key through
+     * the backend. Stays `true` until [completeMigration]. Returns `false` if the key can't be inspected.
+     */
+    suspend fun isMigrationRequired(): Boolean
+
+    /**
+     * SPKI encoding of the TEE key the device migrates to. Generated on the first call and reused until
+     * [completeMigration], so a retried migration presents the same key.
+     * @return the SPKI-encoded key, or [arrow.core.None] if it cannot be generated or read.
+     */
+    suspend fun getMigrationPublicKeyEncoded(): Option<ByteArray>
+
+    /**
+     * Like [signDer], with the key the device migrates to.
+     * @throws DeviceKeySigningException if signing fails
+     */
+    suspend fun signDerWithMigrationKey(data: ByteArray): ByteArray
+
+    /** Whether the key the device migrates to exists while the StrongBox key is still in use. */
+    suspend fun hasPendingMigration(): Boolean
+
+    /**
+     * Puts the key the device migrated to in use by deleting the StrongBox key. Irreversible: call it only once the
+     * backend has moved the device to the new key.
+     * @throws IllegalStateException if there is no key to migrate to
+     */
+    suspend fun completeMigration()
 }

@@ -183,7 +183,7 @@ internal class OpenCollectiblePackUseCaseTest {
         coVerify(exactly = 1) {
             collectiblesRepository.generatePurchaseTx(
                 WALLET_ID,
-                GeneratePurchaseTxParams(fromAddress = OWNER, machineId = MACHINE_ID, toAddress = OWNER),
+                GeneratePurchaseTxParams(fromAddress = VAULT, machineId = MACHINE_ID, toAddress = OWNER),
             )
         }
     }
@@ -198,7 +198,7 @@ internal class OpenCollectiblePackUseCaseTest {
             collectiblesRepository.generatePurchaseTx(
                 WALLET_ID,
                 GeneratePurchaseTxParams(
-                    fromAddress = OWNER,
+                    fromAddress = VAULT,
                     machineId = MACHINE_ID,
                     toAddress = OWNER,
                     collectibleTurboMode = CollectibleTurboMode(isEnabled = true, buybackAddress = VAULT),
@@ -208,13 +208,13 @@ internal class OpenCollectiblePackUseCaseTest {
     }
 
     @Test
-    fun `GIVEN turbo enabled and the vault unread WHEN invoked THEN the purchase fails before generating`() = runTest {
+    fun `GIVEN the vault unread WHEN invoked THEN the purchase fails before generating`() = runTest {
         // Arrange
         coEvery { gachaVaultRepository.getVaultAddress(userWallet) } returns
             CollectiblesAccountError.SessionKeyNotProvisioned.left()
 
         // Act
-        val actual = useCase(userWallet, OpenPackRequest.Buy(MACHINE_ID), isTurboEnabled = true).toList().last()
+        val actual = useCase(userWallet, OpenPackRequest.Buy(MACHINE_ID), isTurboEnabled = false).toList().last()
 
         // Assert
         assertThat(actual).isEqualTo(OpenPackStep.Failed.PurchaseFailed)

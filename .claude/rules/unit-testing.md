@@ -182,13 +182,14 @@ The `unitTest` aggregator lives in the root `build.gradle.kts`; it is wired auto
 
 ## Gradle wiring for a new test-bearing module
 
-The `configuration` convention plugin (`configureUnitTests` in `plugins/configuration/.../TestConfigurations.kt`) centralizes the JUnit 5 setup for **every** module:
+The `configuration` convention plugin (`configureUnitTests` in `plugins/configuration/.../TestConfigurations.kt`) centralizes the unit-test setup for **every** module:
 
 1. `useJUnitPlatform()` on all `Test` tasks — so Jupiter tests are discovered (without it the default JUnit 4 runner runs zero Jupiter tests).
 2. `testRuntimeOnly(<test-junit5-engine>)` — the Jupiter runtime engine. The platform without the engine silently runs **zero** tests, so these two are paired in one place.
 3. Test logging (full exception format, standard streams, PASSED/SKIPPED/FAILED events, per-task summary).
+4. The test JVM heap, from the Gradle property `unitTest.maxHeapSize.<module path>`: the path without the leading `:`, with `.` for `:` (`unitTest.maxHeapSize.app=1g`, `unitTest.maxHeapSize.features.swap.impl=…`). Without the key the fork gets Gradle's default 512m. CI overwrites the root `gradle.properties` with `tangem-android-tools/CI/gradle_properties/tests_ci_gradle_{64g,32g}.properties`, so add the key to the root file and to both profiles (the tools PR first, then the submodule bump), and update the RAM budget in the profiles and in `CI/shell_scripts/setup-gradle-properties.sh`.
 
-So a test module must **not** re-declare `useJUnitPlatform()`, the engine, or `testLogging { … }`. It only needs the Jupiter **API** (provided transitively by `:test:core`, or declared explicitly):
+So a test module must **not** re-declare `useJUnitPlatform()`, the engine, `testLogging { … }` or the heap (`unitTests.all { it.maxHeapSize = … }`). It only needs the Jupiter **API** (provided transitively by `:test:core`, or declared explicitly):
 
 ```kotlin
 // Any module (JVM or Android library) — plugin already supplies platform + engine + logging

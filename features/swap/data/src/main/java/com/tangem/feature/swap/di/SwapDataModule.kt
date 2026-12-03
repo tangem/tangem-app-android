@@ -5,6 +5,7 @@ import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.common.network.NetworkFactory
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker
 import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.grow.datasource.express.TangemExpressApi
 import com.tangem.store.datasource.config.StoreEnvironmentConfig
@@ -52,6 +53,7 @@ internal class SwapDataModule {
         expressUtils: ExpressUtils,
         expressHistoryRepository: ExpressHistoryRepository,
         expressExchangeSentRepository: ExpressExchangeSentRepository,
+        expressCallAnalyticsTracker: ExpressCallAnalyticsTracker,
     ): SwapRepository {
         return DefaultSwapRepository(
             tangemExpressApi = tangemExpressApi,
@@ -65,6 +67,7 @@ internal class SwapDataModule {
             expressUtils = expressUtils,
             expressHistoryRepository = expressHistoryRepository,
             expressExchangeSentRepository = expressExchangeSentRepository,
+            expressCallAnalyticsTracker = expressCallAnalyticsTracker,
         )
     }
 

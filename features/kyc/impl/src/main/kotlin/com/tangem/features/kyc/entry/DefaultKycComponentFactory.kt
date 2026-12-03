@@ -14,7 +14,7 @@ internal class DefaultKycComponentFactory @Inject constructor(
     override fun create(context: AppComponentContext, entry: KycFeatureEntry): ComposableContentComponent {
         return kycComponentFactory.create(
             context = context,
-            params = KycComponent.Params(entry.userWalletId),
+            params = KycComponent.Params(userWalletId = entry.userWalletId, origin = entry.origin),
         )
     }
 }

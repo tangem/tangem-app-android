@@ -28,5 +28,7 @@ sealed interface PredictionWithdrawError : PolymarketError {
 
     data object Network : PredictionWithdrawError
 
+    data object NoConnection : PredictionWithdrawError
+
     data class Unexpected(val httpCode: Int?, val detail: String?) : PredictionWithdrawError
 }

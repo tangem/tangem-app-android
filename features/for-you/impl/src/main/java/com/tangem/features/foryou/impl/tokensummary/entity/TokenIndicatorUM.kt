@@ -46,29 +46,37 @@ internal sealed interface TokenIndicatorUM {
  * description of its own
  * @property analyticsValue value reported in the `Info` analytics param. Deliberately separate from the display
  * name, whose casing is display-driven ("Galaxy score") and does not match the analytics spec.
+ * @property fallbackTitle   row name for an indicator the backend sent no reading for; same proper names the
+ * backend uses, so they stay untranslated
  */
 internal enum class IndicatorType(
     val description: TextReference,
     val analyticsValue: String,
+    val fallbackTitle: String,
 ) {
     GalaxyScore(
         analyticsValue = "Galaxy Score",
+        fallbackTitle = "Galaxy score",
         description = resourceReference(R.string.token_summary_galaxy_score_description),
     ),
     Sentiment(
         analyticsValue = "Sentiment",
+        fallbackTitle = "Sentiment",
         description = resourceReference(R.string.token_summary_sentiment_description),
     ),
     RSI(
         analyticsValue = "RSI",
+        fallbackTitle = "RSI",
         description = resourceReference(R.string.token_summary_rsi_description),
     ),
     MACD(
         analyticsValue = "MACD",
+        fallbackTitle = "MACD",
         description = resourceReference(R.string.token_summary_macd_description),
     ),
     MA_CROSS(
         analyticsValue = "MA Cross",
+        fallbackTitle = "MA Cross",
         description = resourceReference(R.string.token_summary_ma_cross_description),
     ),
 }

@@ -423,7 +423,7 @@ class MainScreenActionButtonsTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Assert 'Add funds' button is displayed") {
-                onMainScreen { addFundsButton.assertIsDisplayed() }
+                onMainScreen { expandHeader(); addFundsButton.assertIsDisplayed() }
             }
             step("Click on 'Add funds' button") {
                 onMainScreen { addFundsButton.performClick() }

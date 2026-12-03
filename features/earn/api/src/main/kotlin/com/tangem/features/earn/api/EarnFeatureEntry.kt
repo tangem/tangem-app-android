@@ -16,5 +16,8 @@ data class EarnFeatureEntry(
         data object Auto : Start
         data class Picker(val preselected: EarnProductId? = null) : Start
         data class Info(val productId: EarnProductId) : Start
+
+        /** Opens a flow action the product resolves by [actionId]; an unknown action opens the product's Info */
+        data class Flow(val productId: EarnProductId, val actionId: String) : Start
     }
 }

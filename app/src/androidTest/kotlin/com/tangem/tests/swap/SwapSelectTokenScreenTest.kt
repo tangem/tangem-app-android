@@ -31,7 +31,7 @@ class SwapSelectTokenScreenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Swap' button") {
-                onMainScreen { swapButton.performClick() }
+                onMainScreen { expandHeader(); swapButton.performClick() }
             }
             step("Close 'Stories' screen") {
                 onSwapStoriesScreen { closeButton.clickWithAssertion() }

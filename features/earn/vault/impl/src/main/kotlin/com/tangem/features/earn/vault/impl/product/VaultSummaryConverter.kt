@@ -1,11 +1,18 @@
 package com.tangem.features.earn.vault.impl.product
 
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.pluralReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.navigation.EarnNavigationAction
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
+import com.tangem.features.earn.product.api.product.EarnProductCard
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.ProductAvailability
 import com.tangem.features.earn.product.api.rate.EarnRateBadgeConverter
@@ -53,6 +60,22 @@ internal class VaultSummaryConverter @Inject constructor(
                 EarnNavigationAction.OpenPicker
             },
             title = stringReference(market.name),
+            card = EarnProductCard(label = cardLabel(market), withdrawals = cardWithdrawals(market)),
+        )
+    }
+
+    private fun cardLabel(market: EarnVaultMarket): TextReference = resourceReference(
+        id = R.string.earn_yield_picker_card_vault_label,
+        formatArgs = wrappedList(market.name.removePrefix("${market.token.symbol} ")),
+    )
+
+    private fun cardWithdrawals(market: EarnVaultMarket): TextReference {
+        val days = market.withdrawalPeriod.toWholeDaysUp()
+        if (days <= 0) return resourceReference(R.string.earn_yield_picker_card_instant_withdrawals)
+        return pluralReference(
+            id = R.plurals.earn_yield_picker_card_withdrawal_days,
+            count = days,
+            formatArgs = wrappedList(days),
         )
     }
 

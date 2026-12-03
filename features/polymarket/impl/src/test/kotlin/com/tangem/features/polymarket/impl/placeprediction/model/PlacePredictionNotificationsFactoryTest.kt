@@ -131,6 +131,18 @@ internal class PlacePredictionNotificationsFactoryTest {
         ),
         GateModel(
             quote = createQuote(status = PredictionQuoteStatus.FULL),
+            tradingPermission = TradingPermissionUM.Unknown,
+            expectedNotifications = listOf(PredictionNotificationUM.RegionUnknown),
+            expectedButtonEnabled = false,
+        ),
+        GateModel(
+            quote = createQuote(status = PredictionQuoteStatus.FULL),
+            tradingPermission = TradingPermissionUM.Checking,
+            expectedNotifications = emptyList(),
+            expectedButtonEnabled = false,
+        ),
+        GateModel(
+            quote = createQuote(status = PredictionQuoteStatus.FULL),
             submit = SubmitUM.Signing,
             expectedNotifications = emptyList(),
             expectedButtonEnabled = false,
@@ -140,13 +152,14 @@ internal class PlacePredictionNotificationsFactoryTest {
     @Test
     fun `GIVEN the region is not known yet WHEN notifications are built THEN no restriction is announced`() {
         // Arrange
-        val state = createState(tradingPermission = TradingPermissionUM.Unknown, quote = createQuote())
+        val state = createState(tradingPermission = TradingPermissionUM.Checking, quote = createQuote())
 
         // Act
         val actual = state.recomputeGate()
 
-        // Assert — an unanswered region check must not read as a restriction on the user
+        // Assert
         assertThat(actual.notifications).doesNotContain(PredictionNotificationUM.RegionRestricted)
+        assertThat(actual.notifications).doesNotContain(PredictionNotificationUM.RegionUnknown)
         assertThat(actual.isReadyToPlace).isFalse()
     }
 

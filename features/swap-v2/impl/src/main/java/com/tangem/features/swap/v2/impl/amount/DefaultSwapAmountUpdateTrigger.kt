@@ -28,6 +28,9 @@ interface SwapAmountReduceTrigger {
     suspend fun triggerReduceBy(reduceBy: ReduceByData)
     suspend fun triggerReduceTo(reduceTo: BigDecimal)
     suspend fun triggerIgnoreReduce()
+
+    /** `null` goes back to quoting the entered amount. */
+    suspend fun triggerFeeAdjustedQuote(amount: BigDecimal?)
 }
 
 /**
@@ -37,6 +40,7 @@ interface SwapAmountReduceListener {
     val reduceToTriggerFlow: Flow<BigDecimal>
     val reduceByTriggerFlow: Flow<ReduceByData>
     val ignoreReduceTriggerFlow: Flow<Unit>
+    val feeAdjustedQuoteTriggerFlow: Flow<BigDecimal?>
 }
 
 @Singleton
@@ -57,6 +61,9 @@ internal class DefaultSwapAmountUpdateTrigger @Inject constructor() :
 
     override val ignoreReduceTriggerFlow: SharedFlow<Unit>
         field = MutableSharedFlow<Unit>()
+
+    override val feeAdjustedQuoteTriggerFlow: SharedFlow<BigDecimal?>
+        field = MutableSharedFlow<BigDecimal?>()
 
     override val reloadQuotesTriggerFlow: Flow<Unit>
         field = MutableSharedFlow<Unit>()
@@ -86,5 +93,9 @@ internal class DefaultSwapAmountUpdateTrigger @Inject constructor() :
 
     override suspend fun triggerIgnoreReduce() {
         ignoreReduceTriggerFlow.emit(Unit)
+    }
+
+    override suspend fun triggerFeeAdjustedQuote(amount: BigDecimal?) {
+        feeAdjustedQuoteTriggerFlow.emit(amount)
     }
 }

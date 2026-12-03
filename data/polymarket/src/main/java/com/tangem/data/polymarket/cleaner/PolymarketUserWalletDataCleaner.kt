@@ -4,6 +4,7 @@ import com.tangem.data.polymarket.store.PredictionAccountStatusStore
 import com.tangem.domain.common.wallets.UserWalletDataCleaner
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketCredentialsStore
+import com.tangem.domain.polymarket.PolymarketHeldPositionsStore
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.PredictionDepositRequisitesStore
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
@@ -46,6 +47,7 @@ internal class PolymarketUserWalletDataCleaner @Inject constructor(
     private val sessionKeyTradingStore: PolymarketSessionKeyTradingStore,
     private val fastTradingBannerStore: PolymarketFastTradingBannerStore,
     private val pendingAuthorizationStore: PolymarketPendingAuthorizationStore,
+    private val heldPositionsStore: PolymarketHeldPositionsStore,
 ) : UserWalletDataCleaner {
 
     override suspend fun clear(userWalletIds: List<UserWalletId>) {
@@ -73,6 +75,8 @@ internal class PolymarketUserWalletDataCleaner @Inject constructor(
             fastTradingBannerStore.clear(userWalletId)
 
             pendingAuthorizationStore.clear(userWalletId)
+
+            heldPositionsStore.clear(userWalletId)
         }
     }
 }

@@ -2,6 +2,7 @@ package com.tangem.domain.polymarket.usecase
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.core.error.DataError
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
@@ -142,10 +143,54 @@ internal class PolymarketOnboardingErrorMappingTest {
             RetryModel(PolymarketOnboardingError.Auth(PolymarketAuthError.InvalidSignature), true),
             RetryModel(PolymarketOnboardingError.DeploymentFailed, true),
             RetryModel(PolymarketOnboardingError.ApprovalsFailed, true),
+            RetryModel(PolymarketOnboardingError.WalletBusy(PolymarketDepositWalletLock.Busy.CLAIM), true),
             RetryModel(PolymarketOnboardingError.Network, true),
             RetryModel(PolymarketOnboardingError.Unknown, true),
         )
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class IsDefiniteRefusal {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN an error WHEN classified THEN only an answered refusal is definite`(model: RefusalModel) {
+            // Act
+            val actual = model.error.isDefiniteRefusal()
+
+            // Assert
+            assertThat(actual).isEqualTo(model.isDefinite)
+        }
+
+        private fun provideTestModels() = listOf(
+            wallet(PolymarketWalletError.InvalidRequest, isDefinite = true),
+            wallet(PolymarketWalletError.Unauthorized, isDefinite = true),
+            wallet(PolymarketWalletError.WalletNotAuthorized, isDefinite = true),
+            wallet(PolymarketWalletError.WalletNotDeployed, isDefinite = true),
+            wallet(PolymarketWalletError.RelayerRejected.WalletNotRegistered, isDefinite = true),
+            wallet(PolymarketWalletError.RelayerRejected.DeadlineTooSoon, isDefinite = true),
+            wallet(PolymarketWalletError.RelayerRejected.InvalidSignature, isDefinite = true),
+            wallet(PolymarketWalletError.RelayerRejected.NonceReused, isDefinite = true),
+            wallet(PolymarketWalletError.RelayerRejected.Other(detail = null), isDefinite = true),
+            wallet(PolymarketWalletError.RelayerUnavailable, isDefinite = false),
+            wallet(PolymarketWalletError.Network, isDefinite = false),
+            wallet(PolymarketWalletError.Unexpected(httpCode = 500, detail = null), isDefinite = false),
+            RefusalModel(PolymarketOnboardingError.Signing(PolymarketSigningError.Unknown), false),
+            RefusalModel(PolymarketOnboardingError.Auth(PolymarketAuthError.InvalidSignature), false),
+            RefusalModel(PolymarketOnboardingError.AddressMismatch(expected = "0xa", actual = "0xb"), false),
+            RefusalModel(PolymarketOnboardingError.WalletBusy(PolymarketDepositWalletLock.Busy.CLAIM), false),
+            RefusalModel(PolymarketOnboardingError.DeploymentFailed, false),
+            RefusalModel(PolymarketOnboardingError.ApprovalsFailed, false),
+            RefusalModel(PolymarketOnboardingError.Network, false),
+            RefusalModel(PolymarketOnboardingError.Unknown, false),
+        )
+
+        private fun wallet(cause: PolymarketWalletError, isDefinite: Boolean) =
+            RefusalModel(PolymarketOnboardingError.Wallet(cause), isDefinite)
+    }
+
+    internal data class RefusalModel(val error: PolymarketOnboardingError, val isDefinite: Boolean)
 
     internal data class RetryModel(val error: PolymarketOnboardingError, val retryable: Boolean)
 }

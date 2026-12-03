@@ -2,11 +2,15 @@ package com.tangem.data.walletmanager
 
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchain.blockchains.ethereum.EthereumUtils
 import com.tangem.blockchain.blockchains.ethereum.SafeEthereumWalletManager
+import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.BlockchainSdkError
 import com.tangem.blockchain.common.WalletManager
 import com.tangem.blockchain.extensions.Result
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.domain.jointaccount.model.JointYieldTokenState
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.walletmanager.WalletManagersFacade
@@ -34,6 +38,7 @@ internal class DefaultJointNetworkReaderTest {
 
     private val userWalletId = UserWalletId("0011223344556677")
     private val network: Network = MockCryptoCurrencyFactory().ethereum.network
+    private val token: CryptoCurrency.Token = MockCryptoCurrencyFactory().createToken(Blockchain.Ethereum)
 
     @BeforeEach
     fun resetMocks() {
@@ -131,8 +136,22 @@ internal class DefaultJointNetworkReaderTest {
     }
 
     @Test
-    fun `GIVEN a Safe manager WHEN getYieldModuleAddress THEN the calculated address is Right`() = runTest {
+    fun `GIVEN a deployed module WHEN getYieldModuleAddress THEN the address the factory holds is Right`() = runTest {
         // Arrange
+        coEvery { manager.getYieldModuleAddress() } returns DEPLOYED_YIELD_MODULE
+
+        // Act
+        val actual = reader.getYieldModuleAddress(userWalletId = userWalletId, network = network)
+
+        // Assert
+        assertThat(actual).isEqualTo(DEPLOYED_YIELD_MODULE.right())
+        coVerify(exactly = 0) { manager.calculateYieldModuleAddress() }
+    }
+
+    @Test
+    fun `GIVEN no module yet WHEN getYieldModuleAddress THEN the calculated address is Right`() = runTest {
+        // Arrange
+        coEvery { manager.getYieldModuleAddress() } returns EthereumUtils.ZERO_ADDRESS
         coEvery { manager.calculateYieldModuleAddress() } returns YIELD_MODULE
 
         // Act
@@ -140,13 +159,13 @@ internal class DefaultJointNetworkReaderTest {
 
         // Assert
         assertThat(actual).isEqualTo(YIELD_MODULE.right())
-        coVerify(exactly = 0) { manager.getYieldModuleAddress() }
     }
 
     @Test
     fun `GIVEN the factory cannot be asked WHEN getYieldModuleAddress THEN the SDK error becomes Left`() = runTest {
         // Arrange
         val error = BlockchainSdkError.Ethereum.YieldModuleAddressUnavailable()
+        coEvery { manager.getYieldModuleAddress() } returns EthereumUtils.ZERO_ADDRESS
         coEvery { manager.calculateYieldModuleAddress() } throws error
 
         // Act
@@ -182,10 +201,60 @@ internal class DefaultJointNetworkReaderTest {
         assertThat(actual.leftOrNull()).isInstanceOf(IllegalStateException::class.java)
     }
 
+    @Test
+    fun `GIVEN no module yet WHEN getYieldTokenState THEN no module and the token is not asked about`() = runTest {
+        // Arrange
+        coEvery { manager.getYieldModuleAddress() } returns EthereumUtils.ZERO_ADDRESS
+
+        // Act
+        val actual = reader.getYieldTokenState(userWalletId = userWalletId, network = network, token = token)
+
+        // Assert
+        assertThat(actual).isEqualTo(JointYieldTokenState.NO_MODULE.right())
+        coVerify(exactly = 0) { manager.getYieldSupplyStatus(any()) }
+    }
+
+    @Test
+    fun `GIVEN a deployed module WHEN getYieldTokenState THEN the state of the token in it is Right`() = runTest {
+        // Arrange
+        coEvery { manager.getYieldModuleAddress() } returns DEPLOYED_YIELD_MODULE
+        coEvery { manager.getYieldSupplyStatus(token.contractAddress) } returns mockk {
+            every { isInitialized } returns true
+            every { isActive } returns false
+        }
+        coEvery { manager.isAllowedToSpend(any()) } returns true
+
+        // Act
+        val actual = reader.getYieldTokenState(userWalletId = userWalletId, network = network, token = token)
+
+        // Assert
+        val expected = JointYieldTokenState(
+            isModuleDeployed = true,
+            isInitialized = true,
+            isActive = false,
+            isAllowedToSpend = true,
+        )
+        assertThat(actual).isEqualTo(expected.right())
+    }
+
+    @Test
+    fun `GIVEN the token status cannot be read WHEN getYieldTokenState THEN Left instead of an idle token`() = runTest {
+        // Arrange
+        coEvery { manager.getYieldModuleAddress() } returns DEPLOYED_YIELD_MODULE
+        coEvery { manager.getYieldSupplyStatus(token.contractAddress) } returns null
+
+        // Act
+        val actual = reader.getYieldTokenState(userWalletId = userWalletId, network = network, token = token)
+
+        // Assert
+        assertThat(actual.leftOrNull()).isInstanceOf(IllegalStateException::class.java)
+    }
+
     private companion object {
         const val RECIPIENT = "0x1111111111111111111111111111111111111111"
         const val GET_OWNERS_SELECTOR = "0xa0e67e2b"
         const val YIELD_MODULE = "0x2222222222222222222222222222222222222222"
+        const val DEPLOYED_YIELD_MODULE = "0x4444444444444444444444444444444444444444"
         const val YIELD_FACTORY = "0x3333333333333333333333333333333333333333"
     }
 }

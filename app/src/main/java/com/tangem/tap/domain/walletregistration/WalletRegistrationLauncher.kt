@@ -2,7 +2,9 @@ package com.tangem.tap.domain.walletregistration
 
 import android.util.Base64
 import arrow.core.getOrElse
+import com.tangem.common.CompletionResult
 import com.tangem.common.card.Card
+import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.core.CardSession
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.models.scan.CardDTO
@@ -17,6 +19,7 @@ import com.tangem.lib.auth.session.WalletNonce
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.lib.auth.session.WalletRegistrationError
 import com.tangem.lib.auth.session.WalletRegistrationResult
+import com.tangem.operations.read.ReadWalletsListCommand
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed.Stage
@@ -25,8 +28,10 @@ import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.coroutines.resume
 
 /**
  * Single entry point that registers wallets with the Tangem Auth Service. Failures are logged and
@@ -177,8 +182,8 @@ class WalletRegistrationLauncher @Inject internal constructor(
         source: Source,
         shouldForce: Boolean = false,
     ) {
-        val cardDto = CardDTO(card)
-        if (!cardDto.isColdRegistrationSupported) return
+        if (!CardDTO(card).isColdRegistrationSupported) return
+        val cardDto = CardDTO(withWalletKeys(session, card, source))
         val walletId = UserWalletIdBuilder.card(cardDto).build()?.toBase64() ?: return
 
         if (shouldForce) {
@@ -195,6 +200,30 @@ class WalletRegistrationLauncher @Inject internal constructor(
             source = source,
             shouldForce = shouldForce,
         )
+    }
+
+    /**
+     * A v8 card withholds the wallet public key until its backup is made, so the card read at preflight has a
+     * keyless wallet; once the backup is finalized, the wallets list read from the card carries the key.
+     */
+    private suspend fun withWalletKeys(session: CardSession, card: Card, source: Source): Card {
+        val firstWallet = card.wallets.firstOrNull()
+        if (firstWallet == null || firstWallet.publicKey != null ||
+            card.firmwareVersion < FirmwareVersion.MultiWalletAvailable
+        ) {
+            return card
+        }
+
+        val result = suspendCancellableCoroutine { continuation ->
+            ReadWalletsListCommand().run(session) { if (continuation.isActive) continuation.resume(it) }
+        }
+        return when (result) {
+            is CompletionResult.Success -> card.setWallets(result.data.wallets)
+            is CompletionResult.Failure -> {
+                TangemLogger.e("Cold wallet registration [$source]: wallets list re-read failed: ${result.error}")
+                card
+            }
+        }
     }
 
     @Suppress("LongParameterList")

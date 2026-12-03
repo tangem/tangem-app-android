@@ -3,6 +3,7 @@ package com.tangem.data.swap.di
 import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.common.network.NetworkFactory
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker
 import com.tangem.data.express.converter.ExpressErrorConverter
 import com.tangem.data.swap.DefaultExchangeIntentRepository
 import com.tangem.data.swap.DefaultSwapErrorResolver
@@ -58,6 +59,7 @@ internal object SwapDataModule {
         singleQuoteStatusFetcher: SingleQuoteStatusFetcher,
         walletManagersFacade: WalletManagersFacade,
         jsonDecoder: NetworkJsonCodec,
+        expressCallAnalyticsTracker: ExpressCallAnalyticsTracker,
     ): SwapRepositoryV2 {
         return DefaultSwapRepositoryV2(
             tangemExpressApi = tangemExpressApi,
@@ -70,6 +72,7 @@ internal object SwapDataModule {
             singleQuoteStatusSupplier = singleQuoteStatusSupplier,
             singleQuoteStatusFetcher = singleQuoteStatusFetcher,
             walletManagersFacade = walletManagersFacade,
+            expressCallAnalyticsTracker = expressCallAnalyticsTracker,
         )
     }
 

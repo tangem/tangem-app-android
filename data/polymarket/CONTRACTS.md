@@ -17,6 +17,7 @@ when the code last matched it: compare it with the page's last edit and move it 
 - [Close position](https://app.notion.com/p/3dd5d34eb6788087a944c0d8a60af953) — sell rules · 17.09.2026 (cases 5/7/8 not implemented)
 - [Session keys](https://app.notion.com/p/3ea5d34eb67880bcbbf9c4fc82ae4260) — `/wallet/session-keys*`, `sessionKeys`, `reason`, CLOB `session-signers` · 21.10.2026 (checked against the service OpenAPI of the same day)
 - [Live data on Predictions feed](https://app.notion.com/p/3fb5d34eb67881a9b682d77162585dfd) — live quotes, sports state · 19.10.2026 (page edited 16.10.2026)
+- [Crypto Up/Down (MB-847 / MB-987)](https://app.notion.com/p/4145d34eb67881c38219cea86d531316) — `cryptoUpDown`, required `priceFeed.filter.provider`, `GET /v1/configuration` `chainlinkApiKey`, PolyBolt `auth.chainlink_api_key` · 01.12.2026
 
 No page:
 

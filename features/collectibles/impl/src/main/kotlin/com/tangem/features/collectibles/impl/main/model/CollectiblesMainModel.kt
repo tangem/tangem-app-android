@@ -65,7 +65,7 @@ import javax.inject.Inject
 
 /**
  * Model of the screen's own chrome — balance, actions, the collection widget and the menu. The packs catalogue
- * itself lives in the embedded discovery component, and the collection is a stand-in until its service exists.
+ * itself lives in the embedded discovery component.
  */
 @Suppress("LongParameterList", "LargeClass")
 @ModelScoped

@@ -2,13 +2,16 @@ package com.tangem.features.earn.impl.picker.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_lightning_20
 import com.tangem.domain.models.earn.EarnProductId
+import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
@@ -22,8 +25,10 @@ import com.tangem.features.earn.impl.picker.ui.state.EarnPickerTab
 import com.tangem.features.earn.impl.picker.ui.state.EarnPickerUM
 import com.tangem.features.earn.impl.picker.ui.state.EarnPickerUM.ContentUM
 import com.tangem.features.earn.product.api.product.EarnBlock
+import com.tangem.features.earn.product.api.product.EarnProductCard
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProductSummary
+import com.tangem.features.earn.product.api.product.EarnRisk
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnRowKind
@@ -43,9 +48,13 @@ internal class EarnPickerConverterTest {
 
     private val lending = createFakeEarnProduct(FakeEarnProductPreset.Lending)
     private val vault = createFakeEarnProduct(FakeEarnProductPreset.Vault)
+    private val toggles = object : EarnFeatureToggles {
+        override var isGauntletVaultEnabled: Boolean = false
+    }
     private val converter = EarnPickerConverter(
         registry = EarnProductsRegistry(products = setOf(lending, vault), rateSources = emptySet()),
         cta = EarnPickerCta(),
+        toggles = toggles,
     )
 
     private val ready = fakeReadyState(FakeEarnProductPreset.Lending, FakeEarnPosition.None)
@@ -104,7 +113,118 @@ internal class EarnPickerConverterTest {
     @BeforeEach
     fun resetCalls() {
         calls.clear()
+        toggles.isGauntletVaultEnabled = false
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class CardsLayout {
+
+        private val lendingCard = EarnProductCard(
+            label = stringReference("Deposit into Aave Lending"),
+            withdrawals = stringReference("Instant withdrawals"),
+        )
+
+        @Test
+        fun `GIVEN toggle on WHEN convert THEN card has the label and risk and withdrawals badges`() {
+            // Arrange
+            toggles.isGauntletVaultEnabled = true
+            val summaries = listOf(lendingSummary.copy(card = lendingCard, risk = EarnRisk.Medium), vaultSummary)
+
+            // Act
+            val actual = convert(summaries = summaries)
+
+            // Assert
+            assertThat(actual.isCardsLayout).isTrue()
+            val card = actual.products.first()
+            assertThat(card.title).isEqualTo(lendingCard.label)
+            assertThat(card.badges).containsExactly(
+                riskBadge(R.string.earn_risk_medium, TangemBadge.Status.Warning),
+                TangemBadgeUM(text = lendingCard.withdrawals, size = TangemBadge.Size.X4),
+            ).inOrder()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun risk(model: RiskModel) {
+            // Arrange
+            toggles.isGauntletVaultEnabled = true
+            val summaries = listOf(lendingSummary.copy(card = null, risk = model.risk))
+
+            // Act
+            val actual = convert(summaries = summaries).products.single().badges
+
+            // Assert
+            assertThat(actual).containsExactly(model.expected)
+        }
+
+        @Test
+        fun `GIVEN toggle on and summary without card WHEN convert THEN title falls back and only the risk badge`() {
+            // Arrange
+            toggles.isGauntletVaultEnabled = true
+            val summaries = listOf(lendingSummary.copy(card = null, risk = EarnRisk.Low))
+
+            // Act
+            val actual = convert(summaries = summaries).products.single()
+
+            // Assert
+            assertThat(actual.title).isEqualTo(lending.title)
+            assertThat(actual.badges).containsExactly(riskBadge(R.string.earn_risk_low, TangemBadge.Status.Info))
+        }
+
+        @Test
+        fun `GIVEN toggle on and details present WHEN convert THEN description moves into details`() {
+            // Arrange
+            toggles.isGauntletVaultEnabled = true
+
+            // Act
+            val actual = convert().content as ContentUM.Ready
+
+            // Assert
+            assertThat(actual.description).isNull()
+            assertThat(actual.detailsDescription).isEqualTo(ready.description)
+        }
+
+        @Test
+        fun `GIVEN toggle on and no details WHEN convert THEN description stays on top`() {
+            // Arrange
+            toggles.isGauntletVaultEnabled = true
+
+            // Act
+            val actual = convert(state = ready.copy(details = emptyList())).content as ContentUM.Ready
+
+            // Assert
+            assertThat(actual.description).isEqualTo(ready.description)
+            assertThat(actual.detailsDescription).isNull()
+        }
+
+        @Test
+        fun `GIVEN toggle on and selected product with incentive WHEN convert THEN only the selected card glows`() {
+            // Arrange
+            toggles.isGauntletVaultEnabled = true
+            val state = ready.copy(incentiveRate = EarnProductRate(BigDecimal("0.014"), EarnRateType.APY))
+
+            // Act
+            val actual = convert(state = state).products.associate { it.id to it.isIncentivised }
+
+            // Assert
+            assertThat(actual).containsExactly("lending", true, "vault", false)
+        }
+
+        private fun provideTestModels() = listOf(
+            RiskModel(EarnRisk.Low, riskBadge(R.string.earn_risk_low, TangemBadge.Status.Info)),
+            RiskModel(EarnRisk.Medium, riskBadge(R.string.earn_risk_medium, TangemBadge.Status.Warning)),
+            RiskModel(EarnRisk.High, riskBadge(R.string.earn_risk_high, TangemBadge.Status.Error)),
+        )
+
+        private fun riskBadge(title: Int, status: TangemBadge.Status) = TangemBadgeUM(
+            text = resourceReference(title),
+            status = status,
+            size = TangemBadge.Size.X4,
+        )
+    }
+
+    internal data class RiskModel(val risk: EarnRisk, val expected: TangemBadgeUM)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)

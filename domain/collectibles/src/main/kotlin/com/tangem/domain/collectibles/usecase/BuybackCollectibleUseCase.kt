@@ -7,10 +7,12 @@ import arrow.core.raise.either
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerDeriver
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
+import com.tangem.domain.collectibles.blockaid.BuybackBlockaidGate
 import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackStatus
 import com.tangem.domain.collectibles.models.CollectibleBuybackTx
 import com.tangem.domain.collectibles.models.GenerateBuybackTxParams
+import com.tangem.domain.collectibles.models.PreparedBuyback
 import com.tangem.domain.collectibles.repository.CollectiblesRepository
 import com.tangem.domain.collectibles.vault.repository.GachaVaultRepository
 import com.tangem.domain.models.wallet.UserWallet
@@ -23,24 +25,38 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Sells a won card back: the backend builds the transaction, the owner signs it as is, the backend watches it land.
+ * Sells a won card back in two steps: [prepare] has the backend build the transaction and Blockaid check it; [confirm]
+ * has the owner sign it as is and waits for the backend to see it land. Between them the caller asks the user about a
+ * flagged transaction.
  *
- * Only a right means the card is gone; a retry after any failure is safe, as the card can leave the owner only once.
+ * Only a right from [confirm] means the card is gone; a retry after any failure is safe, as the card can leave the
+ * owner only once.
  */
 class BuybackCollectibleUseCase @Inject constructor(
     private val collectiblesRepository: CollectiblesRepository,
     private val gachaVaultRepository: GachaVaultRepository,
     private val ownerDeriver: CollectiblesOwnerDeriver,
     private val accountStatusFetcher: CollectiblesAccountStatusFetcher,
+    private val blockaidGate: BuybackBlockaidGate,
     private val appScope: AppCoroutineScope,
 ) {
 
-    suspend operator fun invoke(userWallet: UserWallet, nftAddress: String): Either<BuybackError, Unit> {
-        var buybackId: String? = null
-        val result = either {
-            val tx = generateTx(userWallet, nftAddress)
-            buybackId = tx.buybackId
+    suspend fun prepare(userWallet: UserWallet, nftAddress: String): Either<BuybackError, PreparedBuyback> {
+        return either {
+            val owner = ownerDeriver.storedOwner(userWallet.walletId) ?: raise(BuybackError.Unexpected)
+            val tx = generateTx(userWallet = userWallet, owner = owner, nftAddress = nftAddress)
+            val verdict = blockaidGate.verify(ownerAddress = owner, transaction = tx.transaction)
+            TangemLogger.i("buyback prepared: buybackId=${tx.buybackId}, verdict=$verdict", shouldSanitize = false)
 
+            PreparedBuyback(tx = tx, verdict = verdict)
+        }.onLeft { error ->
+            TangemLogger.e("buyback preparation failed: $error, nft=$nftAddress", shouldSanitize = false)
+        }
+    }
+
+    suspend fun confirm(userWallet: UserWallet, prepared: PreparedBuyback): Either<BuybackError, Unit> {
+        val tx = prepared.tx
+        val result = either {
             val txHash = gachaVaultRepository.sendWithOwnerSignature(userWallet, tx.transaction)
                 .getOrElse { error -> raise(error.toBuybackError()) }
             TangemLogger.i("buyback sent: buybackId=${tx.buybackId}, txHash=$txHash", shouldSanitize = false)
@@ -48,10 +64,7 @@ class BuybackCollectibleUseCase @Inject constructor(
             reportTxHash(userWallet, tx.buybackId, txHash)
             awaitConfirmation(userWallet, tx.buybackId)
         }.onLeft { error ->
-            TangemLogger.e(
-                "buyback failed: $error, buybackId=${buybackId ?: "[not generated]"}, nft=$nftAddress",
-                shouldSanitize = false,
-            )
+            TangemLogger.e("buyback failed: $error, buybackId=${tx.buybackId}", shouldSanitize = false)
         }
 
         // Any outcome may have moved money; refreshed alongside, so the answer does not wait for it
@@ -62,9 +75,9 @@ class BuybackCollectibleUseCase @Inject constructor(
 
     private suspend fun Raise<BuybackError>.generateTx(
         userWallet: UserWallet,
+        owner: String,
         nftAddress: String,
     ): CollectibleBuybackTx {
-        val owner = ownerDeriver.storedOwner(userWallet.walletId) ?: raise(BuybackError.Unexpected)
         val vault = gachaVaultRepository.getVaultAddress(userWallet).getOrElse { raise(BuybackError.Unexpected) }
 
         return runSuspendCatching {

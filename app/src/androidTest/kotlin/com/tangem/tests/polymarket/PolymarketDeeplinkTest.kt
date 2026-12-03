@@ -36,6 +36,8 @@ class PolymarketDeeplinkTest : BaseTestCase() {
         deepLinkSub1 = null,
         deepLinkSub2 = null,
         deepLinkSub3 = null,
+        deepLinkSub4 = null,
+        deepLinkSub5 = null,
         isDeferred = true,
     )
 
