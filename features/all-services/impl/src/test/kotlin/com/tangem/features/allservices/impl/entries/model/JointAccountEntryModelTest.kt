@@ -104,7 +104,7 @@ internal class JointAccountEntryModelTest {
         dispatchers = createTestingCoroutineDispatcherProvider(),
         router = router,
         analyticsEventHandler = analyticsEventHandler,
-        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
+        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler, mockk(relaxed = true)),
         userWalletsListRepository = userWalletsListRepository,
         jointAccountFeatureToggles = jointAccountFeatureToggles,
     )

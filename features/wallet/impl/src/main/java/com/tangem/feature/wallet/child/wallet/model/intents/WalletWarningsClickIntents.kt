@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.child.wallet.model.intents
 
 import arrow.core.getOrElse
 import com.tangem.common.ui.notifications.NotificationId
-import com.tangem.common.ui.userwallet.handle
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic.ButtonSupport
@@ -58,6 +57,8 @@ import com.tangem.features.forceupdate.ExternalForceUpdateAnalyticsEvents
 import com.tangem.features.hotwallet.HardwareUpgradeLauncher
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
+import com.tangem.features.welcome.unlock.UnlockWalletErrorHandler
+import com.tangem.features.welcome.unlock.handle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.async
@@ -135,6 +136,7 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
     private val nonBiometricUnlockWalletUseCase: NonBiometricUnlockWalletUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val forceUpdateAnalyticsEvents: ExternalForceUpdateAnalyticsEvents,
+    private val unlockWalletErrorHandler: UnlockWalletErrorHandler,
     private val dispatchers: CoroutineDispatcherProvider,
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
@@ -237,10 +239,8 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
                     val selectedUserWalletId = stateHolder.getSelectedWalletId()
                     nonBiometricUnlockWalletUseCase(selectedUserWalletId, AnalyticsParam.ScreensSources.Main)
                         .onLeft { error ->
-                            error.handle(
-                                onAlreadyUnlocked = {},
-                                onUserCancelled = {},
-                                analyticsEventHandler = analyticsEventHandler,
+                            unlockWalletErrorHandler.handle(
+                                error = error,
                                 isFromUnlockAll = true,
                                 showMessage = uiMessageSender::send,
                             )

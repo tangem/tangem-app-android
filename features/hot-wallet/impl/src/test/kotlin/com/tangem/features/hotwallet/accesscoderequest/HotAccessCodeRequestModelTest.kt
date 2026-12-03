@@ -278,6 +278,7 @@ internal class HotAccessCodeRequestModelTest {
             deleteWalletUseCase = deleteWalletUseCase,
             canUseBiometryUseCase = canUseBiometryUseCase,
             analyticsEventHandler = analyticsEventHandler,
+            signInAnalyticsEvents = mockk(relaxed = true),
             startAssetsDiscoveryUseCase = startAssetsDiscoveryUseCase,
         )
     }
