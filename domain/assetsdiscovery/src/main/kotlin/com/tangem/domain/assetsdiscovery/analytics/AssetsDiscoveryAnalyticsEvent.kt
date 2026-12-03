@@ -1,4 +1,4 @@
-package com.tangem.core.analytics.models.event
+package com.tangem.domain.assetsdiscovery.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 
