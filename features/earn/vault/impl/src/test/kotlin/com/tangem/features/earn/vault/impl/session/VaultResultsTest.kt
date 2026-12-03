@@ -149,12 +149,15 @@ internal class VaultResultsTest {
         errorCode: EarnVaultTransactionErrorCode,
     ) = EarnVaultTransaction(
         id = "id",
+        vaultId = "gteth",
         type = type,
         amount = planned,
         receivedAmount = receivedAmount,
         status = status,
         txHash = null,
+        settlementTxHash = null,
         expectedBy = expectedBy,
+        completedAt = null,
         errorCode = errorCode,
     )
 
