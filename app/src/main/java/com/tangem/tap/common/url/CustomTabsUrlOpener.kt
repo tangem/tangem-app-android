@@ -8,6 +8,7 @@ import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsIntent.COLOR_SCHEME_DARK
 import androidx.browser.customtabs.CustomTabsIntent.COLOR_SCHEME_LIGHT
+import androidx.browser.customtabs.CustomTabsSession
 import androidx.core.net.toUri
 import com.tangem.core.decompose.utils.ForegroundActivityProvider
 import com.tangem.core.decompose.utils.withForegroundActivity
@@ -46,19 +47,7 @@ internal class CustomTabsUrlOpener(
             if (checkCustomTabsAvailability(context, browserIntent)) {
                 context.startActivity(browserIntent)
             } else {
-                val customTabsIntent = CustomTabsIntent.Builder()
-                    .setDefaultColorSchemeParams(
-                        CustomTabColorSchemeParams.Builder()
-                            .setNavigationBarColor(context.getColorCompat(R.color.toolbarColor))
-                            .build(),
-                    )
-                    .setColorScheme(
-                        if (MutableAppThemeModeHolder.isDarkThemeActive) COLOR_SCHEME_DARK else COLOR_SCHEME_LIGHT,
-                    )
-                    .build()
-
-                customTabsIntent.intent.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                customTabsIntent.launchUrl(context, url.toUri())
+                createCustomTabsIntent(context).launchUrl(context, url.toUri())
             }
         }.onFailure {
             TangemLogger.e("Error", it)
@@ -84,4 +73,20 @@ internal class CustomTabsUrlOpener(
 
         return packageName == null // Custom Tabs are not supported by any browser on the device
     }
+}
+
+internal fun createCustomTabsIntent(context: Context, session: CustomTabsSession? = null): CustomTabsIntent {
+    val customTabsIntent = CustomTabsIntent.Builder(session)
+        .setDefaultColorSchemeParams(
+            CustomTabColorSchemeParams.Builder()
+                .setNavigationBarColor(context.getColorCompat(R.color.toolbarColor))
+                .build(),
+        )
+        .setColorScheme(
+            if (MutableAppThemeModeHolder.isDarkThemeActive) COLOR_SCHEME_DARK else COLOR_SCHEME_LIGHT,
+        )
+        .build()
+
+    customTabsIntent.intent.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+    return customTabsIntent
 }
