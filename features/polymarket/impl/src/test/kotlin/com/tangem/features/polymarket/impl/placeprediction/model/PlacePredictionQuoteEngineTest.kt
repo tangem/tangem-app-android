@@ -6,14 +6,18 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
+import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.soccer.model.soccerEvent
+import com.tangem.features.polymarket.impl.soccer.model.soccerPickerCard
 import com.tangem.features.polymarket.impl.soccer.model.threeWayCard
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
@@ -432,6 +436,104 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
             // Assert
             assertThat(uiState.value.market.resolutionDateMillis).isEqualTo(end.toEpochMilli())
             coVerify(exactly = 0) { getEventUseCase(any(), eventId = any()) }
+        }
+
+    @Test
+    fun `GIVEN buy opened with spread presentation WHEN engine starts THEN header uses overridden title and accent`() =
+        runTest {
+            // Arrange
+            val favorite = createPolymarketOutcome(assetId = "not-asset", title = "Nottingham Forest FC")
+            val underdog = createPolymarketOutcome(assetId = "hul-asset", title = "Hull City AFC")
+            val market = createPolymarketMarket(
+                id = "spread-1",
+                eventId = "child-event",
+                title = "Spread: Nottingham Forest FC (-1.5)",
+                sportsMarketType = "spreads",
+                outcomes = listOf(favorite, underdog),
+            ).copy(line = BigDecimal("-1.5"))
+            val params = BUY_PARAMS.copy(
+                eventId = "child-event",
+                marketId = "spread-1",
+                assetId = "hul-asset",
+                market = market,
+                outcomePresentation = PolymarketOutcomePresentation(
+                    title = "HUL +1.5",
+                    accent = PolymarketOutcomeAccent.Info,
+                ),
+            )
+
+            // Act
+            val (_, uiState) = createEngine(params = params)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(uiState.value.market.outcomeTitle).isEqualTo("HUL +1.5")
+            assertThat(uiState.value.market.outcomeAccent).isEqualTo(PolymarketOutcomeAccent.Info)
+        }
+
+    @Test
+    fun `GIVEN buy opened for spread market without presentation WHEN engine starts THEN header appends spread line`() =
+        runTest {
+            // Arrange
+            val favorite = createPolymarketOutcome(assetId = "not-asset", title = "Nottingham Forest FC")
+            val underdog = createPolymarketOutcome(assetId = "hul-asset", title = "Hull City AFC")
+            val market = createPolymarketMarket(
+                id = "spread-1",
+                eventId = "child-event",
+                title = "Spread: Nottingham Forest FC (-1.5)",
+                sportsMarketType = "spreads",
+                outcomes = listOf(favorite, underdog),
+            ).copy(line = BigDecimal("-1.5"))
+            val params = BUY_PARAMS.copy(
+                eventId = "child-event",
+                marketId = "spread-1",
+                assetId = "hul-asset",
+                market = market,
+            )
+
+            // Act
+            val (_, uiState) = createEngine(params = params)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(uiState.value.market.outcomeTitle).isEqualTo("Hull City AFC +1.5")
+        }
+
+    @Test
+    fun `GIVEN sell of spreads child position without presentation WHEN match loads THEN header updates chip`() =
+        runTest {
+            // Arrange
+            val rawCard = soccerPickerCard()
+            val spreadsCard = rawCard.copy(
+                markets = rawCard.markets.map { market ->
+                    market.copy(
+                        outcomes = listOf(
+                            createPolymarketOutcome(assetId = "${market.id}-right", title = "Nottingham Forest FC"),
+                            createPolymarketOutcome(assetId = "${market.id}-left", title = "Hull City AFC"),
+                        ),
+                    )
+                },
+            )
+            val sellPosition = createPosition().copy(
+                id = POSITION_ID.copy(assetId = "p1-left"),
+                marketId = "p1",
+                parentEventId = "match",
+                outcome = "Hull City AFC",
+                outcomeIndex = 1,
+            )
+            val sellParams = SELL_PARAMS.copy(positionId = sellPosition.id, marketId = "p1")
+            coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = sellPosition.id) } returns
+                sellPosition.right()
+            coEvery { getSoccerEventUseCase(USER_WALLET_ID, "match") } returns
+                soccerEvent(listOf(spreadsCard)).right()
+
+            // Act
+            val (_, uiState) = createEngine(params = sellParams)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(uiState.value.market.outcomeTitle).isEqualTo("HOM +1.5")
+            assertThat(uiState.value.market.outcomeAccent).isEqualTo(PolymarketOutcomeAccent.Info)
         }
 
     private fun stubFailedResumeSources() {

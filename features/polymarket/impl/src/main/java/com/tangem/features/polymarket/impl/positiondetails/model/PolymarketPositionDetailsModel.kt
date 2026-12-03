@@ -20,8 +20,12 @@ import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.common.PolymarketConst
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
+import com.tangem.features.polymarket.impl.common.resolveOutcomePresentation
+import com.tangem.features.polymarket.impl.common.resolvePositionOutcomePresentation
+import com.tangem.features.polymarket.impl.common.spreadOutcomePresentation
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.positiondetails.PolymarketPositionDetailsComponent
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM
@@ -264,6 +268,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 positionId = loaded.id,
                 marketId = marketId,
                 closesAtMillis = event?.takeIf { it.id == loaded.eventId }?.cryptoWindow?.end?.toEpochMilli(),
+                outcomePresentation = outcomePresentationFor(loaded),
             ),
         )
     }
@@ -272,11 +277,23 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
         event?.takeIf { it.id == loaded.eventId }?.findMarket(loaded)
             ?: matchMarket?.takeIf { it.id == loaded.marketId }
 
+    private fun outcomePresentationFor(loaded: PolymarketPosition.Open): PolymarketOutcomePresentation? =
+        match?.takeIf { loaded.parentEventId != null }
+            ?.resolvePositionOutcomePresentation(loaded, useShortLabel = true)
+            ?: event?.takeIf { it.id == loaded.eventId }?.resolvePositionOutcomePresentation(loaded)
+
     private fun buyMore(market: PolymarketMarket, outcome: PolymarketOutcome) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 
         val loaded = position ?: return
         val eventId = loaded.eventId ?: return
+        val presentation = match?.takeIf { loaded.parentEventId != null }
+            ?.resolveOutcomePresentation(
+                marketId = market.id,
+                assetId = outcome.assetId,
+                fallbackTitle = outcome.title,
+            )
+            ?: market.spreadOutcomePresentation(outcome)
         router.push(
             PolymarketRoute.PlacePrediction(
                 userWalletId = params.userWalletId,
@@ -284,6 +301,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 marketId = market.id,
                 assetId = outcome.assetId,
                 market = market.takeIf { it === matchMarket },
+                outcomePresentation = presentation,
             ),
         )
     }
