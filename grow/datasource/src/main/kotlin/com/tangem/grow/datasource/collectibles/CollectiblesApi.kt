@@ -19,6 +19,7 @@ import com.tangem.grow.datasource.collectibles.models.response.GeoblockResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachineCategoriesResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachineNftsResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachinesResponse
+import com.tangem.grow.datasource.collectibles.models.response.RecentWinnersResponse
 import com.tangem.grow.datasource.collectibles.models.response.model.CollectiblesNftDTO
 import com.tangem.grow.datasource.collectibles.models.response.model.MachineDTO
 import com.tangem.lib.auth.api.RequiresSessionAuth
@@ -58,6 +59,9 @@ interface CollectiblesApi {
         @Query("cursor") cursor: String? = null,
         @Query("limit") limit: Int? = null,
     ): ApiResponse<MachineNftsResponse>
+
+    @GET("api/v1/machine/{externalId}/recent-winners")
+    suspend fun getRecentWinners(@Path("externalId") externalId: String): ApiResponse<RecentWinnersResponse>
 
     /** Card details of one collectible by its mint address. */
     @GET("api/v1/nft-metadata/{nftAddress}")
