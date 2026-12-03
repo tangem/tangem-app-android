@@ -3,6 +3,7 @@ package com.tangem.domain.polymarket.interactor
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketActivityRepository
 import com.tangem.domain.polymarket.model.PolymarketAddresses
+import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
@@ -20,7 +21,8 @@ class ReconcilePredictionDepositsInteractor(
 
     private val reconciledOnLaunch: MutableSet<UserWalletId> = ConcurrentHashMap.newKeySet()
 
-    fun reconcileOncePerLaunch(addresses: PolymarketAddresses) {
+    fun reconcileOncePerLaunch(addresses: PolymarketAddresses, balanceError: PolymarketAuthError?) {
+        if (balanceError.isTransient()) return
         if (!reconciledOnLaunch.add(addresses.userWalletId)) return
 
         appScope.launch {
@@ -44,6 +46,9 @@ class ReconcilePredictionDepositsInteractor(
         activityRepository.reconcileDeposits(addresses = addresses)
             .onLeft { logger.e("Failed to ask for a deposits scan $trigger for ${addresses.userWalletId}: $it") }
     }
+
+    private fun PolymarketAuthError?.isTransient(): Boolean =
+        this is PolymarketAuthError.Network || this is PolymarketAuthError.RateLimited
 
     private companion object {
         val logger = TangemLogger.withTag("ReconcilePredictionDeposits")

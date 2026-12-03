@@ -6,6 +6,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketActivityRepository
 import com.tangem.domain.polymarket.model.PolymarketActivityError
 import com.tangem.domain.polymarket.model.PolymarketAddresses
+import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
@@ -21,6 +22,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import kotlin.time.Duration.Companion.seconds
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -43,9 +46,9 @@ internal class ReconcilePredictionDepositsInteractorTest {
         val interactor = createInteractor()
 
         // Act
-        interactor.reconcileOncePerLaunch(ADDRESSES)
+        interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = null)
         runCurrent()
-        interactor.reconcileOncePerLaunch(ADDRESSES)
+        interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = null)
         runCurrent()
 
         // Assert
@@ -58,8 +61,8 @@ internal class ReconcilePredictionDepositsInteractorTest {
         val interactor = createInteractor()
 
         // Act
-        interactor.reconcileOncePerLaunch(ADDRESSES)
-        interactor.reconcileOncePerLaunch(OTHER_ADDRESSES)
+        interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = null)
+        interactor.reconcileOncePerLaunch(OTHER_ADDRESSES, balanceError = null)
         runCurrent()
 
         // Assert
@@ -75,16 +78,50 @@ internal class ReconcilePredictionDepositsInteractorTest {
             val interactor = createInteractor()
 
             // Act
-            interactor.reconcileOncePerLaunch(ADDRESSES)
+            interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = null)
             runCurrent()
-            interactor.reconcileOncePerLaunch(ADDRESSES)
-            interactor.reconcileOncePerLaunch(OTHER_ADDRESSES)
+            interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = null)
+            interactor.reconcileOncePerLaunch(OTHER_ADDRESSES, balanceError = null)
             runCurrent()
 
             // Assert
             coVerify(exactly = 1) { activityRepository.reconcileDeposits(ADDRESSES) }
             coVerify(exactly = 1) { activityRepository.reconcileDeposits(OTHER_ADDRESSES) }
         }
+
+    @ParameterizedTest
+    @MethodSource("provideBalanceErrors")
+    fun `GIVEN a balance error WHEN reconciled on launch THEN the scan follows the error`(
+        model: BalanceErrorModel,
+    ) = runTest {
+        // Arrange
+        val interactor = createInteractor()
+
+        // Act
+        interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = model.error)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = model.expectedScans) { activityRepository.reconcileDeposits(ADDRESSES) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideTransientBalanceErrors")
+    fun `GIVEN a transient balance error WHEN reconciled on launch again THEN the scan is still asked for`(
+        error: PolymarketAuthError,
+    ) = runTest {
+        // Arrange
+        val interactor = createInteractor()
+        interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = error)
+        runCurrent()
+
+        // Act
+        interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = null)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { activityRepository.reconcileDeposits(ADDRESSES) }
+    }
 
     @Test
     fun `GIVEN a blocked region WHEN reconciled on launch THEN no scan is asked for`() = runTest {
@@ -93,7 +130,7 @@ internal class ReconcilePredictionDepositsInteractorTest {
         val interactor = createInteractor()
 
         // Act
-        interactor.reconcileOncePerLaunch(ADDRESSES)
+        interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = null)
         runCurrent()
 
         // Assert
@@ -107,7 +144,7 @@ internal class ReconcilePredictionDepositsInteractorTest {
         val interactor = createInteractor()
 
         // Act
-        interactor.reconcileOncePerLaunch(ADDRESSES)
+        interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = null)
         runCurrent()
 
         // Assert
@@ -119,7 +156,7 @@ internal class ReconcilePredictionDepositsInteractorTest {
         // Arrange
         coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
         val interactor = createInteractor()
-        interactor.reconcileOncePerLaunch(ADDRESSES)
+        interactor.reconcileOncePerLaunch(ADDRESSES, balanceError = null)
         runCurrent()
 
         // Act
@@ -169,6 +206,20 @@ internal class ReconcilePredictionDepositsInteractorTest {
         checkGeoblock = checkGeoblock,
         appScope = TestAppCoroutineScope(testScope = this),
     )
+
+    private fun provideBalanceErrors() = listOf(
+        BalanceErrorModel(error = PolymarketAuthError.Network, expectedScans = 0),
+        BalanceErrorModel(error = PolymarketAuthError.RateLimited, expectedScans = 0),
+        BalanceErrorModel(error = PolymarketAuthError.Unknown(httpCode = 500, detail = null), expectedScans = 1),
+        BalanceErrorModel(error = PolymarketAuthError.Unknown(httpCode = null, detail = null), expectedScans = 1),
+    )
+
+    private fun provideTransientBalanceErrors() = listOf(
+        PolymarketAuthError.Network,
+        PolymarketAuthError.RateLimited,
+    )
+
+    internal data class BalanceErrorModel(val error: PolymarketAuthError, val expectedScans: Int)
 
     private companion object {
         val WALLET = UserWalletId("011")
