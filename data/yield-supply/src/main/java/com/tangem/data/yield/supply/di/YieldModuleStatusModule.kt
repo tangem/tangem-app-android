@@ -82,10 +82,12 @@ internal object YieldModuleStatusModule {
     fun provideYieldSupplyBalanceProvider(
         yieldModuleStatusSupplier: YieldModuleStatusSupplier,
         wrappedNativeFactory: YieldSupplyWrappedNativeFactory,
+        jointAccountFeatureToggles: JointAccountFeatureToggles,
     ): YieldSupplyBalanceProvider {
         return YieldModuleStatusContributionProvider(
             yieldModuleStatusSupplier = yieldModuleStatusSupplier,
             wrappedNativeFactory = wrappedNativeFactory,
+            isJointAccountYieldModeEnabled = { jointAccountFeatureToggles.isJointAccountYieldModeEnabled },
         )
     }
 

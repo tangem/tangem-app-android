@@ -23,7 +23,7 @@ class YieldModuleStatusContributionFetcher(
         val isJointIncluded = isJointAccountYieldModeEnabled()
         val tokens = currencies
             .filterIsInstance<CryptoCurrency.Token>()
-            .filterTo(hashSetOf()) { isJointIncluded || !it.isJoint }
+            .filterNotTo(hashSetOf()) { it.isJoint && !isJointIncluded }
 
         if (tokens.isEmpty()) return Unit.right()
 
