@@ -21,4 +21,10 @@ interface TangemPayOrderRepository {
         request: CustomerOrderRequest,
         idempotencyKey: String,
     ): Either<TangemPayApiError, TangemPayOrder>
+
+    suspend fun reportBankOfframpTransferSent(
+        userWalletId: UserWalletId,
+        orderId: String,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit>
 }

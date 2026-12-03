@@ -104,6 +104,12 @@ sealed interface OrderDetails {
         )
     }
 
+    data class BankOfframpMoonpay(
+        val productInstanceId: String,
+        val bankAccountId: String?,
+        val depositAddress: String?,
+    ) : OrderDetails
+
     data class SmartContractIssue(val chainId: Int) : OrderDetails
 
     data class TariffPlanTransition(

@@ -98,7 +98,7 @@ internal object BankOfframpOrderRequestConverter :
         )
     }
 
-    private fun convertBeneficiary(value: Beneficiary) = when (value) {
+    fun convertBeneficiary(value: Beneficiary) = when (value) {
         is Beneficiary.Individual -> BankOfframpPlaceOrderRequest.Beneficiary(
             type = INDIVIDUAL_TYPE,
             firstName = value.firstName,
