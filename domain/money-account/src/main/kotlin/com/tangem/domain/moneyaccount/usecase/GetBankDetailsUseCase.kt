@@ -30,8 +30,14 @@ class GetBankDetailsUseCase(
         when (product) {
             TangemPayProduct.BANKING_ACCOUNT -> getMoneyAccountDetails(userWalletId)
             TangemPayProduct.PAYMENT_ACCOUNT -> getPaymentAccountDetails(userWalletId)
-            TangemPayProduct.BANKING_ACCOUNT_EUR -> raise(TangemPayApiError.ProductInstanceNotFoundActivationRequired)
+            TangemPayProduct.BANKING_ACCOUNT_EUR -> getEurAccountDetails(userWalletId)
         }
+    }
+
+    private suspend fun Raise<TangemPayApiError>.getEurAccountDetails(userWalletId: UserWalletId): BankDetails {
+        val productInstanceId = getProductInstanceId(userWalletId) { it.eurAccountProductInstance }
+        val credentials = onboardingRepository.getAllBankCredentials(userWalletId, productInstanceId).bind()
+        return BankDetails(credentials = credentials, onrampFees = null)
     }
 
     private suspend fun Raise<TangemPayApiError>.getMoneyAccountDetails(userWalletId: UserWalletId): BankDetails {

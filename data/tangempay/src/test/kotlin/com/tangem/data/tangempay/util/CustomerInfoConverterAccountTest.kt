@@ -5,8 +5,10 @@ import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
 import com.tangem.domain.tangempay.model.CustomerInfo
 import com.tangem.spend.datasource.tangempay.models.response.BalanceResponse
 import com.tangem.spend.datasource.tangempay.models.response.CustomerMeResponse
+import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
 /**
  * Covers what proves an account exists: `payment_account`, the product instances and the `cards[]` payload
@@ -99,6 +101,81 @@ internal class CustomerInfoConverterAccountTest {
         assertThat(info.moneyAccountProductInstance).isNull()
     }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN banking account instance WHEN convert THEN the USD account takes only USD or no currency`(
+        model: AccountCurrencyModel,
+    ) {
+        // Arrange
+        val result = result(
+            paymentAccount = null,
+            productInstances = listOf(bankingAccountInstance(currency = model.currency)),
+        )
+
+        // Act
+        val info = CustomerInfoConverter.convert(result)
+
+        // Assert
+        val actual = AccountCurrencyModel(
+            currency = model.currency,
+            expected = info.productInstances.single().bankingAccountCurrency,
+            isMoneyAccount = info.moneyAccountProductInstance != null,
+            isEurAccount = info.eurAccountProductInstance != null,
+        )
+        assertThat(actual).isEqualTo(model)
+    }
+
+    @Test
+    fun `GIVEN EUR instance listed before the USD one WHEN convert THEN each account takes its own instance`() {
+        // Arrange
+        val result = result(
+            paymentAccount = null,
+            productInstances = listOf(
+                bankingAccountInstance(id = "pi_eur", currency = "EUR"),
+                bankingAccountInstance(id = "pi_usd", currency = "USD"),
+            ),
+        )
+
+        // Act
+        val info = CustomerInfoConverter.convert(result)
+
+        // Assert
+        assertThat(info.moneyAccountProductInstance?.id to info.eurAccountProductInstance?.id)
+            .isEqualTo("pi_usd" to "pi_eur")
+    }
+
+    private fun provideTestModels() = listOf(
+        AccountCurrencyModel(currency = null, expected = null, isMoneyAccount = true, isEurAccount = false),
+        AccountCurrencyModel(
+            currency = "USD",
+            expected = CustomerInfo.ProductInstance.BankingAccountCurrency.USD,
+            isMoneyAccount = true,
+            isEurAccount = false,
+        ),
+        AccountCurrencyModel(
+            currency = "eur",
+            expected = CustomerInfo.ProductInstance.BankingAccountCurrency.EUR,
+            isMoneyAccount = false,
+            isEurAccount = true,
+        ),
+        AccountCurrencyModel(
+            currency = "GBP",
+            expected = CustomerInfo.ProductInstance.BankingAccountCurrency.UNKNOWN,
+            isMoneyAccount = false,
+            isEurAccount = false,
+        ),
+    )
+
+    private fun bankingAccountInstance(id: String = "pi_1", currency: String?) = productInstance(
+        status = CustomerMeResponse.ProductInstance.Status.ACTIVE,
+        specificationDataType = CustomerMeResponse.ProductInstance.SpecificationDataType.ACCOUNT,
+    ).copy(
+        id = id,
+        cardId = null,
+        paymentAccountType = "COLLATERAL_BANKING_ACCOUNT",
+        bankingAccountCurrency = currency,
+    )
+
     private fun result(
         paymentAccount: CustomerMeResponse.PaymentAccount?,
         balance: BalanceResponse? = BalanceResponse(fiat = null),
@@ -133,6 +210,13 @@ internal class CustomerInfoConverterAccountTest {
             paymentAccountType = null,
             specificationDataType = specificationDataType,
         )
+
+    data class AccountCurrencyModel(
+        val currency: String?,
+        val expected: CustomerInfo.ProductInstance.BankingAccountCurrency?,
+        val isMoneyAccount: Boolean,
+        val isEurAccount: Boolean,
+    )
 
     private fun card(id: String) = CustomerMeResponse.Card(
         id = id,

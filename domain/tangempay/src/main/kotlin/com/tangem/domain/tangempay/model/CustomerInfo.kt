@@ -44,7 +44,13 @@ data class CustomerInfo(
     val moneyAccountProductInstance: ProductInstance?
         get() = productInstances.firstOrNull { product ->
             product.specificationDataType == ProductInstance.SpecificationDataType.ACCOUNT &&
-                product.paymentAccountType == ProductInstance.PaymentAccountType.COLLATERAL_BANKING_ACCOUNT
+                product.paymentAccountType == ProductInstance.PaymentAccountType.COLLATERAL_BANKING_ACCOUNT &&
+                product.bankingAccountCurrency in USD_ACCOUNT_CURRENCIES
+        }
+
+    val eurAccountProductInstance: ProductInstance?
+        get() = productInstances.firstOrNull { product ->
+            product.bankingAccountCurrency == ProductInstance.BankingAccountCurrency.EUR
         }
 
     /** Card-level product instances only (excludes the VA ACCOUNT instance). */
@@ -95,6 +101,7 @@ data class CustomerInfo(
         val status: Status,
         val specificationDataType: SpecificationDataType,
         val paymentAccountType: PaymentAccountType,
+        val bankingAccountCurrency: BankingAccountCurrency? = null,
     ) {
         enum class Status {
             NEW,
@@ -129,6 +136,21 @@ data class CustomerInfo(
                     "COLLATERAL_CARD" -> COLLATERAL_CARD
                     "COLLATERAL_BANKING_ACCOUNT" -> COLLATERAL_BANKING_ACCOUNT
                     "COLLATERAL_VIRTUAL_ACCOUNT" -> COLLATERAL_VIRTUAL_ACCOUNT
+                    else -> UNKNOWN
+                }
+            }
+        }
+
+        enum class BankingAccountCurrency {
+            USD,
+            EUR,
+            UNKNOWN,
+            ;
+
+            companion object {
+                fun fromString(value: String) = when (value.uppercase(Locale.US)) {
+                    "USD" -> USD
+                    "EUR" -> EUR
                     else -> UNKNOWN
                 }
             }
@@ -187,3 +209,5 @@ data class CustomerInfo(
         )
     }
 }
+
+private val USD_ACCOUNT_CURRENCIES = setOf(null, CustomerInfo.ProductInstance.BankingAccountCurrency.USD)
