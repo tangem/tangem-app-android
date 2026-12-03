@@ -11,6 +11,8 @@ import com.tangem.grow.datasource.polymarket.models.PolymarketEventResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketEventsResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketOrderQuoteRequest
 import com.tangem.grow.datasource.polymarket.models.PolymarketOrderQuoteResponse
+import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesRequest
+import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketRedeemCallResponse
@@ -92,6 +94,14 @@ internal class ObservedPolymarketApi(
         assetId = assetId,
     ).also(observer::onResponse)
 
+    override suspend fun getOwnedShares(
+        walletId: String,
+        request: PolymarketOwnedSharesRequest,
+    ): ApiResponse<PolymarketOwnedSharesResponse> = delegate.getOwnedShares(
+        walletId = walletId,
+        request = request,
+    ).also(observer::onResponse)
+
     override suspend fun getCategories(walletId: String, locale: String?): ApiResponse<PolymarketCategoriesResponse> =
         delegate.getCategories(walletId = walletId, locale = locale).also(observer::onResponse)
 
@@ -142,13 +152,8 @@ internal class ObservedPolymarketApi(
         ownerAddress = ownerAddress,
     ).also(observer::onResponse)
 
-    override suspend fun getWalletStatusByWalletId(
-        walletIdHeader: String,
-        walletId: String,
-    ): ApiResponse<PolymarketWalletStatusResponse> = delegate.getWalletStatusByWalletId(
-        walletIdHeader = walletIdHeader,
-        walletId = walletId,
-    ).also(observer::onResponse)
+    override suspend fun getWalletStatusByWalletId(walletId: String): ApiResponse<PolymarketWalletStatusResponse> =
+        delegate.getWalletStatusByWalletId(walletId = walletId).also(observer::onResponse)
 
     override suspend fun getConfiguration(walletId: String): ApiResponse<PolymarketConfigurationResponse> =
         delegate.getConfiguration(walletId = walletId).also(observer::onResponse)
