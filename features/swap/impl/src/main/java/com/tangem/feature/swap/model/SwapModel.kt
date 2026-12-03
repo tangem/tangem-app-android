@@ -2343,6 +2343,11 @@ internal class SwapModel @Inject constructor(
                 }
                 showAlert(resourceReference(message))
             }
+            is PredictionWithdrawalFailure.Rejected -> {
+                TangemLogger.e("onTransferClick: prediction withdrawal refused: ${failure.error}")
+                startLoadingQuotesFromLastState()
+                showAlert(failure.error.toRefusalMessage())
+            }
             is PredictionWithdrawalFailure.SigningFailed -> {
                 if (failure.error == PolymarketSigningError.UserCancelled) {
                     TangemLogger.i("onTransferClick: prediction withdrawal signing failed: ${failure.error}")
@@ -2360,7 +2365,6 @@ internal class SwapModel @Inject constructor(
             PredictionWithdrawalFailure.AddressUnavailable,
             PredictionWithdrawalFailure.NonceUnavailable,
             PredictionWithdrawalFailure.Expired,
-            is PredictionWithdrawalFailure.Rejected,
             is PredictionWithdrawalFailure.PersistenceFailed,
             -> {
                 TangemLogger.e("onTransferClick: prediction withdrawal failed: $failure")

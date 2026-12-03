@@ -380,6 +380,24 @@ internal class PredictionWithdrawalTrackerTest {
     }
 
     @Test
+    fun `GIVEN the deposit wallet belongs to another account WHEN polled THEN polling stops and the record stays`() =
+        runTest {
+            // Arrange
+            stored = record(transactionId = TX_ID)
+            coEvery { getState(any(), any()) } returns PredictionWithdrawError.ForeignDepositWallet(detail = null).left()
+            val tracker = createTracker()
+
+            // Act
+            tracker.track(WALLET_ID)
+            advanceTimeBy(20.seconds)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { getState(any(), any()) }
+            coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+        }
+
+    @Test
     fun `GIVEN the state read answers with a conflict WHEN polled THEN polling stops`() = runTest {
         // Arrange
         stored = record(transactionId = TX_ID)

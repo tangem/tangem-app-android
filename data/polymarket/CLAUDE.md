@@ -55,6 +55,8 @@ the date the code last matched each one; move that date in the same PR as the co
   (relayer rejections) are matched on the `detail` text; unknown text must fall back to `Other`, never fail.
   A `403` with `code: WALLET_NOT_AUTHORIZED` (wallet not registered for the device) is `WalletNotAuthorized`,
   matched before the status.
+  On `/withdraw` any other `403` problem detail (`status` equal to the code, a `code` or a `reason`) is
+  `ForeignDepositWallet`; a bare `403` stays `Unexpected` (iOS rule).
 - **`sessionKeys` in `GET /wallet` is filled only on the lookup by `walletId`.** An element that does not
   decode is dropped, not the wallet status. CLOB `session-signers` sends `valid_until` as a number or a
   string; Moshi's `Long` adapter reads both.

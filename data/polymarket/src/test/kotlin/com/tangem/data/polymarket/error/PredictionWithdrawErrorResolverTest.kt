@@ -49,6 +49,42 @@ internal class PredictionWithdrawErrorResolverTest {
             expected = PredictionWithdrawError.Unauthorized,
         ),
         TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = """{"status":403,"detail":"Deposit wallet belongs to another account"}""",
+            ),
+            expected = PredictionWithdrawError.ForeignDepositWallet("Deposit wallet belongs to another account"),
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = """{"code":"FOREIGN_DEPOSIT_WALLET"}""",
+            ),
+            expected = PredictionWithdrawError.ForeignDepositWallet(detail = null),
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = """{"reason":"FOREIGN_DEPOSIT_WALLET"}""",
+            ),
+            expected = PredictionWithdrawError.ForeignDepositWallet(detail = null),
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = """{"status":400,"detail":"forbidden"}""",
+            ),
+            expected = PredictionWithdrawError.Unexpected(httpCode = Code.FORBIDDEN.numericCode, detail = "forbidden"),
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(code = Code.FORBIDDEN, message = "", errorBody = "<html>blocked</html>"),
+            expected = PredictionWithdrawError.Unexpected(httpCode = Code.FORBIDDEN.numericCode, detail = null),
+        ),
+        TestModel(
             error = http(code = Code.FORBIDDEN, detail = "forbidden"),
             expected = PredictionWithdrawError.Unexpected(httpCode = Code.FORBIDDEN.numericCode, detail = "forbidden"),
         ),
