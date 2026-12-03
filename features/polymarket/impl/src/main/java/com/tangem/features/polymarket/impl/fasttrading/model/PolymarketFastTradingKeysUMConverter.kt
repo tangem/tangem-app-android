@@ -25,7 +25,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -65,6 +64,7 @@ internal class PolymarketFastTradingKeysUMConverter(
             rowOperation = rowOperation,
             operationTarget = rowOperation?.targetAddress?.lowercase(),
             localKeyAddress = localKeyAddress,
+            isOwnRenewDue = deviceState.isRenewDue,
             reactivatedAddress = (deviceState as? PolymarketSessionKeyDeviceState.Reenable)
                 ?.sessionKey?.address?.lowercase()
                 ?.takeUnless { isActivationBlocked },
@@ -112,7 +112,8 @@ internal class PolymarketFastTradingKeysUMConverter(
                 FastTradingKeyActionUM.RevokeSubject.Device(deviceName)
             },
         )
-        val isExpiringSoon = !isForeign && key.isExpiringSoon(context.now)
+        val isAssessedRenewDue = context.isOwnRenewDue.takeIf { isThisDevice }
+        val isExpiringSoon = !isForeign && key.isExpiringSoon(context.now, isAssessedRenewDue)
         val isListed = address in context.listedSigners
         val baseActions = if (isThisDevice) {
             thisDeviceActionsFor(
@@ -302,12 +303,6 @@ internal class PolymarketFastTradingKeysUMConverter(
 
     private fun List<String>.normalized(): Set<String> = mapTo(mutableSetOf()) { it.uppercase() }
 
-    private fun PolymarketSessionKey.isExpiringSoon(now: Instant): Boolean {
-        val until = validUntil ?: return false
-        val isLive = status == PolymarketSessionKeyStatus.ACTIVE && until.isAfter(now)
-        return isLive && Duration.between(now, until) <= PolymarketSessionKeyAssessor.EXTENSION_OFFER_WINDOW
-    }
-
     private fun RowContext.operationStatusFor(address: String): FastTradingKeyStatusUM? {
         val operation = rowOperation ?: return null
         if (address != operationTarget) return null
@@ -351,6 +346,7 @@ internal class PolymarketFastTradingKeysUMConverter(
         val rowOperation: PolymarketSessionKeyOperation?,
         val operationTarget: String?,
         val localKeyAddress: String?,
+        val isOwnRenewDue: Boolean,
         val reactivatedAddress: String?,
         val settlingKey: PolymarketSessionKey?,
         val missingOnExchange: Set<String>,
@@ -386,4 +382,10 @@ private fun List<PolymarketSessionKey>.representativeSettlingKeyAt(now: Instant)
     val settlingKeys = newestPerAddress().filter { it.isSettlingAt(now) }
     return settlingKeys.firstOrNull { it.status == PolymarketSessionKeyStatus.REVOKING }
         ?: settlingKeys.firstOrNull()
+}
+
+private fun PolymarketSessionKey.isExpiringSoon(now: Instant, isAssessedRenewDue: Boolean?): Boolean {
+    if (status != PolymarketSessionKeyStatus.ACTIVE) return false
+    if (isAssessedRenewDue == null) return PolymarketSessionKeyAssessor.isRenewDue(this, now)
+    return isAssessedRenewDue && validUntil?.isAfter(now) == true
 }

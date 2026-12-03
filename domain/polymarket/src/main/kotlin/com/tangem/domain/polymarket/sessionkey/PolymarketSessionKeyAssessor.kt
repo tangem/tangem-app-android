@@ -13,7 +13,16 @@ object PolymarketSessionKeyAssessor {
 
     internal val SIGNING_EXPIRY_MARGIN: Duration = Duration.ofMinutes(10)
     private val READINESS_GRACE: Duration = Duration.ofMinutes(10)
-    val EXTENSION_OFFER_WINDOW: Duration = Duration.ofDays(30)
+    private val RENEWAL_FALLBACK_WINDOW: Duration = Duration.ofDays(30)
+
+    fun isRenewDue(sessionKey: PolymarketSessionKey, now: Instant): Boolean {
+        if (sessionKey.isExpiredAt(now)) return false
+        val dueFrom = renewDueFrom(sessionKey) ?: return false
+        return now >= dueFrom
+    }
+
+    fun renewDueFrom(sessionKey: PolymarketSessionKey): Instant? =
+        sessionKey.renewAfter ?: sessionKey.validUntil?.minus(RENEWAL_FALLBACK_WINDOW)
 
     fun assess(snapshot: PolymarketSessionKeySnapshot): PolymarketSessionKeyAssessment {
         val reconciliation = reconcile(snapshot)
@@ -31,8 +40,7 @@ object PolymarketSessionKeyAssessor {
         val own = snapshot.ownRecord()?.takeIf { it.status == PolymarketSessionKeyStatus.ACTIVE }
         val ownBoundaries = listOfNotNull(
             own?.validUntil?.minus(SIGNING_EXPIRY_MARGIN),
-            own?.validUntil?.minus(EXTENSION_OFFER_WINDOW),
-            own?.renewAfter,
+            own?.let(::renewDueFrom),
         )
         val expiries = activeKeys.mapNotNull { it.validUntil }
         val readinessGraces = if (snapshot.signers == null) {
@@ -88,9 +96,9 @@ object PolymarketSessionKeyAssessor {
             own.isExpiredAt(now) || own.address in missingOnExchange -> {
                 PolymarketSessionKeyDeviceState.Reenable(own)
             }
-            !own.isEnabled -> PolymarketSessionKeyDeviceState.Disabled(own, isRenewDue = own.isRenewDueAt(now))
+            !own.isEnabled -> PolymarketSessionKeyDeviceState.Disabled(own, isRenewDue = isRenewDue(own, now))
             own.isExpiredAt(now + SIGNING_EXPIRY_MARGIN) -> PolymarketSessionKeyDeviceState.RenewalRequired(own)
-            else -> PolymarketSessionKeyDeviceState.Active(own, isRenewDue = own.isRenewDueAt(now))
+            else -> PolymarketSessionKeyDeviceState.Active(own, isRenewDue = isRenewDue(own, now))
         }
         PolymarketSessionKeyStatus.REVOKED,
         PolymarketSessionKeyStatus.EXPIRED,
@@ -172,10 +180,5 @@ object PolymarketSessionKeyAssessor {
     private fun PolymarketSessionKey.isExpiredAt(moment: Instant): Boolean {
         val validUntil = validUntil ?: return true
         return moment >= validUntil
-    }
-
-    private fun PolymarketSessionKey.isRenewDueAt(now: Instant): Boolean {
-        val renewAfter = renewAfter ?: return false
-        return now >= renewAfter
     }
 }
