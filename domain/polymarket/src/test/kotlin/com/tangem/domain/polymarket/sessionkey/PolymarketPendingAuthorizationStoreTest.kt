@@ -54,6 +54,23 @@ internal class PolymarketPendingAuthorizationStoreTest {
             }
 
         @Test
+        fun `GIVEN only the revocation before its deadline WHEN isAuthorizationInFlight THEN it is in flight`() =
+            runTest {
+                // Arrange
+                val expired = createPendingAuthorization(deadline = NOW_SECONDS.toString())
+                val pending = expired.copy(
+                    revocation = expired.revocation.copy(deadline = (NOW_SECONDS + 1).toString()),
+                )
+                store.store(USER_WALLET_ID, pending)
+
+                // Act
+                val actual = store.isAuthorizationInFlight(USER_WALLET_ID, clock)
+
+                // Assert
+                assertThat(actual).isTrue()
+            }
+
+        @Test
         fun `GIVEN an unreadable pending authorization WHEN isAuthorizationInFlight THEN it is in flight`() = runTest {
             // Arrange
             store.readFailure = PolymarketSessionKeyError.Failure(IllegalStateException("unreadable"))
