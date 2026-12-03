@@ -19,6 +19,7 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.ui)
+    implementation(projects.common.ui)
 
     /** Domain */
     api(projects.domain.card)
@@ -42,6 +43,7 @@ dependencies {
     implementation(deps.arrow.core)
     implementation(deps.decompose)
     implementation(deps.kotlin.coroutines)
+    implementation(deps.kotlin.immutable.collections)
     implementation(deps.lifecycle.compose)
     implementation(deps.lifecycle.runtime.ktx)
 
