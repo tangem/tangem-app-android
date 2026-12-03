@@ -54,6 +54,7 @@ import com.tangem.tap.domain.twins.CreateFirstTwinWalletTask
 import com.tangem.tap.domain.twins.CreateSecondTwinWalletTask
 import com.tangem.tap.domain.twins.FinalizeTwinTask
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
+import com.tangem.tap.domain.walletregistration.ColdRegistrationCardContext
 import com.tangem.tap.domain.walletregistration.ColdWalletRegistrationMode
 import com.tangem.tap.domain.walletregistration.WalletRegistrationLauncher
 import com.tangem.utils.logging.TangemLogger
@@ -188,7 +189,10 @@ internal class DefaultTangemSdkManager(
             },
             accessCode = null,
             iconScanRes = if (scanResponse.cardTypesResolver.isRing()) R.drawable.img_hand_scan_ring else null,
-            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.CreateWallet),
+            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(
+                source = Source.CreateWallet,
+                cardContext = ColdRegistrationCardContext.Known(scanResponse),
+            ),
         )
             .doOnResult { tangemSdk.config.setupForProduct(ProductType.ANY) }
     }
@@ -242,9 +246,16 @@ internal class DefaultTangemSdkManager(
             iconScanRes = null,
             // A forced registration rebinds the walletId a mobile wallet held before the upgrade
             coldWalletRegistration = if (shouldForceColdRegistration) {
-                ColdWalletRegistrationMode.Enabled(Source.Upgrade, shouldForce = true)
+                ColdWalletRegistrationMode.Enabled(
+                    source = Source.Upgrade,
+                    shouldForce = true,
+                    cardContext = ColdRegistrationCardContext.Known(scanResponse),
+                )
             } else {
-                ColdWalletRegistrationMode.Enabled(Source.ImportWallet)
+                ColdWalletRegistrationMode.Enabled(
+                    source = Source.ImportWallet,
+                    cardContext = ColdRegistrationCardContext.Known(scanResponse),
+                )
             },
         )
             .doOnResult { tangemSdk.config.setupForProduct(ProductType.ANY) }
@@ -464,7 +475,12 @@ internal class DefaultTangemSdkManager(
         shouldForceRegistration: Boolean,
     ): CardSessionRunnable<T> = wrapWithColdRegistration(
         runnable = runnable,
-        registration = ColdWalletRegistrationMode.Enabled(Source.Backup, shouldForce = shouldForceRegistration),
+        // The backed-up wallet isn't selected yet: a new one is being onboarded, an upgraded one is still the mobile one
+        registration = ColdWalletRegistrationMode.Enabled(
+            source = Source.Backup,
+            shouldForce = shouldForceRegistration,
+            cardContext = ColdRegistrationCardContext.SessionCard,
+        ),
     )
 
     /**
@@ -485,6 +501,7 @@ internal class DefaultTangemSdkManager(
             launcher = walletRegistrationLauncher.get(),
             source = registration.source,
             shouldForceRegistration = registration.shouldForce,
+            cardContext = registration.cardContext,
         )
     }
 

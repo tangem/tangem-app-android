@@ -3,8 +3,10 @@ package com.tangem.tap.domain.tasks.product
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.CardSession
 import com.tangem.common.core.CardSessionRunnable
+import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.lib.auth.session.WalletNonce
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
+import com.tangem.tap.domain.walletregistration.ColdRegistrationCardContext
 import com.tangem.tap.domain.walletregistration.WalletRegistrationLauncher
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -23,8 +25,11 @@ internal interface ColdWalletRegistrationHost {
 
 internal fun interface InSessionColdWalletRegistration {
 
-    /** Registers on [session]; [onComplete] is always called, whatever the outcome, so the host can proceed. */
-    fun register(session: CardSession, onComplete: () -> Unit)
+    /**
+     * Registers on [session], reporting the card params from [scanResponse]; [onComplete] is always called, whatever
+     * the outcome, so the host can proceed.
+     */
+    fun register(session: CardSession, scanResponse: ScanResponse, onComplete: () -> Unit)
 }
 
 /**
@@ -51,6 +56,7 @@ internal class RegisterColdWalletRunnable<T>(
     private val launcher: WalletRegistrationLauncher,
     private val source: Source,
     private val shouldForceRegistration: Boolean = false,
+    private val cardContext: ColdRegistrationCardContext = ColdRegistrationCardContext.SelectedWallet,
 ) : CardSessionRunnable<T> by inner {
 
     @Volatile
@@ -75,28 +81,35 @@ internal class RegisterColdWalletRunnable<T>(
         // the "tap your card" wait instead of the fast card command; a null/timed-out nonce simply
         // skips registration in run(). runSuspendCatching keeps a stray throw from failing the child.
         val job = session.scope.launch {
-            nonce = runSuspendCatching { launcher.prefetchColdNonce(source) }.getOrNull()
+            nonce = runSuspendCatching { launcher.prefetchColdNonce(source) }
+                .onFailure { TangemLogger.e("Cold wallet nonce prefetch failed [$source]", it) }
+                .getOrNull()
         }
         // Always forward prepare's result — even if the fetch was cancelled — so the session never hangs.
-        job.invokeOnCompletion { callback(innerResult) }
+        job.invokeOnCompletion { cause ->
+            if (cause != null) TangemLogger.e("Cold wallet nonce prefetch cancelled [$source]", cause)
+            callback(innerResult)
+        }
     }
 
     override fun run(session: CardSession, callback: (result: CompletionResult<T>) -> Unit) {
         if (inner is ColdWalletRegistrationHost) {
-            inner.coldWalletRegistration = InSessionColdWalletRegistration(::registerCold)
+            inner.coldWalletRegistration = InSessionColdWalletRegistration { hostSession, scanResponse, onComplete ->
+                registerCold(hostSession, ColdRegistrationCardContext.Known(scanResponse), onComplete)
+            }
             inner.run(session, callback)
             return
         }
 
         inner.run(session) { result ->
             when (result) {
-                is CompletionResult.Success -> registerCold(session) { callback(result) }
+                is CompletionResult.Success -> registerCold(session, cardContext) { callback(result) }
                 is CompletionResult.Failure -> callback(result)
             }
         }
     }
 
-    private fun registerCold(session: CardSession, onComplete: () -> Unit) {
+    private fun registerCold(session: CardSession, cardContext: ColdRegistrationCardContext, onComplete: () -> Unit) {
         val card = session.environment.card
         val prefetchedNonce = nonce
         // Register only when the nonce prefetched in prepare() is ready; otherwise skip (the card binds
@@ -105,6 +118,9 @@ internal class RegisterColdWalletRunnable<T>(
         // must drop the stale local marker for that later tap to register.
         val hasRegistrationWork = prefetchedNonce != null || shouldForceRegistration
         if (card == null || !hasRegistrationWork) {
+            TangemLogger.i(
+                "Cold wallet registration skipped [$source]: card=${card != null}, nonce=${prefetchedNonce != null}",
+            )
             onComplete()
             return
         }
@@ -118,6 +134,7 @@ internal class RegisterColdWalletRunnable<T>(
                     nonce = prefetchedNonce,
                     source = source,
                     shouldForce = shouldForceRegistration,
+                    cardContext = cardContext,
                 )
             }
                 .onFailure { TangemLogger.e("Cold wallet registration failed", it) }
@@ -125,6 +142,9 @@ internal class RegisterColdWalletRunnable<T>(
         // invokeOnCompletion fires even if the job was cancelled or never started (e.g. the session
         // scope was already cancelled), so the operation always proceeds — it can never be left hanging,
         // while still waiting for the registration to finish.
-        job.invokeOnCompletion { onComplete() }
+        job.invokeOnCompletion { cause ->
+            if (cause != null) TangemLogger.e("Cold wallet registration cancelled [$source]", cause)
+            onComplete()
+        }
     }
 }
