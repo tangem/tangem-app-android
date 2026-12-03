@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.onramp.models.response.model
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 @Suppress("BooleanPropertyNaming")
 data class OnrampCountryDTO(

@@ -2,6 +2,8 @@ package com.tangem.grow.datasource.polymarket.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * @property status `PENDING`, `ACTIVE`, `REVOKING`, `REVOKED`, `EXPIRED` or `FAILED`; unknown values are
@@ -9,12 +11,13 @@ import com.squareup.moshi.JsonClass
  * @property scopes `["CLOB"]`, or empty for a signer the BFF learned of only through its revocation
  * @property validUntil Unix seconds, exactly as signed
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketSessionKeyDto(
     @Json(name = "address") val address: String,
     @Json(name = "deviceId") val deviceId: String? = null,
     @Json(name = "deviceName") val deviceName: String? = null,
-    @Json(name = "enabled") val isEnabled: Boolean,
+    @SerialName("enabled") @Json(name = "enabled") val isEnabled: Boolean,
     @Json(name = "status") val status: String,
     @Json(name = "scopes") val scopes: List<String> = emptyList(),
     @Json(name = "validUntil") val validUntil: Long? = null,
@@ -27,6 +30,7 @@ data class PolymarketSessionKeyDto(
  * @property calls exactly one `authorizeSessionSigner(sessionKeyAddress, validUntil)` call to the deposit wallet
  * @property replacesSessionKeyAddress an `ACTIVE` key of the same device that Polymarket no longer has
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketAuthorizeSessionKeyRequest(
     @Json(name = "ownerAddress") val ownerAddress: String,
@@ -43,6 +47,7 @@ data class PolymarketAuthorizeSessionKeyRequest(
 )
 
 /** @property calls exactly one `revokeSessionSigner(sessionKeyAddress)` call to the deposit wallet */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketRevokeSessionKeyRequest(
     @Json(name = "ownerAddress") val ownerAddress: String,
@@ -54,7 +59,8 @@ data class PolymarketRevokeSessionKeyRequest(
     @Json(name = "signature") val signature: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketSetSessionKeyEnabledRequest(
-    @Json(name = "enabled") val isEnabled: Boolean,
+    @SerialName("enabled") @Json(name = "enabled") val isEnabled: Boolean,
 )

@@ -4,7 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.account.TangemPayCustomerTariffPlan
 import com.tangem.domain.models.account.TangemPayTariffPlan
 import com.tangem.domain.tangempay.model.CustomerSummary
-import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.every
@@ -40,7 +40,7 @@ internal class TangemPayUserPropertiesTest {
                 summary = summary(
                     kycStatus = CustomerSummary.KycStatus.IN_PROGRESS,
                     card = card(PaymentAccount.Activation.Status.PROCESSING, PaymentAccount.Activation.Step.AWAITING_KYC),
-                    account = account(MoneyAccount.Activation.Status.PROCESSING, MoneyAccount.Activation.Step.AWAITING_KYC),
+                    account = account(MoneyAccountUsd.Activation.Status.PROCESSING, MoneyAccountUsd.Activation.Step.AWAITING_KYC),
                 ),
                 expected = properties(kyc = "in_progress", card = "under_review", account = "under_review"),
             ),
@@ -48,7 +48,7 @@ internal class TangemPayUserPropertiesTest {
                 name = "issuing",
                 summary = summary(
                     card = card(PaymentAccount.Activation.Status.PROCESSING, PaymentAccount.Activation.Step.ISSUING),
-                    account = account(MoneyAccount.Activation.Status.PROCESSING, MoneyAccount.Activation.Step.ISSUING),
+                    account = account(MoneyAccountUsd.Activation.Status.PROCESSING, MoneyAccountUsd.Activation.Step.ISSUING),
                 ),
                 expected = properties(card = "issuing", account = "issuing"),
             ),
@@ -78,8 +78,8 @@ internal class TangemPayUserPropertiesTest {
                         failureReason = PaymentAccount.Activation.FailureReason.RAIN_REJECTED,
                     ),
                     account = account(
-                        status = MoneyAccount.Activation.Status.FAILED,
-                        failureReason = MoneyAccount.Activation.FailureReason.RAIN_REJECTED,
+                        status = MoneyAccountUsd.Activation.Status.FAILED,
+                        failureReason = MoneyAccountUsd.Activation.FailureReason.RAIN_REJECTED,
                     ),
                 ),
                 expected = properties(kyc = "declined", card = "verification_declined", account = "verification_declined"),
@@ -92,8 +92,8 @@ internal class TangemPayUserPropertiesTest {
                         failureReason = PaymentAccount.Activation.FailureReason.TECHNICAL,
                     ),
                     account = account(
-                        status = MoneyAccount.Activation.Status.FAILED,
-                        failureReason = MoneyAccount.Activation.FailureReason.TECHNICAL,
+                        status = MoneyAccountUsd.Activation.Status.FAILED,
+                        failureReason = MoneyAccountUsd.Activation.FailureReason.TECHNICAL,
                     ),
                 ),
                 expected = properties(card = "failed", account = "failed"),
@@ -102,7 +102,7 @@ internal class TangemPayUserPropertiesTest {
                 name = "active card, closed account",
                 summary = summary(
                     card = card(PaymentAccount.Activation.Status.COMPLETED),
-                    account = account(MoneyAccount.Activation.Status.DEACTIVATED),
+                    account = account(MoneyAccountUsd.Activation.Status.DEACTIVATED),
                 ),
                 expected = properties(card = "active", account = "closed"),
             ),
@@ -110,7 +110,7 @@ internal class TangemPayUserPropertiesTest {
                 name = "not available here",
                 summary = summary(
                     card = card(PaymentAccount.Activation.Status.UNAVAILABLE),
-                    account = account(MoneyAccount.Activation.Status.UNAVAILABLE),
+                    account = account(MoneyAccountUsd.Activation.Status.UNAVAILABLE),
                 ),
                 expected = properties(card = "not_available", account = "not_available"),
             ),
@@ -119,7 +119,7 @@ internal class TangemPayUserPropertiesTest {
                 summary = summary(
                     kycStatus = CustomerSummary.KycStatus.UNKNOWN,
                     card = card(PaymentAccount.Activation.Status.UNKNOWN),
-                    account = account(MoneyAccount.Activation.Status.UNKNOWN),
+                    account = account(MoneyAccountUsd.Activation.Status.UNKNOWN),
                 ),
                 expected = emptyMap(),
             ),
@@ -173,7 +173,7 @@ internal class TangemPayUserPropertiesTest {
     private fun summary(
         kycStatus: CustomerSummary.KycStatus = CustomerSummary.KycStatus.APPROVED,
         card: PaymentAccount.Activation = card(PaymentAccount.Activation.Status.NOT_STARTED),
-        account: MoneyAccount.Activation = account(MoneyAccount.Activation.Status.NOT_STARTED),
+        account: MoneyAccountUsd.Activation = account(MoneyAccountUsd.Activation.Status.NOT_STARTED),
     ) = CustomerSummary(
         customerId = "customer",
         customerStatus = CustomerSummary.CustomerStatus.ACTIVE,
@@ -184,7 +184,16 @@ internal class TangemPayUserPropertiesTest {
             activation = card,
             cards = CustomerSummary.Cards(active = 0, frozen = 0, pending = 0),
         ),
-        moneyAccount = MoneyAccount(id = null, activation = account),
+        moneyAccountUsd = MoneyAccountUsd(id = null, activation = account),
+        moneyAccountEur = CustomerSummary.MoneyAccountEur(
+            id = null,
+            orderId = null,
+            activation = CustomerSummary.MoneyAccountEur.Activation(
+                status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
+                step = null,
+                failureReason = null,
+            ),
+        ),
     )
 
     private fun card(
@@ -194,8 +203,8 @@ internal class TangemPayUserPropertiesTest {
     ) = PaymentAccount.Activation(status = status, step = step, failureReason = failureReason)
 
     private fun account(
-        status: MoneyAccount.Activation.Status,
-        step: MoneyAccount.Activation.Step? = null,
-        failureReason: MoneyAccount.Activation.FailureReason? = null,
-    ) = MoneyAccount.Activation(status = status, step = step, failureReason = failureReason)
+        status: MoneyAccountUsd.Activation.Status,
+        step: MoneyAccountUsd.Activation.Step? = null,
+        failureReason: MoneyAccountUsd.Activation.FailureReason? = null,
+    ) = MoneyAccountUsd.Activation(status = status, step = step, failureReason = failureReason)
 }

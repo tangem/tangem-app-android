@@ -4,9 +4,9 @@ import androidx.compose.runtime.Stable
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.features.jointaccount.common.JointAccountDisplayNameComponent
 import com.tangem.features.jointaccount.common.displayname.state.JointAccountDisplayNameStateController

@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.stakekit.models.request
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = false)
 enum class RevenueOption(val value: String) {
     @Json(name = "SUPPORTS_FEE") SUPPORTS_FEE("supportsFee"),

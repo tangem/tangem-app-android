@@ -97,7 +97,7 @@ internal class SwapInteractorImplOnSwapTest : SwapInteractorImplTestBase() {
 
     @Test
     fun `GIVEN DEX provider with CEX swapData WHEN onSwap THEN takes CEX path`() = runTest {
-        onSwap(provider = ExchangeProviderType.DEX, swapData = cexSwapData())
+        onSwap(provider = ExchangeProviderType.DEX, swapData = buildCexSwapData())
 
         coVerifyGetExchangeData(times = 1)
         coVerifyCreateTransaction(times = 0)
@@ -760,21 +760,6 @@ internal class SwapInteractorImplOnSwapTest : SwapInteractorImplTestBase() {
             otherNativeFeeWei = null,
             gas = BigInteger.valueOf(21_000L),
             allowanceContract = null,
-        ),
-    )
-
-    private fun cexSwapData(): SwapDataModel = SwapDataModel(
-        toTokenAmount = SwapAmount(BigDecimal("0.5"), 18),
-        transaction = ExpressTransactionModel.CEX(
-            fromAmount = SwapAmount(BigDecimal("1.0"), 18),
-            toAmount = SwapAmount(BigDecimal("0.5"), 18),
-            txValue = null,
-            txId = "cex-tx-id",
-            txTo = "0xCexAddress",
-            txExtraId = null,
-            externalTxId = "ext-id",
-            externalTxUrl = "https://explorer/tx",
-            txExtraIdName = null,
         ),
     )
 

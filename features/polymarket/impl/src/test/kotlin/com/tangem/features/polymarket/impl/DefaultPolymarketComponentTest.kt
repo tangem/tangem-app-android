@@ -9,7 +9,7 @@ import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ModelsEntryPoint
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkGate
@@ -53,6 +53,7 @@ internal class DefaultPolymarketComponentTest {
             portfolioSelectorComponentFactory = mockk(relaxed = true),
             tokenReceiveComponentFactory = mockk(relaxed = true),
             polymarketFeatureToggles = mockk(relaxed = true),
+            onboardingStoryComponentFactory = mockk(relaxed = true),
         )
 
         // Assert
@@ -78,6 +79,7 @@ internal class DefaultPolymarketComponentTest {
                     acknowledgeSessionKeyOutcome = mockk(relaxed = true),
                     observeFastTrading = mockk(relaxed = true),
                     onboardingFastTrading = mockk(relaxed = true),
+                    presentedWallets = mockk(relaxed = true),
                     router = routers.last(),
                     messageSender = mockk(relaxed = true),
                     dispatchers = TestingCoroutineDispatcherProvider(),

@@ -1,6 +1,6 @@
 package com.tangem.features.jointaccount.supportednetworks.ui.state
 
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import kotlinx.collections.immutable.ImmutableList
 
 internal data class JointSupportedNetworksUM(

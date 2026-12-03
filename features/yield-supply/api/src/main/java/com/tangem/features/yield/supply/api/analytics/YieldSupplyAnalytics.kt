@@ -22,14 +22,14 @@ sealed class YieldSupplyAnalytics(
 ) : AnalyticsEvent(category = CATEGORY, event = event, params = params) {
 
     data class EarningScreenInfoOpened(
-        val token: String,
-        val blockchain: String,
+        val token: String?,
+        val blockchain: String?,
         val source: AnalyticsParam.ScreensSources? = null,
     ) : YieldSupplyAnalytics(
         event = "Earning Screen Info Opened",
         params = buildMap {
-            put(TOKEN_PARAM, token)
-            put(BLOCKCHAIN, blockchain)
+            token?.let { put(TOKEN_PARAM, it) }
+            blockchain?.let { put(BLOCKCHAIN, it) }
             source?.let { put(SOURCE, it.value) }
         },
     ), AppsFlyerIncludedEvent

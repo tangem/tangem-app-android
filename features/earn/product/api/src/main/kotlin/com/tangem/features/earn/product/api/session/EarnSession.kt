@@ -6,6 +6,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.features.earn.product.api.analytics.EarnScreenAnalytics
+import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnProduct
 import kotlinx.coroutines.flow.Flow
 import java.math.BigDecimal
@@ -42,6 +43,12 @@ interface EarnSession {
 
     /** Must not throw: the flow calls it without a catch. */
     suspend fun screenAnalytics(action: EarnFlowAction): EarnScreenAnalytics = EarnScreenAnalytics()
+
+    /**
+     * The sheet of the current offer when it depends on live data; `null` leaves the one of the product.
+     * Must not throw: the flow calls it without a catch.
+     */
+    suspend fun howItWorks(): EarnHowItWorks? = null
 
     fun interface Factory {
 

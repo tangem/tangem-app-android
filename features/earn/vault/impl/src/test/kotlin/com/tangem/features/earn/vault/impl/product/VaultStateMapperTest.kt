@@ -2,6 +2,7 @@ package com.tangem.features.earn.vault.impl.product
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -17,7 +18,7 @@ import com.tangem.features.earn.product.api.product.DefaultEarnProjection
 import com.tangem.features.earn.product.api.product.EarnActionItem
 import com.tangem.features.earn.product.api.product.EarnBlock
 import com.tangem.features.earn.product.api.product.EarnFreshness
-import com.tangem.features.earn.product.api.product.EarnHowItWorks
+import com.tangem.features.earn.product.api.product.EarnInfoLayout
 import com.tangem.features.earn.product.api.product.EarnLimits
 import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
@@ -27,23 +28,27 @@ import com.tangem.features.earn.product.api.product.EarnRisk
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnRowKind
-import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.product.detailsRow
 import com.tangem.features.earn.product.api.session.Deposit
 import com.tangem.features.earn.product.api.session.Withdraw
 import com.tangem.features.earn.vault.impl.apy.VaultApyPeriods
+import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultPositionState
 import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory
 import com.tangem.test.mock.earn.MockEarnVault
 import kotlinx.datetime.Instant
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 internal class VaultStateMapperTest {
 
@@ -267,6 +272,7 @@ internal class VaultStateMapperTest {
                         ),
                     ),
                     position = expectedPosition(position),
+                    footerNotice = stringReference("Approximate time: 120 min."),
                 ),
             )
         }
@@ -296,7 +302,7 @@ internal class VaultStateMapperTest {
     inner class Position {
 
         @Test
-        fun `GIVEN pending withdrawal only WHEN map THEN position shows withdrawal in progress`() {
+        fun `GIVEN pending withdrawal only WHEN map THEN position counts it without rows`() {
             // Arrange
             val market = baseMarket()
             val position = basePosition(balance = BigDecimal.ZERO, pendingWithdraw = BigDecimal("0.1"))
@@ -313,7 +319,6 @@ internal class VaultStateMapperTest {
                     position = expectedPosition(
                         position = position,
                         totalBalance = BigDecimal("0.1"),
-                        pendingWithdraw = BigDecimal("0.1"),
                     ),
                 ),
             )
@@ -337,7 +342,6 @@ internal class VaultStateMapperTest {
                     position = expectedPosition(
                         position = position,
                         totalBalance = BigDecimal("1.6"),
-                        pendingWithdraw = BigDecimal("0.1"),
                     ),
                 ),
             )
@@ -479,6 +483,96 @@ internal class VaultStateMapperTest {
         }
     }
 
+    @Nested
+    inner class Header {
+
+        @Test
+        fun `GIVEN market name starts with the token symbol WHEN map THEN title drops it and ends with Vault`() {
+            // Arrange
+            val market = baseMarket().copy(name = "ETH Enhanced Yield")
+            val state = VaultTestFactory.createMarketState(market = market, position = VaultPositionState.None)
+
+            // Act
+            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+
+            // Assert
+            assertThat(actual).isEqualTo(expectedReady(title = "Enhanced Yield Vault"))
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class LockNotice {
+
+        @ParameterizedTest
+        @MethodSource("provideRemainingModels")
+        fun `GIVEN active lock WHEN lockNoticeOf THEN minutes left are rounded up`(model: RemainingModel) {
+            // Arrange
+            val state = loadedState(
+                market = baseMarket(unitLock = 1.hours),
+                position = basePosition(unitsLockedUntil = NOW + model.remaining),
+            )
+
+            // Act
+            val actual = lockNoticeOf(state, NOW)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                combinedReference(
+                    stringReference("Withdrawals are locked for "),
+                    pluralReference(R.plurals.common_hours, 1, wrappedList(1)),
+                    stringReference(" after each deposit.\n"),
+                    stringReference("Approximate time: ${model.minutes} min."),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN active lock and no unit lock duration WHEN lockNoticeOf THEN only time left is shown`() {
+            // Arrange
+            val state = loadedState(baseMarket(), basePosition(unitsLockedUntil = NOW + 56.minutes))
+
+            // Act
+            val actual = lockNoticeOf(state, NOW)
+
+            // Assert
+            assertThat(actual).isEqualTo(stringReference("Approximate time: 56 min."))
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideNoNoticeStates")
+        fun `GIVEN lock is not the withdraw block WHEN lockNoticeOf THEN no notice`(state: VaultMarketState) {
+            // Act
+            val actual = lockNoticeOf(state, NOW)
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        private fun provideRemainingModels() = listOf(
+            RemainingModel(remaining = 56.minutes, minutes = 56),
+            RemainingModel(remaining = 55.minutes + 1.seconds, minutes = 56),
+            RemainingModel(remaining = 30.seconds, minutes = 1),
+            RemainingModel(remaining = 60.minutes, minutes = 60),
+        )
+
+        private fun provideNoNoticeStates(): List<VaultMarketState> {
+            val locked = basePosition(unitsLockedUntil = NOW + 56.minutes)
+            return listOf(
+                VaultTestFactory.createMarketState(
+                    market = baseMarket(unitLock = 1.hours),
+                    position = VaultPositionState.Loaded(locked),
+                    hasPendingTx = true,
+                ),
+                loadedState(baseMarket(unitLock = 1.hours, isWithdrawalsEnabled = false), locked),
+                loadedState(baseMarket(unitLock = 1.hours), basePosition(unitsLockedUntil = NOW - 1.minutes)),
+                loadedState(baseMarket(unitLock = 1.hours), basePosition(unitsLockedUntil = null)),
+            )
+        }
+    }
+
+    data class RemainingModel(val remaining: Duration, val minutes: Int)
+
     private fun baseMarket(
         currentApy: BigDecimal? = BigDecimal("0.045"),
         projectionApy: BigDecimal? = BigDecimal("0.04"),
@@ -489,6 +583,7 @@ internal class VaultStateMapperTest {
         isDepositsEnabled: Boolean = true,
         isWithdrawalsEnabled: Boolean = true,
         isStale: Boolean = false,
+        unitLock: Duration = Duration.ZERO,
     ) = MockEarnVault.createMarket(
         currentApy = currentApy,
         projectionApy = projectionApy,
@@ -502,6 +597,7 @@ internal class VaultStateMapperTest {
         isWithdrawalsEnabled = isWithdrawalsEnabled,
         asOf = MARKET_AS_OF,
         isStale = isStale,
+        unitLock = unitLock,
     )
 
     private fun basePosition(
@@ -535,6 +631,8 @@ internal class VaultStateMapperTest {
         secondary: List<EarnActionItem> = emptyList(),
         freshness: EarnFreshness = EarnFreshness(asOf = MARKET_AS_OF, isStale = false),
         position: EarnPositionState = EarnPositionState.None,
+        title: String = "gteth Vault",
+        footerNotice: TextReference? = null,
     ) = EarnProductState.Ready(
         rate = rate,
         description = stringReference(DESCRIPTION),
@@ -547,8 +645,10 @@ internal class VaultStateMapperTest {
         secondary = secondary,
         freshness = freshness,
         position = position,
-        howItWorks = expectedHowItWorks(managementFee, isInstantWithdrawal),
-        title = stringReference("gteth"),
+        title = stringReference(title),
+        subtitle = stringReference("Ethereum in Ethereum"),
+        footerNotice = footerNotice,
+        infoLayout = EarnInfoLayout.Strategy,
     )
 
     private fun expectedDetails(
@@ -576,7 +676,7 @@ internal class VaultStateMapperTest {
             } else {
                 EarnRow(
                     label = withdrawals,
-                    value = EarnValue.Text(combinedReference(stringReference("Up to "), HOURS_48)),
+                    value = EarnValue.Text(combinedReference(stringReference("Expected within "), HOURS_48)),
                     info = EarnRowInfo.Text(title = withdrawals, text = WITHDRAWALS_INFO),
                     kind = EarnRowKind.Withdrawals,
                 )
@@ -614,79 +714,98 @@ internal class VaultStateMapperTest {
         )
     }
 
-    private fun expectedHowItWorks(managementFee: String?, isInstantWithdrawal: Boolean) = EarnHowItWorks(
-        title = resourceReference(R.string.earn_how_it_works_title),
-        entries = listOf(
-            EarnTextBlock(
-                title = stringReference("You choose the amount"),
-                description = stringReference(
-                    "Pick how much ETH to deposit. The rest stays in your wallet, untouched.",
-                ),
-            ),
-            EarnTextBlock(
-                title = stringReference("Your money starts working"),
-                description = stringReference(
-                    "Curator, the vault curator, puts it to work across DeFi strategies. Any yield is compounded. " +
-                        "Nothing to manage.",
-                ),
-            ),
-            EarnTextBlock(
-                title = stringReference("Simple fees"),
-                description = if (managementFee != null) {
-                    stringReference(
-                        "A 10% performance fee is taken from the yield you earn, " +
-                            "and a $managementFee yearly management fee from your vault position.",
-                    )
-                } else {
-                    stringReference("A 10% performance fee is taken from the yield you earn.")
-                },
-            ),
-            EarnTextBlock(
-                title = resourceReference(R.string.earn_how_it_works_watch_it_grow_title),
-                description = stringReference("Your vault balance grows as the strategies earn yield."),
-            ),
-            EarnTextBlock(
-                title = resourceReference(R.string.earn_how_it_works_take_it_back_title),
-                description = if (isInstantWithdrawal) {
-                    stringReference("Withdraw whenever you like. Withdrawals are usually instant.")
-                } else {
-                    combinedReference(
-                        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
-                        pluralReference(R.plurals.common_hours, 48, wrappedList(48)),
-                        stringReference("."),
-                    )
-                },
-            ),
-        ),
-    )
-
     private fun expectedPosition(
         position: EarnVaultPosition,
         earned: BigDecimal? = position.earned,
         totalBalance: BigDecimal = position.balance,
-        pendingWithdraw: BigDecimal? = null,
         freshness: EarnFreshness = EarnFreshness(asOf = MARKET_AS_OF, isStale = false),
     ) = EarnPositionState.Known(
         EarnPosition(
             cryptoAmount = totalBalance,
             earned = earned,
             description = null,
-            rows = listOfNotNull(
-                EarnRow(
-                    label = resourceReference(R.string.token_details_balance_total),
-                    value = EarnValue.Amount(totalBalance),
-                ),
-                pendingWithdraw?.let {
-                    EarnRow(
-                        label = stringReference("Withdrawal in progress"),
-                        value = EarnValue.Amount(it),
-                    )
-                },
-            ),
+            rows = emptyList(),
             rewards = null,
             freshness = freshness,
         ),
     )
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Blocks {
+
+        @ParameterizedTest
+        @MethodSource("provideWithdrawBlockModels")
+        fun `GIVEN market state WHEN withdrawBlockOf THEN block of the last known position`(model: BlockModel) {
+            // Act
+            val actual = withdrawBlockOf(model.state, NOW)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideDepositBlockModels")
+        fun `GIVEN market state WHEN depositBlockOf THEN block`(model: BlockModel) {
+            // Act
+            val actual = depositBlockOf(model.state)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideWithdrawBlockModels(): List<BlockModel> {
+            val lockedUntil = NOW + 1.hours
+            val locked = VaultTestFactory.createPosition(unitsLockedUntil = lockedUntil)
+            val lockBlock = EarnBlock(
+                reason = stringReference("Funds from your recent deposit can't be withdrawn yet. Try again later."),
+                until = lockedUntil,
+            )
+            return listOf(
+                BlockModel(
+                    state = VaultTestFactory.createMarketState(position = VaultPositionState.Loaded(locked)),
+                    expected = lockBlock,
+                ),
+                BlockModel(
+                    state = VaultTestFactory.createMarketState(position = VaultPositionState.Unknown(locked)),
+                    expected = lockBlock,
+                ),
+                BlockModel(
+                    state = VaultTestFactory.createMarketState(
+                        position = VaultPositionState.Loaded(
+                            VaultTestFactory.createPosition(unitsLockedUntil = NOW - 1.hours),
+                        ),
+                    ),
+                    expected = null,
+                ),
+                BlockModel(
+                    state = VaultTestFactory.createMarketState(
+                        position = VaultPositionState.Loaded(locked),
+                        hasPendingTx = true,
+                    ),
+                    expected = PENDING_BLOCK,
+                ),
+                BlockModel(
+                    state = VaultTestFactory.createMarketState(
+                        market = baseMarket().copy(isWithdrawalsEnabled = false),
+                        position = VaultPositionState.Loaded(locked),
+                    ),
+                    expected = EarnBlock(stringReference("Withdrawals are paused by the provider.")),
+                ),
+            )
+        }
+
+        private fun provideDepositBlockModels() = listOf(
+            BlockModel(state = VaultTestFactory.createMarketState(), expected = null),
+            BlockModel(state = VaultTestFactory.createMarketState(hasPendingTx = true), expected = PENDING_BLOCK),
+            BlockModel(
+                state = VaultTestFactory.createMarketState(market = baseMarket().copy(isDepositsEnabled = false)),
+                expected = EarnBlock(stringReference("Deposits are paused by the provider.")),
+            ),
+        )
+    }
+
+    data class BlockModel(val state: VaultMarketState, val expected: EarnBlock?)
 
     private fun startEarning(block: EarnBlock? = null) =
         EarnActionItem(action = Deposit(), block = block, label = resourceReference(R.string.eth_yield_start_earning))

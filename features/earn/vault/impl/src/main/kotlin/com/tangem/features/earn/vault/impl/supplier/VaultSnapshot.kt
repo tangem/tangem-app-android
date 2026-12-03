@@ -56,3 +56,12 @@ internal sealed interface VaultPositionState {
     /** The position could not be read; [last] is the last known one, if any. Never read it as "no position" */
     data class Unknown(val last: EarnVaultPosition?) : VaultPositionState
 }
+
+/** The last known position counts: a lock or a balance read before a failed refresh still applies */
+internal fun VaultPositionState.lastKnown(): EarnVaultPosition? = when (this) {
+    is VaultPositionState.Loaded -> position
+    is VaultPositionState.Unknown -> last
+    VaultPositionState.Loading,
+    VaultPositionState.None,
+    -> null
+}

@@ -4,7 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.stringReference
@@ -811,14 +811,47 @@ internal class PolymarketPositionDetailsModelTest {
 
             // Assert
             val assetId = position.id.assetId
+            assertThat(model.data().event?.title).isEqualTo(stringReference("Home vs Away"))
+            assertThat(model.data().event?.iconUrl).isEqualTo("match.png")
             verify(exactly = 1) {
-                router.push(PolymarketRoute.PlacePrediction(wallet, "event", "market", assetId, market), any())
+                router.push(
+                    PolymarketRoute.PlacePrediction(wallet, "event", "market", assetId, market.copy(iconUrl = "match.png")),
+                    any(),
+                )
             }
             verify(exactly = 1) {
                 router.push(PolymarketRoute.ClosePosition(wallet, position.id, "market"), any())
             }
             verify(exactly = 1) { router.push(PolymarketRoute.EventDetails("match", wallet, "market", assetId), any()) }
             coVerify(exactly = 0) { getEvent(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN a child position with no icon WHEN match loads THEN summary and event card show the match icon`() =
+        runModelTest {
+            // Arrange
+            val child = position.copy(
+                parentEventId = "match",
+                eventTitle = "Home vs Away - More Markets",
+                iconUrl = null,
+            )
+            val match = soccerEvent(cards = emptyList()).copy(
+                iconUrl = null,
+                imageUrl = null,
+                league = soccerEvent(cards = emptyList()).league.copy(imageUrl = "league.png"),
+            )
+            coEvery { repository.getPosition(addresses, position.id) } returns child.right()
+            coEvery { getMatch(wallet, "match") } returns match.right()
+            val model = createModel()
+
+            // Act
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(model.data().summary.iconUrl).isEqualTo("league.png")
+            assertThat(model.data().event?.title).isEqualTo(stringReference("Home vs Away"))
+            assertThat(model.data().event?.iconUrl).isEqualTo("league.png")
         }
 
     @Test

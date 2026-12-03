@@ -6,6 +6,7 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -14,9 +15,8 @@ import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.ds2.menu.tangemMenuUi
 import com.tangem.core.ui.extensions.TextReference
@@ -547,6 +547,7 @@ internal class TangemPayCardPageModel @Inject constructor(
             onClick = ::onActionsMenuOpened,
             iconRes = CoreUiR.drawable.ic_gear_24,
             iconVector = Icons.ic_gear_24,
+            testTag = TangemPayTestTags.CARD_ACTIONS_BUTTON,
             isLoading = frozenState == TangemPayCardFrozenState.Pending,
         ),
     )

@@ -3,9 +3,11 @@ package com.tangem.tap.di.data
 import android.content.Context
 import com.tangem.data.card.sdk.CardSdkOwner
 import com.tangem.data.card.sdk.CardSdkProvider
-import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.operations.attestation.CardArtworksProvider
+import com.tangem.operations.attestation.api.TangemApiService
+import com.tangem.sdk.api.AccessCodePasswordSaver
 import com.tangem.sdk.api.BackupServiceProvider
+import com.tangem.tap.data.DefaultAccessCodePasswordSaver
 import com.tangem.tap.data.DefaultCardSdkProvider
 import dagger.Binds
 import dagger.Module
@@ -15,6 +17,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.io.File
 import javax.inject.Singleton
+import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver as CardSdkAccessCodePasswordSaver
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -32,12 +35,22 @@ internal interface CardSdkModule {
     @Singleton
     fun bindBackupServiceProvider(defaultCardSdkProvider: DefaultCardSdkProvider): BackupServiceProvider
 
+    @Binds
+    @Singleton
+    fun bindAccessCodePasswordSaver(saver: DefaultAccessCodePasswordSaver): AccessCodePasswordSaver
+
     companion object {
 
         @Provides
         @Singleton
+        fun provideCardSdkAccessCodePasswordSaver(
+            @ApplicationContext context: Context,
+        ): CardSdkAccessCodePasswordSaver = CardSdkAccessCodePasswordSaver(context)
+
+        @Provides
+        @Singleton
         fun provideCardArtworksProvider(
-            sdkRepository: CardSdkConfigRepository,
+            tangemApiService: TangemApiService,
             @ApplicationContext context: Context,
         ): CardArtworksProvider {
             // Use internal storage (always mounted) instead of external files dir. External
@@ -47,7 +60,7 @@ internal interface CardSdkModule {
             // which crashes with ENOENT. Artwork is only a cache, so internal storage is fine.
             val artworksDirectory = File(context.filesDir, "card_artworks").apply { mkdirs() }
             return CardArtworksProvider(
-                tangemApiBaseUrlProvider = { sdkRepository.sdk.config.tangemApiBaseUrl },
+                tangemApiService = tangemApiService,
                 artworksDirectory = artworksDirectory,
             )
         }

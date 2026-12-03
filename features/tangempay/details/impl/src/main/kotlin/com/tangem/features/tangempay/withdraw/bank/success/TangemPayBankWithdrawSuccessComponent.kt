@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arkivanov.essenty.instancekeeper.getOrCreateSimple
+import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
@@ -20,7 +21,12 @@ import kotlinx.coroutines.flow.StateFlow
 internal class TangemPayBankWithdrawSuccessComponent(
     appComponentContext: AppComponentContext,
     private val params: Params,
+    onShown: () -> Unit,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
+
+    init {
+        lifecycle.doOnResume(isOneTime = true, block = onShown)
+    }
 
     // The signed order carries no date, so the transfer is dated by the moment this closing step is reached; the
     // instance keeper holds it so an Activity recreation does not move the date to "now".

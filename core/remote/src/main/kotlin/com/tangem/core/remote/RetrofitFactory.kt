@@ -1,6 +1,7 @@
 package com.tangem.core.remote
 
 import com.tangem.core.remote.config.ApiConfig
+import com.tangem.utils.annotations.RemoveWithToggle
 
 /**
  * Contract for building Retrofit API instances for a given API configuration, without exposing the
@@ -43,6 +44,10 @@ data class RetrofitApiSpec(
     val serialization: ApiSerialization = ApiSerialization.MOSHI,
 )
 
+@RemoveWithToggle(
+    toggleName = "AND_20241_KOTLINX_NETWORK_ENABLED",
+    description = "Every API is on KOTLINX: drop this enum, RetrofitApiSpec.serialization and the Moshi converter",
+)
 enum class ApiSerialization {
     MOSHI,
     KOTLINX,

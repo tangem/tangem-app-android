@@ -4,7 +4,7 @@ import com.tangem.domain.models.account.Account
 
 /**
  * @property account   the account the operation belongs to
- * @property transfer  what the payload says is being sent, decoded from the operation's `SafeTx`
+ * @property subject   what the payload says the operation does, decoded from its `SafeTx`
 
  * in the roster the backend reported
 
@@ -18,7 +18,7 @@ import com.tangem.domain.models.account.Account
 data class JointPendingOperation(
     val account: Account.Joint,
     val operationId: String,
-    val transfer: JointOperationTransfer,
+    val subject: JointOperationSubject,
     val initiatorName: String?,
     val initiatorAddress: String?,
     val isOwn: Boolean,

@@ -17,11 +17,8 @@ import com.tangem.domain.transaction.error.SolanaGaslessError
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.feature.swap.domain.fee.TransactionFeeResult
-import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
-import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
 import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
-import com.tangem.feature.swap.domain.models.domain.SwapDataModel
 import com.tangem.feature.swap.domain.models.ui.FeeBucket
 import com.tangem.feature.swap.domain.models.ui.SwapFee
 import com.tangem.feature.swap.domain.models.ui.SwapTransactionState
@@ -56,15 +53,7 @@ internal class SwapInteractorImplSolanaGaslessCexTest : SwapInteractorImplTestBa
             repository,
         )
         every { isDemoCardUseCase(any()) } returns false
-        coEvery {
-            repository.getExchangeData(
-                userWallet = any(), fromContractAddress = any(), fromNetwork = any(),
-                toContractAddress = any(), fromAddress = any(), toNetwork = any(),
-                fromAmount = any(), fromDecimals = any(), toDecimals = any(),
-                providerId = any(), rateType = any(), toAddress = any(),
-                expressOperationType = any(), refundAddress = any(),
-            )
-        } returns cexSwapData().right()
+        stubExchangeData(buildCexSwapData(txTo = CEX_DEPOSIT_ADDRESS, txId = CEX_TX_ID))
         coEvery {
             createTransferTransactionUseCase(
                 amount = any(), fee = any(), memo = any(),
@@ -233,21 +222,6 @@ internal class SwapInteractorImplSolanaGaslessCexTest : SwapInteractorImplTestBa
             account = status.account,
         )
     }
-
-    private fun cexSwapData(): SwapDataModel = SwapDataModel(
-        toTokenAmount = SwapAmount(BigDecimal("9"), 6),
-        transaction = ExpressTransactionModel.CEX(
-            fromAmount = SwapAmount(BigDecimal("10"), 6),
-            toAmount = SwapAmount(BigDecimal("9"), 6),
-            txValue = null,
-            txId = CEX_TX_ID,
-            txTo = CEX_DEPOSIT_ADDRESS,
-            txExtraId = null,
-            externalTxId = "ext-id",
-            externalTxUrl = "https://explorer/tx",
-            txExtraIdName = null,
-        ),
-    )
 
     private fun feeOnlySponsorship(from: SwapCurrencyStatus) = GaslessProtocolData.Solana(
         feePayer = FEE_PAYER,

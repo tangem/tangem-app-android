@@ -17,6 +17,7 @@ import com.tangem.data.polymarket.sessionkey.DefaultPolymarketSessionKeyStore
 import com.tangem.data.polymarket.store.DefaultPolymarketCredentialsStore
 import com.tangem.data.polymarket.converter.PredictionAccountStatusValueDTOConverter
 import com.tangem.data.polymarket.store.DefaultPolymarketFastTradingBannerStore
+import com.tangem.data.polymarket.store.DefaultPolymarketHeldPositionsStore
 import com.tangem.data.polymarket.store.DefaultPolymarketOnboardedStore
 import com.tangem.data.polymarket.store.DefaultPolymarketPendingAuthorizationStore
 import com.tangem.data.polymarket.store.inFlightMarkersAfterCorruption
@@ -29,6 +30,7 @@ import com.tangem.datasource.utils.AppDataStoreFactory
 import com.tangem.domain.common.wallets.UserWalletDataCleaner
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.PolymarketCredentialsStore
+import com.tangem.domain.polymarket.PolymarketHeldPositionsStore
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
@@ -230,6 +232,10 @@ internal object PolymarketStorageModule {
     @Singleton
     fun providePolymarketSessionKeyTradingStore(): PolymarketSessionKeyTradingStore =
         DefaultPolymarketSessionKeyTradingStore()
+
+    @Provides
+    @Singleton
+    fun providePolymarketHeldPositionsStore(): PolymarketHeldPositionsStore = DefaultPolymarketHeldPositionsStore()
 
     @SuppressLint("HardwareIds")
     @Provides

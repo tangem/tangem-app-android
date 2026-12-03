@@ -5,7 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
@@ -35,10 +35,13 @@ import com.tangem.domain.stories.models.StoryContent
 import com.tangem.domain.stories.models.StoryContentIds
 import com.tangem.core.ui.R as CoreUiR
 import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.storiesv2.StoriesV2Prefetcher
+import com.tangem.features.storiesv2.StoryV2Type
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
 import com.tangem.features.polymarket.impl.onboarding.ui.state.PolymarketOnboardingUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -50,6 +53,9 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
+import io.mockk.coVerifyOrder
+import io.mockk.just
+import io.mockk.Runs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -77,6 +83,7 @@ internal class PolymarketOnboardingModelTest {
     private val imagePreloader: ImagePreloader = mockk(relaxed = true)
     private val featureToggles: PolymarketFeatureToggles = mockk()
     private val fastTradingHandover: PolymarketOnboardingFastTradingHandover = mockk(relaxed = true)
+    private val storiesV2Prefetcher: StoriesV2Prefetcher = mockk()
     private val router: Router = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
@@ -97,6 +104,7 @@ internal class PolymarketOnboardingModelTest {
             imagePreloader,
             featureToggles,
             fastTradingHandover,
+            storiesV2Prefetcher,
             router,
             urlOpener,
             messageSender,
@@ -105,6 +113,7 @@ internal class PolymarketOnboardingModelTest {
         )
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns heroVideo
         every { featureToggles.isPolymarketFastOrdersEnabled } returns false
+        every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
         allowsNewAccount(PolymarketNewAccountAllowance.ALLOWED)
         storyWasSeen()
         coEvery { getStoryContentUseCase.invokeSync(id = any(), refresh = any()) } returns null.right()
@@ -1158,6 +1167,146 @@ internal class PolymarketOnboardingModelTest {
     private fun PolymarketOnboardingModel.welcome(): PolymarketOnboardingUM.Welcome =
         uiState.value as PolymarketOnboardingUM.Welcome
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RemoteStory {
+
+        @BeforeEach
+        fun setUp() {
+            every { featureToggles.isPolymarketPhaseTwoEnabled } returns true
+            coEvery { shouldShowStoriesInteractor.neverToShow(STORY_ID) } just Runs
+            coEvery { shouldShowStoriesInteractor.isNotShownYet(STORY_ID) } returns true
+            owesOnboarding()
+            every { runOnboardingUseCase(userWalletId) } returns
+                flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN the remote story is ready WHEN run reports ready THEN it is shown instead of the legacy one`(
+            isLegacyStoryAvailable: Boolean,
+        ) = runTest {
+            // Arrange
+            if (isLegacyStoryAvailable) storyIsUnseen() else storyWasSeen()
+            coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns true
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerifyOrder {
+                shouldShowStoriesInteractor.neverToShow(STORY_ID)
+                router.replaceAll(
+                    routes = arrayOf(PolymarketRoute.Main(userWalletId = userWalletId), PolymarketRoute.OnboardingStory),
+                    onComplete = any(),
+                )
+            }
+            verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            coVerify(exactly = 0) { shouldShowStoriesInteractor.invokeSync(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the remote story failed to load WHEN run reports ready THEN the legacy story is shown`() = runTest {
+            // Arrange
+            storyIsUnseen()
+            coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns false
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
+            }
+            verify(exactly = 1) { router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId)) }
+            coVerify(exactly = 0) { shouldShowStoriesInteractor.neverToShow(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the remote story is still loading WHEN run reports ready THEN the legacy story is shown`() =
+            runTest {
+                // Arrange
+                storyIsUnseen()
+                coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } coAnswers {
+                    awaitCancellation()
+                }
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.welcome().onActionClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the story was seen WHEN run reports ready THEN only the feed is opened`() = runTest {
+            // Arrange
+            coEvery { shouldShowStoriesInteractor.isNotShownYet(STORY_ID) } returns false
+            coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns true
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId)) }
+            verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            coVerify(exactly = 0) { shouldShowStoriesInteractor.neverToShow(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN an existing account WHEN run reports ready THEN the remote story is not shown`() = runTest {
+            // Arrange
+            storyIsUnseen()
+            coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns true
+            every { runOnboardingUseCase(userWalletId) } returns
+                flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = false))
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId)) }
+            verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            coVerify(exactly = 0) { shouldShowStoriesInteractor.neverToShow(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN phase two is off WHEN the gate opens THEN the remote story is not prefetched`() = runTest {
+            // Arrange
+            every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { storiesV2Prefetcher.awaitPrefetch(any()) }
+            model.onDestroy()
+        }
+    }
+
     private fun PolymarketOnboardingModel.reconnect(): PolymarketOnboardingUM.Reconnect =
         uiState.value as PolymarketOnboardingUM.Reconnect
 
@@ -1476,6 +1625,11 @@ internal class PolymarketOnboardingModelTest {
         imagePreloader = imagePreloader,
         featureToggles = featureToggles,
         fastTradingHandover = fastTradingHandover,
+        remoteOnboardingStory = PolymarketRemoteOnboardingStory(
+            featureToggles = featureToggles,
+            storiesV2Prefetcher = storiesV2Prefetcher,
+            shouldShowStoriesInteractor = shouldShowStoriesInteractor,
+        ),
         videoFactory = videoFactory,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
     )

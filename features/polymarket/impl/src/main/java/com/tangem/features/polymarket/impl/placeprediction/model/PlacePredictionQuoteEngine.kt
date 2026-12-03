@@ -1,6 +1,6 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.models.StatusSource
@@ -203,7 +203,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     }
 
     private fun resumeSources() {
-        if (tradingPermission.value == TradingPermissionUM.Unknown) loadTradingAllowance()
+        reloadTradingAllowanceIfUnknown()
         addFunds.retryIfFailed()
         pollBalance()
         if (params is PlacePredictionComponent.Params.Sell) loadPosition(params = params)
@@ -254,7 +254,9 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     }
 
     fun retryQuote() {
-        if (isHeld || reloadPositionIfLost()) return
+        if (isHeld) return
+        reloadTradingAllowanceIfUnknown()
+        if (reloadPositionIfLost()) return
         cancelQuote()
 
         restartQuoteLoop(withDebounce = false, isUserAction = true)
@@ -312,9 +314,14 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         }
     }
 
+    private fun reloadTradingAllowanceIfUnknown() {
+        if (tradingPermission.value == TradingPermissionUM.Unknown) loadTradingAllowance()
+    }
+
     private fun loadTradingAllowance() {
         if (tradingAllowanceJobHolder.isActive) return
 
+        uiState.update(SetTradingPermissionTransformer(permission = TradingPermissionUM.Checking))
         scope.launch {
             val permission = withContext(dispatchers.default) {
                 when (checkPolymarketGeoblockUseCase().getOrNull()) {

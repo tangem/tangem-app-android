@@ -6,7 +6,7 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.features.feed.analytics.FeedSectionAnalyticsEvent

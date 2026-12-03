@@ -3,10 +3,11 @@ package com.tangem.data.promo
 import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensure
-import com.squareup.moshi.Moshi
 import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decode
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.promo.converter.PromoCampaignV3Converter
 import com.tangem.data.promo.converter.PromoRegistrationConverter
@@ -31,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal class DefaultPromoRepository(
     private val tangemApi: TangemTechApi,
-    private val moshi: Moshi,
+    private val errorBodyDecoder: NetworkJsonCodec,
     private val campaignsStore: RuntimeSharedStore<Map<UserWalletId, List<PromoCampaign>>>,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PromoRepository {
@@ -104,7 +105,7 @@ internal class DefaultPromoRepository(
 
     private fun parseError(body: String?): PromotionErrorResponse? {
         if (body.isNullOrBlank()) return null
-        return runCatching { moshi.adapter(PromotionErrorResponse::class.java).fromJson(body) }.getOrNull()
+        return errorBodyDecoder.decode<PromotionErrorResponse>(body)
     }
 
     private fun invalidEnrollments(message: String) = PromoRegistrationError.Generic(IllegalArgumentException(message))

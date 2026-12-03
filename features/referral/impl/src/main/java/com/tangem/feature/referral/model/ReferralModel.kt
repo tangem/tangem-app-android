@@ -1,7 +1,7 @@
 package com.tangem.feature.referral.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.account.derivationIndex
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

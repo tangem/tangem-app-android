@@ -16,6 +16,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.polymarket.impl.common.funding.RequisitesState
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionStatus
 import com.tangem.features.polymarket.impl.main.model.PredictionBalanceMode
+import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.core.ui.format.bigdecimal.BigDecimalFormatConstants.EMPTY_BALANCE_SIGN
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.mockk
@@ -44,6 +45,7 @@ internal class PredictionBalanceUMConverterTest {
             PredictionBalanceUMConverter.Input(
                 status = status,
                 requisites = RequisitesState.Ready(target = DEPOSIT_TARGET, options = emptyList()),
+                withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
                 regionStatus = model.regionStatus,
                 mode = PredictionBalanceMode.AVAILABLE,
             ),
@@ -66,6 +68,7 @@ internal class PredictionBalanceUMConverterTest {
             PredictionBalanceUMConverter.Input(
                 status = status,
                 requisites = RequisitesState.Ready(target = DEPOSIT_TARGET, options = emptyList()),
+                withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
                 regionStatus = PredictionRegionStatus.ALLOWED,
                 mode = PredictionBalanceMode.AVAILABLE,
             ),
@@ -76,7 +79,7 @@ internal class PredictionBalanceUMConverterTest {
     }
 
     @Test
-    fun `GIVEN a positive balance and failed deposit requisites WHEN converting THEN withdraw is dimmed but tappable`() {
+    fun `GIVEN a positive balance and withdraw unavailable WHEN converting THEN withdraw is dimmed but tappable`() {
         // Arrange
         val status = active(balance = "12.5")
 
@@ -85,6 +88,7 @@ internal class PredictionBalanceUMConverterTest {
             PredictionBalanceUMConverter.Input(
                 status = status,
                 requisites = RequisitesState.Failed,
+                withdraw = PredictionWithdrawAvailability.State.UNAVAILABLE,
                 regionStatus = PredictionRegionStatus.ALLOWED,
                 mode = PredictionBalanceMode.AVAILABLE,
             ),
@@ -93,6 +97,49 @@ internal class PredictionBalanceUMConverterTest {
         // Assert
         assertThat(actual.withdraw.isEnabled).isTrue()
         assertThat(actual.withdraw.isDimmed).isTrue()
+    }
+
+    @Test
+    fun `GIVEN failed deposit requisites and withdraw available WHEN converting THEN only add funds is dimmed`() {
+        // Arrange
+        val status = active(balance = "12.5")
+
+        // Act
+        val actual = converter.convert(
+            PredictionBalanceUMConverter.Input(
+                status = status,
+                requisites = RequisitesState.Failed,
+                withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
+                regionStatus = PredictionRegionStatus.ALLOWED,
+                mode = PredictionBalanceMode.AVAILABLE,
+            ),
+        )
+
+        // Assert
+        assertThat(actual.withdraw.isEnabled).isTrue()
+        assertThat(actual.withdraw.isDimmed).isFalse()
+        assertThat(actual.addFunds.isDimmed).isTrue()
+    }
+
+    @Test
+    fun `GIVEN ready deposit requisites and withdraw still loading WHEN converting THEN withdraw is disabled`() {
+        // Arrange
+        val status = active(balance = "12.5")
+
+        // Act
+        val actual = converter.convert(
+            PredictionBalanceUMConverter.Input(
+                status = status,
+                requisites = RequisitesState.Ready(target = DEPOSIT_TARGET, options = emptyList()),
+                withdraw = PredictionWithdrawAvailability.State.LOADING,
+                regionStatus = PredictionRegionStatus.ALLOWED,
+                mode = PredictionBalanceMode.AVAILABLE,
+            ),
+        )
+
+        // Assert
+        assertThat(actual.withdraw.isEnabled).isFalse()
+        assertThat(actual.withdraw.isDimmed).isFalse()
     }
 
     @Test
@@ -105,6 +152,7 @@ internal class PredictionBalanceUMConverterTest {
             PredictionBalanceUMConverter.Input(
                 status = status,
                 requisites = RequisitesState.Loading,
+                withdraw = PredictionWithdrawAvailability.State.LOADING,
                 regionStatus = PredictionRegionStatus.ALLOWED,
                 mode = PredictionBalanceMode.AVAILABLE,
             ),
@@ -125,6 +173,7 @@ internal class PredictionBalanceUMConverterTest {
             PredictionBalanceUMConverter.Input(
                 status = status,
                 requisites = RequisitesState.Ready(target = DEPOSIT_TARGET, options = emptyList()),
+                withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
                 regionStatus = PredictionRegionStatus.RESTRICTED,
                 mode = PredictionBalanceMode.AVAILABLE,
             ),
@@ -246,6 +295,7 @@ internal class PredictionBalanceUMConverterTest {
         val input = PredictionBalanceUMConverter.Input(
             status = ACTIVE,
             requisites = RequisitesState.Loading,
+            withdraw = PredictionWithdrawAvailability.State.LOADING,
             regionStatus = PredictionRegionStatus.ALLOWED,
             mode = PredictionBalanceMode.AVAILABLE,
         )
@@ -265,6 +315,7 @@ internal class PredictionBalanceUMConverterTest {
         val input = PredictionBalanceUMConverter.Input(
             status = ACTIVE,
             requisites = RequisitesState.Failed,
+            withdraw = PredictionWithdrawAvailability.State.UNAVAILABLE,
             regionStatus = PredictionRegionStatus.ALLOWED,
             mode = PredictionBalanceMode.AVAILABLE,
         )
@@ -283,6 +334,7 @@ internal class PredictionBalanceUMConverterTest {
         val input = PredictionBalanceUMConverter.Input(
             status = ACTIVE,
             requisites = RequisitesState.Ready(target = DEPOSIT_TARGET, options = emptyList()),
+            withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
             regionStatus = PredictionRegionStatus.ALLOWED,
             mode = PredictionBalanceMode.AVAILABLE,
         )
@@ -300,6 +352,7 @@ internal class PredictionBalanceUMConverterTest {
         val input = PredictionBalanceUMConverter.Input(
             status = ACTIVE,
             requisites = RequisitesState.Ready(target = DEPOSIT_TARGET, options = emptyList()),
+            withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
             regionStatus = PredictionRegionStatus.ALLOWED,
             mode = PredictionBalanceMode.AVAILABLE,
         )
@@ -317,6 +370,7 @@ internal class PredictionBalanceUMConverterTest {
         val input = PredictionBalanceUMConverter.Input(
             status = ACTIVE,
             requisites = RequisitesState.Ready(target = DEPOSIT_TARGET, options = emptyList()),
+            withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
             regionStatus = PredictionRegionStatus.UNKNOWN,
             mode = PredictionBalanceMode.AVAILABLE,
         )
@@ -334,6 +388,7 @@ internal class PredictionBalanceUMConverterTest {
         val input = PredictionBalanceUMConverter.Input(
             status = ACTIVE,
             requisites = RequisitesState.Ready(target = DEPOSIT_TARGET, options = emptyList()),
+            withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
             regionStatus = PredictionRegionStatus.RESTRICTED,
             mode = PredictionBalanceMode.AVAILABLE,
         )
@@ -352,6 +407,7 @@ internal class PredictionBalanceUMConverterTest {
         val input = PredictionBalanceUMConverter.Input(
             status = ACTIVE.copy(depositAddress = null),
             requisites = RequisitesState.Ready(target = DEPOSIT_TARGET, options = emptyList()),
+            withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
             regionStatus = PredictionRegionStatus.ALLOWED,
             mode = PredictionBalanceMode.AVAILABLE,
         )
@@ -369,6 +425,7 @@ internal class PredictionBalanceUMConverterTest {
         val input = PredictionBalanceUMConverter.Input(
             status = ACTIVE.copy(depositAddress = null),
             requisites = RequisitesState.Failed,
+            withdraw = PredictionWithdrawAvailability.State.UNAVAILABLE,
             regionStatus = PredictionRegionStatus.ALLOWED,
             mode = PredictionBalanceMode.AVAILABLE,
         )
@@ -387,6 +444,7 @@ internal class PredictionBalanceUMConverterTest {
         val input = PredictionBalanceUMConverter.Input(
             status = PredictionAccountStatusValue.NotOnboarded,
             requisites = RequisitesState.Failed,
+            withdraw = PredictionWithdrawAvailability.State.UNAVAILABLE,
             regionStatus = PredictionRegionStatus.ALLOWED,
             mode = PredictionBalanceMode.AVAILABLE,
         )
@@ -482,6 +540,7 @@ internal class PredictionBalanceUMConverterTest {
         PredictionBalanceUMConverter.Input(
             status = status,
             requisites = RequisitesState.Loading,
+            withdraw = PredictionWithdrawAvailability.State.LOADING,
             regionStatus = PredictionRegionStatus.ALLOWED,
             mode = mode,
         )

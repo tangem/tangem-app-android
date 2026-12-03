@@ -2,8 +2,11 @@ package com.tangem.datasource.api.tangemTech.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class NotificationApplicationIdResponse(
-    @Json(name = "uid") val appId: String,
+    @SerialName("uid") @Json(name = "uid") val appId: String,
 )

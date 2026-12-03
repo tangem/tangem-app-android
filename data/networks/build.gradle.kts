@@ -3,7 +3,6 @@ plugins {
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.kotlin.kapt)
-    alias(deps.plugins.ksp)
     id("configuration")
 }
 
@@ -19,8 +18,6 @@ dependencies {
     // endregion
 
     // region Other libraries
-    api(deps.moshi)
-    implementation(deps.moshi.adapters.ext)
     implementation(deps.androidx.datastore)
     implementation(deps.arrow.core)
     // endregion
@@ -32,13 +29,11 @@ dependencies {
     // region DI
     implementation(deps.hilt.android)
     kapt(deps.hilt.kapt)
-    ksp(deps.moshi.kotlin.codegen)
     // endregion
 
     // region Project - Core
     api(projects.core.utils)
     implementation(projects.core.local)
-    implementation(projects.core.remote)
     // endregion
 
     // region Project - Data
@@ -60,7 +55,6 @@ dependencies {
     // endregion
 
     // region Tests
-    testImplementation(deps.moshi.kotlin)
     testImplementation(projects.common.test)
     testImplementation(projects.domain.card)
     testImplementation(projects.test.core)

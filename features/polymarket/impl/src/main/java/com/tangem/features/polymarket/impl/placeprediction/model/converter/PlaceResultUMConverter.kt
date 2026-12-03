@@ -64,6 +64,7 @@ internal object PlaceResultUMConverter {
                             shares = filledShares,
                             fee = quote.fees.total,
                             total = totalOf(side = side, collateral = amount, fee = quote.fees.total),
+                            executionPrice = sellExecutionPrice(side = side, received = amount, sold = filledShares),
                         ),
                     )
                 }
@@ -83,6 +84,7 @@ internal object PlaceResultUMConverter {
                                 orderedShares = quote.shares,
                                 quote = quote,
                             ),
+                            executionPrice = sellExecutionPrice(side = side, received = spent, sold = filledShares),
                         ),
                     )
                 }
@@ -93,6 +95,11 @@ internal object PlaceResultUMConverter {
     private fun PredictionPlaceOrderResult.sharesLeg(side: PredictionOrderSide): BigDecimal? = when (side) {
         PredictionOrderSide.BUY -> takingAmount
         PredictionOrderSide.SELL -> makingAmount
+    }
+
+    private fun sellExecutionPrice(side: PredictionOrderSide, received: BigDecimal, sold: BigDecimal): BigDecimal? {
+        if (side != PredictionOrderSide.SELL || received.signum() <= 0 || sold.signum() <= 0) return null
+        return received.divide(sold, MathContext.DECIMAL64)
     }
 
     private fun PredictionPlaceOrderResult.collateralLeg(side: PredictionOrderSide): BigDecimal? = when (side) {
@@ -113,6 +120,7 @@ internal object PlaceResultUMConverter {
 
         val filledAmount = filledShares * price
         val executedAmount = filledAmount.setScale(FIAT_SCALE, RoundingMode.HALF_UP)
+        val executionPrice = sellExecutionPrice(side = quote.side, received = filledAmount, sold = filledShares)
 
         val result = if (filledShares >= orderedShares) {
             PlaceResultUM.Filled(
@@ -121,6 +129,7 @@ internal object PlaceResultUMConverter {
                 shares = filledShares,
                 fee = quote.fees.total,
                 total = totalOf(side = quote.side, collateral = filledAmount, fee = quote.fees.total),
+                executionPrice = executionPrice,
             )
         } else {
             PlaceResultUM.PartiallyFilled(
@@ -135,6 +144,7 @@ internal object PlaceResultUMConverter {
                     orderedShares = orderedShares,
                     quote = quote,
                 ),
+                executionPrice = executionPrice,
             )
         }
         return PlaceOutcome.Reportable(result = result)

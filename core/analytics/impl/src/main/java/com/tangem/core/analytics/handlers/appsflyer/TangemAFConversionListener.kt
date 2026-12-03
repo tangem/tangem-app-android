@@ -2,6 +2,8 @@ package com.tangem.core.analytics.handlers.appsflyer
 
 import com.appsflyer.AppsFlyerConversionListener
 import com.tangem.core.analytics.api.AppsFlyerConversionDataHandler
+import com.tangem.core.analytics.api.AppsFlyerDeepLink
+import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
 import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.domain.appsflyer.AppsFlyerDeeplink
 import com.tangem.domain.wallets.models.ReferralParamValidator
@@ -13,6 +15,7 @@ import javax.inject.Singleton
 internal class TangemAFConversionListener @Inject constructor(
     private val googleAdsConversionDataReporter: GoogleAdsConversionDataReporter,
     private val conversionDataHandlers: Set<@JvmSuppressWildcards AppsFlyerConversionDataHandler>,
+    private val linkParamsHandlers: Set<@JvmSuppressWildcards AppsFlyerLinkParamsHandler>,
     private val responseHandlers: Set<@JvmSuppressWildcards AppsFlyerResponseHandler>,
 ) : AppsFlyerConversionListener {
 
@@ -24,6 +27,15 @@ internal class TangemAFConversionListener @Inject constructor(
 
             val conversionData = p0.withTangemPayCampaignDeepLink()
             conversionDataHandlers.forEach { it.handle(conversionData = conversionData) }
+
+            // The SDK replays the cached install payload on every app open; only the first launch carries a new click
+            if (conversionData[IS_FIRST_LAUNCH]?.toString() == "true") {
+                val deepLink = conversionData.toDeferredDeepLink()
+                linkParamsHandlers.forEach { handler ->
+                    runCatching { handler.handle(deepLink = deepLink) }
+                        .onFailure { TangemLogger.e("AppsFlyer link params handler failed", it) }
+                }
+            }
         }
         responseHandlers.forEach(AppsFlyerResponseHandler::onResponded)
     }
@@ -56,11 +68,28 @@ internal class TangemAFConversionListener @Inject constructor(
         return this + (DEEP_LINK_VALUE to deepLinkValue)
     }
 
+    private fun Map<String?, Any?>.toDeferredDeepLink(): AppsFlyerDeepLink = AppsFlyerDeepLink(
+        deepLinkValue = this[DEEP_LINK_VALUE] as? String,
+        afDp = this[AF_DP] as? String,
+        deepLinkSub1 = this[DEEP_LINK_SUB_1] as? String,
+        deepLinkSub2 = this[DEEP_LINK_SUB_2] as? String,
+        deepLinkSub3 = this[DEEP_LINK_SUB_3] as? String,
+        deepLinkSub4 = this[DEEP_LINK_SUB_4] as? String,
+        deepLinkSub5 = this[DEEP_LINK_SUB_5] as? String,
+        isDeferred = true,
+    )
+
     private companion object {
+        const val IS_FIRST_LAUNCH = "is_first_launch"
         const val MEDIA_SOURCE = "media_source"
         const val CAMPAIGN = "campaign"
         const val DEEP_LINK_VALUE = "deep_link_value"
         const val AF_DP = "af_dp"
+        const val DEEP_LINK_SUB_1 = "deep_link_sub1"
+        const val DEEP_LINK_SUB_2 = "deep_link_sub2"
+        const val DEEP_LINK_SUB_3 = "deep_link_sub3"
+        const val DEEP_LINK_SUB_4 = "deep_link_sub4"
+        const val DEEP_LINK_SUB_5 = "deep_link_sub5"
         const val GOOGLE_ADS_MEDIA_SOURCE = "googleadwords_int"
         const val TANGEM_PAY_CAMPAIGN_MARKER = "Tangem Pay [MO]"
     }

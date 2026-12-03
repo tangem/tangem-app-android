@@ -11,9 +11,10 @@ object TangemPayConstants {
     @VisibleForTesting
     const val TERMS_AND_LIMITS_URL = "https://tangem.com/docs/en/tangem-visa-tariffs.pdf"
 
-    private const val PAERA_TERMS_AND_FEES_URL = "https://paera.com/tangempay"
+    private const val VIRTUAL_ACCOUNT_TERMS_URL =
+        "https://209ac998-318c-47bf-9d28-3253dc0b1670.filesusr.com/ugd/58afc4_064f2e243c72419ca67e8850338d68aa.pdf"
 
-    fun tangemPayLink(): String = PAERA_TERMS_AND_FEES_URL.withCacheBypass()
+    fun virtualAccountTermsLink(): String = VIRTUAL_ACCOUNT_TERMS_URL.withCacheBypass()
 
     fun privacyPolicyLink(): String = PRIVACY_POLICY_URL.withCacheBypass()
 

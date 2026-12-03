@@ -2,7 +2,8 @@ package com.tangem.grow.datasource.ethpool.models.request
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.Serializable
 
 /**
  * Unified request body for creating staking transactions (deposit, unstake, withdraw)
@@ -12,6 +13,7 @@ import java.math.BigDecimal
  * - POST /api/v1/staking/pool/{network}/staking/unstake
  * - POST /api/v1/staking/pool/{network}/staking/withdraw
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class P2PEthPoolTransactionRequest(
     @Json(name = "delegatorAddress")
@@ -19,5 +21,5 @@ data class P2PEthPoolTransactionRequest(
     @Json(name = "vaultAddress")
     val vaultAddress: String,
     @Json(name = "amount")
-    val amount: BigDecimal,
+    val amount: SerializedBigDecimal,
 )

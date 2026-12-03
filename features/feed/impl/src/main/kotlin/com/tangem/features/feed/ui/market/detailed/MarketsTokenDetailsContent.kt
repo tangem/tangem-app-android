@@ -38,6 +38,8 @@ import com.tangem.core.ui.extensions.dropWhenNoRoom
 import com.tangem.core.ui.extensions.resolveAnnotatedReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.components.haze.hazeSourceTangem
+import com.tangem.core.ui.res.LocalHazeState
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.MarketsTestTags
@@ -49,6 +51,8 @@ import com.tangem.features.feed.ui.market.detailed.state.ExchangesBottomSheetCon
 import com.tangem.features.feed.ui.market.detailed.state.InfoBottomSheetContent
 import com.tangem.features.feed.ui.market.detailed.state.MarketsTokenDetailsUM
 import com.tangem.features.feed.ui.market.detailed.state.SecurityScoreBottomSheetContent
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -111,13 +115,18 @@ private fun Content(
         }
     }
     var bottomSpacing by remember { mutableStateOf(0.dp) }
+    val detailsHazeState = rememberDetailsHazeState()
 
     Box(
         modifier
             .drawBehind { drawRect(backgroundColor) }
             .fillMaxSize(),
     ) {
-        Column {
+        Column(
+            modifier = Modifier
+                .drawBehind { drawRect(backgroundColor) }
+                .hazeSourceTangem(state = detailsHazeState),
+        ) {
             SpacerH4()
 
             LazyColumn(
@@ -170,21 +179,31 @@ private fun Content(
                     .fillMaxSize()
                     .padding(top = contentPadding.calculateTopPadding()),
             ) {
-                portfolioFloatingBlock(
-                    Modifier
-                        .dropWhenNoRoom(minRoom = FloatingBlockMinRoom)
-                        .onSizeChanged { size ->
-                            bottomSpacing = if (size.height > 0) {
-                                with(density) { size.height.toDp() }
-                            } else {
-                                0.dp
+                CompositionLocalProvider(LocalHazeState provides detailsHazeState) {
+                    portfolioFloatingBlock(
+                        Modifier
+                            .dropWhenNoRoom(minRoom = FloatingBlockMinRoom)
+                            .onSizeChanged { size ->
+                                bottomSpacing = if (size.height > 0) {
+                                    with(density) { size.height.toDp() }
+                                } else {
+                                    0.dp
+                                }
                             }
-                        }
-                        .align(Alignment.BottomCenter),
-                )
+                            .align(Alignment.BottomCenter),
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun rememberDetailsHazeState(): HazeState {
+    val outerHazeState = LocalHazeState.current
+    val detailsHazeState = rememberHazeState()
+    SideEffect { detailsHazeState.blurEnabled = outerHazeState.blurEnabled }
+    return detailsHazeState
 }
 
 @Composable

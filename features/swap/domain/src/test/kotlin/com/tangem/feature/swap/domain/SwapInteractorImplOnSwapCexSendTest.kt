@@ -6,13 +6,16 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.TransactionData
+import com.tangem.blockchain.common.TransactionExtras
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
+import com.tangem.blockchainsdk.utils.getSupportedTransactionExtras
 import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.domain.express.models.ExpressOperationType
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.swap.models.SwapCurrencyStatus
+import com.tangem.domain.tangempay.TangemPayWithdrawExchangeState
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessProtocolData
@@ -21,12 +24,11 @@ import com.tangem.domain.transaction.models.tron.TronGaslessQuote
 import com.tangem.feature.swap.domain.fee.TransactionFeeResult
 import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
-import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
 import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
-import com.tangem.feature.swap.domain.models.domain.SwapDataModel
 import com.tangem.feature.swap.domain.models.ui.FeeBucket
 import com.tangem.feature.swap.domain.models.ui.SwapFee
 import com.tangem.feature.swap.domain.models.ui.SwapTransactionState
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -34,8 +36,10 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -65,15 +69,7 @@ internal class SwapInteractorImplOnSwapCexSendTest : SwapInteractorImplTestBase(
         every { isDemoCardUseCase(any()) } returns false
         every { swapFeatureToggles.isTronClientEnergyEnabled } returns true
         every { swapFeatureToggles.isTronLowerFeeTypeEnabled } returns true
-        coEvery {
-            repository.getExchangeData(
-                userWallet = any(), fromContractAddress = any(), fromNetwork = any(),
-                toContractAddress = any(), fromAddress = any(), toNetwork = any(),
-                fromAmount = any(), fromDecimals = any(), toDecimals = any(),
-                providerId = any(), rateType = any(), toAddress = any(),
-                expressOperationType = any(), refundAddress = any(),
-            )
-        } returns cexSwapData().right()
+        stubExchangeData(buildCexSwapData(txExtraId = null, txTo = CEX_DEPOSIT_ADDRESS))
         coEvery {
             createTransferTransactionUseCase(
                 amount = any(), fee = any(), memo = any(),
@@ -296,6 +292,206 @@ internal class SwapInteractorImplOnSwapCexSendTest : SwapInteractorImplTestBase(
         coVerify(exactly = 1) { sendTransactionUseCase(txData = txData, userWallet = any(), network = any()) }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ExtraIdOnNetworkWithoutMemo {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN extra id on network without memo WHEN onSwap CEX THEN refused before the transfer is built`(
+            model: SourceModel,
+        ) = runTest {
+            // Arrange
+            stubExchangeData(buildCexSwapData(txExtraId = EXTRA_ID, txTo = CEX_DEPOSIT_ADDRESS))
+
+            // Act
+            val result = onSwapCex(hotStatus(model.blockchain, model.isCoin), nativeSwapFee())
+
+            // Assert
+            assertThat(result).isEqualTo(SwapTransactionState.Error.UnknownError)
+            coVerify(exactly = 0) {
+                createTransferTransactionUseCase(
+                    amount = any(), fee = any(), memo = any(),
+                    destination = any(), userWalletId = any(), network = any(),
+                )
+            }
+            coVerify(exactly = 0) { sendTransactionUseCase(txData = any(), userWallet = any(), network = any()) }
+            coVerify(exactly = 0) { createAndSendGaslessTransactionUseCase(any(), any(), any()) }
+        }
+
+        private fun provideTestModels() = listOf(
+            SourceModel(blockchain = Blockchain.Polygon, isCoin = false),
+            SourceModel(blockchain = Blockchain.Polygon, isCoin = true),
+            SourceModel(blockchain = Blockchain.Tron, isCoin = false),
+        )
+    }
+
+    @Nested
+    inner class ExtraIdOnTangemPayWithdrawal {
+
+        @Test
+        fun `GIVEN extra id WHEN onSwap CEX Tangem Pay withdrawal THEN refused`() = runTest {
+            // Arrange
+            stubExchangeData(buildCexSwapData(txExtraId = EXTRA_ID, txTo = CEX_DEPOSIT_ADDRESS))
+
+            // Act
+            val result = onSwapCex(
+                fromStatus = hotStatus(Blockchain.TON, isCoin = false),
+                fee = null,
+                isTangemPayWithdrawal = true,
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(SwapTransactionState.Error.UnknownError)
+        }
+
+        @Test
+        fun `GIVEN no extra id WHEN onSwap CEX Tangem Pay withdrawal THEN withdrawal data returned`() = runTest {
+            // Arrange
+            val fromStatus = hotStatus(Blockchain.TON, isCoin = false)
+            val toStatus = buildSwapCurrencyStatus()
+            val exchangeData = buildCexSwapData(txExtraId = null, txTo = CEX_DEPOSIT_ADDRESS)
+            val amount = SwapAmount(BigDecimal("10"), 6)
+            every { amountFormatter.formatSwapAmountToUI(any(), any()) } returns FORMATTED_AMOUNT
+            stubExchangeData(exchangeData)
+
+            // Act
+            val result = onSwapCex(
+                fromStatus = fromStatus,
+                fee = null,
+                isTangemPayWithdrawal = true,
+                toStatus = toStatus,
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(
+                SwapTransactionState.TangemPayWithdrawalData(
+                    cryptoAmount = amount.value,
+                    cexAddress = CEX_DEPOSIT_ADDRESS,
+                    fromAmount = FORMATTED_AMOUNT,
+                    fromAmountValue = amount.value,
+                    toAmount = FORMATTED_AMOUNT,
+                    toAmountValue = exchangeData.toTokenAmount.value,
+                    storeData = SwapTransactionState.TangemPayWithdrawalData.StoreTransactionData(
+                        fromSwapCurrencyStatus = fromStatus,
+                        toSwapCurrencyStatus = toStatus,
+                        amount = amount,
+                        swapProvider = buildSwapProvider(ExchangeProviderType.CEX),
+                        swapDataModel = exchangeData,
+                        txExternalUrl = "https://explorer/tx",
+                        txExternalId = "ext-id",
+                        averageDuration = null,
+                    ),
+                    exchangeData = TangemPayWithdrawExchangeState(
+                        txId = "cex-tx-id",
+                        fromNetwork = fromStatus.currency.network.rawId,
+                        fromAddress = "0xTestAddress",
+                        payInAddress = CEX_DEPOSIT_ADDRESS,
+                        payInExtraId = null,
+                    ),
+                ),
+            )
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ExtraIdCarriedOrAbsent {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN extra id the network carries or no extra id WHEN onSwap CEX THEN built with that memo and sent`(
+            model: SentModel,
+        ) = runTest {
+            // Arrange
+            val fromStatus = hotStatus(model.blockchain, model.isCoin)
+            val builtTxData = mockk<TransactionData.Uncompiled>(relaxed = true) {
+                every { extras } returns model.builtExtras
+            }
+            stubExchangeData(buildCexSwapData(txExtraId = model.txExtraId, txTo = CEX_DEPOSIT_ADDRESS))
+            stubTransferTransaction(builtTxData)
+
+            // Act
+            val result = onSwapCex(fromStatus, nativeSwapFee())
+
+            // Assert
+            val network = fromStatus.currency.network
+            assertThat(result).isInstanceOf(SwapTransactionState.TxSent::class.java)
+            coVerify(exactly = 1) {
+                createTransferTransactionUseCase(
+                    amount = any(), fee = any(), memo = model.expectedMemo,
+                    destination = CEX_DEPOSIT_ADDRESS, userWalletId = any(), network = network,
+                )
+            }
+            coVerify(exactly = 1) {
+                sendTransactionUseCase(txData = builtTxData, userWallet = fromStatus.userWallet, network = any())
+            }
+        }
+
+        @Test
+        fun `GIVEN extra id the built transfer does not carry WHEN onSwap CEX THEN refused before sending`() =
+            runTest {
+                // Arrange
+                val builtTxData = mockk<TransactionData.Uncompiled>(relaxed = true) {
+                    every { extras } returns null
+                }
+                stubExchangeData(buildCexSwapData(txExtraId = "not-a-tag", txTo = CEX_DEPOSIT_ADDRESS))
+                stubTransferTransaction(builtTxData)
+
+                // Act
+                val result = onSwapCex(hotStatus(Blockchain.XRP, isCoin = true), nativeSwapFee())
+
+                // Assert
+                assertThat(result).isEqualTo(SwapTransactionState.Error.UnknownError)
+                coVerify(exactly = 0) { sendTransactionUseCase(txData = any(), userWallet = any(), network = any()) }
+                coVerify(exactly = 0) { createAndSendGaslessTransactionUseCase(any(), any(), any()) }
+            }
+
+        private fun provideTestModels() = listOf(
+            SentModel(Blockchain.TON, isCoin = true, txExtraId = EXTRA_ID, expectedMemo = EXTRA_ID),
+            SentModel(Blockchain.TON, isCoin = false, txExtraId = EXTRA_ID, expectedMemo = EXTRA_ID),
+            SentModel(Blockchain.XRP, isCoin = true, txExtraId = EXTRA_ID, expectedMemo = EXTRA_ID),
+            SentModel(Blockchain.TON, isCoin = true, txExtraId = null, expectedMemo = null),
+            SentModel(Blockchain.Polygon, isCoin = false, txExtraId = null, expectedMemo = null),
+            SentModel(Blockchain.Polygon, isCoin = true, txExtraId = null, expectedMemo = null),
+        )
+    }
+
+    data class SourceModel(val blockchain: Blockchain, val isCoin: Boolean)
+
+    data class SentModel(
+        val blockchain: Blockchain,
+        val isCoin: Boolean,
+        val txExtraId: String?,
+        val expectedMemo: String?,
+    ) {
+        val builtExtras: TransactionExtras? = expectedMemo?.let { mockk<TransactionExtras>() }
+    }
+
+    private fun hotStatus(blockchain: Blockchain, isCoin: Boolean): SwapCurrencyStatus {
+        val status = buildSwapCurrencyStatus(
+            networkRawId = blockchain.toNetworkId(),
+            contractAddress = if (isCoin) "0" else TOKEN_CONTRACT,
+            isCoin = isCoin,
+            decimals = 6,
+            transactionExtrasType = blockchain.getSupportedTransactionExtras(),
+        )
+        return SwapCurrencyStatus(
+            userWallet = mockk<UserWallet.Hot>(relaxed = true),
+            status = status.status,
+            account = status.account,
+        )
+    }
+
+    private fun stubTransferTransaction(builtTxData: TransactionData.Uncompiled) {
+        coEvery {
+            createTransferTransactionUseCase(
+                amount = any(), fee = any(), memo = any(),
+                destination = any(), userWalletId = any(), network = any(),
+            )
+        } returns builtTxData.right()
+    }
+
     private fun stubReestimatedFee(value: String) {
         coEvery {
             getFeeUseCase(
@@ -320,16 +516,21 @@ internal class SwapInteractorImplOnSwapCexSendTest : SwapInteractorImplTestBase(
     private fun trxStatus(balance: String): CryptoCurrencyStatus =
         buildSwapCurrencyStatus(networkRawId = tronNetwork, amount = BigDecimal(balance), decimals = 6).status
 
-    private suspend fun onSwapCex(fromStatus: SwapCurrencyStatus, fee: SwapFee): SwapTransactionState = sut.onSwap(
+    private suspend fun onSwapCex(
+        fromStatus: SwapCurrencyStatus,
+        fee: SwapFee?,
+        isTangemPayWithdrawal: Boolean = false,
+        toStatus: SwapCurrencyStatus = buildSwapCurrencyStatus(),
+    ): SwapTransactionState = sut.onSwap(
         fromSwapCurrencyStatus = fromStatus,
-        toSwapCurrencyStatus = buildSwapCurrencyStatus(),
+        toSwapCurrencyStatus = toStatus,
         swapProvider = buildSwapProvider(ExchangeProviderType.CEX),
         swapData = null,
         amountToSwap = "10",
         balanceStatus = SwapBalanceStatus.Sufficient,
         fee = fee,
         expressOperationType = ExpressOperationType.SWAP,
-        isTangemPayWithdrawal = false,
+        isTangemPayWithdrawal = isTangemPayWithdrawal,
     )
 
     private fun swapFee(feeExtended: TransactionFeeExtended, feeToken: CryptoCurrencyStatus): SwapFee = SwapFee(
@@ -354,24 +555,12 @@ internal class SwapInteractorImplOnSwapCexSendTest : SwapInteractorImplTestBase(
         )
     }
 
-    private fun cexSwapData(): SwapDataModel = SwapDataModel(
-        toTokenAmount = SwapAmount(BigDecimal("9"), 6),
-        transaction = ExpressTransactionModel.CEX(
-            fromAmount = SwapAmount(BigDecimal("10"), 6),
-            toAmount = SwapAmount(BigDecimal("9"), 6),
-            txValue = null,
-            txId = "cex-tx-id",
-            txTo = CEX_DEPOSIT_ADDRESS,
-            txExtraId = null,
-            externalTxId = "ext-id",
-            externalTxUrl = "https://explorer/tx",
-            txExtraIdName = null,
-        ),
-    )
-
     private companion object {
         const val USDT_CONTRACT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
+        const val TOKEN_CONTRACT = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
+        const val EXTRA_ID = "123456"
         const val CEX_DEPOSIT_ADDRESS = "TCexDepositAddress"
+        const val FORMATTED_AMOUNT = "10 USDC"
         const val GASLESS_TX_HASH = "gasless-hash"
         const val NATIVE_TX_HASH = "native-hash"
         const val QUOTED_FEE = "6.4"

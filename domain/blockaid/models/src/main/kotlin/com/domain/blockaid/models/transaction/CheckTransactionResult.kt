@@ -10,4 +10,5 @@ data class CheckTransactionResult(
     val validation: ValidationResult,
     val description: String? = null,
     val simulation: SimulationResult,
+    val classification: String? = null,
 )

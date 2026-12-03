@@ -3,7 +3,6 @@ plugins {
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.kotlin.kapt)
-    alias(deps.plugins.ksp)
     id("configuration")
 }
 
@@ -18,11 +17,10 @@ dependencies {
     // endregion
 
     // region Other libraries
-    api(deps.moshi)
-    ksp(deps.moshi.kotlin.codegen)
     implementation(deps.androidx.annotation)
     implementation(deps.androidx.datastore)
     implementation(deps.arrow.core)
+    implementation(deps.moshi)
     // endregion
 
     // region Tangem dependencies

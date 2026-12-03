@@ -18,10 +18,15 @@ data class PolymarketPriceFeedKey(
     val windowSeconds: Int? = null,
 )
 
-/** First frame of every connection: price channels are served to CLOB API credentials only. */
+/**
+ * First frame of every connection: price channels are served to CLOB API credentials only.
+ * [chainlinkApiKey], when supplied, sits at top level next to [credentials] and unlocks Chainlink-backed feeds
+ * for the lifetime of that connection.
+ */
 @Serializable
 class PolymarketPriceAuthDto(
     @SerialName("auth") val credentials: Credentials,
+    @SerialName("chainlink_api_key") val chainlinkApiKey: String? = null,
 ) {
 
     @SerialName("op")
@@ -35,6 +40,16 @@ class PolymarketPriceAuthDto(
     ) {
 
         override fun toString(): String = "Credentials(REDACTED)"
+    }
+
+    /** Full authorization payload for a connection: CLOB L2 [credentials] plus optional [chainlinkApiKey]. */
+    data class Authorization(
+        val credentials: Credentials,
+        val chainlinkApiKey: String? = null,
+    ) {
+
+        override fun toString(): String =
+            "Authorization(credentials=REDACTED, hasChainlinkApiKey=${chainlinkApiKey != null})"
     }
 }
 
@@ -104,5 +119,6 @@ data class PolymarketPriceMessageDto(
 
     companion object {
         const val OP_ERROR = "error"
+        const val CODE_CHAINLINK_KEY_REQUIRED = "chainlink_key_required"
     }
 }

@@ -1,16 +1,17 @@
 package com.tangem.data.jointaccount.converter
 
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decode
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.store.datasource.jointaccount.models.JointAccountErrorDto
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.logging.TangemLogger
 
-internal class JointOperationCreateErrorConverter(moshi: Moshi) : Converter<Throwable, JointOperationCreateError> {
-
-    private val errorAdapter = moshi.adapter(JointAccountErrorDto::class.java)
+internal class JointOperationCreateErrorConverter(
+    private val errorBodyDecoder: NetworkJsonCodec,
+) : Converter<Throwable, JointOperationCreateError> {
 
     override fun convert(value: Throwable): JointOperationCreateError {
         if (value !is ApiResponseError.HttpException) return JointOperationCreateError.Failed(cause = value)
@@ -29,10 +30,7 @@ internal class JointOperationCreateErrorConverter(moshi: Moshi) : Converter<Thro
 
     /** The chain moved between the reading the operation was built on and the backend's own check */
     private fun ApiResponseError.HttpException.networkStateCode(): String? {
-        val code = errorBody
-            ?.let { body -> runCatching { errorAdapter.fromJson(body) }.getOrNull() }
-            ?.code
-            ?: return null
+        val code = errorBody?.let { body -> errorBodyDecoder.decode<JointAccountErrorDto>(body) }?.code ?: return null
 
         return code.takeIf { it in NETWORK_STATE_CODES }
     }

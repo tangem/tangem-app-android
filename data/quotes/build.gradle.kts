@@ -17,7 +17,6 @@ dependencies {
     // endregion
 
     // region Other libraries
-    api(deps.moshi)
     implementation(deps.androidx.annotation)
     implementation(deps.androidx.datastore)
     implementation(deps.arrow.core)

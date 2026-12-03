@@ -54,8 +54,6 @@ internal data class TangemBadgeStory(
     val onColorChange: (TangemBadgeColor) -> Unit,
 ) : StoryBookPage
 
-internal data object OpportunitiesBGStory : StoryBookPage
-
 internal data class TangemCheckboxStory(
     val isRoundedChecked: Boolean,
     val onRoundedCheckedChange: (Boolean) -> Unit,

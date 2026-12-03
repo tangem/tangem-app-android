@@ -6,6 +6,7 @@ import com.tangem.common.extensions.toHexString
 import com.tangem.core.analytics.api.*
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
+import com.tangem.core.analytics.models.OncePerSignInSessionEvent
 import com.tangem.core.analytics.models.OneTimePerSessionEvent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.FeatureCoroutineExceptionHandler
@@ -36,6 +37,7 @@ internal class DefaultAnalyticsEventHandler @Inject constructor(
     AnalyticsExceptionHandler,
     AnalyticsUserIdHandler,
     AnalyticsUserPropertiesHandler,
+    AnalyticsSessionHandler,
     ParamsInterceptorHolder {
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,6 +49,9 @@ internal class DefaultAnalyticsEventHandler @Inject constructor(
 
     private val paramsInterceptors = ConcurrentHashMap(staticInterceptors.associateBy { it.id() })
     private val throttledEventsState = ConcurrentHashMap<String, Long>()
+    // Touched only from analyticsScope: it runs one task at a time, so lock and sign-in stay in order with sends
+    private val signInSessionSentEventIds = mutableSetOf<String>()
+    private var isSignInSessionEnded = false
     private val analyticsMutex = Mutex()
 
     override fun addParamsInterceptor(interceptor: ParamsInterceptor) {
@@ -93,6 +98,9 @@ internal class DefaultAnalyticsEventHandler @Inject constructor(
             if (event is OneTimePerSessionEvent && !shouldSendThrottledEvent(event)) {
                 return@launch
             }
+            if (event is OncePerSignInSessionEvent && !shouldSendSignInSessionEvent(event)) {
+                return@launch
+            }
             val eventWithParams = event.withParams(applyParamsInterceptors(event))
             val eventFilter = filters.get().firstOrNull { it.canBeAppliedTo(eventWithParams) }
 
@@ -106,6 +114,17 @@ internal class DefaultAnalyticsEventHandler @Inject constructor(
                     }
                 }
             }
+        }
+    }
+
+    override fun onLockScreenShown() {
+        analyticsScope.launch { isSignInSessionEnded = true }
+    }
+
+    override fun onSignedIn() {
+        analyticsScope.launch {
+            signInSessionSentEventIds.clear()
+            isSignInSessionEnded = false
         }
     }
 
@@ -136,6 +155,14 @@ internal class DefaultAnalyticsEventHandler @Inject constructor(
                 .forEach { it.intercept(interceptedParams) }
         }
         return interceptedParams
+    }
+
+    /**
+     * Until the user signs in again, a screen opened before the lock can still send while the app switches to the
+     * lock screen. The user doesn't see it, so the send is dropped and doesn't take the slot of the next session.
+     */
+    private fun shouldSendSignInSessionEvent(event: OncePerSignInSessionEvent): Boolean {
+        return !isSignInSessionEnded && signInSessionSentEventIds.add(event.oneTimeEventId)
     }
 
     private fun shouldSendThrottledEvent(event: OneTimePerSessionEvent): Boolean {

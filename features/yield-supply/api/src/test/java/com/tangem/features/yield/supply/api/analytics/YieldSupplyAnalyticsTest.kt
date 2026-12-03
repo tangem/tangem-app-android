@@ -34,11 +34,11 @@ internal class YieldSupplyAnalyticsTest {
 
     @ParameterizedTest
     @MethodSource("provideInfoModels")
-    fun `GIVEN source WHEN Earning Screen Info Opened is built THEN Source sent only when present`(model: InfoModel) {
+    fun `GIVEN token and source WHEN Earning Screen Info Opened is built THEN each sent only when present`(model: InfoModel) {
         // Act
         val event = YieldSupplyAnalytics.EarningScreenInfoOpened(
-            token = "USDT",
-            blockchain = "Ethereum",
+            token = model.token,
+            blockchain = model.blockchain,
             source = model.source,
         )
 
@@ -49,16 +49,28 @@ internal class YieldSupplyAnalyticsTest {
 
     private fun provideInfoModels() = listOf(
         InfoModel(
+            token = "USDT",
+            blockchain = "Ethereum",
             source = null,
             expectedParams = mapOf("Token" to "USDT", "Blockchain" to "Ethereum"),
         ),
         InfoModel(
+            token = "USDT",
+            blockchain = "Ethereum",
             source = AnalyticsParam.ScreensSources.AllServices,
             expectedParams = mapOf("Token" to "USDT", "Blockchain" to "Ethereum", "Source" to "All Services"),
+        ),
+        InfoModel(
+            token = null,
+            blockchain = null,
+            source = AnalyticsParam.ScreensSources.AllServices,
+            expectedParams = mapOf("Source" to "All Services"),
         ),
     )
 
     internal data class InfoModel(
+        val token: String?,
+        val blockchain: String?,
         val source: AnalyticsParam.ScreensSources?,
         val expectedParams: Map<String, String>,
     )

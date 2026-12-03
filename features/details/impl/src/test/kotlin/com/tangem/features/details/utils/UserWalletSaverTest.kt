@@ -2,7 +2,7 @@ package com.tangem.features.details.utils
 
 import arrow.core.Either
 import com.tangem.common.core.TangemError
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -17,7 +17,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.details.impl.R
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import io.mockk.*
@@ -32,7 +32,7 @@ internal class UserWalletSaverTest {
     private val coldUserWalletBuilderFactory: ColdUserWalletBuilder.Factory = mockk()
     private val messageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val router: Router = mockk(relaxUnitFun = true)
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles = mockk()
+    private val addressSyncAvailability: AddressSyncAvailability = mockk()
 
     private val scanResponse: ScanResponse = mockk()
     private val userWalletId: UserWalletId = UserWalletId("011")
@@ -42,7 +42,7 @@ internal class UserWalletSaverTest {
 
     @BeforeEach
     fun setUp() {
-        every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns false
+        every { addressSyncAvailability.isAvailable(any()) } returns false
     }
 
     @Test
@@ -121,9 +121,9 @@ internal class UserWalletSaverTest {
     }
 
     @Test
-    fun `GIVEN onSuccess AND save success AND addressSync disabled WHEN scanAndSaveUserWallet THEN popTo Wallet`() =
+    fun `GIVEN onSuccess AND save success AND address sync unavailable WHEN scanAndSaveUserWallet THEN popTo Wallet`() =
         runTest {
-            every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns false
+            every { addressSyncAvailability.isAvailable(any()) } returns false
             mockScanSuccess(scanResponse)
             mockBuilderReturns(userWallet)
             coEvery { saveWalletUseCase.invoke(userWallet, false, any()) } returns Either.Right(Unit)
@@ -136,9 +136,9 @@ internal class UserWalletSaverTest {
         }
 
     @Test
-    fun `GIVEN onSuccess AND save success AND addressSync enabled WHEN scanAndSaveUserWallet THEN push Onboarding`() =
+    fun `GIVEN onSuccess AND save success AND address sync available WHEN scanAndSaveUserWallet THEN push Onboarding`() =
         runTest {
-            every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns true
+            every { addressSyncAvailability.isAvailable(any()) } returns true
             mockScanSuccess(scanResponse)
             mockBuilderReturns(userWallet)
             coEvery { saveWalletUseCase.invoke(userWallet, false, any()) } returns Either.Right(Unit)
@@ -277,7 +277,7 @@ internal class UserWalletSaverTest {
             coldUserWalletBuilderFactory = coldUserWalletBuilderFactory,
             messageSender = messageSender,
             router = router,
-            onboardingV2FeatureToggles = onboardingV2FeatureToggles,
+            addressSyncAvailability = addressSyncAvailability,
         )
     }
 

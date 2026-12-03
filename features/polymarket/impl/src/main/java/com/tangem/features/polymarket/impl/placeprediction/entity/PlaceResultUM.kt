@@ -14,6 +14,7 @@ internal sealed interface PlaceResultUM {
         val shares: BigDecimal?,
         val fee: BigDecimal? = null,
         val total: BigDecimal? = null,
+        val executionPrice: BigDecimal? = null,
     ) : PlaceResultUM
 
     data class PartiallyFilled(
@@ -22,6 +23,7 @@ internal sealed interface PlaceResultUM {
         val requestedCollateral: BigDecimal,
         val shares: BigDecimal?,
         val total: BigDecimal? = null,
+        val executionPrice: BigDecimal? = null,
     ) : PlaceResultUM
 
     data class NotFilled(override val placedAt: Long) : PlaceResultUM

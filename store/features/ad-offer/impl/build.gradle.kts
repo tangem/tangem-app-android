@@ -32,7 +32,6 @@ dependencies {
     implementation(deps.androidx.datastore.core)
     implementation(deps.coil)
     implementation(deps.kotlin.coroutines)
-    implementation(deps.moshi)
 
     /* DI */
     implementation(deps.hilt.android)

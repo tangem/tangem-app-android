@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.common.uri.PromoPageUrlValidator
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.marketing.PromoPageRepository
 import com.tangem.domain.models.wallet.isLocked

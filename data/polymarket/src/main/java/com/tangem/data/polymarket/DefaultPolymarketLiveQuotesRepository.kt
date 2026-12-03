@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -33,7 +34,7 @@ internal class DefaultPolymarketLiveQuotesRepository @Inject constructor(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun observeBuyBook(assetId: String): Flow<PolymarketBuyBook?> {
         val keys = setOf(assetId)
-        return subscriptions.observeState(keys).flatMapLatest { state ->
+        val books = subscriptions.observeState(keys).flatMapLatest { state ->
             if (state != SocketState.Connected) return@flatMapLatest flowOf(null)
             channelFlow<PolymarketBuyBook?> {
                 val tracker = PolymarketBuyBookTracker()
@@ -44,6 +45,10 @@ internal class DefaultPolymarketLiveQuotesRepository @Inject constructor(
                 // The parent screen may already own this subscription. Request a snapshot for the new depth tracker.
                 subscriptions.resubscribe(keys)
             }
+        }
+        return channelFlow {
+            launch(start = CoroutineStart.UNDISPATCHED) { subscriptions.observe(keys).collect() }
+            books.collect(::send)
         }.conflate().distinctUntilChanged().flowOn(dispatchers.default)
     }
 

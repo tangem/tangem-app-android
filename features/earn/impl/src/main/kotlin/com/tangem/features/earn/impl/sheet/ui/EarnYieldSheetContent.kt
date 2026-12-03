@@ -43,6 +43,7 @@ import com.tangem.core.ui.res.generated.icons.ic_chevron_right_20
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.impl.sheet.ui.state.EarnYieldRowUM
 import com.tangem.features.earn.impl.sheet.ui.state.EarnYieldSheetUM
+import com.tangem.features.earn.impl.ui.EarnBadge
 import kotlinx.collections.immutable.persistentListOf
 
 private val PROVIDER_ICON_SIZE = 40.dp
@@ -116,7 +117,7 @@ private fun ActiveRow(row: EarnYieldRowUM) {
 private fun InactiveRow(row: EarnYieldRowUM) {
     YieldRowLayout(
         row = row,
-        subtitleSlot = row.risk?.let { risk -> { RiskBadge(badge = risk) } },
+        subtitleSlot = row.risk?.let { risk -> { EarnBadge(badge = risk) } },
         valueSlot = {
             AccentRowText(
                 text = row.rate,
@@ -183,19 +184,6 @@ private fun AccentRowText(text: TextReference, style: TextStyle, textAlign: Text
         textAlign = textAlign,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-    )
-}
-
-@Composable
-private fun RiskBadge(badge: TangemBadgeUM) {
-    TangemBadge(
-        text = badge.text,
-        variant = badge.variant,
-        status = badge.status,
-        size = badge.size,
-        iconStart = badge.iconStart,
-        iconEnd = badge.iconEnd,
-        contentDescription = badge.contentDescription,
     )
 }
 

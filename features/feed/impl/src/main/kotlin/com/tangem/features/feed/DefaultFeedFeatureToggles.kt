@@ -9,4 +9,9 @@ internal class DefaultFeedFeatureToggles(
 
     override val isCategoryFiltersRedesignEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19514_CATEGORY_FILTERS_REDESIGN_ENABLED)
+
+    override val isGetAndSwapPortfolioBlockEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(
+            FeatureToggles.TWI_1975_MARKETS_CHARTS_CHANGE_BUTTON_ADD_FUNDS_ENABLED,
+        )
 }

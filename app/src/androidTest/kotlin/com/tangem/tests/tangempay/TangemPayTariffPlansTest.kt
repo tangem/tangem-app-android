@@ -7,7 +7,6 @@ import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.assertUrlOpenedStartingWith
 import com.tangem.common.utils.stubExternalUrlOpening
 import com.tangem.core.res.R as CoreResR
-import com.tangem.core.ui.R as CoreUiR
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.scenarios.*
 import com.tangem.screens.VirtualAccountRequisitesBottomSheetPageObject
@@ -124,7 +123,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
                 assertTangemPayTariffRequestSentOnce("plan order", ordersBefore, ::getTangemPayPlanOrderRequestCount)
             }
             step("Complete the '$basicPlan' card issuing") { completeTangemPayOnboardingBasicCardIssuing(planBasicState) }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan(assertMenuItems = true) }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan(expectedPlanName = basicPlan) }
             step("Assert current plan is '$basicPlan'") { assertTangemPayCurrentPlanName(basicPlan) }
         }
     }
@@ -262,7 +261,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
                 onTangemPayMainScreen { awaitingDepositBannerAddFundsButton.assertIsDisplayed() }
             }
             val cancelsBefore = getTangemPayCancelPlanOrderRequestCount()
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan() }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan() }
             step("Assert the awaiting-payment notification is displayed") {
                 awaitSuccess {
                     onTangemPayCurrentPlanScreen {
@@ -331,7 +330,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             step("Assert the plan fee transaction is displayed") {
                 assertTangemPayTransactionRowDisplayed(planFeeTransaction)
             }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan(assertMenuItems = true) }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan(expectedPlanName = plusPlan) }
             step("Assert current plan is '$plusPlan'") { assertTangemPayCurrentPlanName(plusPlan) }
         }
     }
@@ -349,7 +348,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay payment account") { openTangemPay() }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan(assertMenuItems = true) }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan(expectedPlanName = basicPlan) }
             step("Open plan selection") { openTangemPayChangePlan() }
             step("Open 'Compare plans' sheet") { openTangemPayComparePlans(basicPlan) }
             step("Scroll to the '$maxCardsIssuedAttribute' comparison section") {
@@ -380,7 +379,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay payment account") { openTangemPay() }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan() }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan(expectedPlanName = basicPlan) }
             step("Assert current plan is '$basicPlan'") { assertTangemPayCurrentPlanName(basicPlan) }
             step("Assert '$cardRelatedSection' section is displayed") {
                 onTangemPayCurrentPlanScreen { sectionHeader(cardRelatedSection).assertIsDisplayed() }
@@ -431,7 +430,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             }
             step("Complete the plan order in WireMock") { stageTangemPayPlanOrderCompleted(planPlusState) }
             step("Pull to refresh Tangem Pay") { pullToRefreshTangemPay() }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan(assertMenuItems = true) }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan(expectedPlanName = plusPlan) }
             step("Assert current plan is '$plusPlan'") { assertTangemPayCurrentPlanName(plusPlan) }
         }
     }
@@ -449,7 +448,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay payment account") { openTangemPay() }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan(assertMenuItems = true) }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan(expectedPlanName = basicPlan) }
             step("Open plan selection") { openTangemPayChangePlan() }
             step("Assert '$plusPlan' plan is displayed") {
                 onTangemPaySelectPlanScreen { title.assertTextEquals(plusPlan) }
@@ -469,7 +468,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             step("Assert the plan fee transaction is displayed") {
                 assertTangemPayTransactionRowDisplayed(planFeeTransaction)
             }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan() }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan() }
             step("Assert current plan is '$plusPlan'") { assertTangemPayCurrentPlanName(plusPlan) }
             step("Assert the plan order request was sent once") {
                 assertTangemPayTariffRequestSentOnce("plan order", ordersBefore, ::getTangemPayPlanOrderRequestCount)
@@ -501,7 +500,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
                 onTangemPayMainScreen { cardTileWithDigits(cardLastDigits).assertIsDisplayed() }
             }
             val cancelsBefore = getTangemPayCancelPlanOrderRequestCount()
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan() }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan() }
             step("Click on 'Cancel $plusPlan, move to $basicPlan' button") {
                 awaitSuccess { onTangemPayCurrentPlanScreen { notificationButton.assertIsDisplayed() } }
                 onTangemPayCurrentPlanScreen { notificationButton.performClick() }
@@ -526,7 +525,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             step("Assert the card is still displayed") {
                 onTangemPayMainScreen { cardTileWithDigits(cardLastDigits).assertIsDisplayed() }
             }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan(assertMenuItems = true) }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan(expectedPlanName = basicPlan) }
             step("Assert current plan is '$basicPlan'") { assertTangemPayCurrentPlanName(basicPlan) }
         }
     }
@@ -544,7 +543,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay payment account") { openTangemPay() }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan(assertMenuItems = true) }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan(expectedPlanName = plusPlan) }
             step("Assert current plan is '$plusPlan'") { assertTangemPayCurrentPlanName(plusPlan) }
             step("Assert '$visaProgrammeAttribute' row is displayed") {
                 onTangemPayCurrentPlanScreen {
@@ -606,7 +605,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay payment account") { openTangemPay() }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan(assertMenuItems = true) }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan(expectedPlanName = plusPlan) }
             step("Assert the pending downgrade notification is displayed") {
                 awaitSuccess {
                     onTangemPayCurrentPlanScreen {
@@ -677,18 +676,14 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             step("Click on 'More' button") {
                 onTangemPayMainScreen { moreActionsButton.performClick() }
             }
-            step("Assert 'Current plan' menu item has the arrows icon") {
-                awaitSuccess {
-                    onTangemPayMainScreen {
-                        currentPlanMenuItemIcon(CoreUiR.drawable.ic_arrow_refresh_20).assertIsDisplayed()
-                    }
-                }
+            step("Assert 'Change plan' menu item is displayed") {
+                awaitSuccess { onTangemPayMainScreen { changePlanMenuItem.assertIsDisplayed() } }
             }
-            step("Assert 'Current plan' menu item is clickable") {
-                onTangemPayMainScreen { currentPlanMenuItem.assertHasClickAction() }
+            step("Assert 'Change plan' menu item is clickable") {
+                onTangemPayMainScreen { changePlanMenuItem.assertHasClickAction() }
             }
-            step("Click on 'Current plan' menu item") {
-                onTangemPayMainScreen { currentPlanMenuItem.performClick() }
+            step("Click on 'Change plan' menu item") {
+                onTangemPayMainScreen { changePlanMenuItem.performClick() }
             }
             step("Assert 'Current plan' screen is displayed") {
                 awaitSuccess { onTangemPayCurrentPlanScreen { screen.assertIsDisplayed() } }
@@ -792,7 +787,7 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay payment account") { openTangemPay() }
-            step("Open 'Current plan' screen") { openTangemPayCurrentPlan() }
+            step("Open 'Current plan' screen via 'Change plan'") { openTangemPayCurrentPlan() }
             step("Stub the external browser so the tariffs document is not actually opened") {
                 stubExternalUrlOpening()
             }

@@ -2,8 +2,8 @@ package com.tangem.features.feed.ui.v2
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.image.TangemIconUM
 
 @Composable
 internal fun FeedNavActionButton(icon: ImageVector, onClick: () -> Unit, isDimmed: Boolean = false) {
