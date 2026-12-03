@@ -922,9 +922,37 @@ internal class DefaultOnboardingRepositoryTest {
                 assertThat(actual).isEqualTo(expected.right())
             }
 
+        @Test
+        fun `GIVEN active sepa route WHEN getAllBankCredentials THEN it is converted`() = runTest {
+            // Arrange
+            val response = BankCredentialsListResponse(
+                result = listOf(sepaResult(status = "ACTIVE", iban = "DE89370400440532013000")),
+            )
+            coEvery { tangemPayApi.getAllBankCredentials(AUTH_HEADER, PRODUCT_INSTANCE_ID, "all") } returns
+                ApiResponse.Success(response)
+
+            // Act
+            val actual = repository.getAllBankCredentials(USER_WALLET_ID, PRODUCT_INSTANCE_ID)
+
+            // Assert
+            val expected = MockBankCredentials.bankCredentials(
+                type = "sepa",
+                beneficiaryName = "",
+                beneficiaryAddress = "",
+                beneficiaryBankName = "",
+                beneficiaryBankAddress = "",
+                accountNumber = "",
+                routingNumber = "",
+                rail = "SEPA",
+                iban = "DE89370400440532013000",
+                status = BankCredentials.Status.ACTIVE,
+            )
+            assertThat(actual).isEqualTo(listOf(expected).right())
+        }
+
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN no fiat route WHEN getAllBankCredentials THEN error`(response: BankCredentialsListResponse) =
+        fun `GIVEN no route to pay into WHEN getAllBankCredentials THEN error`(response: BankCredentialsListResponse) =
             runTest {
                 // Arrange
                 coEvery { tangemPayApi.getAllBankCredentials(AUTH_HEADER, PRODUCT_INSTANCE_ID, "all") } returns
@@ -959,7 +987,16 @@ internal class DefaultOnboardingRepositoryTest {
             BankCredentialsListResponse(
                 result = listOf(bankCredentialsResult(type = "fiat", rail = "SPEI", accountNumber = null)),
             ),
+            BankCredentialsListResponse(result = listOf(sepaResult(status = "PENDING", iban = null))),
+            BankCredentialsListResponse(result = listOf(sepaResult(status = "CLOSED", iban = null))),
+            BankCredentialsListResponse(
+                result = listOf(sepaResult(status = "CLOSED", iban = "DE89370400440532013000")),
+            ),
+            BankCredentialsListResponse(result = listOf(sepaResult(status = "ACTIVE", iban = null))),
         )
+
+        private fun sepaResult(status: String, iban: String?) =
+            bankCredentialsResult(type = "sepa", rail = "SEPA", accountNumber = null).copy(status = status, iban = iban)
 
         private fun expectedCredentials(type: String, rail: String, accountNumber: String) =
             MockBankCredentials.bankCredentials(

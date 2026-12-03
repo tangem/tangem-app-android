@@ -59,7 +59,7 @@ import javax.inject.Inject
 
 private const val VALID_STATUS = "valid"
 private const val ALL_RAILS = "all"
-private const val FIAT_BANK_CREDENTIALS_TYPE = "fiat"
+private val BANK_CREDENTIALS_TYPES = listOf("fiat", "sepa")
 
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
 internal class DefaultOnboardingRepository @Inject constructor(
@@ -179,10 +179,10 @@ internal class DefaultOnboardingRepository @Inject constructor(
                 rails = ALL_RAILS,
             )
         }.flatMap { response ->
+            val converter = bankCredentialsConverter()
             val credentials = response.result.orEmpty()
-                .filter { it.type.equals(FIAT_BANK_CREDENTIALS_TYPE, ignoreCase = true) }
-                .filterNot { it.accountNumber.isNullOrBlank() }
-                .map(bankCredentialsConverter()::convert)
+                .filter { result -> BANK_CREDENTIALS_TYPES.any { it.equals(result.type, ignoreCase = true) } }
+                .mapNotNull { result -> converter.convert(result).takeIf(BankCredentials::canTakeDeposits) }
             if (credentials.isEmpty()) TangemPayApiError.UnknownWithoutCode.left() else credentials.right()
         }
     }

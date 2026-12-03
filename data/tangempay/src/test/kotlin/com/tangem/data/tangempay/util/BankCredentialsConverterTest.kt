@@ -194,6 +194,84 @@ internal class BankCredentialsConverterTest {
         assertThat(actual.depositLimit).isNull()
     }
 
+    @Test
+    fun `GIVEN sepa response WHEN convert THEN sepa fields mapped and the bank read from its sepa keys`() {
+        // Arrange
+        val response = sepaResult(iban = "DE89 3704 0044 0532 0130 00")
+
+        // Act
+        val actual = converter.convert(response)
+
+        // Assert
+        val expected = BankCredentials(
+            type = "sepa",
+            beneficiaryName = "Ivan Ivanov",
+            beneficiaryAddress = "",
+            beneficiaryBankName = "Commerzbank",
+            beneficiaryBankAddress = "Kaiserplatz, 60311 Frankfurt am Main, DE",
+            accountNumber = "",
+            routingNumber = "",
+            rail = "SEPA",
+            transferMessage = null,
+            depositFee = fixedFee("1.00", currency = "EUR"),
+            depositLimit = null,
+            amountLimits = AmountLimits(min = BigDecimal("2"), max = null, currency = "EUR"),
+            iban = "DE89370400440532013000",
+            bic = "COBADEFFXXX",
+            paymentReference = "TNGM-7F3K",
+            status = BankCredentials.Status.ACTIVE,
+        )
+        assertThat(actual).isEqualTo(expected)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideIbanModels")
+    fun `GIVEN IBAN WHEN convert THEN stored without spaces`(model: IbanModel) {
+        // Act
+        val actual = converter.convert(sepaResult(iban = model.iban))
+
+        // Assert
+        assertThat(actual.iban).isEqualTo(model.expected)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideStatusModels")
+    fun `GIVEN sepa status WHEN convert THEN mapped ignoring case and unknown kept as unknown`(model: StatusModel) {
+        // Act
+        val actual = converter.convert(sepaResult(status = model.status))
+
+        // Assert
+        assertThat(actual.status).isEqualTo(model.expected)
+    }
+
+    @Test
+    fun `GIVEN blank BIC and payment reference WHEN convert THEN they are dropped`() {
+        // Arrange
+        val response = sepaResult(bic = " ", paymentReference = "")
+
+        // Act
+        val actual = converter.convert(response)
+
+        // Assert
+        assertThat(actual.bic to actual.paymentReference).isEqualTo(null to null)
+    }
+
+    private fun provideIbanModels() = listOf(
+        IbanModel(iban = "DE89 3704 0044 0532 0130 00", expected = "DE89370400440532013000"),
+        IbanModel(iban = "DE89370400440532013000", expected = "DE89370400440532013000"),
+        IbanModel(iban = " DE89\t3704 0044 0532 0130 00 ", expected = "DE89370400440532013000"),
+        IbanModel(iban = "   ", expected = null),
+        IbanModel(iban = null, expected = null),
+    )
+
+    private fun provideStatusModels() = listOf(
+        StatusModel(status = "ACTIVE", expected = BankCredentials.Status.ACTIVE),
+        StatusModel(status = "pending", expected = BankCredentials.Status.PENDING),
+        StatusModel(status = "CLOSED", expected = BankCredentials.Status.CLOSED),
+        StatusModel(status = "PAUSED", expected = BankCredentials.Status.UNKNOWN),
+        StatusModel(status = null, expected = null),
+    )
+
     private fun provideTestModels() = listOf(
         FeeModel(fee = legacyFee(type = "flat", amount = "1.00"), expected = fixedFee("1.00"), isMxnEnabled = false),
         FeeModel(
@@ -397,6 +475,39 @@ internal class BankCredentialsConverterTest {
         amountLimits = amountLimits,
         exchangeRate = exchangeRate,
     )
+
+    private fun sepaResult(
+        iban: String? = "DE89370400440532013000",
+        bic: String? = "COBADEFFXXX",
+        paymentReference: String? = "TNGM-7F3K",
+        status: String? = "ACTIVE",
+    ) = BankCredentialsResponse.Result(
+        type = "sepa",
+        beneficiaryName = "Ivan Ivanov",
+        beneficiaryAddress = null,
+        beneficiaryBankName = null,
+        beneficiaryBankAddress = null,
+        accountNumber = null,
+        routingNumber = null,
+        rail = "SEPA",
+        transferMessage = null,
+        fee = null,
+        depositFee = sharedFee(type = "SEPA_ONRAMP", calculationType = "FIXED", amount = "1.00", currency = "EUR"),
+        depositLimit = null,
+        amountLimits = AmountLimitsResponse(min = BigDecimal("2"), max = null, currency = "EUR"),
+        exchangeRate = null,
+        status = status,
+        currency = "EUR",
+        iban = iban,
+        bic = bic,
+        bankName = "Commerzbank",
+        bankAddress = "Kaiserplatz, 60311 Frankfurt am Main, DE",
+        paymentReference = paymentReference,
+    )
+
+    data class IbanModel(val iban: String?, val expected: String?)
+
+    data class StatusModel(val status: String?, val expected: BankCredentials.Status?)
 
     data class FeeModel(
         val fee: BankCredentialsResponse.LegacyFee?,

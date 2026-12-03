@@ -18,8 +18,8 @@ internal class BankCredentialsConverter(
             type = value.type.orEmpty(),
             beneficiaryName = value.beneficiaryName.orEmpty(),
             beneficiaryAddress = value.beneficiaryAddress.orEmpty(),
-            beneficiaryBankName = value.beneficiaryBankName.orEmpty(),
-            beneficiaryBankAddress = value.beneficiaryBankAddress.orEmpty(),
+            beneficiaryBankName = (value.beneficiaryBankName ?: value.bankName).orEmpty(),
+            beneficiaryBankAddress = (value.beneficiaryBankAddress ?: value.bankAddress).orEmpty(),
             accountNumber = value.accountNumber.orEmpty(),
             routingNumber = value.routingNumber.orEmpty(),
             rail = value.rail?.takeIf(String::isNotBlank),
@@ -32,6 +32,10 @@ internal class BankCredentialsConverter(
             depositLimit = convertDepositLimit(value.depositLimit),
             exchangeRate = convertExchangeRate(value.exchangeRate),
             amountLimits = value.amountLimits?.let(AmountLimitsConverter::convert),
+            iban = value.iban?.filterNot(Char::isWhitespace)?.ifEmpty { null },
+            bic = value.bic?.takeIf(String::isNotBlank),
+            paymentReference = value.paymentReference?.takeIf(String::isNotBlank),
+            status = value.status?.let(BankCredentials.Status::fromString),
         )
     }
 
