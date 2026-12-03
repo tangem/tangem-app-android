@@ -72,7 +72,10 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
                 MoneyAccountCurrency.USD -> usdValue
                 MoneyAccountCurrency.EUR -> MoneyAccountStatusValue.Empty
             }
-            AccountStatus.Money(account = Account.Money(userWalletId = userWalletId, currency = currency), value = value)
+            AccountStatus.Money(
+                account = Account.Money(userWalletId = userWalletId, currency = currency),
+                value = value,
+            )
         }
     }
 
