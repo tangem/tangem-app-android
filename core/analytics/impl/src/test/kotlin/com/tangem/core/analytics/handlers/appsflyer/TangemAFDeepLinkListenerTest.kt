@@ -73,7 +73,7 @@ internal class TangemAFDeepLinkListenerTest {
     }
 
     @Test
-    fun `GIVEN a link params handler throws WHEN onDeepLinking THEN the next handler still gets the link`() {
+    fun `GIVEN a link params handler throws WHEN onDeepLinking THEN later handlers still run`() {
         // Arrange
         every { firstLinkParamsHandler.handle(deepLink = any()) } throws IllegalStateException("broken")
         val deepLinkResult = createFoundResult(
@@ -92,6 +92,7 @@ internal class TangemAFDeepLinkListenerTest {
 
         // Assert
         verify(exactly = 1) { secondLinkParamsHandler.handle(deepLink = any()) }
+        verify(exactly = 1) { responseHandler.onResponded() }
     }
 
     private fun provideTestModels() = listOf(
