@@ -54,6 +54,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.math.BigInteger
+import kotlin.coroutines.cancellation.CancellationException
 
 class CreateAndSendEvmGaslessTransactionUseCase(
     private val walletManagersFacade: WalletManagersFacade,
@@ -137,9 +138,13 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         fee = fee,
         resolveExecutorNonce = EthereumGaslessDataProvider::readGaslessExecutorNonce,
     ) { context, signedData ->
-        ensure(register(context.signedPayload(signedData))) {
-            GaslessSendFailure.NotSent(SendTransactionError.DataError(NOT_REGISTERED_MESSAGE))
+        // Under NonCancellable the caller's cancellation never reaches register: this is register's own timeout
+        val isRegistered = try {
+            register(context.signedPayload(signedData))
+        } catch (e: CancellationException) {
+            raise(GaslessSendFailure.NotSent(SendTransactionError.DataError(e.message)))
         }
+        ensure(isRegistered) { GaslessSendFailure.NotSent(SendTransactionError.DataError(NOT_REGISTERED_MESSAGE)) }
     }
 
     /** [beforeRequest] runs after the signature, cannot be cancelled and, when it raises or throws, nothing is sent */
