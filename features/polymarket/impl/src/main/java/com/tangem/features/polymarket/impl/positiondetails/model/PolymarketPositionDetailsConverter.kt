@@ -10,12 +10,14 @@ import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.formatPolymarketShares
 import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
 import com.tangem.features.polymarket.impl.common.formatSlippagePercent
 import com.tangem.features.polymarket.impl.common.outcomeAccent
+import com.tangem.features.polymarket.impl.common.resolvePositionOutcomePresentation
 import com.tangem.features.polymarket.impl.common.toBubbleVariant
 import com.tangem.features.polymarket.impl.common.toPolymarketPnl
 import com.tangem.features.polymarket.impl.common.toResolutionSourceUM
@@ -41,6 +43,7 @@ internal class PolymarketPositionDetailsConverter :
         val entryPrice = position.avgPrice.formatPolymarketPrice(isResolved = isResolved)
         val currentPrice = position.curPrice.formatPolymarketPrice(isResolved = isResolved)
         val positionIconUrl = position.iconUrl?.takeIf(String::isNotBlank)
+        val outcomePresentation = resolveOutcomePresentation(position, matchingEvent, matchingMatch)
 
         return Content.Data(
             summary = PolymarketPositionDetailsUM.Summary(
@@ -61,8 +64,8 @@ internal class PolymarketPositionDetailsConverter :
                     },
                 ),
                 currentValue = stringReference(position.currentValue.formatPolymarketMoney()),
-                outcomeLabel = stringReference(position.outcome),
-                outcomeVariant = position.outcomeAccent.toBubbleVariant(),
+                outcomeLabel = stringReference(outcomePresentation?.title ?: position.outcome),
+                outcomeVariant = (outcomePresentation?.accent ?: position.outcomeAccent).toBubbleVariant(),
                 payout = position.size.takeIf { position.hasPayoutEstimate }
                     ?.let { stringReference(it.formatPolymarketMoney()) },
             ),
@@ -88,6 +91,13 @@ internal class PolymarketPositionDetailsConverter :
             },
         )
     }
+
+    private fun resolveOutcomePresentation(
+        position: PolymarketPosition.Open,
+        event: PolymarketEvent?,
+        match: PolymarketSoccerEvent?,
+    ): PolymarketOutcomePresentation? = match?.resolvePositionOutcomePresentation(position)
+        ?: event?.resolvePositionOutcomePresentation(position)
 
     private fun statusLabel(position: PolymarketPosition.Open): Int = when (position.resolutionStatus) {
         PolymarketResolutionStatus.OPEN -> R.string.prediction_positions_open
