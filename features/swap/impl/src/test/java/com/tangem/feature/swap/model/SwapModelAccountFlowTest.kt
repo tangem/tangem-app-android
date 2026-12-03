@@ -1525,6 +1525,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
 
         // Assert
         verify(exactly = 0) { predictionFundingWindow.openForDeposit(any()) }
+        verify(exactly = 0) { predictionFundingWindow.open(any()) }
         verify { router.replaceAll(SwapRoute.Success) }
         model.onDestroy()
     }
