@@ -198,25 +198,23 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
 
         // Assert
-        verify(exactly = 1) { reconcileDeposits.reconcileOncePerLaunch(ADDRESSES) }
+        verify(exactly = 1) { reconcileDeposits.reconcileOncePerLaunch(ADDRESSES, null) }
     }
 
-    @ParameterizedTest
-    @MethodSource("provideUnreadBalances")
-    fun `GIVEN the balance read fails WHEN invoke THEN a launch deposits scan follows the error`(
-        model: UnreadBalanceModel,
-    ) = runTest {
+    @Test
+    fun `GIVEN the balance read fails WHEN invoke THEN the launch deposits scan gets the error`() = runTest {
         // Arrange
+        val error = PolymarketAuthError.Unknown(httpCode = 500, detail = null)
         coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
         coEvery { getWalletStatus.invoke(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
-        coEvery { getBalance.invoke(ADDRESSES) } returns model.error.left()
+        coEvery { getBalance.invoke(ADDRESSES) } returns error.left()
         val store = createStore(testScope = this)
 
         // Act
         createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
 
         // Assert
-        verify(exactly = model.expectedScans) { reconcileDeposits.reconcileOncePerLaunch(ADDRESSES) }
+        verify(exactly = 1) { reconcileDeposits.reconcileOncePerLaunch(ADDRESSES, error) }
     }
 
     @ParameterizedTest
@@ -234,7 +232,7 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
 
         // Assert
-        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any()) }
+        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any(), any()) }
     }
 
     @Test
@@ -248,7 +246,7 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
 
         // Assert
-        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any()) }
+        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any(), any()) }
     }
 
     @Test
@@ -263,7 +261,7 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
 
         // Assert
-        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any()) }
+        verify(exactly = 0) { reconcileDeposits.reconcileOncePerLaunch(any(), any()) }
     }
 
     @Nested
@@ -920,15 +918,6 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         coEvery { getBalance.invoke(ADDRESSES) } returns
             PolymarketBalanceAllowance(balance = balance, allowances = null).right()
     }
-
-    private fun provideUnreadBalances() = listOf(
-        UnreadBalanceModel(error = PolymarketAuthError.Network, expectedScans = 0),
-        UnreadBalanceModel(error = PolymarketAuthError.RateLimited, expectedScans = 0),
-        UnreadBalanceModel(error = PolymarketAuthError.Unknown(httpCode = 500, detail = null), expectedScans = 1),
-        UnreadBalanceModel(error = PolymarketAuthError.Unknown(httpCode = null, detail = null), expectedScans = 1),
-    )
-
-    internal data class UnreadBalanceModel(val error: PolymarketAuthError, val expectedScans: Int)
 
     private fun provideUnusableCredentials() = listOf(
         PolymarketAuthError.KeyNotFound,

@@ -162,9 +162,7 @@ internal class DefaultPredictionAccountStatusFetcher @Inject constructor(
                     }
                     // Throttled, offline or rejected: the balance is unknown, not zero
                     else -> {
-                        if (error !is PolymarketAuthError.Network && error !is PolymarketAuthError.RateLimited) {
-                            reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses)
-                        }
+                        reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses, balanceError = error)
                         logger.e("Prediction collateral is unavailable: $error")
                         if (shouldRefreshPositions) {
                             keepCollateralWithPositions(userWalletId = userWalletId, positions = positions.await())
@@ -174,7 +172,7 @@ internal class DefaultPredictionAccountStatusFetcher @Inject constructor(
                 }
             },
             ifRight = { balanceAllowance ->
-                reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses)
+                reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses, balanceError = null)
                 activeMerge(balance = balanceAllowance.balance, positions = positions.await())
             },
         )
