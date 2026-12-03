@@ -229,6 +229,147 @@ internal class PolymarketSessionKeyOperationRunnerTest {
     }
 
     @Nested
+    inner class InFlight {
+
+        @Test
+        fun `GIVEN a toggle runs WHEN asked THEN an own operation is in flight`() = runTest {
+            // Arrange
+            coEvery { manage.setEnabled(USER_WALLET_ID, OWN, false) } coAnswers { awaitCancellation() }
+            val runner = runner()
+            runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.SetEnabled(OWN, isEnabled = false))
+            runCurrent()
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isTrue()
+        }
+
+        @Test
+        fun `GIVEN the operation finished WHEN asked THEN nothing is in flight`() = runTest {
+            // Arrange
+            every { manage.revoke(USER_WALLET_ID, FOREIGN) } returns flowOf(
+                PolymarketSessionKeyProgress.Finished(key(FOREIGN, PolymarketSessionKeyStatus.REVOKED).right()),
+            )
+            val runner = runner()
+            runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.Revoke(FOREIGN))
+            advanceUntilIdle()
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @Test
+        fun `GIVEN the operation failed WHEN asked THEN nothing is in flight`() = runTest {
+            // Arrange
+            every { manage.revoke(USER_WALLET_ID, FOREIGN) } returns flowOf(
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.RevocationFailed(key(FOREIGN)).left(),
+                ),
+            )
+            val runner = runner()
+            runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.Revoke(FOREIGN))
+            advanceUntilIdle()
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @Test
+        fun `GIVEN the operation threw WHEN asked THEN nothing is in flight`() = runTest {
+            // Arrange
+            every { manage.revoke(USER_WALLET_ID, FOREIGN) } returns flow { throw IllegalStateException("keystore") }
+            val runner = runner()
+            runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.Revoke(FOREIGN))
+            advanceUntilIdle()
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @Test
+        fun `GIVEN another wallet runs an operation WHEN asked THEN nothing is in flight here`() = runTest {
+            // Arrange
+            every { manage.enable(OTHER_WALLET_ID) } returns flow { awaitCancellation() }
+            val runner = runner()
+            runner.start(OTHER_WALLET_ID, PolymarketSessionKeyOperationRequest.Activate)
+            runCurrent()
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @Test
+        fun `GIVEN a kept renewal pair may still land WHEN asked with no operation running THEN it is in flight`() =
+            runTest {
+                // Arrange
+                pendingAuthorizations.store(USER_WALLET_ID, createPendingAuthorization(deadline = FUTURE_DEADLINE))
+                val runner = runner()
+
+                // Act
+                val actual = runner.isInFlight(USER_WALLET_ID)
+
+                // Assert
+                assertThat(actual).isTrue()
+            }
+
+        @Test
+        fun `GIVEN a kept renewal pair past both deadlines WHEN asked THEN nothing is in flight`() = runTest {
+            // Arrange
+            pendingAuthorizations.store(USER_WALLET_ID, createPendingAuthorization(deadline = EXPIRED_DEADLINE))
+            val runner = runner()
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @Test
+        fun `GIVEN an operation starts while the kept renewal pair is read WHEN asked THEN it is in flight`() = runTest {
+            // Arrange
+            coEvery { manage.setEnabled(USER_WALLET_ID, OWN, false) } coAnswers { awaitCancellation() }
+            val runner = runner()
+            pendingAuthorizations.beforeRead = {
+                runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.SetEnabled(OWN, isEnabled = false))
+            }
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isTrue()
+        }
+
+        @Test
+        fun `GIVEN the kept renewal pair is unreadable WHEN asked THEN it is in flight`() = runTest {
+            // Arrange
+            pendingAuthorizations.readFailure = PolymarketSessionKeyError.Failure(IllegalStateException("Keystore"))
+            val runner = runner()
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isTrue()
+        }
+    }
+
+    @Nested
     inner class Progress {
 
         @Test

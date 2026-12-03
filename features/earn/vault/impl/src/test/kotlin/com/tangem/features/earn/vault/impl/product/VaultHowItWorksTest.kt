@@ -1,6 +1,7 @@
 package com.tangem.features.earn.vault.impl.product
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
@@ -8,6 +9,7 @@ import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.earn.vault.models.EarnVaultToken
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.test.core.ProvideTestModels
@@ -24,7 +26,7 @@ import kotlin.time.Duration.Companion.minutes
 internal class VaultHowItWorksTest {
 
     @Test
-    fun `GIVEN market WHEN vaultHowItWorks THEN five steps and curator footnote from market`() {
+    fun `GIVEN market WHEN vaultHowItWorks THEN five steps, curator footnote and learn more article`() {
         // Arrange
         val market = MockEarnVault.createMarket(
             performanceFee = BigDecimal("0.15"),
@@ -66,6 +68,7 @@ internal class VaultHowItWorksTest {
                     ),
                 ),
                 footnote = stringReference("Audited strategy curated by Curator"),
+                learnMore = TangemBlogUrlBuilder.Post.EthEnhancedYield,
             ),
         )
     }
@@ -91,6 +94,20 @@ internal class VaultHowItWorksTest {
                 ),
             ),
         )
+    }
+
+    @Test
+    fun `GIVEN token market WHEN vaultHowItWorks THEN no learn more article`() {
+        // Arrange
+        val market = MockEarnVault.createMarket(contractAddress = USDC_ADDRESS).copy(
+            token = EarnVaultToken(symbol = "USDC", contractAddress = USDC_ADDRESS, decimals = 6),
+        )
+
+        // Act
+        val actual = vaultHowItWorks(market).learnMore
+
+        // Assert
+        assertThat(actual).isNull()
     }
 
     @ParameterizedTest
@@ -174,5 +191,6 @@ internal class VaultHowItWorksTest {
     private companion object {
         const val FEES_STEP = 2
         const val TAKE_IT_BACK_STEP = 4
+        const val USDC_ADDRESS = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
     }
 }

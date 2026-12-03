@@ -46,7 +46,7 @@ internal class SwapDataConverter : Converter<ExchangeDataResponseWithTxDetails, 
                 txTo = transactionDto.txTo,
                 txFrom = requireNotNull(transactionDto.txFrom),
                 txData = requireNotNull(transactionDto.txData),
-                txExtraId = transactionDto.txExtraId,
+                txExtraId = transactionDto.txExtraId?.ifBlank { null },
                 otherNativeFeeWei = otherNativeFeeWei,
                 gas = transactionDto.gas?.toBigIntegerOrNull() ?: error("gas is empty"),
             )
@@ -60,7 +60,7 @@ internal class SwapDataConverter : Converter<ExchangeDataResponseWithTxDetails, 
                 externalTxId = requireNotNull(transactionDto.externalTxId),
                 externalTxUrl = requireNotNull(transactionDto.externalTxUrl),
                 txExtraIdName = transactionDto.txExtraIdName,
-                txExtraId = transactionDto.txExtraId,
+                txExtraId = transactionDto.txExtraId?.ifBlank { null },
             )
         }
     }

@@ -37,8 +37,8 @@ import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TxIcon
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.excludeExitingFromModalHeight
 import com.tangem.core.ui.extensions.plus
@@ -290,13 +290,13 @@ private fun previewCosignSigned(): TxHistoryDetailsUM.SingleAsset {
     val base = previewSingleAsset()
     return base.copy(
         header = base.header.copy(
-            subtitle = stringReference("Pending"),
-            subtitleStyle = TxHistoryDetailsUM.HeaderUM.SubtitleStyle.Warning,
+            subtitle = stringReference("Awaiting signatures"),
+            statusStyle = TxHistoryDetailsUM.HeaderUM.StatusStyle.Warning,
         ),
         cosign = CosignRequestRowUM(
             title = stringReference("Signatures 2 of 5"),
             progress = SignatureProgressUM(collected = 2, total = 5),
-            onInfoClick = {},
+            onClick = {},
         ),
         cosignAction = TxHistoryDetailsUM.CosignActionUM(
             buttonText = stringReference("Sign"),

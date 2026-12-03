@@ -1,5 +1,7 @@
 package com.tangem.domain.polymarket.model
 
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
+
 /**
  * Failure surface of the onboarding prerequisites. Source errors are wrapped rather than flattened:
  * [Signing] keeps user cancellation distinguishable from a real failure, and [Wallet] keeps the
@@ -21,6 +23,8 @@ sealed interface PolymarketOnboardingError : PolymarketError {
 
     /** The approvals transaction failed or timed out on-chain. */
     data object ApprovalsFailed : PolymarketOnboardingError
+
+    data class WalletBusy(val by: PolymarketDepositWalletLock.Busy) : PolymarketOnboardingError
 
     data object Network : PolymarketOnboardingError
 

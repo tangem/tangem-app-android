@@ -6,6 +6,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.CompletableDeferred
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.createPolymarketMarket
@@ -971,7 +972,7 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
     inner class TradingAllowance {
 
         @Test
-        fun `GIVEN the region cannot be read WHEN the screen opens THEN no restriction is claimed`() = runTest {
+        fun `GIVEN the region cannot be read WHEN the screen opens THEN the unknown region is explained`() = runTest {
             // Arrange
             coEvery { checkGeoblockUseCase() } returns PolymarketOnboardingError.Network.left()
 
@@ -982,12 +983,14 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
             // Assert
             assertThat(model.uiState.value.tradingPermission).isEqualTo(TradingPermissionUM.Unknown)
             assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.RegionRestricted)
+            assertThat(model.uiState.value.notifications).contains(PredictionNotificationUM.RegionUnknown)
+            assertThat(model.uiState.value.isReadyToPlace).isFalse()
             model.onDestroy()
         }
 
         @ParameterizedTest
         @EnumSource(PolymarketGeoblock::class, names = ["UNRECOGNIZED_RESPONSE", "NO_RESPONSE"])
-        fun `GIVEN an inconclusive geoblock WHEN the screen opens THEN no restriction is claimed`(
+        fun `GIVEN an inconclusive geoblock WHEN the screen opens THEN the unknown region is explained`(
             geoblock: PolymarketGeoblock,
         ) = runTest {
             // Arrange
@@ -1000,8 +1003,145 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
             // Assert
             assertThat(model.uiState.value.tradingPermission).isEqualTo(TradingPermissionUM.Unknown)
             assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.RegionRestricted)
+            assertThat(model.uiState.value.notifications).contains(PredictionNotificationUM.RegionUnknown)
+            assertThat(model.uiState.value.isReadyToPlace).isFalse()
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN the region check is in flight WHEN the screen opens THEN nothing is announced`() = runTest {
+            // Arrange
+            coEvery { checkGeoblockUseCase() } coAnswers { awaitCancellation() }
+
+            // Act
+            val model = createAmountModel(testScope = this)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.tradingPermission).isEqualTo(TradingPermissionUM.Checking)
+            assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.RegionUnknown)
+            assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.RegionRestricted)
+            assertThat(model.uiState.value.isReadyToPlace).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the region could not be read WHEN retry is tapped THEN it is read again while checking`() = runTest {
+            // Arrange
+            var calls = 0
+            coEvery { checkGeoblockUseCase() } coAnswers {
+                if (++calls == 1) PolymarketOnboardingError.Network.left() else awaitCancellation()
+            }
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onQuoteRetryClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { checkGeoblockUseCase() }
+            assertThat(model.uiState.value.tradingPermission).isEqualTo(TradingPermissionUM.Checking)
+            assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.RegionUnknown)
+            assertThat(model.uiState.value.isReadyToPlace).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the region could not be read WHEN retry succeeds THEN the notice is gone`() = runTest {
+            // Arrange
+            coEvery { checkGeoblockUseCase() } returns PolymarketOnboardingError.Network.left()
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+            coEvery { checkGeoblockUseCase() } returns PolymarketGeoblock.ALLOWED.right()
+
+            // Act
+            model.onQuoteRetryClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.tradingPermission).isEqualTo(TradingPermissionUM.Allowed)
+            assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.RegionUnknown)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a region re-check in flight WHEN retry is tapped twice THEN it is read once more`() = runTest {
+            // Arrange
+            var calls = 0
+            coEvery { checkGeoblockUseCase() } coAnswers {
+                if (++calls == 1) PolymarketOnboardingError.Network.left() else awaitCancellation()
+            }
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onQuoteRetryClick()
+            runCurrent()
+            model.onQuoteRetryClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { checkGeoblockUseCase() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a region re-check in flight WHEN the screen is shown again THEN it is read once more`() = runTest {
+            // Arrange
+            var calls = 0
+            coEvery { checkGeoblockUseCase() } coAnswers {
+                if (++calls == 1) PolymarketOnboardingError.Network.left() else awaitCancellation()
+            }
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onQuoteRetryClick()
+            runCurrent()
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { checkGeoblockUseCase() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the region was read WHEN retry is tapped THEN it is not read again`() = runTest {
+            // Arrange
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onQuoteRetryClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { checkGeoblockUseCase() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the region could not be read WHEN the screen is shown again THEN it is checking meanwhile`() =
+            runTest {
+                // Arrange
+                var calls = 0
+                coEvery { checkGeoblockUseCase() } coAnswers {
+                    if (++calls == 1) PolymarketOnboardingError.Network.left() else awaitCancellation()
+                }
+                val model = createAmountModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.onResume()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.tradingPermission).isEqualTo(TradingPermissionUM.Checking)
+                assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.RegionUnknown)
+                model.onDestroy()
+            }
 
         @Test
         fun `GIVEN the region could not be read WHEN the screen is shown again THEN it is read again`() = runTest {

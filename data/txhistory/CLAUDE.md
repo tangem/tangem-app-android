@@ -33,6 +33,7 @@ as entities appear:
 AppTxHistoryFetcher                      @Singleton, app-wide
 └── WalletTxHistoryFetcher               per multi-currency unlocked wallet
     ├── ExpressTxHistoryFetcher          always, together with the wallet
+    ├── EarnVaultTxHistoryFetcher        always, together with the wallet
     └── JointOperationTxHistoryFetcher   lazily — only if the wallet has an Account.Joint
 ```
 
@@ -53,13 +54,13 @@ Every fetcher is an `AssistedInject` factory taking a `UserWalletId`, except the
 `TxHistoryFetchTrigger` is a sealed hierarchy with marker super-interfaces that decide which child
 fetcher sees a trigger:
 
-| Trigger | Sent by | `TxHistoryExpressTrigger` | `TxHistoryJointOperationTrigger` |
-|---|---|---|---|
-| `WalletSelected` | `WalletModel`, on selected-wallet change | ✅ | ✅ |
-| `TokenDetailsOpen` | `TxHistoryModel.init` | ✅ | ✅ |
-| `TokenDetailsPTR` | `TxHistoryModel.reload()` (pull-to-refresh) | ✅ | ✅ |
-| `OnExpressOperationExecute` | `SwapModel` / `OnrampRedirectModel`, right after the deal is sent | ✅ | ❌ |
-| `JointHistoryPoll` | `JointHistoryPoller`, every 10 s | ❌ | ✅ |
+| Trigger | Sent by | `TxHistoryExpressTrigger` | `TxHistoryJointOperationTrigger` | `TxHistoryEarnVaultTrigger` |
+|---|---|---|---|---|
+| `WalletSelected` | `WalletModel`, on selected-wallet change | ✅ | ✅ | ❌ |
+| `TokenDetailsOpen` | `TxHistoryModel.init` | ✅ | ✅ | ✅ |
+| `TokenDetailsPTR` | `TxHistoryModel.reload()` (pull-to-refresh) | ✅ | ✅ | ✅ |
+| `OnExpressOperationExecute` | `SwapModel` / `OnrampRedirectModel`, right after the deal is sent | ✅ | ❌ | ❌ |
+| `JointHistoryPoll` | `JointHistoryPoller`, every 10 s | ❌ | ✅ | ❌ |
 
 Routing lives in `DefaultWalletTxHistoryFetcher`:
 
@@ -67,6 +68,7 @@ Routing lives in `DefaultWalletTxHistoryFetcher`:
 private fun routeToWalletFetchers(trigger: TxHistoryFetchTrigger) {
     if (trigger is TxHistoryExpressTrigger) expressFetcher.invoke(trigger)
     if (trigger is TxHistoryJointOperationTrigger) jointOperationFetcher?.invoke(trigger)
+    if (trigger is TxHistoryEarnVaultTrigger) earnVaultFetcher.invoke(trigger)
 }
 ```
 
@@ -244,11 +246,26 @@ Differences in `DefaultJointOperationHistoryRepository`:
   Needed for an operation's details opened from a push or deep link.
 - **joint operations do not reach `history_index`** — they have their own read path (§2.7).
 
+### 1.7a `DefaultEarnVaultTxHistoryFetcher` — Earn vault operation sync
+
+Runs only on the token page triggers and only behind `TxHistoryFeatureToggles.isEarnVaultHistoryEnabled`.
+It takes the vault markets of the currency's network (disabled markets included — their past operations
+still belong in the history), reads the address from `WalletManagersFacade.getDefaultAddress`, and runs
+`EarnVaultHistorySyncer.sync` under `retryThreeTimes()` (which also logs each failure). One sync per
+`(networkId, lower-cased address)`: a trigger while that key's job is active is skipped. Until a full walk has
+finished once, every sync pages until `nextCursor` is null; the finished walk is stored in `history_sync_state`
+with `type = "EARN_VAULT:<networkId>:<address>"` (`HistorySyncStateEntity.earnVaultType`) and
+`isInitialCompleted = true`, no cursors. An interrupted walk leaves no row, so the next sync walks again instead
+of stopping at the first known page. After that, a sync reads from the head until a page brings no new rows.
+Then it re-reads by id the open rows (`SUBMITTED`, `WITHDRAWAL_IN_PROGRESS`) the head pass did not cover — a
+queued withdrawal can be older than newer finished rows. Rows and sync state are removed with the wallet by
+`EarnVaultHistoryUserWalletDataCleaner`.
+
 ### 1.8 What part 1 does not cover
 
 Blockchain history (BSDK) and TangemPay history are **not synced** by the fetchers. They are paged at
 read time (§2.4) and cached in `TxHistoryItemsStore` / `CacheRegistry`. Only what the chain cannot show
-is synced in the background: express deals and joint operations.
+is synced in the background: express deals, joint operations and Earn vault operations.
 
 ### 1.9 Adding a new loading source — checklist
 
@@ -290,9 +307,10 @@ TxHistoryInfo                       txId: String, timestampMillis: Long
 ├── ExpressTx                       an express operation (+ its matched on-chain leg, optionally)
 │   ├── ExpressTx.Swap(tx: ExchangeTransaction, isOutgoing, txInfo: OnChainTx?)
 │   └── ExpressTx.Onramp(tx: OnrampTransaction, txInfo: OnChainTx?)
-└── JointOperationTx
-    ├── JointOperationTx.Transfer(operation, transfer, txInfo: OnChainTx?)
-    └── JointOperationTx.Yield(operation, yield, txInfo: OnChainTx?)
+├── JointOperationTx
+│   ├── JointOperationTx.Transfer(operation, transfer, txInfo: OnChainTx?)
+│   └── JointOperationTx.Yield(operation, yield, txInfo: OnChainTx?)
+└── EarnVaultTx(operation, isIncoming, legs: List<OnChainTx.BSDK>)
 ```
 
 Invariants worth knowing before making changes:
@@ -302,7 +320,9 @@ Invariants worth knowing before making changes:
   payload plus the events kept out of it, such as a gasless fee or a yield withdrawal), which is why the
   key is composite and not just the hash.
 - `timestampMillis` is the position in the timeline. For `ExpressTx` and `JointOperationTx` it is the
-  block time of the matched leg, and while there is none — `createdAt` / `finishedAt`.
+  block time of the matched leg, and while there is none — `createdAt` / `finishedAt`. For `EarnVaultTx` it is
+  the block time of the main leg, else of the first absorbed leg (a queued withdrawal in the wrapped-token
+  history holds only its settlement), else `submittedAt`.
 - `explorerHash` is the hash for the explorer link; `null` when there is no on-chain leg. An express
   deal's `txId` must not be substituted here — it would build a broken link.
 - `idToCopy` is what the user copies and takes to support: the on-chain hash for `OnChainTx`, the
@@ -425,10 +445,10 @@ page in batches (like `IndexTable`) has no use for it.
    page came back empty, it sends `LoadMore` itself. Otherwise, after the dust filter, the screen can
    be left with three rows and no way to scroll on.
 4. **Overlay window.** `oldestLoadedTimestamp(batchState)` — the minimum timestamp of the loaded
-   on-chain rows. It is the lower bound the express and joint overlays are requested by, so the working
+   on-chain rows. It is the lower bound the express, joint and vault overlays are requested by, so the working
    set does not grow to the whole history.
-5. **Merge.** `combine(getExpressHistory(...), finishedJointOperations.observe(...))` →
-   `mergeTxHistoryInfos(onChain, express, currency, joint)`.
+5. **Merge.** `combine(getExpressHistory(...), finishedJointOperations.observe(...), earnVaultTransfers.observe(...))` →
+   `mergeTxHistoryInfos(onChain, express, currency, joint, vault)`.
 6. **Status.** `PaginationStatus` → `HistoryState` (`InitialLoading` → `Loading`,
    `InitialLoadingError` → `Error`, `NextBatchLoading` → `Content(isLoadingMore = true)`,
    `Paginating` → `Content(hasMore = true)`, `EndOfPagination` → `Content(hasMore = false)`;
@@ -538,7 +558,7 @@ Joint operations are not in the index: they always ride on top of the BSDK backb
 **The rule.** A source needs the index if and only if its rows must define the pagination window
 themselves, that is, when they can be the only content of the timeline.
 
-### 2.7 Overlays: express and joint
+### 2.7 Overlays: express, joint and Earn vault
 
 **Express** comes from `getExpressHistory` (§2.5) as a `List<ExpressTx>` — already with the provider, the
 fiat currency and both legs' assets, but **without** the on-chain leg (`txInfo = null`).
@@ -557,20 +577,49 @@ even when there is nothing on the chain — a cancelled operation, or a failure 
 matched on-chain leg is needed only for the block time and the fee; whether it succeeded is decided by
 `FinishedJointOperation.status`, not by the presence of a transaction.
 
+**Earn vault** — `EarnVaultTransfers`, behind `isEarnVaultHistoryEnabled` (off → `EarnVaultOverlay.EMPTY`). The
+address comes from `WalletManagersFacade.getDefaultAddress` (lower-cased; none → the overlay is empty), then `EarnVaultTransactionDao.observe(wallet, network.rawId, address, bound)`. The
+bound is the oldest loaded block time minus **1 h**, coerced at ≥ 0: the filter is on `submitted_at`, which precedes the operation's
+blocks. Rows with a `settlement_tx_hash` are read whatever the bound: a queued withdrawal settles up to 72 h after
+`submitted_at`, so its settlement can be in the loaded page while its submission is not. A shown row submitted before
+the bound goes to `EarnVaultOverlay.lateSettlements` and becomes a row only once it absorbs a loaded leg; without one it
+would trail the page, dated at its submission.
+`EarnVaultOperationConverter` drops rows with a type or status the history does not show (`REPLACED`, `UNKNOWN`). Queued =
+`withdrawMode == QUEUED`, or no mode and an `expectedBy`. Each row is split by the viewed currency
+(`marketCurrency` = the coin when `token_contract_address` is null, else the token with that contract;
+`wrappedCurrency` = the token at `wrapped_token_address`):
+
+| Operation | Shown in | `isIncoming` |
+|---|---|---|
+| Deposit | market currency | false |
+| Withdraw, except a completed queued one of a wrapNative market | market currency | true |
+| Withdraw, completed, queued, wrapNative | wrapped token (where the payout landed) | true |
+| Unwrap | coin / wrapped token | true / false |
+
+In any other currency of the network the row goes to `claimOnly`: it is not shown, but still absorbs its on-chain
+transactions, so a vault step never surfaces as a bare transfer.
+
+Unlike joint and express, which take only the payload row of a hash group, a vault row claims **every**
+on-chain row under its hashes (main, step and settlement).
+
 ### 2.8 Merging: `mergeTxHistoryInfos`
 
-A pure function. All the logic is four phases over a set of "claimed" on-chain rows (`claimedKeys` by
+A pure function. All the logic is a series of phases over a set of "claimed" on-chain rows (`claimedKeys` by
 `identityKey()`, not by hash):
 
 ```
 Phase 0  joint     an operation claims its relayer transaction by txHash
                    (the payload row only; a row holding nothing but the refund stays the fee it is;
                    a Yield Mode operation claims every row of its hash but the refund)
+(vault)  earn      an operation claims every unclaimed row under txHash + step hashes + settlement hash
+                   as its legs; claimOnly operations claim theirs and add no row; lateSettlements add a row
+                   only when they claimed a leg
 Phase 1  express   deterministic match on payin_hash / payout_hash (ExpressTx.matchHash)
 Phase 2  express   heuristics for the ops whose hash the provider never returned:
                    direction + address + amount + time window; on a tie, the on-chain tx
                    closest in time to the deal's creation
-Phase 3  on-chain  everything unclaimed passes through as OnChainTx.BSDK
+Phase 3  express   a DEX swap paid out inside its pay-in tx takes that tx
+Phase 4  on-chain  everything unclaimed passes through as OnChainTx.BSDK
          ↓
    sortedByDescending(timestampMillis)      — the sort is stable
 ```

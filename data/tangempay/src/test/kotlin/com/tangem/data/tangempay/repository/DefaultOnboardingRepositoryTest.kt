@@ -1,16 +1,21 @@
 package com.tangem.data.tangempay.repository
 
+import androidx.datastore.preferences.core.emptyPreferences
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.data.tangempay.analytics.TangemPayUserPropertiesSender
 import com.tangem.data.tangempay.store.CashbackSummaryStore
+import com.tangem.data.tangempay.store.DefaultTangemPayKycStore
 import com.tangem.data.tangempay.store.TangemPayStorage
+import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.AccountFee
 import com.tangem.domain.tangempay.model.AccountFeeGroupType
 import com.tangem.domain.tangempay.model.BankCredentials
@@ -20,6 +25,8 @@ import com.tangem.domain.tangempay.model.OrderType
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
+import com.tangem.domain.tangempay.repository.TangemPayKycStore
+import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
 import com.tangem.spend.datasource.tangempay.TangemPayApi
 import com.tangem.spend.datasource.tangempay.models.request.OrderRequest
 import com.tangem.spend.datasource.tangempay.models.response.BankCredentialsListResponse
@@ -28,6 +35,8 @@ import com.tangem.spend.datasource.tangempay.models.response.CustomerMeResponse
 import com.tangem.spend.datasource.tangempay.models.response.FeesResponse
 import com.tangem.spend.datasource.tangempay.models.response.OrderResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.datastore.MockStateDataStore
+import com.tangem.test.core.datastore.createAppPreferencesStore
 import com.tangem.test.mock.tangempay.MockBankCredentials
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import dagger.Lazy
@@ -45,6 +54,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import java.io.IOException
 import java.math.BigDecimal
 
 internal class DefaultOnboardingRepositoryTest {
@@ -57,9 +67,19 @@ internal class DefaultOnboardingRepositoryTest {
     private val orderPoller: OrderPoller = mockk(relaxed = true)
     private val ordersStore: OrdersStore = mockk(relaxed = true)
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
+    private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
+    private val kycStore = DefaultTangemPayKycStore(
+        prefs = createAppPreferencesStore(
+            dispatchers = TestingCoroutineDispatcherProvider(),
+            preferencesDataStore = MockStateDataStore(default = emptyPreferences()),
+        ),
+        spendPreferencesKeys = SpendPreferencesKeys(),
+    )
 
-    private val repository = DefaultOnboardingRepository(
-        analytics = mockk(relaxed = true),
+    private val repository = createRepository(kycStore = kycStore)
+
+    private fun createRepository(kycStore: TangemPayKycStore) = DefaultOnboardingRepository(
+        analytics = analytics,
         dispatcherProvider = TestingCoroutineDispatcherProvider(),
         tangemPayApi = tangemPayApi,
         requestHelper = requestHelper,
@@ -76,6 +96,7 @@ internal class DefaultOnboardingRepositoryTest {
         orderPoller = Lazy { orderPoller },
         ordersStore = ordersStore,
         moneyAccountFeatureToggles = moneyAccountFeatureToggles,
+        kycStore = kycStore,
     )
 
     @BeforeEach
@@ -89,6 +110,7 @@ internal class DefaultOnboardingRepositoryTest {
             orderPoller,
             ordersStore,
             moneyAccountFeatureToggles,
+            analytics,
         )
         every { moneyAccountFeatureToggles.isMxnEnabled } returns true
 
@@ -149,6 +171,122 @@ internal class DefaultOnboardingRepositoryTest {
             // Assert
             verify(exactly = 0) { userPropertiesSender.onCustomerInfoFetched(any(), any()) }
         }
+    }
+
+    @Nested
+    inner class KycRejectedAnalytics {
+
+        private val kycStoreMock: TangemPayKycStore = mockk()
+
+        @Test
+        fun `GIVEN kyc rejected for the first time WHEN getCustomerInfo THEN kyc rejected sent`() = runTest {
+            // Arrange
+            coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = "declined")
+
+            // Act
+            repository.getCustomerInfo(USER_WALLET_ID)
+
+            // Assert
+            verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+        }
+
+        @Test
+        fun `GIVEN kyc rejected already reported WHEN getCustomerInfo returns rejected again THEN not sent again`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = "declined")
+
+                // Act
+                repository.getCustomerInfo(USER_WALLET_ID)
+                repository.getCustomerInfo(USER_WALLET_ID)
+
+                // Assert
+                verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+            }
+
+        @Test
+        fun `GIVEN kyc rejected then pending WHEN getCustomerInfo returns rejected again THEN sent twice`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returnsMany listOf(
+                    customerMeResponse(kycStatus = "declined"),
+                    customerMeResponse(kycStatus = "in_progress"),
+                    customerMeResponse(kycStatus = "declined"),
+                )
+
+                // Act
+                repeat(times = 3) { repository.getCustomerInfo(USER_WALLET_ID) }
+
+                // Assert
+                verify(exactly = 2) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+            }
+
+        @Test
+        fun `GIVEN kyc approved WHEN getCustomerInfo twice THEN passed event sent each time`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = "approved")
+
+                // Act
+                repeat(times = 2) { repository.getCustomerInfo(USER_WALLET_ID) }
+
+                // Assert
+                verify(exactly = 2) { analytics.send(TangemPayAnalyticsEvents.KycPassedAndOrderCreated()) }
+                verify(exactly = 0) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+            }
+
+        @Test
+        fun `GIVEN kyc store fails WHEN getCustomerInfo returns rejected THEN info returned and not sent`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = "declined")
+                coEvery { kycStoreMock.getAndSetKycStatus(any(), any()) } throws IOException("disk")
+
+                // Act
+                val result = createRepository(kycStore = kycStoreMock).getCustomerInfo(USER_WALLET_ID)
+
+                // Assert
+                assertThat(result.leftOrNull()).isNull()
+                coVerify(exactly = 1) { kycStoreMock.getAndSetKycStatus(USER_WALLET_ID, KycStatus.REJECTED) }
+                verify(exactly = 0) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+            }
+
+        @Test
+        fun `GIVEN unknown kyc status WHEN getCustomerInfo THEN kyc status not remembered`() = runTest {
+            // Arrange
+            coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = null)
+
+            // Act
+            val result = createRepository(kycStore = kycStoreMock).getCustomerInfo(USER_WALLET_ID)
+
+            // Assert
+            assertThat(result.leftOrNull()).isNull()
+            coVerify(exactly = 0) { kycStoreMock.getAndSetKycStatus(any(), any()) }
+        }
+
+        private fun customerMeResponse(kycStatus: String?): ApiResponse<CustomerMeResponse> = ApiResponse.Success(
+            CustomerMeResponse(
+                result = CustomerMeResponse.Result(
+                    id = "customer",
+                    state = "ACTIVE",
+                    createdAt = "2026-10-29T10:00:00Z",
+                    paymentAccount = null,
+                    kyc = kycStatus?.let { status ->
+                        CustomerMeResponse.Kyc(
+                            id = "kyc",
+                            provider = "sumsub",
+                            status = status,
+                            risk = "low",
+                            reviewAnswer = "",
+                            createdAt = "2026-10-29T10:00:00Z",
+                        )
+                    },
+                    balance = null,
+                    productInstances = emptyList(),
+                    cards = emptyList(),
+                ),
+            ),
+        )
     }
 
     @Nested

@@ -30,6 +30,9 @@ sealed interface JointOperationCreateError {
      */
     data object NetworkStateMoved : JointOperationCreateError
 
+    /** The token is already in the Yield Mode state the operation would bring it to */
+    data object YieldStateReached : JointOperationCreateError
+
     /** Blockaid flagged the operation as malicious — it is never signed */
     data object Malicious : JointOperationCreateError
 

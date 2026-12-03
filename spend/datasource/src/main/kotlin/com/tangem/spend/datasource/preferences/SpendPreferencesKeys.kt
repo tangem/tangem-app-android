@@ -37,6 +37,12 @@ class SpendPreferencesKeys @Inject constructor() {
     fun moneyAccountWithdrawAttempts(userWalletId: UserWalletId): Preferences.Key<String> =
         stringPreferencesKey("money_account_withdraw_attempts_${userWalletId.stringValue}")
 
+    fun kycLastStatus(userWalletId: UserWalletId): Preferences.Key<String> =
+        stringPreferencesKey("tangem_pay_kyc_last_status_${userWalletId.stringValue}")
+
+    fun kycSdkState(userWalletId: UserWalletId): Preferences.Key<String> =
+        stringPreferencesKey("tangem_pay_kyc_sdk_state_${userWalletId.stringValue}")
+
     fun getAddToWalletKey(customerWalletAddress: String): Preferences.Key<Boolean> =
         booleanPreferencesKey("tangem_pay_add_to_wallet_done_key_$customerWalletAddress")
 

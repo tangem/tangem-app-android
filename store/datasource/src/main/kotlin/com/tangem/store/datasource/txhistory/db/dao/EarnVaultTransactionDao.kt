@@ -13,6 +13,10 @@ interface EarnVaultTransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(items: List<EarnVaultTransactionEntity>)
 
+    /**
+     * Rows submitted from [fromSubmittedAtMillis] on, plus every row with a settlement: a queued withdrawal settles
+     * days after its submission, so its settlement can be in the loaded page while its submission is not.
+     */
     @Query(
         """
         SELECT *
@@ -20,7 +24,7 @@ interface EarnVaultTransactionDao {
         WHERE user_wallet_id = :userWalletId
           AND network_id = :networkId
           AND address = :address
-          AND submitted_at >= :fromSubmittedAtMillis
+          AND (submitted_at >= :fromSubmittedAtMillis OR settlement_tx_hash IS NOT NULL)
         ORDER BY submitted_at DESC, id
         """,
     )

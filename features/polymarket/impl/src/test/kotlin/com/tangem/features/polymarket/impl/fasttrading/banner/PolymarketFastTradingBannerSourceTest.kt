@@ -206,7 +206,7 @@ internal class PolymarketFastTradingBannerSourceTest {
             expected = PolymarketFastTradingBanner.Activate,
         ),
         BannerModel(
-            state = stateOf(PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(30)), false)),
+            state = stateOf(PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(30)), true)),
             expected = PolymarketFastTradingBanner.Extend(daysLeft = 30),
         ),
         BannerModel(
@@ -217,7 +217,25 @@ internal class PolymarketFastTradingBannerSourceTest {
         ),
         BannerModel(
             state = stateOf(
-                PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(12).plusHours(1)), false),
+                PolymarketSessionKeyDeviceState.Active(
+                    keyOf(validFor = Duration.ofDays(29), renewAfter = NOW.plus(Duration.ofDays(26))),
+                    false,
+                ),
+            ),
+            expected = null,
+        ),
+        BannerModel(
+            state = stateOf(
+                PolymarketSessionKeyDeviceState.Active(
+                    keyOf(validFor = Duration.ofDays(3), renewAfter = NOW),
+                    true,
+                ),
+            ),
+            expected = PolymarketFastTradingBanner.Extend(daysLeft = 3),
+        ),
+        BannerModel(
+            state = stateOf(
+                PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(12).plusHours(1)), true),
             ),
             expected = PolymarketFastTradingBanner.Extend(daysLeft = 13),
         ),
@@ -230,25 +248,25 @@ internal class PolymarketFastTradingBannerSourceTest {
             expected = PolymarketFastTradingBanner.Extend(daysLeft = 1),
         ),
         BannerModel(
-            state = stateOf(PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), false)),
+            state = stateOf(PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), true)),
             dismissals = mapOf(EXTEND_KIND to NOW.minus(Duration.ofDays(29))),
             expected = null,
         ),
         BannerModel(
-            state = stateOf(PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), false)),
+            state = stateOf(PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), true)),
             dismissals = mapOf(EXTEND_KIND to NOW.minus(Duration.ofDays(30))),
             expected = PolymarketFastTradingBanner.Extend(daysLeft = 5),
         ),
         BannerModel(
             state = stateOf(
-                PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), false),
+                PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), true),
                 operation = OPERATION.copy(request = PolymarketSessionKeyOperationRequest.Extend),
             ),
             expected = null,
         ),
         BannerModel(
             state = stateOf(
-                PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), false),
+                PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), true),
                 foreignSigners = listOf(FOREIGN_SIGNER),
             ),
             expected = PolymarketFastTradingBanner.UnknownSigners,
@@ -269,12 +287,16 @@ internal class PolymarketFastTradingBannerSourceTest {
             expected = null,
         ),
         BannerModel(
-            state = stateOf(PolymarketSessionKeyDeviceState.Active(keyOf(), isRenewDue = true)),
-            expected = null,
+            state = stateOf(
+                PolymarketSessionKeyDeviceState.Active(keyOf(renewAfter = NOW.minus(Duration.ofDays(1))), isRenewDue = true),
+            ),
+            expected = PolymarketFastTradingBanner.Extend(daysLeft = 100),
         ),
         BannerModel(
-            state = stateOf(PolymarketSessionKeyDeviceState.Disabled(keyOf(), isRenewDue = true)),
-            expected = null,
+            state = stateOf(
+                PolymarketSessionKeyDeviceState.Disabled(keyOf(renewAfter = NOW.minus(Duration.ofDays(1))), isRenewDue = true),
+            ),
+            expected = PolymarketFastTradingBanner.Extend(daysLeft = 100),
         ),
         BannerModel(
             state = stateOf(PolymarketSessionKeyDeviceState.Enabling(keyOf())),
@@ -421,7 +443,7 @@ internal class PolymarketFastTradingBannerSourceTest {
         ),
         BannerModel(
             state = stateOf(
-                PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), false),
+                PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(5)), true),
                 foreignSigners = listOf(FOREIGN_SIGNER),
             ),
             expected = PolymarketFastTradingBanner.Extend(daysLeft = 5),
@@ -571,20 +593,38 @@ internal class PolymarketFastTradingBannerSourceTest {
     }
 
     @Test
-    fun `GIVEN own key a day past the extension window WHEN the window opens THEN extend appears`() = runTest {
+    fun `GIVEN own key not due for renewal WHEN its renewal date passes without a new assessment THEN no extend`() =
+        runTest {
+            // Arrange
+            val key = keyOf(validFor = Duration.ofDays(4), renewAfter = NOW.plus(Duration.ofDays(1)))
+            every { observeFastTrading(WALLET_ID) } returns
+                flowOf(stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = false)))
+            val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+            runCurrent()
+
+            // Act
+            advanceTimeBy(Duration.ofDays(2).toMillis())
+            runCurrent()
+
+            // Assert
+            assertThat(actual).containsExactly(null)
+        }
+
+    @Test
+    fun `GIVEN own key not due for renewal WHEN the assessment reports renewal due THEN extend appears`() = runTest {
         // Arrange
-        val key = keyOf(validFor = Duration.ofDays(31))
-        every { observeFastTrading(WALLET_ID) } returns
-            flowOf(stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = false)))
+        val key = keyOf(validFor = Duration.ofDays(3), renewAfter = NOW)
+        val states = MutableStateFlow(stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = false)))
+        every { observeFastTrading(WALLET_ID) } returns states
         val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
         runCurrent()
 
         // Act
-        advanceTimeBy(Duration.ofDays(1).toMillis())
+        states.value = stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = true))
         runCurrent()
 
         // Assert
-        assertThat(actual).containsExactly(null, PolymarketFastTradingBanner.Extend(daysLeft = 30)).inOrder()
+        assertThat(actual).containsExactly(null, PolymarketFastTradingBanner.Extend(daysLeft = 3)).inOrder()
     }
 
     @Test
@@ -592,7 +632,7 @@ internal class PolymarketFastTradingBannerSourceTest {
         // Arrange
         val key = keyOf(validFor = Duration.ofDays(5).plusHours(1))
         every { observeFastTrading(WALLET_ID) } returns
-            flowOf(stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = false)))
+            flowOf(stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = true)))
         val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
         runCurrent()
 
@@ -689,6 +729,7 @@ internal class PolymarketFastTradingBannerSourceTest {
             status: PolymarketSessionKeyStatus = PolymarketSessionKeyStatus.ACTIVE,
             createdAt: Instant = NOW.minus(Duration.ofDays(10)),
             validFor: Duration = Duration.ofDays(100),
+            renewAfter: Instant? = null,
         ) = PolymarketSessionKey(
             address = address,
             deviceId = "other-device",
@@ -697,7 +738,7 @@ internal class PolymarketFastTradingBannerSourceTest {
             status = status,
             scopes = listOf("CLOB"),
             validUntil = NOW.plus(validFor),
-            renewAfter = null,
+            renewAfter = renewAfter,
             authorizedAt = null,
             createdAt = createdAt,
         )

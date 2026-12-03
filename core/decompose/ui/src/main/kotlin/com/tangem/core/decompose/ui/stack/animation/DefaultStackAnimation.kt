@@ -15,6 +15,7 @@ import androidx.compose.animation.core.TransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -31,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.arkivanov.decompose.Child
 import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.tangem.core.decompose.ui.stack.LocalIsStackTransitionRunning
 import com.tangem.core.decompose.ui.stack.WithStackAnimationScope
 import com.tangem.core.decompose.ui.stack.awaitAll
 import com.tangem.core.decompose.ui.stack.dropLast
@@ -173,8 +175,11 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
 
         WithStackAnimationScope(item.direction.takeUnless { isTransitionIdle }, transition) {
             val animatorModifier = item.animator?.run { animate(item.direction) } ?: Modifier
-            Box(modifier = if (item.isHeld) animatorModifier.inert() else animatorModifier) {
-                content(item.child)
+            val isTransitionRunning = LocalIsStackTransitionRunning.current || !isTransitionIdle
+            CompositionLocalProvider(LocalIsStackTransitionRunning provides isTransitionRunning) {
+                Box(modifier = if (item.isHeld) animatorModifier.inert() else animatorModifier) {
+                    content(item.child)
+                }
             }
         }
     }

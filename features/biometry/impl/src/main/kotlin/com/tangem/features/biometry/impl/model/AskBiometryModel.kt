@@ -101,7 +101,7 @@ internal class AskBiometryModel @Inject constructor(
         }
     }
 
-    private fun dontAllow() {
+    fun dontAllow() {
         params.modelCallbacks.onDenied()
     }
 

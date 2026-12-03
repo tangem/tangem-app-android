@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
@@ -72,7 +73,7 @@ import javax.inject.Provider
 @Stable
 internal class DefaultFeedV2Component @AssistedInject constructor(
     @Assisted context: AppComponentContext,
-    @Suppress("UnusedPrivateProperty") @Assisted params: Unit,
+    @Assisted private val params: FeedV2Component.Params,
     private val screenFactories: Map<Class<*>, @JvmSuppressWildcards Provider<FeedScreenFactory>>,
     private val searchBarController: DefaultFeedSearchBarController,
     private val portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
@@ -156,6 +157,7 @@ internal class DefaultFeedV2Component @AssistedInject constructor(
     @Composable
     override fun Header(sheetExpansion: State<ShtorkaExpansion>, onExpandSheet: () -> Unit, modifier: Modifier) {
         val stackState by stack.subscribeAsState()
+        val onUserExpandSheet = rememberUserExpandSheet(onExpandSheet)
 
         LaunchedEffect(Unit) {
             snapshotFlow { sheetExpansion.value }.collect { shtorkaExpansion.value = it }
@@ -183,13 +185,13 @@ internal class DefaultFeedV2Component @AssistedInject constructor(
                 if (screen == null) {
                     FeedSearchBarHeader(
                         searchBarController = searchBarController,
-                        onExpandSheet = onExpandSheet,
+                        onExpandSheet = onUserExpandSheet,
                         modifier = Modifier,
                     )
                 } else {
                     screen.Header(
                         sheetExpansion = sheetExpansion,
-                        onExpandSheet = onExpandSheet,
+                        onExpandSheet = onUserExpandSheet,
                         modifier = Modifier,
                     )
                 }
@@ -206,6 +208,7 @@ internal class DefaultFeedV2Component @AssistedInject constructor(
     ) {
         val stackState by stack.subscribeAsState()
         val expandSheet by rememberUpdatedState(onExpandSheet)
+        val onUserExpandSheet = rememberUserExpandSheet(onExpandSheet)
         val keyboardController = LocalSoftwareKeyboardController.current
         val isKeyboardVisible by rememberIsKeyboardVisible()
 
@@ -238,9 +241,21 @@ internal class DefaultFeedV2Component @AssistedInject constructor(
             screen.Content(
                 bottomSheetState = bottomSheetState,
                 contentPadding = contentPadding,
-                onExpandSheet = onExpandSheet,
+                onExpandSheet = onUserExpandSheet,
                 modifier = Modifier,
             )
+        }
+    }
+
+    // The host's own expansion requests (an entry from a deep link) stay off it: they are not the user's
+    @Composable
+    private fun rememberUserExpandSheet(onExpandSheet: () -> Unit): () -> Unit {
+        val currentOnExpandSheet by rememberUpdatedState(onExpandSheet)
+        return remember {
+            {
+                params.callback.onContentUsed()
+                currentOnExpandSheet()
+            }
         }
     }
 
@@ -255,6 +270,7 @@ internal class DefaultFeedV2Component @AssistedInject constructor(
                 analyticsEventHandler = analyticsEventHandler,
                 blocksAnalytics = blocksAnalytics,
                 requestedTab = requestedTab,
+                onContentUsed = params.callback::onContentUsed,
             )
             else -> requireNotNull(screenFactories[route.javaClass]) { "No feed screen registered for $route" }
                 .get()
@@ -303,7 +319,7 @@ internal class DefaultFeedV2Component @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory : FeedV2Component.Factory {
-        override fun create(context: AppComponentContext, params: Unit): DefaultFeedV2Component
+        override fun create(context: AppComponentContext, params: FeedV2Component.Params): DefaultFeedV2Component
     }
 }
 

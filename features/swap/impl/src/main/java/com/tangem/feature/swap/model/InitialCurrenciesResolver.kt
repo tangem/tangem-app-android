@@ -14,6 +14,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawSourceStatusUseCase
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.swap.models.isSwapTargetOnly
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
@@ -52,6 +53,7 @@ internal class InitialCurrenciesResolver @Inject constructor(
     private val rampStateManager: RampStateManager,
     private val accountUnderlyingCurrencies: AccountUnderlyingCurrencies,
     private val getPredictionDepositCurrencyStatusesUseCase: GetPredictionDepositCurrencyStatusesUseCase,
+    private val getPredictionWithdrawSourceStatusUseCase: GetPredictionWithdrawSourceStatusUseCase,
 ) {
 
     /**
@@ -102,7 +104,7 @@ internal class InitialCurrenciesResolver @Inject constructor(
     ): Pair<SwapCurrencyStatus?, SwapCurrencyStatus?> {
         val isPaymentAccount = accountFlow is AccountFlow.TopUp || accountFlow is AccountFlow.Withdraw
         val isAccountWithdraw = accountFlow.withdrawnAccount != null
-        val walletAccountList = getWalletAccountCurrencyStatusList(userWalletId)
+        val walletAccountList = getWalletAccountCurrencyStatusList(userWalletId, accountFlow)
         val cryptoPortfolioAccounts = walletAccountList.filterKeys { accountStatus ->
             accountStatus is AccountStatus.CryptoPortfolio
         }.mapKeys { (key, _) -> key as AccountStatus.CryptoPortfolio }
@@ -286,7 +288,6 @@ internal class InitialCurrenciesResolver @Inject constructor(
             .maxWithOrNull(fundsComparator)
     }
 
-    // TODO([REDACTED_TASK_KEY]): wallets likely never hold the vault's own token; drop it for collectibles if that is confirmed
     /** @return the most-funded wallet holding of the token the [target] account keeps, if any holds funds */
     private fun resolveSameTokenFromPriority(
         target: SwapCurrencyStatus?,
@@ -349,6 +350,7 @@ internal class InitialCurrenciesResolver @Inject constructor(
      */
     private suspend fun getWalletAccountCurrencyStatusList(
         userWalletId: UserWalletId,
+        accountFlow: AccountFlow?,
     ): Map<AccountStatus, List<SwapCurrencyStatus>> {
         val userWallet = getUserWalletUseCase(userWalletId).getOrNull() ?: return emptyMap()
 
@@ -363,8 +365,10 @@ internal class InitialCurrenciesResolver @Inject constructor(
                 is AccountStatus.Money -> listOfNotNull(
                     (accountStatus.value as? MoneyAccountStatusValue.Account)?.cryptoCurrencyStatus,
                 )
-                is AccountStatus.Prediction -> listOfNotNull(
-                    (accountStatus.value as? PredictionAccountStatusValue.Active)?.cryptoCurrencyStatus,
+                is AccountStatus.Prediction -> getPredictionAccountCurrencies(
+                    userWalletId = userWalletId,
+                    accountStatus = accountStatus,
+                    accountFlow = accountFlow,
                 )
                 is AccountStatus.Collectibles -> listOfNotNull(accountStatus.value.cryptoCurrencyStatus)
                 is AccountStatus.Joint -> accountStatus.flattenCurrencies()
@@ -383,6 +387,18 @@ internal class InitialCurrenciesResolver @Inject constructor(
                 )
             }
         }
+    }
+
+    private suspend fun getPredictionAccountCurrencies(
+        userWalletId: UserWalletId,
+        accountStatus: AccountStatus.Prediction,
+        accountFlow: AccountFlow?,
+    ): List<CryptoCurrencyStatus> {
+        if (accountFlow is AccountFlow.PredictionWithdraw) {
+            return listOfNotNull(getPredictionWithdrawSourceStatusUseCase(userWalletId, accountStatus.value))
+        }
+
+        return listOfNotNull((accountStatus.value as? PredictionAccountStatusValue.Active)?.cryptoCurrencyStatus)
     }
 
     /** Every currency the payment account is issued on — the same set the token selector lists. */

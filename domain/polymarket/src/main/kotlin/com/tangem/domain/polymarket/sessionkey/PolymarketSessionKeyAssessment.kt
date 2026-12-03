@@ -25,6 +25,9 @@ data class PolymarketSessionKeyAssessment(
 
 sealed interface PolymarketSessionKeyDeviceState {
 
+    val isRenewDue: Boolean
+        get() = false
+
     data object OfferEnable : PolymarketSessionKeyDeviceState
 
     data class Enabling(val sessionKey: PolymarketSessionKey) : PolymarketSessionKeyDeviceState
@@ -33,15 +36,18 @@ sealed interface PolymarketSessionKeyDeviceState {
 
     data class Active(
         val sessionKey: PolymarketSessionKey,
-        val isRenewDue: Boolean,
+        override val isRenewDue: Boolean,
     ) : PolymarketSessionKeyDeviceState
 
     data class Disabled(
         val sessionKey: PolymarketSessionKey,
-        val isRenewDue: Boolean,
+        override val isRenewDue: Boolean,
     ) : PolymarketSessionKeyDeviceState
 
-    data class RenewalRequired(val sessionKey: PolymarketSessionKey) : PolymarketSessionKeyDeviceState
+    data class RenewalRequired(val sessionKey: PolymarketSessionKey) : PolymarketSessionKeyDeviceState {
+        override val isRenewDue: Boolean
+            get() = true
+    }
 
     data class Reenable(val sessionKey: PolymarketSessionKey) : PolymarketSessionKeyDeviceState
 

@@ -25,5 +25,7 @@ sealed interface PolymarketRedeemError : PolymarketError {
 
     data object Network : PolymarketRedeemError
 
+    data object NoConnection : PolymarketRedeemError
+
     data class Unexpected(val httpCode: Int?, val detail: String?) : PolymarketRedeemError
 }
