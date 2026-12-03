@@ -10,4 +10,7 @@ data class PolymarketHeldShares(
     val curPrice: BigDecimal?,
 )
 
-data class PolymarketHeldSharesSnapshot(val shares: List<PolymarketHeldShares>, val fetchedAt: Instant?)
+data class PolymarketHeldSharesSnapshot(
+    val shares: List<PolymarketHeldShares>,
+    val fetchedAt: Map<String, Instant>,
+)
