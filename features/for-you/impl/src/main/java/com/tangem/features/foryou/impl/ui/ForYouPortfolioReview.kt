@@ -48,38 +48,44 @@ internal fun ForYouPortfolioReview(
     periodDropdown: ForYouPeriodDropdownUM? = null,
 ) {
     Column(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val hasPeriodDropdown = periodDropdown != null
-            val titleModifier = if (hasPeriodDropdown) {
-                Modifier.weight(1f, fill = false).padding(end = 8.dp)
-            } else {
-                Modifier
-            }
+        val titleText = stringResourceSafe(R.string.for_you_portfolio_review_title)
+        if (periodDropdown != null) {
             Text(
-                text = stringResourceSafe(R.string.for_you_portfolio_review_title),
-                modifier = titleModifier,
+                text = titleText,
                 style = TangemTheme.typography3.heading.small,
                 color = TangemTheme.colors3.text.primary,
             )
+            SpacerH(16.dp)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TangemFilterItem(
                     state = portfolioFilter,
                     variant = TangemFilterItem.Variant.Transparent,
-                    modifier = if (hasPeriodDropdown) Modifier.widthIn(max = 140.dp) else Modifier,
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
                 )
-                if (periodDropdown != null) {
-                    PeriodDropdown(periodDropdown = periodDropdown)
-                }
+                PeriodDropdown(periodDropdown = periodDropdown)
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = titleText,
+                    style = TangemTheme.typography3.heading.small,
+                    color = TangemTheme.colors3.text.primary,
+                )
+                TangemFilterItem(
+                    state = portfolioFilter,
+                    variant = TangemFilterItem.Variant.Transparent,
+                )
             }
         }
-        SpacerH(16.dp)
+        SpacerH(if (periodDropdown != null) 8.dp else 16.dp)
 
         MarketChart(
             marketChart = portfolioReviewUM.marketChartUM,
