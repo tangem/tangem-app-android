@@ -41,6 +41,7 @@ import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.BuildPredictionOrderDraftUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketPositionsSessionUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCase
 import com.tangem.domain.polymarket.usecase.DeployDepositWalletUseCase
@@ -56,6 +57,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawSourceStatusUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawalStateUseCase
 import com.tangem.domain.polymarket.usecase.InvalidatePolymarketCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresenceUseCase
@@ -464,6 +466,24 @@ internal object PolymarketDomainModule {
         deriveAddresses = deriveAddresses,
         requisitesStore = requisitesStore,
         depositAddressWriter = depositAddressWriter,
+    )
+
+    @Provides
+    @Singleton
+    fun provideCheckPredictionWithdrawAvailabilityUseCase(
+        bridgeRepository: PolymarketBridgeRepository,
+        deriveAddresses: DerivePolymarketAddressesUseCase,
+    ): CheckPredictionWithdrawAvailabilityUseCase = CheckPredictionWithdrawAvailabilityUseCase(
+        bridgeRepository = bridgeRepository,
+        deriveAddresses = deriveAddresses,
+    )
+
+    @Provides
+    @Singleton
+    fun provideGetPredictionWithdrawSourceStatusUseCase(
+        deriveAddresses: DerivePolymarketAddressesUseCase,
+    ): GetPredictionWithdrawSourceStatusUseCase = GetPredictionWithdrawSourceStatusUseCase(
+        deriveAddresses = deriveAddresses,
     )
 
     @Provides
