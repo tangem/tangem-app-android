@@ -79,7 +79,7 @@ private val ScrimGradient = listOf(
     1f to 1f,
 )
 
-/** The social login overlays consume taps, but accessibility focus would walk straight past them */
+/** Overlays block taps but not accessibility focus; fading welcome texts would stay readable under the offer */
 private val HiddenFromAccessibility = Modifier.clearAndSetSemantics {}
 
 /** How long the warm-up pass waits for a frame nobody sees before taking one that someone might. */
@@ -191,6 +191,7 @@ private fun ColumnScope.TopTexts(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .graphicsLayer { alpha = 1f - offerAlpha.value }
+                    .then(if (state.adOffer != null) HiddenFromAccessibility else Modifier)
                     .padding(horizontal = 16.dp)
                     .fillMaxWidth()
                     .padding(bottom = 24.dp),
