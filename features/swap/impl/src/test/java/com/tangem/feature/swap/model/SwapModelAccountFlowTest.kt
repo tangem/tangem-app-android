@@ -2050,6 +2050,27 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         }
 
     @Test
+    fun `GIVEN an unsent withdrawal in flight WHEN another withdrawal holds its nonce THEN in progress is shown and nothing is tracked`() =
+        runTest {
+            // Arrange
+            stubWithdrawalInFlight(
+                resent = PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.NonceTaken(detail = null)).left(),
+            )
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { polymarketWalletRelinker.relink(any()) }
+            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
+            assertInProgressAlertShown()
+            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+            model.onDestroy()
+        }
+
+    @Test
     fun `GIVEN an unsent withdrawal in flight WHEN its resend is accepted THEN it is tracked without linking`() = runTest {
         // Arrange
         stubWithdrawalInFlight(resent = mockk<PredictionWithdrawalReceipt>().right())

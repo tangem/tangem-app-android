@@ -2341,6 +2341,12 @@ internal class SwapModel @Inject constructor(
     private fun PredictionWithdrawalFailure.isAnotherWithdrawalInFlight(): Boolean =
         (this as? PredictionWithdrawalFailure.Rejected)?.error is PredictionWithdrawError.NonceTaken
 
+    private fun showAnotherPredictionWithdrawalInFlight() {
+        TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
+        startLoadingQuotesFromLastState()
+        showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+    }
+
     private fun showPredictionWithdrawalSent() {
         predictionWithdrawalTracker.track(params.userWalletId)
         uiState = swapTransferStateBuilder.createPredictionWithdrawalSentState(uiState = uiState, dataState = dataState)
@@ -2371,15 +2377,17 @@ internal class SwapModel @Inject constructor(
 
     private suspend fun handlePredictionWithdrawalFailure(failure: PredictionWithdrawalFailure) {
         if (failure.isAnotherWithdrawalInFlight()) {
-            TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
-            startLoadingQuotesFromLastState()
-            showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+            showAnotherPredictionWithdrawalInFlight()
             return
         }
         when (failure) {
             PredictionWithdrawalFailure.AlreadyInFlight -> {
                 TangemLogger.i("onTransferClick: a prediction withdrawal is already in flight, tracking it")
                 val resent = resendUnacknowledgedPredictionWithdrawal()
+                if (resent.leftOrNull()?.isAnotherWithdrawalInFlight() == true) {
+                    showAnotherPredictionWithdrawalInFlight()
+                    return
+                }
                 val refusal = (resent.leftOrNull() as? PredictionWithdrawalFailure.Rejected)?.error
                 if (refusal?.recordedNothing() == true) {
                     TangemLogger.e("onTransferClick: the prediction withdrawal in flight was refused: $refusal")
