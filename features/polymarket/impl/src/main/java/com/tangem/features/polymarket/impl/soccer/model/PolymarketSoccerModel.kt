@@ -39,7 +39,6 @@ import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.isMatchScreenEnabled
 import com.tangem.features.polymarket.impl.quickorder.PolymarketEventOrders
-import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.features.polymarket.impl.soccer.PolymarketSoccerComponent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
@@ -127,7 +126,6 @@ internal class PolymarketSoccerModel @Inject constructor(
         messageSender = messageSender,
         regionAccess = regionAccess,
         isQuickOrderEnabled = { toggles.isPolymarketFastOrdersEnabled },
-        onOrderScreenOpened = positions::expectOrder,
         orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory),
     )
     val quickOrderNavigation = orders.quickOrderNavigation
@@ -221,8 +219,6 @@ internal class PolymarketSoccerModel @Inject constructor(
             .firstOrNull { it.id == bet.marketId } ?: return
         orders.cashOut(eventTitle = loaded.title, position = position, market = market)
     }
-
-    fun onQuickOrderPlaced(placement: PolymarketQuickOrderPlacement) = positions.onOrderPlaced(placement)
 
     private fun onTabClick(tab: PolymarketSoccerTab.Key) {
         val loaded = event ?: return

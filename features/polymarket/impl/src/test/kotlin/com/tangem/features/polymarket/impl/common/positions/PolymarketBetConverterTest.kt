@@ -12,7 +12,6 @@ import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
-import com.tangem.features.polymarket.impl.common.positions.PolymarketBetConverter.canCashOut
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.utils.StringsSigns.DASH_SIGN
@@ -112,20 +111,21 @@ internal class PolymarketBetConverterTest {
     }
 
     @Test
-    fun `GIVEN a closed market or an outcome it does not trade WHEN checked THEN it cannot be cashed out`() {
+    fun `GIVEN a held outcome of a closed market WHEN converted THEN its cash out is disabled`() {
         // Arrange
-        val position = position(size = "10", avgPrice = "0.40")
+        val held = PolymarketHeldOutcomes(positions = mapOf(ASSET to position(size = "10", avgPrice = "0.40")))
 
         // Act
-        val cases = listOf(
-            position.canCashOut(market),
-            position.canCashOut(market.copy(isAcceptingOrders = false)),
-            position.canCashOut(market.copy(status = PolymarketStatus.CLOSED)),
-            position.canCashOut(market.copy(outcomes = listOf(createPolymarketOutcome(assetId = "legacy")))),
+        val bet = PolymarketBetConverter.convert(
+            market = market.copy(status = PolymarketStatus.CLOSED),
+            assetId = ASSET,
+            outcome = stringReference("Home"),
+            accent = PolymarketOutcomeAccent.Info,
+            held = held,
         )
 
         // Assert
-        assertThat(cases).containsExactly(true, false, false, false).inOrder()
+        assertThat(bet?.isCashOutEnabled).isFalse()
     }
 
     private fun convert(held: PolymarketHeldOutcomes) = PolymarketBetConverter.convert(

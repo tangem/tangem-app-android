@@ -10,7 +10,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketHeldShares
-import com.tangem.domain.polymarket.model.PolymarketStatus
+import com.tangem.domain.polymarket.model.canCashOut
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
@@ -66,10 +66,6 @@ internal object PolymarketBetConverter {
             isCashOutEnabled = position.canCashOut(market),
         )
     }
-
-    fun PolymarketHeldShares.canCashOut(market: PolymarketMarket): Boolean = size.signum() > 0 &&
-        market.isAcceptingOrders && market.status != PolymarketStatus.CLOSED &&
-        market.status != PolymarketStatus.ARCHIVED && market.outcomes.any { it.assetId == id.assetId }
 
     private fun shares(size: BigDecimal): TextReference =
         resourceReference(R.string.prediction_match_card_shares, wrappedList(size.formatPolymarketShares()))

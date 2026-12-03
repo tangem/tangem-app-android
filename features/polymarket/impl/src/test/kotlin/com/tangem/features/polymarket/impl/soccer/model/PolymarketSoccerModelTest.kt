@@ -555,8 +555,9 @@ internal class PolymarketSoccerModelTest {
     }
 
     @Test
-    fun `GIVEN the soccer match toggle off WHEN resumed THEN positions are not read`() = runTest {
+    fun `GIVEN the soccer match toggle off and a held outcome WHEN resumed THEN positions are not read`() = runTest {
         // Arrange
+        heldOnHome()
         val model = createModel(enabled = false)
 
         // Act

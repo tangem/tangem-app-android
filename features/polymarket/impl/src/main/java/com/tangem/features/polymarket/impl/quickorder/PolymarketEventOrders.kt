@@ -7,10 +7,9 @@ import com.tangem.core.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketHeldShares
-import com.tangem.domain.polymarket.model.PredictionOrderSide
+import com.tangem.domain.polymarket.model.canCashOut
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
-import com.tangem.features.polymarket.impl.common.positions.PolymarketBetConverter.canCashOut
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -22,7 +21,6 @@ internal class PolymarketEventOrders(
     private val messageSender: UiMessageSender,
     private val regionAccess: PredictionRegionAccess,
     private val isQuickOrderEnabled: () -> Boolean,
-    private val onOrderScreenOpened: (assetId: String, side: PredictionOrderSide) -> Unit,
     private val orderOrigin: PredictionsAnalytics.OrderOrigin =
         PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
 ) {
@@ -53,7 +51,6 @@ internal class PolymarketEventOrders(
                 PolymarketQuickOrderConfig(order = order, eventTitle = eventTitle, windowEndMillis = null),
             )
         } else {
-            onOrderScreenOpened(assetId, PredictionOrderSide.BUY)
             router.push(
                 PolymarketRoute.PlacePrediction(
                     userWalletId = userWalletId,
@@ -83,7 +80,6 @@ internal class PolymarketEventOrders(
                 PolymarketQuickOrderConfig(order = order, eventTitle = eventTitle, windowEndMillis = null),
             )
         } else {
-            onOrderScreenOpened(position.id.assetId, PredictionOrderSide.SELL)
             router.push(
                 PolymarketRoute.ClosePosition(
                     userWalletId = userWalletId,
