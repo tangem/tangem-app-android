@@ -417,7 +417,7 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN categories failed WHEN reload tapped THEN they are requested again and the first one's feed`() = runTest {
+    fun `GIVEN categories failed WHEN reload tapped THEN they are refetched and the first feed reloads`() = runTest {
         // Arrange
         coEvery { getCategoriesUseCase(any()) } returnsMany listOf(
             DataError.NetworkError.NoInternetConnection().left(),
@@ -1398,7 +1398,7 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN categories failed WHEN pulled to refresh THEN they are requested again and the first one's feed`() =
+    fun `GIVEN categories failed WHEN pulled to refresh THEN they are refetched and the first feed reloads`() =
         runTest {
             // Arrange
             coEvery { getCategoriesUseCase(any()) } returnsMany listOf(
