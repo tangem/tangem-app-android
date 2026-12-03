@@ -13,6 +13,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
+import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.swap.models.isSwapTargetOnly
@@ -52,6 +53,7 @@ internal class InitialCurrenciesResolver @Inject constructor(
     private val rampStateManager: RampStateManager,
     private val accountUnderlyingCurrencies: AccountUnderlyingCurrencies,
     private val getPredictionDepositCurrencyStatusesUseCase: GetPredictionDepositCurrencyStatusesUseCase,
+    private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
 ) {
 
     /**
@@ -102,7 +104,7 @@ internal class InitialCurrenciesResolver @Inject constructor(
     ): Pair<SwapCurrencyStatus?, SwapCurrencyStatus?> {
         val isPaymentAccount = accountFlow is AccountFlow.TopUp || accountFlow is AccountFlow.Withdraw
         val isAccountWithdraw = accountFlow.withdrawnAccount != null
-        val walletAccountList = getWalletAccountCurrencyStatusList(userWalletId)
+        val walletAccountList = getWalletAccountCurrencyStatusList(userWalletId, accountFlow)
         val cryptoPortfolioAccounts = walletAccountList.filterKeys { accountStatus ->
             accountStatus is AccountStatus.CryptoPortfolio
         }.mapKeys { (key, _) -> key as AccountStatus.CryptoPortfolio }
@@ -348,6 +350,7 @@ internal class InitialCurrenciesResolver @Inject constructor(
      */
     private suspend fun getWalletAccountCurrencyStatusList(
         userWalletId: UserWalletId,
+        accountFlow: AccountFlow?,
     ): Map<AccountStatus, List<SwapCurrencyStatus>> {
         val userWallet = getUserWalletUseCase(userWalletId).getOrNull() ?: return emptyMap()
 
@@ -362,8 +365,10 @@ internal class InitialCurrenciesResolver @Inject constructor(
                 is AccountStatus.Money -> listOfNotNull(
                     (accountStatus.value as? MoneyAccountStatusValue.Account)?.cryptoCurrencyStatus,
                 )
-                is AccountStatus.Prediction -> listOfNotNull(
-                    (accountStatus.value as? PredictionAccountStatusValue.Active)?.cryptoCurrencyStatus,
+                is AccountStatus.Prediction -> getPredictionAccountCurrencies(
+                    userWalletId = userWalletId,
+                    accountStatus = accountStatus,
+                    accountFlow = accountFlow,
                 )
                 is AccountStatus.Collectibles -> listOfNotNull(accountStatus.value.cryptoCurrencyStatus)
                 is AccountStatus.Joint -> accountStatus.flattenCurrencies()
@@ -382,6 +387,20 @@ internal class InitialCurrenciesResolver @Inject constructor(
                 )
             }
         }
+    }
+
+    private suspend fun getPredictionAccountCurrencies(
+        userWalletId: UserWalletId,
+        accountStatus: AccountStatus.Prediction,
+        accountFlow: AccountFlow?,
+    ): List<CryptoCurrencyStatus> {
+        val active = accountStatus.value as? PredictionAccountStatusValue.Active ?: return emptyList()
+        if (accountFlow !is AccountFlow.PredictionWithdraw) return listOfNotNull(active.cryptoCurrencyStatus)
+
+        val depositWallet = derivePolymarketAddressesUseCase.stored(userWalletId)?.depositWalletAddress
+            ?: return emptyList()
+
+        return listOf(active.depositStatus(currency = active.depositCurrency, address = depositWallet))
     }
 
     /** Every currency the payment account is issued on — the same set the token selector lists. */

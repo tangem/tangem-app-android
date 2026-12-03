@@ -138,6 +138,7 @@ internal class PolymarketMainModel @Inject constructor(
 
     private val withdrawAvailability = PredictionWithdrawAvailability(
         checkAvailability = checkPredictionWithdrawAvailabilityUseCase,
+        userWalletId = params.userWalletId,
         accountStatus = accountStatus,
         scope = modelScope,
     )
@@ -578,7 +579,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     private fun openWithdraw() {
-        val collateral = activeStatus?.cryptoCurrencyStatus?.currency ?: return reportUnconfirmedAddress()
+        val collateral = activeStatus?.depositCurrency ?: return reportUnconfirmedAddress()
         router.push(
             SwapFeatureEntry(
                 userWalletId = params.userWalletId,
