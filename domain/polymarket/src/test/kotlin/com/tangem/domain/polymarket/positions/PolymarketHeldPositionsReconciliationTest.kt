@@ -9,6 +9,8 @@ import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -27,7 +29,7 @@ internal class PolymarketHeldPositionsReconciliationTest {
 
             // Assert
             assertThat(actual).isEqualTo(
-                held.copy(pendingIds = setOf(ID), staleSizes = mapOf(ID to setOf(BigDecimal("10")))),
+                held.copy(pendingIds = setOf(ID), staleSizes = mapOf(ID to setOf(BigDecimal("10"), BigDecimal.ZERO))),
             )
         }
 
@@ -40,7 +42,7 @@ internal class PolymarketHeldPositionsReconciliationTest {
             val actual = held.placing(createOrder(PredictionOrderSide.BUY, PolymarketPlacedOrder.Fill.Unconfirmed))
 
             // Assert
-            assertThat(actual).isEqualTo(held.copy(staleSizes = mapOf(ID to setOf(BigDecimal("10")))))
+            assertThat(actual).isEqualTo(held.copy(staleSizes = mapOf(ID to setOf(BigDecimal("10"), BigDecimal.ZERO))))
         }
 
         @Test
@@ -77,7 +79,7 @@ internal class PolymarketHeldPositionsReconciliationTest {
             val actual = held.placing(order)
 
             // Assert
-            assertThat(actual).isEqualTo(held.copy(staleSizes = mapOf(ID to setOf(BigDecimal("10")))))
+            assertThat(actual).isEqualTo(held.copy(staleSizes = mapOf(ID to setOf(BigDecimal("10"), BigDecimal.ZERO))))
         }
 
         @Test
@@ -157,6 +159,22 @@ internal class PolymarketHeldPositionsReconciliationTest {
 
             // Assert
             assertThat(actual).isEqualTo(PolymarketHeldPositions())
+        }
+
+        @ParameterizedTest
+        @EnumSource(PredictionOrderSide::class)
+        fun `GIVEN an order placed on a held outcome WHEN the answer omits it THEN it stays shown`(
+            side: PredictionOrderSide,
+        ) {
+            // Arrange
+            val held = createPositions(createShares(size = "10"))
+                .placing(createOrder(side, PolymarketPlacedOrder.Fill.Confirmed(false)))
+
+            // Act
+            val actual = held.applying(createSnapshot(fetchedAt = null), setOf(CONDITION))
+
+            // Assert
+            assertThat(actual).isEqualTo(held)
         }
 
         @Test
