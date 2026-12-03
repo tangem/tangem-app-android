@@ -66,7 +66,7 @@ internal class PolymarketMainComponentTest {
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val refreshRequisites: RefreshPredictionDepositRequisitesInteractor = mockk(relaxed = true)
     private val checkWithdrawAvailability: CheckPredictionWithdrawAvailabilityUseCase = mockk {
-        coEvery { this@mockk.invoke(any()) } returns true
+        coEvery { this@mockk.invoke(any(), any()) } returns true
     }
     private val checkGeoblock: CheckPolymarketGeoblockUseCase = mockk<CheckPolymarketGeoblockUseCase>().also {
         coEvery { it() } returns PolymarketGeoblock.ALLOWED.right()
