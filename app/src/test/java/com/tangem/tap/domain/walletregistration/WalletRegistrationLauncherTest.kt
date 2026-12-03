@@ -7,6 +7,8 @@ import com.tangem.common.card.Card
 import com.tangem.common.core.CardSession
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.models.scan.CardDTO
+import com.tangem.domain.models.scan.ProductType
+import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.UserWalletIdBuilder
@@ -21,8 +23,11 @@ import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.lib.auth.session.WalletRegistrationError
 import com.tangem.lib.auth.session.WalletRegistrationResult
 import com.tangem.lib.auth.session.WalletSigner
+import com.tangem.tap.common.analytics.paramsInterceptor.CardContextInterceptor
+import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.CardWalletLinked
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed
+import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed.CardWalletRegistrationFailed
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed.Stage
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed.WalletType
 import com.tangem.test.core.TestAppCoroutineScope
@@ -54,6 +59,7 @@ internal class WalletRegistrationLauncherTest {
     private val coldSigner: ColdWalletRegistrationSigner = mockk()
     private val hotWalletAccessor: HotWalletAccessor = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val cardContextInterceptorFactory: CardContextInterceptor.Factory = mockk()
 
     private val launcher = WalletRegistrationLauncher(
         walletRegistrar = walletRegistrar,
@@ -62,11 +68,12 @@ internal class WalletRegistrationLauncherTest {
         hotWalletAccessor = hotWalletAccessor,
         appCoroutineScope = TestAppCoroutineScope(),
         analyticsEventHandler = analyticsEventHandler,
+        cardContextInterceptorFactory = cardContextInterceptorFactory,
     )
 
     @BeforeEach
     fun setup() {
-        clearMocks(walletRegistrar, mobileSigner, hotWalletAccessor, analyticsEventHandler)
+        clearMocks(walletRegistrar, mobileSigner, hotWalletAccessor, analyticsEventHandler, cardContextInterceptorFactory)
         mockkStatic(android.util.Base64::class)
         every { android.util.Base64.encodeToString(any(), any()) } answers {
             java.util.Base64.getEncoder().encodeToString(firstArg())
@@ -519,6 +526,102 @@ internal class WalletRegistrationLauncherTest {
         verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
 
+    @Test
+    fun `GIVEN known card context WHEN submit succeeds THEN the link carries the card params`() = runTest {
+        // Arrange
+        stubColdCard()
+        val scanResponse = mockk<ScanResponse>()
+        stubCardParams()
+        val prepared = mockk<PreparedWalletRegistration>()
+        coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns prepared.right()
+        coEvery { walletRegistrar.submit(prepared) } returns WalletRegistrationResult.Registered.right()
+
+        // Act
+        launcher.registerColdInSession(
+            session = mockk(),
+            card = mockk(relaxed = true),
+            nonce = mockk(),
+            source = SOURCE,
+            cardContext = ColdRegistrationCardContext.Known(scanResponse),
+        )
+
+        // Assert
+        verify(exactly = 1) { cardContextInterceptorFactory.create(scanResponse) }
+        verify(exactly = 1) { analyticsEventHandler.send(CardWalletLinked(SOURCE, CARD_PARAMS)) }
+    }
+
+    @Test
+    fun `GIVEN known card context WHEN prepare fails THEN the failure carries the card params`() = runTest {
+        // Arrange
+        stubColdCard()
+        stubCardParams()
+        val error = WalletRegistrationError.SigningFailed(IllegalStateException("tag lost"))
+        coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns error.left()
+
+        // Act
+        launcher.registerColdInSession(
+            session = mockk(),
+            card = mockk(relaxed = true),
+            nonce = mockk(),
+            source = SOURCE,
+            cardContext = ColdRegistrationCardContext.Known(mockk()),
+        )
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                CardWalletRegistrationFailed(Stage.Prepare, error.toString(), SOURCE, CARD_PARAMS),
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN session card context WHEN registerColdInSession THEN the params come from the session card`() =
+        runTest {
+            // Arrange
+            stubColdCard()
+            val scanResponse = slot<ScanResponse>()
+            stubCardParams(scanResponse)
+            coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns null.right()
+            val card = mockk<Card>(relaxed = true) { every { batchId } returns RING_BATCH_ID }
+
+            // Act
+            launcher.registerColdInSession(
+                session = mockk(relaxed = true),
+                card = card,
+                nonce = mockk(),
+                source = SOURCE,
+                cardContext = ColdRegistrationCardContext.SessionCard,
+            )
+
+            // Assert
+            assertThat(scanResponse.captured.card.batchId).isEqualTo(RING_BATCH_ID)
+            assertThat(scanResponse.captured.productType).isEqualTo(ProductType.Ring)
+        }
+
+    @Test
+    fun `GIVEN selected wallet context WHEN submit succeeds THEN the link leaves the params to the selected wallet`() =
+        runTest {
+            // Arrange
+            stubColdCard()
+            val prepared = mockk<PreparedWalletRegistration>()
+            coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns prepared.right()
+            coEvery { walletRegistrar.submit(prepared) } returns WalletRegistrationResult.Registered.right()
+
+            // Act
+            launcher.registerColdInSession(mockk(), mockk(relaxed = true), mockk(), SOURCE)
+
+            // Assert
+            verify(exactly = 0) { cardContextInterceptorFactory.create(any()) }
+            verify(exactly = 0) { analyticsEventHandler.send(any<CardWalletLinked>()) }
+        }
+
+    private fun stubCardParams(scanResponse: io.mockk.CapturingSlot<ScanResponse> = slot()) {
+        every { cardContextInterceptorFactory.create(capture(scanResponse)) } returns mockk {
+            every { intercept(any()) } answers { firstArg<MutableMap<String, String>>().putAll(CARD_PARAMS) }
+        }
+    }
+
     private fun hotWallet(
         walletIdValue: ByteArray = ByteArray(32) { 1 },
         authType: HotWalletId.AuthType = HotWalletId.AuthType.NoPassword,
@@ -544,5 +647,7 @@ internal class WalletRegistrationLauncherTest {
         val COLD_WALLET_ID_BASE64: String = java.util.Base64.getEncoder().encodeToString(COLD_WALLET_ID)
         const val TWIN_CARD_ID = "CB61000000000001"
         val SOURCE = Source.Scan
+        val CARD_PARAMS = mapOf("Batch" to "AC01", "Product Type" to "Wallet")
+        const val RING_BATCH_ID = "BA01"
     }
 }
