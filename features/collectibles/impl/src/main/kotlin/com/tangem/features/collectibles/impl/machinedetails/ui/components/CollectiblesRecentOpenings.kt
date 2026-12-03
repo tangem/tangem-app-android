@@ -1,6 +1,7 @@
 package com.tangem.features.collectibles.impl.machinedetails.ui.components
 
 import android.content.res.Configuration
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -53,6 +54,7 @@ internal fun CollectiblesRecentOpenings(
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .fillMaxWidth()
+                .animateContentSize()
                 .clip(RoundedCornerShape(24.dp))
                 .background(TangemTheme.colors3.bg.secondary),
         ) {
@@ -70,11 +72,14 @@ internal fun CollectiblesRecentOpenings(
                     }
                     BottomFade()
                 }
-                is CollectiblesMachineDetailsUM.RecentOpeningsUM.Error -> CollectiblesStatus(
-                    message = state.message,
-                    onReloadClick = state.onReloadClick,
-                    modifier = Modifier.padding(vertical = 24.dp),
-                )
+                is CollectiblesMachineDetailsUM.RecentOpeningsUM.Error -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(ROW_HEIGHT * SKELETON_ROWS_COUNT),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CollectiblesStatus(message = state.message, onReloadClick = state.onReloadClick)
+                }
             }
         }
     }
@@ -171,6 +176,9 @@ private fun RecentOpeningThumbnail(imageUrl: String?) {
 }
 
 private const val SKELETON_ROWS_COUNT = 5
+
+/** A [TangemRow] with a [THUMBNAIL_HEIGHT] start slot and the default 16dp paddings. */
+private val ROW_HEIGHT = 72.dp
 private val THUMBNAIL_WIDTH = 24.dp
 private val THUMBNAIL_HEIGHT = 40.dp
 private val IMAGE_RADIUS = 4.dp
