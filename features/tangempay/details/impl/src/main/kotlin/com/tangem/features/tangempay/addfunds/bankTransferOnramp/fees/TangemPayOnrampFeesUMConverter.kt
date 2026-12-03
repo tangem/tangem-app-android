@@ -1,6 +1,5 @@
 package com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees
 
-import arrow.core.Either
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.format.bigdecimal.default
 import com.tangem.core.ui.format.bigdecimal.fiat
@@ -9,7 +8,6 @@ import com.tangem.core.ui.format.bigdecimal.getJavaCurrencyByCode
 import com.tangem.core.ui.format.bigdecimal.optionalDecimals
 import com.tangem.core.ui.format.bigdecimal.simple
 import com.tangem.domain.tangempay.model.AccountFee
-import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.extensions.isPositive
@@ -19,14 +17,10 @@ import java.math.BigDecimal
 private const val PERCENT_SIGN = "%"
 private const val PERCENT_DECIMALS = 2
 
-internal class TangemPayOnrampFeesUMConverter(
-    private val onRetryClick: () -> Unit,
-) : Converter<Either<TangemPayApiError, List<AccountFee>>, TangemPayOnrampFeesUM> {
+internal object TangemPayOnrampFeesUMConverter : Converter<List<AccountFee>, TangemPayOnrampFeesUM.Content> {
 
-    override fun convert(value: Either<TangemPayApiError, List<AccountFee>>): TangemPayOnrampFeesUM = value.fold(
-        ifLeft = { TangemPayOnrampFeesUM.Error(onRetryClick = onRetryClick) },
-        ifRight = { fees -> TangemPayOnrampFeesUM.Content(rows = fees.map(::toFeeRow).toImmutableList()) },
-    )
+    override fun convert(value: List<AccountFee>): TangemPayOnrampFeesUM.Content =
+        TangemPayOnrampFeesUM.Content(rows = value.map(::toFeeRow).toImmutableList())
 
     private fun toFeeRow(fee: AccountFee): TangemPayOnrampFeesUM.FeeRow = TangemPayOnrampFeesUM.FeeRow(
         type = fee.type,

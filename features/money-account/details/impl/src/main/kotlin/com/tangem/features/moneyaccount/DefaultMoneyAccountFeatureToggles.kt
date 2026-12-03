@@ -23,4 +23,9 @@ internal class DefaultMoneyAccountFeatureToggles @Inject constructor(
 
     override val isEurEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(toggle = FeatureToggles.AND_20274_MONEY_ACCOUNT_EUR_ENABLED)
+
+    override val isBankDetailsScreenLoadingEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(
+            toggle = FeatureToggles.AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED,
+        )
 }
