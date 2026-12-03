@@ -686,6 +686,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         status = status,
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.ACCOUNT,
         paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_BANKING_ACCOUNT,
+        bankingAccountCurrency = null,
     )
 
     private fun provideTestModels() = listOf(
