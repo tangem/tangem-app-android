@@ -63,6 +63,7 @@ dependencies {
     implementation(deps.compose.ui)
     implementation(deps.compose.ui.tooling)
     implementation(deps.lifecycle.compose)
+    implementation(deps.decompose)
 
     /** DI */
     implementation(deps.hilt.android)

@@ -132,4 +132,5 @@ dependencies {
     testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(projects.domain.wallets.models)
+    testImplementation(tangemDeps.card.core)
 }
