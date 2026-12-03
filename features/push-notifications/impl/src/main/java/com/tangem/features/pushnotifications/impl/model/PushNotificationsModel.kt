@@ -102,6 +102,15 @@ internal class PushNotificationsModel @Inject constructor(
         }
     }
 
+    fun onSkipClick() {
+        isAnswered = true
+        analyticHandler.send(PushNotificationAnalyticEvents.ButtonLater(source))
+        modelScope.launch {
+            notificationsRepository.setUserAllowToSubscribeOnPushNotifications(false)
+            proceedAfterLater()
+        }
+    }
+
     override fun onDoubleAskEnableClick() {
         analyticHandler.send(PushNotificationAnalyticEvents.WarningScreenEnableTapped(source, resolvedVariant))
         modelScope.launch {
