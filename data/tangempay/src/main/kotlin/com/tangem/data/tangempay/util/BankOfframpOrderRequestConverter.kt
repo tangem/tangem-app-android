@@ -62,6 +62,11 @@ internal object BankOfframpOrderRequestConverter :
             details = when (rail) {
                 BankRail.ACH, BankRail.WIRE -> convertUsDetails(details = details, rail = rail)
                 BankRail.SPEI -> convertSpeiDetails(details)
+                BankRail.SEPA -> raise(
+                    BankOfframpError.Unknown(
+                        cause = IllegalArgumentException("A SEPA recipient is sent with the MoonPay order"),
+                    ),
+                )
             },
         )
     }

@@ -257,6 +257,7 @@ sealed class MoneyAccountAnalyticsEvents(
         BANK_TRANSFER_ACH("bank_transfer_ach"),
         BANK_TRANSFER_WIRE("bank_transfer_wire"),
         BANK_TRANSFER_SPEI("bank_transfer_spei"),
+        BANK_TRANSFER_SEPA("bank_transfer_sepa"),
         ;
 
         companion object {
@@ -264,6 +265,7 @@ sealed class MoneyAccountAnalyticsEvents(
                 BankRail.ACH -> BANK_TRANSFER_ACH
                 BankRail.WIRE -> BANK_TRANSFER_WIRE
                 BankRail.SPEI -> BANK_TRANSFER_SPEI
+                BankRail.SEPA -> BANK_TRANSFER_SEPA
             }
         }
     }
@@ -346,6 +348,7 @@ sealed class MoneyAccountAnalyticsEvents(
             BankRail.ACH -> mapOf("rail" to "ach")
             BankRail.WIRE -> mapOf("rail" to "wire")
             BankRail.SPEI -> mapOf("rail" to "spei")
+            BankRail.SEPA -> mapOf("rail" to "sepa")
             null -> emptyMap()
         }
 

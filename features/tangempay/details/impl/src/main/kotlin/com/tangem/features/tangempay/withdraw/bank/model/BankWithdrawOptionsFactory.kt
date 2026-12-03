@@ -64,6 +64,7 @@ internal object BankWithdrawOptionsFactory {
     private fun OfframpDestination.isTakenBy(isSpeiOffered: Boolean): Boolean = when (rail) {
         BankRail.ACH, BankRail.WIRE -> fee.calculationType == FeeCalculationType.FIXED
         BankRail.SPEI -> isSpeiOffered
+        BankRail.SEPA -> false
     }
 
     private fun currencyOrNull(code: String?): Currency? =

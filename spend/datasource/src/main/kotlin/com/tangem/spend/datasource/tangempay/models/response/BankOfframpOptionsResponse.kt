@@ -43,6 +43,8 @@ data class BankOfframpOptionsResponse(
         @SerialName("fee") val fee: Fee?,
         @SerialName("eta") val eta: Eta?,
         @SerialName("amount_limits") val amountLimits: AmountLimitsResponse?,
+        @SerialName("third_party_enabled") val isThirdPartyEnabled: Boolean? = null,
+        @SerialName("business_enabled") val isBusinessEnabled: Boolean? = null,
     )
 
     @Serializable

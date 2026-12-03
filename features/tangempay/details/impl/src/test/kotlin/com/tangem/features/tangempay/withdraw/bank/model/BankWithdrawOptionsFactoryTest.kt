@@ -143,6 +143,27 @@ internal class BankWithdrawOptionsFactoryTest {
     }
 
     @Test
+    fun `GIVEN SEPA rail beside ACH and SPEI WHEN create with SPEI offered THEN SEPA dropped`() {
+        // Arrange
+        val ach = offrampDestination(rail = BankRail.ACH)
+        val spei = offrampDestination(rail = BankRail.SPEI)
+        val rails = listOf(ach, offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"), spei)
+        val sources = listOf(bankWithdrawSource(token = usdcPolygon))
+
+        // Act
+        val actual = BankWithdrawOptionsFactory.create(
+            destinations = rails,
+            sources = sources,
+            balanceCurrencyCode = "USD",
+            isLimitedPerRail = false,
+            isSpeiOffered = true,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(bankWithdrawOptions(sources = sources, destinations = listOf(ach, spei)))
+    }
+
+    @Test
     fun `GIVEN a SPEI rail priced in MXN first and no account currency WHEN create THEN the ACH rail currency used`() {
         // Arrange
         val ach = offrampDestination(rail = BankRail.ACH)
@@ -284,6 +305,11 @@ internal class BankWithdrawOptionsFactoryTest {
                 offrampDestination(rail = BankRail.SPEI),
                 offrampDestination(calculationType = FeeCalculationType.PERCENTAGE),
             ),
+            sources = listOf(bankWithdrawSource(token = usdcPolygon)),
+        ),
+        NoOptionsModel(
+            description = "only a SEPA rail",
+            destinations = listOf(offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")),
             sources = listOf(bankWithdrawSource(token = usdcPolygon)),
         ),
         NoOptionsModel(

@@ -27,7 +27,7 @@ internal fun OfframpDestination.toTitleReference(): TextReference =
 private fun BankRail.toDefaultTitleReference(): TextReference = when (this) {
     BankRail.ACH -> resourceReference(R.string.tangempay_bank_transfer_fee_ach)
     BankRail.WIRE -> resourceReference(R.string.tangempay_bank_transfer_fee_fedwire)
-    BankRail.SPEI -> stringReference(name)
+    BankRail.SPEI, BankRail.SEPA -> stringReference(name)
 }
 
 /** SPEI settles within minutes; the same-day text belongs to wire, which also reports zero days. */
