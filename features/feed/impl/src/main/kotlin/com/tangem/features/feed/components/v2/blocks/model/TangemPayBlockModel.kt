@@ -6,6 +6,8 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.PaymentAccountStatusValue
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
@@ -81,6 +83,7 @@ private fun Array<Pair<UserWalletId, PromoEligibility>>.toOnboardingMode(): Tang
     return when {
         walletInKyc != null -> TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
             userWalletId = walletInKyc,
+            kycOrigin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
         )
         any { (_, eligibility) -> eligibility == PromoEligibility.CAN_OFFER } ->
             TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromBannerOnMain

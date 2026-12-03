@@ -10,6 +10,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
+import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -159,10 +160,10 @@ internal class TangemPayOnboardingStarter @Inject constructor(
             }
     }
 
-    fun openKyc(userWalletId: UserWalletId) {
+    fun openKyc(userWalletId: UserWalletId, origin: KycOrigin) {
         router.replaceAll(
             WalletFeatureEntry,
-            KycFeatureEntry(userWalletId = userWalletId),
+            KycFeatureEntry(userWalletId = userWalletId, origin = origin),
         )
     }
 

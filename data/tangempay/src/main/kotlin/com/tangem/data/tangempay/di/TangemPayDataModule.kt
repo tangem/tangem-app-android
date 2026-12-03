@@ -20,6 +20,7 @@ import com.tangem.data.tangempay.store.CashbackSummaryStore
 import com.tangem.data.tangempay.store.DefaultAccountRecentsStore
 import com.tangem.data.tangempay.store.DefaultBankWithdrawAttemptStore
 import com.tangem.data.tangempay.store.DefaultKycAdditionalInfoPopupStore
+import com.tangem.data.tangempay.store.DefaultTangemPayKycStore
 import com.tangem.data.tangempay.store.PaymentAccountStatusesStore
 import com.tangem.data.tangempay.store.TangemPayStorage
 import com.tangem.data.tangempay.usecase.DefaultGetTangemPayCustomerIdUseCase
@@ -316,6 +317,15 @@ internal interface TangemPayDataModule {
                 spendPreferencesKeys = spendPreferencesKeys,
                 json = json,
             )
+        }
+
+        @Provides
+        @Singleton
+        fun provideTangemPayKycStore(
+            prefs: AppPreferencesStore,
+            spendPreferencesKeys: SpendPreferencesKeys,
+        ): TangemPayKycStore {
+            return DefaultTangemPayKycStore(prefs = prefs, spendPreferencesKeys = spendPreferencesKeys)
         }
 
         @Provides

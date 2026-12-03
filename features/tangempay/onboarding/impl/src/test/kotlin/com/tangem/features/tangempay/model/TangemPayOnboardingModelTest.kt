@@ -14,6 +14,9 @@ import com.tangem.core.media.VideoFrameSize
 import com.tangem.core.error.UniversalError
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.kyc.KycCase
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -24,6 +27,7 @@ import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
@@ -539,6 +543,26 @@ internal class TangemPayOnboardingModelTest {
     }
 
     @Test
+    fun `GIVEN continue onboarding with kyc origin WHEN model created THEN KYC opened with that origin`() = runTest {
+        // Arrange
+        val origin = KycOrigin(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED)
+
+        // Act
+        val model = createModel(TangemPayOnboardingComponent.Params.ContinueOnboarding(OFFER_WALLET_ID, origin))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            router.replaceAll(
+                WalletFeatureEntry,
+                KycFeatureEntry(userWalletId = OFFER_WALLET_ID, origin = origin),
+                onComplete = any(),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN onboarding WHEN model created THEN bundle video created`() = runTest {
         // Act
         val model = createModel(TangemPayOnboardingComponent.Params.FromBannerOnMain)
@@ -682,7 +706,10 @@ internal class TangemPayOnboardingModelTest {
             expectedEntryPoint = TangemPayEntryPoint.DEEPLINK,
         ),
         EntryChannelModel(
-            params = TangemPayOnboardingComponent.Params.ContinueOnboarding(OFFER_WALLET_ID),
+            params = TangemPayOnboardingComponent.Params.ContinueOnboarding(
+                OFFER_WALLET_ID,
+                KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+            ),
             expectedChannel = null,
             expectedEntryPoint = null,
         ),
