@@ -8,12 +8,12 @@ import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.CollectibleRecentOpening
 import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
 import com.tangem.utils.converter.Converter
+import com.tangem.utils.toBriefAddressFormat
 import java.time.Duration
 import java.time.Instant
 
@@ -40,31 +40,20 @@ internal class CollectiblesRecentOpeningConverter(
             ),
             owner = resourceReference(
                 id = R.string.collectibles_machine_recent_openings_owner,
-                formatArgs = wrappedList(value.ownerAddress.shorten()),
+                formatArgs = wrappedList(
+                    value.ownerAddress.toBriefAddressFormat(
+                        startCharsCount = ADDRESS_START_LENGTH,
+                        endCharsCount = ADDRESS_END_LENGTH,
+                    ),
+                ),
             ),
             value = TangemBadgeUM(
                 text = stringReference(nft.insuredValue.formatUsd()),
-                status = nft.rarity.toBadgeStatus(),
                 size = TangemBadge.Size.X4,
             ),
             openedAgo = formatOpenedAgo(value.openedAt),
             onClick = { onOpeningClick(nft.nftAddress) },
         )
-    }
-
-    private fun String.shorten(): String {
-        if (length <= ADDRESS_START_LENGTH + ADDRESS_END_LENGTH) return this
-        return "${take(ADDRESS_START_LENGTH)}...${takeLast(ADDRESS_END_LENGTH)}"
-    }
-
-    /** Tinted like the tier cards of the machine: common is neutral, epic is violet. */
-    private fun CollectibleRarity?.toBadgeStatus(): TangemBadge.Status = when (this) {
-        CollectibleRarity.UNCOMMON -> TangemBadge.Status.Success
-        CollectibleRarity.RARE -> TangemBadge.Status.Info
-        CollectibleRarity.EPIC -> TangemBadge.Status.Violet
-        CollectibleRarity.COMMON,
-        null,
-        -> TangemBadge.Status.Neutral
     }
 
     private fun formatOpenedAgo(openedAt: Instant): TextReference {
