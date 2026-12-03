@@ -72,7 +72,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
@@ -139,14 +138,7 @@ internal class PolymarketMainModel @Inject constructor(
 
     private val withdrawAvailability = PredictionWithdrawAvailability(
         checkAvailability = checkPredictionWithdrawAvailabilityUseCase,
-        userWalletId = params.userWalletId,
-        hasDepositAddress = accountStatus.map { status ->
-            if (status is PredictionAccountStatusValue.Loading) {
-                null
-            } else {
-                (status as? PredictionAccountStatusValue.Active)?.cryptoCurrencyStatus != null
-            }
-        },
+        accountStatus = accountStatus,
         scope = modelScope,
     )
 
