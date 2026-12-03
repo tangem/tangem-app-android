@@ -464,10 +464,8 @@ internal object PolymarketDomainModule {
     @Singleton
     fun provideCheckPredictionWithdrawAvailabilityUseCase(
         bridgeRepository: PolymarketBridgeRepository,
-        deriveAddresses: DerivePolymarketAddressesUseCase,
     ): CheckPredictionWithdrawAvailabilityUseCase = CheckPredictionWithdrawAvailabilityUseCase(
         bridgeRepository = bridgeRepository,
-        deriveAddresses = deriveAddresses,
     )
 
     @Provides

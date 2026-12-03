@@ -1,7 +1,9 @@
 package com.tangem.features.polymarket.impl.main.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.PredictionAccountStatusValue
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -16,25 +18,26 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import java.math.BigDecimal
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PredictionWithdrawAvailabilityTest {
 
     private val checkAvailability: CheckPredictionWithdrawAvailabilityUseCase = mockk()
-    private val hasDepositAddress = MutableStateFlow<Boolean?>(value = true)
+    private val accountStatus = MutableStateFlow<PredictionAccountStatusValue>(ACTIVE)
 
     @BeforeEach
     fun resetMocks() {
         clearMocks(checkAvailability)
-        hasDepositAddress.value = true
-        coEvery { checkAvailability(USER_WALLET_ID) } returns true
+        accountStatus.value = ACTIVE
+        coEvery { checkAvailability(any()) } returns true
     }
 
     @Test
     fun `GIVEN the account status unknown WHEN observed THEN withdraw is loading unchecked`() = runTest {
         // Arrange
-        hasDepositAddress.value = null
+        accountStatus.value = PredictionAccountStatusValue.Loading
         val availability = createAvailability()
 
         // Act
@@ -46,36 +49,9 @@ internal class PredictionWithdrawAvailabilityTest {
     }
 
     @Test
-    fun `GIVEN a deposit address and the bridge allows withdraw WHEN observed THEN withdraw is available`() = runTest {
+    fun `GIVEN the account status known WHEN observed THEN the status is checked`() = runTest {
         // Arrange
-        val availability = createAvailability()
-
-        // Act
-        runCurrent()
-
-        // Assert
-        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
-        coVerify(exactly = 1) { checkAvailability(USER_WALLET_ID) }
-    }
-
-    @Test
-    fun `GIVEN a deposit address and the bridge refuses withdraw WHEN observed THEN withdraw is unavailable`() =
-        runTest {
-            // Arrange
-            coEvery { checkAvailability(USER_WALLET_ID) } returns false
-            val availability = createAvailability()
-
-            // Act
-            runCurrent()
-
-            // Assert
-            assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
-        }
-
-    @Test
-    fun `GIVEN no deposit address WHEN observed THEN withdraw is unavailable unchecked`() = runTest {
-        // Arrange
-        hasDepositAddress.value = false
+        coEvery { checkAvailability(ACTIVE) } returns false
         val availability = createAvailability()
 
         // Act
@@ -83,58 +59,71 @@ internal class PredictionWithdrawAvailabilityTest {
 
         // Assert
         assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
-        coVerify(exactly = 0) { checkAvailability(any()) }
+        coVerify(exactly = 1) { checkAvailability(ACTIVE) }
     }
 
     @Test
-    fun `GIVEN the account status unknown WHEN the address becomes known THEN withdraw is checked`() = runTest {
+    fun `GIVEN the account status unknown WHEN it becomes known THEN withdraw is checked`() = runTest {
         // Arrange
-        hasDepositAddress.value = null
+        accountStatus.value = PredictionAccountStatusValue.Loading
         val availability = createAvailability()
         runCurrent()
 
         // Act
-        hasDepositAddress.value = true
+        accountStatus.value = ACTIVE
         runCurrent()
 
         // Assert
         assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
-        coVerify(exactly = 1) { checkAvailability(USER_WALLET_ID) }
+        coVerify(exactly = 1) { checkAvailability(ACTIVE) }
+    }
+
+    @Test
+    fun `GIVEN a checked status WHEN only the balance changes THEN withdraw is not checked again`() = runTest {
+        // Arrange
+        val availability = createAvailability()
+        runCurrent()
+
+        // Act
+        accountStatus.value = ACTIVE.copy(balance = BigDecimal.ONE)
+        runCurrent()
+
+        // Assert
+        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
+        coVerify(exactly = 1) { checkAvailability(any()) }
+    }
+
+    @Test
+    fun `GIVEN withdraw checked WHEN the status becomes unknown again THEN the last value is kept`() = runTest {
+        // Arrange
+        val availability = createAvailability()
+        runCurrent()
+
+        // Act
+        accountStatus.value = PredictionAccountStatusValue.Loading
+        runCurrent()
+
+        // Assert
+        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
+        coVerify(exactly = 1) { checkAvailability(any()) }
     }
 
     @Test
     fun `GIVEN withdraw unavailable WHEN rechecked THEN withdraw is checked again`() = runTest {
         // Arrange
-        coEvery { checkAvailability(USER_WALLET_ID) } returns false
+        coEvery { checkAvailability(ACTIVE) } returns false
         val availability = createAvailability()
         runCurrent()
-        coEvery { checkAvailability(USER_WALLET_ID) } returns true
+        coEvery { checkAvailability(ACTIVE) } returns true
 
         // Act
         availability.recheck()
         runCurrent()
 
         // Assert
-        coVerify(exactly = 2) { checkAvailability(USER_WALLET_ID) }
+        coVerify(exactly = 2) { checkAvailability(ACTIVE) }
         assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
     }
-
-    @Test
-    fun `GIVEN withdraw available WHEN rechecked and the bridge now refuses THEN withdraw becomes unavailable`() =
-        runTest {
-            // Arrange
-            val availability = createAvailability()
-            runCurrent()
-            coEvery { checkAvailability(USER_WALLET_ID) } returns false
-
-            // Act
-            availability.recheck()
-            runCurrent()
-
-            // Assert
-            coVerify(exactly = 2) { checkAvailability(USER_WALLET_ID) }
-            assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
-        }
 
     @Test
     fun `GIVEN withdraw available WHEN a recheck is in flight THEN withdraw stays available`() = runTest {
@@ -142,7 +131,7 @@ internal class PredictionWithdrawAvailabilityTest {
         val availability = createAvailability()
         runCurrent()
         val checkResult = CompletableDeferred<Boolean>()
-        coEvery { checkAvailability(USER_WALLET_ID) } coAnswers { checkResult.await() }
+        coEvery { checkAvailability(ACTIVE) } coAnswers { checkResult.await() }
 
         // Act
         availability.recheck()
@@ -158,7 +147,7 @@ internal class PredictionWithdrawAvailabilityTest {
     @Test
     fun `GIVEN the first check in flight WHEN observed THEN withdraw is loading`() = runTest {
         // Arrange
-        coEvery { checkAvailability(USER_WALLET_ID) } coAnswers { CompletableDeferred<Boolean>().await() }
+        coEvery { checkAvailability(ACTIVE) } coAnswers { CompletableDeferred<Boolean>().await() }
         val availability = createAvailability()
 
         // Act
@@ -169,17 +158,18 @@ internal class PredictionWithdrawAvailabilityTest {
     }
 
     @Test
-    fun `GIVEN unavailable for lack of an address WHEN the address appears THEN withdraw loads until the check ends`() =
+    fun `GIVEN withdraw unavailable WHEN the deposit address appears THEN withdraw loads until the check ends`() =
         runTest {
             // Arrange
-            hasDepositAddress.value = false
+            accountStatus.value = WITHOUT_ADDRESS
+            coEvery { checkAvailability(WITHOUT_ADDRESS) } returns false
             val availability = createAvailability()
             runCurrent()
             val checkResult = CompletableDeferred<Boolean>()
-            coEvery { checkAvailability(USER_WALLET_ID) } coAnswers { checkResult.await() }
+            coEvery { checkAvailability(ACTIVE) } coAnswers { checkResult.await() }
 
             // Act
-            hasDepositAddress.value = true
+            accountStatus.value = ACTIVE
             runCurrent()
 
             // Assert
@@ -190,16 +180,20 @@ internal class PredictionWithdrawAvailabilityTest {
         }
 
     @Test
-    fun `GIVEN a recheck in flight WHEN the deposit address is lost THEN withdraw is unavailable at once`() = runTest {
+    fun `GIVEN a recheck in flight WHEN the deposit address is lost THEN the late result is dropped`() = runTest {
         // Arrange
         val availability = createAvailability()
         runCurrent()
-        coEvery { checkAvailability(USER_WALLET_ID) } coAnswers { CompletableDeferred<Boolean>().await() }
+        val checkResult = CompletableDeferred<Boolean>()
+        coEvery { checkAvailability(ACTIVE) } coAnswers { checkResult.await() }
+        coEvery { checkAvailability(WITHOUT_ADDRESS) } returns false
         availability.recheck()
         runCurrent()
 
         // Act
-        hasDepositAddress.value = false
+        accountStatus.value = WITHOUT_ADDRESS
+        runCurrent()
+        checkResult.complete(true)
         runCurrent()
 
         // Assert
@@ -208,12 +202,18 @@ internal class PredictionWithdrawAvailabilityTest {
 
     private fun TestScope.createAvailability() = PredictionWithdrawAvailability(
         checkAvailability = checkAvailability,
-        userWalletId = USER_WALLET_ID,
-        hasDepositAddress = hasDepositAddress,
+        accountStatus = accountStatus,
         scope = backgroundScope,
     )
 
     private companion object {
-        val USER_WALLET_ID = UserWalletId(stringValue = "011")
+        val ACTIVE = PredictionAccountStatusValue.Active(
+            source = StatusSource.ACTUAL,
+            balance = BigDecimal.TEN,
+            fiatRate = BigDecimal.ONE,
+            depositCurrency = mockk<CryptoCurrency.Token>(relaxed = true),
+            depositAddress = "0xbridge0000000000000000000000000000000001",
+        )
+        val WITHOUT_ADDRESS = ACTIVE.copy(depositAddress = null)
     }
 }
