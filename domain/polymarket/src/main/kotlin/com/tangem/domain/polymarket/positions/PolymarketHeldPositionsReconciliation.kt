@@ -18,9 +18,9 @@ fun PolymarketHeldPositions.placing(order: PolymarketPlacedOrder): PolymarketHel
             val soldSize = held ?: order.shares ?: return this
             copy(shares = shares - id, pendingIds = pendingIds - id, staleSizes = staleSizes.adding(id, soldSize))
         }
-        order.side == PredictionOrderSide.SELL -> copy(staleSizes = staleSizes.adding(id, sizeBefore))
+        order.side == PredictionOrderSide.SELL -> copy(staleSizes = staleSizes.adding(id, sizeBefore, BigDecimal.ZERO))
         else -> copy(
-            staleSizes = staleSizes.adding(id, sizeBefore),
+            staleSizes = staleSizes.adding(id, sizeBefore, BigDecimal.ZERO),
             pendingIds = if (order.fill != PolymarketPlacedOrder.Fill.Unconfirmed || held == null) {
                 pendingIds + id
             } else {
@@ -65,5 +65,5 @@ private fun PolymarketHeldPositions.answered(
 
 private fun Instant?.isOlderThan(applied: Instant?): Boolean = this != null && applied != null && this < applied
 
-private fun Map<PolymarketPositionId, Set<BigDecimal>>.adding(id: PolymarketPositionId, size: BigDecimal) =
-    this + (id to this[id].orEmpty() + size)
+private fun Map<PolymarketPositionId, Set<BigDecimal>>.adding(id: PolymarketPositionId, vararg sizes: BigDecimal) =
+    this + (id to this[id].orEmpty() + sizes)
