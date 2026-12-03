@@ -1,6 +1,6 @@
 package com.tangem.core.ui.ds2.button
 
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 
 /**

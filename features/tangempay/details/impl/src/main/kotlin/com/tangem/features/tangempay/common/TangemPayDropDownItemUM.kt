@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.common
 
 import androidx.annotation.DrawableRes
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.ColorReference2
 import com.tangem.core.ui.extensions.TextReference
 
