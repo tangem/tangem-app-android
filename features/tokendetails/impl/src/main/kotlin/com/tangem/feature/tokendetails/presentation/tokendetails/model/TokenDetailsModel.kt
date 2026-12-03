@@ -7,6 +7,7 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
+import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.onramp.deeplink.MarketingDeeplink
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
@@ -20,7 +21,6 @@ import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
-import com.tangem.core.analytics.models.event.OfframpAnalyticsEvent
 import com.tangem.core.analytics.models.event.TransferAnalyticsEvent
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
@@ -28,7 +28,6 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.ds2.toast.TangemToast
@@ -68,7 +67,6 @@ import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.yieldSupply
-import com.tangem.domain.offramp.GetOfframpUrlUseCase
 import com.tangem.domain.onramp.CheckOnrampAvailabilityUseCase
 import com.tangem.domain.onramp.OnrampGetDefaultCurrencyUseCase
 import com.tangem.domain.onramp.model.OnrampSource
@@ -164,8 +162,7 @@ internal class TokenDetailsModel @Inject constructor(
     private val retryIncompleteTransactionUseCase: RetryIncompleteTransactionUseCase,
     private val openTrustlineUseCase: OpenTrustlineUseCase,
     private val dismissIncompleteTransactionUseCase: DismissIncompleteTransactionUseCase,
-    private val getOfframpUrlUseCase: GetOfframpUrlUseCase,
-    private val urlOpener: UrlOpener,
+    private val offrampLauncher: OfframpLauncher,
     private val analyticsEventsHandler: AnalyticsEventHandler,
     private val vibratorHapticManager: VibratorHapticManager,
     private val clipboardManager: ClipboardManager,
@@ -942,14 +939,11 @@ internal class TokenDetailsModel @Inject constructor(
             val status = cryptoCurrencyStatus ?: return@showErrorIfDemoModeOrElse
 
             modelScope.launch {
-                getOfframpUrlUseCase(
+                offrampLauncher.launch(
                     userWalletId = userWalletId,
                     cryptoCurrencyStatus = status,
                     appCurrencyCode = selectedAppCurrencyFlow.value.code,
-                ).onRight { url ->
-                    urlOpener.openUrl(url)
-                    analyticsEventsHandler.send(OfframpAnalyticsEvent.ScreenOpened)
-                }
+                )
             }
         }
     }
