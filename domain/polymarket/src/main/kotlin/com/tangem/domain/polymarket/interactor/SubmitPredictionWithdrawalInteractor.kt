@@ -169,13 +169,12 @@ class SubmitPredictionWithdrawalInteractor(
     suspend fun resendUnacknowledged(
         userWalletId: UserWalletId,
         walletId: String,
-    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> =
-        resendRecorded(
-            userWalletId = userWalletId,
-            walletId = walletId,
-            isUnacknowledgedOnly = true,
-            followsRefusal = false,
-        )
+    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> = resendRecorded(
+        userWalletId = userWalletId,
+        walletId = walletId,
+        isUnacknowledgedOnly = true,
+        followsRefusal = false,
+    )
 
     private suspend fun resendRecorded(
         userWalletId: UserWalletId,
