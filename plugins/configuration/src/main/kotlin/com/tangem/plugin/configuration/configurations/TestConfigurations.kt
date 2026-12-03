@@ -17,8 +17,10 @@ internal fun Project.configureUnitTests() {
     // or an explicit deps.test.junit5 declaration.
     dependencies.add("testRuntimeOnly", findLibrary("test-junit5-engine"))
 
+    val heapSize = unitTestMaxHeapSize()
     tasks.withType(Test::class.java).configureEach {
-        println("Test task scheduled: $path")
+        heapSize?.let { maxHeapSize = it }
+        println("Test task scheduled: $path, max heap ${maxHeapSize ?: "default"}")
         // Run unit tests on the JUnit Platform (JUnit 5 / Jupiter). Without this the default JUnit 4
         // runner is used, which does not discover `org.junit.jupiter.api.Test` tests.
         useJUnitPlatform()
@@ -30,6 +32,14 @@ internal fun Project.configureUnitTests() {
         addTestListener(TestSuiteLogger(path))
     }
 }
+
+private fun Project.unitTestMaxHeapSize(): String? {
+    // `:` separates a key from its value in .properties files.
+    val modulePath = path.removePrefix(":").replace(':', '.')
+    return providers.gradleProperty("$MAX_HEAP_SIZE_PROPERTY.$modulePath").orNull?.trim()
+}
+
+private const val MAX_HEAP_SIZE_PROPERTY = "unitTest.maxHeapSize"
 
 private class TestSuiteLogger(private val taskPath: String) : TestListener, Serializable {
     override fun beforeSuite(suite: TestDescriptor) {}
