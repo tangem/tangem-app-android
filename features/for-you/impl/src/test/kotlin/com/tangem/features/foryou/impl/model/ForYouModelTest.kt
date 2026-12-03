@@ -31,6 +31,7 @@ import com.tangem.domain.earn.model.EarnTokensListConfig
 import com.tangem.domain.earn.usecase.GetEarnTokensBatchFlowUseCase
 import com.tangem.domain.markets.CoinIndicators
 import com.tangem.domain.markets.CoinIndicators.Reading.Signal
+import com.tangem.domain.markets.CoinIndicatorsFetchException
 import com.tangem.domain.markets.FetchCoinIndicatorsUseCase
 import com.tangem.domain.markets.GetCoinIndicatorsUpdatesUseCase
 import com.tangem.domain.models.StatusSource
@@ -751,13 +752,12 @@ internal class ForYouModelTest {
             }
 
         @Test
-        fun `GIVEN fetch failed after storing part of the symbols WHEN Other expanded again THEN only the rest is retried`() =
+        fun `GIVEN only one chunk failed WHEN Other expanded again THEN only the failed symbols are retried`() =
             runTest {
-                // Arrange — A11 was stored by a successful chunk, A12 was not
+                // Arrange — A11 belongs to a succeeded chunk the backend omitted, A12 to the failed one
                 stubTwelveAssets()
-                every { getCoinIndicatorsUpdatesUseCase() } returns
-                    MutableStateFlow(mapOf("A11" to CoinIndicators(symbol = "A11", readings = emptyList())))
-                coEvery { fetchCoinIndicatorsUseCase(otherSymbols, any()) } returns RuntimeException("chunk").left()
+                coEvery { fetchCoinIndicatorsUseCase(otherSymbols, any()) } returns
+                    CoinIndicatorsFetchException(failedSymbols = setOf("A12"), cause = RuntimeException("chunk")).left()
                 val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
                 advanceUntilIdle()
 

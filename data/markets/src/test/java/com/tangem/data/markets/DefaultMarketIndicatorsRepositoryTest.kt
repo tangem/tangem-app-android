@@ -8,6 +8,7 @@ import com.tangem.store.datasource.markets.models.response.GetCoinIndicatorsResp
 import com.tangem.store.datasource.markets.models.response.GetCoinIndicatorsResponse.Asset.Indicator
 import com.tangem.core.local.datastore.RuntimeStateStore
 import com.tangem.domain.markets.CoinIndicators
+import com.tangem.domain.markets.CoinIndicatorsFetchException
 import com.tangem.domain.markets.MarketIndicators
 import com.tangem.store.datasource.markets.models.response.MarketIndicatorsResponse
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -188,7 +189,8 @@ internal class DefaultMarketIndicatorsRepositoryTest {
         val result = repository.fetchCoinIndicators(symbols = symbols, indicators = null)
 
         // Assert
-        assertThat(result.isLeft()).isTrue()
+        assertThat(result.leftOrNull()).isInstanceOf(CoinIndicatorsFetchException::class.java)
+        assertThat((result.leftOrNull() as CoinIndicatorsFetchException).failedSymbols).containsExactly("S041")
         assertThat(store.get().value.keys).containsExactly("S001")
     }
 

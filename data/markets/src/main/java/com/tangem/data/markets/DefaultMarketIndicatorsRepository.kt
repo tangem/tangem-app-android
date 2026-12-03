@@ -7,6 +7,7 @@ import com.tangem.store.datasource.markets.TangemTechMarketsApi
 import com.tangem.core.local.datastore.RuntimeStateStore
 import com.tangem.data.markets.converters.MarketIndicatorsConverter
 import com.tangem.domain.markets.CoinIndicators
+import com.tangem.domain.markets.CoinIndicatorsFetchException
 import com.tangem.domain.markets.MarketIndicators
 import com.tangem.domain.markets.repositories.MarketIndicatorsRepository
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -43,13 +44,19 @@ internal class DefaultMarketIndicatorsRepository(
                 ?: listOf(null)
 
             // A failed chunk must not discard the readings of the others, so every chunk is fetched
-            // and merged, and the first failure is reported afterwards.
-            val failure = chunks.mapNotNull { chunk ->
+            // and merged, and the failures are reported afterwards.
+            val failures = chunks.mapNotNull { chunk ->
                 fetchAndStore(symbolsParam = chunk?.toRequestParam(), indicatorsParam = indicatorsParam)
                     .leftOrNull()
-            }.firstOrNull()
+                    ?.let { cause -> chunk.orEmpty() to cause }
+            }
 
-            if (failure != null) throw failure
+            if (failures.isNotEmpty()) {
+                throw CoinIndicatorsFetchException(
+                    failedSymbols = failures.flatMapTo(mutableSetOf()) { (symbols, _) -> symbols },
+                    cause = failures.first().second,
+                )
+            }
         }
     }
 

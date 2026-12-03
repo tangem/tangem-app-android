@@ -28,6 +28,7 @@ import com.tangem.domain.earn.EarnErrorResolver
 import com.tangem.domain.earn.model.EarnTokensBatchingContext
 import com.tangem.domain.earn.model.EarnTokensListConfig
 import com.tangem.domain.earn.usecase.GetEarnTokensBatchFlowUseCase
+import com.tangem.domain.markets.CoinIndicatorsFetchException
 import com.tangem.domain.markets.FetchCoinIndicatorsUseCase
 import com.tangem.domain.markets.GetCoinIndicatorsUpdatesUseCase
 import com.tangem.domain.markets.RawMarketToken
@@ -468,14 +469,13 @@ internal class ForYouModel @Inject constructor(
         symbols.filterTo(mutableSetOf()) { requestedIndicatorSymbols.add(it) }
 
     /**
-     * A successful response is final even when it omits a symbol (the backend has no indicators for it). A failed
-     * request may still have stored some chunks, so only the symbols without a stored reading are released for retry.
+     * A successful response is final even when it omits a symbol (the backend has no indicators for it). When a
+     * request fails, only the symbols of the failed requests are released for retry.
      */
     private suspend fun fetchClaimedIndicators(symbols: Set<String>) {
-        val result = fetchCoinIndicatorsUseCase(symbols = symbols.sorted())
-        if (result.isLeft()) {
-            val stored = getCoinIndicatorsUpdatesUseCase().first().keys
-            requestedIndicatorSymbols -= symbols.filterNot { it in stored }.toSet()
+        fetchCoinIndicatorsUseCase(symbols = symbols.sorted()).onLeft { failure ->
+            val failedSymbols = (failure as? CoinIndicatorsFetchException)?.failedSymbols ?: symbols
+            requestedIndicatorSymbols -= failedSymbols
         }
     }
 
