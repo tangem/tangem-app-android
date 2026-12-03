@@ -37,7 +37,13 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
    (including a final 403 `WALLET_NOT_AUTHORIZED`, via `discardUnsent`), or once an unsettled batch, acknowledged
    or not, is 5 min past its deadline (iOS rule). Any `409` is a rejected submit: the BFF answers our own batch,
    resent, with `202`.
-   Only `409` "A different withdrawal with nonce" says a withdrawal is still in progress.
+   Only `409` "A different withdrawal with nonce" says a withdrawal is still in progress. A resend (the tracker's, or
+   the one after an unanswered submit) is refused only by a `409`, which clears the record, or by
+   `WALLET_NOT_AUTHORIZED` when none of this resend's own copies went unanswered, which keeps it for `discardUnsent`
+   or the grace; anything else keeps the record and is `Unconfirmed`, which the tracker retries. The resend after
+   relinking the batch just signed follows a refusal and is judged as a first submit; after relinking an unsent one
+   still in flight it stays a resend. An offline submit (`NoConnection`) left nothing: not resent, the record is
+   cleared.
 10. **The local confirmation is a fallback.** The entry gate re-reads `GET /wallet`; `DEPLOYED` sends the user to
     the approvals step (not a new account), `NOT_CREATED` clears the record.
 
@@ -126,6 +132,9 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   `version` is never claimed.
 - A claim holds the deposit wallet from its send until `CONFIRMED`/`FAILED`, an answered refusal
   (`WALLET_NOT_AUTHORIZED` even after an unanswered copy) or its deadline; a repeated claim meanwhile gets `WalletBusy`.
+  A resend refused otherwise holds the wallet as `UNCONFIRMED_CLAIM` until the deadline: it and every claim meanwhile
+  are `Unconfirmed` without a receipt (iOS #8494). An offline submit is not resent and holds nothing.
+- `POST redeem` declares no `409`: one is `Unexpected`, never a refusal or a claimed position.
 
 ## Funds
 
