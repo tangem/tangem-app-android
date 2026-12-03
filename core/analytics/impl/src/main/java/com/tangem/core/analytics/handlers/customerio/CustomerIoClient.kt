@@ -16,7 +16,7 @@ import io.customer.sdk.data.model.Region
  *
  * Initializes the SDK with the given CDP API key and provides:
  * - User identification (identify / clearIdentify)
- * - Device registration on every app foreground: the SDK registers the device only on process start, so a device
+ * - Device registration on every app foreground: the SDK fetches the push token only on process start, so a device
  *   removed from the profile on the Customer.io side would not come back on a warm app open
  *
  * Auto-tracking of application lifecycle events is disabled since it is not needed.
