@@ -757,10 +757,15 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             ),
         ),
         CachedStatusModel(
-            cached = MoneyAccountStatusValue.Onboarding.Failed(source = StatusSource.ACTUAL, customerId = CUSTOMER_ID),
+            cached = MoneyAccountStatusValue.Onboarding.Failed(
+                source = StatusSource.ACTUAL,
+                customerId = CUSTOMER_ID,
+                reason = MoneyAccountStatusValue.Onboarding.Failed.Reason.TECHNICAL,
+            ),
             expected = MoneyAccountStatusValue.Onboarding.Failed(
                 source = StatusSource.ONLY_CACHE,
                 customerId = CUSTOMER_ID,
+                reason = MoneyAccountStatusValue.Onboarding.Failed.Reason.TECHNICAL,
             ),
         ),
         CachedStatusModel(cached = MoneyAccountStatusValue.Empty, expected = MoneyAccountStatusValue.Empty),
