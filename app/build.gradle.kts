@@ -24,7 +24,6 @@ android {
     testOptions {
         animationsDisabled = true
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
-        unitTests.all { it.maxHeapSize = "1g" }
     }
     packaging {
         jniLibs {
