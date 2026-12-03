@@ -36,6 +36,8 @@ internal class DefaultAdOfferTesterToolsTest {
             deepLinkSub1 = "REF42",
             deepLinkSub2 = null,
             deepLinkSub3 = null,
+            deepLinkSub4 = null,
+            deepLinkSub5 = null,
             isDeferred = true,
         )
         verify(exactly = 1) { appsFlyerDeepLinkHandler.handle(expected) }
