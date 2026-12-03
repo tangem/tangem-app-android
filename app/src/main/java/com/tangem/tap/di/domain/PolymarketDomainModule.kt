@@ -73,6 +73,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePredictionsFeedAvailabilityUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.polymarket.usecase.ReconcilePredictionDepositsUseCase
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketWalletStatusUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
@@ -510,6 +511,16 @@ internal object PolymarketDomainModule {
     fun provideGetPredictionWithdrawSourceStatusUseCase(
         deriveAddresses: DerivePolymarketAddressesUseCase,
     ): GetPredictionWithdrawSourceStatusUseCase = GetPredictionWithdrawSourceStatusUseCase(
+        deriveAddresses = deriveAddresses,
+    )
+
+    @Provides
+    @Singleton
+    fun provideReconcilePredictionDepositsUseCase(
+        activityRepository: PolymarketActivityRepository,
+        deriveAddresses: DerivePolymarketAddressesUseCase,
+    ): ReconcilePredictionDepositsUseCase = ReconcilePredictionDepositsUseCase(
+        activityRepository = activityRepository,
         deriveAddresses = deriveAddresses,
     )
 
