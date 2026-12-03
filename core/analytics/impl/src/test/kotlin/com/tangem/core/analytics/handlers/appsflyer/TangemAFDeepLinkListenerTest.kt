@@ -5,11 +5,13 @@ import com.appsflyer.deeplink.DeepLinkResult
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
 import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -21,15 +23,17 @@ internal class TangemAFDeepLinkListenerTest {
     private val deepLinkHandler: AppsFlyerDeepLinkHandler = mockk(relaxUnitFun = true)
     private val firstLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
     private val secondLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
+    private val responseHandler: AppsFlyerResponseHandler = mockk(relaxUnitFun = true)
 
     private val listener = TangemAFDeepLinkListener(
         deepLinkHandler = deepLinkHandler,
         linkParamsHandlers = setOf(firstLinkParamsHandler, secondLinkParamsHandler),
+        responseHandlers = setOf(responseHandler),
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(deepLinkHandler, firstLinkParamsHandler, secondLinkParamsHandler)
+        clearMocks(deepLinkHandler, firstLinkParamsHandler, secondLinkParamsHandler, responseHandler)
     }
 
     @ParameterizedTest
@@ -50,8 +54,26 @@ internal class TangemAFDeepLinkListenerTest {
         }
     }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN deep link result WHEN onDeepLinking THEN the response is reported after the link is handled`(
+        model: OnDeepLinkingModel,
+    ) {
+        // Act
+        listener.onDeepLinking(p0 = model.deepLinkResult)
+
+        // Assert
+        verify(exactly = 1) { responseHandler.onResponded() }
+        if (model.expected != null) {
+            verifyOrder {
+                deepLinkHandler.handle(deepLink = model.expected)
+                responseHandler.onResponded()
+            }
+        }
+    }
+
     @Test
-    fun `GIVEN a link params handler throws WHEN onDeepLinking THEN the next handler still gets the link`() {
+    fun `GIVEN a link params handler throws WHEN onDeepLinking THEN later handlers still run`() {
         // Arrange
         every { firstLinkParamsHandler.handle(deepLink = any()) } throws IllegalStateException("broken")
         val deepLinkResult = createFoundResult(
@@ -70,6 +92,7 @@ internal class TangemAFDeepLinkListenerTest {
 
         // Assert
         verify(exactly = 1) { secondLinkParamsHandler.handle(deepLink = any()) }
+        verify(exactly = 1) { responseHandler.onResponded() }
     }
 
     private fun provideTestModels() = listOf(
