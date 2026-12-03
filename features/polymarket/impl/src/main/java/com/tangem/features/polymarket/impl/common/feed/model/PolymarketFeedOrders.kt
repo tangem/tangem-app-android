@@ -30,7 +30,7 @@ internal class PolymarketFeedOrders(
         router = router,
         messageSender = messageSender,
         regionAccess = regionAccess,
-        isQuickOrderEnabled = { toggles.isPolymarketFastOrdersEnabled },
+        isQuickOrderEnabled = { true },
     )
 
     val quickOrderNavigation = orders.quickOrderNavigation
@@ -58,8 +58,19 @@ internal class PolymarketFeedOrders(
         )
     }
 
+    fun buyInCryptoWindow(event: PolymarketEvent, marketId: String, assetId: String) {
+        orders.buy(
+            eventTitle = event.title,
+            eventId = event.id,
+            marketId = marketId,
+            assetId = assetId,
+            market = null,
+            orderOrigin = orderOrigin(),
+        )
+    }
+
     private fun opensAsQuickOrder(event: PolymarketEvent, game: PolymarketSportsState.Game): Boolean {
-        if (!toggles.isPolymarketSportsEnabled) return false
+        if (!toggles.isPolymarketFastOrdersEnabled || !toggles.isPolymarketSportsEnabled) return false
         val match = event.kind as? PolymarketEventKind.Match
         val hasMatchScreen = match != null && toggles.isMatchScreenEnabled(match.sport)
         return hasMatchScreen || game.isLive && !game.isEnded

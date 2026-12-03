@@ -110,6 +110,7 @@ internal class PolymarketCategoryModel @Inject constructor(
             isSportsEnabled = isSportsEnabled,
             cryptoWindowClock = serverClock.takeIf { isCryptoUpDownEnabled },
             onGameOutcomeClick = feedOrders::buyInGame,
+            onCryptoOutcomeClick = feedOrders::buyInCryptoWindow,
         ),
         onStaleData = staleReporter::report,
         shouldCacheFeeds = false,

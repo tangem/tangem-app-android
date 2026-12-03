@@ -201,6 +201,7 @@ internal class PolymarketMainModel @Inject constructor(
         isSportsEnabled = isSportsEnabled,
         cryptoWindowClock = serverClock.takeIf { isCryptoUpDownEnabled },
         onGameOutcomeClick = feedOrders::buyInGame,
+        onCryptoOutcomeClick = feedOrders::buyInCryptoWindow,
     )
 
     private val categoryTabConverter = PolymarketCategoryTabUMConverter(onCategoryClick = ::onCategorySelected)
