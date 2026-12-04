@@ -355,7 +355,7 @@ internal class SendModel @Inject constructor(
         if (accountFlow.value is Account.Joint) {
             return jointSendDelegate.loadFee(
                 userWalletId = userWallet.walletId,
-                currency = cryptoCurrency,
+                currencyStatus = cryptoCurrencyStatusFlow.value,
                 amountUM = uiState.value.amountUM,
                 destinationUM = uiState.value.destinationUM,
             )
@@ -377,7 +377,7 @@ internal class SendModel @Inject constructor(
             return jointSendDelegate.loadFeeExtended(
                 userWalletId = userWallet.walletId,
                 account = account,
-                currency = cryptoCurrency,
+                currencyStatus = cryptoCurrencyStatusFlow.value,
                 feeCoinStatus = feeCryptoCurrencyStatusFlow.value,
                 feeCurrencyStatus = maybeToken,
                 amountUM = uiState.value.amountUM,
