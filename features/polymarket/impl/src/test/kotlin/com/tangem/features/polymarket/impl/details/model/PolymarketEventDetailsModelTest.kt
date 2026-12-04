@@ -437,6 +437,7 @@ internal class PolymarketEventDetailsModelTest {
                     userWalletId = UserWalletId("011"),
                     positionId = LIVE_POSITION,
                     marketId = "market-1",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                 ),
                 eventTitle = "Market question",
                 windowEndMillis = null,
@@ -445,6 +446,65 @@ internal class PolymarketEventDetailsModelTest {
         verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
         model.onPause()
     }
+
+    @Test
+    fun `GIVEN a held live bet whose sale is confirming WHEN cashed out THEN nothing opens`() = runTest {
+        // Arrange
+        holdLiveOutcome()
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+        advanceUntilIdle()
+        model.onResume()
+        runCurrent()
+        val content = model.uiState.value as PolymarketEventDetailsUM.Content
+        val shownBet = content.activeMarkets.single().bets.single()
+        heldPositions.value = heldPositions.value.copy(pendingIds = setOf(LIVE_POSITION))
+        runCurrent()
+
+        // Act
+        content.onCashOutClick(shownBet)
+
+        // Assert
+        assertThat(quickOrders?.configuration).isNull()
+        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a live event with a held bet WHEN a refresh ends it THEN bets clear and outcome opens order screen`() =
+        runTest {
+            // Arrange
+            holdLiveOutcome()
+            coEvery { getEventUseCase(any(), eventId = "event-1") } returnsMany listOf(
+                createLiveEvent().right(),
+                createLiveEvent().copy(isLive = false).right(),
+            )
+            val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+            model.onResume()
+            runCurrent()
+            assertThat(model.market().bets).isNotEmpty()
+
+            // Act
+            advanceTimeBy(POLL_INTERVAL_MILLIS)
+            runCurrent()
+            model.market().outcomes.single().onClick()
+
+            // Assert
+            assertThat(model.market().bets).isEmpty()
+            assertThat(quickOrders?.configuration).isNull()
+            verify(exactly = 1) {
+                router.push(
+                    route = PolymarketRoute.PlacePrediction(
+                        userWalletId = UserWalletId("011"),
+                        eventId = "event-1",
+                        marketId = "market-1",
+                        assetId = "asset-1",
+                    ),
+                    onComplete = any(),
+                )
+            }
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN a held outcome of a live event WHEN resumed THEN it is marked AND its bet is shown`() =
@@ -482,7 +542,12 @@ internal class PolymarketEventDetailsModelTest {
         // Assert
         verify {
             router.push(
-                route = PolymarketRoute.ClosePosition(UserWalletId("011"), LIVE_POSITION, "market-1"),
+                route = PolymarketRoute.ClosePosition(
+                    userWalletId = UserWalletId("011"),
+                    positionId = LIVE_POSITION,
+                    marketId = "market-1",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                ),
                 onComplete = any(),
             )
         }

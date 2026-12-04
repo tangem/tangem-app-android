@@ -206,6 +206,8 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         if (ownScreenRoute() != null) {
             pollJob.cancel()
             chartController.onPause()
+            positions.pause()
+            positions.follow(emptyMap())
             redirectToOwnScreen()
             return
         }

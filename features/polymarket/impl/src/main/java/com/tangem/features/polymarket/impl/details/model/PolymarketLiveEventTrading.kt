@@ -8,4 +8,4 @@ internal fun PolymarketEvent.tracksLivePositions(isSportsEnabled: Boolean): Bool
     isSportsEnabled && cryptoWindow == null && isLiveForQuotes(game = null)
 
 internal fun PolymarketMarket.quickOrderTitle(eventTitle: String): String =
-    title.trim().ifEmpty { null } ?: groupItemTitle?.trim()?.ifEmpty { null } ?: eventTitle
+    title.trim().ifEmpty { null } ?: groupItemTitle?.trim()?.ifEmpty { null } ?: eventTitle.trim()
