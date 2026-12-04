@@ -6,6 +6,7 @@ internal fun BankWithdrawFormField.toAnalyticsName(): String = when (this) {
     BankWithdrawFormField.AccountNumber -> "Account Number"
     BankWithdrawFormField.RoutingNumber -> "Routing Number"
     BankWithdrawFormField.Clabe -> "CLABE"
+    BankWithdrawFormField.Iban -> "IBAN"
     BankWithdrawFormField.FirstName -> "First Name"
     BankWithdrawFormField.LastName -> "Last Name"
     BankWithdrawFormField.BusinessName -> "Business Name"
