@@ -74,6 +74,7 @@ internal fun RewardCase(
     accent: RewardCardAccent = RewardCardAccent.Neutral,
     isInteractive: Boolean = progress.settle >= 1f,
     onFrontAspectLoaded: ((Float) -> Unit)? = null,
+    onTap: () -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val cardWidth = maxWidth - SLAB_INSET_WIDTH
@@ -121,6 +122,7 @@ internal fun RewardCase(
             backImageUrl = backImageUrl,
             isInteractive = isInteractive,
             onFrontAspectLoaded = onFrontAspectLoaded,
+            onTap = onTap,
             modifier = place,
         )
 

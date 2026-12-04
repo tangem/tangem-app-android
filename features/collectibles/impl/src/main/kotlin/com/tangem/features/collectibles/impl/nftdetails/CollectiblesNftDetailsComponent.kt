@@ -64,6 +64,7 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
             onCloseClick = model::onCloseClick,
             onBuybackClick = model::onBuybackClick,
             onPhysicalDeliveryClick = model::onPhysicalDeliveryClick,
+            onCardTap = model::onCardTap,
             modifier = modifier,
         )
 
