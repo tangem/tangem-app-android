@@ -184,6 +184,7 @@ class CreateJointOperationUseCase(
                     call = call,
                     innerCalls = innerCalls,
                     feeModuleAddress = feeModuleAddress,
+                    isGasSimulated = isGasSimulated,
                 ),
                 gasToken = gasToken,
                 chainId = chainId,
@@ -239,6 +240,7 @@ class CreateJointOperationUseCase(
             call = payload.call,
             innerCalls = payload.innerCalls,
             feeModuleAddress = payload.feeModuleAddress,
+            isGasSimulated = payload.isGasSimulated,
             gasToken = gasToken,
             chainId = chainId,
             safeAddress = safeAddress,
@@ -268,6 +270,7 @@ class CreateJointOperationUseCase(
                 network = network,
                 call = payload.call,
                 gasToken = gasToken,
+                isGasSimulated = payload.isGasSimulated,
             )
             else -> gasBuilder.buildBatch(
                 userWalletId = userWalletId,

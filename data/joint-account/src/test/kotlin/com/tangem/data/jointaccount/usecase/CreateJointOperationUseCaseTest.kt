@@ -121,7 +121,9 @@ internal class CreateJointOperationUseCaseTest {
         coEvery { networkReader.getChainId(network) } returns CHAIN_ID.right()
         coEvery { compositionChecker.ensureMatches(any(), any(), any(), any(), any()) } returns
             SafeDeployment.DEPLOYED.right()
-        coEvery { gasBuilder.build(any(), any(), call = any(), gasToken = SafeGasToken.Coin) } returns safeTx().right()
+        coEvery {
+            gasBuilder.build(any(), any(), call = any(), gasToken = SafeGasToken.Coin, isGasSimulated = any())
+        } returns safeTx().right()
         coEvery { signer.signOperation(any(), any(), any(), any(), any()) } returns SIGNATURE.right()
         coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns Unit.right()
     }
@@ -216,7 +218,7 @@ internal class CreateJointOperationUseCaseTest {
 
         // Assert
         assertThat(actual).isEqualTo(JointOperationCreateError.SlotBusy.left())
-        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
     }
@@ -386,7 +388,7 @@ internal class CreateJointOperationUseCaseTest {
             signer.signOperation(any(), any(), safeTx = safeTx().copy(nonce = BigInteger.TEN), any(), any())
         }
         coVerify(exactly = 0) { blockaidGate.verify(any(), any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -432,7 +434,7 @@ internal class CreateJointOperationUseCaseTest {
             // Assert
             assertThat(actual).isEqualTo(JointOperationCreateError.NetworkStateMoved.left())
             coVerify(exactly = 1) { signer.signOperation(any(), any(), any(), any(), any()) }
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
             coVerify(exactly = 0) { blockaidGate.verify(any(), any(), any(), any(), any(), any()) }
         }
 
@@ -533,7 +535,7 @@ internal class CreateJointOperationUseCaseTest {
         assertThat(actual).isEqualTo(SubmitResult.Created.right())
         // Every signature request is preceded by its own composition check
         coVerify(exactly = 2) { compositionChecker.ensureMatches(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 2) { gasBuilder.build(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { gasBuilder.build(any(), any(), any(), any(), any()) }
         coVerify(exactly = 2) { signer.signOperation(any(), any(), any(), any(), any()) }
         coVerify(exactly = 2) { repository.createOperation(any(), any(), any(), any(), any()) }
     }
@@ -630,7 +632,7 @@ internal class CreateJointOperationUseCaseTest {
                     gasToken = SafeGasToken.Coin,
                 )
             }
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         }
 
         @ParameterizedTest
@@ -666,7 +668,7 @@ internal class CreateJointOperationUseCaseTest {
             coVerify(exactly = 2) {
                 gasBuilder.buildBatch(any(), any(), multiSendCall = MULTI_SEND_CALL, innerCalls = BATCH_CALLS, any())
             }
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         }
 
         private suspend fun prepareBatch(calls: List<SafeInnerCall>) = useCase.prepareBatch(
@@ -713,7 +715,7 @@ internal class CreateJointOperationUseCaseTest {
                     gasToken = SafeGasToken.Coin,
                 )
             }
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         }
 
         @ParameterizedTest
@@ -723,7 +725,8 @@ internal class CreateJointOperationUseCaseTest {
             val actual = prepareYield(intent = model.intent)
 
             // Assert
-            val expected = prepared(verdict = JointOperationBlockaidGate.Verdict.Safe).copy(call = model.call)
+            val expected = prepared(verdict = JointOperationBlockaidGate.Verdict.Safe)
+                .copy(call = model.call, isGasSimulated = true)
             assertThat(actual).isEqualTo(expected.right())
             coVerify(exactly = 1) {
                 gasBuilder.build(
@@ -731,6 +734,7 @@ internal class CreateJointOperationUseCaseTest {
                     network = network,
                     call = model.call,
                     gasToken = SafeGasToken.Coin,
+                    isGasSimulated = true,
                 )
             }
             coVerify(exactly = 0) { gasBuilder.buildBatch(any(), any(), any(), any(), any()) }
@@ -785,7 +789,7 @@ internal class CreateJointOperationUseCaseTest {
 
             // Assert
             assertThat(actual).isEqualTo(JointOperationCreateError.InvalidPayload.left())
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         }
 
         private suspend fun prepareYield(intent: JointYieldIntent) = useCase.prepareYield(
@@ -849,7 +853,7 @@ internal class CreateJointOperationUseCaseTest {
                         moduleAddress = JointYieldFixtures.MODULE,
                     )
                 }
-                coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+                coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
             }
 
         @Test
@@ -905,7 +909,9 @@ internal class CreateJointOperationUseCaseTest {
             runTest {
                 // Arrange
                 val disabling = JointYieldFixtures.DISABLING.copy(tokenContract = TOKEN.lowercase())
-                coEvery { gasBuilder.build(any(), any(), call = any(), gasToken = gasToken) } returns safeTx().right()
+                coEvery {
+                    gasBuilder.build(any(), any(), call = any(), gasToken = gasToken, isGasSimulated = true)
+                } returns safeTx().right()
 
                 // Act
                 val actual = useCase.prepareYield(

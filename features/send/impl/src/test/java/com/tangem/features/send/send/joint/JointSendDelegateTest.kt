@@ -531,7 +531,7 @@ internal class JointSendDelegateTest {
         val moduleCall = SafeInnerCall(to = FIXTURE_MODULE, value = BigInteger.ZERO, data = "0x01")
         every { yieldCodec.encode(intent) } returns listOf(moduleCall)
         val safeTx = createSafeTx()
-        coEvery { gasBuilder.build(userWalletId, fixtureUsdc.network, moduleCall, SafeGasToken.Coin) } returns
+        coEvery { gasBuilder.build(userWalletId, fixtureUsdc.network, moduleCall, SafeGasToken.Coin, isGasSimulated = true) } returns
             safeTx.right()
 
         // Act
@@ -544,7 +544,7 @@ internal class JointSendDelegateTest {
 
         // Assert
         assertThat(actual).isEqualTo(JointSendFeeConverter(network = fixtureUsdc.network).convert(safeTx).right())
-        coVerify(exactly = 1) { gasBuilder.build(userWalletId, fixtureUsdc.network, moduleCall, SafeGasToken.Coin) }
+        coVerify(exactly = 1) { gasBuilder.build(userWalletId, fixtureUsdc.network, moduleCall, SafeGasToken.Coin, isGasSimulated = true) }
     }
 
     @Test
@@ -563,7 +563,7 @@ internal class JointSendDelegateTest {
 
         // Assert
         assertThat(actual.leftOrNull()).isInstanceOf(GetFeeError.DataError::class.java)
-        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
     }
 
     @Test

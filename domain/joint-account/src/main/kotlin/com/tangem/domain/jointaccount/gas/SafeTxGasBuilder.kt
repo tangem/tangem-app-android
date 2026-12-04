@@ -28,23 +28,33 @@ class SafeTxGasBuilder(
     private val yieldCodec: JointYieldPayloadCodec,
 ) {
 
+    /**
+     * @param isGasSimulated the gas of [call] is taken from the simulation instead of the node, as for a batch: a
+     * Yield Mode call moves the position at the provider, and what it costs depends on the state the node does not
+     * replay
+     */
     suspend fun build(
         userWalletId: UserWalletId,
         network: Network,
         call: SafeInnerCall,
         gasToken: SafeGasToken,
+        isGasSimulated: Boolean = false,
     ): Either<Throwable, SafeTx> = assemble(
         userWalletId = userWalletId,
         network = network,
         gasToken = gasToken,
         payload = Payload(call = call, operation = SafeTx.OPERATION_CALL) {
-            estimateCall(userWalletId = userWalletId, network = network, call = call)
+            if (isGasSimulated) {
+                simulate(userWalletId = userWalletId, network = network, calls = listOf(call))
+            } else {
+                estimateCall(userWalletId = userWalletId, network = network, call = call)
+            }
         },
     )
 
     /**
      * A batch is a delegate call of [multiSendCall], which a node cannot estimate as a call from the Safe, so
-     * `safeTxGas` is the sum over [innerCalls] — the calls [multiSendCall] packs, in the same order.
+     * `safeTxGas` is the simulated sum over [innerCalls] — the calls [multiSendCall] packs, in the same order.
      */
     suspend fun buildBatch(
         userWalletId: UserWalletId,
@@ -57,7 +67,7 @@ class SafeTxGasBuilder(
         network = network,
         gasToken = gasToken,
         payload = Payload(call = multiSendCall, operation = SafeTx.OPERATION_DELEGATE_CALL) {
-            estimateBatch(userWalletId = userWalletId, network = network, calls = innerCalls)
+            simulate(userWalletId = userWalletId, network = network, calls = innerCalls)
         },
     )
 
@@ -164,10 +174,10 @@ class SafeTxGasBuilder(
     )
 
     /**
-     * Without a simulation each call is estimated by the node on its own. That only holds for calls that do not
-     * depend on each other: a call relying on an earlier one reverts there, and the batch is not built.
+     * The simulation is the only source: a node estimates every call on its own, so calls that depend on each
+     * other get a wrong figure there. Without an answer nothing is built, and the estimator logs why it gave none.
      */
-    private suspend fun estimateBatch(
+    private suspend fun simulate(
         userWalletId: UserWalletId,
         network: Network,
         calls: List<SafeInnerCall>,
@@ -176,10 +186,8 @@ class SafeTxGasBuilder(
 
         when (val estimate = batchGasEstimator.estimate(userWalletId, network, calls)) {
             is JointBatchGasEstimate.Estimated -> estimate.gas
-            JointBatchGasEstimate.Reverted -> raise(IllegalStateException("The batch reverts in the simulation"))
-            JointBatchGasEstimate.Unavailable -> calls.fold(BigInteger.ZERO) { total, call ->
-                total + estimateCall(userWalletId = userWalletId, network = network, call = call).bind()
-            }
+            JointBatchGasEstimate.Reverted -> raise(IllegalStateException("The calls revert in the simulation"))
+            JointBatchGasEstimate.Unavailable -> raise(IllegalStateException("The gas simulation is unavailable"))
         }
     }
 

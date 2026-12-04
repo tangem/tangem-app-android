@@ -96,17 +96,15 @@ internal class JointSendDelegate @Inject constructor(
         destinationUM: DestinationUM,
     ): Either<GetFeeError, TransactionFee> = either {
         val network = currencyStatus.currency.network
-        val call = createFeeCall(
+        val feeCall = createFeeCall(
             userWalletId = userWalletId,
             currencyStatus = currencyStatus,
             amountUM = amountUM,
             destinationUM = destinationUM,
         ).bind()
 
-        gasBuilder
-            .build(userWalletId = userWalletId, network = network, call = call, gasToken = SafeGasToken.Coin)
+        buildCoinSafeTx(userWalletId = userWalletId, network = network, feeCall = feeCall)
             .map(JointSendFeeConverter(network = network)::convert)
-            .mapLeft(GetFeeError::DataError)
             .bind()
     }
 
@@ -127,15 +125,13 @@ internal class JointSendDelegate @Inject constructor(
         destinationUM: DestinationUM,
     ): Either<GetFeeError, TransactionFeeExtended> = either {
         val currency = currencyStatus.currency
-        val call = createFeeCall(
+        val feeCall = createFeeCall(
             userWalletId = userWalletId,
             currencyStatus = currencyStatus,
             amountUM = amountUM,
             destinationUM = destinationUM,
         ).bind()
-        val coinSafeTx = gasBuilder
-            .build(userWalletId = userWalletId, network = currency.network, call = call, gasToken = SafeGasToken.Coin)
-            .mapLeft(GetFeeError::DataError)
+        val coinSafeTx = buildCoinSafeTx(userWalletId = userWalletId, network = currency.network, feeCall = feeCall)
             .bind()
         val nativeFee = JointSendFeeConverter(network = currency.network).convert(coinSafeTx)
         val coinFee = TransactionFeeExtended(
@@ -144,7 +140,12 @@ internal class JointSendDelegate @Inject constructor(
             nativeFee = nativeFee,
         )
 
-        val quote = TokenQuote(userWalletId = userWalletId, call = call, coinSafeTx = coinSafeTx, nativeFee = nativeFee)
+        val quote = TokenQuote(
+            userWalletId = userWalletId,
+            call = feeCall.call,
+            coinSafeTx = coinSafeTx,
+            nativeFee = nativeFee,
+        )
         if (feeCurrencyStatus != null) {
             if (feeCurrencyStatus.currency !is CryptoCurrency.Token) return@either coinFee
             return@either quoteInToken(quote = quote, tokenStatus = feeCurrencyStatus).bind()
@@ -296,7 +297,7 @@ internal class JointSendDelegate @Inject constructor(
         currencyStatus: CryptoCurrencyStatus,
         amountUM: AmountState,
         destinationUM: DestinationUM,
-    ): Either<GetFeeError, SafeInnerCall> = either {
+    ): Either<GetFeeError, FeeCall> = either {
         val currency = currencyStatus.currency
         val transfer = ensureNotNull(JointTransferIntentFactory.create(amountUM, destinationUM, currency)) {
             GetFeeError.DataError(IllegalStateException("The joint transfer form is incomplete"))
@@ -310,7 +311,26 @@ internal class JointSendDelegate @Inject constructor(
         }
 
         ensureNotNull(call) { GetFeeError.DataError(IllegalStateException("The joint transfer cannot be encoded")) }
+
+        FeeCall(call = call, isGasSimulated = intent is JointOperationIntent.Yield)
     }
+
+    private suspend fun buildCoinSafeTx(
+        userWalletId: UserWalletId,
+        network: Network,
+        feeCall: FeeCall,
+    ): Either<GetFeeError, SafeTx> = gasBuilder
+        .build(
+            userWalletId = userWalletId,
+            network = network,
+            call = feeCall.call,
+            gasToken = SafeGasToken.Coin,
+            isGasSimulated = feeCall.isGasSimulated,
+        )
+        .mapLeft(GetFeeError::DataError)
+
+    /** @property isGasSimulated a call of the Yield Module is priced by the simulation, as the operation will be */
+    private class FeeCall(val call: SafeInnerCall, val isGasSimulated: Boolean)
 
     // As in a personal send: a token with a Yield Mode status leaves through its module, which holds what the
     // provider has, so a plain ERC-20 transfer would only reach the part left on the account

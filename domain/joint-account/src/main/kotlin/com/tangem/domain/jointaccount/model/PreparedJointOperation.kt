@@ -16,6 +16,7 @@ sealed interface PreparedJointOperation {
      * @property innerCalls the calls [call] packs when the operation is a batch; empty for a single call
      * @property feeModuleAddress the Yield Module the fee is withdrawn from: [safeTx] then carries [call] followed
      * by that withdraw
+     * @property isGasSimulated the gas of a single [call] comes from the simulation; kept for a rebuild
      */
     data class Creation(
         override val account: Account.Joint,
@@ -30,6 +31,7 @@ sealed interface PreparedJointOperation {
         val ownerAddress: String,
         val innerCalls: List<SafeInnerCall> = emptyList(),
         val feeModuleAddress: String? = null,
+        val isGasSimulated: Boolean = false,
         val isRebuilt: Boolean = false,
     ) : PreparedJointOperation
 
