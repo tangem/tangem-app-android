@@ -27,6 +27,8 @@ import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointYieldIntentFactory
 import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
 import com.tangem.domain.jointaccount.model.JointYieldIntent
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.CreateJointOperationUseCase
@@ -425,8 +427,9 @@ internal class JointSendDelegateTest {
         every { this@mockk.currency } returns currency
         every { value } returns mockk<CryptoCurrencyStatus.Loaded> {
             every { amount } returns balance
-            every { yieldSupplyStatus } returns yieldSupply
-            every { contributions } returns emptyList()
+            every { contributions } returns listOfNotNull(
+                yieldSupply?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+            )
         }
     }
 

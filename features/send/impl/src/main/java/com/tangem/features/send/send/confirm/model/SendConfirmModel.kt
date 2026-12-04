@@ -324,7 +324,9 @@ internal class SendConfirmModel @Inject constructor(
         jointSendDelegate
             .prepareOperation(
                 account = account,
-                currencyStatus = cryptoCurrencyStatus,
+                // The fee was estimated over the status of the moment, so the operation is built over it as well:
+                // the one the screen opened with may no longer say whether the token is in Yield Mode
+                currencyStatus = params.cryptoCurrencyStatusFlow.value,
                 amount = amount,
                 destinationUM = uiState.value.destinationUM,
                 feeToken = feeToken.takeIf { isFeeInSmartGasToken() } as? CryptoCurrency.Token,

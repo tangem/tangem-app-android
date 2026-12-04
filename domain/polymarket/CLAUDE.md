@@ -34,9 +34,9 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
    only. A CLOB `401` drops the credentials, never `PolymarketOnboardedStore`. Session key credentials are derived
    in memory and never touch the owner's (`PolymarketCredentialsLock` is the owner's only).
 9. **A withdrawal is persisted before it is submitted**; cleared only on a terminal receipt, a rejected submit
-   (including a final 403 `WALLET_NOT_AUTHORIZED`, via `discardUnsent`), or once an unsettled batch, acknowledged
-   or not, is 5 min past its deadline (iOS rule). Any `409` is a rejected submit: the BFF answers our own batch,
-   resent, with `202`.
+   (including a final 403 `WALLET_NOT_AUTHORIZED`, via `discardUnsent`), a status read refused for good (the
+   tracker stops on it), or once an unsettled batch, acknowledged or not, is 5 min past its deadline (iOS rule).
+   Any `409` is a rejected submit: the BFF answers our own batch, resent, with `202`.
    Only `409` "A different withdrawal with nonce" says a withdrawal is still in progress. A resend (the tracker's, or
    the one after an unanswered submit) is refused only by a `409`, which clears the record, or by
    `WALLET_NOT_AUTHORIZED` when none of this resend's own copies went unanswered, which keeps it for `discardUnsent`
@@ -130,6 +130,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 
 - Held shares live in memory only, one store per wallet for every screen. A placed order shows as confirming until
   the server shows it or its deadline passes; a closing sale hides the position at once.
+- A sale whose fill is unknown keeps the position confirming, so it cannot be cashed out again until the server
+  answers or the deadline passes.
 - Shares are read and confirming positions polled only while a screen observes them. A failed read keeps what is
   shown; without stored addresses nothing is read.
 

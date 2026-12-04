@@ -10,6 +10,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.details.model.PolymarketEventDetailsModel
 import com.tangem.features.polymarket.impl.details.ui.PolymarketEventDetailsChart
 import com.tangem.features.polymarket.impl.details.ui.PolymarketEventDetailsScreen
@@ -68,5 +69,7 @@ internal class PolymarketEventDetailsComponent(
         val assetId: String? = null,
         val categoryLabel: String? = null,
         val kind: PolymarketEventKind? = null,
+        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val isAnalyticsOpenedReported: Boolean = false,
     )
 }

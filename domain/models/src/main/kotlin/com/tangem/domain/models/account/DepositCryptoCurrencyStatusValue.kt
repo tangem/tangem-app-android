@@ -35,7 +35,6 @@ internal fun depositCryptoCurrencyStatusValue(
             networkAddress = networkAddress,
             sources = sources,
             pendingTransactions = emptySet(),
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             contributions = contributions,
         )
@@ -43,7 +42,6 @@ internal fun depositCryptoCurrencyStatusValue(
         CryptoCurrencyStatus.NoQuote(
             amount = amount,
             networkAddress = networkAddress,
-            yieldSupplyStatus = null,
             sources = sources,
             pendingTransactions = emptySet(),
             hasCurrentNetworkTransactions = false,

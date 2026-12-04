@@ -11,10 +11,12 @@ import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.express.ExpressRepository
 import com.tangem.domain.express.models.*
 import com.tangem.domain.express.models.ExpressError
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
@@ -1021,7 +1023,7 @@ internal class DefaultSwapRepositoryV2Test {
 
         fun createCryptoCurrencyStatus(currency: CryptoCurrency): CryptoCurrencyStatus {
             val value: CryptoCurrencyStatus.Value = mockk(relaxed = true) {
-                every { yieldSupplyStatus } returns null
+                every { contributions } returns emptyList()
                 every { networkAddress } returns mockk(relaxed = true) {
                     every { defaultAddress } returns mockk(relaxed = true) {
                         every { value } returns "0xAddress"
@@ -1036,7 +1038,9 @@ internal class DefaultSwapRepositoryV2Test {
                 every { isActive } returns true
             }
             val value: CryptoCurrencyStatus.Value = mockk(relaxed = true) {
-                every { yieldSupplyStatus } returns yieldStatus
+                every { contributions } returns listOf(
+                    YieldSupplyContribution(status = yieldStatus, source = StatusSource.ACTUAL),
+                )
                 every { networkAddress } returns mockk(relaxed = true) {
                     every { defaultAddress } returns mockk(relaxed = true) {
                         every { value } returns "0xAddress"

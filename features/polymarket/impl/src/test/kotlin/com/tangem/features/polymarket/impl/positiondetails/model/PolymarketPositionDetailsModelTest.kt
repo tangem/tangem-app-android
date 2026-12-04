@@ -27,6 +27,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
@@ -609,7 +610,13 @@ internal class PolymarketPositionDetailsModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    PolymarketRoute.PlacePrediction(wallet, "event", "market-from-event", position.id.assetId),
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = wallet,
+                        eventId = "event",
+                        marketId = "market-from-event",
+                        assetId = position.id.assetId,
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                    ),
                     any(),
                 )
             }
@@ -725,7 +732,16 @@ internal class PolymarketPositionDetailsModelTest {
             // Assert
             assertThat(model.uiState.value.isMarketClosedSheetShown).isFalse()
             verify(exactly = 1) {
-                router.push(PolymarketRoute.PlacePrediction(wallet, "event", "market-from-event", "asset-v2"), any())
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = wallet,
+                        eventId = "event",
+                        marketId = "market-from-event",
+                        assetId = "asset-v2",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                    ),
+                    any(),
+                )
             }
         }
 
@@ -771,7 +787,16 @@ internal class PolymarketPositionDetailsModelTest {
 
             // Assert
             verify(exactly = 1) {
-                router.push(PolymarketRoute.PlacePrediction(wallet, "event", "market-from-event", "no-v2"), any())
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = wallet,
+                        eventId = "event",
+                        marketId = "market-from-event",
+                        assetId = "no-v2",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                    ),
+                    any(),
+                )
             }
         }
 
@@ -818,12 +843,27 @@ internal class PolymarketPositionDetailsModelTest {
             assertThat(model.data().event?.iconUrl).isEqualTo("match.png")
             verify(exactly = 1) {
                 router.push(
-                    PolymarketRoute.PlacePrediction(wallet, "event", "market", assetId, market.copy(iconUrl = "match.png")),
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = wallet,
+                        eventId = "event",
+                        marketId = "market",
+                        assetId = assetId,
+                        market = market.copy(iconUrl = "match.png"),
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                    ),
                     any(),
                 )
             }
             verify(exactly = 1) {
-                router.push(PolymarketRoute.ClosePosition(wallet, position.id, "market"), any())
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = position.id,
+                        marketId = "market",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                    ),
+                    any(),
+                )
             }
             verify(exactly = 1) { router.push(PolymarketRoute.EventDetails("match", wallet, "market", assetId), any()) }
             coVerify(exactly = 0) { getEvent(any(), any()) }
@@ -941,6 +981,7 @@ internal class PolymarketPositionDetailsModelTest {
                         assetId = "p1-left",
                         market = expectedMarket,
                         outcomePresentation = expectedPresentation,
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
                     ),
                     any(),
                 )

@@ -21,6 +21,11 @@ internal class ProblemDetailParser @Inject constructor(
     fun isWalletNotAuthorized(error: ApiResponseError.HttpException): Boolean =
         error.code == Code.FORBIDDEN && parse(error.errorBody)?.code == WALLET_NOT_AUTHORIZED
 
+    fun isProblemResponse(error: ApiResponseError.HttpException): Boolean {
+        val problem = parse(error.errorBody) ?: return false
+        return problem.status == error.code.numericCode || problem.code != null || problem.reason != null
+    }
+
     private companion object {
         const val WALLET_NOT_AUTHORIZED = "WALLET_NOT_AUTHORIZED"
     }

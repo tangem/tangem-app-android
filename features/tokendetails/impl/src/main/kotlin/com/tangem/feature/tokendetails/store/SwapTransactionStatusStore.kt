@@ -1,6 +1,6 @@
 package com.tangem.feature.tokendetails.store
 
-import com.tangem.core.analytics.models.ExpressAnalyticsStatus
+import com.tangem.domain.tokens.model.analytics.ExpressAnalyticsStatus
 
 /**
  * Runtime cache for storing swap transaction statuses sent to analytics

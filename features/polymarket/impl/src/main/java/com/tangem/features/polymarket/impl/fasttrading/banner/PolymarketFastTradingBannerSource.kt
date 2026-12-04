@@ -2,6 +2,8 @@ package com.tangem.features.polymarket.impl.fasttrading.banner
 
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isHotWallet
+import com.tangem.domain.polymarket.PolymarketServerClock
+import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketFastTradingState
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
@@ -49,13 +51,14 @@ internal class PolymarketFastTradingBannerSource(
         bannerStore: PolymarketFastTradingBannerStore,
         featureToggles: PolymarketFeatureToggles,
         getUserWallet: GetUserWalletUseCase,
+        serverClock: PolymarketServerClock,
     ) : this(
         observeFastTrading = observeFastTrading,
         refreshFastTrading = refreshFastTrading,
         bannerStore = bannerStore,
         featureToggles = featureToggles,
         getUserWallet = getUserWallet,
-        clock = Clock.systemUTC(),
+        clock = serverClock.asClock(),
     )
 
     fun observe(

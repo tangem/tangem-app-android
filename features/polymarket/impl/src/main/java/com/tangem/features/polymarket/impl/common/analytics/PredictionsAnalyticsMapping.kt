@@ -193,7 +193,7 @@ internal fun toWithdrawAnalyticsEvent(
     )
 }
 
-private fun PolymarketSigningError.isUserCancelled(): Boolean = when (this) {
+internal fun PolymarketSigningError.isUserCancelled(): Boolean = when (this) {
     PolymarketSigningError.UserCancelled -> true
     is PolymarketSigningError.SessionKey ->
         (error as? PolymarketSessionKeyError.SigningFailed)?.cause?.isUserCancelled() == true

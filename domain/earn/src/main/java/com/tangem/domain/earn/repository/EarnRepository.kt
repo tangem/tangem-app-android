@@ -41,7 +41,10 @@ interface EarnRepository {
 
     suspend fun getYieldOffers(): Either<Throwable, EarnYieldOffers>
 
-    /** Highest-APY opportunity of [type] across all networks, `null` when there is none. */
+    /**
+     * Highest-APY opportunity of [type] across all networks, `null` when there is none. A successful answer is kept
+     * for the app session; a failure is not, so the next call retries.
+     */
     suspend fun getBestOffer(type: EarnType): Either<Throwable, EarnToken?>
 
     fun observeEarnFilter(): Flow<EarnFilter>

@@ -33,8 +33,7 @@ object CryptoCurrencyStatusFactory {
      * @param maybeNetworkStatus An optional network status containing blockchain information.
      * @param maybeQuoteStatus An optional quote status containing price information.
      * @param contributions Extra balances collected generically at the seam; the only source of staking and
-     * yield-supply balances. [CryptoCurrencyStatus.Value.yieldSupplyStatus] is left empty: yield reaches readers only
-     * as a [YieldSupplyContribution] in [contributions].
+     * yield-supply balances; yield reaches readers only as a [YieldSupplyContribution].
      */
     fun create(
         currency: CryptoCurrency,
@@ -183,7 +182,6 @@ object CryptoCurrencyStatusFactory {
             hasCurrentNetworkTransactions = status.hasCurrentNetworkTransactions(),
             pendingTransactions = status.getCurrentTransactions(id),
             networkAddress = status.address,
-            yieldSupplyStatus = null,
             contributions = contributions,
             sources = CryptoCurrencyStatus.Sources(
                 networkSource = status.source,
@@ -205,7 +203,6 @@ object CryptoCurrencyStatusFactory {
             hasCurrentNetworkTransactions = status.hasCurrentNetworkTransactions(),
             pendingTransactions = status.getCurrentTransactions(id),
             networkAddress = status.address,
-            yieldSupplyStatus = null,
             contributions = contributions,
             sources = CryptoCurrencyStatus.Sources(
                 networkSource = status.source,
@@ -230,7 +227,6 @@ object CryptoCurrencyStatusFactory {
             hasCurrentNetworkTransactions = status.hasCurrentNetworkTransactions(),
             pendingTransactions = status.getCurrentTransactions(id),
             networkAddress = status.address,
-            yieldSupplyStatus = null,
             contributions = contributions,
             sources = CryptoCurrencyStatus.Sources(
                 networkSource = status.source,

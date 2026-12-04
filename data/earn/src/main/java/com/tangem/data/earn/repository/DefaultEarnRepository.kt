@@ -1,6 +1,8 @@
 package com.tangem.data.earn.repository
 
 import arrow.core.Either
+import arrow.core.Option
+import arrow.core.toOption
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.ExcludedBlockchains
 import com.tangem.blockchainsdk.utils.fromNetworkId
@@ -32,6 +34,7 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runCatching
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 @Suppress("LongParameterList")
 internal class DefaultEarnRepository(
@@ -45,6 +48,9 @@ internal class DefaultEarnRepository(
     private val earnErrorResolver: EarnErrorResolver,
     private val excludedBlockchains: ExcludedBlockchains,
 ) : EarnRepository {
+
+    // Kept for the app session so reopening All Services doesn't refetch; failures aren't cached and retry next time
+    private val bestOffers = ConcurrentHashMap<EarnType, Option<EarnToken>>()
 
     private val cryptoCurrencyFactory: CryptoCurrencyFactory by lazy {
         CryptoCurrencyFactory(excludedBlockchains = excludedBlockchains)
@@ -157,7 +163,11 @@ internal class DefaultEarnRepository(
     }
 
     override suspend fun getBestOffer(type: EarnType): Either<Throwable, EarnToken?> = Either.catch {
-        getFirstEarnPage(type = type, limit = 1).items.firstNotNullOfOrNull(EarnTokenConverter::convert)
+        bestOffers[type]?.let { cached -> return@catch cached.getOrNull() }
+
+        getFirstEarnPage(type = type, limit = 1).items
+            .firstNotNullOfOrNull(EarnTokenConverter::convert)
+            .also { offer -> bestOffers[type] = offer.toOption() }
     }
 
     /** The backend sorts the Earn list by gross APY, descending, so the first row of this page is the best offer. */
