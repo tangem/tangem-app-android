@@ -60,6 +60,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionTradingPermissionUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawSourceStatusUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawalStateUseCase
@@ -244,6 +245,14 @@ internal object PolymarketDomainModule {
     fun provideCheckPolymarketGeoblockUseCase(
         polymarketRepository: PolymarketRepository,
     ): CheckPolymarketGeoblockUseCase = CheckPolymarketGeoblockUseCase(polymarketRepository = polymarketRepository)
+
+    @Provides
+    @Singleton
+    fun provideGetPredictionTradingPermissionUseCase(
+        checkPolymarketGeoblockUseCase: CheckPolymarketGeoblockUseCase,
+    ): GetPredictionTradingPermissionUseCase = GetPredictionTradingPermissionUseCase(
+        checkGeoblock = checkPolymarketGeoblockUseCase,
+    )
 
     @Provides
     @Singleton
