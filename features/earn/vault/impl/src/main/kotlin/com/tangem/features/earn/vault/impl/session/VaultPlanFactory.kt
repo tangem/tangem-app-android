@@ -46,6 +46,7 @@ internal class VaultPlanFactory(
                     batch = preparation.batch,
                     transactions = steps,
                     preparedAt = preparation.preparedAt,
+                    withdrawal = null,
                 )
             }
             is VaultPreparation.Unwrap -> {
@@ -73,6 +74,7 @@ internal class VaultPlanFactory(
                     steps = steps,
                     fee = fee,
                     feeType = feeType,
+                    state = state,
                     gaslessFee = gaslessFee,
                 )
             }

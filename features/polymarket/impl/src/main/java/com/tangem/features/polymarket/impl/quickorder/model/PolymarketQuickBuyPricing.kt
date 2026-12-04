@@ -3,15 +3,14 @@ package com.tangem.features.polymarket.impl.quickorder.model
 import arrow.core.left
 import arrow.core.right
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
-import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.model.PolymarketMarket
-import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PolymarketBuyBook
 import com.tangem.domain.polymarket.model.PolymarketLiveBuyTerms
+import com.tangem.domain.polymarket.model.PredictionLiveBuyTermsResult
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
-import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionLiveBuyTermsUseCase
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
@@ -33,9 +32,8 @@ import javax.inject.Inject
 
 /** Scoped to one quick order. Only market terms survive a pause; each subscription starts with a fresh book. */
 internal class PolymarketQuickBuyPricing @Inject constructor(
-    private val repository: PolymarketRepository,
     private val liveQuotes: PolymarketLiveQuotesRepository,
-    private val getQuote: GetPredictionOrderQuoteUseCase,
+    private val getLiveBuyTerms: GetPredictionLiveBuyTermsUseCase,
     private val clock: CurrentTimeProvider,
 ) {
     private var cachedTerms: PolymarketLiveBuyTerms? = null
@@ -91,7 +89,7 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
 
     private fun shouldReload(terms: PolymarketLiveBuyTerms, book: PolymarketBuyBook?): Boolean {
         val ask = book?.bestAsk ?: return false
-        if (discardedTick == terms.tickSize || ask.remainder(terms.tickSize).signum() == 0) return false
+        if (discardedTick == terms.tickSize || !terms.isOffTick(ask)) return false
         discardedTick = terms.tickSize
         return true
     }
@@ -100,16 +98,10 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
         params: PlacePredictionComponent.Params.Buy,
         market: PolymarketMarket,
         request: PredictionOrderQuoteRequest,
-    ): Terms {
-        val error = PredictionOrderQuoteError.Unknown(null, "Missing or unusable buy terms")
-        val conditionId = market.conditionId ?: return Terms.Failed(error)
-        if (market.version == PolymarketMarketVersion.UNKNOWN) return Terms.Failed(error)
-        val info = repository.getClobMarketInfo(conditionId).fold({ return Terms.Failed(it) }, { it })
-        val reference = request.copy(amount = maxOf(request.amount, REFERENCE_AMOUNT))
-        val quote = getQuote(params.userWalletId, reference).fold({ return Terms.Failed(it) }, { it })
-        if (quote.status == PredictionQuoteStatus.MARKET_CLOSED) return Terms.Closed
-        if (quote.version != market.version) return Terms.Failed(error)
-        return PolymarketLiveBuyTerms.from(quote, info)?.let(Terms::Ready) ?: Terms.Failed(error)
+    ): Terms = when (val result = getLiveBuyTerms(params.userWalletId, market, request)) {
+        is PredictionLiveBuyTermsResult.Ready -> Terms.Ready(result.terms)
+        PredictionLiveBuyTermsResult.MarketClosed -> Terms.Closed
+        is PredictionLiveBuyTermsResult.Failed -> Terms.Failed(result.error)
     }
 
     private fun render(
@@ -161,9 +153,5 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
         data object Closed : Terms
         data class Failed(val error: PredictionOrderQuoteError) : Terms
         data class Ready(val value: PolymarketLiveBuyTerms) : Terms
-    }
-
-    private companion object {
-        val REFERENCE_AMOUNT = BigDecimal("100")
     }
 }

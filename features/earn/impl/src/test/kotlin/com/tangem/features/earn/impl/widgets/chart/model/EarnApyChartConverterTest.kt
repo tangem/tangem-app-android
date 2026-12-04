@@ -169,7 +169,7 @@ internal class EarnApyChartConverterTest {
             withRate.copy(
                 periods = actual.periods,
                 rateTitle = resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
-                currentRate = resourceReference(CoreR.string.token_market_metrics_no_data),
+                currentRate = resourceReference(CoreR.string.earn_apy_not_available),
             ),
         )
     }
@@ -384,7 +384,7 @@ internal class EarnApyChartConverterTest {
 
             // Assert
             assertThat(actual).isEqualTo(
-                loaded.copy(currentRate = resourceReference(CoreR.string.token_market_metrics_no_data)),
+                loaded.copy(currentRate = resourceReference(CoreR.string.earn_apy_not_available)),
             )
         }
 

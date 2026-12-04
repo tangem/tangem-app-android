@@ -31,7 +31,7 @@ class EarnRateBadgeConverter @Inject constructor() : Converter<EarnProductRate, 
         return combinedReference(
             resourceReference(labelRes),
             stringReference(" "),
-            resourceReference(R.string.token_market_metrics_no_data),
+            resourceReference(R.string.earn_apy_not_available),
         )
     }
 }
