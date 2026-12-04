@@ -2,6 +2,7 @@ package com.tangem.domain.card.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.CriticalEvent
 import com.tangem.core.analytics.models.getReferralParams
 
@@ -82,6 +83,13 @@ sealed class IntroductionProcess(
             Playback("Playback"),
         }
     }
+
+    class OfferShown(
+        offerKey: String,
+    ) : IntroductionProcess(
+        event = "Offer Shown",
+        params = mapOf(AnalyticsParam.OFFER_KEY to offerKey),
+    ), AppsFlyerIncludedEvent
 
     /**
      * Tracks the user starting wallet creation from the Introduction screen.

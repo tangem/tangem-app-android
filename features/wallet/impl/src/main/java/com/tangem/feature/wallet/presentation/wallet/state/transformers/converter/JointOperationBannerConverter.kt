@@ -15,6 +15,7 @@ import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.jointaccount.model.JointPendingOperation
 import com.tangem.domain.jointaccount.model.JointYieldIntent
+import com.tangem.domain.jointaccount.model.isSending
 import com.tangem.feature.wallet.presentation.wallet.state.model.JointOperationBannerUM
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.ImmutableList
@@ -47,8 +48,8 @@ internal class JointOperationBannerConverter(
                             collected = operation.collected,
                             total = operation.threshold,
                         ),
-                        // The sheet of a Yield Mode operation is not there yet, so its banner opens nothing
-                        onClick = { onBannerClick(operation) }.takeIf { operation.subject is JointOperationTransfer },
+                        // The sheet of switching Yield Mode is not there yet, so such a banner opens nothing
+                        onClick = { onBannerClick(operation) }.takeIf { operation.subject.isSending },
                     ),
                 )
             }
@@ -92,7 +93,9 @@ internal class JointOperationBannerConverter(
                 ),
                 subtitle = resourceReference(CoreUiR.string.joint_operation_banner_subtitle_yield_disable),
             )
-            is JointYieldIntent.Approve -> null
+            is JointYieldIntent.Approve,
+            is JointYieldIntent.Withdraw,
+            -> null
         }
     }
 

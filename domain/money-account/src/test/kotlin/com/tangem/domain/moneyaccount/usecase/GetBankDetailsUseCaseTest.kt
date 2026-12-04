@@ -381,6 +381,7 @@ internal class GetBankDetailsUseCaseTest {
         status = status,
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.ACCOUNT,
         paymentAccountType = paymentAccountType,
+        bankingAccountCurrency = null,
     )
 
     private companion object {

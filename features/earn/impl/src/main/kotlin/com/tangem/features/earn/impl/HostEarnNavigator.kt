@@ -5,6 +5,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.earn.api.EarnFeatureEntry
+import com.tangem.features.earn.product.api.navigation.EarnFinishedTxRoute
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
@@ -29,6 +30,7 @@ internal class HostEarnNavigator(
             is EarnFlowRoute -> TangemLogger.e(
                 "Earn flow can not be opened outside the Earn stack: ${route.productId.value}",
             )
+            is EarnFinishedTxRoute -> openEntry(EarnFeatureEntry.Start.FinishedTx(transactionId = route.transactionId))
             else -> router.push(route)
         }
     }

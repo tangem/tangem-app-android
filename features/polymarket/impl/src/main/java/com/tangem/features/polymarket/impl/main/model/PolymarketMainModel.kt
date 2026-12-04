@@ -35,7 +35,9 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresence
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsCategory
 import com.tangem.features.polymarket.impl.common.analytics.toWithdrawAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.funding.PredictionFundingRequisites
 import com.tangem.features.polymarket.impl.common.funding.RequisitesState
@@ -44,7 +46,6 @@ import com.tangem.features.polymarket.impl.common.region.PredictionRegionStatus
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkGate
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerController
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketAddFundsComponent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetConfig
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
@@ -112,7 +113,7 @@ internal class PolymarketMainModel @Inject constructor(
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
     private val receiveSheetFactory: PolymarketReceiveSheetFactory,
     private val walletLinkGate: PolymarketWalletLinkGate,
-    private val fastTradingBannerSource: PolymarketFastTradingBannerSource,
+    fastTradingBannerFactory: PolymarketFastTradingBannerController.Factory,
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
     private val analyticsEventHandler: AnalyticsEventHandler,
     observePolymarketSportsStateUseCase: ObservePolymarketSportsStateUseCase,
@@ -259,11 +260,9 @@ internal class PolymarketMainModel @Inject constructor(
 
     private val balancePollJobHolder = JobHolder()
 
-    private val fastTradingBanner = PolymarketFastTradingBannerController(
+    private val fastTradingBanner = fastTradingBannerFactory.create(
         scope = modelScope,
-        dispatchers = dispatchers,
         userWalletId = params.userWalletId,
-        source = fastTradingBannerSource,
         router = router,
         onUnknownSignersReview = ::onFastTradingSettingsClick,
     )
@@ -515,6 +514,7 @@ internal class PolymarketMainModel @Inject constructor(
                 isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = (selectedSubcategory() ?: selectedFeedCategory())?.label,
+                analyticsCategory = selectedFeedCategory().toAnalyticsCategory(),
             ),
         )
     }
@@ -670,6 +670,7 @@ internal class PolymarketMainModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 marketId = marketId,
                 assetId = assetId,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.feed(selectedFeedCategory().toAnalyticsCategory()),
             ),
         )
     }

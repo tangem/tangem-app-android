@@ -7,6 +7,7 @@ import com.arkivanov.decompose.router.slot.activate
 import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -32,6 +33,7 @@ import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.domain.wallets.usecase.SelectWalletUseCase
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.TangemPayConstants
+import com.tangem.features.tangempay.components.TangemPayAllServicesItem
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.eligibility.TangemPayWalletSelectorComponent
@@ -132,7 +134,18 @@ internal class TangemPayOnboardingModel @Inject constructor(
 
     init {
         if (params !is TangemPayOnboardingComponent.Params.FromUsdAccountSell) {
-            analytics.send(TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel, entryPoint))
+            analytics.send(
+                TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel, entryPoint = entryPoint),
+            )
+        }
+        if (params is TangemPayOnboardingComponent.Params.FromAllServices &&
+            params.item == TangemPayAllServicesItem.USD_ACCOUNT
+        ) {
+            analytics.send(
+                TangemPayAnalyticsEvents.UsdAccountOnboardingScreenOpened(
+                    source = AnalyticsParam.ScreensSources.AllServices,
+                ),
+            )
         }
         init()
     }

@@ -8,6 +8,9 @@ import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
@@ -89,6 +92,21 @@ internal class AdOfferKeyStoreTest {
 
         // Assert
         assertThat(store.get()).isNull()
+    }
+
+    @Test
+    fun `GIVEN key saved and then cleared WHEN observe THEN emits the key and then null`() = runTest {
+        // Arrange
+        val store = createStore()
+        val actual = mutableListOf<String?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { store.observe().toList(actual) }
+
+        // Act
+        store.save(adOfferKey(FIRST_KEY))
+        store.clear()
+
+        // Assert
+        assertThat(actual).containsExactly(null, FIRST_KEY, null).inOrder()
     }
 
     @Test

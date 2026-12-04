@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnEntryStart
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.features.earn.product.api.navigation.EarnFinishedTxRoute
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
 import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
@@ -49,6 +50,10 @@ internal class EarnEntryInitialRouteTest {
         InitialRouteModel(
             start = EarnEntryStart.Flow(productId = VAULT, actionId = "unknown"),
             expected = EarnInfoRoute(productId = VAULT),
+        ),
+        InitialRouteModel(
+            start = EarnEntryStart.FinishedTx(transactionId = "tx-1"),
+            expected = EarnFinishedTxRoute(transactionId = "tx-1"),
         ),
         InitialRouteModel(
             start = EarnEntryStart.Auto,

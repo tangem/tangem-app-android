@@ -268,7 +268,9 @@ internal fun JointOperationTx.Yield.toYieldPillOrNull(txHash: String, currencySy
                 rawAddress = intent.moduleAddress,
             ).takeUnless { isFailed },
         )
-        is JointYieldIntent.Send -> null
+        is JointYieldIntent.Send,
+        is JointYieldIntent.Withdraw,
+        -> null
     }
 }
 

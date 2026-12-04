@@ -25,6 +25,7 @@ import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate.Verdic
 import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationRejectError
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSignerState
@@ -1277,7 +1278,9 @@ internal class JointOperationModelTest {
 
     private fun createState(ownAddress: String = OWN, threshold: Int = 2) = JointOperationState(
         account = MockAccounts.createJointAccount(),
-        displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = BigInteger.ONE),
+        displayed = JointOperationIntent.Transfer(
+            transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = BigInteger.ONE),
+        ),
         feeAmount = BigInteger.ZERO,
         feeCurrency = null,
         threshold = threshold,

@@ -1598,6 +1598,15 @@
   <string name="money_account_send_send_button">Invia %s</string>
   <string name="money_account_send_unavailable_description">Riprovare tra 5 minuti</string>
   <string name="money_account_send_unavailable_title">Operazione attualmente non disponibile</string>
+  <string name="native_survey_comment_placeholder">Scrivi qualcosa</string>
+  <string name="native_survey_done_description">Ci aiuta a migliorare Tangem.</string>
+  <string name="native_survey_done_title">Grazie per il tuo feedback</string>
+  <string name="native_survey_invite_description">Ci piacerebbe sapere cosa ne pensi.</string>
+  <string name="native_survey_invite_title">Come ti trovi con Tangem?</string>
+  <string name="native_survey_nps_scale_hint">0 significa per niente probabile, 10 estremamente probabile</string>
+  <string name="native_survey_optional">Facoltativo</string>
+  <string name="native_survey_send_feedback">Invia feedback</string>
+  <string name="native_survey_share_feedback">Condividi il tuo parere</string>
   <string name="news_all_news">Tutte le notizie</string>
   <string name="news_like">Mi piace</string>
   <string name="news_quick_recap">Riepilogo rapido</string>

@@ -523,6 +523,12 @@ internal class JointOperationVerifierTest {
                 expected = refused(VerificationFailed.Reason.PAYLOAD_MISMATCH),
             ),
             YieldModel(
+                name = "a withdraw is not an operation of its own",
+                displayed = JointYieldFixtures.FEE_WITHDRAWAL,
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.WITHDRAW_CALL)),
+                expected = refused(VerificationFailed.Reason.FORBIDDEN_FORM),
+            ),
+            YieldModel(
                 name = "the calldata is longer than any Yield Mode operation",
                 displayed = OWN_DEPLOYMENT,
                 safeTx = yieldSafeTx(listOf(OWN_DEPLOY_CALL, JointYieldFixtures.APPROVE_CALL))

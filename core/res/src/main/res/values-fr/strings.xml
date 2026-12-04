@@ -1639,6 +1639,15 @@
   <string name="money_account_send_send_button">Envoyer %s</string>
   <string name="money_account_send_unavailable_description">Réessayez dans 5 minutes</string>
   <string name="money_account_send_unavailable_title">Opération actuellement indisponible</string>
+  <string name="native_survey_comment_placeholder">Écrivez quelque chose</string>
+  <string name="native_survey_done_description">Cela nous aide à améliorer Tangem.</string>
+  <string name="native_survey_done_title">Merci pour votre avis</string>
+  <string name="native_survey_invite_description">Nous aimerions connaître votre avis.</string>
+  <string name="native_survey_invite_title">Que pensez-vous de Tangem?</string>
+  <string name="native_survey_nps_scale_hint">0 signifie pas du tout probable, 10 extrêmement probable</string>
+  <string name="native_survey_optional">Facultatif</string>
+  <string name="native_survey_send_feedback">Envoyer mon avis</string>
+  <string name="native_survey_share_feedback">Partager mon avis</string>
   <string name="news_all_news">Toutes les actualités</string>
   <string name="news_like">Like</string>
   <plurals name="news_published_hours_ago">
@@ -1900,7 +1909,7 @@
   <string name="organize_tokens_ungroup">Dégrouper</string>
   <string name="phone_call_protection_banner_title">Ce n’est pas Tangem qui vous appelle</string>
   <string name="phone_call_protection_warning_description">Si votre interlocuteur prétend travailler pour Tangem, il s’agit d’une arnaque. Vous pouvez raccrocher sans crainte. Ne communiquez jamais votre phrase de récupération ni votre code d’accès. Ne transférez pas de cryptomonnaies et ne scannez pas votre carte à la demande de qui que ce soit.</string>
-  <string name="phone_call_protection_warning_title">Ce n’est pas Tangem qui vous appelle</string>
+  <string name="phone_call_protection_warning_title">Tangem n\'appelle jamais</string>
   <string name="prediction_account_open_detailed_view">Ouvrir la vue détaillée</string>
   <string name="prediction_account_subtitle">Ajoutez des fonds et commencez à prédire</string>
   <string name="prediction_account_title">Compte de prédictions</string>
@@ -1955,6 +1964,8 @@
   <string name="prediction_fee_sheet_polymarket_fee">Frais Polymarket</string>
   <string name="prediction_fee_sheet_sell_description">Vente de %1$s parts à %2$s¢ chacune. Le nombre final de parts (et le montant en %3$s exécuté correspondant) peut varier dans la limite de votre tolérance au glissement de %4$s, selon la liquidité du marché.</string>
   <string name="prediction_fee_sheet_total">Total</string>
+  <string name="prediction_feed_banner_caption">Explorer les marchés</string>
+  <string name="prediction_feed_banner_message">Pariez sur l\'actualité du moment</string>
   <string name="prediction_history_bought">Acheté</string>
   <string name="prediction_history_csv_average_price">Prix moyen</string>
   <string name="prediction_history_csv_date">Date</string>
@@ -2089,8 +2100,10 @@
   <string name="prediction_position_result_split_title">Partagé %s</string>
   <string name="prediction_position_result_won_title">Vous avez gagné %s</string>
   <string name="prediction_positions_active">Actives</string>
+  <string name="prediction_positions_active_count">%s actives</string>
   <string name="prediction_positions_closed">Fermées</string>
   <string name="prediction_positions_closure_date">Date de clôture</string>
+  <string name="prediction_positions_current_value">Valeur actuelle</string>
   <string name="prediction_positions_disputed">Contesté</string>
   <string name="prediction_positions_disputed_description">Le résultat proposé est en cours d\'examen.</string>
   <string name="prediction_positions_disputed_title">En litige</string>
@@ -2098,10 +2111,12 @@
   <string name="prediction_positions_empty_finished">Aucune position terminée pour le moment</string>
   <string name="prediction_positions_finished">Terminées</string>
   <string name="prediction_positions_finished_title">Position terminée</string>
+  <string name="prediction_positions_if_you_win">Si vous gagnez</string>
   <string name="prediction_positions_invested">Investi</string>
   <string name="prediction_positions_load_error">Impossible de charger les positions</string>
   <string name="prediction_positions_lost">Perdu</string>
   <string name="prediction_positions_main_title">Mes prédictions</string>
+  <string name="prediction_positions_notional">Montant de la position</string>
   <string name="prediction_positions_open">Ouverte</string>
   <string name="prediction_positions_outcome">Résultat</string>
   <string name="prediction_positions_payout">Gain en cas de victoire %s</string>
@@ -2109,6 +2124,7 @@
   <string name="prediction_positions_pending_description">Le marché est fermé et attend son résultat final.</string>
   <string name="prediction_positions_pending_title">En attente du résultat final</string>
   <string name="prediction_positions_price_changes">Variations du prix de la position</string>
+  <string name="prediction_positions_profit_amount">%s de gain</string>
   <string name="prediction_positions_quantity">Parts</string>
   <string name="prediction_positions_realized_description">Profit ou perte déjà verrouillé. Il provient des parts que vous avez vendues (partiellement ou totalement) et des positions résolues comme gagnées, perdues ou partagées. Le P&amp;L réalisé inclut tous les frais.</string>
   <string name="prediction_positions_realized_pnl">P&amp;L réalisé</string>
@@ -2120,6 +2136,7 @@
   <string name="prediction_positions_unknown">Inconnu</string>
   <string name="prediction_positions_unrealized_description">Votre profit ou perte estimé si vous fermiez la position au prix actuel. Évolue dynamiquement jusqu\'à ce que vous vendiez ou que l\'événement soit résolu.</string>
   <string name="prediction_positions_unrealized_pnl">P&amp;L latent</string>
+  <string name="prediction_positions_value">Valeur des positions</string>
   <string name="prediction_positions_view_all_active">Voir toutes les positions actives</string>
   <string name="prediction_positions_won">Gagné</string>
   <string name="prediction_region_restrictions_subtitle">Les prédictions ne sont pas disponibles dans votre région selon votre adresse IP. Vous pouvez toujours consulter les événements.</string>

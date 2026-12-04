@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.inventory.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -26,6 +27,7 @@ import com.tangem.domain.collectibles.usecase.SearchCollectiblesInventoryUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.createImages
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
 import com.tangem.features.collectibles.impl.inventory.CollectiblesInventoryComponent
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM
@@ -57,6 +59,8 @@ import java.time.Instant
 
 internal class CollectiblesInventoryModelTest {
 
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+
     private val observeInventoryUseCase: ObserveCollectiblesInventoryUseCase = mockk()
     private val searchInventoryUseCase: SearchCollectiblesInventoryUseCase = mockk()
     private val refreshInventoryUseCase: RefreshCollectiblesInventoryUseCase = mockk()
@@ -83,6 +87,7 @@ internal class CollectiblesInventoryModelTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(
+            analyticsEventHandler,
             observeInventoryUseCase,
             searchInventoryUseCase,
             refreshInventoryUseCase,
@@ -626,6 +631,73 @@ internal class CollectiblesInventoryModelTest {
         assertThat(shown.last().cards().map { it.id }).containsExactly("nft_1")
     }
 
+    @Test
+    fun `GIVEN the inventory screen WHEN model created THEN inventory screen opened is sent`() = runTest {
+        // Act
+        createModel()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(CollectiblesAnalyticsEvent.InventoryScreenOpened()) }
+    }
+
+    @Test
+    fun `GIVEN the buyback tab selected WHEN collection tab clicked THEN collection tab chosen is sent`() = runTest {
+        // Arrange
+        emitInventory()
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.tab(CollectiblesInventoryTab.Collection).onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.InventoryTabChosen(CollectiblesAnalyticsEvent.InventoryTab.Collection),
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN the collection tab selected WHEN buyback tab clicked THEN buyback tab chosen is sent`() = runTest {
+        // Arrange
+        emitInventory()
+        val model = createModel()
+        advanceUntilIdle()
+        model.uiState.value.tab(CollectiblesInventoryTab.Collection).onClick()
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.tab(CollectiblesInventoryTab.Buyback).onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.InventoryTabChosen(CollectiblesAnalyticsEvent.InventoryTab.Buyback),
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN the buyback tab selected WHEN buyback tab clicked again THEN no tab chosen is sent`() = runTest {
+        // Arrange
+        emitInventory()
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.tab(CollectiblesInventoryTab.Buyback).onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(match { it is CollectiblesAnalyticsEvent.InventoryTabChosen })
+        }
+    }
+
     private fun emitInventory(
         buyback: List<CollectibleInventoryItem>? = emptyList(),
         collection: List<CollectibleInventoryItem>? = emptyList(),
@@ -640,6 +712,7 @@ internal class CollectiblesInventoryModelTest {
     }
 
     private fun TestScope.createModel() = CollectiblesInventoryModel(
+        analyticsEventHandler = analyticsEventHandler,
         paramsContainer = MutableParamsContainer(CollectiblesInventoryComponent.Params(userWalletId = WALLET_ID)),
         observeInventoryUseCase = observeInventoryUseCase,
         searchInventoryUseCase = searchInventoryUseCase,
