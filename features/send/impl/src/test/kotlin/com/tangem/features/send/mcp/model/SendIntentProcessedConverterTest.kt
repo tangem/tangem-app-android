@@ -82,6 +82,30 @@ internal class SendIntentProcessedConverterTest {
         assertThat(closed).isTrue()
     }
 
-    private fun input(intent: SendIntent? = createSendIntent(), onClose: () -> Unit = {}) =
-        SendIntentProcessedConverter.Input(intent = intent, currency = usdt, onClose = onClose)
+    @Test
+    fun `GIVEN transactions callback WHEN convert THEN the button is To transactions and does not close`() {
+        // Arrange
+        var closed = false
+        var opened = false
+
+        // Act
+        val actual = converter.convert(input(onClose = { closed = true }, onToTransactions = { opened = true }))
+        actual.primaryButton.onClick()
+
+        // Assert
+        assertThat(actual.primaryButton.text).isEqualTo(resourceReference(R.string.mcp_intent_to_transactions))
+        assertThat(opened).isTrue()
+        assertThat(closed).isFalse()
+    }
+
+    private fun input(
+        intent: SendIntent? = createSendIntent(),
+        onClose: () -> Unit = {},
+        onToTransactions: (() -> Unit)? = null,
+    ) = SendIntentProcessedConverter.Input(
+        intent = intent,
+        currency = usdt,
+        onClose = onClose,
+        onToTransactions = onToTransactions,
+    )
 }
