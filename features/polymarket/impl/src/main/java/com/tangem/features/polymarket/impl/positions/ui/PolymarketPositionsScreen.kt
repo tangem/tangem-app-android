@@ -95,7 +95,11 @@ internal fun PolymarketPositionsScreen(state: PolymarketPositionsUM, modifier: M
                 }
             }
         }
-        PolymarketFinishedPositionSheet(state = state.finishedPosition, onDismiss = state.onFinishedPositionDismiss)
+        PolymarketFinishedPositionSheet(
+            state = state.finishedPosition,
+            isBalanceHidden = state.isBalanceHidden,
+            onDismiss = state.onFinishedPositionDismiss,
+        )
     }
 }
 

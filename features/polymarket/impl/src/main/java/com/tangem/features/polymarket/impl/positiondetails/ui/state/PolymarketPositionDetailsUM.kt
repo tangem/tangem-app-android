@@ -17,6 +17,7 @@ internal data class PolymarketPositionDetailsUM(
     val pullToRefreshConfig: PullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
     val isMarketClosedSheetShown: Boolean = false,
     val onMarketClosedSheetDismiss: () -> Unit = {},
+    val isBalanceHidden: Boolean = false,
 ) {
     @Immutable
     sealed interface Content {
@@ -54,7 +55,7 @@ internal data class PolymarketPositionDetailsUM(
     @Immutable
     data class Payout(
         val value: TextReference,
-        val profit: TextReference?,
+        val profitAmount: TextReference?,
     )
 
     @Immutable

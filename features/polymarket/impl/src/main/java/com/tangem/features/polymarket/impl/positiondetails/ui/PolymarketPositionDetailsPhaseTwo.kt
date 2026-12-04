@@ -41,9 +41,11 @@ import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_16
@@ -65,6 +67,7 @@ private const val PAYOUT_GLOW_RADIUS_FACTOR = 1.25f
 internal fun PolymarketPositionDetailsPhaseTwoContent(
     state: Content.Data,
     phaseTwo: PhaseTwo,
+    isBalanceHidden: Boolean,
     contentPadding: PaddingValues,
     footerHeight: Int,
 ) {
@@ -101,14 +104,23 @@ internal fun PolymarketPositionDetailsPhaseTwoContent(
                 PositionValueTiles(
                     currentValue = phaseTwo.currentValue,
                     payout = phaseTwo.payout,
+                    isBalanceHidden = isBalanceHidden,
                     onUnrealizedPnlClick = { explanation = Pnl.Unrealized },
                 )
                 PolymarketPositionPriceRange(state = phaseTwo.priceRange)
                 phaseTwo.realizedPnl?.let { realizedPnl ->
-                    RealizedPnlTile(state = realizedPnl, onClick = { explanation = Pnl.Realized })
+                    RealizedPnlTile(
+                        state = realizedPnl,
+                        isBalanceHidden = isBalanceHidden,
+                        onClick = { explanation = Pnl.Realized },
+                    )
                 }
             }
-            PhaseTwoInformation(information = state.information, quantity = state.metrics.quantity)
+            PhaseTwoInformation(
+                information = state.information,
+                quantity = state.metrics.quantity,
+                isBalanceHidden = isBalanceHidden,
+            )
         }
     }
     PolymarketPositionPnlSheet(pnl = explanation, onDismiss = { explanation = null })
@@ -162,7 +174,12 @@ private fun PhaseTwoSummary(
 }
 
 @Composable
-private fun PositionValueTiles(currentValue: CurrentValue, payout: Payout?, onUnrealizedPnlClick: () -> Unit) {
+private fun PositionValueTiles(
+    currentValue: CurrentValue,
+    payout: Payout?,
+    isBalanceHidden: Boolean,
+    onUnrealizedPnlClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -171,6 +188,7 @@ private fun PositionValueTiles(currentValue: CurrentValue, payout: Payout?, onUn
     ) {
         CurrentValueTile(
             state = currentValue,
+            isBalanceHidden = isBalanceHidden,
             onClick = onUnrealizedPnlClick,
             modifier = Modifier
                 .weight(1f)
@@ -179,6 +197,7 @@ private fun PositionValueTiles(currentValue: CurrentValue, payout: Payout?, onUn
         payout?.let { estimate ->
             PayoutTile(
                 state = estimate,
+                isBalanceHidden = isBalanceHidden,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
@@ -188,7 +207,12 @@ private fun PositionValueTiles(currentValue: CurrentValue, payout: Payout?, onUn
 }
 
 @Composable
-private fun CurrentValueTile(state: CurrentValue, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CurrentValueTile(
+    state: CurrentValue,
+    isBalanceHidden: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val clickLabel = stringResourceSafe(R.string.prediction_positions_unrealized_pnl)
     TangemSurface(
         modifier = modifier.semantics { onClick(label = clickLabel, action = null) },
@@ -207,19 +231,19 @@ private fun CurrentValueTile(state: CurrentValue, onClick: () -> Unit, modifier:
                 hasHint = true,
             )
             Text(
-                text = state.value.resolveReference(),
+                text = state.value.orMaskWithStars(isBalanceHidden).resolveReference(),
                 style = TangemTheme.typography3.heading.small,
                 color = TangemTheme.colors3.text.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            TangemPriceChange(state = state.pnl)
+            TangemPriceChange(state = state.pnl.copy(value = state.pnl.value.orMaskWithStars(isBalanceHidden)))
         }
     }
 }
 
 @Composable
-private fun PayoutTile(state: Payout, modifier: Modifier = Modifier) {
+private fun PayoutTile(state: Payout, isBalanceHidden: Boolean, modifier: Modifier = Modifier) {
     val glowColor = TangemTheme.colors3.bg.status.warning.copy(alpha = PAYOUT_GLOW_ALPHA)
     TangemSurface(
         modifier = modifier,
@@ -251,16 +275,19 @@ private fun PayoutTile(state: Payout, modifier: Modifier = Modifier) {
                     hasHint = false,
                 )
                 Text(
-                    text = state.value.resolveReference(),
+                    text = state.value.orMaskWithStars(isBalanceHidden).resolveReference(),
                     style = TangemTheme.typography3.heading.small,
                     color = TangemTheme.colors3.text.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                state.profit?.let { profit ->
+                state.profitAmount?.let { profitAmount ->
                     TangemBadge(
                         modifier = Modifier.padding(top = 2.dp),
-                        text = profit,
+                        text = resourceReference(
+                            R.string.prediction_positions_profit_amount,
+                            wrappedList(profitAmount.orMaskWithStars(isBalanceHidden)),
+                        ),
                         status = TangemBadge.Status.Warning,
                         size = TangemBadge.Size.X4,
                     )
@@ -271,7 +298,12 @@ private fun PayoutTile(state: Payout, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RealizedPnlTile(state: TangemPriceChange.State, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun RealizedPnlTile(
+    state: TangemPriceChange.State,
+    isBalanceHidden: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val clickLabel = stringResourceSafe(R.string.prediction_positions_realized_pnl)
     TangemSurface(
         modifier = modifier
@@ -292,7 +324,7 @@ private fun RealizedPnlTile(state: TangemPriceChange.State, onClick: () -> Unit,
                 hasHint = true,
             )
             Text(
-                text = state.value.resolveReference(),
+                text = state.value.orMaskWithStars(isBalanceHidden).resolveReference(),
                 style = TangemTheme.typography3.heading.small,
                 color = state.direction.polymarketPnlColor(),
                 maxLines = 1,
@@ -328,16 +360,20 @@ private fun TileCaption(title: TextReference, hasHint: Boolean) {
 }
 
 @Composable
-private fun PhaseTwoInformation(information: PolymarketPositionDetailsUM.Information, quantity: TextReference) {
+private fun PhaseTwoInformation(
+    information: PolymarketPositionDetailsUM.Information,
+    quantity: TextReference,
+    isBalanceHidden: Boolean,
+) {
     Column {
         PhaseTwoInfoRow(
             title = resourceReference(R.string.prediction_positions_notional),
-            value = information.invested,
+            value = information.invested.orMaskWithStars(isBalanceHidden),
             divider = true,
         )
         PhaseTwoInfoRow(
             title = resourceReference(R.string.prediction_positions_quantity),
-            value = quantity,
+            value = quantity.orMaskWithStars(isBalanceHidden),
             divider = true,
         )
         PhaseTwoInfoRow(

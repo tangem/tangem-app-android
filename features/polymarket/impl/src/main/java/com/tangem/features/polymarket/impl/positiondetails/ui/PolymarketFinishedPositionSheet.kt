@@ -27,7 +27,11 @@ import com.tangem.features.polymarket.impl.positiondetails.ui.preview.Polymarket
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketFinishedPositionUM
 
 @Composable
-internal fun PolymarketFinishedPositionSheet(state: PolymarketFinishedPositionUM?, onDismiss: () -> Unit) {
+internal fun PolymarketFinishedPositionSheet(
+    state: PolymarketFinishedPositionUM?,
+    isBalanceHidden: Boolean,
+    onDismiss: () -> Unit,
+) {
     val displayed = rememberLastNonNull(state) ?: return
     TangemModal<TangemBottomSheetConfigContent.Empty>(
         config = TangemBottomSheetConfig(
@@ -40,7 +44,11 @@ internal fun PolymarketFinishedPositionSheet(state: PolymarketFinishedPositionUM
         },
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 32.dp, bottom = 24.dp)) {
-            PolymarketPositionSummary(state = displayed.summary, modifier = Modifier.padding(bottom = 32.dp))
+            PolymarketPositionSummary(
+                state = displayed.summary,
+                isBalanceHidden = isBalanceHidden,
+                modifier = Modifier.padding(bottom = 32.dp),
+            )
             if (displayed.shouldShowOutcome) {
                 TangemRow(
                     divider = displayed.resolutionDate != null || displayed.closureDate != null ||
@@ -95,5 +103,7 @@ private fun FinishedDateRow(title: TextReference, value: TextReference, divider:
 private fun PolymarketFinishedPositionSheetPreview(
     @PreviewParameter(PolymarketFinishedPositionPreviewProvider::class) state: PolymarketFinishedPositionUM,
 ) {
-    TangemThemePreviewRedesign { PolymarketFinishedPositionSheet(state = state, onDismiss = {}) }
+    TangemThemePreviewRedesign {
+        PolymarketFinishedPositionSheet(state = state, isBalanceHidden = false, onDismiss = {})
+    }
 }

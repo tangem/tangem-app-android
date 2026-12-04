@@ -138,14 +138,9 @@ internal class PolymarketPositionDetailsConverter :
         if (!position.hasPayoutEstimate) return null
         val profitAmount = (position.size - position.initialValue)
             .setScale(PolymarketConst.COLLATERAL_DISPLAY_DECIMALS, RoundingMode.HALF_UP)
-        val profit = if (profitAmount.signum() > 0) {
-            resourceReference(R.string.prediction_positions_profit_amount, wrappedList(profitAmount.signedMoney()))
-        } else {
-            null
-        }
         return PolymarketPositionDetailsUM.Payout(
             value = stringReference(position.size.formatPolymarketMoney()),
-            profit = profit,
+            profitAmount = profitAmount.takeIf { it.signum() > 0 }?.let { stringReference(it.signedMoney()) },
         )
     }
 
