@@ -24,6 +24,7 @@ import com.tangem.core.res.getStringSafe
 import com.tangem.crypto.bip39.DefaultMnemonic
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
+import com.tangem.data.wallets.cold.UserWalletIdPreflightReadFilter
 import com.tangem.domain.card.common.TwinCardNumber
 import com.tangem.domain.card.common.TwinsHelper
 import com.tangem.domain.card.common.util.cardTypesResolver
@@ -636,6 +637,27 @@ internal class DefaultTangemSdkManager(
         return when (result) {
             is CompletionResult.Failure<*> -> result.error.left()
             is CompletionResult.Success<TangemPayInitialData> -> result.data.right()
+        }
+    }
+
+    override suspend fun deriveWalletKeysAndProduceTangemPayData(
+        userWallet: UserWallet.Cold,
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+    ): Either<Throwable, WalletKeysAndTangemPayData> {
+        val result = runTaskAsyncReturnOnMain(
+            runnable = DeriveWalletKeysAndTangemPayTask(
+                scanResponse = userWallet.scanResponse,
+                derivations = derivations,
+                tangemPayTask = tangemPayChallengeTask,
+            ),
+            initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
+            preflightReadFilter = UserWalletIdPreflightReadFilter(userWallet),
+            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.Derivation),
+        )
+
+        return when (result) {
+            is CompletionResult.Failure<*> -> result.error.left()
+            is CompletionResult.Success<WalletKeysAndTangemPayData> -> result.data.right()
         }
     }
 

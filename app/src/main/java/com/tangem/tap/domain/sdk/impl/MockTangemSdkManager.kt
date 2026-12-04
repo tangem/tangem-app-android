@@ -2,6 +2,7 @@ package com.tangem.tap.domain.sdk.impl
 
 import androidx.annotation.DrawableRes
 import arrow.core.Either
+import arrow.core.left
 import arrow.core.right
 import com.tangem.Message
 import com.tangem.common.CompletionResult
@@ -24,6 +25,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.model.TangemPayInitialData
 import com.tangem.domain.tangempay.model.MoneyAccountActivationData
+import com.tangem.domain.tangempay.model.WalletKeysAndTangemPayData
 import com.tangem.lib.auth.session.DeviceRegistrar
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.operations.derivation.DerivationTaskResponse
@@ -242,6 +244,19 @@ class MockTangemSdkManager(
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, TangemPayInitialData> {
         error("Not implemented")
+    }
+
+    override suspend fun deriveWalletKeysAndProduceTangemPayData(
+        userWallet: UserWallet.Cold,
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+    ): Either<Throwable, WalletKeysAndTangemPayData> {
+        return when (val result = MockProvider.getDerivationTaskResponse()) {
+            is CompletionResult.Failure -> result.error.left()
+            is CompletionResult.Success -> WalletKeysAndTangemPayData(
+                walletDerivedKeys = result.data.entries,
+                tangemPay = NotImplementedError().left(),
+            ).right()
+        }
     }
 
     override suspend fun tangemPayProduceMoneyAccountData(

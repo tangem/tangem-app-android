@@ -42,6 +42,7 @@ import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.TangemPayInitialCredentials
+import com.tangem.domain.tangempay.model.TangemPayInitialData
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.wallets.derivations.DerivationsRepository
@@ -101,15 +102,21 @@ internal class DefaultOnboardingRepository @Inject constructor(
                     ifLeft = { error -> error("Can not produce initial data: ${error.message}") },
                     ifRight = { it },
                 )
-            // should storeCheckCustomerWalletResult because we already know this
-            tangemPayStorage.storeCheckCustomerWalletResult(userWallet.walletId, true)
-            storeInitialCredentials(
-                userWalletId = userWallet.walletId,
-                initialCredentials = initialData.initialCredentials,
-            )
+            storeInitialData(userWalletId = userWallet.walletId, initialData = initialData)
+        }
+    }
+
+    override suspend fun storeInitialData(userWalletId: UserWalletId, initialData: TangemPayInitialData) {
+        withContext(dispatcherProvider.io) {
             derivationsRepository.storeDerivedKeys(
-                userWalletId = userWallet.walletId,
+                userWalletId = userWalletId,
                 derivedKeys = initialData.moneyAccountDerivedKeys,
+            )
+            // should storeCheckCustomerWalletResult because we already know this
+            tangemPayStorage.storeCheckCustomerWalletResult(userWalletId, true)
+            storeInitialCredentials(
+                userWalletId = userWalletId,
+                initialCredentials = initialData.initialCredentials,
             )
         }
     }
