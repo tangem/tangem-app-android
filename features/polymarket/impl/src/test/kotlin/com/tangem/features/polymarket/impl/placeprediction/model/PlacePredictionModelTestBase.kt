@@ -55,6 +55,7 @@ import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionTradingPermissionUseCase
@@ -225,13 +226,15 @@ internal abstract class PlacePredictionModelTestBase {
                 getPolymarketEventUseCase = getEventUseCase,
                 getPolymarketSoccerEventUseCase = getSoccerEventUseCase,
                 getPolymarketCollateralCurrencyUseCase = getCollateralCurrencyUseCase,
-                derivePolymarketAddressesUseCase = deriveAddressesUseCase,
                 getPredictionOrderQuoteUseCase = getQuoteUseCase,
                 getPredictionPriceUseCase = getPriceUseCase,
                 getPredictionTradingPermissionUseCase = GetPredictionTradingPermissionUseCase(
                     checkGeoblock = checkGeoblockUseCase,
                 ),
-                positionsRepository = positionsRepository,
+                getPolymarketPositionUseCase = GetPolymarketPositionUseCase(
+                    deriveAddresses = deriveAddressesUseCase,
+                    repository = positionsRepository,
+                ),
                 predictionFundingWindow = fundingWindow,
                 predictionAccountStatusSupplier = statusSupplier,
                 predictionBalancePoller = balancePoller,
