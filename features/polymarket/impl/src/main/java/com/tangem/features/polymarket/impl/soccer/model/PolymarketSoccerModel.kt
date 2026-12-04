@@ -217,7 +217,12 @@ internal class PolymarketSoccerModel @Inject constructor(
         val position = positions.state.value.positions[bet.assetId] ?: return
         val market = loaded.tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }
             .firstOrNull { it.id == bet.marketId } ?: return
-        orders.cashOut(eventTitle = loaded.title, position = position, market = market)
+        orders.cashOut(
+            eventTitle = loaded.title,
+            position = position,
+            market = market,
+            outcomePresentation = loaded.resolveOutcomePresentation(bet.marketId, bet.assetId),
+        )
     }
 
     private fun onTabClick(tab: PolymarketSoccerTab.Key) {

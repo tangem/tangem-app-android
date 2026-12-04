@@ -65,7 +65,12 @@ internal class PolymarketEventOrders(
         }
     }
 
-    fun cashOut(eventTitle: String, position: PolymarketHeldShares, market: PolymarketMarket) {
+    fun cashOut(
+        eventTitle: String,
+        position: PolymarketHeldShares,
+        market: PolymarketMarket,
+        outcomePresentation: PolymarketOutcomePresentation? = null,
+    ) {
         if (!position.canCashOut(market)) return
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 
@@ -74,6 +79,7 @@ internal class PolymarketEventOrders(
                 userWalletId = userWalletId,
                 positionId = position.id,
                 marketId = market.id,
+                outcomePresentation = outcomePresentation,
                 orderOrigin = orderOrigin,
             )
             quickOrderNavigation.activate(
@@ -85,6 +91,7 @@ internal class PolymarketEventOrders(
                     userWalletId = userWalletId,
                     positionId = position.id,
                     marketId = market.id,
+                    outcomePresentation = outcomePresentation,
                     orderOrigin = orderOrigin,
                 ),
             )
