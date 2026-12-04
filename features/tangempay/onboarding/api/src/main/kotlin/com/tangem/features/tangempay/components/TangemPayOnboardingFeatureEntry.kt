@@ -13,6 +13,11 @@ sealed interface TangemPayOnboardingFeatureEntry : FeatureEntry {
             data class Deeplink(
                 val deeplink: String,
             ) : Mode()
+            data class FromUsdAccountSell(
+                val userWalletId: UserWalletId,
+                val isResidencyApproved: Boolean = false,
+            ) : Mode()
+
             data class ContinueOnboarding(
                 val userWalletId: UserWalletId,
                 val kycOrigin: KycOrigin,

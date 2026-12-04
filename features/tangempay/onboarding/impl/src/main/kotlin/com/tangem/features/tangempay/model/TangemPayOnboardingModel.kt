@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.model
 
+import com.tangem.features.tangempay.model.TangemPayOnboardingStarter.BackStack
 import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
@@ -23,6 +24,8 @@ import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.model.IssueMoneyAccountError
+import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
@@ -65,6 +68,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
     private val selectWalletUseCase: SelectWalletUseCase,
     private val walletDeepLinkActionTrigger: WalletDeepLinkActionTrigger,
     videoFactory: LoopingVideoController.Factory,
+    private val issueMoneyAccount: IssueMoneyAccountUseCase,
 ) : Model(), TangemPayWalletSelectorComponent.Listener {
 
     private val params = paramsContainer.require<TangemPayOnboardingComponent.Params>()
@@ -82,6 +86,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
         is TangemPayOnboardingComponent.Params.ContinueOnboarding,
         is TangemPayOnboardingComponent.Params.HotWalletOnboarding,
         -> TangemPayOnboardingStarter.Mode.ContinueToKyc
+        is TangemPayOnboardingComponent.Params.FromUsdAccountSell,
         is TangemPayOnboardingComponent.Params.Deeplink,
         is TangemPayOnboardingComponent.Params.FromBannerInSettings,
         is TangemPayOnboardingComponent.Params.FromAllServices,
@@ -97,6 +102,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
         is TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink,
         -> TangemPayAnalyticsEvents.EntryChannel.DEEPLINK
         is TangemPayOnboardingComponent.Params.FromAllServices -> TangemPayAnalyticsEvents.EntryChannel.ALL_SERVICES
+        is TangemPayOnboardingComponent.Params.FromUsdAccountSell,
         is TangemPayOnboardingComponent.Params.ContinueOnboarding,
         is TangemPayOnboardingComponent.Params.HotWalletOnboarding,
         -> null
@@ -109,6 +115,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
         is TangemPayOnboardingComponent.Params.Deeplink,
         is TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink,
         -> TangemPayEntryPoint.DEEPLINK
+        is TangemPayOnboardingComponent.Params.FromUsdAccountSell,
         is TangemPayOnboardingComponent.Params.ContinueOnboarding,
         is TangemPayOnboardingComponent.Params.HotWalletOnboarding,
         -> null
@@ -122,28 +129,34 @@ internal class TangemPayOnboardingModel @Inject constructor(
         onLoadingChange = ::setButtonLoading,
         onExit = ::back,
         onWalletSelectorRequested = ::openWalletSelector,
-        shouldKeepBackStack = isPermanentEntry,
+        backStack = if (isPermanentEntry) BackStack.KeepUntilKyc else BackStack.Wallet,
     )
 
     init {
-        analytics.send(
-            TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel, entryPoint = entryPoint),
-        )
-        if (params is TangemPayOnboardingComponent.Params.FromAllServices &&
-            params.item == TangemPayAllServicesItem.USD_ACCOUNT
-        ) {
-            analytics.send(
-                TangemPayAnalyticsEvents.UsdAccountOnboardingScreenOpened(
-                    source = AnalyticsParam.ScreensSources.AllServices,
-                ),
-            )
-        }
+        analytics.sendScreenOpened(params, entryChannel, entryPoint)
         init()
     }
 
     private fun init() {
         modelScope.launch {
             when (params) {
+                is TangemPayOnboardingComponent.Params.FromUsdAccountSell -> {
+                    if (params.isResidencyApproved) {
+                        activateUsdAccount(params.userWalletId)
+                        return@launch
+                    }
+                    onboardingStarter.startOnboarding(
+                        userWalletId = params.userWalletId,
+                        campaignKey = null,
+                        callbacks = TangemPayOnboardingStarter.Callbacks(
+                            onLoadingChange = {},
+                            onExit = ::back,
+                            backStack = BackStack.KeepCaller,
+                            onCustomerAlreadyApproved = ::activateUsdAccount,
+                            onRetryableError = ::back,
+                        ),
+                    )
+                }
                 is TangemPayOnboardingComponent.Params.Deeplink -> {
                     repository.validateDeeplink(params.deeplink)
                         .onRight { isValid -> if (isValid) onDeeplinkValidated() else showNotAvailable() }
@@ -166,6 +179,30 @@ internal class TangemPayOnboardingModel @Inject constructor(
                 is TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink -> showOnboardingIfOfferAvailable()
             }
         }
+    }
+
+    private suspend fun activateUsdAccount(userWalletId: UserWalletId) {
+        uiState.update { TangemPayOnboardingScreenState.IssuingUsdAccount }
+        issueMoneyAccount(userWalletId).fold(
+            ifLeft = { error ->
+                back()
+                if (error != IssueMoneyAccountError.UserCancelled) {
+                    uiMessageSender.send(
+                        DialogMessage(
+                            title = resourceReference(R.string.common_something_went_wrong),
+                            message = resourceReference(R.string.common_try_again_later),
+                        ),
+                    )
+                }
+            },
+            ifRight = {
+                router.replaceCurrent(
+                    TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
+                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                    ),
+                )
+            },
+        )
     }
 
     private suspend fun showOnboarding() {
@@ -341,5 +378,24 @@ internal class TangemPayOnboardingModel @Inject constructor(
 
     override fun onWalletSelectorDismiss() {
         bottomSheetNavigation.dismiss()
+    }
+}
+
+private fun AnalyticsEventHandler.sendScreenOpened(
+    params: TangemPayOnboardingComponent.Params,
+    entryChannel: TangemPayAnalyticsEvents.EntryChannel?,
+    entryPoint: TangemPayEntryPoint?,
+) {
+    if (params !is TangemPayOnboardingComponent.Params.FromUsdAccountSell) {
+        send(TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel, entryPoint = entryPoint))
+    }
+    if (params is TangemPayOnboardingComponent.Params.FromAllServices &&
+        params.item == TangemPayAllServicesItem.USD_ACCOUNT
+    ) {
+        send(
+            TangemPayAnalyticsEvents.UsdAccountOnboardingScreenOpened(
+                source = AnalyticsParam.ScreensSources.AllServices,
+            ),
+        )
     }
 }
