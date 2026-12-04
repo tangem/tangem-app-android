@@ -7,10 +7,9 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
-import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver as CardSdkAccessCodePasswordSaver
 
 internal class DefaultAccessCodePasswordSaver @Inject constructor(
-    private val cardSdkSaver: CardSdkAccessCodePasswordSaver,
+    private val cardSdkProvider: DefaultCardSdkProvider,
     private val foregroundActivityProvider: ForegroundActivityProvider,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : AccessCodePasswordSaver {
@@ -22,11 +21,12 @@ internal class DefaultAccessCodePasswordSaver @Inject constructor(
                 TangemLogger.e("Cannot offer to save the access code: no foreground activity")
                 return@withContext
             }
-            cardSdkSaver.offerToSave(
+            cardSdkProvider.accessCodePasswordSaver.offerToSave(
                 activity = activity,
                 cardId = cardId,
                 productType = if (isRing) ProductType.RING else ProductType.CARD,
                 accessCode = accessCode,
+                cardIdDisplayFormat = cardSdkProvider.sdk.config.cardIdDisplayFormat,
             )
         }
     }
