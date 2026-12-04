@@ -131,7 +131,15 @@ internal class CreateMobileWalletModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(match { it.event == "walletCreatedSuccessfully" })
+            analyticsEventHandler.send(
+                onboardingAnalyticsEvents.walletCreatedSuccessfully(
+                    source = AnalyticsParam.ScreensSources.Intro,
+                    creationType = AnalyticsParam.WalletCreationType.NewSeed,
+                    seedPhraseLength = 12,
+                    passPhraseState = AnalyticsParam.EmptyFull.Empty,
+                    referralId = null,
+                ),
+            )
         }
         verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         model.onDestroy()

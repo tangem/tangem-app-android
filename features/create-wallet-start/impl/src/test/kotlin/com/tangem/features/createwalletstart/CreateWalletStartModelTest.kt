@@ -125,7 +125,9 @@ internal class CreateWalletStartModelTest {
         verify { trackingContextProxy.addHotWalletContext() }
         verify {
             analyticsEventHandler.send(
-                match { it.event == "buttonMobileWallet" },
+                onboardingAnalyticsEvents.buttonMobileWallet(
+                    source = AnalyticsParam.ScreensSources.CreateWalletIntro.value,
+                ),
             )
         }
         verify { uiMessageSender.send(match<DialogMessage> { true }) }
