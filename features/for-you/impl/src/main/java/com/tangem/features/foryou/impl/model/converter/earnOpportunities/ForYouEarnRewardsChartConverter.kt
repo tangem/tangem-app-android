@@ -48,8 +48,7 @@ internal class ForYouEarnRewardsChartConverter(
                 totalAmount = totalText,
                 donutSegmentList = createSegments(slices = slices, total = total).toPersistentList(),
                 onSegmentTap = {},
-                // TODO: Lokalise key for the donut caption of the earn-opportunities ring ("Possible rewards")
-                caption = stringReference("Possible rewards"),
+                caption = resourceReference(R.string.for_you_earn_opportunities_possible_rewards),
             ),
             maxPotentialReward = totalText,
             onInfoClick = onInfoClick,

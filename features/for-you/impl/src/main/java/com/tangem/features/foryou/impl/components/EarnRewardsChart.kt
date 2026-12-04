@@ -23,10 +23,12 @@ import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_20
+import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.components.state.DonutChartUM
 import com.tangem.features.foryou.impl.components.state.DonutSegmentColor
 import com.tangem.features.foryou.impl.components.state.DonutSegmentUM
@@ -49,8 +51,7 @@ internal fun EarnRewardsChart(state: EarnRewardsChartUM, modifier: Modifier = Mo
 
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    // TODO: Lokalise key for the label above the yearly total ("Max potential rewards")
-                    text = "Max potential rewards",
+                    text = stringResourceSafe(R.string.for_you_earn_opportunities_max_rewards_title),
                     color = TangemTheme.colors3.text.secondary,
                     style = TangemTheme.typography3.heading.small,
                 )
@@ -85,8 +86,7 @@ private fun InfoButton(onClick: () -> Unit) {
     ) {
         Icon(
             imageVector = Icons.ic_info_20,
-            // TODO: Lokalise key for the content description of the info button ("Max potential rewards")
-            contentDescription = "Max potential rewards",
+            contentDescription = stringResourceSafe(R.string.for_you_earn_opportunities_max_rewards_title),
             tint = TangemTheme.colors3.icon.secondary,
             modifier = Modifier.size(20.dp),
         )

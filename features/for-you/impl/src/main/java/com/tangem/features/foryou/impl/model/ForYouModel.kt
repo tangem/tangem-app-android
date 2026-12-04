@@ -17,7 +17,6 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.modalMessage
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.model.AccountCryptoCurrencyStatus
@@ -436,15 +435,9 @@ internal class ForYouModel @Inject constructor(
     private fun onMaxPotentialRewardsInfoClick() {
         uiMessageSender.send(
             modalMessage {
-                // TODO: Lokalise key for the title of the max potential rewards info modal ("Max potential rewards")
-                title = stringReference("Max potential rewards")
+                title = resourceReference(R.string.for_you_earn_opportunities_max_rewards_title)
                 informer {
-                    // TODO: Lokalise key for the body of the max potential rewards info modal
-                    text = stringReference(
-                        "An estimate of what you could earn in a year if you stake or use Yield Mode for assets " +
-                            "that aren’t earning yet. Based on current rates, before fees. Rates change, so " +
-                            "rewards aren’t guaranteed.",
-                    )
+                    text = resourceReference(R.string.for_you_earn_opportunities_max_rewards_info)
                 }
             },
         )
