@@ -1,6 +1,7 @@
 package com.tangem.features.welcome.impl.model
 
 import arrow.core.Either
+import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
@@ -106,6 +107,36 @@ internal class WelcomeModelTest {
         coEvery { scanCardProcessor.scan(any()) } just runs
         every { addressSyncAvailability.isAvailable(any()) } returns false
     }
+
+    @Test
+    fun `GIVEN saved wallets WHEN model created THEN screen opened sent with the wallet count`() = runTest {
+        // Act
+        val model = createModel()
+
+        // Assert
+        assertThat(sentEvents).containsExactly(SignInAnalyticsEvent.ScreenOpened(walletsCount = 1))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN biometric unlock cancelled WHEN unlock with biometric clicked THEN the button event is sent`() =
+        runTest {
+            // Arrange
+            coEvery { canUseBiometryUseCase.strict() } returns true
+            coEvery { walletsRepository.useBiometricAuthentication() } returns true
+            coEvery { userWalletsListRepository.unlockAllWallets() } returns UnlockWalletError.UserCancelled.left()
+            val model = createModel()
+            sentEvents.clear()
+
+            // Act
+            model.selectWalletState().onUnlockWithBiometricClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sentEvents).containsExactly(SignInAnalyticsEvent.ButtonUnlockAllWithBiometric())
+            coVerify(exactly = 2) { userWalletsListRepository.unlockAllWallets() }
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN wallet selection WHEN add wallet clicked THEN the add wallet sheet is requested`() =

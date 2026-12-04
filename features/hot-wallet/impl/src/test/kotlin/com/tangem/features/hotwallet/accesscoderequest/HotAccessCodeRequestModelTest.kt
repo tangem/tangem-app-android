@@ -4,6 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.DeleteWalletError
@@ -16,6 +17,7 @@ import com.tangem.domain.wallets.hot.HotWalletAccessCodeAttemptsRepository.Attem
 import com.tangem.domain.wallets.hot.HotWalletPasswordRequester
 import com.tangem.domain.wallets.hot.HotWalletPasswordRequester.AttemptRequest
 import com.tangem.domain.wallets.usecase.DeleteWalletUseCase
+import com.tangem.features.welcome.analytics.ExternalSignInAnalyticsEvents
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -23,6 +25,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -47,6 +50,10 @@ internal class HotAccessCodeRequestModelTest {
     private val canUseBiometryUseCase: CanUseBiometryUseCase = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase = mockk(relaxed = true)
+    private val biometricSignInEvent = AnalyticsEvent(category = "Sign In", event = "Button - Biometric Sign In")
+    private val signInAnalyticsEvents: ExternalSignInAnalyticsEvents = mockk {
+        every { buttonBiometricSignIn() } returns biometricSignInEvent
+    }
 
     private val hotWalletIdA: HotWalletId = mockk()
     private val hotWalletIdB: HotWalletId = mockk()
@@ -270,6 +277,23 @@ internal class HotAccessCodeRequestModelTest {
             model.onDestroy()
         }
 
+    @Test
+    fun `GIVEN the dialog shown WHEN use biometric clicked THEN biometric sign-in sent and dialog closed`() = runTest {
+        // Arrange
+        val model = createModel(this)
+        model.show(requestA)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.useBiometricClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(biometricSignInEvent) }
+        assertThat(model.uiState.value.isShown).isFalse()
+        model.onDestroy()
+    }
+
     private fun createModel(testScope: TestScope): HotAccessCodeRequestModel {
         return HotAccessCodeRequestModel(
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
@@ -278,7 +302,7 @@ internal class HotAccessCodeRequestModelTest {
             deleteWalletUseCase = deleteWalletUseCase,
             canUseBiometryUseCase = canUseBiometryUseCase,
             analyticsEventHandler = analyticsEventHandler,
-            signInAnalyticsEvents = mockk(relaxed = true),
+            signInAnalyticsEvents = signInAnalyticsEvents,
             startAssetsDiscoveryUseCase = startAssetsDiscoveryUseCase,
         )
     }
