@@ -103,7 +103,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     /** Shared by prepare and send, so a quote request in progress never runs beside another for a newer draft. */
     private val completionJobHolder = JobHolder()
 
-    private var isQuoteFailure = false
+    private var isPrepareFailure = false
 
     private var isScreenVisible = false
 
@@ -203,12 +203,26 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         if (isSending) return
         val draft = params.draft.value
         modelScope.launch {
-            completion.prepare(draft) { completionState ->
-                isQuoteFailure = completionState is CompletionState.Failed
-                if (isQuoteFailure) reportQuoteError(AmountErrorReason.QUOTE_UNAVAILABLE)
-                state.update { it.copy(completion = completionState) }
-            }
+            completion.prepare(draft) { completionState -> onPreparedState(completionState) }
         }.saveIn(completionJobHolder)
+    }
+
+    private fun onPreparedState(completionState: CompletionState) {
+        isPrepareFailure = completionState is CompletionState.Failed
+        if ((completionState as? CompletionState.Failed)?.isQuoteFailure == true) {
+            reportQuoteError(AmountErrorReason.QUOTE_UNAVAILABLE)
+        }
+        state.update { it.copy(completion = completionState) }
+        when (completionState) {
+            CompletionState.WithdrawalInProgress -> showWithdrawalInProgress()
+            CompletionState.RecipientCheckContinues -> params.onCloseFlow()
+            CompletionState.Idle,
+            CompletionState.Sending,
+            CompletionState.Completed,
+            CompletionState.CheckingRecipient,
+            is CompletionState.Failed,
+            -> Unit
+        }
     }
 
     fun onScreenVisibilityChanged(isVisible: Boolean) {
@@ -249,11 +263,11 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     /** Retry after terms that never arrived only asks for them again: nothing was sent, so no send is reported. */
     private fun onRetryClick() {
         if (isSending) return
-        if (isQuoteFailure) prepare() else complete()
+        if (isPrepareFailure) prepare() else complete()
     }
 
     private fun complete() {
-        isQuoteFailure = false
+        isPrepareFailure = false
         val draft = params.draft.value
         modelScope.launch {
             completion.complete(draft = draft) { completionState -> onCompletionState(completionState, draft) }
@@ -268,19 +282,21 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
                 params.callback.onSendAttempted(draft)
                 params.onCompleted()
             }
-            CompletionState.WithdrawalInProgress -> {
-                acknowledgeOutcomeIfVisible()
-                uiMessageSender.send(
-                    TangemPayMessagesFactory.createErrorMessage(
-                        errorType = TangemPayDetailsErrorType.WithdrawInProgress,
-                    ),
-                )
-            }
+            CompletionState.WithdrawalInProgress -> showWithdrawalInProgress()
+            CompletionState.RecipientCheckContinues -> params.onCloseFlow()
             is CompletionState.Failed -> onCompletionFailed(failed = completionState, draft = draft)
             CompletionState.Idle,
             CompletionState.Sending,
+            CompletionState.CheckingRecipient,
             -> Unit
         }
+    }
+
+    private fun showWithdrawalInProgress() {
+        acknowledgeOutcomeIfVisible()
+        uiMessageSender.send(
+            TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.WithdrawInProgress),
+        )
     }
 
     private fun onCompletionFailed(failed: CompletionState.Failed, draft: BankWithdrawDraft) {

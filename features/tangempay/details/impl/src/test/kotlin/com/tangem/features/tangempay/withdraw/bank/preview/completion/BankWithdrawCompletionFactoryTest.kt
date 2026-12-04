@@ -39,10 +39,13 @@ internal class BankWithdrawCompletionFactoryTest {
     private val routeCompletionFactory: RouteBankWithdrawCompletion.Factory = mockk()
     private val speiCompletion: SpeiBankWithdrawCompletion = mockk()
     private val speiCompletionFactory: SpeiBankWithdrawCompletion.Factory = mockk()
+    private val moonpayCompletion: MoonpayBankWithdrawCompletion = mockk()
+    private val moonpayCompletionFactory: MoonpayBankWithdrawCompletion.Factory = mockk()
     private val factory = BankWithdrawCompletionFactory(
         orderCompletionFactory = orderCompletionFactory,
         routeCompletionFactory = routeCompletionFactory,
         speiCompletionFactory = speiCompletionFactory,
+        moonpayCompletionFactory = moonpayCompletionFactory,
     )
     private val onOrderCreated: (BankOfframpOrderResult) -> Unit = {}
     private val onDestinationChanged: (OfframpDestination) -> Unit = {}
@@ -70,6 +73,8 @@ internal class BankWithdrawCompletionFactoryTest {
             routeCompletionFactory,
             speiCompletion,
             speiCompletionFactory,
+            moonpayCompletion,
+            moonpayCompletionFactory,
         )
         every {
             routeCompletionFactory.create(
@@ -116,6 +121,44 @@ internal class BankWithdrawCompletionFactoryTest {
         assertThat(actual).isSameInstanceAs(orderCompletion)
         verify(exactly = 0) { routeCompletionFactory.create(any(), any(), any(), any(), any()) }
         verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN EUR money account WHEN create THEN MoonPay completion of its product instance`() = runTest {
+        // Arrange
+        every {
+            moonpayCompletionFactory.create(
+                userWalletId,
+                PRODUCT_INSTANCE_ID,
+                onNetworkFeeChanged,
+                newRecipientListener,
+            )
+        } returns moonpayCompletion
+
+        // Act
+        val actual = factory.create(
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                userWalletId = userWalletId,
+                productInstanceId = PRODUCT_INSTANCE_ID,
+                currency = MoneyAccountCurrency.EUR,
+            ),
+            scope = backgroundScope,
+            callbacks = callbacks,
+        )
+
+        // Assert
+        assertThat(actual).isSameInstanceAs(moonpayCompletion)
+        verify(exactly = 0) { routeCompletionFactory.create(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN USD money account WHEN create THEN no MoonPay completion`() = runTest {
+        // Act
+        createMoneyAccountCompletion()
+
+        // Assert
+        verify(exactly = 0) { moonpayCompletionFactory.create(any(), any(), any(), any()) }
     }
 
     @Test

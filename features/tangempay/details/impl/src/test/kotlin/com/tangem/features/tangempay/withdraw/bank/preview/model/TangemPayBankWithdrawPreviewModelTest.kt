@@ -922,6 +922,114 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class MoonpayRecipientCheck {
+
+        @Test
+        fun `GIVEN recipient being checked WHEN model created THEN Send shows progress and stays off`() {
+            // Arrange
+            preparationReports(CompletionState.CheckingRecipient)
+
+            // Act
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Assert
+            assertThat(summary(model).isSending).isTrue()
+            assertThat(summary(model).isSendEnabled).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN recipient being checked WHEN back THEN the customer can leave`() {
+            // Arrange
+            preparationReports(CompletionState.CheckingRecipient)
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            summary(model).onBackClick()
+
+            // Assert
+            verify(exactly = 1) { router.pop(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN check outlasts the wait WHEN model created THEN the wizard closes without a failure`() {
+            // Arrange
+            preparationReports(CompletionState.CheckingRecipient, CompletionState.RecipientCheckContinues)
+
+            // Act
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Assert
+            verify(exactly = 1) { onCloseFlow() }
+            assertThat(model.uiState.value).isInstanceOf(Summary::class.java)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN check outlasts the wait after Send WHEN send THEN the wizard closes`() {
+            // Arrange
+            completionReports(CompletionState.CheckingRecipient, CompletionState.RecipientCheckContinues)
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            summary(model).onSendClick()
+
+            // Assert
+            verify(exactly = 1) { onCloseFlow() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN active order on open WHEN model created THEN withdrawal in progress shown`() {
+            // Arrange
+            preparationReports(CompletionState.CheckingRecipient, CompletionState.WithdrawalInProgress)
+
+            // Act
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Assert
+            verify(exactly = 1) { uiMessageSender.send(any()) }
+            assertThat(summary(model).isSendEnabled).isTrue()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN recipient rejected on open WHEN Retry THEN checked again without quote or send analytics`() {
+            // Arrange
+            preparationReports(
+                CompletionState.CheckingRecipient,
+                CompletionState.Failed(PreviewFailure.RecipientRejected),
+            )
+            val sentEvents = mutableListOf<AnalyticsEvent>()
+            every { analytics.send(capture(sentEvents)) } returns Unit
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            requireNotNull((model.uiState.value as Failed).onRetryClick).invoke()
+
+            // Assert
+            coVerify(exactly = 2) { completion.prepare(sepaDraft(), any()) }
+            coVerify(exactly = 0) { completion.complete(any(), any()) }
+            assertThat(sentEvents.filterIsInstance<MoneyAccountAnalyticsEvents.OfframpAmountErrorShown>()).isEmpty()
+            assertThat(sentEvents.map { it.event }).containsNoneIn(MONEY_ACCOUNT_SEND_EVENTS)
+            model.onDestroy()
+        }
+
+        private fun preparationReports(vararg states: CompletionState) {
+            coEvery { completion.prepare(any(), any()) } coAnswers {
+                states.forEach(secondArg<(CompletionState) -> Unit>())
+            }
+        }
+
+        private fun sepaDraft() = savedRecipientDraft().copy(
+            destination = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
+            networkFee = BigDecimal("0.03"),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class SpeiQuote {
 
         @Test
@@ -1184,7 +1292,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 quote.value = bankOfframpQuote(expiresAt = NOW.plusSeconds(92))
                 runCurrent()
                 coEvery { completion.prepare(any(), any()) } coAnswers {
-                    secondArg<(CompletionState) -> Unit>().invoke(CompletionState.Failed(PreviewFailure.General))
+                    secondArg<(CompletionState) -> Unit>().invoke(QUOTE_FAILURE)
                 }
 
                 // Act
@@ -1208,7 +1316,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         fun `GIVEN quote refused on open WHEN model created THEN error screen without send analytics`() {
             // Arrange
             coEvery { completion.prepare(any(), any()) } coAnswers {
-                secondArg<(CompletionState) -> Unit>().invoke(CompletionState.Failed(PreviewFailure.General))
+                secondArg<(CompletionState) -> Unit>().invoke(QUOTE_FAILURE)
             }
             val sentEvents = mutableListOf<AnalyticsEvent>()
             every { analytics.send(capture(sentEvents)) } returns Unit
@@ -1303,7 +1411,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         fun `GIVEN quote refused on open WHEN Retry fails again THEN each failure sent as quote unavailable`() {
             // Arrange
             coEvery { completion.prepare(any(), any()) } coAnswers {
-                secondArg<(CompletionState) -> Unit>().invoke(CompletionState.Failed(PreviewFailure.General))
+                secondArg<(CompletionState) -> Unit>().invoke(QUOTE_FAILURE)
             }
             val model = createModel(draft = speiDraft(), sourceAccount = MONEY_ACCOUNT)
 
@@ -1326,7 +1434,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         fun `GIVEN quote refused on open WHEN Retry fails again THEN it re-quotes without send analytics`() {
             // Arrange
             coEvery { completion.prepare(any(), any()) } coAnswers {
-                secondArg<(CompletionState) -> Unit>().invoke(CompletionState.Failed(PreviewFailure.General))
+                secondArg<(CompletionState) -> Unit>().invoke(QUOTE_FAILURE)
             }
             val sentEvents = mutableListOf<AnalyticsEvent>()
             every { analytics.send(capture(sentEvents)) } returns Unit
@@ -1535,6 +1643,12 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             productInstanceId = "instance-1",
             currency = MoneyAccountCurrency.USD,
         )
+        val EUR_ACCOUNT = BankWithdrawSourceAccount.Money(
+            userWalletId = UserWalletId("011"),
+            productInstanceId = "instance-eur",
+            currency = MoneyAccountCurrency.EUR,
+        )
+        val QUOTE_FAILURE = CompletionState.Failed(PreviewFailure.General, isQuoteFailure = true)
         val MONEY_ACCOUNT_SEND_EVENTS = setOf(TRANSFER_CONFIRMED, SEND_CONFIRMED, SEND_FAILED)
     }
 }

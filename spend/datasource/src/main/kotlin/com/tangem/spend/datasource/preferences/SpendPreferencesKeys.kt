@@ -37,6 +37,9 @@ class SpendPreferencesKeys @Inject constructor() {
     fun moneyAccountWithdrawAttempts(userWalletId: UserWalletId): Preferences.Key<String> =
         stringPreferencesKey("money_account_withdraw_attempts_${userWalletId.stringValue}")
 
+    fun moneyAccountMoonpayWithdrawDrafts(userWalletId: UserWalletId): Preferences.Key<String> =
+        stringPreferencesKey("money_account_moonpay_withdraw_drafts_${userWalletId.stringValue}")
+
     fun kycLastStatus(userWalletId: UserWalletId): Preferences.Key<String> =
         stringPreferencesKey("tangem_pay_kyc_last_status_${userWalletId.stringValue}")
 

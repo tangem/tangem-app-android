@@ -12,6 +12,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.repository.BankWithdrawAttemptStore
+import com.tangem.domain.tangempay.repository.MoonpayWithdrawDraftStore
 import com.tangem.domain.tangempay.repository.TangemPayKycStore
 import com.tangem.domain.tangempay.model.CustomerInfo
 import io.mockk.Runs
@@ -43,6 +44,7 @@ internal class TangemPayUserWalletDataCleanerTest {
     private val orderPoller: OrderPoller = mockk()
     private val ordersStore: OrdersStore = mockk()
     private val bankWithdrawAttemptStore: BankWithdrawAttemptStore = mockk()
+    private val moonpayWithdrawDraftStore: MoonpayWithdrawDraftStore = mockk()
     private val kycStore: TangemPayKycStore = mockk()
 
     private val cleaner = TangemPayUserWalletDataCleaner(
@@ -56,6 +58,7 @@ internal class TangemPayUserWalletDataCleanerTest {
         orderPoller = orderPoller,
         ordersStore = ordersStore,
         bankWithdrawAttemptStore = bankWithdrawAttemptStore,
+        moonpayWithdrawDraftStore = moonpayWithdrawDraftStore,
         kycStore = kycStore,
     )
 
@@ -70,6 +73,7 @@ internal class TangemPayUserWalletDataCleanerTest {
             orderPoller,
             ordersStore,
             bankWithdrawAttemptStore,
+            moonpayWithdrawDraftStore,
             kycStore,
         )
         customerInfoStore.clear()
@@ -84,6 +88,7 @@ internal class TangemPayUserWalletDataCleanerTest {
         every { orderPoller.stopPolling(any()) } just Runs
         coEvery { ordersStore.clear(any()) } just Runs
         coEvery { bankWithdrawAttemptStore.clear(any()) } just Runs
+        coEvery { moonpayWithdrawDraftStore.clear(any()) } just Runs
         coEvery { kycStore.clear(any()) } just Runs
     }
 
@@ -120,6 +125,28 @@ internal class TangemPayUserWalletDataCleanerTest {
             // Assert
             coVerify(exactly = 1) { paymentAccountStatusesStore.remove(listOf(WALLET_A)) }
         }
+
+    @Test
+    fun `GIVEN wallets WHEN clear THEN MoonPay withdraw drafts cleared for each wallet`() = runTest {
+        // Act
+        cleaner.clear(listOf(WALLET_A, WALLET_B))
+
+        // Assert
+        coVerify(exactly = 1) { moonpayWithdrawDraftStore.clear(WALLET_A) }
+        coVerify(exactly = 1) { moonpayWithdrawDraftStore.clear(WALLET_B) }
+    }
+
+    @Test
+    fun `GIVEN MoonPay withdraw drafts cannot be cleared WHEN clear THEN the kyc state is still cleared`() = runTest {
+        // Arrange
+        coEvery { moonpayWithdrawDraftStore.clear(any()) } throws IOException("disk")
+
+        // Act
+        cleaner.clear(listOf(WALLET_A))
+
+        // Assert
+        coVerify(exactly = 1) { kycStore.clear(WALLET_A) }
+    }
 
     @Test
     fun `GIVEN wallets WHEN clear THEN kyc state cleared for each wallet`() = runTest {

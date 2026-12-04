@@ -1,0 +1,365 @@
+package com.tangem.features.tangempay.withdraw.bank.preview.completion
+
+import arrow.core.getOrElse
+import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.tangempay.model.CustomerOrderRequest
+import com.tangem.domain.tangempay.model.OrderDetails
+import com.tangem.domain.tangempay.model.TangemPayOrder
+import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
+import com.tangem.domain.tangempay.model.bankofframp.BankWithdrawAttempt
+import com.tangem.domain.tangempay.model.bankofframp.MoonpayOfframpOrderState
+import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
+import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
+import com.tangem.domain.tangempay.model.bankofframp.toMoonpayOfframpState
+import com.tangem.domain.tangempay.order.OrderLaunch
+import com.tangem.domain.tangempay.order.OrderPollingState
+import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
+import com.tangem.features.tangempay.withdraw.bank.model.recipientDetails
+import com.tangem.features.tangempay.withdraw.bank.model.scheduledCharge
+import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
+import com.tangem.features.tangempay.withdraw.bank.preview.model.toRecipient
+import com.tangem.features.tangempay.withdraw.toFullName
+import com.tangem.utils.logging.TangemLogger
+import com.tangem.utils.time.CurrentTimeProvider
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.withTimeoutOrNull
+import java.math.BigDecimal
+import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
+
+@Suppress("LongParameterList")
+internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
+    @Assisted private val userWalletId: UserWalletId,
+    @Assisted private val productInstanceId: String,
+    @Assisted private val onNetworkFeeChanged: (BigDecimal) -> Unit,
+    @Assisted private val newRecipientListener: NewRecipientListener,
+    private val startOrderUseCase: StartOrderUseCase,
+    private val orders: MoonpayWithdrawOrders,
+    private val bankWithdrawTransfer: BankWithdrawTransfer,
+    private val currentTimeProvider: CurrentTimeProvider,
+) : BankWithdrawCompletion {
+
+    private var attempt: OrderAttempt? = null
+
+    private var isTransferOutcomeUnknown = false
+
+    private var isEarlierSendUnresolved = false
+
+    private var outcomeToAcknowledge: List<BankWithdrawAttempt> = emptyList()
+
+    override suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
+        val request = draft.toPayoutRequest() ?: return
+        if (readyOrderFor(request) == null) {
+            checkRecipient(request = request, onState = onState)
+        } else {
+            keepDraftCurrent(request)
+        }
+    }
+
+    override suspend fun complete(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
+        if (isTransferOutcomeUnknown) {
+            onState(CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown))
+            return
+        }
+        if (isEarlierSendUnresolved) {
+            onState(CompletionState.WithdrawalInProgress)
+            return
+        }
+        outcomeToAcknowledge = emptyList()
+        val request = draft.toPayoutRequest() ?: return
+        val order = readyOrderFor(request)
+        if (order == null) {
+            checkRecipient(request = request, onState = onState)
+            return
+        }
+        onState(CompletionState.Sending)
+        transfer(order = order, request = request, onState = onState)
+    }
+
+    override suspend fun acknowledgeOutcome() {
+        bankWithdrawTransfer.acknowledge(userWalletId = userWalletId, shown = outcomeToAcknowledge)
+        outcomeToAcknowledge = emptyList()
+    }
+
+    override suspend fun cancelOrder(): Boolean {
+        val orderId = attempt?.orderId ?: return true
+        return orders.cancel(userWalletId = userWalletId, orderId = orderId)
+            .onRight { attempt = null }
+            .isRight()
+    }
+
+    private fun readyOrderFor(request: PayoutRequest): ReadyOrder? =
+        attempt?.takeIf { it.recipient == request.recipient }?.ready
+
+    private suspend fun checkRecipient(request: PayoutRequest, onState: (CompletionState) -> Unit) {
+        onState(CompletionState.CheckingRecipient)
+        cancelOrderOfOtherRecipient(request.recipient)
+        val current = attempt ?: OrderAttempt(recipient = request.recipient, idempotencyKey = newKey())
+        attempt = current
+        val launch = current.orderId?.let { orderId ->
+            OrderLaunch.Track(orderId = orderId, status = TangemPayOrder.Status.PROCESSING)
+        } ?: OrderLaunch.Create(
+            request = CustomerOrderRequest.BankOfframpMoonpay(
+                productInstanceId = productInstanceId,
+                recipient = request.recipient,
+            ),
+            idempotencyKey = current.idempotencyKey,
+        )
+        val runningOrder = startOrderUseCase(userWalletId = userWalletId, launch = launch).getOrElse { error ->
+            onOrderFailed(error = error, request = request, onState = onState)
+            return
+        }
+        if (current.orderId == null) onOrderCreated(orderId = runningOrder.ref.id, request = request)
+        val outcome = withTimeoutOrNull(RECIPIENT_CHECK_WAIT) {
+            runningOrder.state.mapNotNull { it.toCheckOutcome() }.first()
+        }
+        onCheckOutcome(outcome = outcome, request = request, onState = onState)
+    }
+
+    private suspend fun cancelOrderOfOtherRecipient(recipient: BankOfframpRecipient) {
+        val previous = attempt?.takeIf { it.recipient != recipient } ?: return
+        attempt = null
+        val orderId = previous.orderId ?: return
+        logger.i("Recipient changed, MoonPay payout order $orderId is canceled")
+        orders.cancel(userWalletId = userWalletId, orderId = orderId)
+    }
+
+    private suspend fun onOrderCreated(orderId: String, request: PayoutRequest) {
+        logger.i("MoonPay payout order $orderId created")
+        val withdrawDraft = request.toWithdrawDraft(orderId)
+        attempt = attempt?.copy(orderId = orderId, withdrawDraft = withdrawDraft)
+        orders.saveDraft(userWalletId = userWalletId, draft = withdrawDraft)
+    }
+
+    private fun onOrderFailed(error: TangemPayApiError, request: PayoutRequest, onState: (CompletionState) -> Unit) {
+        logger.e("MoonPay payout order not created: $error")
+        if (!error.isOutcomeUnknown()) attempt = null
+        when (error) {
+            TangemPayApiError.BankOfframpActiveOrderExists -> onState(CompletionState.WithdrawalInProgress)
+            TangemPayApiError.BankOfframpInvalidBankAccount -> {
+                request.newRecipientDetails?.let { newRecipientListener.onRejected(it, errorCode = error.errorCode) }
+                onState(CompletionState.Failed(PreviewFailure.RecipientRejected, errorCode = error.errorCode))
+            }
+            TangemPayApiError.BankOfframpSepaPayoutDisabled -> onState(
+                CompletionState.Failed(PreviewFailure.UnsupportedConfiguration, errorCode = error.errorCode),
+            )
+            else -> onState(CompletionState.Failed(PreviewFailure.General, errorCode = error.errorCode))
+        }
+    }
+
+    private suspend fun onCheckOutcome(
+        outcome: CheckOutcome?,
+        request: PayoutRequest,
+        onState: (CompletionState) -> Unit,
+    ) {
+        val current = attempt ?: return
+        when (outcome) {
+            null -> {
+                logger.i("MoonPay payout order ${current.orderId} still checks the recipient, the check goes on")
+                onState(CompletionState.RecipientCheckContinues)
+            }
+            is CheckOutcome.Ready -> {
+                logger.i("MoonPay payout order ${outcome.order.id} awaits the transfer")
+                attempt = current.copy(ready = outcome.order)
+                request.newRecipientDetails?.let(newRecipientListener::onSaved)
+                onState(CompletionState.Idle)
+            }
+            CheckOutcome.Rejected -> {
+                logger.e("MoonPay payout order ${current.orderId} refused the recipient")
+                attempt = null
+                request.newRecipientDetails?.let { newRecipientListener.onRejected(it, errorCode = null) }
+                onState(CompletionState.Failed(PreviewFailure.RecipientRejected))
+            }
+            CheckOutcome.Lost -> {
+                logger.e("MoonPay payout order ${current.orderId} ended before the transfer")
+                attempt = null
+                current.orderId?.let { orders.discardDraft(userWalletId = userWalletId, orderId = it) }
+                onState(CompletionState.Failed(PreviewFailure.General))
+            }
+        }
+    }
+
+    private suspend fun keepDraftCurrent(request: PayoutRequest) {
+        val current = attempt ?: return
+        val stored = current.withdrawDraft ?: return
+        val updated = stored.withChargeOf(request)
+        if (updated == stored) return
+        attempt = current.copy(withdrawDraft = updated)
+        orders.saveDraft(userWalletId = userWalletId, draft = updated)
+    }
+
+    private suspend fun transfer(order: ReadyOrder, request: PayoutRequest, onState: (CompletionState) -> Unit) {
+        val current = attempt ?: return
+        val confirmed = (current.withdrawDraft ?: request.toWithdrawDraft(order.id)).withChargeOf(request)
+        var isTransferReported = false
+        val result = bankWithdrawTransfer.send(
+            userWalletId = userWalletId,
+            token = request.token,
+            request = BankWithdrawSendRequest(
+                productInstanceId = productInstanceId,
+                idempotencyKey = current.idempotencyKey,
+                rail = request.destination.rail,
+                isRecipientSaved = request.recipient is BankOfframpRecipient.Saved,
+                bankAccountId = order.bankAccountId ?: request.savedBankAccountId ?: order.id,
+                depositAddress = order.depositAddress,
+                amount = request.charge.sourceAmount,
+                fee = request.charge.railFee,
+            ),
+            maxNetworkFee = request.networkFee,
+            onSigned = {
+                isTransferReported = true
+                orders.reportTransferSent(userWalletId = userWalletId, draft = confirmed)
+            },
+        )
+        onTransferResult(result = result, isTransferReported = isTransferReported, onState = onState)
+    }
+
+    private fun onTransferResult(
+        result: BankWithdrawSendResult,
+        isTransferReported: Boolean,
+        onState: (CompletionState) -> Unit,
+    ) {
+        when (result) {
+            is BankWithdrawSendResult.Sent -> {
+                outcomeToAcknowledge = listOfNotNull(result.accepted)
+                attempt = null
+                onState(CompletionState.Completed)
+            }
+            BankWithdrawSendResult.Cancelled -> onState(CompletionState.Idle)
+            BankWithdrawSendResult.NotSent -> {
+                if (isTransferReported) attempt = null
+                onState(CompletionState.Failed(PreviewFailure.General))
+            }
+            BankWithdrawSendResult.OutcomeUnknown -> {
+                isTransferOutcomeUnknown = true
+                onState(CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown))
+            }
+            is BankWithdrawSendResult.EarlierSendUnresolved -> {
+                isEarlierSendUnresolved = true
+                outcomeToAcknowledge = result.unseen
+                onState(CompletionState.WithdrawalInProgress)
+            }
+            is BankWithdrawSendResult.NetworkFeeIncreased -> {
+                onNetworkFeeChanged(result.networkFee)
+                onState(CompletionState.Idle)
+            }
+        }
+    }
+
+    private fun OrderPollingState.toCheckOutcome(): CheckOutcome? = when (this) {
+        OrderPollingState.Pending -> null
+        is OrderPollingState.Loaded -> order.toCheckOutcome()
+        OrderPollingState.NotFound,
+        OrderPollingState.Stopped,
+        -> CheckOutcome.Lost
+    }
+
+    private fun TangemPayOrder.toCheckOutcome(): CheckOutcome? = when (val state = toMoonpayOfframpState()) {
+        is MoonpayOfframpOrderState.Processing -> null
+        is MoonpayOfframpOrderState.AwaitingTransfer -> CheckOutcome.Ready(
+            ReadyOrder(
+                id = id,
+                depositAddress = state.depositAddress,
+                bankAccountId = (details as? OrderDetails.BankOfframpMoonpay)?.bankAccountId,
+            ),
+        )
+        MoonpayOfframpOrderState.Canceled,
+        MoonpayOfframpOrderState.Failed,
+        -> CheckOutcome.Rejected
+        MoonpayOfframpOrderState.Completed,
+        null,
+        -> CheckOutcome.Lost
+    }
+
+    private fun BankWithdrawDraft.toPayoutRequest(): PayoutRequest? {
+        val charge = scheduledCharge() ?: return null
+        val destination = destination ?: return null
+        val token = source?.token ?: return null
+        val recipient = toRecipient() ?: return null
+        val recipientDetails = recipientDetails() ?: return null
+        return PayoutRequest(
+            recipient = recipient,
+            recipientDetails = recipientDetails,
+            charge = charge,
+            destination = destination,
+            token = token,
+            networkFee = networkFee,
+        )
+    }
+
+    private fun PayoutRequest.toWithdrawDraft(orderId: String) = MoonpayWithdrawDraft(
+        orderId = orderId,
+        productInstanceId = productInstanceId,
+        amount = charge.amount,
+        railFee = charge.railFee,
+        networkFee = networkFee,
+        currency = destination.fee.currency,
+        recipientName = recipientDetails.beneficiary.toFullName(),
+        accountNumberTail = recipientDetails.accountNumber.filterNot(Char::isWhitespace)
+            .takeLast(ACCOUNT_NUMBER_TAIL_LENGTH),
+        createdAtMillis = currentTimeProvider.nowMillis(),
+        transferReportKey = newKey(),
+    )
+
+    private fun MoonpayWithdrawDraft.withChargeOf(request: PayoutRequest) = copy(
+        amount = request.charge.amount,
+        railFee = request.charge.railFee,
+        networkFee = request.networkFee,
+    )
+
+    private fun newKey(): String = UUID.randomUUID().toString()
+
+    private data class PayoutRequest(
+        val recipient: BankOfframpRecipient,
+        val recipientDetails: BankAccountDetails,
+        val charge: BankWithdrawCharge.Scheduled,
+        val destination: OfframpDestination,
+        val token: CryptoCurrency.Token,
+        val networkFee: BigDecimal,
+    ) {
+        val newRecipientDetails: BankAccountDetails? get() = (recipient as? BankOfframpRecipient.New)?.details
+
+        val savedBankAccountId: String? get() = (recipient as? BankOfframpRecipient.Saved)?.bankAccountId
+    }
+
+    private data class OrderAttempt(
+        val recipient: BankOfframpRecipient,
+        val idempotencyKey: String,
+        val orderId: String? = null,
+        val withdrawDraft: MoonpayWithdrawDraft? = null,
+        val ready: ReadyOrder? = null,
+    )
+
+    private data class ReadyOrder(val id: String, val depositAddress: String, val bankAccountId: String?)
+
+    private sealed interface CheckOutcome {
+        data class Ready(val order: ReadyOrder) : CheckOutcome
+        data object Rejected : CheckOutcome
+        data object Lost : CheckOutcome
+    }
+
+    @AssistedFactory
+    interface Factory {
+        fun create(
+            userWalletId: UserWalletId,
+            productInstanceId: String,
+            onNetworkFeeChanged: (BigDecimal) -> Unit,
+            newRecipientListener: NewRecipientListener,
+        ): MoonpayBankWithdrawCompletion
+    }
+
+    private companion object {
+        val logger = TangemLogger.withTag("MoonpayBankWithdrawCompletion")
+        val RECIPIENT_CHECK_WAIT = 30.seconds
+        const val ACCOUNT_NUMBER_TAIL_LENGTH = 4
+    }
+}
