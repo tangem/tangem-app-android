@@ -11,6 +11,7 @@ import com.tangem.features.polymarket.impl.common.FakeSlotHost
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
+import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
@@ -50,6 +51,7 @@ internal class PolymarketFeedOrdersTest {
             sports = model.sports,
             fastOrders = model.fastOrders,
             soccerMatch = model.soccerMatch,
+            americanFootballMatch = model.americanFootballMatch,
         )
         val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
         val event = createPolymarketEvent(id = "event", title = "Home vs Away")
@@ -89,6 +91,34 @@ internal class PolymarketFeedOrdersTest {
     }
 
     @Test
+    fun `GIVEN a 3-way soccer card WHEN an outcome is tapped THEN quick order gets that market title`() {
+        // Arrange
+        val orders = createOrders(sports = true, fastOrders = true, soccerMatch = true)
+        val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
+        val event = createPolymarketEvent(
+            id = "event",
+            title = "Arsenal vs. Chelsea",
+            markets = listOf(
+                createPolymarketMarket(id = "home-win", title = "Will Arsenal win?", groupItemTitle = "Arsenal"),
+                createPolymarketMarket(id = "draw", title = "Will Arsenal vs. Chelsea end in a draw?", groupItemTitle = "Draw"),
+                createPolymarketMarket(id = "away-win", title = "Will Chelsea win?", groupItemTitle = "Chelsea"),
+            ),
+        ).copy(eventType = "soccer", teams = teams)
+
+        // Act
+        orders.buyInGame(event, createGame(isLive = true, isEnded = false), "home-win", "yes-home")
+
+        // Assert
+        assertThat(quickOrders.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Buy(wallet, "event", "home-win", "yes-home"),
+                eventTitle = "Will Arsenal win?",
+                windowEndMillis = null,
+            ),
+        )
+    }
+
+    @Test
     fun `GIVEN restricted region WHEN a live score card outcome tapped THEN nothing opens`() {
         // Arrange
         val orders = createOrders(sports = true, fastOrders = true, soccerMatch = true, isRestricted = true)
@@ -110,6 +140,13 @@ internal class PolymarketFeedOrdersTest {
         GameModel(eventType = "basketball", isLive = true, isEnded = true, opensQuickOrder = false),
         GameModel(eventType = "soccer", isLive = false, isEnded = true, opensQuickOrder = true),
         GameModel(eventType = "soccer", isLive = false, isEnded = true, soccerMatch = false, opensQuickOrder = false),
+        GameModel(
+            eventType = "american_football",
+            isLive = false,
+            isEnded = true,
+            americanFootballMatch = true,
+            opensQuickOrder = true,
+        ),
         GameModel(eventType = "basketball", isLive = true, fastOrders = false, opensQuickOrder = false),
         GameModel(eventType = "soccer", isLive = true, fastOrders = false, opensQuickOrder = false),
         GameModel(eventType = "basketball", isLive = true, sports = false, opensQuickOrder = false),
@@ -123,12 +160,14 @@ internal class PolymarketFeedOrdersTest {
         val sports: Boolean = true,
         val fastOrders: Boolean = true,
         val soccerMatch: Boolean = true,
+        val americanFootballMatch: Boolean = false,
     )
 
     private fun createOrders(
         sports: Boolean,
         fastOrders: Boolean,
         soccerMatch: Boolean,
+        americanFootballMatch: Boolean = false,
         isRestricted: Boolean = false,
     ) = PolymarketFeedOrders(
         userWalletId = wallet,
@@ -139,7 +178,7 @@ internal class PolymarketFeedOrdersTest {
             every { isPolymarketSportsEnabled } returns sports
             every { isPolymarketFastOrdersEnabled } returns fastOrders
             every { isPolymarketSoccerMatchEnabled } returns soccerMatch
-            every { isPolymarketAmericanFootballMatchEnabled } returns false
+            every { isPolymarketAmericanFootballMatchEnabled } returns americanFootballMatch
         },
     )
 

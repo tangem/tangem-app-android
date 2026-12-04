@@ -84,7 +84,7 @@ internal class PolymarketCategoryModel @Inject constructor(
             ),
         )
 
-    private val feedOrders = PolymarketFeedOrders(
+    private val feedOrders: PolymarketFeedOrders = PolymarketFeedOrders(
         userWalletId = params.userWalletId,
         router = router,
         messageSender = messageSender,

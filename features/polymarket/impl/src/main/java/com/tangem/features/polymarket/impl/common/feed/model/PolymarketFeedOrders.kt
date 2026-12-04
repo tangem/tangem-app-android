@@ -8,6 +8,7 @@ import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
+import com.tangem.features.polymarket.impl.details.model.quickOrderTitle
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.isMatchScreenEnabled
 import com.tangem.features.polymarket.impl.navigation.kind
@@ -46,8 +47,9 @@ internal class PolymarketFeedOrders(
     }
 
     fun buyInGame(event: PolymarketEvent, game: PolymarketSportsState.Game, marketId: String, assetId: String) {
+        val title = event.markets.find { it.id == marketId }?.quickOrderTitle(eventTitle = event.title) ?: event.title
         orders.buy(
-            eventTitle = event.title.takeIf { opensAsQuickOrder(event, game) },
+            eventTitle = title.takeIf { opensAsQuickOrder(event, game) },
             eventId = event.id,
             marketId = marketId,
             assetId = assetId,
