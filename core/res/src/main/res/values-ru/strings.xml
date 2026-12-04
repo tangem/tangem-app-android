@@ -1533,6 +1533,7 @@
   <string name="markets_loading_error_title">Не удалось загрузить данные…</string>
   <string name="markets_loading_no_data_title">Нет данных</string>
   <string name="markets_portfolio_block_add_token_title">**Добавьте в свой портфель**, чтобы покупать, обменивать или получать этот актив</string>
+  <string name="markets_portfolio_block_get_token">Пополнить %1$s</string>
   <string name="markets_portfolio_block_subtitle">В вашем портфеле</string>
   <string name="markets_portfolio_block_title">Ваш портфель</string>
   <string name="markets_portfolio_block_token_unsupported">**Токен не поддерживается**. В настоящее время этот токен не поддерживается в кошельке</string>
@@ -2037,7 +2038,14 @@
     <item quantity="many">до %d дней</item>
     <item quantity="other">до %d дней</item>
   </plurals>
+  <plurals name="onramp_timing_hours">
+    <item quantity="one">до %d часа</item>
+    <item quantity="few">до %d часов</item>
+    <item quantity="many">до %d часов</item>
+    <item quantity="other">до %d часа</item>
+  </plurals>
   <string name="onramp_timing_minutes">%s мин</string>
+  <string name="onramp_timing_minutes_range">от %1$d до %2$d мин</string>
   <string name="onramp_title_available_from">Доступно от</string>
   <string name="onramp_title_available_up_to">Доступно до</string>
   <string name="onramp_title_you_get">Вы получите</string>
@@ -2076,6 +2084,14 @@
   <string name="prediction_balance_total">Общий баланс</string>
   <string name="prediction_balance_withdraw">Вывести</string>
   <string name="prediction_cash_out">Обналичить</string>
+  <string name="prediction_chart_empty_description">График появится после первых прогнозов</string>
+  <string name="prediction_chart_empty_title">Пока нет данных</string>
+  <string name="prediction_chart_period_1d">1 дн.</string>
+  <string name="prediction_chart_period_1h">1 ч</string>
+  <string name="prediction_chart_period_1m">1 мес.</string>
+  <string name="prediction_chart_period_1w">1 нед.</string>
+  <string name="prediction_chart_period_6h">6 ч</string>
+  <string name="prediction_chart_period_max">Макс.</string>
   <string name="prediction_claim_error_failed">Запрос на получение не прошел. Средства остались на счете, вы можете попробовать снова.</string>
   <string name="prediction_claim_error_generic">Не удалось отправить запрос на получение. Пожалуйста, попробуйте снова.</string>
   <string name="prediction_claim_error_rejected">Polymarket отклонил запрос на получение. Обновите свои позиции и попробуйте снова.</string>
@@ -2889,9 +2905,12 @@
   <string name="survey_demand_current_solution_cash_exchange">Обмен за наличные</string>
   <string name="survey_demand_current_solution_exchange">Криптобиржа</string>
   <string name="survey_demand_current_solution_otc_desk">OTC-деск</string>
+  <string name="survey_demand_current_solution_other">Другое</string>
   <string name="survey_demand_current_solution_p2p">P2P</string>
   <string name="survey_demand_current_solution_question">Где вы сейчас покупаете и продаете криптовалюту?</string>
   <string name="survey_demand_footer">Ответы помогут спланировать запуск в вашем регионе.</string>
+  <string name="survey_demand_footer_privacy_policy">Политика конфиденциальности Tangem</string>
+  <string name="survey_demand_footer_v2">Без обязательств. Ваши ответы помогут нам спланировать запуск и уведомить вас в приложении.</string>
   <string name="survey_demand_frequency_few_times_month">Несколько раз в месяц</string>
   <string name="survey_demand_frequency_few_times_year">Несколько раз в год</string>
   <string name="survey_demand_frequency_one_off">Один раз</string>
@@ -2914,6 +2933,7 @@
   <string name="survey_demand_optional">Необязательно</string>
   <string name="survey_demand_subtitle">Concierge пока недоступен для вашего региона. Несколько быстрых вопросов помогут выбрать, где запускаться дальше.</string>
   <string name="survey_demand_success_description">Мы запускаем Concierge страна за страной. Напишем вам в приложении, как только сервис станет доступен в вашем регионе.</string>
+  <string name="survey_demand_success_description_v2">Если Concierge станет доступен в вашем регионе, мы сообщим вам об этом в приложении.</string>
   <string name="survey_demand_success_title">Все готово</string>
   <string name="survey_demand_title">Запишитесь в лист ожидания</string>
   <string name="survey_demand_transaction_size_1m_plus">$1M+</string>

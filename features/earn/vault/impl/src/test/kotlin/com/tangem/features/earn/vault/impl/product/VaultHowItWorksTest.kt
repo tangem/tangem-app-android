@@ -14,6 +14,11 @@ import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.earn.MockEarnVault
+import io.mockk.every
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -24,6 +29,19 @@ import kotlin.time.Duration.Companion.minutes
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class VaultHowItWorksTest {
+
+    @BeforeAll
+    fun mockDurationFormat() {
+        mockkObject(VaultDurationFormat)
+        listOf(1.hours, 2.hours, 30.minutes, 1.minutes).forEach { duration ->
+            every { VaultDurationFormat.format(duration) } returns duration.toString()
+        }
+    }
+
+    @AfterAll
+    fun unmockDurationFormat() {
+        unmockkObject(VaultDurationFormat)
+    }
 
     @Test
     fun `GIVEN market WHEN vaultHowItWorks THEN five steps, curator footnote and learn more article`() {
@@ -43,31 +61,36 @@ internal class VaultHowItWorksTest {
                 title = resourceReference(R.string.earn_how_it_works_title),
                 entries = listOf(
                     EarnTextBlock(
-                        title = stringReference("Deposit once"),
-                        description = stringReference("One tap of your card. Curator takes it from there."),
+                        title = resourceReference(R.string.earn_vault_how_it_works_deposit_once_title),
+                        description = resourceReference(
+                            R.string.earn_vault_how_it_works_deposit_once_text,
+                            wrappedList("Curator"),
+                        ),
                     ),
                     EarnTextBlock(
-                        title = stringReference("Professionally curated"),
-                        description = stringReference(
-                            "Curator runs an audited ETH strategy with strict risk limits. Your ETH stays ETH.",
+                        title = resourceReference(R.string.earn_vault_how_it_works_curated_title),
+                        description = resourceReference(
+                            R.string.earn_vault_how_it_works_curated_text,
+                            wrappedList("Curator", "ETH"),
                         ),
                     ),
                     EarnTextBlock(
                         title = resourceReference(R.string.earn_how_it_works_watch_it_grow_title),
-                        description = stringReference("A 15% performance fee is taken from the yield you earn."),
-                    ),
-                    EarnTextBlock(
-                        title = stringReference("Always yours"),
-                        description = stringReference(
-                            "Self-custodial. Your assets stay on-chain and only your card can move them.",
+                        description = resourceReference(
+                            R.string.earn_vault_how_it_works_fee_text,
+                            wrappedList("15%"),
                         ),
                     ),
                     EarnTextBlock(
+                        title = resourceReference(R.string.earn_vault_how_it_works_always_yours_title),
+                        description = resourceReference(R.string.earn_vault_how_it_works_always_yours_text),
+                    ),
+                    EarnTextBlock(
                         title = resourceReference(R.string.earn_how_it_works_take_it_back_title),
-                        description = withLock(withdrawal = hours(72), lock = hours(1)),
+                        description = withLock(withdrawal = takeItBack(72), lock = "1h"),
                     ),
                 ),
-                footnote = stringReference("Audited strategy curated by Curator"),
+                footnote = resourceReference(R.string.earn_vault_how_it_works_curated_by, wrappedList("Curator")),
                 learnMore = TangemBlogUrlBuilder.Post.EthEnhancedYield,
             ),
         )
@@ -88,9 +111,9 @@ internal class VaultHowItWorksTest {
         assertThat(actual).isEqualTo(
             EarnTextBlock(
                 title = resourceReference(R.string.earn_how_it_works_watch_it_grow_title),
-                description = stringReference(
-                    "A 15% performance fee is taken from the yield you earn, " +
-                        "and a 1% yearly management fee from your vault position.",
+                description = resourceReference(
+                    R.string.earn_vault_how_it_works_fees_text,
+                    wrappedList("15%", "1%"),
                 ),
             ),
         )
@@ -134,52 +157,36 @@ internal class VaultHowItWorksTest {
     }
 
     private fun provideTestModels() = listOf(
-        TakeItBackModel(withdrawalPeriod = 72.hours, unitLock = Duration.ZERO, expected = withoutLock(hours(72))),
-        TakeItBackModel(withdrawalPeriod = 1.hours, unitLock = Duration.ZERO, expected = withoutLock(hours(1))),
-        TakeItBackModel(withdrawalPeriod = 90.minutes, unitLock = Duration.ZERO, expected = withoutLock(hours(2))),
-        TakeItBackModel(
-            withdrawalPeriod = Duration.ZERO,
-            unitLock = Duration.ZERO,
-            expected = stringReference("Withdraw whenever you like. Withdrawals are usually instant."),
-        ),
+        TakeItBackModel(withdrawalPeriod = 72.hours, unitLock = Duration.ZERO, expected = takeItBack(72)),
+        TakeItBackModel(withdrawalPeriod = 1.hours, unitLock = Duration.ZERO, expected = takeItBack(1)),
+        TakeItBackModel(withdrawalPeriod = 90.minutes, unitLock = Duration.ZERO, expected = takeItBack(2)),
+        TakeItBackModel(withdrawalPeriod = Duration.ZERO, unitLock = Duration.ZERO, expected = takeItBackInstant()),
         TakeItBackModel(
             withdrawalPeriod = Duration.ZERO,
             unitLock = 2.hours,
-            expected = combinedReference(
-                stringReference(
-                    "Withdraw whenever you like. Withdrawals are usually instant. " +
-                        "After each deposit, withdrawals are locked for ",
-                ),
-                hours(2),
-                stringReference("."),
-            ),
+            expected = withLock(withdrawal = takeItBackInstant(), lock = "2h"),
         ),
         TakeItBackModel(
             withdrawalPeriod = 24.hours,
             unitLock = 30.minutes,
-            expected = withLock(withdrawal = hours(24), lock = stringReference("30 minutes")),
+            expected = withLock(withdrawal = takeItBack(24), lock = "30m"),
         ),
         TakeItBackModel(
             withdrawalPeriod = 24.hours,
             unitLock = 1.minutes,
-            expected = withLock(withdrawal = hours(24), lock = stringReference("1 minute")),
+            expected = withLock(withdrawal = takeItBack(24), lock = "1m"),
         ),
     )
 
-    private fun hours(count: Int) = pluralReference(R.plurals.common_hours, count, wrappedList(count))
+    private fun takeItBack(hours: Int) =
+        pluralReference(R.plurals.earn_vault_how_it_works_take_it_back_text, hours, wrappedList(hours))
 
-    private fun withoutLock(withdrawal: TextReference) = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal completes within "),
-        withdrawal,
-        stringReference("."),
-    )
+    private fun takeItBackInstant() = resourceReference(R.string.earn_vault_how_it_works_take_it_back_instant_text)
 
-    private fun withLock(withdrawal: TextReference, lock: TextReference) = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal completes within "),
+    private fun withLock(withdrawal: TextReference, lock: String) = combinedReference(
         withdrawal,
-        stringReference(". After each deposit, withdrawals are locked for "),
-        lock,
-        stringReference("."),
+        stringReference(" "),
+        resourceReference(R.string.earn_vault_how_it_works_lock_text, wrappedList(lock)),
     )
 
     data class TakeItBackModel(
