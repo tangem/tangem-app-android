@@ -4,17 +4,22 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.APPROVE_CALL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.DISABLING
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.EXIT_CALL
+import com.tangem.data.jointaccount.safe.JointYieldFixtures.FEE_WITHDRAWAL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.INITIALIZATION
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.INIT_CALL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.RECIPIENT
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.SAFE
+import com.tangem.data.jointaccount.safe.JointYieldFixtures.SENDING
+import com.tangem.data.jointaccount.safe.JointYieldFixtures.SEND_CALL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.TOKEN
+import com.tangem.data.jointaccount.safe.JointYieldFixtures.WITHDRAW_CALL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.call
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.word
 import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.safe.JointOperationYieldResolver
+import com.tangem.domain.jointaccount.safe.JointOperationCallsReader
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.test.core.ProvideTestModels
@@ -29,9 +34,10 @@ import java.math.BigInteger
 internal class JointOperationYieldResolverTest {
 
     private val batchCodec = DefaultJointBatchPayloadCodec()
+    private val yieldCodec = DefaultJointYieldPayloadCodec()
     private val resolver = JointOperationYieldResolver(
-        batchCodec = batchCodec,
-        yieldCodec = DefaultJointYieldPayloadCodec(),
+        callsReader = JointOperationCallsReader(batchCodec = batchCodec, yieldCodec = yieldCodec),
+        yieldCodec = yieldCodec,
     )
 
     private val network: Network = mockk()
@@ -57,6 +63,17 @@ internal class JointOperationYieldResolverTest {
         assertThat(actual).isEqualTo(JointOperationYield(currency = token, intent = INITIALIZATION))
     }
 
+    @Test
+    fun `GIVEN a module send closed by a withdraw of the fee WHEN resolved THEN the sending with that withdraw`() {
+        // Act
+        val actual = resolve(safeTx = batch(SEND_CALL, WITHDRAW_CALL).copy(gasToken = TOKEN))
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            JointOperationYield(currency = token, intent = SENDING, feeWithdraw = FEE_WITHDRAWAL),
+        )
+    }
+
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN a payload that is not a Yield Mode operation of the account WHEN resolved THEN nothing is shown`(
@@ -71,6 +88,9 @@ internal class JointOperationYieldResolverTest {
 
     private fun provideTestModels() = listOf(
         RefusedModel(safeTx = batch(EXIT_CALL)),
+        // The refund is paid in the coin, so the withdraw is not the fee
+        RefusedModel(safeTx = batch(SEND_CALL, WITHDRAW_CALL)),
+        RefusedModel(safeTx = batch(WITHDRAW_CALL, SEND_CALL).copy(gasToken = TOKEN)),
         RefusedModel(safeTx = plainCall(EXIT_CALL.copy(to = SAFE))),
         RefusedModel(safeTx = plainCall(EXIT_CALL).copy(operation = SafeTx.OPERATION_DELEGATE_CALL)),
         RefusedModel(safeTx = plainCall(call(to = RECIPIENT, data = "0x")).copy(value = BigInteger.ONE)),

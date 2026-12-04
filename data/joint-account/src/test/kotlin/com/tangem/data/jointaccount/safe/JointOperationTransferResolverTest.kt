@@ -4,7 +4,9 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.SafeTx
+import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
+import com.tangem.domain.jointaccount.safe.JointOperationCallsReader
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import io.mockk.every
@@ -14,7 +16,12 @@ import java.math.BigInteger
 
 internal class JointOperationTransferResolverTest {
 
-    private val resolver = JointOperationTransferResolver(payloadCodec = DefaultJointTransferPayloadCodec())
+    private val batchCodec = DefaultJointBatchPayloadCodec()
+    private val yieldCodec = DefaultJointYieldPayloadCodec()
+    private val resolver = JointOperationTransferResolver(
+        payloadCodec = DefaultJointTransferPayloadCodec(),
+        callsReader = JointOperationCallsReader(batchCodec = batchCodec, yieldCodec = yieldCodec),
+    )
 
     private val network: Network = mockk()
     private val otherNetwork: Network = mockk()
@@ -61,6 +68,49 @@ internal class JointOperationTransferResolverTest {
                 intent = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
             ),
         )
+    }
+
+    @Test
+    fun `GIVEN a transfer closed by a withdraw of the fee WHEN resolved THEN the transfer with that withdraw`() {
+        // Arrange
+        val transfer = SafeInnerCall(to = RECIPIENT, value = AMOUNT, data = "0x")
+        val batch = requireNotNull(batchCodec.encode(listOf(transfer, JointYieldFixtures.WITHDRAW_CALL)))
+
+        // Act
+        val actual = resolver.resolve(
+            safeTx = safeTx(to = batch.to, value = batch.value, data = batch.data, operation = 1)
+                .copy(gasToken = TOKEN),
+            currencies = listOf(token, coin),
+            network = network,
+            safeAddress = SAFE,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            JointOperationTransfer(
+                currency = coin,
+                intent = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+                feeWithdraw = JointYieldFixtures.FEE_WITHDRAWAL,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN a transfer followed by a withdraw of a token the refund is not paid in WHEN resolved THEN nothing`() {
+        // Arrange
+        val transfer = SafeInnerCall(to = RECIPIENT, value = AMOUNT, data = "0x")
+        val batch = requireNotNull(batchCodec.encode(listOf(transfer, JointYieldFixtures.WITHDRAW_CALL)))
+
+        // Act
+        val actual = resolver.resolve(
+            safeTx = safeTx(to = batch.to, value = batch.value, data = batch.data, operation = 1),
+            currencies = listOf(token, coin),
+            network = network,
+            safeAddress = SAFE,
+        )
+
+        // Assert
+        assertThat(actual).isNull()
     }
 
     @Test
