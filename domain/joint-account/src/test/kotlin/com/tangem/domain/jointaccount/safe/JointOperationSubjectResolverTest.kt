@@ -153,6 +153,26 @@ internal class JointOperationSubjectResolverTest {
     }
 
     @Test
+    fun `GIVEN a lone withdraw WHEN resolve THEN null before the gate is asked`() = runTest {
+        // Arrange
+        every { yieldResolver.resolve(any(), any(), any(), any()) } returns JointOperationYield(
+            currency = token,
+            intent = JointYieldIntent.Withdraw(
+                tokenContract = "0xtoken",
+                moduleAddress = "0xmodule",
+                amountWei = BigInteger.TEN,
+            ),
+        )
+
+        // Act
+        val actual = resolve()
+
+        // Assert
+        assertThat(actual).isNull()
+        coVerify(exactly = 0) { displayGate.isYieldShown(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `GIVEN an account without a Safe address WHEN resolve THEN null`() = runTest {
         // Arrange
         every { jointAccount.safeAddress } returns null
