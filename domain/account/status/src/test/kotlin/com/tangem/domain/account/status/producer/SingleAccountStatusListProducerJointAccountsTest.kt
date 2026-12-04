@@ -218,9 +218,9 @@ internal class SingleAccountStatusListProducerJointAccountsTest {
                 )
             },
             moneyAccountStatusSupplier = mockk<MoneyAccountStatusSupplier> {
-                every { this@mockk.invoke(userWalletId = walletId) } returns flowOf(
-                    AccountStatus.Money(Account.Money(walletId), MoneyAccountStatusValue.Empty),
-                )
+                every { this@mockk.invoke(userWalletId = walletId, currency = any()) } answers {
+                    flowOf(AccountStatus.Money(Account.Money(walletId, secondArg()), MoneyAccountStatusValue.Empty))
+                }
             },
             predictionAccountStatusSupplier = mockk<PredictionAccountStatusSupplier> {
                 every { this@mockk.invoke(userWalletId = walletId) } returns flowOf(

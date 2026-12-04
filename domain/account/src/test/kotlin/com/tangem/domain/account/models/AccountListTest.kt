@@ -11,6 +11,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.account.AccountName
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.domain.models.account.DerivationIndex
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
@@ -399,6 +400,7 @@ internal class AccountListTest {
                 accounts = listOf(
                     Account.Personal.createMainAccount(userWalletId),
                     Account.Money(userWalletId),
+                    Account.Money(userWalletId, MoneyAccountCurrency.EUR),
                     Account.Money(userWalletId),
                 ),
                 expected = AccountList.Error.ExceedsMaxMoneyAccountsCount.left(),
