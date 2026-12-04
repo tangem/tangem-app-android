@@ -49,6 +49,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigInteger
+import java.time.Clock
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 
@@ -64,6 +65,7 @@ internal class SubmitPredictionClaimInteractorTest {
         pendingAuthorizations = pendingAuthorizations,
         withdrawals = FakePredictionWithdrawalStore(),
         appScope = TestScope(),
+        clock = Clock.systemUTC(),
     )
 
     private val interactor = SubmitPredictionClaimInteractor(

@@ -2224,6 +2224,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                     positionsRepository = mockk(),
                     signer = mockk(),
                     depositWalletLock = depositWalletLock,
+                    currentTimeMillis = System::currentTimeMillis,
                 )
                 val interactor = createInteractor()
 
