@@ -166,7 +166,6 @@ Also process any direct `FeatureTogglesManager.isFeatureEnabled()` call sites th
 
 **Protected interfaces (never delete even if empty):**
 - `TokensFeatureToggles`
-- `BlockchainSDKFeatureToggles`
 - `StakingFeatureToggles`
 - `CardSdkFeatureToggles`
 - `TangemPayFeatureToggles`
