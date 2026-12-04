@@ -6,6 +6,7 @@ import com.tangem.domain.polymarket.model.PolymarketSessionKeyAuthorization
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyRevocation
 import com.tangem.domain.polymarket.signing.PolymarketRelayerDeadline
+import java.time.Clock
 
 data class PolymarketPendingAuthorization(
     val revocation: PolymarketSessionKeyRevocation,
@@ -41,3 +42,11 @@ interface PolymarketPendingAuthorizationStore {
 
     suspend fun clear(userWalletId: UserWalletId)
 }
+
+suspend fun PolymarketPendingAuthorizationStore.isAuthorizationInFlight(
+    userWalletId: UserWalletId,
+    clock: Clock,
+): Boolean = get(userWalletId).fold(
+    ifLeft = { true },
+    ifRight = { pending -> pending?.isInFlight(clock.millis()) == true },
+)
