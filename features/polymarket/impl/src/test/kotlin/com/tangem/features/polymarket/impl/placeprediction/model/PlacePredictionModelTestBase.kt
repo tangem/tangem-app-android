@@ -56,6 +56,7 @@ import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderMarketUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionTradingPermissionUseCase
@@ -223,8 +224,10 @@ internal abstract class PlacePredictionModelTestBase {
                 router = router,
                 messageSender = messageSender,
                 dispatchers = dispatchers,
-                getPolymarketEventUseCase = getEventUseCase,
-                getPolymarketSoccerEventUseCase = getSoccerEventUseCase,
+                getPredictionOrderMarketUseCase = GetPredictionOrderMarketUseCase(
+                    getEvent = getEventUseCase,
+                    getSoccerEvent = getSoccerEventUseCase,
+                ),
                 getPolymarketCollateralCurrencyUseCase = getCollateralCurrencyUseCase,
                 getPredictionOrderQuoteUseCase = getQuoteUseCase,
                 getPredictionPriceUseCase = getPriceUseCase,
