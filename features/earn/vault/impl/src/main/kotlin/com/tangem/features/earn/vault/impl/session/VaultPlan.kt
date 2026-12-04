@@ -35,6 +35,7 @@ internal data class VaultPlan(
     val batch: VerifiedVaultBatch,
     val transactions: List<VaultStepTransaction>,
     val preparedAt: Instant,
+    val withdrawal: VaultWithdrawalInfo?,
 ) : EarnPlan {
 
     override val quoteTtl: Duration = QUOTE_TTL

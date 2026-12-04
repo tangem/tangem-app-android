@@ -776,6 +776,7 @@
   <string name="common_swapped">Swapped</string>
   <string name="common_swapping">Swapping</string>
   <string name="common_tangem">Tangem</string>
+  <string name="common_tangem_terms">Tangem T&amp;Cs</string>
   <string name="common_tangem_wallet">Tangem Wallet</string>
   <string name="common_tap_and_hold_hint">Tap and hold</string>
   <string name="common_terms_and_conditions">terms and conditions</string>
@@ -908,6 +909,7 @@
   <string name="dynamic_addresses_notification_funds_found_title">Funds found on additional addresses</string>
   <string name="dynamic_addresses_receive_badge">Dynamic address</string>
   <string name="dynamic_addresses_unavailability_reason_pending_transaction_send">Dynamic addresses management will be available once pending transactions on the %@ network are complete</string>
+  <string name="earn_apy_not_available">N/A</string>
   <string name="earn_apy_value">%s APY</string>
   <string name="earn_assets">Earn assets</string>
   <string name="earn_best_opportunities">Best opportunities</string>
@@ -959,10 +961,12 @@
   <string name="earn_how_it_works_title">How it works</string>
   <string name="earn_how_it_works_watch_it_grow_title">Watch it grow</string>
   <string name="earn_incentive_sheet_service_fee">The displayed APY includes incentive rewards after Tangem’s %s%% service fee.</string>
+  <string name="earn_info_strategy_title">Strategy description</string>
   <string name="earn_mostly_used">Popular</string>
   <string name="earn_no_results">No results</string>
   <string name="earn_product_asset_lending">%s Lending</string>
   <string name="earn_product_details_audits">Audits</string>
+  <string name="earn_product_details_curator">Curator</string>
   <string name="earn_product_details_lending_no_lockups_title">No lock-ups.</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">Aave\'s deep liquidity means your ETH is available on demand, subject to protocol liquidity</string>
   <string name="earn_product_details_lending_withdraw_anytime_title">Withdraw anytime.</string>
@@ -994,6 +998,80 @@
   <string name="earn_risk_low">Low risk</string>
   <string name="earn_risk_medium">Medium risk</string>
   <string name="earn_title">Staking &amp; Yield mode</string>
+  <string name="earn_vault_amount_exceeds_position">This is more than your position in the vault. Enter a smaller amount.</string>
+  <string name="earn_vault_curator_terms">%s T&amp;Cs</string>
+  <string name="earn_vault_deposited_subtitle">Now earning in the %s Vault</string>
+  <string name="earn_vault_depositing_subtitle">Your %1$s in %2$s is being deposited into the %3$s Vault, this may take a few minutes</string>
+  <string name="earn_vault_depositing_title">Depositing %s</string>
+  <string name="earn_vault_deposits_paused">Deposits into this vault aren\'t available right now. Please try again later.</string>
+  <string name="earn_vault_earned">Earned %s</string>
+  <string name="earn_vault_how_it_works_always_yours_text">Self-custodial. Your assets stay on-chain and only your card can move them.</string>
+  <string name="earn_vault_how_it_works_always_yours_title">Always yours</string>
+  <string name="earn_vault_how_it_works_curated_by">Audited strategy curated by %s</string>
+  <string name="earn_vault_how_it_works_curated_text">%1$s runs an audited %2$s strategy with strict risk limits. Your %2$s stays %2$s.</string>
+  <string name="earn_vault_how_it_works_curated_title">Professionally curated</string>
+  <string name="earn_vault_how_it_works_deposit_once_text">One tap of your card. %s takes it from there.</string>
+  <string name="earn_vault_how_it_works_deposit_once_title">Deposit once</string>
+  <string name="earn_vault_how_it_works_fee_text">A %s performance fee is taken from the yield you earn.</string>
+  <string name="earn_vault_how_it_works_fees_text">A %1$s performance fee is taken from the yield you earn, and a %2$s yearly management fee from your vault position.</string>
+  <string name="earn_vault_how_it_works_lock_text">After each deposit, withdrawals are locked for %s.</string>
+  <string name="earn_vault_how_it_works_take_it_back_instant_text">Withdraw whenever you like. Withdrawals are usually instant.</string>
+  <plurals name="earn_vault_how_it_works_take_it_back_text">
+    <item quantity="one">Withdraw whenever you like. A withdrawal completes within %d hour.</item>
+    <item quantity="other">Withdraw whenever you like. A withdrawal completes within %d hours.</item>
+  </plurals>
+  <string name="earn_vault_info_subtitle">%1$s in %2$s</string>
+  <string name="earn_vault_info_title">%s Vault</string>
+  <string name="earn_vault_lock_notice">Withdrawals are locked for %s after each deposit.</string>
+  <string name="earn_vault_lock_time_left">Approximate time: %s</string>
+  <string name="earn_vault_management_fee_info">%s per year, calculated on the value of your vault position. The fee accrues over time.</string>
+  <string name="earn_vault_management_fee_value">%s a year</string>
+  <string name="earn_vault_previous_transaction_processing">Your previous transaction is still processing. Try again once it is confirmed.</string>
+  <string name="earn_vault_terms_agreement">By using this service, you agree to %1$s and %2$s</string>
+  <string name="earn_vault_terms_agreement_tangem_only">By using this service, you agree to %s</string>
+  <string name="earn_vault_unavailable">The vault is temporarily unavailable. Please try again later.</string>
+  <string name="earn_vault_unavailable_withdraw">The vault is temporarily unavailable. Your funds are safe. Please try again later.</string>
+  <string name="earn_vault_units_locked">Your recent deposit is still settling. Please try again later.</string>
+  <string name="earn_vault_units_locked_until">Your recent deposit is still settling. You can withdraw from %s.</string>
+  <string name="earn_vault_unwrap_button">Unwrap</string>
+  <string name="earn_vault_unwrap_failed_text">Your %s is still in your wallet. Please try again later.</string>
+  <string name="earn_vault_unwrap_failed_title">Unwrap failed</string>
+  <string name="earn_vault_unwrap_in_progress">Your %s will arrive in a few minutes</string>
+  <string name="earn_vault_unwrap_not_worth_text">The network fee is higher than the amount you unwrap. Try again when the network is less busy.</string>
+  <string name="earn_vault_unwrap_not_worth_title">Unwrap isn\'t worth it right now</string>
+  <string name="earn_vault_unwrap_notice_text_card_tap">%1$s (%2$s) is in your wallet. Unwrap it to %3$s with one card tap.</string>
+  <string name="earn_vault_unwrap_notice_text_one_step">%1$s (%2$s) is in your wallet. Unwrap it to %3$s in one step.</string>
+  <string name="earn_vault_unwrap_notice_title">You have %s to unwrap</string>
+  <string name="earn_vault_unwrap_pending">You received %1$s. Unwrap it to %2$s on the %3$s page.</string>
+  <string name="earn_vault_unwrap_rate_value">1 %1$s = 1 %2$s</string>
+  <string name="earn_vault_unwrap_title">Unwrap %s</string>
+  <string name="earn_vault_unwrap_to_receive">%s to receive</string>
+  <string name="earn_vault_unwrap_you_unwrap">You unwrap</string>
+  <string name="earn_vault_unwrapping_title">Unwrapping %s</string>
+  <string name="earn_vault_withdraw_after_deposit">You can withdraw %s after this deposit</string>
+  <string name="earn_vault_withdrawal_failed_message">We couldn\'t complete your withdrawal. Your funds are safe and still earning in the vault. Please try again later.</string>
+  <string name="earn_vault_withdrawal_failed_title">Withdrawal failed</string>
+  <string name="earn_vault_withdrawal_instant_notice">You receive %s as soon as the transaction confirms</string>
+  <plurals name="earn_vault_withdrawal_period_up_to">
+    <item quantity="one">Up to %d hour</item>
+    <item quantity="other">Up to %d hours</item>
+  </plurals>
+  <plurals name="earn_vault_withdrawal_queued_notice">
+    <item quantity="one">Withdrawals may take up to %d hour</item>
+    <item quantity="other">Withdrawals may take up to %d hours</item>
+  </plurals>
+  <string name="earn_vault_withdrawal_returned_message">%1$s is back in %2$s.</string>
+  <string name="earn_vault_withdrawal_returned_title">Withdrawal returned</string>
+  <string name="earn_vault_withdrawal_terms_changed">The withdrawal terms have changed. Check the details and tap Withdraw again.</string>
+  <plurals name="earn_vault_withdrawals_expected_within">
+    <item quantity="one">Expected within %d hour</item>
+    <item quantity="other">Expected within %d hours</item>
+  </plurals>
+  <plurals name="earn_vault_withdrawals_info">
+    <item quantity="one">Withdrawals may take up to %d hour. Smaller withdrawals may be instant. Timing can vary with vault liquidity and market conditions.</item>
+    <item quantity="other">Withdrawals may take up to %d hours. Smaller withdrawals may be instant. Timing can vary with vault liquidity and market conditions.</item>
+  </plurals>
+  <string name="earn_vault_withdrawals_paused">Withdrawals from this vault are paused right now. Your funds are safe and still earning. Please try again later.</string>
   <string name="earn_withdrawal_result_in_progress">Withdrawal in progress\n%s</string>
   <string name="earn_withdrawal_result_period">Withdrawal period</string>
   <string name="earn_withdrawal_result_withdrawn">Withdrawn %s</string>
@@ -1160,6 +1238,8 @@
   <string name="for_you_earn_opportunities">Earn opportunities</string>
   <string name="for_you_earn_opportunities_all_tokens_active">All your assets are at work, explore new opportunities</string>
   <string name="for_you_earn_opportunities_explore">Explore all tokens</string>
+  <string name="for_you_earn_opportunities_max_rewards_info">An estimate of what you could earn in a year if you stake or use Yield Mode for assets that aren’t earning yet. Based on current rates, before fees. Rates change, so rewards aren’t guaranteed.</string>
+  <string name="for_you_earn_opportunities_max_rewards_title">Max potential rewards</string>
   <string name="for_you_earn_opportunities_no_available_tokens">Get up to %1$s annually</string>
   <string name="for_you_earn_opportunities_tokens_rewards">Max potential rewards %1$s</string>
   <string name="for_you_earn_per_year">%1$s/year</string>
@@ -1963,6 +2043,8 @@
   <string name="money_account_close_account">Close account</string>
   <string name="money_account_eur_disclaimer">Tangem Pay is not a bank. Account details are provided by MoonPay. Funds are held as EURC, not as bank deposits.</string>
   <string name="money_account_eur_main_name">EUR account</string>
+  <string name="money_account_eur_main_status_active">SEPA</string>
+  <string name="money_account_eur_main_status_dialog_not_started_description">Receive SEPA transfers with your own bank details. Separate balance, your card stays as it is. Ready in up to 2 days.</string>
   <string name="money_account_main_details_button">Details</string>
   <string name="money_account_main_name">USD account</string>
   <string name="money_account_main_status_action_required">Action required</string>
@@ -1970,6 +2052,8 @@
   <string name="money_account_main_status_active">%1$s ACH</string>
   <string name="money_account_main_status_active_v2">ACH</string>
   <string name="money_account_main_status_awaiting_deposit">Opens after your deposit</string>
+  <string name="money_account_main_status_dialog_action_required_description">As part of our KYC process, please provide the requested information within 14 days.</string>
+  <string name="money_account_main_status_dialog_action_required_title">Additional information required</string>
   <string name="money_account_main_status_dialog_activating_description">We\'re getting your account ready. This may take a little time</string>
   <string name="money_account_main_status_dialog_activating_title">Creating your USD account</string>
   <string name="money_account_main_status_dialog_country_not_supported_description">We\'re working on expanding to more regions. Need help?</string>
@@ -4088,6 +4172,7 @@
   <string name="tangempay_withdraw_bank_amount_error_min">The amount to withdraw must be at least %s</string>
   <string name="tangempay_withdraw_bank_amount_error_range">Please set amount from %1$s to %2$s</string>
   <string name="tangempay_withdraw_bank_amount_not_enough_funds">Not enough funds</string>
+  <string name="tangempay_withdraw_bank_cancel_transfer">Cancel transfer</string>
   <string name="tangempay_withdraw_bank_choose_transfer_method">Choose transfer method</string>
   <string name="tangempay_withdraw_bank_confirm_title">Confirm transfer</string>
   <string name="tangempay_withdraw_bank_data_unreachable">Couldn\'t load transfer details. Check your internet connection or tap to refresh.</string>
@@ -4110,6 +4195,8 @@
   <string name="tangempay_withdraw_bank_field_business_name">Business name</string>
   <string name="tangempay_withdraw_bank_field_clabe_hint">18-digit account number of the recipient\'s bank in Mexico</string>
   <string name="tangempay_withdraw_bank_field_error_clabe">The CLABE is incorrect</string>
+  <string name="tangempay_withdraw_bank_field_error_iban">The IBAN is incorrect</string>
+  <string name="tangempay_withdraw_bank_field_error_iban_not_sepa">Only banks in the SEPA zone are supported</string>
   <string name="tangempay_withdraw_bank_field_error_invalid_format">Invalid text format</string>
   <string name="tangempay_withdraw_bank_field_error_routing_number">The routing number is incorrect</string>
   <string name="tangempay_withdraw_bank_field_routing_number">Routing number</string>
@@ -4118,6 +4205,9 @@
   <string name="tangempay_withdraw_bank_geo_state_title">State</string>
   <string name="tangempay_withdraw_bank_network_fee_unreachable">Network fee info unreachable. Check your internet connection or tap to refresh.</string>
   <string name="tangempay_withdraw_bank_offramp_unavailable">Off-ramp unavailable</string>
+  <string name="tangempay_withdraw_bank_order_checking_title">Checking recipient</string>
+  <string name="tangempay_withdraw_bank_order_recipient">To: %s</string>
+  <string name="tangempay_withdraw_bank_order_rejected_title">Transfer rejected</string>
   <string name="tangempay_withdraw_bank_placeholder_address_line1">Eg., Ebunike st., Apt. 32</string>
   <string name="tangempay_withdraw_bank_placeholder_bank_name">Eg., Goldman Sachs</string>
   <string name="tangempay_withdraw_bank_placeholder_business_name">Eg., Dunder Mifflin LLC</string>
@@ -4129,6 +4219,11 @@
   <string name="tangempay_withdraw_bank_placeholder_region">Eg., CA</string>
   <string name="tangempay_withdraw_bank_placeholder_region_name">Eg., Bavaria</string>
   <string name="tangempay_withdraw_bank_recipient_business">Business</string>
+  <string name="tangempay_withdraw_bank_recipient_check_description">This may take a moment or up to 24 hours. You can close this screen and confirm the transfer later from your account.</string>
+  <string name="tangempay_withdraw_bank_recipient_check_later">I\'ll check later</string>
+  <string name="tangempay_withdraw_bank_recipient_check_title">Confirming the recipient\'s bank details</string>
+  <string name="tangempay_withdraw_bank_recipient_failed_description">We couldn\'t verify this bank account. Check that the IBAN and name match your bank account, then start a new transfer. If it keeps happening, contact support.</string>
+  <string name="tangempay_withdraw_bank_recipient_failed_title">Couldn\'t add this bank account</string>
   <string name="tangempay_withdraw_bank_recipient_info">Recipient info</string>
   <string name="tangempay_withdraw_bank_recipients_recents_title">Recents</string>
   <string name="tangempay_withdraw_bank_recipients_search_empty">Nothing found. Try something else</string>
@@ -4305,6 +4400,7 @@
   <string name="transaction_history_unlimited">Unlimited</string>
   <string name="transaction_history_unlimited_amount">Unlimited %s</string>
   <string name="transaction_history_unwrapped">Unwrapped %s</string>
+  <string name="transaction_history_vault_provider">%s Vault</string>
   <string name="transaction_history_withdrawal_in_progress">Withdrawal in progress</string>
   <string name="transaction_history_withdrawn">Withdrawn</string>
   <string name="transaction_history_yield_mode_not_enabled">Yield mode not enabled</string>
