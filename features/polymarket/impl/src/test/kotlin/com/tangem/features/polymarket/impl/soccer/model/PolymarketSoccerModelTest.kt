@@ -605,6 +605,26 @@ internal class PolymarketSoccerModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN a shown bet WHEN its sale turns pending before the tap THEN cash out opens nothing`() = runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel(fastOrders = true)
+        model.onResume()
+        runCurrent()
+        val shownBet = content().cards.single().bets.single()
+        heldPositions.value = heldPositions.value.copy(pendingIds = setOf(HOME_POSITION))
+        runCurrent()
+
+        // Act
+        model.onCashOutClick(shownBet)
+
+        // Assert
+        assertThat(quickOrders?.configuration).isNull()
+        verify(exactly = 0) { router.push(any()) }
+        model.onDestroy()
+    }
+
     private fun heldOnAwaySpread() {
         val card = soccerPickerCard().let { card ->
             card.copy(markets = card.markets.map { it.copy(conditionId = "condition-${it.id}", volume = null) })
