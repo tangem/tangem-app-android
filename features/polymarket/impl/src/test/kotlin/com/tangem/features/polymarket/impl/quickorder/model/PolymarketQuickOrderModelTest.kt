@@ -40,7 +40,6 @@ import com.tangem.features.polymarket.impl.placeprediction.model.PlacePrediction
 import com.tangem.features.polymarket.impl.placeprediction.model.QUOTE_POLL_INTERVAL_MILLIS
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
-import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -72,7 +71,6 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     private val defaultLocale = Locale.getDefault()
     private var dismissals = 0
     private var liveMarketClicks = 0
-    private val placements = mutableListOf<PolymarketQuickOrderPlacement>()
     private var hasLiveMarket = true
     private var clockJumpMillis = 0L
 
@@ -85,7 +83,6 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             PolymarketClobMarketInfo(BigDecimal("0.001"), BigDecimal("0.05"), 1).right()
         dismissals = 0
         liveMarketClicks = 0
-        placements.clear()
         hasLiveMarket = true
         clockJumpMillis = 0L
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns true
@@ -452,7 +449,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     }
 
     @Test
-    fun `GIVEN a purchase that fills WHEN it is placed THEN the screen underneath learns of a purchase that filled`() =
+    fun `GIVEN a purchase that fills WHEN it is placed THEN a filled purchase is reported`() =
         runSheetTest {
             // Arrange
             val model = openSheet()
@@ -462,19 +459,11 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             runCurrent()
 
             // Assert
-            assertThat(placements).containsExactly(
-                PolymarketQuickOrderPlacement(
-                    assetId = ASSET_ID,
-                    side = PredictionOrderSide.BUY,
-                    isFillKnown = true,
-                    isPositionClosed = false,
-                ),
-            )
             verifyReported(PredictionOrderSide.BUY, PolymarketPlacedOrder.Fill.Confirmed(isPositionClosed = false))
         }
 
     @Test
-    fun `GIVEN a sale of the whole position that fills WHEN it is placed THEN the screen underneath learns it is closed`() =
+    fun `GIVEN a sale of the whole position that fills WHEN it is placed THEN a closing sale is reported`() =
         runSheetTest {
             // Arrange
             coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
@@ -488,14 +477,6 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             runCurrent()
 
             // Assert
-            assertThat(placements).containsExactly(
-                PolymarketQuickOrderPlacement(
-                    assetId = ASSET_ID,
-                    side = PredictionOrderSide.SELL,
-                    isFillKnown = true,
-                    isPositionClosed = true,
-                ),
-            )
             verifyReported(
                 side = PredictionOrderSide.SELL,
                 fill = PolymarketPlacedOrder.Fill.Confirmed(isPositionClosed = true),
@@ -546,7 +527,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         }
 
     @Test
-    fun `GIVEN no answer from the exchange WHEN it is placed THEN the screen underneath learns of an order of unknown fill`() =
+    fun `GIVEN no answer from the exchange WHEN it is placed THEN an order of unknown fill is reported`() =
         runSheetTest {
             // Arrange
             coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
@@ -560,19 +541,11 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             runCurrent()
 
             // Assert
-            assertThat(placements).containsExactly(
-                PolymarketQuickOrderPlacement(
-                    assetId = ASSET_ID,
-                    side = PredictionOrderSide.BUY,
-                    isFillKnown = false,
-                    isPositionClosed = false,
-                ),
-            )
             verifyReported(PredictionOrderSide.BUY, PolymarketPlacedOrder.Fill.Unconfirmed)
         }
 
     @Test
-    fun `GIVEN the signature is declined WHEN place is tapped THEN the screen underneath learns of nothing`() =
+    fun `GIVEN the signature is declined WHEN place is tapped THEN nothing is reported`() =
         runSheetTest {
             // Arrange
             coEvery { signOrderInteractor(request = any()) } returns
@@ -584,11 +557,11 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             runCurrent()
 
             // Assert
-            assertThat(placements).isEmpty()
+            verify(exactly = 0) { reportOrderUseCase(any(), any()) }
         }
 
     @Test
-    fun `GIVEN an order the exchange finds no match for WHEN it is placed THEN the screen underneath learns of nothing`() =
+    fun `GIVEN an order the exchange finds no match for WHEN it is placed THEN nothing is reported`() =
         runSheetTest {
             // Arrange
             coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
@@ -600,7 +573,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             runCurrent()
 
             // Assert
-            assertThat(placements).isEmpty()
+            verify(exactly = 0) { reportOrderUseCase(any(), any()) }
         }
 
     @Test
@@ -944,7 +917,6 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                     onDismiss = { dismissals++ },
                     hasLiveMarket = { hasLiveMarket },
                     onLiveMarketClick = { liveMarketClicks++ },
-                    onPlaced = { placements += it },
                 ),
             ),
             dispatchers = dispatchers,

@@ -15,18 +15,16 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.polymarket.PolymarketPositionsRepository
-import com.tangem.domain.polymarket.flow.DefaultPredictionPositionsUpdater
-import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketCryptoPriceSeries
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
+import com.tangem.domain.polymarket.model.PolymarketHeldPositions
+import com.tangem.domain.polymarket.model.PolymarketHeldShares
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketPositionId
-import com.tangem.domain.polymarket.model.PredictionOrderSide
-import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
+import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
@@ -40,9 +38,7 @@ import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuick
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM.Action
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
-import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
-import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.every
@@ -72,11 +68,9 @@ internal class PolymarketCryptoEventModelTest {
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase = mockk {
         every { this@mockk(any()) } returns quoteFlow
     }
-    private val positionsRepository: PolymarketPositionsRepository = mockk {
-        coEvery { getPosition(any(), any()) } returns null.right()
-    }
-    private val deriveAddresses: DerivePolymarketAddressesUseCase = mockk {
-        coEvery { stored(WALLET) } returns ADDRESSES
+    private val heldFlow = MutableStateFlow(PolymarketHeldPositions())
+    private val observeHeld: ObservePolymarketHeldPositionsUseCase = mockk {
+        every { this@mockk(WALLET, any()) } returns heldFlow
     }
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
@@ -280,8 +274,7 @@ internal class PolymarketCryptoEventModelTest {
             // Arrange
             coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
             val positionId = PolymarketPositionId(conditionId = "condition-1", assetId = "up-1")
-            coEvery { positionsRepository.getPosition(ADDRESSES, positionId) } returns
-                createPolymarketPosition(assetId = "up-1").copy(id = positionId).right()
+            heldFlow.value = PolymarketHeldPositions(shares = mapOf(positionId to heldShares(positionId)))
             val model = createModel(this)
             model.onResume()
             runCurrent()
@@ -308,26 +301,18 @@ internal class PolymarketCryptoEventModelTest {
         }
 
     @Test
-    fun `GIVEN a purchase placed from the sheet WHEN the menu opens THEN cashing out is off AND a pick of it opens nothing`() =
+    fun `GIVEN a held outcome awaiting confirmation WHEN the menu opens THEN cashing out is off AND a pick of it opens nothing`() =
         runModelTest {
             // Arrange
             coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
             val positionId = PolymarketPositionId(conditionId = "condition-1", assetId = "up-1")
-            coEvery { positionsRepository.getPosition(ADDRESSES, positionId) } returns
-                createPolymarketPosition(assetId = "up-1").copy(id = positionId).right()
+            heldFlow.value = PolymarketHeldPositions(shares = mapOf(positionId to heldShares(positionId)))
             val model = createModel(this)
             model.onResume()
             runCurrent()
 
             // Act
-            model.onQuickOrderPlaced(
-                PolymarketQuickOrderPlacement(
-                    assetId = "up-1",
-                    side = PredictionOrderSide.BUY,
-                    isFillKnown = true,
-                    isPositionClosed = false,
-                ),
-            )
+            heldFlow.value = heldFlow.value.copy(pendingIds = setOf(positionId))
             runCurrent()
             model.onOutcomeClick(assetId = "up-1")
             val row = model.outcomes().first().quickBet?.last()
@@ -544,9 +529,7 @@ internal class PolymarketCryptoEventModelTest {
         getEvent = getEvent,
         observePrices = observePrices,
         observeQuotes = observeQuotes,
-        positionsRepository = positionsRepository,
-        deriveAddresses = deriveAddresses,
-        positionsUpdateListener = DefaultPredictionPositionsUpdater(),
+        observeHeldPositions = observeHeld,
         clock = { startMillis + testScope.testScheduler.currentTime },
         clockFormat = clockFormat,
         router = router,
@@ -557,6 +540,13 @@ internal class PolymarketCryptoEventModelTest {
         models.add(model)
         quickOrders[model] = FakeSlotHost(model.quickOrderNavigation)
     }
+
+    private fun heldShares(id: PolymarketPositionId) = PolymarketHeldShares(
+        id = id,
+        size = BigDecimal("10"),
+        avgPrice = BigDecimal("0.4"),
+        curPrice = BigDecimal("0.5"),
+    )
 
     private fun PolymarketCryptoEventModel.quickOrder(): PolymarketQuickOrderConfig? =
         quickOrders.getValue(this).configuration
@@ -591,7 +581,6 @@ internal class PolymarketCryptoEventModelTest {
 
     private companion object {
         val WALLET = UserWalletId("011")
-        val ADDRESSES: PolymarketAddresses = mockk(relaxed = true)
         const val RETRY_DELAY_MILLIS = 2_000L
         const val POLL_INTERVAL_MILLIS = 10_000L
         const val ANSWER_DELAY_MILLIS = 1_000L

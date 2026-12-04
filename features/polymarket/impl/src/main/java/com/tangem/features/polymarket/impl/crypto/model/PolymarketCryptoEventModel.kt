@@ -11,13 +11,12 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
-import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.PolymarketServerClock
-import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateListener
-import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
+import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.crypto.PolymarketCryptoEventComponent
@@ -27,7 +26,6 @@ import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuick
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
-import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,9 +45,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     getEvent: GetPolymarketEventUseCase,
     observePrices: ObservePolymarketCryptoPricesUseCase,
     observeQuotes: ObservePolymarketLiveQuotesUseCase,
-    positionsRepository: PolymarketPositionsRepository,
-    deriveAddresses: DerivePolymarketAddressesUseCase,
-    positionsUpdateListener: PredictionPositionsUpdateListener,
+    observeHeldPositions: ObservePolymarketHeldPositionsUseCase,
     private val clock: PolymarketServerClock,
     clockFormat: PolymarketCryptoClockFormat,
     private val router: Router,
@@ -70,13 +66,11 @@ internal class PolymarketCryptoEventModel @Inject constructor(
         getEvent = getEvent,
         observePrices = observePrices,
         observeQuotes = observeQuotes,
-        positions = PolymarketCryptoPositions(
+        positions = PolymarketEventPositions(
             scope = modelScope,
             userWalletId = params.userWalletId,
-            repository = positionsRepository,
-            deriveAddresses = deriveAddresses,
-            updateListener = positionsUpdateListener,
-            dispatchers = dispatchers,
+            observeHeldPositions = observeHeldPositions,
+            observeQuotes = observeQuotes,
         ),
         clock = clock,
         onStaleData = {
@@ -189,8 +183,6 @@ internal class PolymarketCryptoEventModel @Inject constructor(
             PolymarketQuickOrderConfig(order = order, eventTitle = shown.title, windowEndMillis = windowEndMillis),
         )
     }
-
-    fun onQuickOrderPlaced(placement: PolymarketQuickOrderPlacement) = controller.onOrderPlaced(placement)
 
     /** The state ticks once a second, so a tap is judged by the clock as it stands now. */
     private fun contentNow(): PolymarketCryptoEventState.Content? =
