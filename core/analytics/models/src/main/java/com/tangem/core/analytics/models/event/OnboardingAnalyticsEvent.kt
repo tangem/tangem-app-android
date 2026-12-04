@@ -141,7 +141,11 @@ sealed class OnboardingAnalyticsEvent(
         ) : Backup(
             event = "Import Wallet Request",
             params = mapOf(AnalyticsParam.CLOUD_BACKUP to cloudBackup.value),
-        )
+        ), TrackingContextExcludedEvent {
+
+            override val isTrackingContextExcluded: Boolean
+                get() = isSelectedWalletUnrelated
+        }
 
         class SelectCloudBackupScreen(
             backupCount: Int,
