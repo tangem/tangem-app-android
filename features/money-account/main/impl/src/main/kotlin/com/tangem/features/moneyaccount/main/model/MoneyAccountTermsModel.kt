@@ -42,5 +42,7 @@ internal class MoneyAccountTermsModel @Inject constructor(
         params.callback.onTermsDismiss()
     }
 
-    private fun onAgreeClick() = Unit
+    private fun onAgreeClick() {
+        // TODO v_rodionov: #[REDACTED_TASK_KEY]
+    }
 }
