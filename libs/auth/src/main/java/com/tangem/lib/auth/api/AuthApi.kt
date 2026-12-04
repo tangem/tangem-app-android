@@ -35,6 +35,16 @@ interface AuthApi {
     suspend fun registerDevice(@Body request: RegisterApiRequest): ApiResponse<TokenApiResponse>
 
     /**
+     * Migrate the device key.
+     *
+     * Moves the device to a new key: the server creates a device for it, moves every wallet binding there and deletes
+     * the old device. The payload carries and is signed by the new key, the DPoP proof by the old one.
+     */
+    @POST("api/authentication/v1/mobile/device/migrate")
+    @RequiresSessionAuth
+    suspend fun migrateDevice(@Body request: RegisterApiRequest): ApiResponse<TokenApiResponse>
+
+    /**
      * Request authentication nonce.
      *
      * Generates a nonce bound to the device public key for the authentication flow.

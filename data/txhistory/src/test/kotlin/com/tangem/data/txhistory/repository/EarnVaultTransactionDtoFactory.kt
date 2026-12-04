@@ -25,6 +25,7 @@ internal fun createEarnVaultTransactionDto(
     steps: List<EarnVaultTransactionStepDto>? = null,
     settlementTxHash: String? = null,
     withdrawMode: EarnVaultModeDto? = null,
+    updatedAt: String? = null,
 ) = EarnVaultTransactionDto(
     id = id,
     vaultId = vaultId,
@@ -42,4 +43,5 @@ internal fun createEarnVaultTransactionDto(
     steps = steps,
     settlementTxHash = settlementTxHash,
     withdrawMode = withdrawMode,
+    updatedAt = updatedAt,
 )

@@ -31,7 +31,11 @@ internal class MoneyAccountBannerActionsTest {
         StatusModel(status = mockk<MoneyAccountStatusValue.Error.NotSynced>(), expected = null),
         StatusModel(status = MoneyAccountStatusValue.Empty, expected = null),
         StatusModel(
-            status = MoneyAccountStatusValue.Onboarding.Failed(source = StatusSource.ACTUAL, customerId = "id"),
+            status = MoneyAccountStatusValue.Onboarding.Failed(
+                source = StatusSource.ACTUAL,
+                customerId = "id",
+                reason = MoneyAccountStatusValue.Onboarding.Failed.Reason.TECHNICAL,
+            ),
             expected = MoneyAccountBannerAction.ACTIVATE,
         ),
         StatusModel(

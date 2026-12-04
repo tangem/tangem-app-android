@@ -11,6 +11,8 @@ import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.appsflyer.usecase.ClearAppsFlyerDeeplinkUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.stories.api.StoriesFeatureEntry
@@ -132,7 +134,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         BlockedRouteModel(DisclaimerFeatureEntry(isTosAccepted = true), expected = true),
         BlockedRouteModel(PushNotificationsFeatureEntry(source = PushNotificationsFeatureEntry.Source.Main), expected = true),
         BlockedRouteModel(OnboardingFeatureEntry(scanResponse = mockk()), expected = true),
-        BlockedRouteModel(KycFeatureEntry(userWalletId = WALLET_ID), expected = true),
+        BlockedRouteModel(KycFeatureEntry(WALLET_ID, KycOrigin(KycSource.ONBOARDING, kycCase = null)), expected = true),
         BlockedRouteModel(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, expected = true),
         BlockedRouteModel(
             TangemPayOnboardingFeatureEntry.TangemPayOnboarding(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink),
@@ -638,7 +640,7 @@ internal class AppsFlyerDeeplinkRouterTest {
     private fun blockedPredictionsRoutes(): List<FeatureEntry> = listOf(
         WelcomeFeatureEntry,
         OnboardingFeatureEntry(scanResponse = mockk()),
-        KycFeatureEntry(userWalletId = WALLET_ID),
+        KycFeatureEntry(userWalletId = WALLET_ID, origin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null)),
     )
 
     @Test

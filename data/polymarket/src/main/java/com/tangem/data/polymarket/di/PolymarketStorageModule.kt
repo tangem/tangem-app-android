@@ -32,7 +32,9 @@ import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.PolymarketCredentialsStore
 import com.tangem.domain.polymarket.PolymarketHeldPositionsStore
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
+import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStore
@@ -202,6 +204,7 @@ internal object PolymarketStorageModule {
         @ApplicationContext context: Context,
         dispatchers: CoroutineDispatcherProvider,
         scope: AppCoroutineScope,
+        serverClock: PolymarketServerClock,
     ): PolymarketPendingAuthorizationStore {
         return DefaultPolymarketPendingAuthorizationStore(
             secureStorage = AndroidSecureStorageV2(
@@ -218,13 +221,14 @@ internal object PolymarketStorageModule {
                     ),
                 ),
                 corruptionHandler = ReplaceFileCorruptionHandler {
-                    inFlightMarkersAfterCorruption(nowMillis = System.currentTimeMillis())
+                    inFlightMarkersAfterCorruption(nowMillis = serverClock.nowMillis())
                 },
                 scope = scope,
                 produceFile = { context.dataStoreFile(fileName = "polymarket_pending_authorization_in_flight") },
             ),
             json = Json { ignoreUnknownKeys = true },
             dispatchers = dispatchers,
+            clock = serverClock.asClock(),
         )
     }
 

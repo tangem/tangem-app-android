@@ -533,6 +533,26 @@ internal class PolymarketFastTradingBannerSourceTest {
         assertThat(actual).containsExactly(PolymarketFastTradingBanner.Activate)
     }
 
+    @Test
+    fun `GIVEN the injected source WHEN a banner is dismissed THEN the server time is stored`() = runTest {
+        // Arrange
+        val serverNow = NOW.plus(Duration.ofMinutes(2))
+        val injected = PolymarketFastTradingBannerSource(
+            observeFastTrading = observeFastTrading,
+            refreshFastTrading = refreshFastTrading,
+            bannerStore = bannerStore,
+            featureToggles = featureToggles,
+            getUserWallet = getUserWallet,
+            serverClock = { serverNow.toEpochMilli() },
+        )
+
+        // Act
+        injected.dismiss(WALLET_ID, PolymarketFastTradingBanner.Activate)
+
+        // Assert
+        coVerify(exactly = 1) { bannerStore.dismiss(WALLET_ID, ACTIVATE, serverNow) }
+    }
+
     @ParameterizedTest
     @MethodSource("provideDismissModels")
     fun `GIVEN a banner WHEN dismissed THEN stores the clock instant under its kind`(model: DismissModel) = runTest {

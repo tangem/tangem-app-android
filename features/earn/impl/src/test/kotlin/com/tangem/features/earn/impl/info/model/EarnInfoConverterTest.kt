@@ -2,10 +2,10 @@ package com.tangem.features.earn.impl.info.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.res.R as CoreR
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -828,7 +828,6 @@ internal class EarnInfoConverterTest {
             fiatAmount = null,
             fiatRate = fiatRate,
             priceChange = null,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(

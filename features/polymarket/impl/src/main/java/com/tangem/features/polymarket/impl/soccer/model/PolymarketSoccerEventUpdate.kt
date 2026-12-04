@@ -27,10 +27,15 @@ private fun PolymarketMarket.canUpdateFrom(next: PolymarketMarket?): Boolean =
     next != null && next.eventId == eventId && next.version == version &&
         next.outcomes.map { it.assetId }.toSet() == outcomes.map { it.assetId }.toSet()
 
-/** A market of a child event: the BFF serves those inside the match only, never by their own event id. */
-internal fun PolymarketSoccerEvent.findChildMarket(marketId: String): PolymarketMarket? =
-    tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }
-        .firstOrNull { it.id == marketId && it.eventId != id }
+internal val PolymarketSoccerEvent.displayIconUrl: String?
+    get() = iconUrl?.takeIf(String::isNotBlank)
+        ?: imageUrl?.takeIf(String::isNotBlank)
+        ?: league.imageUrl?.takeIf(String::isNotBlank)
+
+internal fun PolymarketMarket.withMatchIcon(match: PolymarketSoccerEvent): PolymarketMarket = copy(
+    iconUrl = iconUrl?.takeIf(String::isNotBlank) ?: match.displayIconUrl,
+    imageUrl = imageUrl?.takeIf(String::isNotBlank),
+)
 
 internal fun PolymarketSoccerEvent.hasCurrentMoneyline(update: PolymarketEvent): Boolean {
     val moneyline = tabs.find { it.key == PolymarketSoccerTab.Key.GAME_LINES }

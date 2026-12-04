@@ -10,6 +10,7 @@ import com.tangem.features.foryou.TokenSummaryBlockComponent
 import com.tangem.features.foryou.impl.components.state.AiInsightUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSentimentUM
 import com.tangem.features.foryou.impl.tokensummary.model.converter.TokenSentimentConverter
+import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import com.tangem.features.foryou.impl.tokensummaryblock.entity.TokenSummaryBlockUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.*
@@ -30,6 +31,7 @@ internal class TokenSummaryBlockModel @Inject constructor(
     paramsContainer: ParamsContainer,
     private val fetchCoinIndicatorsUseCase: FetchCoinIndicatorsUseCase,
     getCoinIndicatorsUpdatesUseCase: GetCoinIndicatorsUpdatesUseCase,
+    private val forYouFeatureToggles: ForYouFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<TokenSummaryBlockComponent.Params>()
@@ -44,22 +46,28 @@ internal class TokenSummaryBlockModel @Inject constructor(
         )
 
     init {
+        val isIndicatorsRequestPending = MutableStateFlow(true)
         modelScope.launch {
             fetchCoinIndicatorsUseCase(symbols = listOf(params.symbol))
+            isIndicatorsRequestPending.value = false
         }
 
         combine(
-            getCoinIndicatorsUpdatesUseCase().map { it[params.symbol.uppercase()] }.distinctUntilChanged(),
-            params.selectedPeriod,
-            params.isHostLoading.distinctUntilChanged(),
-        ) { coinIndicators, period, isHostLoading ->
+            flow = getCoinIndicatorsUpdatesUseCase().map { it[params.symbol.uppercase()] }.distinctUntilChanged(),
+            flow2 = params.selectedPeriod,
+            flow3 = params.isHostLoading.distinctUntilChanged(),
+            flow4 = isIndicatorsRequestPending,
+        ) { coinIndicators, period, isHostLoading, isRequestPending ->
             uiState.update { state ->
                 state.copy(
-                    sentiment = when {
-                        isHostLoading -> TokenSentimentUM.Loading
-                        coinIndicators != null ->
-                            TokenSentimentConverter(timeframe = period.timeframe).convert(coinIndicators)
-                        else -> TokenSentimentUM.Empty.NoResponse
+                    sentiment = if (isHostLoading) {
+                        TokenSentimentUM.Loading
+                    } else {
+                        val converter = TokenSentimentConverter(
+                            timeframe = period.timeframe,
+                            isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
+                        )
+                        coinIndicators?.let(converter::convert) ?: converter.convertNoResponse(isRequestPending)
                     },
                 )
             }

@@ -164,6 +164,25 @@ internal class PolymarketPositionResultModelTest {
         }
 
     @Test
+    fun `GIVEN the claim is unconfirmed without a receipt WHEN it returns THEN the positions are invalidated and the unconfirmed alert is shown`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            coEvery { claimInteractor.claim(any()) } returns PredictionClaimFailure.Unconfirmed(receipt = null).left()
+
+            // Act
+            model.onActionClick()
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(WALLET) }
+            verify(exactly = 1) {
+                messageSender.send(DialogMessage(message = resourceReference(R.string.prediction_claim_error_unconfirmed)))
+            }
+            verify(exactly = 0) { router.pop() }
+        }
+
+    @Test
     fun `GIVEN the relayer refuses the claim WHEN it returns THEN the positions are invalidated and an alert is shown`() =
         runTest {
             // Arrange

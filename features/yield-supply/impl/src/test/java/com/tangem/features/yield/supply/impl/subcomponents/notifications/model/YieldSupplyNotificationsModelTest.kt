@@ -3,9 +3,9 @@ package com.tangem.features.yield.supply.impl.subcomponents.notifications.model
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.extensions.networkIconResId
+import com.tangem.common.ui.notifications.NetworkFeeUnavailableAnalyticsEvent
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.NetworkFeeUnavailableAnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.domain.models.currency.CryptoCurrency

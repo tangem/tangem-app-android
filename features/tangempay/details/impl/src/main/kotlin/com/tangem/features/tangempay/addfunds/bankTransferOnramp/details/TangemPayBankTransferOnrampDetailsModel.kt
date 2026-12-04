@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.addfunds.bankTransferOnramp.details
 
 import androidx.compose.runtime.Stable
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -11,14 +12,17 @@ import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.domain.tangempay.model.BankDetails
 import com.tangem.domain.tangempay.usecase.GetOnrampFeesUseCase
+import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.Status
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesLoader
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUM
+import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUMConverter
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayRouteFeeUMConverter
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
-import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent.FeeSource
-import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent.RequisiteField
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -28,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @Suppress("LongParameterList")
@@ -35,8 +40,11 @@ import javax.inject.Inject
 @ModelScoped
 internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
     paramsContainer: ParamsContainer,
+    analyticsEventHandler: AnalyticsEventHandler,
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
+    private val getBankDetailsUseCase: GetBankDetailsUseCase,
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val getOnrampFeesUseCase: GetOnrampFeesUseCase,
     private val clipboardManager: ClipboardManager,
     private val shareManager: ShareManager,
@@ -44,19 +52,23 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankTransferOnrampDetailsComponent.Params>()
+    private val analytics = params.product.toBankDetailsAnalytics(analyticsEventHandler, moneyAccountFeatureToggles)
 
     private val requisitesConverter = TangemPayBankTransferOnrampRequisitesUMConverter(onCopyClick = ::onCopyClick)
     private val dailyDepositLimitConverter = TangemPayDailyDepositLimitUMConverter()
 
+    private val hasOnrampFees = params.product == TangemPayProduct.PAYMENT_ACCOUNT
+    private var bankCredentials: List<BankCredentials> = emptyList()
     private var selectedIndex = 0
-
     private val shownIndices = mutableSetOf<Int>()
+    private var isLoadFailureReported = false
 
-    private val selectedCredentials: BankCredentials get() = params.bankCredentials[selectedIndex]
+    private val selectedCredentials: BankCredentials get() = bankCredentials[selectedIndex]
 
     val uiState: StateFlow<TangemPayBankTransferOnrampDetailsScreenUM>
         field = MutableStateFlow(
             TangemPayBankTransferOnrampDetailsScreenUM(
+                status = Status.Loading,
                 tabs = persistentListOf(),
                 requisites = persistentListOf(),
                 fees = TangemPayOnrampFeesUM.Loading,
@@ -65,20 +77,30 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
                 dailyDepositLimit = null,
                 onShareClick = ::onShareClick,
                 onCloseClick = ::onCloseClick,
-            ).withSelectedRoute(index = selectedIndex),
+            ),
         )
 
     init {
-        reportSelectedShown()
-        val feeSource = params.feeSource
-        if (feeSource is FeeSource.Catalogue) loadCatalogueFees(feeSource.product)
+        val preloadedCredentials = params.preloadedCredentials
+        if (preloadedCredentials != null) showPreloadedCredentials(preloadedCredentials) else loadBankDetails()
     }
 
-    private fun loadCatalogueFees(product: TangemPayProduct) {
+    fun onCloseClick() {
+        router.pop()
+    }
+
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
+    private fun showPreloadedCredentials(credentials: List<BankCredentials>) {
+        showCredentials(credentials)
+        if (hasOnrampFees) loadOnrampFees()
+    }
+
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
+    private fun loadOnrampFees() {
         val feesLoader = TangemPayOnrampFeesLoader(
             getOnrampFeesUseCase = getOnrampFeesUseCase,
             userWalletId = params.userWalletId,
-            product = product,
+            product = params.product,
             scope = modelScope,
         )
         feesLoader.fees
@@ -87,8 +109,40 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
         feesLoader.load()
     }
 
-    fun onCloseClick() {
-        router.pop()
+    private fun loadBankDetails() {
+        modelScope.launch {
+            getBankDetailsUseCase(userWalletId = params.userWalletId, product = params.product).fold(
+                ifLeft = { onBankDetailsLoadFailed() },
+                ifRight = ::showBankDetails,
+            )
+        }
+    }
+
+    private fun showBankDetails(details: BankDetails) {
+        details.onrampFees?.let { fees ->
+            uiState.update { state -> state.copy(fees = TangemPayOnrampFeesUMConverter.convert(fees)) }
+        }
+        analytics.onDetailsLoaded(details.credentials)
+        showCredentials(details.credentials)
+    }
+
+    private fun showCredentials(credentials: List<BankCredentials>) {
+        bankCredentials = credentials
+        uiState.update { state -> state.copy(status = Status.Loaded).withSelectedRoute(index = selectedIndex) }
+        reportSelectedShown()
+    }
+
+    private fun onBankDetailsLoadFailed() {
+        if (!isLoadFailureReported) analytics.onLoadFailed()
+        isLoadFailureReported = true
+        uiState.update { state -> state.copy(status = Status.Error(onRetryClick = ::onRetryClick)) }
+    }
+
+    private fun onRetryClick() {
+        if (uiState.value.status !is Status.Error) return
+        analytics.onRetryClicked()
+        uiState.update { state -> state.copy(status = Status.Loading) }
+        loadBankDetails()
     }
 
     private fun onTabClick(index: Int) {
@@ -99,13 +153,13 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
     }
 
     private fun reportSelectedShown() {
-        if (shownIndices.add(selectedIndex)) params.analytics.onDetailsShown(selectedCredentials)
+        if (shownIndices.add(selectedIndex)) analytics.onDetailsShown(selectedCredentials)
     }
 
     private fun TangemPayBankTransferOnrampDetailsScreenUM.withSelectedRoute(
         index: Int,
     ): TangemPayBankTransferOnrampDetailsScreenUM {
-        val credentials = params.bankCredentials[index]
+        val credentials = bankCredentials[index]
         val isMxnEnabled = moneyAccountFeatureToggles.isMxnEnabled
         val selected = copy(
             tabs = createTabs(selectedIndex = index),
@@ -113,20 +167,18 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
             isSwiftWarningShown = !credentials.isSpei,
             minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials)?.takeIf { isMxnEnabled },
         )
-        return when (params.feeSource) {
-            is FeeSource.Catalogue -> selected.copy(
-                dailyDepositLimit = dailyDepositLimitConverter.convert(credentials),
-            )
-            FeeSource.Route -> selected.copy(
-                fees = TangemPayRouteFeeUMConverter.convert(credentials),
-                dailyDepositLimit = dailyDepositLimitConverter.convert(credentials)?.takeUnless { isMxnEnabled },
-            )
+        if (hasOnrampFees) {
+            return selected.copy(dailyDepositLimit = dailyDepositLimitConverter.convert(credentials))
         }
+        return selected.copy(
+            fees = TangemPayRouteFeeUMConverter.convert(credentials),
+            dailyDepositLimit = dailyDepositLimitConverter.convert(credentials)?.takeUnless { isMxnEnabled },
+        )
     }
 
     private fun createTabs(selectedIndex: Int): ImmutableList<TangemTabItemUM> {
-        if (params.bankCredentials.size < 2) return persistentListOf()
-        return params.bankCredentials.mapIndexed { index, credentials ->
+        if (bankCredentials.size < 2) return persistentListOf()
+        return bankCredentials.mapIndexed { index, credentials ->
             TangemTabItemUM.Content(
                 id = index.toString(),
                 label = stringReference(credentials.depositCurrencyCode),
@@ -137,12 +189,12 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
     }
 
     private fun onCopyClick(field: RequisiteField, value: String) {
-        params.analytics.onFieldCopied(field = field, credentials = selectedCredentials)
+        analytics.onFieldCopied(field = field, credentials = selectedCredentials)
         clipboardManager.setText(text = value, isSensitive = true)
     }
 
     private fun onShareClick() {
-        params.analytics.onShareClicked(selectedCredentials)
+        analytics.onShareClicked(selectedCredentials)
         val requisites = uiState.value.requisites
         shareManager.shareText(requisites.joinToString(separator = "\n") { "${it.key}: ${it.value}" })
     }

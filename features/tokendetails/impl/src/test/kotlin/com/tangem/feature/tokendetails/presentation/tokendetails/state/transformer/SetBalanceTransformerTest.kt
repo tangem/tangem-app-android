@@ -13,6 +13,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.currency.balance.AccruingBalanceContribution
 import com.tangem.domain.models.currency.balance.BalanceContribution
 import com.tangem.domain.models.network.Network
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.staking.model.BalanceItem
 import com.tangem.domain.staking.model.BalanceType
 import com.tangem.domain.staking.model.StakingBalance
@@ -555,12 +556,13 @@ internal class SetBalanceTransformerTest {
         fiatAmount = fiatAmount,
         fiatRate = fiatRate,
         priceChange = BigDecimal("2.5"),
-        yieldSupplyStatus = yieldSupplyStatus,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = mockk(relaxed = true),
         sources = sources,
-        contributions = contributions,
+        contributions = contributions + listOfNotNull(
+            yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+        ),
     )
 
     /**
@@ -612,7 +614,6 @@ internal class SetBalanceTransformerTest {
 
     private fun noQuoteValue(): CryptoCurrencyStatus.NoQuote = CryptoCurrencyStatus.NoQuote(
         amount = BigDecimal("5.0"),
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = mockk(relaxed = true),
@@ -633,7 +634,6 @@ internal class SetBalanceTransformerTest {
         fiatAmount = null,
         fiatRate = null,
         priceChange = null,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = mockk(relaxed = true),

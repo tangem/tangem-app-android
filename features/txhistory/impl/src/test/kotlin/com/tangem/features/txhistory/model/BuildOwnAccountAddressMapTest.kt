@@ -223,7 +223,6 @@ internal class BuildOwnAccountAddressMapTest {
             currency = currency,
             value = CryptoCurrencyStatus.NoQuote(
                 amount = BigDecimal.ONE,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = if (secondary.isEmpty()) {

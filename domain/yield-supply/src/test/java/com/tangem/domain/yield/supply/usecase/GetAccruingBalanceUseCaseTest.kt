@@ -63,7 +63,6 @@ internal class GetAccruingBalanceUseCaseTest {
                 .let { loaded ->
                     CryptoCurrencyStatus.NoQuote(
                         amount = loaded.amount,
-                        yieldSupplyStatus = null,
                         hasCurrentNetworkTransactions = false,
                         pendingTransactions = emptySet(),
                         networkAddress = loaded.networkAddress,

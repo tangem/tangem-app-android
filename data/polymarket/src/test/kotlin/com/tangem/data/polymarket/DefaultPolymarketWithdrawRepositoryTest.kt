@@ -1,11 +1,14 @@
 package com.tangem.data.polymarket
 
+import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.data.polymarket.error.PredictionWithdrawErrorResolver
 import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.model.PolymarketApprovalCall
+import com.tangem.domain.polymarket.model.PredictionWithdrawError
 import com.tangem.domain.polymarket.model.PredictionWithdrawalBatch
 import com.tangem.domain.polymarket.model.PredictionWithdrawalReceipt
 import com.tangem.domain.polymarket.model.PredictionWithdrawalState
@@ -15,6 +18,8 @@ import com.tangem.grow.datasource.polymarket.models.PolymarketRelayedBatchRespon
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
@@ -25,17 +30,34 @@ internal class DefaultPolymarketWithdrawRepositoryTest {
 
     private val polymarketApi: PolymarketApi = mockk()
     private val errorResolver: PredictionWithdrawErrorResolver = mockk()
+    private val networkConnectionManager: NetworkConnectionManager = mockk()
 
     private val repository = DefaultPolymarketWithdrawRepository(
         polymarketApi = polymarketApi,
         errorResolver = errorResolver,
         dispatchers = TestingCoroutineDispatcherProvider(),
+        networkConnectionManager = networkConnectionManager,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(polymarketApi, errorResolver)
+        clearMocks(polymarketApi, errorResolver, networkConnectionManager)
+        every { networkConnectionManager.isOnlineSync } returns true
     }
+
+    @Test
+    fun `GIVEN the device is offline WHEN submitted THEN NoConnection is returned and the API is not called`() =
+        runTest {
+            // Arrange
+            every { networkConnectionManager.isOnlineSync } returns false
+
+            // Act
+            val actual = repository.submit(walletId = WALLET_ID, batch = batch())
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawError.NoConnection.left())
+            coVerify(exactly = 0) { polymarketApi.submitWithdraw(any(), any()) }
+        }
 
     @Test
     fun `GIVEN a signed batch WHEN submitted THEN calls carries exactly one entry sent verbatim`() = runTest {

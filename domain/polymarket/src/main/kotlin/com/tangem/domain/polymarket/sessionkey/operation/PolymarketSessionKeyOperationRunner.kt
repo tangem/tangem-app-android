@@ -37,6 +37,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private typealias OperationResult = Either<PolymarketSessionKeyOperationFailure, PolymarketSessionKey>
 
+@Suppress("LongParameterList")
 class PolymarketSessionKeyOperationRunner(
     private val manage: ManagePolymarketSessionKeyInteractor,
     private val stateService: PolymarketSessionKeyStateService,
@@ -44,7 +45,7 @@ class PolymarketSessionKeyOperationRunner(
     private val bannerStore: PolymarketFastTradingBannerStore,
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
     private val appScope: AppCoroutineScope,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) : PolymarketSessionKeyOperationsInFlight {
 
     private val states = ConcurrentHashMap<UserWalletId, MutableStateFlow<PolymarketSessionKeyOperationState>>()
