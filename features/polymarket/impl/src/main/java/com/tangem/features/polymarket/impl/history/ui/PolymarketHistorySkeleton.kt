@@ -103,7 +103,10 @@ private fun PolymarketActivityRowSkeletonPreview() {
             Column(modifier = Modifier.fillMaxWidth().background(TangemTheme.colors3.bg.primary)) {
                 ActivityDateSkeleton()
                 PolymarketActivityRowSkeleton()
-                PolymarketActivityRow(state = ActivityRowPreviewProvider().values.first().state)
+                PolymarketActivityRow(
+                    state = ActivityRowPreviewProvider().values.first().state,
+                    isBalanceHidden = false,
+                )
             }
         }
     }
