@@ -406,8 +406,8 @@ class DefaultJointAccountDeepLinkHandlerTest {
             createHandler(
                 scope = this,
                 queryParams = mapOf(
-                    WALLET_ID_KEY to "011",
-                    ACCOUNT_ID_KEY to jointAccount.accountId.value,
+                    "user_wallet_id" to "011",
+                    "account_id" to jointAccount.accountId.value,
                     "type" to "joint_tokens",
                 ),
             )
