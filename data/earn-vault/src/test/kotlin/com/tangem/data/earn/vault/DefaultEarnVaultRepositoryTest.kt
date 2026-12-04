@@ -892,6 +892,19 @@ internal class DefaultEarnVaultRepositoryTest {
         }
 
         @Test
+        fun `GIVEN id with path segments WHEN getTransaction THEN UnknownTransaction and api not called`() = runTest {
+            // Arrange
+            val repository = createRepository()
+
+            // Act
+            val result = repository.getTransaction("../positions")
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.UnknownTransaction.left())
+            coVerify(exactly = 0) { api.getTransaction(any()) }
+        }
+
+        @Test
         fun `GIVEN api error WHEN getTransaction THEN mapped error`() = runTest {
             // Arrange
             coEvery { api.getTransaction(any()) } returns networkError()
@@ -911,12 +924,15 @@ internal class DefaultEarnVaultRepositoryTest {
             receivedAmount: BigDecimal? = null,
         ) = EarnVaultTransaction(
             id = id,
+            vaultId = "gteth",
             type = EarnVaultTransactionType.DEPOSIT,
             amount = amount,
             receivedAmount = receivedAmount,
             status = EarnVaultTransactionStatus.SUBMITTED,
             txHash = txHash,
+            settlementTxHash = null,
             expectedBy = null,
+            completedAt = null,
             errorCode = EarnVaultTransactionErrorCode.UNKNOWN,
         )
     }

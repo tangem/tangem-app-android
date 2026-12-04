@@ -30,13 +30,13 @@ internal class DefaultMoneyAccountStatusProducer @AssistedInject constructor(
     private val dispatchers: CoroutineDispatcherProvider,
 ) : MoneyAccountStatusProducer {
 
-    private val account = Account.Money(userWalletId = params.userWalletId)
+    private val account = Account.Money(userWalletId = params.userWalletId, currency = params.currency)
 
     override val fallback: Option<AccountStatus.Money>
         get() = AccountStatus.Money(account = account, value = MoneyAccountStatusValue.Empty).some()
 
     override fun produce(): Flow<AccountStatus.Money> {
-        return moneyAccountStatusesStore.get(userWalletId = params.userWalletId)
+        return moneyAccountStatusesStore.get(userWalletId = params.userWalletId, currency = params.currency)
             .map { status -> status?.value ?: MoneyAccountStatusValue.Empty }
             .mapOnConnectionLost(networkConnectionManager) { value ->
                 when (value) {

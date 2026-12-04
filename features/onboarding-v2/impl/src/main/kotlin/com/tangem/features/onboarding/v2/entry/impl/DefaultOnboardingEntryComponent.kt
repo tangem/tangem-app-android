@@ -23,6 +23,7 @@ import com.tangem.features.onboarding.v2.entry.impl.routing.OnboardingRoute
 import com.tangem.features.onboarding.v2.entry.impl.ui.OnboardingEntry
 import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.stepper.api.OnboardingStepperComponent
+import com.tangem.features.onboarding.v2.stepper.api.OnboardingStepperContributor
 import com.tangem.features.onboarding.v2.title.OnboardingTitle
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -156,7 +157,8 @@ internal class DefaultOnboardingEntryComponent @AssistedInject constructor(
         OnboardingEntry(
             modifier = modifier,
             stepperContent = { modifierParam ->
-                stepperComponent.Content(modifierParam)
+                val endButton = (innerStackState.active.instance as? OnboardingStepperContributor)?.stepperEndButton()
+                stepperComponent.Content(endButton = endButton, modifier = modifierParam)
             },
             childStack = innerStackState,
         )

@@ -13,6 +13,8 @@ sealed interface PredictionWithdrawError : PolymarketError {
 
     data object WalletNotAuthorized : PredictionWithdrawError
 
+    data class ForeignDepositWallet(val detail: String?) : PredictionWithdrawError
+
     /** `409` — the (deposit wallet, nonce) pair is taken by a different withdrawal. */
     data class NonceTaken(val detail: String?) : PredictionWithdrawError
 
@@ -27,6 +29,8 @@ sealed interface PredictionWithdrawError : PolymarketError {
     data object NotFound : PredictionWithdrawError
 
     data object Network : PredictionWithdrawError
+
+    data object NoConnection : PredictionWithdrawError
 
     data class Unexpected(val httpCode: Int?, val detail: String?) : PredictionWithdrawError
 }

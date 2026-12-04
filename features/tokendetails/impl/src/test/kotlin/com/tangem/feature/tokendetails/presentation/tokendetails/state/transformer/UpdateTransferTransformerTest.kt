@@ -2,7 +2,7 @@ package com.tangem.feature.tokendetails.presentation.tokendetails.state.transfor
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.TransferAnalyticsEvent
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
 import com.tangem.core.ui.extensions.stringReference
@@ -17,6 +17,9 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDeta
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDetailsUM
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TransferUM
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.ZeroBalanceActionsUM
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents.TransferButton
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -27,6 +30,9 @@ class UpdateTransferTransformerTest {
 
     private val clickIntents: TokenDetailsClickIntents = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val manageFundsAnalyticsEvents: ExternalManageFundsAnalyticsEvents = mockk {
+        every { transferButtonClicked(any()) } answers { transferButtonEvent(firstArg()) }
+    }
     private val onActionDispatched: () -> Unit = mockk(relaxed = true)
 
     @Test
@@ -115,7 +121,7 @@ class UpdateTransferTransformerTest {
 
         // THEN
         verifyOrder {
-            analyticsEventHandler.send(ofType<TransferAnalyticsEvent.ButtonSend>())
+            analyticsEventHandler.send(transferButtonEvent(TransferButton.Send))
             onActionDispatched.invoke()
             clickIntents.onSendClick(ScenarioUnavailabilityReason.None)
         }
@@ -134,7 +140,7 @@ class UpdateTransferTransformerTest {
 
         // THEN
         verifyOrder {
-            analyticsEventHandler.send(ofType<TransferAnalyticsEvent.ButtonSell>())
+            analyticsEventHandler.send(transferButtonEvent(TransferButton.Sell))
             onActionDispatched.invoke()
             clickIntents.onSellClick(ScenarioUnavailabilityReason.None)
         }
@@ -230,7 +236,7 @@ class UpdateTransferTransformerTest {
 
         // THEN
         verifyOrder {
-            analyticsEventHandler.send(ofType<TransferAnalyticsEvent.ButtonSwap>())
+            analyticsEventHandler.send(transferButtonEvent(TransferButton.Swap))
             onActionDispatched.invoke()
             clickIntents.onSwapClick(ScenarioUnavailabilityReason.None)
         }
@@ -353,7 +359,7 @@ class UpdateTransferTransformerTest {
 
         // Assert
         verifyOrder {
-            analyticsEventHandler.send(ofType<TransferAnalyticsEvent.ButtonSwapAndSend>())
+            analyticsEventHandler.send(transferButtonEvent(TransferButton.SwapAndSend))
             onActionDispatched.invoke()
             clickIntents.onSwapAndSendClick(ScenarioUnavailabilityReason.None)
         }
@@ -396,7 +402,7 @@ class UpdateTransferTransformerTest {
         // Assert
         assertThat(content.swap?.isEnabled).isTrue()
         verifyOrder {
-            analyticsEventHandler.send(ofType<TransferAnalyticsEvent.ButtonSwapAndSend>())
+            analyticsEventHandler.send(transferButtonEvent(TransferButton.SwapAndSend))
             onActionDispatched.invoke()
             clickIntents.onSwapAndSendClick(ScenarioUnavailabilityReason.JointAccount)
         }
@@ -445,9 +451,12 @@ class UpdateTransferTransformerTest {
         networkSource = networkSource,
         clickIntents = clickIntents,
         analyticsEventHandler = analyticsEventHandler,
+        manageFundsAnalyticsEvents = manageFundsAnalyticsEvents,
         onActionDispatched = onActionDispatched,
         isJointAccount = isJointAccount,
     )
+
+    private fun transferButtonEvent(button: TransferButton) = AnalyticsEvent(category = "Transfer", event = button.name)
 
     private fun initialState(): TokenDetailsUM = TokenDetailsUM(
         topAppBarUM = TokenDetailsTopAppBarUM(

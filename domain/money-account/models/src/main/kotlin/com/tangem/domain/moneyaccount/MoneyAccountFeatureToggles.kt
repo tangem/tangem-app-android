@@ -5,4 +5,5 @@ interface MoneyAccountFeatureToggles {
     val isYieldModeEnabled: Boolean
     val isBankWithdrawFeeBreakdownEnabled: Boolean
     val isEurEnabled: Boolean
+    val isBankDetailsScreenLoadingEnabled: Boolean
 }

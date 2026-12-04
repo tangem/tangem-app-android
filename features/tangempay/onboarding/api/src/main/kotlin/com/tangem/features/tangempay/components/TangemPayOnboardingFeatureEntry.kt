@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.components
 
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.wallet.UserWalletId
 
 sealed interface TangemPayOnboardingFeatureEntry : FeatureEntry {
@@ -14,6 +15,7 @@ sealed interface TangemPayOnboardingFeatureEntry : FeatureEntry {
             ) : Mode()
             data class ContinueOnboarding(
                 val userWalletId: UserWalletId,
+                val kycOrigin: KycOrigin,
             ) : Mode()
             data class FirstSetup(
                 val userWalletId: UserWalletId,

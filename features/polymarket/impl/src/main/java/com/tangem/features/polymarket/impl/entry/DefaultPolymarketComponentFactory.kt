@@ -14,7 +14,10 @@ internal class DefaultPolymarketComponentFactory @Inject constructor(
     override fun create(context: AppComponentContext, entry: PolymarketFeatureEntry): ComposableContentComponent {
         return polymarketComponentFactory.create(
             context = context,
-            params = PolymarketComponent.Params(userWalletId = entry.userWalletId),
+            params = PolymarketComponent.Params(
+                userWalletId = entry.userWalletId,
+                isFromDeeplink = entry.isFromDeeplink,
+            ),
         )
     }
 }

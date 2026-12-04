@@ -29,13 +29,14 @@ import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketApiCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Clock
 
 class SignPolymarketSessionKeyBatchesInteractor(
     private val signingSession: PolymarketSigningSession,
     private val deriveAddresses: DerivePolymarketAddressesUseCase,
     private val getRelayerNonce: GetPolymarketRelayerNonceUseCase,
     private val getApiCredentials: GetPolymarketApiCredentialsUseCase,
-    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val clock: Clock,
 ) {
 
     suspend operator fun invoke(
@@ -70,7 +71,7 @@ class SignPolymarketSessionKeyBatchesInteractor(
             .let { it ?: PolymarketOnboardingError.Network.left() }
             .mapLeft(PolymarketSessionKeyError::PreparationFailed)
             .bind()
-        val now = nowMillis()
+        val now = clock.millis()
         val validUntil = PolymarketSessionKeyCalls.validUntil(now)
         Prepared(
             addresses = addresses,

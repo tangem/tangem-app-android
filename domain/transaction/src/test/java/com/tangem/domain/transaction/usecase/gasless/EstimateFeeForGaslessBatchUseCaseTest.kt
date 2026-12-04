@@ -29,6 +29,7 @@ import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.tokens.repository.CurrencyChecksRepository
 import com.tangem.domain.transaction.GaslessTransactionRepository
@@ -205,15 +206,7 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
     fun `GIVEN Enter and the operation token liquid balance is below the fee WHEN invoke THEN native fee`() =
         runTest {
             // Arrange — the total is large, but almost all of it is still held by an inactive module.
-            val operationTokenStatus = usdcStatus(
-                balance = BigDecimal("100"),
-                yieldSupplyStatus = YieldSupplyStatus(
-                    isActive = false,
-                    isInitialized = true,
-                    isAllowedToSpend = true,
-                    effectiveProtocolBalance = BigDecimal("99.999999"),
-                ),
-            )
+            val operationTokenStatus = usdcStatusWithLiquid(liquid = BigDecimal("0.000001"))
             givenAccountStatusList(coinStatus(balance = BigDecimal.ZERO), operationTokenStatus)
 
             // Act
@@ -776,22 +769,20 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
         value = loadedValue(amount = balance, fiatRate = BigDecimal("3000"), yieldSupplyStatus = null),
     )
 
-    private fun usdcStatus(balance: BigDecimal, yieldSupplyStatus: YieldSupplyStatus? = notInitializedYield()) =
+    private fun usdcStatus(balance: BigDecimal, yieldSupplyStatus: YieldSupplyStatus? = null) =
         CryptoCurrencyStatus(
             currency = usdc,
             value = loadedValue(amount = balance, fiatRate = BigDecimal.ONE, yieldSupplyStatus = yieldSupplyStatus),
         )
 
-    /** Total of 100 with the rest held by an inactive module, so only [liquid] can pay. */
-    private fun usdcStatusWithLiquid(liquid: BigDecimal) = usdcStatus(
-        balance = TOTAL_BALANCE,
-        yieldSupplyStatus = YieldSupplyStatus(
-            isActive = false,
-            isInitialized = true,
-            isAllowedToSpend = true,
-            effectiveProtocolBalance = TOTAL_BALANCE - liquid,
-        ),
-    )
+    /**
+     * Total of 100 with the rest held by an inactive module, so only [liquid] can pay. An inactive position carries
+     * no yield status, so the module balance is read from the chain.
+     */
+    private fun usdcStatusWithLiquid(liquid: BigDecimal): CryptoCurrencyStatus {
+        coEvery { gaslessYieldRepository.getEffectiveProtocolBalance(any(), usdc) } returns TOTAL_BALANCE - liquid
+        return usdcStatus(balance = TOTAL_BALANCE)
+    }
 
     /** The token fee does not depend on the balance, so a run with plenty of liquid measures it. */
     private suspend fun enterTokenFeeAmount(): BigDecimal {
@@ -817,7 +808,9 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
             fiatAmount = amount * fiatRate,
             fiatRate = fiatRate,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = yieldSupplyStatus,
+            contributions = listOfNotNull(
+                yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+            ),
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(NetworkAddress.Address(EOA, NetworkAddress.Address.Type.Primary)),
@@ -827,13 +820,6 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
                 stakingBalanceSource = StatusSource.ACTUAL,
             ),
         )
-
-    private fun notInitializedYield() = YieldSupplyStatus(
-        isActive = false,
-        isInitialized = false,
-        isAllowedToSpend = false,
-        effectiveProtocolBalance = null,
-    )
 
     private fun activeYieldStatus(effectiveProtocolBalance: BigDecimal) = YieldSupplyStatus(
         isActive = true,

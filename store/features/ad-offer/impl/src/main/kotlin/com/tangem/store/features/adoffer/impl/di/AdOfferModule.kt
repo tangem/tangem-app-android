@@ -1,6 +1,7 @@
 package com.tangem.store.features.adoffer.impl.di
 
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
@@ -27,6 +28,10 @@ internal interface AdOfferModule {
     @Binds
     @IntoSet
     fun bindAppsFlyerDeepLinkValueHandler(impl: DefaultAdOfferKeyReceiver): AppsFlyerDeepLinkValueHandler
+
+    @Binds
+    @IntoSet
+    fun bindAppsFlyerResponseHandler(impl: DefaultAdOfferKeyReceiver): AppsFlyerResponseHandler
 
     @Binds
     @Singleton

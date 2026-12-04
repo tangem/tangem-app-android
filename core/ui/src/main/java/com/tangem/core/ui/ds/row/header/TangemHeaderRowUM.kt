@@ -1,9 +1,9 @@
 package com.tangem.core.ui.ds.row.header
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.row.TangemRowUM
 import com.tangem.core.ui.ds.row.internal.TangemRowTailUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 
 /**

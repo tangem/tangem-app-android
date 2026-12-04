@@ -21,7 +21,7 @@ class PolymarketDepositWalletLock(
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
     private val withdrawals: PredictionWithdrawalStore,
     private val appScope: CoroutineScope,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     private val holders = ConcurrentHashMap<UserWalletId, MutableStateFlow<Holder?>>()
@@ -154,7 +154,7 @@ class PolymarketDepositWalletLock(
         fun releaseWhen(pollEvery: Duration, isSettled: suspend () -> Boolean)
     }
 
-    enum class Busy { FAST_TRADING_CHANGE, WITHDRAWAL, CLAIM, APPROVALS }
+    enum class Busy { FAST_TRADING_CHANGE, WITHDRAWAL, CLAIM, UNCONFIRMED_CLAIM, APPROVALS }
 
     private inner class SectionImpl(
         private val userWalletId: UserWalletId,

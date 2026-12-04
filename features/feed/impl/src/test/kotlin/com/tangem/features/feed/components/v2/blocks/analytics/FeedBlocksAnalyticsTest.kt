@@ -86,6 +86,20 @@ internal class FeedBlocksAnalyticsTest {
     }
 
     @Test
+    fun `GIVEN full shtorka WHEN the Packs card clicked THEN Collectibles is reported`() {
+        // Act
+        analytics.onProductCardClicked(ProductCard.Collectibles)
+
+        // Assert
+        val event = capturedEvent()
+        assertThat(event.id).isEqualTo("[Markets] Product Card Clicked")
+        assertThat(event.params).containsExactly(
+            "Product Card", "Collectibles",
+            "Shtorka State", "Full",
+        )
+    }
+
+    @Test
     fun `GIVEN full shtorka WHEN for you clicked THEN only state reported`() {
         // Act
         analytics.onForYouClicked()

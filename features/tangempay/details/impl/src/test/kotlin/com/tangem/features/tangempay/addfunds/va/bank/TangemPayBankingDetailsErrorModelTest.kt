@@ -1,3 +1,5 @@
+@file:RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
+
 package com.tangem.features.tangempay.addfunds.va.bank
 
 import arrow.core.Either
@@ -8,6 +10,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.utils.annotations.RemoveWithToggle
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify

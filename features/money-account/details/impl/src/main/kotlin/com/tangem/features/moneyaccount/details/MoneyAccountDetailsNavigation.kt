@@ -1,6 +1,7 @@
 package com.tangem.features.moneyaccount.details
 
 import com.tangem.domain.models.TokenReceiveConfig
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -12,6 +13,7 @@ internal sealed class MoneyAccountDetailsNavigation {
     @Serializable
     data class Receive(val config: TokenReceiveConfig) : MoneyAccountDetailsNavigation()
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     @Serializable
     data object BankDetailsError : MoneyAccountDetailsNavigation()
 

@@ -79,6 +79,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigDecimal
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
@@ -127,24 +128,23 @@ internal class EarnPickerModel @Inject constructor(
 
     private val summaries: Flow<EarnProductSummaries> = summarySupplier(params.userWalletId)
 
-    /** Bumped by Retry: a `state()` that failed has completed, so only a new collection can see the refreshed data. */
-    private val stateRestarts = MutableStateFlow(0)
+    /** One subscription per offer for the lifetime of the screen, so switching cards shows the known state at once. */
+    private val offerStates = ConcurrentHashMap<EarnProductId, OfferState>()
 
-    private val selection: StateFlow<Selection?> = selectedId
-        .combine(stateRestarts) { id, _ -> id }
+    /** The selected id and its state change together: a frame with the new id and the old state would show Loading. */
+    private val pick: StateFlow<Pick> = selectedId
         .flatMapLatest { id ->
             val product = id?.let(registry::find)
             if (id == null || product == null) {
-                flowOf(null)
+                flowOf(Pick(offerId = id, selection = null))
             } else {
-                product.state(paramsOf(id))
-                    .map { Selection(id, product, it) }
-                    .catch { error ->
-                        TangemLogger.e("Earn picker: state of ${id.value} failed", error)
-                        emit(Selection(id, product, EarnProductState.Unavailable))
-                    }
+                offerStateOf(id, product).state.map { Pick(offerId = id, selection = Selection(id, product, it)) }
             }
         }
+        .stateIn(modelScope, SharingStarted.Eagerly, Pick(offerId = params.preselected, selection = null))
+
+    private val selection: StateFlow<Selection?> = pick
+        .map { it.selection }
         .stateIn(modelScope, SharingStarted.Eagerly, null)
 
     /** `null` until the balance is known, and when the wallet has no status for the currency. */
@@ -197,10 +197,9 @@ internal class EarnPickerModel @Inject constructor(
 
         combine(
             flow = summaries,
-            flow2 = selection,
+            flow2 = pick,
             flow3 = ethBalance,
-            flow4 = selectedId,
-            flow5 = capacity,
+            flow4 = capacity,
             transform = ::createUiState,
         )
             .flowOn(dispatchers.default)
@@ -236,7 +235,17 @@ internal class EarnPickerModel @Inject constructor(
         if (!isPending) hasSettled.set(true)
         resolveSelection(currencySummaries, isPending)
         redirectToActive(currencySummaries)
+        if (!isPending) prefetchStates(currencySummaries)
     }
+
+    private fun prefetchStates(currencySummaries: List<EarnProductSummary>) {
+        currencySummaries.forEach { summary ->
+            registry.find(summary.productId)?.let { product -> offerStateOf(summary.productId, product) }
+        }
+    }
+
+    private fun offerStateOf(id: EarnProductId, product: EarnProduct): OfferState =
+        offerStates.computeIfAbsent(id) { OfferState(id, product) }
 
     /**
      * A frame is usually partial at first (pending: the fastest product only), so nothing is chosen from it. A selection
@@ -268,11 +277,11 @@ internal class EarnPickerModel @Inject constructor(
     /** Cards and content both come from `selectedId`; until its `state()` answers, the content is `Loading`. */
     private fun createUiState(
         frame: EarnProductSummaries,
-        selection: Selection?,
+        pick: Pick,
         ethBalance: BigDecimal?,
-        selectedId: EarnProductId?,
         capacityFrame: CapacityFrame,
     ): Frame {
+        val selectedId = pick.offerId
         val currencySummaries = frame[params.cryptoCurrency.id]
         val isPending = frame.isPending(params.cryptoCurrency.id)
         val chosen = selectedId?.let(registry::find)
@@ -283,10 +292,9 @@ internal class EarnPickerModel @Inject constructor(
             selectedId == null || chosen == null || isAwaitingSelection(selectedId, currencySummaries) ->
                 Frame(converter.initial(intents = this))
             else -> {
-                val current = selection?.takeIf { it.offerId == selectedId }
-                val state = current?.state ?: EarnProductState.Loading
+                val state = pick.selection?.state ?: EarnProductState.Loading
                 val capacity = capacityOf(
-                    selection = current,
+                    selection = pick.selection,
                     balance = ethBalance,
                     frame = capacityFrame,
                 )
@@ -461,7 +469,7 @@ internal class EarnPickerModel @Inject constructor(
                     TangemLogger.e("Earn picker: refresh of ${offerId.value} failed", it)
                 }
             }.await()
-            stateRestarts.update { it + 1 }
+            offerStateOf(offerId, product).restart()
         }
     }
 
@@ -531,7 +539,28 @@ internal class EarnPickerModel @Inject constructor(
     private fun paramsOf(offerId: EarnProductId) =
         EarnProduct.Params(userWalletId = params.userWalletId, currency = params.cryptoCurrency, productId = offerId)
 
+    private inner class OfferState(id: EarnProductId, product: EarnProduct) {
+
+        /** Bumped by Retry: a `state()` that failed has completed, so only a new collection can see the refreshed data. */
+        private val restarts = MutableStateFlow(0)
+
+        val state: StateFlow<EarnProductState> = restarts
+            .flatMapLatest {
+                product.state(paramsOf(id)).catch { error ->
+                    TangemLogger.e("Earn picker: state of ${id.value} failed", error)
+                    emit(EarnProductState.Unavailable)
+                }
+            }
+            .stateIn(modelScope, SharingStarted.Eagerly, EarnProductState.Loading)
+
+        fun restart() {
+            restarts.update { it + 1 }
+        }
+    }
+
     private data class Selection(val offerId: EarnProductId, val product: EarnProduct, val state: EarnProductState)
+
+    private data class Pick(val offerId: EarnProductId?, val selection: Selection?)
 
     private data class Shown(
         val offerId: EarnProductId,

@@ -103,6 +103,9 @@ internal class TangemPayCampaignModel @Inject constructor(
         }
     }
 
+    // The campaign selector lists no added wallets: it is opened without them
+    override fun onAddedWalletSelected(userWalletId: UserWalletId) = Unit
+
     override fun onWalletSelectorDismiss() {
         bottomSheetNavigation.dismiss()
     }

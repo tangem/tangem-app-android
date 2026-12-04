@@ -31,8 +31,8 @@ class GetTangemPayProductsAvailabilityUseCase(
                 !isMoneyAccountPathOccupiedUseCase(userWalletId, MONEY_ACCOUNT_DERIVATION_PATH)
         }
         TangemPayProduct.BANKING_ACCOUNT_EUR -> {
-            val moneyAccount = summary.moneyAccountEur.activation
-            moneyAccount.status.canStartActivation &&
+            val moneyAccount = summary.moneyAccountEur?.activation
+            moneyAccount != null && moneyAccount.status.canStartActivation &&
                 !isMoneyAccountPathOccupiedUseCase(userWalletId, MONEY_ACCOUNT_EUR_DERIVATION_PATH)
         }
         TangemPayProduct.PAYMENT_ACCOUNT -> {

@@ -3,6 +3,7 @@ package com.tangem.data.earn.vault
 import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import arrow.core.right
 import com.tangem.core.local.datastore.RuntimeStateStore
 import com.tangem.core.remote.response.ApiResponse
@@ -239,7 +240,11 @@ internal class DefaultEarnVaultRepository @Inject constructor(
 
     override suspend fun getTransaction(id: String): Either<EarnVaultError, EarnVaultTransaction> =
         withContext(dispatchers.io) {
-            either { convertTransaction(bodyOf(api.getTransaction(id))) }
+            either {
+                // The id may come from a push and goes into the request path
+                ensure(PLAIN_ID.matches(id)) { EarnVaultError.UnknownTransaction }
+                convertTransaction(bodyOf(api.getTransaction(id)))
+            }
         }
 
     private suspend fun Raise<EarnVaultError>.convertTransaction(dto: EarnVaultTransactionDto): EarnVaultTransaction {
@@ -306,5 +311,6 @@ internal class DefaultEarnVaultRepository @Inject constructor(
         const val POSITIONS_REUSE_MILLIS = 60 * 1000L
         const val FIND_LIMIT = 20
         const val MAX_ERROR_LENGTH = 1000
+        val PLAIN_ID = Regex("[A-Za-z0-9_-]+")
     }
 }

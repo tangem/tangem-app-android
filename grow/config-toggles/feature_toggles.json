@@ -90,5 +90,9 @@
     {
         "name": "AND_16208_SEND_WITH_SWAP_FEE_FOR_SENT_AMOUNT_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19864_TOKEN_OUTLOOK_STATES_ENABLED",
+        "version": "undefined"
     }
 ]

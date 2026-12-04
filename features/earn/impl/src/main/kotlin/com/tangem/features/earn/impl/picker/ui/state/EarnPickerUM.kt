@@ -3,7 +3,7 @@ package com.tangem.features.earn.impl.picker.ui.state
 import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.button.TangemButtonUM
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.earn.api.ui.EarnRowUM
 import com.tangem.features.earn.impl.ui.EarnIncentiveUM

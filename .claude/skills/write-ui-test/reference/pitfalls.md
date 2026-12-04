@@ -23,7 +23,7 @@ step 3). The reviewer (`reference/reviewer.md`) checks the diff against the same
   `assertIsNotEnabled()` works and `assertHasNoClickAction()` fails. `ACTION_BUTTON` has three
   implementations, and the tag means something different on each:
   - `components/buttons/actions/Actions.kt`: the tagged node is the clickable. It exposes `Disabled`.
-  - `ds/button/action/ActionButtons.kt`: the tagged `Column` gets `disabled()` but no click action.
+  - `ds2/button/ActionButtons.kt`: the tagged `Column` gets `disabled()` but no click action.
   - `TangemPayActionButton` (Payment account): the tagged `Column` carries neither. The clickable is
     the inner `TangemButton`: match it with `withdrawButtonControl` / `addFundsButtonControl`.
 
