@@ -1,8 +1,10 @@
 package com.tangem.features.earn.vault.impl.di
 
 import com.tangem.features.earn.vault.impl.transaction.DefaultVaultBatchSender
+import com.tangem.features.earn.vault.impl.transaction.DefaultVaultGaslessSender
 import com.tangem.features.earn.vault.impl.transaction.DefaultVaultTransactions
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchSender
+import com.tangem.features.earn.vault.impl.transaction.VaultGaslessSender
 import com.tangem.features.earn.vault.impl.transaction.VaultTransactions
 import dagger.Binds
 import dagger.Module
@@ -18,4 +20,7 @@ internal interface VaultTransactionsModule {
 
     @Binds
     fun bindBatchSender(impl: DefaultVaultBatchSender): VaultBatchSender
+
+    @Binds
+    fun bindGaslessSender(impl: DefaultVaultGaslessSender): VaultGaslessSender
 }

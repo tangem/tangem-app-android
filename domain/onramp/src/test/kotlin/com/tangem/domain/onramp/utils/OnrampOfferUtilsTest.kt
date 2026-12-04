@@ -1,12 +1,7 @@
 package com.tangem.domain.onramp.utils
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.domain.onramp.model.OnrampAmount
-import com.tangem.domain.onramp.model.OnrampPaymentMethod
-import com.tangem.domain.onramp.model.OnrampProvider
-import com.tangem.domain.onramp.model.OnrampProviderInfo
-import com.tangem.domain.onramp.model.OnrampQuote
-import com.tangem.domain.onramp.model.PaymentMethodType
+import com.tangem.domain.onramp.model.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -134,6 +129,7 @@ internal class OnrampOfferUtilsTest {
         toAmount = amount(amount),
         minFromAmount = null,
         maxFromAmount = null,
+        maxDurationSeconds = null,
     )
 
     private fun amount(value: Number) = OnrampAmount(

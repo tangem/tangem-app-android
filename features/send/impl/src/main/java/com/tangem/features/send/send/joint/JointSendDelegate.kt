@@ -3,7 +3,6 @@ package com.tangem.features.send.send.joint
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.flatMap
-import arrow.core.left
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
@@ -14,11 +13,16 @@ import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
+import com.tangem.domain.jointaccount.model.JointOperationIntent
+import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeGasToken
+import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointYieldIntentFactory
+import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.CreateJointOperationUseCase
 import com.tangem.domain.models.account.Account
@@ -26,6 +30,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationUM
@@ -45,6 +50,8 @@ internal class JointSendDelegate @Inject constructor(
     private val payloadCodec: JointTransferPayloadCodec,
     private val networkReader: JointNetworkReader,
     private val gasTokenResolver: JointGasTokenResolver,
+    private val yieldIntentFactory: JointYieldIntentFactory,
+    private val yieldCodec: JointYieldPayloadCodec,
 ) {
 
     suspend fun findJointAccount(userWalletId: UserWalletId, account: Account.Joint): JointAccount? {
@@ -84,19 +91,23 @@ internal class JointSendDelegate @Inject constructor(
     /** The estimate reuses the [SafeTxGasBuilder] the creation path signs with, so both see the same figure */
     suspend fun loadFee(
         userWalletId: UserWalletId,
-        currency: CryptoCurrency,
+        currencyStatus: CryptoCurrencyStatus,
         amountUM: AmountState,
         destinationUM: DestinationUM,
-    ): Either<GetFeeError, TransactionFee> {
-        val intent = JointTransferIntentFactory.create(amountUM, destinationUM, currency)
-            ?: return GetFeeError.DataError(IllegalStateException("The joint transfer form is incomplete")).left()
-        val call = payloadCodec.encode(intent)
-            ?: return GetFeeError.DataError(IllegalStateException("The joint transfer cannot be encoded")).left()
+    ): Either<GetFeeError, TransactionFee> = either {
+        val network = currencyStatus.currency.network
+        val call = createFeeCall(
+            userWalletId = userWalletId,
+            currencyStatus = currencyStatus,
+            amountUM = amountUM,
+            destinationUM = destinationUM,
+        ).bind()
 
-        return gasBuilder
-            .build(userWalletId = userWalletId, network = currency.network, call = call, gasToken = SafeGasToken.Coin)
-            .map(JointSendFeeConverter(network = currency.network)::convert)
+        gasBuilder
+            .build(userWalletId = userWalletId, network = network, call = call, gasToken = SafeGasToken.Coin)
+            .map(JointSendFeeConverter(network = network)::convert)
             .mapLeft(GetFeeError::DataError)
+            .bind()
     }
 
     /**
@@ -109,18 +120,19 @@ internal class JointSendDelegate @Inject constructor(
     suspend fun loadFeeExtended(
         userWalletId: UserWalletId,
         account: Account.Joint,
-        currency: CryptoCurrency,
+        currencyStatus: CryptoCurrencyStatus,
         feeCoinStatus: CryptoCurrencyStatus,
         feeCurrencyStatus: CryptoCurrencyStatus?,
         amountUM: AmountState,
         destinationUM: DestinationUM,
     ): Either<GetFeeError, TransactionFeeExtended> = either {
-        val intent = ensureNotNull(JointTransferIntentFactory.create(amountUM, destinationUM, currency)) {
-            GetFeeError.DataError(IllegalStateException("The joint transfer form is incomplete"))
-        }
-        val call = ensureNotNull(payloadCodec.encode(intent)) {
-            GetFeeError.DataError(IllegalStateException("The joint transfer cannot be encoded"))
-        }
+        val currency = currencyStatus.currency
+        val call = createFeeCall(
+            userWalletId = userWalletId,
+            currencyStatus = currencyStatus,
+            amountUM = amountUM,
+            destinationUM = destinationUM,
+        ).bind()
         val coinSafeTx = gasBuilder
             .build(userWalletId = userWalletId, network = currency.network, call = call, gasToken = SafeGasToken.Coin)
             .mapLeft(GetFeeError::DataError)
@@ -205,21 +217,70 @@ internal class JointSendDelegate @Inject constructor(
 
     suspend fun prepareOperation(
         account: Account.Joint,
-        currency: CryptoCurrency,
+        currencyStatus: CryptoCurrencyStatus,
         amount: BigDecimal,
         destinationUM: DestinationUM,
         feeToken: CryptoCurrency.Token?,
     ): Either<JointOperationCreateError, PreparedJointOperation.Creation> = either {
-        val intent = ensureNotNull(JointTransferIntentFactory.create(amount, destinationUM, currency)) {
+        val currency = currencyStatus.currency
+        val network = currency.network
+        val transfer = ensureNotNull(JointTransferIntentFactory.create(amount, destinationUM, currency)) {
             JointOperationCreateError.InvalidPayload
         }
-        val gasToken = resolveGasToken(network = currency.network, feeToken = feeToken)
+        val intent = createIntent(account.accountId.userWalletId, currencyStatus, transfer).bind()
+        val gasToken = resolveGasToken(network = network, feeToken = feeToken)
             .mapLeft(JointOperationCreateError::Failed)
             .bind()
 
-        createJointOperationUseCase
-            .prepare(account = account, network = currency.network, intent = intent, gasToken = gasToken)
+        when (intent) {
+            is JointOperationIntent.Transfer -> createJointOperationUseCase
+                .prepare(account = account, network = network, intent = intent.transfer, gasToken = gasToken)
+            is JointOperationIntent.Yield -> createJointOperationUseCase
+                .prepareYield(account = account, network = network, intent = intent.yield, gasToken = gasToken)
+        }.bind()
+    }
+
+    private suspend fun createFeeCall(
+        userWalletId: UserWalletId,
+        currencyStatus: CryptoCurrencyStatus,
+        amountUM: AmountState,
+        destinationUM: DestinationUM,
+    ): Either<GetFeeError, SafeInnerCall> = either {
+        val currency = currencyStatus.currency
+        val transfer = ensureNotNull(JointTransferIntentFactory.create(amountUM, destinationUM, currency)) {
+            GetFeeError.DataError(IllegalStateException("The joint transfer form is incomplete"))
+        }
+        val intent = createIntent(userWalletId, currencyStatus, transfer)
+            .mapLeft { GetFeeError.DataError(IllegalStateException("The Yield Module address is not read")) }
             .bind()
+        val call = when (intent) {
+            is JointOperationIntent.Transfer -> payloadCodec.encode(intent.transfer)
+            is JointOperationIntent.Yield -> yieldCodec.encode(intent.yield)?.singleOrNull()
+        }
+
+        ensureNotNull(call) { GetFeeError.DataError(IllegalStateException("The joint transfer cannot be encoded")) }
+    }
+
+    // As in a personal send: a token with a Yield Mode status leaves through its module, which holds what the
+    // provider has, so a plain ERC-20 transfer would only reach the part left on the account
+    private suspend fun createIntent(
+        userWalletId: UserWalletId,
+        currencyStatus: CryptoCurrencyStatus,
+        transfer: JointTransferIntent,
+    ): Either<JointOperationCreateError, JointOperationIntent> {
+        val token = currencyStatus.currency as? CryptoCurrency.Token
+        if (token == null || transfer !is JointTransferIntent.Erc20 || currencyStatus.value.yieldSupply == null) {
+            return Either.Right(JointOperationIntent.Transfer(transfer = transfer))
+        }
+
+        return yieldIntentFactory
+            .send(
+                userWalletId = userWalletId,
+                token = token,
+                recipient = transfer.recipient,
+                amountWei = transfer.amountWei,
+            )
+            .map { JointOperationIntent.Yield(yield = it) }
     }
 
     suspend fun submitOperation(

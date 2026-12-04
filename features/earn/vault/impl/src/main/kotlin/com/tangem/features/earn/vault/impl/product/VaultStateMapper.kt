@@ -69,7 +69,7 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
     )
 
     private fun withdrawOf(state: VaultMarketState, now: Instant): EarnActionItem = EarnActionItem(
-        action = Withdraw(),
+        action = Withdraw(isGaslessAllowed = true),
         block = withdrawBlockOf(state, now),
     )
 

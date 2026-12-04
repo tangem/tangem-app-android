@@ -6,7 +6,6 @@ import com.tangem.common.ui.userwallet.handle
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic.ButtonSupport
-import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent.ButtonUpdateApp
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -55,6 +54,7 @@ import com.tangem.feature.wallet.presentation.wallet.state.utils.WalletEventSend
 import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvider
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.feed.entry.components.FeedFeatureEntry
+import com.tangem.features.forceupdate.ExternalForceUpdateAnalyticsEvents
 import com.tangem.features.hotwallet.HardwareUpgradeLauncher
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
@@ -134,6 +134,7 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val nonBiometricUnlockWalletUseCase: NonBiometricUnlockWalletUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val forceUpdateAnalyticsEvents: ExternalForceUpdateAnalyticsEvents,
     private val dispatchers: CoroutineDispatcherProvider,
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
@@ -290,7 +291,7 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
     }
 
     override fun onSoftUpdateClick() {
-        analyticsEventHandler.send(ButtonUpdateApp(source = ButtonUpdateApp.UpdateSource.Soft))
+        analyticsEventHandler.send(forceUpdateAnalyticsEvents.softUpdateButtonClicked())
         appStoreOpener.openStorePage()
     }
 
