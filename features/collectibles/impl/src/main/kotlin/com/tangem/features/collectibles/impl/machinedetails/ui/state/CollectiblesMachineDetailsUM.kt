@@ -69,11 +69,11 @@ internal sealed interface CollectiblesMachineDetailsUM {
 
         /**
          * @property rows collectibles laid out two per row; a row is one item of the screen's lazy list
-         * @property isLoadingNextPage whether the footer loader of the next page is shown
+         * @property nextPage footer of the list: nothing, a loader or a retry for the page that failed
          */
         data class Content(
             val rows: ImmutableList<PrizeRowUM>,
-            val isLoadingNextPage: Boolean,
+            val nextPage: NextPageUM,
         ) : PrizePoolUM
 
         /** @property isReloading a retry is in flight; the error stays with a spinner in its button */
@@ -82,6 +82,16 @@ internal sealed interface CollectiblesMachineDetailsUM {
             val onReloadClick: () -> Unit,
             val isReloading: Boolean = false,
         ) : PrizePoolUM
+    }
+
+    @Immutable
+    sealed interface NextPageUM {
+
+        data object Idle : NextPageUM
+
+        data object Loading : NextPageUM
+
+        data class Error(val message: TextReference, val onRetryClick: () -> Unit) : NextPageUM
     }
 
     /** @property id id of the first collectible in the row — the row's stable identity as a list item */

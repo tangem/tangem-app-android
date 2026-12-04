@@ -106,6 +106,10 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
         }
     }
 
+    private fun onNextPageRetryClick() {
+        modelScope.launch { actionsFlow.emit(BatchAction.LoadMore()) }
+    }
+
     private fun observePrizePool() {
         prizePoolBatchFlow.state
             .onEach(::applyPrizePool)
@@ -117,6 +121,7 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
             CollectiblesPrizePoolTransformer(
                 batchListState = batchListState,
                 onReloadClick = ::reloadPrizePool,
+                onNextPageRetryClick = ::onNextPageRetryClick,
                 onPrizeClick = ::onPrizeClick,
             ).transform(prev)
         }
