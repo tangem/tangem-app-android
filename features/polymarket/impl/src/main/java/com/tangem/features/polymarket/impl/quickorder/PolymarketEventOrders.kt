@@ -34,6 +34,7 @@ internal class PolymarketEventOrders(
         assetId: String,
         market: PolymarketMarket?,
         outcomePresentation: PolymarketOutcomePresentation? = null,
+        windowEndMillis: Long? = null,
         orderOrigin: PredictionsAnalytics.OrderOrigin = this.orderOrigin,
     ) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
@@ -44,12 +45,13 @@ internal class PolymarketEventOrders(
                 eventId = eventId,
                 marketId = marketId,
                 assetId = assetId,
+                closesAtMillis = windowEndMillis,
                 market = market,
                 outcomePresentation = outcomePresentation,
                 orderOrigin = orderOrigin,
             )
             quickOrderNavigation.activate(
-                PolymarketQuickOrderConfig(order = order, eventTitle = eventTitle, windowEndMillis = null),
+                PolymarketQuickOrderConfig(order = order, eventTitle = eventTitle, windowEndMillis = windowEndMillis),
             )
         } else {
             router.push(

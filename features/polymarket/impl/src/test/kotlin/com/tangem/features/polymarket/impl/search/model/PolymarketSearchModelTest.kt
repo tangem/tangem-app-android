@@ -396,9 +396,11 @@ internal class PolymarketSearchModelTest {
         // Arrange
         val model = createModel(testScope = this, isCryptoUpDownEnabled = isCryptoUpDownEnabled)
         val quickOrders = FakeSlotHost(model.quickOrderNavigation)
+        val event = createCryptoEvent(index = 1)
+        val windowEndMillis = event.cryptoWindow?.end?.toEpochMilli()
         model.uiState.value.onQueryChange("bitcoin")
         advanceUntilIdle()
-        batchState.value = resultsOf(createCryptoEvent(index = 1))
+        batchState.value = resultsOf(event)
         advanceUntilIdle()
         val card = (model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single()
 
@@ -410,15 +412,33 @@ internal class PolymarketSearchModelTest {
         if (isCryptoUpDownEnabled) {
             assertThat(quickOrders.configuration).isEqualTo(
                 PolymarketQuickOrderConfig(
-                    order = PlacePredictionComponent.Params.Buy(userWalletId, "w1", "market-1", "up-1"),
+                    order = PlacePredictionComponent.Params.Buy(
+                        userWalletId = userWalletId,
+                        eventId = "w1",
+                        marketId = "market-1",
+                        assetId = "up-1",
+                        closesAtMillis = windowEndMillis,
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                    ),
                     eventTitle = "Bitcoin Up or Down 1",
-                    windowEndMillis = null,
+                    windowEndMillis = windowEndMillis,
                 ),
             )
             verify(exactly = 0) { router.push(any(), any()) }
         } else {
             assertThat(quickOrders.configuration).isNull()
-            verify { router.push(PolymarketRoute.PlacePrediction(userWalletId, "w1", "market-1", "up-1"), any()) }
+            verify {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = userWalletId,
+                        eventId = "w1",
+                        marketId = "market-1",
+                        assetId = "up-1",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                    ),
+                    any(),
+                )
+            }
         }
     }
 

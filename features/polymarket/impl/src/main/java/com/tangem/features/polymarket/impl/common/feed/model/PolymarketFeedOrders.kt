@@ -65,6 +65,7 @@ internal class PolymarketFeedOrders(
             marketId = marketId,
             assetId = assetId,
             market = null,
+            windowEndMillis = event.cryptoWindow?.end?.toEpochMilli(),
             orderOrigin = orderOrigin(),
         )
     }

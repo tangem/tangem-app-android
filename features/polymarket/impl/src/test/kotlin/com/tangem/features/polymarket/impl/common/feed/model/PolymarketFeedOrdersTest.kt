@@ -101,16 +101,24 @@ internal class PolymarketFeedOrdersTest {
         // Arrange
         val orders = createOrders(sports = false, fastOrders = fastOrders, soccerMatch = false)
         val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
+        val event = createCryptoEvent(index = 1)
+        val windowEndMillis = event.cryptoWindow?.end?.toEpochMilli()
 
         // Act
-        orders.buyInCryptoWindow(createCryptoEvent(index = 1), "market-1", "up-1")
+        orders.buyInCryptoWindow(event, "market-1", "up-1")
 
         // Assert
         assertThat(quickOrders.configuration).isEqualTo(
             PolymarketQuickOrderConfig(
-                order = PlacePredictionComponent.Params.Buy(wallet, cryptoWindowId(1), "market-1", "up-1"),
+                order = PlacePredictionComponent.Params.Buy(
+                    userWalletId = wallet,
+                    eventId = cryptoWindowId(1),
+                    marketId = "market-1",
+                    assetId = "up-1",
+                    closesAtMillis = windowEndMillis,
+                ),
                 eventTitle = "Bitcoin Up or Down 1",
-                windowEndMillis = null,
+                windowEndMillis = windowEndMillis,
             ),
         )
         verify(exactly = 0) { router.push(any(), any()) }
