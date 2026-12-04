@@ -41,7 +41,7 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
         cardAspect: Float?,
         now: Instant,
     ): CollectiblesNftDetailsUM.Content {
-        val price = nft.insuredValue.formatUsd()
+        val price = nft.insuredValue.formatUsd(isDecimalsOptional = false)
 
         return CollectiblesNftDetailsUM.Content(
             frontImageUrl = nft.images.front,

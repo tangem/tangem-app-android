@@ -83,6 +83,16 @@ internal class CollectiblesNftDetailsConverterTest {
     }
 
     @Test
+    fun `GIVEN a whole insured value WHEN convert THEN subtitle and insured value row keep the cents`() {
+        // Act
+        val actual = convertContent(nft = createInventoryNft(insuredValue = BigDecimal("3500")))
+
+        // Assert
+        assertThat(actual.subtitle).isEqualTo("CGC 9 • $3,500.00")
+        assertThat(actual.details.last().value).isEqualTo(stringReference("$3,500.00"))
+    }
+
+    @Test
     fun `GIVEN a card with a rarity WHEN convert THEN rarity goes between grade and grading id`() {
         // Act
         val actual = convertContent(nft = createInventoryNft(rarity = CollectibleRarity.UNCOMMON))
