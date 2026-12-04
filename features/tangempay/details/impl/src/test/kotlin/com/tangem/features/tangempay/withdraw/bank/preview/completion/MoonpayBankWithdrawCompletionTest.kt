@@ -30,6 +30,7 @@ import com.tangem.domain.transaction.models.GaslessSignedMessage
 import com.tangem.domain.transaction.usecase.gasless.GetEvmTransactionExecutionUseCase
 import com.tangem.domain.transaction.usecase.gasless.GetGaslessExecutorNonceUseCase
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
+import com.tangem.features.tangempay.withdraw.bank.EURC_BASE
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransfer
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransferError
 import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
@@ -982,7 +983,6 @@ internal class MoonpayBankWithdrawCompletionTest {
         const val IBAN = "DE89 3704 0044 0532 0130 00"
         const val DEPOSIT_ADDRESS = "0x000000000000000000000000000000000000000a"
         const val SANDBOX_DEPOSIT_ADDRESS = "0xSANDBOX280000000DoNotSend0000000000"
-        const val EURC_BASE = "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42"
         const val BASE_CHAIN_ID = 8453L
         const val ACCOUNT_ADDRESS = "0x0000000000000000000000000000000000000001"
         const val TX_HASH = "0xhash"
