@@ -85,7 +85,11 @@ internal class MoneyAccountStatusesStoreTest {
         // Assert
         val expected = AccountStatus.Money(
             account = Account.Money(WALLET_A),
-            value = MoneyAccountStatusValue.Onboarding.Failed(source = StatusSource.CACHE, customerId = CUSTOMER_ID),
+            value = MoneyAccountStatusValue.Onboarding.Failed(
+                source = StatusSource.CACHE,
+                customerId = CUSTOMER_ID,
+                reason = MoneyAccountStatusValue.Onboarding.Failed.Reason.UNKNOWN,
+            ),
         )
         assertThat(actual).isEqualTo(expected)
     }

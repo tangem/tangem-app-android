@@ -2,14 +2,14 @@ package com.tangem.features.polymarket.impl.crypto.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
-import com.tangem.domain.polymarket.model.PolymarketPosition
+import com.tangem.domain.polymarket.model.PolymarketHeldShares
+import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.Buy
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.CashOut
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.Confirming
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.CustomAmount
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.Profit
-import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -162,6 +162,7 @@ internal class PolymarketCryptoQuickBetOptionTest {
             Model(size = "10", avgPrice = "0.5", bestBid = null, proceeds = null, profit = null, ratio = null),
             Model(size = "10", avgPrice = "0.5", bestBid = "0", proceeds = null, profit = null, ratio = null),
             Model(size = "10", avgPrice = "0", bestBid = "0.6", proceeds = "6.0", profit = null, ratio = null),
+            Model(size = "10", avgPrice = null, bestBid = "0.6", proceeds = "6.0", profit = null, ratio = null),
         )
     }
 
@@ -267,7 +268,7 @@ internal class PolymarketCryptoQuickBetOptionTest {
             nowMillis: Long = duringCryptoWindow(1),
             isAcceptingOrders: Boolean = true,
             quotes: Map<String, PolymarketLiveQuote> = emptyMap(),
-            positions: Map<String, PolymarketPosition.Open> = emptyMap(),
+            positions: Map<String, PolymarketHeldShares> = emptyMap(),
             confirming: Set<String> = emptySet(),
         ): PolymarketCryptoEventState.Content {
             val event = createCryptoEvent(
@@ -301,15 +302,19 @@ internal class PolymarketCryptoQuickBetOptionTest {
         )
     }
 
-    private fun position(size: String, avgPrice: String): PolymarketPosition.Open =
-        createPolymarketPosition(assetId = "up-1").copy(size = BigDecimal(size), avgPrice = BigDecimal(avgPrice))
+    private fun position(size: String, avgPrice: String?) = PolymarketHeldShares(
+        id = PolymarketPositionId(conditionId = "condition-1", assetId = "up-1"),
+        size = BigDecimal(size),
+        avgPrice = avgPrice?.let(::BigDecimal),
+        curPrice = null,
+    )
 
     private fun List<PolymarketCryptoQuickBetOption>.payouts(): List<Pair<String, String?>> =
         filterIsInstance<Buy>().map { it.amount.toPlainString() to it.payout?.stripTrailingZeros()?.toPlainString() }
 
     data class Model(
         val size: String,
-        val avgPrice: String,
+        val avgPrice: String?,
         val bestBid: String?,
         val proceeds: String?,
         val profit: String?,

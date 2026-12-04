@@ -2,6 +2,7 @@ package com.tangem.features.swap.v2.impl.amount.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.PROVIDER
+import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 
 internal sealed class SwapAmountAnalyticEvents(
     category: String,
@@ -23,5 +24,13 @@ internal sealed class SwapAmountAnalyticEvents(
         category = categoryName,
         event = "Provider Chosen",
         params = mapOf(PROVIDER to providerName),
+    )
+
+    data class FilterProvider(
+        val filterType: String,
+    ) : SwapAmountAnalyticEvents(
+        category = "Swap",
+        event = "Filter Provider",
+        params = mapOf(TYPE to filterType),
     )
 }

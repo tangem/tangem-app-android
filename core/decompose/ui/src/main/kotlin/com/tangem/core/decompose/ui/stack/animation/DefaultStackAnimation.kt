@@ -34,6 +34,7 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.arkivanov.decompose.Child
 import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.tangem.core.decompose.ui.stack.LocalIsStackTransitionRunning
 import com.tangem.core.decompose.ui.stack.WithStackAnimationScope
 import com.tangem.core.decompose.ui.stack.awaitAll
 import com.tangem.core.decompose.ui.stack.dropLast
@@ -176,9 +177,12 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
 
         WithStackAnimationScope(item.direction.takeUnless { isTransitionIdle }, transition) {
             val animatorModifier = item.animator?.run { animate(item.direction) } ?: Modifier
-            Box(modifier = if (item.isHeld) animatorModifier.inert() else animatorModifier) {
-                WithBackHandlersDetached(isDetached = item.direction == Direction.EXIT_BACK) {
-                    content(item.child)
+            val isTransitionRunning = LocalIsStackTransitionRunning.current || !isTransitionIdle
+            CompositionLocalProvider(LocalIsStackTransitionRunning provides isTransitionRunning) {
+                Box(modifier = if (item.isHeld) animatorModifier.inert() else animatorModifier) {
+                    WithBackHandlersDetached(isDetached = item.direction == Direction.EXIT_BACK) {
+                        content(item.child)
+                    }
                 }
             }
         }

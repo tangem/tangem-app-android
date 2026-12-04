@@ -2,7 +2,7 @@ package com.tangem.features.polymarket.impl.positions.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_checkmark_16

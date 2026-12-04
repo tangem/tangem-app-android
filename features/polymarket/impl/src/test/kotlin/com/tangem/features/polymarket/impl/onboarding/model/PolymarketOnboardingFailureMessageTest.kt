@@ -76,6 +76,7 @@ internal class PolymarketOnboardingFailureMessageTest {
         busy(Busy.FAST_TRADING_CHANGE, R.string.prediction_session_key_wallet_busy),
         busy(Busy.WITHDRAWAL, R.string.prediction_session_key_toast_busy),
         busy(Busy.CLAIM, R.string.prediction_session_key_toast_busy),
+        busy(Busy.UNCONFIRMED_CLAIM, R.string.prediction_session_key_toast_busy),
         busy(Busy.APPROVALS, R.string.prediction_session_key_toast_busy),
         FailureMessageModel(
             error = PolymarketOnboardingError.Network,

@@ -24,6 +24,11 @@ internal class PredictionWithdrawErrorResolver @Inject constructor(
         return when (error.code) {
             Code.BAD_REQUEST -> PredictionWithdrawError.InvalidRequest(detail = detail)
             Code.UNAUTHORIZED -> PredictionWithdrawError.Unauthorized
+            Code.FORBIDDEN -> if (problemDetailParser.isProblemResponse(error)) {
+                PredictionWithdrawError.ForeignDepositWallet(detail = detail)
+            } else {
+                PredictionWithdrawError.Unexpected(httpCode = error.code.numericCode, detail = detail)
+            }
             Code.NOT_FOUND -> PredictionWithdrawError.NotFound
             Code.CONFLICT -> if (detail?.startsWith(ANOTHER_WITHDRAWAL_DETAIL_PREFIX) == true) {
                 PredictionWithdrawError.NonceTaken(detail = detail)

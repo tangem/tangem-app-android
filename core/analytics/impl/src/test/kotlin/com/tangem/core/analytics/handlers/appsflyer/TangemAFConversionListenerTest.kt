@@ -3,11 +3,13 @@ package com.tangem.core.analytics.handlers.appsflyer
 import com.tangem.core.analytics.api.AppsFlyerConversionDataHandler
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -25,10 +27,12 @@ class TangemAFConversionListenerTest {
     private val googleAdsConversionDataReporter: GoogleAdsConversionDataReporter = mockk(relaxUnitFun = true)
     private val firstLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
     private val secondLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
+    private val responseHandler: AppsFlyerResponseHandler = mockk(relaxUnitFun = true)
     private val listener = TangemAFConversionListener(
         googleAdsConversionDataReporter = googleAdsConversionDataReporter,
         conversionDataHandlers = setOf(firstHandler, secondHandler),
         linkParamsHandlers = setOf(firstLinkParamsHandler, secondLinkParamsHandler),
+        responseHandlers = setOf(responseHandler),
     )
 
     @AfterEach
@@ -39,7 +43,35 @@ class TangemAFConversionListenerTest {
             secondHandler,
             firstLinkParamsHandler,
             secondLinkParamsHandler,
+            responseHandler,
         )
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN conversion data WHEN onConversionDataSuccess THEN the response is reported after the handlers`(
+        model: OnConversionDataSuccessModel,
+    ) {
+        // Act
+        listener.onConversionDataSuccess(p0 = model.params)
+
+        // Assert
+        verify(exactly = 1) { responseHandler.onResponded() }
+        if (model.shouldHandle) {
+            verifyOrder {
+                firstHandler.handle(conversionData = model.params!!)
+                responseHandler.onResponded()
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN conversion failure WHEN onConversionDataFail THEN the response is reported`() {
+        // Act
+        listener.onConversionDataFail(p0 = "Launch status code: 404")
+
+        // Assert
+        verify(exactly = 1) { responseHandler.onResponded() }
     }
 
     @ParameterizedTest
@@ -203,7 +235,7 @@ class TangemAFConversionListenerTest {
         }
 
         @Test
-        fun `GIVEN a link params handler throws WHEN onConversionDataSuccess THEN the next one still gets the link`() {
+        fun `GIVEN a link params handler throws WHEN onConversionDataSuccess THEN later handlers still run`() {
             // Arrange
             every { firstLinkParamsHandler.handle(deepLink = any()) } throws IllegalStateException("broken")
             val params = mapOf<String?, Any?>("is_first_launch" to true, "deep_link_sub4" to "SEEDLESS")
@@ -213,6 +245,7 @@ class TangemAFConversionListenerTest {
 
             // Assert
             verify(exactly = 1) { secondLinkParamsHandler.handle(deepLink = any()) }
+            verify(exactly = 1) { responseHandler.onResponded() }
         }
 
         private fun provideTestModels() = listOf(

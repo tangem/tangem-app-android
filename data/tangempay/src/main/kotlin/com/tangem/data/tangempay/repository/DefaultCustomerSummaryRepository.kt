@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.flatMap
 import arrow.core.left
 import arrow.core.right
+import com.tangem.data.tangempay.analytics.TangemPayKycAnalyticsSender
 import com.tangem.data.tangempay.analytics.TangemPayUserPropertiesSender
 import com.tangem.data.tangempay.store.TangemPayCustomerSummaryStore
 import com.tangem.data.tangempay.util.CustomerSummaryConverter
@@ -24,6 +25,8 @@ internal class DefaultCustomerSummaryRepository @Inject constructor(
     private val requestHelper: TangemPayRequestPerformer,
     private val customerSummaryStore: TangemPayCustomerSummaryStore,
     private val userPropertiesSender: TangemPayUserPropertiesSender,
+    private val customerSummaryConverter: CustomerSummaryConverter,
+    private val kycAnalyticsSender: TangemPayKycAnalyticsSender,
 ) : CustomerSummaryRepository {
 
     private val mutexes = ConcurrentHashMap<UserWalletId, Mutex>()
@@ -41,6 +44,7 @@ internal class DefaultCustomerSummaryRepository @Inject constructor(
                 )
                 customerSummaryStore.update { cache -> cache + (userWalletId to entry) }
                 userPropertiesSender.onSummaryFetched(userWalletId = userWalletId, summary = summary)
+                kycAnalyticsSender.onSummaryFetched(userWalletId = userWalletId, summary = summary)
             }
         }
     }
@@ -54,7 +58,7 @@ internal class DefaultCustomerSummaryRepository @Inject constructor(
             tangemPayApi.getCustomerSummary(authHeader = authHeader)
         }.flatMap { response ->
             val result = response.result ?: return@flatMap TangemPayApiError.UnknownWithoutCode.left()
-            CustomerSummaryConverter.convert(result).right()
+            customerSummaryConverter.convert(result).right()
         }
     }
 }

@@ -69,21 +69,7 @@ internal enum class ConciergeDemandSurveyQuestion(
         options = listOf(
             Option(key = "exchange", label = resourceReference(R.string.survey_demand_current_solution_exchange)),
             Option(key = "otc_desk", label = resourceReference(R.string.survey_demand_current_solution_otc_desk)),
-            Option(key = "p2p", label = resourceReference(R.string.survey_demand_current_solution_p2p)),
-            Option(
-                key = "cash_exchange",
-                label = resourceReference(R.string.survey_demand_current_solution_cash_exchange),
-            ),
-        ),
-    ),
-    FUNDS_OWNER(
-        key = "funds_owner",
-        title = resourceReference(R.string.survey_demand_funds_owner_question),
-        hint = null,
-        isOptional = true,
-        options = listOf(
-            Option(key = "own_only", label = resourceReference(R.string.survey_demand_funds_owner_own_only)),
-            Option(key = "third_party", label = resourceReference(R.string.survey_demand_funds_owner_third_party)),
+            Option(key = "other", label = resourceReference(R.string.survey_demand_current_solution_other)),
         ),
     ),
     BUSINESS_INTEREST(

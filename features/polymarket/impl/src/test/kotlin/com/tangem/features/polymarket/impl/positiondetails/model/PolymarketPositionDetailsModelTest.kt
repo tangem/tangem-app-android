@@ -25,6 +25,8 @@ import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.common.PolymarketConst
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
@@ -38,6 +40,7 @@ import com.tangem.features.polymarket.impl.positiondetails.PolymarketPositionDet
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Content
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
 import com.tangem.features.polymarket.impl.soccer.model.soccerEvent
+import com.tangem.features.polymarket.impl.soccer.model.soccerPickerCard
 import com.tangem.features.polymarket.impl.soccer.model.threeWayCard
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -811,14 +814,47 @@ internal class PolymarketPositionDetailsModelTest {
 
             // Assert
             val assetId = position.id.assetId
+            assertThat(model.data().event?.title).isEqualTo(stringReference("Home vs Away"))
+            assertThat(model.data().event?.iconUrl).isEqualTo("match.png")
             verify(exactly = 1) {
-                router.push(PolymarketRoute.PlacePrediction(wallet, "event", "market", assetId, market), any())
+                router.push(
+                    PolymarketRoute.PlacePrediction(wallet, "event", "market", assetId, market.copy(iconUrl = "match.png")),
+                    any(),
+                )
             }
             verify(exactly = 1) {
                 router.push(PolymarketRoute.ClosePosition(wallet, position.id, "market"), any())
             }
             verify(exactly = 1) { router.push(PolymarketRoute.EventDetails("match", wallet, "market", assetId), any()) }
             coVerify(exactly = 0) { getEvent(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN a child position with no icon WHEN match loads THEN summary and event card show the match icon`() =
+        runModelTest {
+            // Arrange
+            val child = position.copy(
+                parentEventId = "match",
+                eventTitle = "Home vs Away - More Markets",
+                iconUrl = null,
+            )
+            val match = soccerEvent(cards = emptyList()).copy(
+                iconUrl = null,
+                imageUrl = null,
+                league = soccerEvent(cards = emptyList()).league.copy(imageUrl = "league.png"),
+            )
+            coEvery { repository.getPosition(addresses, position.id) } returns child.right()
+            coEvery { getMatch(wallet, "match") } returns match.right()
+            val model = createModel()
+
+            // Act
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(model.data().summary.iconUrl).isEqualTo("league.png")
+            assertThat(model.data().event?.title).isEqualTo(stringReference("Home vs Away"))
+            assertThat(model.data().event?.iconUrl).isEqualTo("league.png")
         }
 
     @Test
@@ -856,6 +892,71 @@ internal class PolymarketPositionDetailsModelTest {
         assertThat(model.uiState.value.isMarketClosedSheetShown).isTrue()
         verify(exactly = 0) { router.push(any(), any()) }
     }
+
+    @Test
+    fun `GIVEN a spreads child position WHEN buy more and close tapped THEN routes receive spread presentation`() =
+        runModelTest {
+            // Arrange
+            val rawCard = soccerPickerCard()
+            val spreadsCard = rawCard.copy(
+                markets = rawCard.markets.map { market ->
+                    market.copy(
+                        outcomes = listOf(
+                            createPolymarketOutcome(assetId = "${market.id}-right", title = "Nottingham Forest FC"),
+                            createPolymarketOutcome(assetId = "${market.id}-left", title = "Hull City AFC"),
+                        ),
+                    )
+                },
+            )
+            val spreadsPosition = position.copy(
+                id = PolymarketPositionId(conditionId = "cond", assetId = "p1-left"),
+                eventId = "child-p1",
+                parentEventId = "match",
+                marketId = "p1",
+                outcome = "Hull City AFC",
+                outcomeIndex = 1,
+            )
+            val expectedPresentation = PolymarketOutcomePresentation(
+                title = "HOM +1.5",
+                accent = PolymarketOutcomeAccent.Info,
+            )
+            coEvery { repository.getPosition(addresses, spreadsPosition.id) } returns spreadsPosition.right()
+            coEvery { getMatch(wallet, "match") } returns soccerEvent(listOf(spreadsCard)).right()
+            val model = createModel(positionId = spreadsPosition.id)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            requireNotNull(model.data().onBuyMoreClick).invoke()
+            requireNotNull(model.data().onClosePositionClick).invoke()
+
+            // Assert
+            val expectedMarket = spreadsCard.markets.first { it.id == "p1" }.copy(iconUrl = "match.png")
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = wallet,
+                        eventId = "child-p1",
+                        marketId = "p1",
+                        assetId = "p1-left",
+                        market = expectedMarket,
+                        outcomePresentation = expectedPresentation,
+                    ),
+                    any(),
+                )
+            }
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = spreadsPosition.id,
+                        marketId = "p1",
+                        outcomePresentation = expectedPresentation,
+                    ),
+                    any(),
+                )
+            }
+        }
 
     private fun runModelTest(block: suspend TestScope.() -> Unit) = runTest {
         try {

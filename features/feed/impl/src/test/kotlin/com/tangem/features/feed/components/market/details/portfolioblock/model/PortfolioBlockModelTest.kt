@@ -368,7 +368,6 @@ internal class PortfolioBlockModelTest {
             fiatAmount = amount,
             fiatRate = BigDecimal.ONE,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = mockk(relaxed = true),

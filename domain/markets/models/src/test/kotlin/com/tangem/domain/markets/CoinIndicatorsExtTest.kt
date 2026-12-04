@@ -426,6 +426,70 @@ internal class CoinIndicatorsExtTest {
             Type.entries.zip(signals.toList()) { type, signal -> reading(type, Timeframe.DAY, signal) }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class LoadedIndicators {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN readings WHEN loadedIndicatorCount and hasEnoughIndicatorsForOutlook THEN match`(
+            model: LoadedModel,
+        ) {
+            // Arrange
+            val indicators = coinIndicators(readings = model.readings)
+
+            // Act
+            val count = indicators.loadedIndicatorCount(Timeframe.DAY)
+            val hasEnough = indicators.hasEnoughIndicatorsForOutlook(Timeframe.DAY)
+
+            // Assert
+            assertThat(count).isEqualTo(model.expectedCount)
+            assertThat(hasEnough).isEqualTo(model.expectedEnough)
+        }
+
+        private fun provideTestModels() = listOf(
+            LoadedModel("no readings", emptyList(), 0, false),
+            LoadedModel(
+                "two loaded",
+                listOf(Signal.POSITIVE, Signal.NEGATIVE).toDayReadings(),
+                2,
+                false,
+            ),
+            LoadedModel(
+                "neutral counts as loaded, three loaded",
+                listOf(Signal.POSITIVE, Signal.NEGATIVE, Signal.NEUTRAL).toDayReadings(),
+                3,
+                true,
+            ),
+            LoadedModel(
+                "insufficient and not available are not loaded",
+                listOf(Signal.POSITIVE, Signal.INSUFFICIENT_DATA, Signal.NOT_AVAILABLE, Signal.NEUTRAL)
+                    .toDayReadings(),
+                2,
+                false,
+            ),
+            LoadedModel(
+                "other timeframe is ignored",
+                listOf(Signal.POSITIVE, Signal.NEGATIVE).toDayReadings() +
+                    Type.entries.map { reading(it, Timeframe.WEEK, Signal.POSITIVE) },
+                2,
+                false,
+            ),
+        )
+
+        private fun List<Signal>.toDayReadings(): List<Reading> =
+            Type.entries.zip(this) { type, signal -> reading(type, Timeframe.DAY, signal) }
+    }
+
+    internal data class LoadedModel(
+        val description: String,
+        val readings: List<Reading>,
+        val expectedCount: Int,
+        val expectedEnough: Boolean,
+    ) {
+        override fun toString(): String = description
+    }
+
     internal data class ScoreModel(
         val description: String,
         val readings: List<Reading>,

@@ -23,16 +23,21 @@ internal class EarnVaultTransactionConverter @Inject constructor() :
         val dto = value.dto
         EarnVaultTransaction(
             id = dto.id,
+            vaultId = dto.vaultId,
             type = dto.type.toDomain(),
             amount = amountOf(dto.amount, value.decimals).bind(),
             receivedAmount = dto.receivedAmount?.let { amountOf(it, value.decimals).bind() },
             status = dto.status.toDomain(),
             txHash = dto.txHash,
+            settlementTxHash = dto.settlementTxHash,
             // Only shown to the user: a malformed date must not hide the transaction's status from the tracker
-            expectedBy = dto.expectedBy?.let { runCatching { Instant.parse(it) }.getOrNull() },
+            expectedBy = dto.expectedBy?.let(::instantOrNull),
+            completedAt = dto.completedAt?.let(::instantOrNull),
             errorCode = dto.errorCode?.toDomain() ?: EarnVaultTransactionErrorCode.UNKNOWN,
         )
     }
+
+    private fun instantOrNull(value: String): Instant? = runCatching { Instant.parse(value) }.getOrNull()
 
     private fun amountOf(minUnits: String, decimals: Int): Either<EarnVaultError.Parsing, BigDecimal> =
         EarnVaultAmounts.fromMinUnits(minUnits, decimals)

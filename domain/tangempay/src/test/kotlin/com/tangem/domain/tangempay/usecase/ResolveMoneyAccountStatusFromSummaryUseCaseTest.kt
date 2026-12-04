@@ -179,6 +179,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             expected = MoneyAccountStatusValue.Onboarding.Failed(
                 source = StatusSource.ACTUAL,
                 customerId = CUSTOMER_ID,
+                reason = MoneyAccountStatusValue.Onboarding.Failed.Reason.REJECTED,
             ),
         ),
         ResolveModel(

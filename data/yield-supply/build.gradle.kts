@@ -65,6 +65,10 @@ dependencies {
     implementation(projects.domain.yieldSupply.models)
     // endregion
 
+    // region Features
+    implementation(projects.features.jointAccount.api)
+    // endregion
+
     // region Libs
     implementation(projects.libs.blockchainSdk)
     // endregion
