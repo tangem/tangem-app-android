@@ -88,6 +88,23 @@ internal class PolymarketFastTradingBannerControllerTest {
         verify(exactly = 1) { fake.observe(WALLET_ID, any(), includesUnknownSigners = true) }
     }
 
+    @Test
+    fun `GIVEN a cold wallet WHEN activate banner emitted THEN it carries no hot wallet`() = runTest {
+        // Arrange
+        val fake = FakeFastTradingBanner()
+        every { fake.getUserWallet(WALLET_ID) } returns mockk<UserWallet.Cold>().right()
+        val controller = createController(fake)
+        controller.subscribe()
+
+        // Act
+        fake.banner.value = PolymarketFastTradingBanner.Activate
+        runCurrent()
+
+        // Assert
+        val activate = controller.banner.value as PolymarketFastTradingBannerUM.Activate
+        assertThat(activate.isHotWallet).isFalse()
+    }
+
     private fun TestScope.createController(
         fake: FakeFastTradingBanner,
         onUnknownSignersReview: (() -> Unit)? = {},
