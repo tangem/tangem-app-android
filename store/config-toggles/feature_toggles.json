@@ -84,6 +84,10 @@
         "version": "undefined"
     },
     {
+        "name": "TWI_1999_CALL_PROTECTION_ENABLED",
+        "version": "6.11"
+    },
+    {
         "name": "TWI_1975_MARKETS_CHARTS_CHANGE_BUTTON_ADD_FUNDS_ENABLED",
         "version": "undefined"
     },
