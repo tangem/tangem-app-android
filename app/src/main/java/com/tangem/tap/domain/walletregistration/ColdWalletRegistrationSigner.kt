@@ -3,6 +3,7 @@ package com.tangem.tap.domain.walletregistration
 import com.tangem.blockchain.common.UnmarshalHelper
 import com.tangem.common.CompletionResult
 import com.tangem.common.card.EllipticCurve
+import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.core.CardSession
 import com.tangem.common.core.CardSessionRunnable
 import com.tangem.common.core.TangemError
@@ -28,11 +29,10 @@ import javax.inject.Inject
 import kotlin.coroutines.resume
 
 /**
- * Builds a [WalletSigner] for a COLD (card-backed) wallet. Runs `AttestWalletKeyTask` in Dynamic
- * mode either **inside an already-open [CardSession]** (no extra tap) or in a session of its own: the
- * card produces the wallet signature and, on COS 2.01+, the card signature over the wallet nonce. On
- * older cards without a card signature the wallet is registered with the wallet signature only
- * (backend treats it as hot).
+ * Builds a [WalletSigner] for a COLD (card-backed) wallet. Runs `AttestWalletKeyTask` either **inside an
+ * already-open [CardSession]** (no extra tap) or in a session of its own: the card produces the wallet signature
+ * and, on COS 2.01+ except 4.39 (see [confirmationModeFor]), the card signature over the wallet nonce. Without a
+ * card signature the wallet is registered with the wallet signature only (backend treats it as hot).
  */
 internal class ColdWalletRegistrationSigner @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
@@ -72,11 +72,33 @@ internal class ColdWalletRegistrationSigner @Inject constructor(
         // nonceBytes are already the raw challenge bytes (decoded once in DefaultWalletRegistrar) —
         // exactly what AttestWalletKeyTask needs as the challenge and what the backend verifies over.
         buildBundle(
-            response = attest(session, walletPublicKey, nonceBytes),
+            response = attest(
+                session = session,
+                walletPublicKey = walletPublicKey,
+                nonceBytes = nonceBytes,
+                confirmationMode = confirmationModeFor(card),
+            ),
             walletPublicKey = walletPublicKey,
             cardPublicKey = card.cardPublicKey,
             nonceBytes = nonceBytes,
         )
+    }
+
+    /**
+     * COS 4.39 leaves the wallet public key out of the dynamic card signature (it signs
+     * `0x00 | challenge | publicKeySalt`), so neither the card SDK nor the backend can verify it. Its card
+     * signature is not requested.
+     */
+    internal fun confirmationModeFor(card: CardDTO): AttestWalletKeyTask.ConfirmationMode {
+        val firmware = card.firmwareVersion
+        val isWalletKeyMissingFromCardSignature = firmware.major == CardSignatureWithoutWalletKey.major &&
+            firmware.minor == CardSignatureWithoutWalletKey.minor
+
+        return if (isWalletKeyMissingFromCardSignature) {
+            AttestWalletKeyTask.ConfirmationMode.None
+        } else {
+            AttestWalletKeyTask.ConfirmationMode.Dynamic
+        }
     }
 
     /**
@@ -116,8 +138,8 @@ internal class ColdWalletRegistrationSigner @Inject constructor(
 
         val cardSignature = response.cardSignature
         val publicKeySalt = response.publicKeySalt
-        // The dynamic card signature (proving the card owns the wallet) requires COS 2.01+. On older
-        // cards it is absent — we then register with the wallet signature only, and the backend
+        // The dynamic card signature (proving the card owns the wallet) requires COS 2.01+ and is not
+        // requested on COS 4.39. Without it we register with the wallet signature only, and the backend
         // treats such a wallet as hot (no card-ownership proof).
         if (cardSignature == null || publicKeySalt == null) {
             return WalletSignatureBundle(
@@ -153,10 +175,14 @@ internal class ColdWalletRegistrationSigner @Inject constructor(
         session: CardSession,
         walletPublicKey: ByteArray,
         nonceBytes: ByteArray,
+        confirmationMode: AttestWalletKeyTask.ConfirmationMode,
     ): AttestWalletKeyResponse {
         val result = suspendCancellableCoroutine { continuation ->
-            AttestWalletKeyTask(publicKey = walletPublicKey, challenge = nonceBytes)
-                .run(session) { if (continuation.isActive) continuation.resume(it) }
+            AttestWalletKeyTask(
+                publicKey = walletPublicKey,
+                challenge = nonceBytes,
+                confirmationMode = confirmationMode,
+            ).run(session) { if (continuation.isActive) continuation.resume(it) }
         }
         return when (result) {
             is CompletionResult.Success -> result.data
@@ -186,6 +212,10 @@ internal class ColdWalletRegistrationSigner @Inject constructor(
             is TangemError -> this
             else -> TangemSdkError.ExceptionError(this)
         }
+    }
+
+    private companion object {
+        val CardSignatureWithoutWalletKey = FirmwareVersion(major = 4, minor = 39)
     }
 }
 
