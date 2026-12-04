@@ -35,7 +35,9 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresence
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsCategory
 import com.tangem.features.polymarket.impl.common.analytics.toWithdrawAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.funding.PredictionFundingRequisites
 import com.tangem.features.polymarket.impl.common.funding.RequisitesState
@@ -515,6 +517,7 @@ internal class PolymarketMainModel @Inject constructor(
                 isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = (selectedSubcategory() ?: selectedFeedCategory())?.label,
+                analyticsCategory = selectedFeedCategory().toAnalyticsCategory(),
             ),
         )
     }
@@ -670,6 +673,7 @@ internal class PolymarketMainModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 marketId = marketId,
                 assetId = assetId,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.feed(selectedFeedCategory().toAnalyticsCategory()),
             ),
         )
     }
