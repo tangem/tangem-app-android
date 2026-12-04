@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.crypto.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
@@ -15,6 +16,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketCryptoPriceSeries
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
@@ -27,6 +29,8 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.createPolymarketEvent
@@ -75,6 +79,7 @@ internal class PolymarketCryptoEventModelTest {
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val models = mutableListOf<PolymarketCryptoEventModel>()
     private val quickOrders = mutableMapOf<PolymarketCryptoEventModel, FakeSlotHost<PolymarketQuickOrderConfig>>()
 
@@ -139,7 +144,9 @@ internal class PolymarketCryptoEventModelTest {
             runCurrent()
 
             // Assert
-            assertThat(transform.captured(listOf(route))).containsExactly(route.copy(isCryptoUpDown = false))
+            assertThat(transform.captured(listOf(route))).containsExactly(
+                route.copy(isAnalyticsOpenedReported = true, isCryptoUpDown = false),
+            )
             assertThat(transform.captured(listOf(route, order))).containsExactly(route, order).inOrder()
             assertThat(model.uiState.value).isEqualTo(PolymarketCryptoEventUM.Loading)
             model.onDestroy()
@@ -166,7 +173,9 @@ internal class PolymarketCryptoEventModelTest {
             runCurrent()
 
             // Assert
-            assertThat(transform.captured(listOf(route))).containsExactly(route.copy(isCryptoUpDown = false))
+            assertThat(transform.captured(listOf(route))).containsExactly(
+                route.copy(isAnalyticsOpenedReported = true, isCryptoUpDown = false),
+            )
             model.onDestroy()
         }
 
@@ -293,6 +302,9 @@ internal class PolymarketCryptoEventModelTest {
                         positionId = positionId,
                         marketId = "market-1",
                         closesAtMillis = cryptoWindowStart(2),
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(
+                            PredictionsAnalytics.Category.None,
+                        ),
                     ),
                     eventTitle = "Bitcoin Up or Down 1",
                     windowEndMillis = cryptoWindowStart(2),
@@ -517,13 +529,76 @@ internal class PolymarketCryptoEventModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN crypto event opened WHEN resumed repeatedly THEN EventScreenOpened is sent once`() = runModelTest {
+        // Arrange
+        val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+        coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1).right()
+
+        // Act
+        val model = createModel(this, analyticsCategory = category)
+        model.onResume()
+        runCurrent()
+        model.onPause()
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(PredictionsAnalyticsEvent.EventScreenOpened(category = category))
+        }
+    }
+
+    @Test
+    fun `GIVEN redirected crypto event WHEN opened THEN EventScreenOpened is not duplicated`() = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1).right()
+
+        // Act
+        val model = createModel(this, isAnalyticsOpenedReported = true)
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.EventScreenOpened::class))
+        }
+    }
+
+    @Test
+    fun `GIVEN crypto event with category WHEN quick bet buy picked THEN quick order receives EventDetails origin`() =
+        runModelTest {
+            // Arrange
+            val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+            val model = createModel(this, analyticsCategory = category)
+            model.onResume()
+            runCurrent()
+            model.onOutcomeClick(assetId = "up-1")
+
+            // Act
+            model.onQuickBetClick(assetId = "up-1", action = Action.Buy(amount = BigDecimal(10)))
+
+            // Assert
+            assertThat(model.quickOrder()?.order?.orderOrigin)
+                .isEqualTo(PredictionsAnalytics.OrderOrigin.eventDetails(category))
+        }
+
     private fun createModel(
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         startMillis: Long = duringCryptoWindow(1),
+        analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        isAnalyticsOpenedReported: Boolean = false,
     ) = PolymarketCryptoEventModel(
         paramsContainer = MutableParamsContainer(
-            value = PolymarketCryptoEventComponent.Params(eventId = "w1", userWalletId = WALLET, categoryLabel = "Crypto"),
+            value = PolymarketCryptoEventComponent.Params(
+                eventId = "w1",
+                userWalletId = WALLET,
+                categoryLabel = "Crypto",
+                analyticsCategory = analyticsCategory,
+                isAnalyticsOpenedReported = isAnalyticsOpenedReported,
+            ),
         ),
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         getEvent = getEvent,
@@ -536,6 +611,7 @@ internal class PolymarketCryptoEventModelTest {
         messageSender = messageSender,
         regionAccess = regionAccess,
         urlOpener = urlOpener,
+        analyticsEventHandler = analyticsEventHandler,
     ).also { model ->
         models.add(model)
         quickOrders[model] = FakeSlotHost(model.quickOrderNavigation)

@@ -22,6 +22,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.common.resolveOutcomePresentation
@@ -269,6 +270,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 marketId = marketId,
                 closesAtMillis = event?.takeIf { it.id == loaded.eventId }?.cryptoWindow?.end?.toEpochMilli(),
                 outcomePresentation = outcomePresentationFor(loaded),
+                orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
             ),
         )
     }
@@ -302,6 +304,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 assetId = outcome.assetId,
                 market = market.takeIf { it === matchMarket },
                 outcomePresentation = presentation,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
             ),
         )
     }

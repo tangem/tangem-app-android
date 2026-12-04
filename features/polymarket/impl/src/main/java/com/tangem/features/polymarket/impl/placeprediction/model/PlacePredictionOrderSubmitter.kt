@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
 import arrow.core.getOrElse
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
@@ -20,7 +21,6 @@ import com.tangem.domain.polymarket.interactor.SubmitPredictionOrderInteractor
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
 import com.tangem.domain.polymarket.model.PolymarketPositionId
-import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
@@ -29,6 +29,10 @@ import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.isUserCancelled
+import com.tangem.features.polymarket.impl.common.analytics.toOrderResultAnalyticsEvent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
@@ -74,6 +78,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private val positionsRepository: PolymarketPositionsRepository,
     private val predictionFundingWindow: PredictionFundingWindow,
     private val reportPolymarketOrderUseCase: ReportPolymarketOrderUseCase,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) {
 
     private var isAwaitingResultDate = false
@@ -132,6 +137,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         when (val power = spendingPower(addresses = addresses, frozen = frozen)) {
             is SpendingPower.Sufficient -> Unit
             is SpendingPower.Insufficient -> {
+                reportOrderFailure(errorCode = PredictionsAnalytics.OrderErrorCode.Unknown)
                 returnToIdle()
                 return null
             }
@@ -158,20 +164,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 onStep = ::onSubmitStep,
             )
         }.getOrElse { error ->
-            return when (error) {
-                is PredictionSubmitOrderError.NotSigned -> {
-                    onSignFailure(failure = error.failure)
-                    null
-                }
-                is PredictionSubmitOrderError.NotPlaced -> onPlaceError(error = error.error, prepared = prepared)
-                PredictionSubmitOrderError.SessionKeyUnavailable -> onSessionKeyLost(onKeyLost)
-                PredictionSubmitOrderError.MarketClosed -> onWindowEnded()
-                is PredictionSubmitOrderError.Unanswered -> onUnanswered(
-                    error = error,
-                    addresses = addresses,
-                    prepared = prepared,
-                )
-            }
+            return onSubmitError(error = error, addresses = addresses, prepared = prepared, onKeyLost = onKeyLost)
         }
 
         val outcome = PlaceResultUMConverter.convert(
@@ -185,6 +178,30 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             addresses = addresses,
             prepared = prepared,
             route = submitted.route,
+        )
+    }
+
+    private suspend fun onSubmitError(
+        error: PredictionSubmitOrderError,
+        addresses: PolymarketAddresses,
+        prepared: PreparedPrediction,
+        onKeyLost: () -> Unit,
+    ): PlaceResultUM? = when (error) {
+        is PredictionSubmitOrderError.NotSigned -> {
+            error.toOrderResultAnalyticsEvent(order = params.analyticsOrder)?.let(analyticsEventHandler::send)
+            onSignFailure(failure = error.failure)
+            null
+        }
+        is PredictionSubmitOrderError.NotPlaced -> onPlaceError(error = error.error, prepared = prepared)
+        PredictionSubmitOrderError.SessionKeyUnavailable -> onSessionKeyLost(onKeyLost)
+        PredictionSubmitOrderError.MarketClosed -> {
+            error.toOrderResultAnalyticsEvent(order = params.analyticsOrder)?.let(analyticsEventHandler::send)
+            onWindowEnded()
+        }
+        is PredictionSubmitOrderError.Unanswered -> onUnanswered(
+            error = error,
+            addresses = addresses,
+            prepared = prepared,
         )
     }
 
@@ -203,7 +220,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         )
     }
 
-    /** Nothing reached the exchange, so there is nothing to report as a failure: the form closes instead. */
+    /** Nothing reached the exchange, so no failure dialog is shown: the form closes instead. */
     private fun onWindowEnded(): PlaceResultUM? {
         logger.i("The window ended before the order was signed or sent, the order is dropped")
         uiState.update(SetWindowEndedTransformer(liveWindowEventId = null))
@@ -282,13 +299,12 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     }
 
     private fun onSignFailure(failure: PredictionOrderFailure) {
-        val isCancelled = failure is PredictionOrderFailure.Signing &&
-            failure.error == PolymarketSigningError.UserCancelled
+        val isCancelled = failure is PredictionOrderFailure.Signing && failure.error.isUserCancelled()
 
         if (isCancelled) {
             returnToIdle()
         } else {
-            showPlaceFailure(reason = failure.toReason())
+            showPlaceFailure(reason = failure.toReason(), reportAnalytics = false)
         }
     }
 
@@ -303,9 +319,13 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             }
             is PredictionPlaceOrderError.Unauthorized -> {
                 logger.e("The exchange refused the credentials, leaving the gate to reconnect: $error")
+                analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
                 returnToIdle()
             }
-            else -> showPlaceFailure(reason = "Order refused: $error")
+            else -> {
+                analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
+                showPlaceFailure(reason = "Order refused: $error", reportAnalytics = false)
+            }
         }
         return null
     }
@@ -370,6 +390,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     }
 
     private fun showResult(result: PlaceResultUM, prepared: PreparedPrediction): PlaceResultUM {
+        analyticsEventHandler.send(result.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
         if (result.movesBalance()) {
             refreshBalanceAndPositions(result = result, prepared = prepared)
         }
@@ -408,8 +429,9 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         is PlaceResultUM.NotFilled -> false
     }
 
-    private fun showPlaceFailure(reason: String, closesOrder: Boolean = false) {
+    private fun showPlaceFailure(reason: String, closesOrder: Boolean = false, reportAnalytics: Boolean = true) {
         logger.e(reason)
+        if (reportAnalytics) reportOrderFailure(errorCode = PredictionsAnalytics.OrderErrorCode.Unknown)
         returnToIdle()
 
         messageSender.send(
@@ -429,6 +451,16 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                         onClick = if (closesOrder) closeOrder else onDismissRequest,
                     )
                 },
+            ),
+        )
+    }
+
+    private fun reportOrderFailure(errorCode: PredictionsAnalytics.OrderErrorCode) {
+        analyticsEventHandler.send(
+            PredictionsAnalyticsEvent.OrderResult(
+                order = params.analyticsOrder,
+                result = PredictionsAnalytics.OrderResult.Failed,
+                errorCode = errorCode,
             ),
         )
     }
