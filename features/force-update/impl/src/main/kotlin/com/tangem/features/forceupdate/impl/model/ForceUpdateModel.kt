@@ -4,8 +4,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
-import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent.ButtonUpdateApp
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -18,6 +16,9 @@ import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.features.forceupdate.ForceUpdateComponent
 import com.tangem.features.forceupdate.ForceUpdateContinuation
 import com.tangem.features.forceupdate.impl.R
+import com.tangem.features.forceupdate.impl.analytics.ForceUpdateAnalyticsEvent
+import com.tangem.features.forceupdate.impl.analytics.ForceUpdateAnalyticsEvent.ButtonUpdateApp
+import com.tangem.features.forceupdate.impl.analytics.ForceUpdateAnalyticsEvent.UpdateSource
 import com.tangem.features.forceupdate.impl.ui.state.ForceUpdateUM
 import com.tangem.features.forceupdate.impl.ui.state.ForceUpdateUM.Accent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -79,12 +80,12 @@ internal class ForceUpdateModel @Inject constructor(
     }
 
     private fun onUpdateClick() {
-        analyticsEventHandler.send(ButtonUpdateApp(source = ButtonUpdateApp.UpdateSource.Critical))
+        analyticsEventHandler.send(ButtonUpdateApp(source = UpdateSource.Critical))
         appStoreOpener.openStorePage()
     }
 
     private fun onLaterClick() {
-        analyticsEventHandler.send(MainScreenAnalyticsEvent.ButtonLater())
+        analyticsEventHandler.send(ForceUpdateAnalyticsEvent.ButtonLater())
         forceUpdateContinuation.dismiss()
     }
 
@@ -114,9 +115,9 @@ internal class ForceUpdateModel @Inject constructor(
     }
 
     private fun ForceUpdateComponent.Mode.toNoticeEvent(): AnalyticsEvent = when (this) {
-        ForceUpdateComponent.Mode.Force -> MainScreenAnalyticsEvent.NoticeCriticalUpdate()
-        ForceUpdateComponent.Mode.Brick -> MainScreenAnalyticsEvent.NoticeUnsupportedDevice()
-        ForceUpdateComponent.Mode.OsTooOld -> MainScreenAnalyticsEvent.NoticeOsUpdate()
+        ForceUpdateComponent.Mode.Force -> ForceUpdateAnalyticsEvent.NoticeCriticalUpdate()
+        ForceUpdateComponent.Mode.Brick -> ForceUpdateAnalyticsEvent.NoticeUnsupportedDevice()
+        ForceUpdateComponent.Mode.OsTooOld -> ForceUpdateAnalyticsEvent.NoticeOsUpdate()
     }
 
     private fun AppUpdateState.toModeOrNull(): ForceUpdateComponent.Mode? = when (this) {

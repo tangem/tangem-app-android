@@ -11,4 +11,11 @@ internal sealed interface MoneyAccountRowSheetConfig {
     data class Activation(
         @SerialName("user_wallet_id") val userWalletId: UserWalletId,
     ) : MoneyAccountRowSheetConfig
+
+    @Serializable
+    data class PaySupportAddress(
+        @SerialName("address") val address: String,
+        @SerialName("source_id") val sourceId: String,
+        @SerialName("logs_path") val logsPath: String?,
+    ) : MoneyAccountRowSheetConfig
 }

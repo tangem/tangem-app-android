@@ -17,6 +17,7 @@ dependencies {
     api(projects.features.send.api)
     api(projects.features.swap.api)
     api(projects.features.swap.domain)
+    implementation(projects.features.jointAccount.api)
     implementation(projects.features.marketing.api)
     implementation(projects.features.onramp.api)
     implementation(projects.features.send.impl)

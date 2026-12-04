@@ -40,7 +40,8 @@ features/collectibles/
     inventory/      — The user's cards, Buyback / Collection tabs and search over both (see "Inventory")
     nftdetails/     — One inventory or prize pool card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows,
                       the buyback footer (see "Card details buyback"). Read by NFT address from the inventory cache (Owned),
-                      else from the prize pool cache or the backend's metadata; physical delivery is not built
+                      else from the prize pool cache or the backend's metadata; an owned card's "Get physical delivery" only opens a
+                      "coming soon" sheet linking to Collector Crypt
 ```
 
 `packopening/` in detail:

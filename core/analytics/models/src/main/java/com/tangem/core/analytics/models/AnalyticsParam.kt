@@ -427,6 +427,7 @@ sealed class AnalyticsParam {
         const val DISMISS_REASON = "Dismiss Reason"
         const val DOCUMENT = "Document"
         const val STAGE = "Stage"
+        const val OFFER_KEY = "Offer Key"
         const val FEE_ASSET_TYPE = "Fee Asset Type"
         const val SIGN_IN_TYPE = "Sign in type"
         const val WALLETS_COUNT = "Wallets Count"

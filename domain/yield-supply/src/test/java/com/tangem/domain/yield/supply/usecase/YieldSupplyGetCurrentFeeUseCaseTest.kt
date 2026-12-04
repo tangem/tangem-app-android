@@ -369,7 +369,6 @@ class YieldSupplyGetCurrentFeeUseCaseTest {
                 fiatAmount = BigDecimal.ZERO,
                 fiatRate = fiatRate,
                 priceChange = BigDecimal.ZERO,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(

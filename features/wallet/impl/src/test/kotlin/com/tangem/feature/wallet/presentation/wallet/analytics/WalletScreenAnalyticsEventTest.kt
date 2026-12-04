@@ -80,6 +80,16 @@ internal class WalletScreenAnalyticsEventTest {
         assertThat(actual.params).isEqualTo(emptyMap<String, String>())
     }
 
+    @Test
+    fun `GIVEN packs owner key missing WHEN sync addresses event built THEN it matches the spec`() {
+        // Act
+        val actual = WalletScreenAnalyticsEvent.CollectiblesSyncAddressesClicked()
+
+        // Assert
+        assertThat(actual.id).isEqualTo("[Collectibles Main Tangem Screen] Button - Synchronize Addresses")
+        assertThat(actual.params).isEqualTo(emptyMap<String, String>())
+    }
+
     private fun createScreenOpened(accountsCount: Int?) = WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
         hasMobileWallet = false,
         accountsCount = accountsCount,

@@ -828,7 +828,6 @@ internal class EarnInfoConverterTest {
             fiatAmount = null,
             fiatRate = fiatRate,
             priceChange = null,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(

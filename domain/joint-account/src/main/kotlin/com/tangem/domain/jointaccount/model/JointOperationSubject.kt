@@ -10,3 +10,10 @@ sealed interface JointOperationSubject {
 
     val currency: CryptoCurrency
 }
+
+/** Whether the operation moves funds to a recipient: a transfer, or a token sent through its Yield Module */
+val JointOperationSubject.isSending: Boolean
+    get() = when (this) {
+        is JointOperationTransfer -> true
+        is JointOperationYield -> intent is JointYieldIntent.Send
+    }

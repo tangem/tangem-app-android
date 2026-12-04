@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.data.tangempay.analytics.TangemPayKycAnalyticsSender
 import com.tangem.data.tangempay.analytics.TangemPayUserPropertiesSender
 import com.tangem.data.tangempay.store.CashbackSummaryStore
 import com.tangem.data.tangempay.store.DefaultTangemPayKycStore
@@ -80,7 +81,6 @@ internal class DefaultOnboardingRepositoryTest {
     private val repository = createRepository(kycStore = kycStore)
 
     private fun createRepository(kycStore: TangemPayKycStore) = DefaultOnboardingRepository(
-        analytics = analytics,
         dispatcherProvider = TestingCoroutineDispatcherProvider(),
         tangemPayApi = tangemPayApi,
         requestHelper = requestHelper,
@@ -97,7 +97,7 @@ internal class DefaultOnboardingRepositoryTest {
         orderPoller = Lazy { orderPoller },
         ordersStore = ordersStore,
         moneyAccountFeatureToggles = moneyAccountFeatureToggles,
-        kycStore = kycStore,
+        kycAnalyticsSender = TangemPayKycAnalyticsSender(analytics = analytics, kycStore = kycStore),
     )
 
     @BeforeEach

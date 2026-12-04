@@ -101,7 +101,7 @@ data class CustomerInfo(
         val status: Status,
         val specificationDataType: SpecificationDataType,
         val paymentAccountType: PaymentAccountType,
-        val bankingAccountCurrency: BankingAccountCurrency? = null,
+        val bankingAccountCurrency: BankingAccountCurrency?,
     ) {
         enum class Status {
             NEW,

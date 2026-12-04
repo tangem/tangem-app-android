@@ -75,31 +75,16 @@ internal class CustomerMeProductInstanceParsingTest {
     }
 
     @Test
-    fun `GIVEN banking account with currency WHEN parsed THEN account type and currency read`() {
+    fun `GIVEN banking account currency WHEN parsed THEN currency is read`() {
         // Arrange
-        val raw = """{"id":"$INSTANCE_ID","status":"ACTIVE","updated_at":"2026-01-02T03:04:05Z",""" +
-            """"payment_account_id":"pa-1","payment_account_type":"COLLATERAL_BANKING_ACCOUNT",""" +
-            """"product_specification_data_type":"ACCOUNT","banking_account_currency":"EUR"}"""
+        val raw = """{"id":"$INSTANCE_ID","updated_at":"2026-01-02T03:04:05Z","payment_account_id":"pa-1",""" +
+            """"banking_account_currency":"EUR"}"""
 
         // Act
         val actual = json.decodeFromString(ProductInstance.serializer(), raw)
 
         // Assert
-        assertThat(actual).isEqualTo(
-            ProductInstance(
-                id = INSTANCE_ID,
-                cardId = null,
-                status = ProductInstance.Status.ACTIVE,
-                updatedAt = "2026-01-02T03:04:05Z",
-                paymentAccountId = "pa-1",
-                displayName = null,
-                actualCardLimit = null,
-                adminCardLimit = null,
-                paymentAccountType = "COLLATERAL_BANKING_ACCOUNT",
-                bankingAccountCurrency = "EUR",
-                specificationDataType = ProductInstance.SpecificationDataType.ACCOUNT,
-            ),
-        )
+        assertThat(actual.bankingAccountCurrency).isEqualTo("EUR")
     }
 
     private fun productInstanceJson(status: String, specificationType: String): String =

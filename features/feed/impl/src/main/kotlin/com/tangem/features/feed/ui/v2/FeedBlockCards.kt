@@ -251,7 +251,7 @@ internal fun FeedTitleCard(title: String, onClick: () -> Unit, modifier: Modifie
 private fun feedBlockColor(): Color = LocalFeedBlockColor.current.takeOrElse { TangemTheme.colors3.bg.secondary }
 
 @Composable
-private fun FixedFontScale(content: @Composable () -> Unit) {
+internal fun FixedFontScale(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val fixedFontScaleDensity = remember(density) {
         Density(density = density.density, fontScale = 1f)

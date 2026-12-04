@@ -235,7 +235,11 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     // AppsFlyer deep links (referral, tpay_mobileonboard) are routed reactively by AppsFlyerDeeplinkRouter
     // once we settle on a screen a deep link may leave — not resolved here.
-    private fun navigateForEmptyWallets(): FeatureEntry = IntroductionFeatureEntry(launchMode = launchMode)
+    private suspend fun navigateForEmptyWallets(): FeatureEntry {
+        // A shown startup gate has already taken the splash down, so waiting would leave a blank screen
+        if (launchMode == InitScreenLaunchMode.Standard && !isInitialized.value) adOfferService.awaitStartOffer()
+        return IntroductionFeatureEntry(launchMode = launchMode)
+    }
 
     @Composable
     override fun Content(modifier: Modifier) {

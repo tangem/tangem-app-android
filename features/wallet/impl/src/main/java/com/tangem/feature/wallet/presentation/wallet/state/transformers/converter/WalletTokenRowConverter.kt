@@ -8,8 +8,8 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chart_ascending_16
 import com.tangem.core.ui.res.generated.icons.ic_clock_16
 import com.tangem.domain.appcurrency.model.AppCurrency
-import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointPendingOperation
+import com.tangem.domain.jointaccount.model.isSending
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
@@ -64,10 +64,10 @@ internal class WalletTokenRowConverter(
     private fun EarnHeadline.toBadge() = TangemTokenRow.Badge(text = badge, status = toBadgeStatus())
 
     private fun toPendingOperationBubble(currencyStatus: CryptoCurrencyStatus): TangemTokenRow.MessageBubble? {
-        // A Yield Mode operation gets no bubble until it has a sheet for the tap to open
+        // Switching Yield Mode gets no bubble until it has a sheet for the tap to open
         val operation = jointPendingOperations
             .firstOrNull { operation ->
-                operation.subject is JointOperationTransfer &&
+                operation.subject.isSending &&
                     operation.subject.currency.id == currencyStatus.currency.id &&
                     !operation.hasOwnSignature
             }

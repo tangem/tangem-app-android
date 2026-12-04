@@ -146,7 +146,7 @@ internal object EarnVaultTestFactory {
             ),
             createSignedStep(),
         ),
-    ) = EarnVaultRegistration(
+    ) = EarnVaultRegistration.Signed(
         marketId = EarnVaultMarketId(vaultId = "gteth", networkId = "ethereum"),
         address = VALID_ADDRESS,
         batchId = "batch-1",
@@ -166,6 +166,7 @@ internal object EarnVaultTestFactory {
         completedAt: String? = null,
         expectedBy: String? = null,
         errorCode: EarnVaultTransactionErrorCodeDto? = null,
+        settlementTxHash: String? = null,
     ) = EarnVaultTransactionDto(
         id = id,
         vaultId = "gteth",
@@ -180,5 +181,6 @@ internal object EarnVaultTestFactory {
         completedAt = completedAt,
         expectedBy = expectedBy,
         errorCode = errorCode,
+        settlementTxHash = settlementTxHash,
     )
 }

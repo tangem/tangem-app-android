@@ -9,6 +9,7 @@ import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 /**
  * Covers what proves an account exists: `payment_account`, the product instances and the `cards[]` payload
@@ -95,6 +96,7 @@ internal class CustomerInfoConverterAccountTest {
                 status = CustomerInfo.ProductInstance.Status.UNKNOWN,
                 specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.UNKNOWN,
                 paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.UNKNOWN,
+                bankingAccountCurrency = null,
             ),
         )
         assertThat(info.cardProductInstances).isEmpty()
@@ -103,8 +105,29 @@ internal class CustomerInfoConverterAccountTest {
 
     @ParameterizedTest
     @ProvideTestModels
+    fun `GIVEN banking account currency WHEN convert THEN mapped to domain currency`(model: BankingCurrencyModel) {
+        // Arrange
+        val result = result(
+            paymentAccount = null,
+            productInstances = listOf(
+                productInstance(
+                    status = CustomerMeResponse.ProductInstance.Status.ACTIVE,
+                    bankingAccountCurrency = model.raw,
+                ),
+            ),
+        )
+
+        // Act
+        val info = CustomerInfoConverter.convert(result)
+
+        // Assert
+        assertThat(info.productInstances.single().bankingAccountCurrency).isEqualTo(model.expected)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideAccountSelectionModels")
     fun `GIVEN banking account instance WHEN convert THEN the USD account takes only USD or no currency`(
-        model: AccountCurrencyModel,
+        model: AccountSelectionModel,
     ) {
         // Arrange
         val result = result(
@@ -116,13 +139,8 @@ internal class CustomerInfoConverterAccountTest {
         val info = CustomerInfoConverter.convert(result)
 
         // Assert
-        val actual = AccountCurrencyModel(
-            currency = model.currency,
-            expected = info.productInstances.single().bankingAccountCurrency,
-            isMoneyAccount = info.moneyAccountProductInstance != null,
-            isEurAccount = info.eurAccountProductInstance != null,
-        )
-        assertThat(actual).isEqualTo(model)
+        val actual = (info.moneyAccountProductInstance != null) to (info.eurAccountProductInstance != null)
+        assertThat(actual).isEqualTo(model.isMoneyAccount to model.isEurAccount)
     }
 
     @Test
@@ -144,37 +162,32 @@ internal class CustomerInfoConverterAccountTest {
             .isEqualTo("pi_usd" to "pi_eur")
     }
 
+    internal data class BankingCurrencyModel(
+        val raw: String?,
+        val expected: CustomerInfo.ProductInstance.BankingAccountCurrency?,
+    )
+
+    data class AccountSelectionModel(val currency: String?, val isMoneyAccount: Boolean, val isEurAccount: Boolean)
+
     private fun provideTestModels() = listOf(
-        AccountCurrencyModel(currency = null, expected = null, isMoneyAccount = true, isEurAccount = false),
-        AccountCurrencyModel(
-            currency = "USD",
-            expected = CustomerInfo.ProductInstance.BankingAccountCurrency.USD,
-            isMoneyAccount = true,
-            isEurAccount = false,
-        ),
-        AccountCurrencyModel(
-            currency = "eur",
-            expected = CustomerInfo.ProductInstance.BankingAccountCurrency.EUR,
-            isMoneyAccount = false,
-            isEurAccount = true,
-        ),
-        AccountCurrencyModel(
-            currency = "GBP",
-            expected = CustomerInfo.ProductInstance.BankingAccountCurrency.UNKNOWN,
-            isMoneyAccount = false,
-            isEurAccount = false,
-        ),
+        BankingCurrencyModel(raw = "USD", expected = CustomerInfo.ProductInstance.BankingAccountCurrency.USD),
+        BankingCurrencyModel(raw = "eur", expected = CustomerInfo.ProductInstance.BankingAccountCurrency.EUR),
+        BankingCurrencyModel(raw = "GBP", expected = CustomerInfo.ProductInstance.BankingAccountCurrency.UNKNOWN),
+        BankingCurrencyModel(raw = null, expected = null),
+    )
+
+    private fun provideAccountSelectionModels() = listOf(
+        AccountSelectionModel(currency = null, isMoneyAccount = true, isEurAccount = false),
+        AccountSelectionModel(currency = "USD", isMoneyAccount = true, isEurAccount = false),
+        AccountSelectionModel(currency = "eur", isMoneyAccount = false, isEurAccount = true),
+        AccountSelectionModel(currency = "GBP", isMoneyAccount = false, isEurAccount = false),
     )
 
     private fun bankingAccountInstance(id: String = "pi_1", currency: String?) = productInstance(
         status = CustomerMeResponse.ProductInstance.Status.ACTIVE,
         specificationDataType = CustomerMeResponse.ProductInstance.SpecificationDataType.ACCOUNT,
-    ).copy(
-        id = id,
-        cardId = null,
-        paymentAccountType = "COLLATERAL_BANKING_ACCOUNT",
         bankingAccountCurrency = currency,
-    )
+    ).copy(id = id, cardId = null, paymentAccountType = "COLLATERAL_BANKING_ACCOUNT")
 
     private fun result(
         paymentAccount: CustomerMeResponse.PaymentAccount?,
@@ -197,6 +210,7 @@ internal class CustomerInfoConverterAccountTest {
         status: CustomerMeResponse.ProductInstance.Status,
         specificationDataType: CustomerMeResponse.ProductInstance.SpecificationDataType =
             CustomerMeResponse.ProductInstance.SpecificationDataType.CARD,
+        bankingAccountCurrency: String? = null,
     ) =
         CustomerMeResponse.ProductInstance(
             id = "pi_1",
@@ -209,14 +223,8 @@ internal class CustomerInfoConverterAccountTest {
             adminCardLimit = null,
             paymentAccountType = null,
             specificationDataType = specificationDataType,
+            bankingAccountCurrency = bankingAccountCurrency,
         )
-
-    data class AccountCurrencyModel(
-        val currency: String?,
-        val expected: CustomerInfo.ProductInstance.BankingAccountCurrency?,
-        val isMoneyAccount: Boolean,
-        val isEurAccount: Boolean,
-    )
 
     private fun card(id: String) = CustomerMeResponse.Card(
         id = id,

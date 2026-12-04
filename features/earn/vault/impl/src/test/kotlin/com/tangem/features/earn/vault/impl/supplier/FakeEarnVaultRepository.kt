@@ -96,7 +96,7 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     override suspend fun reportSendResult(
         userWalletId: UserWalletId,
         networkId: String,
-        txHash: String,
+        id: String,
         result: EarnVaultSendResult,
     ): Either<EarnVaultError, Unit> = EarnVaultError.MarketNotFound.left()
 

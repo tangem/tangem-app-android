@@ -5,6 +5,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.marketing.models.MarketingBanner
 import com.tangem.domain.onramp.analytics.OnrampAnalyticsEvent
 import com.tangem.domain.onramp.model.OnrampPaymentMethod
+import com.tangem.domain.onramp.model.OnrampProcessingTime
 import kotlinx.collections.immutable.ImmutableList
 
 @Immutable
@@ -34,6 +35,7 @@ internal data class OnrampOfferUM(
     val onBuyClicked: () -> Unit,
     val recommendedSlot: MarketingBanner.RecommendedSlot? = null,
     val isBuyEnabled: Boolean = true,
+    val processingTime: OnrampProcessingTime? = null,
 )
 
 internal enum class OnrampOfferCategoryUM {

@@ -10,6 +10,7 @@ import com.tangem.data.moneyaccount.store.MoneyAccountStatusesStore
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.kyc.KycStatus
@@ -92,7 +93,8 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         every { summary.kycStatus } returns CustomerSummary.KycStatus.APPROVED
         coEvery { contributionsFetcher.fetch(USER_WALLET_ID, cryptoCurrency) } returns Unit
         every { deviceSecurity.isRooted } returns false
-        coEvery { moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID) } returns null
+        coEvery { moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns null
+        coEvery { moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID, MoneyAccountCurrency.EUR) } returns null
         every { moneyAccountCurrencyFactory.create(USER_WALLET_ID) } returns cryptoCurrency
         coEvery { getMoneyAccountBalanceUseCase(USER_WALLET_ID, cryptoCurrency) } returns IllegalStateException().left()
         coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH) } returns summary.right()
@@ -551,7 +553,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
     @Test
     fun `GIVEN the store fails WHEN invoke THEN the error is returned instead of being thrown`() = runTest {
         // Arrange
-        coEvery { moneyAccountStatusesStore.store(any(), any()) } throws IllegalStateException()
+        coEvery { moneyAccountStatusesStore.store(any()) } throws IllegalStateException()
 
         // Act
         val actual = fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
@@ -559,6 +561,24 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         // Assert
         assertThat(actual.isLeft()).isTrue()
     }
+
+    @Test
+    fun `GIVEN active product instance WHEN invoke THEN statuses of all currencies are stored after one wallet check`() =
+        runTest {
+            // Arrange
+            coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo(
+                accountStatus = CustomerInfo.ProductInstance.Status.ACTIVE,
+            ).right()
+
+            // Act
+            fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+            // Assert
+            verifyStored(active())
+            coVerify(exactly = 1) { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) }
+            coVerify(exactly = 1) { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH) }
+            coVerify(exactly = 1) { onboardingRepository.getCustomerInfo(USER_WALLET_ID) }
+        }
 
     @Test
     fun `GIVEN fetch in flight WHEN invoke for the same wallet THEN it waits for that fetch without starting another`() =
@@ -621,21 +641,28 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         coVerify(exactly = 2) { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) }
     }
 
-    private suspend fun verifyStored(value: MoneyAccountStatusValue) {
+    private suspend fun verifyStored(usdValue: MoneyAccountStatusValue) {
         coVerify(exactly = 1) {
             moneyAccountStatusesStore.store(
-                userWalletId = USER_WALLET_ID,
-                status = AccountStatus.Money(
-                    account = Account.Money(userWalletId = USER_WALLET_ID),
-                    value = value,
+                statuses = listOf(
+                    AccountStatus.Money(
+                        account = Account.Money(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.USD),
+                        value = usdValue,
+                    ),
+                    AccountStatus.Money(
+                        account = Account.Money(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.EUR),
+                        value = MoneyAccountStatusValue.Empty,
+                    ),
                 ),
             )
         }
     }
 
     private fun mockCachedAccount(value: MoneyAccountStatusValue) {
-        coEvery { moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID) } returns AccountStatus.Money(
-            account = Account.Money(userWalletId = USER_WALLET_ID),
+        coEvery {
+            moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID, MoneyAccountCurrency.USD)
+        } returns AccountStatus.Money(
+            account = Account.Money(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.USD),
             value = value,
         )
     }
@@ -686,6 +713,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         status = status,
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.ACCOUNT,
         paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_BANKING_ACCOUNT,
+        bankingAccountCurrency = null,
     )
 
     private fun provideTestModels() = listOf(
