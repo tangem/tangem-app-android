@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.machinedetails.model
 
+import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
@@ -14,6 +15,7 @@ import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchingContext
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
+import com.tangem.domain.collectibles.models.CollectibleRecentOpening
 import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineNftsBatchFlowUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineUseCase
@@ -85,11 +87,13 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     private val buyJob = JobHolder()
     private val recentOpeningsJob = JobHolder()
     private val expectedValuePolling = SingleTaskScheduler<CollectibleGachaMachine>()
+    private val recentOpeningsPolling = SingleTaskScheduler<List<CollectibleRecentOpening>>()
     private val isResumed = MutableStateFlow(false)
 
     init {
         observePrizePool()
         observeExpectedValuePolling()
+        observeRecentOpeningsPolling()
         loadMachine()
         reloadPrizePool()
         reloadRecentOpenings()
@@ -182,15 +186,52 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     }
 
     // Driven by state, not by the load: a load landing after onPause must not poll behind a stopped screen
-    private fun observeExpectedValuePolling() {
+    private fun shouldPoll(): Flow<Boolean> =
         combine(uiState.map { it is CollectiblesMachineDetailsUM.Content }, isResumed) { isLoaded, isResumed ->
             isLoaded && isResumed
-        }
-            .distinctUntilChanged()
+        }.distinctUntilChanged()
+
+    private fun observeExpectedValuePolling() {
+        shouldPoll()
             .onEach { shouldPoll ->
                 if (shouldPoll) startExpectedValuePolling() else expectedValuePolling.cancelTask()
             }
             .launchIn(modelScope)
+    }
+
+    private fun observeRecentOpeningsPolling() {
+        if (!collectiblesFeatureToggles.isRecentOpeningsEnabled) return
+        shouldPoll()
+            .onEach { shouldPoll ->
+                if (shouldPoll) startRecentOpeningsPolling() else recentOpeningsPolling.cancelTask()
+            }
+            .launchIn(modelScope)
+    }
+
+    // A failed or empty refresh keeps what is on screen: only the first load and a manual reload show the error
+    private fun startRecentOpeningsPolling() {
+        recentOpeningsPolling.scheduleTask(
+            scope = modelScope,
+            task = PeriodicTask(
+                delay = RECENT_OPENINGS_POLLING_DELAY_MS,
+                initialDelay = RECENT_OPENINGS_POLLING_DELAY_MS,
+                task = {
+                    getRecentOpeningsUseCase(externalId = params.externalId)
+                        .fold(ifLeft = { Result.failure(it.cause) }, ifRight = { Result.success(it) })
+                },
+                onSuccess = { openings ->
+                    if (openings.isEmpty() || recentOpeningsJob.isActive) return@PeriodicTask
+                    uiState.update(
+                        CollectiblesRecentOpeningsTransformer(
+                            result = openings.right(),
+                            onReloadClick = ::reloadRecentOpenings,
+                            onOpeningClick = ::onPrizeClick,
+                        ),
+                    )
+                },
+                onError = { error -> TangemLogger.e("Unable to refresh the recent openings", error) },
+            ),
+        )
     }
 
     // The machine endpoint is the only source of the expected value, so it is polled whole and the rest is dropped
@@ -305,5 +346,6 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     private companion object {
 
         const val EXPECTED_VALUE_POLLING_DELAY_MS = 10_000L
+        const val RECENT_OPENINGS_POLLING_DELAY_MS = 5_000L
     }
 }
