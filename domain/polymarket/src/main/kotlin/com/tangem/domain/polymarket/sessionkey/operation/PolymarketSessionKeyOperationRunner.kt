@@ -13,9 +13,9 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorization
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
-import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyOperationsInFlight
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
+import com.tangem.domain.polymarket.sessionkey.isAuthorizationInFlight
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -46,7 +46,7 @@ class PolymarketSessionKeyOperationRunner(
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
     private val appScope: AppCoroutineScope,
     private val clock: Clock,
-) : PolymarketSessionKeyOperationsInFlight {
+) {
 
     private val states = ConcurrentHashMap<UserWalletId, MutableStateFlow<PolymarketSessionKeyOperationState>>()
     private val lastId = AtomicLong()
@@ -56,12 +56,9 @@ class PolymarketSessionKeyOperationRunner(
     fun observe(userWalletId: UserWalletId): StateFlow<PolymarketSessionKeyOperationState> =
         stateOf(userWalletId).asStateFlow()
 
-    override suspend fun isInFlight(userWalletId: UserWalletId): Boolean {
+    suspend fun isInFlight(userWalletId: UserWalletId): Boolean {
         if (isRunning(userWalletId)) return true
-        val isPendingInFlight = pendingAuthorizations.get(userWalletId).fold(
-            ifLeft = { true },
-            ifRight = { pending -> pending?.isInFlight(clock.millis()) == true },
-        )
+        val isPendingInFlight = pendingAuthorizations.isAuthorizationInFlight(userWalletId, clock)
         return isPendingInFlight || isRunning(userWalletId)
     }
 

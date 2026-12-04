@@ -352,6 +352,9 @@ class CreateJointOperationUseCase(
         intent: JointYieldIntent,
         safeAddress: String,
     ): Either<JointOperationCreateError, Payload> {
+        // A withdraw is only the tail of another operation
+        if (intent is JointYieldIntent.Withdraw) return JointOperationCreateError.InvalidPayload.left()
+
         val deployment = (intent as? JointYieldIntent.Enable)?.activation as? JointYieldIntent.Activation.Deploy
         if (deployment != null && !deployment.ownerAddress.equals(safeAddress, ignoreCase = true)) {
             return JointOperationCreateError.InvalidPayload.left()

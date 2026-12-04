@@ -17,6 +17,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.models.wallet.isMultiCurrency
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
@@ -154,7 +155,11 @@ internal class CollectiblesBlockModel @Inject constructor(
         }
 
         router.pushZooming(
-            route = CollectiblesFeatureEntry(userWalletId = userWalletId, startRoute = startRoute),
+            route = CollectiblesFeatureEntry(
+                userWalletId = userWalletId,
+                startRoute = startRoute,
+                source = CollectiblesEntrySource.Shtorka,
+            ),
             sourceKey = CollectiblesBlockComponent.SHARED_TRANSITION_KEY,
         )
     }

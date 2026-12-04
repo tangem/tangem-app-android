@@ -27,6 +27,7 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
@@ -40,8 +41,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -67,8 +68,10 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     fun state(userWalletId: UserWalletId): StateFlow<MoneyAccountMainUM> = states.getOrPut(userWalletId) {
         singleAccountStatusListSupplier(userWalletId)
-            .map { accountList -> accountList.accountStatuses.filterIsInstance<AccountStatus.Money>().firstOrNull() }
-            .filterNotNull()
+            .mapNotNull { accountList ->
+                accountList.accountStatuses.filterIsInstance<AccountStatus.Money>()
+                    .firstOrNull { it.account.currency == MoneyAccountCurrency.USD }
+            }
             .distinctUntilChanged()
             .map { status ->
                 MoneyAccountMainBlockConverter(

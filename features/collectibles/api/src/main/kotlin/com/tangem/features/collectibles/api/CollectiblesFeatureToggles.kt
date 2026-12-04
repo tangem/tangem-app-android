@@ -5,4 +5,6 @@ interface CollectiblesFeatureToggles {
     val isCollectiblesEnabled: Boolean
 
     val isBuybackBlockaidValidationEnabled: Boolean
+
+    val isRecentOpeningsEnabled: Boolean
 }

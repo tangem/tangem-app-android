@@ -26,6 +26,7 @@ internal sealed class AllServicesAnalyticsEvent(
         CryptoAccount("Crypto account", Category.Account),
         JointAccount("Joint account", Category.Account),
         PaymentAccount("Payment account", Category.Payments),
+        UsdAccount("USD account", Category.Payments),
         Staking("Staking", Category.Earn),
         YieldMode("Yield mode", Category.Earn),
     }

@@ -64,10 +64,11 @@ interface EarnVaultRepository {
         registration: EarnVaultRegistration,
     ): Either<EarnVaultError, Unit>
 
+    /** @param id the transaction hash, or the batch id of a gasless batch */
     suspend fun reportSendResult(
         userWalletId: UserWalletId,
         networkId: String,
-        txHash: String,
+        id: String,
         result: EarnVaultSendResult,
     ): Either<EarnVaultError, Unit>
 

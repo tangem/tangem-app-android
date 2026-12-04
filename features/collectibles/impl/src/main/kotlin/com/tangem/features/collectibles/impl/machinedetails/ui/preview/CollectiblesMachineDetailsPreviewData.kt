@@ -56,6 +56,9 @@ internal object CollectiblesMachineDetailsPreviewData {
             ),
             onBuyClick = {},
         ),
+        recentOpenings = CollectiblesMachineDetailsUM.RecentOpeningsUM.Content(
+            items = CollectiblesRecentOpeningsPreviewData.recentOpenings,
+        ),
     )
 
     val loading = CollectiblesMachineDetailsUM.Loading(onCloseClick = {})

@@ -60,9 +60,15 @@ internal class DefaultAccountWalletPicker @AssistedInject constructor(
             ),
         )
 
-    override val wallets: StateFlow<List<UserWallet>?> by lazy {
+    private val accountCapableWallets: StateFlow<List<UserWallet>?> by lazy {
         getWalletsUseCase()
-            .map { wallets -> wallets.filter { it.isAccountsSupported && !it.isLocked } }
+            .map { wallets -> wallets.filter(UserWallet::isAccountsSupported) }
+            .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = null)
+    }
+
+    override val wallets: StateFlow<List<UserWallet>?> by lazy {
+        accountCapableWallets
+            .map { wallets -> wallets?.filterNot(UserWallet::isLocked) }
             .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = null)
     }
 
@@ -101,7 +107,9 @@ internal class DefaultAccountWalletPicker @AssistedInject constructor(
         } ?: wallets.value.orEmpty() to accountLists.value
 
         val knownLists = wallets.mapNotNull { lists[it.walletId] }
-        val single = knownLists.singleOrNull()
+        // A locked wallet can't be picked, but the sheet still lists it, so the user sees why it isn't used
+        val hasLockedWallets = accountCapableWallets.value.orEmpty().any(UserWallet::isLocked)
+        val single = knownLists.singleOrNull()?.takeUnless { hasLockedWallets }
         return when {
             knownLists.isEmpty() -> Resolution.Unavailable
             single != null && hasRoom(single) -> Resolution.Single(single.userWalletId)

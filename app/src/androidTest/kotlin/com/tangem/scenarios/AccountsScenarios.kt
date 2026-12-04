@@ -10,6 +10,7 @@ import com.tangem.domain.models.account.Account
 import com.tangem.screens.accounts.onAccountDetailsScreen
 import com.tangem.screens.accounts.onAccountInfoEditorScreen
 import com.tangem.screens.accounts.onArchivedAccountsScreen
+import com.tangem.screens.onAddAccountTypeBottomSheet
 import com.tangem.screens.onDetailsScreen
 import com.tangem.screens.onDialog
 import com.tangem.screens.onMainScreen
@@ -37,8 +38,22 @@ fun BaseTestCase.startAccountCreation() {
     step("Click on 'Add account' button") {
         onWalletSettingsScreen { addAccountButton.clickWithAssertion() }
     }
+    step("Click on 'Crypto account' option") {
+        onAddAccountTypeBottomSheet { cryptoAccountButton.clickWithAssertion() }
+    }
     step("Assert 'Account info editor' screen is displayed") {
         onAccountInfoEditorScreen { screenContainer.assertIsDisplayed() }
+    }
+}
+
+fun BaseTestCase.scrollToAccountOnLoadedMainScreen(accountName: String) {
+    step("Collapse header and scroll to account '$accountName' once the main screen has loaded") {
+        awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_VERY_LONG) {
+            onMainScreen {
+                collapseHeader()
+                scrollToAccountWithSubtitle(accountName)
+            }
+        }
     }
 }
 

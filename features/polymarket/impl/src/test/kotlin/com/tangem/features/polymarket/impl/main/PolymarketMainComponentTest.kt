@@ -28,6 +28,7 @@ import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresenceUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCategoriesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
+import com.tangem.features.polymarket.impl.fasttrading.banner.FakeFastTradingBanner
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainModel
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainParams
@@ -177,9 +178,7 @@ internal class PolymarketMainComponentTest {
             observePolymarketLiveQuotesUseCase = mockk(),
         receiveSheetFactory = mockk(),
         walletLinkGate = mockk { coEvery { ensureLinked(any()) } returns true },
-        fastTradingBannerSource = mockk {
-            every { observe(any(), any(), any()) } returns flowOf(null)
-        },
+        fastTradingBannerFactory = FakeFastTradingBanner().factory(TestingCoroutineDispatcherProvider()),
         remoteOnboardingStory = mockk { coEvery { load() } returns false },
         analyticsEventHandler = mockk(relaxed = true),
         polymarketFeatureToggles = mockk {
