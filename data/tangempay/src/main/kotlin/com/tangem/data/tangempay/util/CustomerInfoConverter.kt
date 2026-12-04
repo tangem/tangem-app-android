@@ -86,6 +86,7 @@ internal object CustomerInfoConverter : Converter<CustomerMeResponse.Result, Cus
             adminCardLimit = adminCardLimit?.parseCardLimit(),
             specificationDataType = specificationDataType.toDomain(),
             paymentAccountType = ProductInstance.PaymentAccountType.fromString(paymentAccountType),
+            bankingAccountCurrency = bankingAccountCurrency?.let(ProductInstance.BankingAccountCurrency::fromString),
         )
     }
 

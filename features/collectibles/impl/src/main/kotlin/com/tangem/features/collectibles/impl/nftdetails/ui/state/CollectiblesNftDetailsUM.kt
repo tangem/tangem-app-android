@@ -11,6 +11,7 @@ internal sealed interface CollectiblesNftDetailsUM {
 
     /**
      * @property buyback the buyback footer; null when the card has no offer
+     * @property physicalDelivery the delivery button; null for a card that is not the user's
      * @property cardAspect the front face's height to width; null until the faces are preloaded, hiding the case
      */
     data class Content(
@@ -20,6 +21,7 @@ internal sealed interface CollectiblesNftDetailsUM {
         val subtitle: String,
         val details: ImmutableList<DetailRowUM>,
         val buyback: BuybackUM?,
+        val physicalDelivery: PhysicalDeliveryUM?,
         val cardAspect: Float?,
     ) : CollectiblesNftDetailsUM
 
@@ -30,6 +32,8 @@ internal sealed interface CollectiblesNftDetailsUM {
         val isEnabled: Boolean,
         val isHotWallet: Boolean,
     )
+
+    data class PhysicalDeliveryUM(val isEnabled: Boolean)
 
     data class DetailRowUM(val label: TextReference, val value: TextReference)
 }

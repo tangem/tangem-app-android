@@ -30,8 +30,8 @@ import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.createSoccerMatchTeams
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFooterUM
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action as ActivationAction
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBanner
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
+import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBanner
+import com.tangem.features.polymarket.impl.fasttrading.banner.FakeFastTradingBanner
 import com.tangem.features.polymarket.impl.fasttrading.banner.ui.PolymarketFastTradingBannerUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -90,13 +90,8 @@ internal class PolymarketCategoryModelTest {
     private val observeSports: ObservePolymarketSportsStateUseCase = mockk {
         every { this@mockk.invoke(any(), any()) } returns flowOf(PolymarketSportsState(emptyMap()))
     }
-    private val fastTradingBanner = MutableStateFlow<PolymarketFastTradingBanner?>(value = null)
-    private val fastTradingBannerSource: PolymarketFastTradingBannerSource = mockk {
-        every { observe(any(), any(), any()) } returns fastTradingBanner
-        every { isHotWallet(any()) } returns false
-        coEvery { refresh(any()) } just Runs
-        coEvery { dismiss(any(), any()) } just Runs
-    }
+    private val fakeFastTradingBanner = FakeFastTradingBanner()
+    private val fastTradingBanner = fakeFastTradingBanner.banner
     private val feeds = mutableListOf<Feed>()
     private var model: PolymarketCategoryModel? = null
     private val walletId = UserWalletId("011")
@@ -424,8 +419,8 @@ internal class PolymarketCategoryModelTest {
         runCurrent()
 
         // Assert
-        verify(exactly = 1) { fastTradingBannerSource.observe(walletId, any(), includesUnknownSigners = false) }
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(walletId) }
+        verify(exactly = 1) { fakeFastTradingBanner.observe(walletId, any(), includesUnknownSigners = false) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(walletId) }
         model.onDestroy()
     }
 
@@ -479,7 +474,7 @@ internal class PolymarketCategoryModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.dismiss(walletId, PolymarketFastTradingBanner.Activate) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.dismiss(walletId, PolymarketFastTradingBanner.Activate) }
         model.onDestroy()
     }
 
@@ -514,7 +509,7 @@ internal class PolymarketCategoryModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(walletId) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(walletId) }
     }
 
     @ParameterizedTest
@@ -745,7 +740,7 @@ internal class PolymarketCategoryModelTest {
             router = router,
             messageSender = messages,
             regionAccess = region,
-            fastTradingBannerSource = fastTradingBannerSource,
+            fastTradingBannerFactory = fakeFastTradingBanner.factory(createTestingCoroutineDispatcherProvider()),
             getEvents = getEvents,
             observeSports = observeSports,
             observeQuotes = mockk(),

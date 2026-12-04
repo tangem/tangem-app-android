@@ -1,9 +1,8 @@
-package com.tangem.features.polymarket.impl.fasttrading.banner
+package com.tangem.domain.polymarket.usecase
 
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketFastTradingState
@@ -15,6 +14,7 @@ import com.tangem.domain.polymarket.model.PolymarketSessionSigner
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBanner
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerKind
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessment
@@ -25,18 +25,10 @@ import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOpe
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationFailure
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationOutcome
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationStage
-import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
-import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
-import com.tangem.domain.wallets.models.errors.GetUserWalletError
-import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.getEmittedValues
 import io.mockk.clearMocks
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.verify
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -58,68 +50,23 @@ import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal class PolymarketFastTradingBannerSourceTest {
+internal class ObservePolymarketFastTradingBannerUseCaseTest {
 
     private val observeFastTrading: ObservePolymarketFastTradingUseCase = mockk()
-    private val refreshFastTrading: RefreshPolymarketFastTradingUseCase = mockk()
     private val bannerStore: PolymarketFastTradingBannerStore = mockk()
-    private val featureToggles: PolymarketFeatureToggles = mockk()
-    private val getUserWallet: GetUserWalletUseCase = mockk()
     private val clock = MutableClock(NOW)
 
-    private val source = PolymarketFastTradingBannerSource(
+    private val useCase = ObservePolymarketFastTradingBannerUseCase(
         observeFastTrading = observeFastTrading,
-        refreshFastTrading = refreshFastTrading,
         bannerStore = bannerStore,
-        featureToggles = featureToggles,
-        getUserWallet = getUserWallet,
         clock = clock,
     )
 
     @BeforeEach
     fun reset() {
-        clearMocks(observeFastTrading, refreshFastTrading, bannerStore, featureToggles, getUserWallet)
+        clearMocks(observeFastTrading, bannerStore)
         clock.now = NOW
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns true
         every { bannerStore.dismissedAt(any(), any()) } returns flowOf(null)
-        coEvery { bannerStore.dismiss(any(), any(), any()) } returns Unit
-        coEvery { refreshFastTrading(any()) } returns Unit
-    }
-
-    @Test
-    fun `GIVEN a hot wallet WHEN wallet type is asked THEN it is hot`() {
-        // Arrange
-        every { getUserWallet(WALLET_ID) } returns mockk<UserWallet.Hot>().right()
-
-        // Act
-        val actual = source.isHotWallet(WALLET_ID)
-
-        // Assert
-        assertThat(actual).isTrue()
-    }
-
-    @Test
-    fun `GIVEN a cold wallet WHEN wallet type is asked THEN it is not hot`() {
-        // Arrange
-        every { getUserWallet(WALLET_ID) } returns mockk<UserWallet.Cold>().right()
-
-        // Act
-        val actual = source.isHotWallet(WALLET_ID)
-
-        // Assert
-        assertThat(actual).isFalse()
-    }
-
-    @Test
-    fun `GIVEN an unknown wallet WHEN wallet type is asked THEN it is not hot`() {
-        // Arrange
-        every { getUserWallet(WALLET_ID) } returns GetUserWalletError.UserWalletNotFound.left()
-
-        // Act
-        val actual = source.isHotWallet(WALLET_ID)
-
-        // Assert
-        assertThat(actual).isFalse()
     }
 
     @ParameterizedTest
@@ -132,7 +79,7 @@ internal class PolymarketFastTradingBannerSourceTest {
         }
 
         // Act
-        val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+        val actual = getEmittedValues(useCase(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
 
         // Assert
         assertThat(actual).containsExactly(model.expected)
@@ -408,19 +355,6 @@ internal class PolymarketFastTradingBannerSourceTest {
         ),
     )
 
-    @Test
-    fun `GIVEN toggle off WHEN observe THEN emits no banner and use case is never invoked`() = runTest {
-        // Arrange
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-
-        // Act
-        val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
-
-        // Assert
-        assertThat(actual).containsExactly(null)
-        verify(exactly = 0) { observeFastTrading(any()) }
-    }
-
     @ParameterizedTest
     @MethodSource("provideWithoutUnknownSignersModels")
     fun `GIVEN foreign signers WHEN observed without unknown signers THEN emits the own key banner`(
@@ -430,7 +364,7 @@ internal class PolymarketFastTradingBannerSourceTest {
         every { observeFastTrading(WALLET_ID) } returns flowOf(model.state)
 
         // Act
-        val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = false))
+        val actual = getEmittedValues(useCase(WALLET_ID, flowOf(Unit), includesUnknownSigners = false))
 
         // Assert
         assertThat(actual).containsExactly(model.expected)
@@ -465,7 +399,7 @@ internal class PolymarketFastTradingBannerSourceTest {
         every { observeFastTrading(WALLET_ID) } returns flowOf(stateOf(OFFER_ENABLE))
         every { bannerStore.dismissedAt(WALLET_ID, PolymarketFastTradingBannerKind.ACTIVATE) } returns
             flowOf(NOW.minus(Duration.ofDays(29)))
-        val actual = getEmittedValues(source.observe(WALLET_ID, rechecks, includesUnknownSigners = true))
+        val actual = getEmittedValues(useCase(WALLET_ID, rechecks, includesUnknownSigners = true))
 
         // Act
         clock.now = NOW.plus(Duration.ofDays(2))
@@ -486,7 +420,7 @@ internal class PolymarketFastTradingBannerSourceTest {
             )
             every { observeFastTrading(WALLET_ID) } returns
                 flowOf(stateOf(OFFER_ENABLE, sessionKeys = listOf(pendingKey)))
-            val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+            val actual = getEmittedValues(useCase(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
             runCurrent()
             val beforeWindowEnds = actual.toList()
 
@@ -505,7 +439,7 @@ internal class PolymarketFastTradingBannerSourceTest {
         every { observeFastTrading(WALLET_ID) } returns flowOf(stateOf(OFFER_ENABLE))
         every { bannerStore.dismissedAt(WALLET_ID, PolymarketFastTradingBannerKind.ACTIVATE) } returns
             flowOf(NOW.minus(Duration.ofDays(30)).plus(Duration.ofHours(1)))
-        val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+        val actual = getEmittedValues(useCase(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
         runCurrent()
         val beforePeriodEnds = actual.toList()
 
@@ -524,7 +458,7 @@ internal class PolymarketFastTradingBannerSourceTest {
         val rechecks = MutableSharedFlow<Unit>(replay = 1)
         rechecks.tryEmit(Unit)
         every { observeFastTrading(WALLET_ID) } returns flowOf(stateOf(OFFER_ENABLE))
-        val actual = getEmittedValues(source.observe(WALLET_ID, rechecks, includesUnknownSigners = true))
+        val actual = getEmittedValues(useCase(WALLET_ID, rechecks, includesUnknownSigners = true))
 
         // Act
         rechecks.tryEmit(Unit)
@@ -534,63 +468,11 @@ internal class PolymarketFastTradingBannerSourceTest {
     }
 
     @Test
-    fun `GIVEN the injected source WHEN a banner is dismissed THEN the server time is stored`() = runTest {
-        // Arrange
-        val serverNow = NOW.plus(Duration.ofMinutes(2))
-        val injected = PolymarketFastTradingBannerSource(
-            observeFastTrading = observeFastTrading,
-            refreshFastTrading = refreshFastTrading,
-            bannerStore = bannerStore,
-            featureToggles = featureToggles,
-            getUserWallet = getUserWallet,
-            serverClock = { serverNow.toEpochMilli() },
-        )
-
-        // Act
-        injected.dismiss(WALLET_ID, PolymarketFastTradingBanner.Activate)
-
-        // Assert
-        coVerify(exactly = 1) { bannerStore.dismiss(WALLET_ID, ACTIVATE, serverNow) }
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideDismissModels")
-    fun `GIVEN a banner WHEN dismissed THEN stores the clock instant under its kind`(model: DismissModel) = runTest {
-        // Arrange
-        clock.now = NOW.plusSeconds(42)
-
-        // Act
-        source.dismiss(WALLET_ID, model.banner)
-
-        // Assert
-        coVerify(exactly = 1) { bannerStore.dismiss(WALLET_ID, model.kind, NOW.plusSeconds(42)) }
-    }
-
-    private fun provideDismissModels() = listOf(
-        DismissModel(banner = PolymarketFastTradingBanner.Activate, kind = ACTIVATE),
-        DismissModel(banner = REACTIVATE, kind = REACTIVATE_KIND),
-        DismissModel(
-            banner = PolymarketFastTradingBanner.Reactivate(PolymarketSessionKeyOperationRequest.Activate),
-            kind = REACTIVATE_KIND,
-        ),
-        DismissModel(banner = PolymarketFastTradingBanner.Extend(daysLeft = 3), kind = EXTEND_KIND),
-    )
-
-    @Test
-    fun `GIVEN unknown signers banner WHEN dismissed THEN nothing is stored`() = runTest {
-        // Act
-        source.dismiss(WALLET_ID, PolymarketFastTradingBanner.UnknownSigners)
-
-        // Assert
-        coVerify(exactly = 0) { bannerStore.dismiss(any(), any(), any()) }
-    }
-
-    @Test
     fun `GIVEN activation runs WHEN it fails THEN activate banner returns at once`() = runTest {
         // Arrange
         val states = MutableStateFlow(stateOf(OFFER_ENABLE, operation = OPERATION))
         every { observeFastTrading(WALLET_ID) } returns states
-        val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+        val actual = getEmittedValues(useCase(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
         runCurrent()
 
         // Act
@@ -619,7 +501,7 @@ internal class PolymarketFastTradingBannerSourceTest {
             val key = keyOf(validFor = Duration.ofDays(4), renewAfter = NOW.plus(Duration.ofDays(1)))
             every { observeFastTrading(WALLET_ID) } returns
                 flowOf(stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = false)))
-            val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+            val actual = getEmittedValues(useCase(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
             runCurrent()
 
             // Act
@@ -636,7 +518,7 @@ internal class PolymarketFastTradingBannerSourceTest {
         val key = keyOf(validFor = Duration.ofDays(3), renewAfter = NOW)
         val states = MutableStateFlow(stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = false)))
         every { observeFastTrading(WALLET_ID) } returns states
-        val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+        val actual = getEmittedValues(useCase(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
         runCurrent()
 
         // Act
@@ -653,7 +535,7 @@ internal class PolymarketFastTradingBannerSourceTest {
         val key = keyOf(validFor = Duration.ofDays(5).plusHours(1))
         every { observeFastTrading(WALLET_ID) } returns
             flowOf(stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = true)))
-        val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+        val actual = getEmittedValues(useCase(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
         runCurrent()
 
         // Act
@@ -674,7 +556,7 @@ internal class PolymarketFastTradingBannerSourceTest {
             flowOf(stateOf(PolymarketSessionKeyDeviceState.Reenable(keyOf())))
         every { bannerStore.dismissedAt(WALLET_ID, REACTIVATE_KIND) } returns
             flowOf(NOW.minus(Duration.ofHours(23)))
-        val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+        val actual = getEmittedValues(useCase(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
         runCurrent()
 
         // Act
@@ -685,41 +567,10 @@ internal class PolymarketFastTradingBannerSourceTest {
         assertThat(actual).containsExactly(null, REACTIVATE).inOrder()
     }
 
-    @Test
-    fun `GIVEN toggle on WHEN refresh THEN delegates to the use case`() = runTest {
-        // Act
-        source.refresh(WALLET_ID)
-
-        // Assert
-        coVerify(exactly = 1) { refreshFastTrading(WALLET_ID) }
-    }
-
-    @Test
-    fun `GIVEN toggle off WHEN refresh THEN use case is not invoked`() = runTest {
-        // Arrange
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-
-        // Act
-        source.refresh(WALLET_ID)
-
-        // Assert
-        coVerify(exactly = 0) { refreshFastTrading(any()) }
-    }
-
     internal data class BannerModel(
         val state: PolymarketFastTradingState,
         val expected: PolymarketFastTradingBanner?,
         val dismissals: Map<PolymarketFastTradingBannerKind, Instant> = emptyMap(),
-    )
-
-    internal data class DismissModel(
-        val banner: PolymarketFastTradingBanner,
-        val kind: PolymarketFastTradingBannerKind,
-    )
-
-    internal data class StartModel(
-        val banner: PolymarketFastTradingBanner,
-        val request: PolymarketSessionKeyOperationRequest,
     )
 
     private class MutableClock(var now: Instant) : Clock() {

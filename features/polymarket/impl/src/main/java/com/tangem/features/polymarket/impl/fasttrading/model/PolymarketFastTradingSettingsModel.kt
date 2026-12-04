@@ -29,7 +29,7 @@ import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.domain.polymarket.model.nextPendingSettlingEnd
-import com.tangem.features.polymarket.impl.fasttrading.tickingAtBoundaries
+import com.tangem.domain.polymarket.tickingAtBoundaries
 import java.time.Clock
 import java.time.ZoneId
 import javax.inject.Inject

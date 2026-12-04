@@ -36,6 +36,7 @@ internal class JointOperationBannerConverterTest {
         every { name } returns "Tether"
         every { symbol } returns "USDT"
         every { decimals } returns 6
+        every { displayDecimals } returns 6
         every { contractAddress } returns TOKEN_CONTRACT
         every { network.rawId } returns "ethereum"
     }
@@ -192,6 +193,25 @@ internal class JointOperationBannerConverterTest {
     fun `GIVEN a banner WHEN its onClick is invoked THEN the click callback receives that operation`() {
         // Arrange
         val target = operation(operationId = "target")
+
+        // Act
+        val actual = converter.convert(listOf(target))
+        actual.single().banner.onClick?.invoke()
+
+        // Assert
+        assertThat(clickedOperations).containsExactly(target)
+    }
+
+    @Test
+    fun `GIVEN a token sent through its module WHEN its banner is clicked THEN the callback receives it`() {
+        // Arrange
+        val send = JointYieldIntent.Send(
+            tokenContract = TOKEN_CONTRACT,
+            moduleAddress = MODULE,
+            recipient = RECIPIENT,
+            amountWei = AMOUNT,
+        )
+        val target = operation(subject = yield(intent = send))
 
         // Act
         val actual = converter.convert(listOf(target))

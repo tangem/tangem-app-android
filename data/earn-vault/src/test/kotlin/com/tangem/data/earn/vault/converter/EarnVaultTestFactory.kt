@@ -146,7 +146,7 @@ internal object EarnVaultTestFactory {
             ),
             createSignedStep(),
         ),
-    ) = EarnVaultRegistration(
+    ) = EarnVaultRegistration.Signed(
         marketId = EarnVaultMarketId(vaultId = "gteth", networkId = "ethereum"),
         address = VALID_ADDRESS,
         batchId = "batch-1",

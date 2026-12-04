@@ -8,4 +8,8 @@ dependencies {
     // region Kotlin
     api(deps.kotlin.datetime)
     // endregion
+
+    // region Domain models
+    api(projects.domain.transaction.models)
+    // endregion
 }

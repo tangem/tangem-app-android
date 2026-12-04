@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.withdraw.bank
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentNetworkStatus
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -93,7 +94,10 @@ internal fun availableNetwork(
 internal fun moneyAccountStatus(
     userWalletId: UserWalletId,
     value: MoneyAccountStatusValue = activeMoneyAccount(),
-): AccountStatus.Money = AccountStatus.Money(account = Account.Money(userWalletId), value = value)
+): AccountStatus.Money = AccountStatus.Money(
+    account = Account.Money(userWalletId, MoneyAccountCurrency.USD),
+    value = value,
+)
 
 internal fun activeMoneyAccount(
     token: CryptoCurrency.Token = paymentToken(),

@@ -58,6 +58,7 @@ internal class OnrampQuoteTest {
         minFromAmount = null,
         maxFromAmount = null,
         isRestricted = isRestricted,
+        maxDurationSeconds = null,
     )
 
     internal data class RestrictedCase(val name: String, val quote: OnrampQuote, val expected: Boolean) {

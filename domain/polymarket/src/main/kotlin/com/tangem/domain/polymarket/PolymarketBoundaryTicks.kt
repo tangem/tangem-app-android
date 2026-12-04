@@ -1,4 +1,4 @@
-package com.tangem.features.polymarket.impl.fasttrading
+package com.tangem.domain.polymarket
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -9,7 +9,7 @@ import java.time.Duration
 import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal fun <T> Flow<T>.tickingAtBoundaries(
+fun <T> Flow<T>.tickingAtBoundaries(
     clock: Clock,
     nextBoundary: (value: T, now: Instant) -> Instant?,
 ): Flow<Pair<T, Instant>> = transformLatest { value ->
