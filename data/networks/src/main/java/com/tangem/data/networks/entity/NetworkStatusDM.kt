@@ -32,7 +32,6 @@ sealed interface NetworkStatusDM {
      * @property selectedAddress     selected address
      * @property availableAddresses  available addresses
      * @property amounts             amounts
-     * @property yieldSupplyStatuses yield supply statuses
      */
     @Serializable
     data class Verified(
@@ -46,8 +45,6 @@ sealed interface NetworkStatusDM {
         override val availableAddresses: Set<Address>,
         @SerialName("amounts")
         val amounts: List<CurrencyAmount>,
-        @SerialName("yield_supply_statuses")
-        val yieldSupplyStatuses: List<YieldSupplyStatus>,
     ) : NetworkStatusDM
 
     /**
@@ -137,20 +134,6 @@ sealed interface NetworkStatusDM {
         val id: CurrencyId,
         @SerialName("amount")
         val amount: SerializedBigDecimal,
-    )
-
-    @Serializable
-    data class YieldSupplyStatus(
-        @SerialName("id")
-        val id: CurrencyId,
-        @SerialName("is_active")
-        val isActive: Boolean,
-        @SerialName("is_initialized")
-        val isInitialized: Boolean,
-        @SerialName("is_allowed_to_spend")
-        val isAllowedToSpend: Boolean,
-        @SerialName("effective_protocol_balance")
-        val effectiveProtocolBalance: SerializedBigDecimal? = null,
     )
 
     @Serializable
