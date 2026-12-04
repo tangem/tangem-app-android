@@ -17,5 +17,4 @@ internal data class FeedVideoBannerUM(
     val message: TextReference,
     @DrawableRes val poster: Int,
     val video: VideoSurfaceState?,
-    val onClick: () -> Unit,
 )

@@ -2,10 +2,6 @@ package com.tangem.features.feed.components.v2.blocks.model
 
 import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.media.LoopingVideoController
-import com.tangem.core.media.LoopingVideoState
-import com.tangem.core.media.VideoFrameSize
-import com.tangem.core.media.VideoSurfaceState
 import com.tangem.core.navigation.Router
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
@@ -24,7 +20,6 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelecto
 import com.tangem.features.feed.components.v2.blocks.CollectiblesBlockComponent
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
 import com.tangem.features.feed.components.v2.trackSlot
-import com.tangem.features.feed.impl.R
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
@@ -50,10 +45,6 @@ internal class CollectiblesBlockModelTest {
     private val featureToggles: CollectiblesFeatureToggles = mockk()
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier = mockk()
     private val collectiblesAccountRepository: CollectiblesAccountRepository = mockk(relaxed = true)
-    private val bannerVideo: LoopingVideoController = mockk(relaxed = true)
-    private val videoFactory: LoopingVideoController.Factory = mockk()
-    private val videoState: LoopingVideoState = mockk()
-    private val videoSurface: VideoSurfaceState = mockk()
     private val isEnabledPredicate = MutableStateFlow<(UserWallet, AccountStatus) -> Boolean> { _, _ -> true }
 
     private lateinit var selection: MutableStateFlow<Pair<UserWallet, AccountStatus.CryptoPortfolio>?>
@@ -74,15 +65,8 @@ internal class CollectiblesBlockModelTest {
             portfolioFetcherFactory,
             featureToggles,
             collectiblesAccountStatusSupplier,
-            bannerVideo,
-            videoFactory,
         )
         every { featureToggles.isCollectiblesEnabled } returns true
-        every { videoFactory.create(any(), any(), any(), any(), any()) } returns bannerVideo
-        every { bannerVideo.state } returns MutableStateFlow(videoState)
-        every { videoState.isMotionEnabled } returns true
-        every { videoState.isFailed } returns false
-        every { videoState.surface } returns videoSurface
         every { portfolioFetcherFactory.create(any(), any()) } returns portfolioFetcher
         selection = MutableStateFlow(null)
         every { portfolioSelectorController.selectedAccountWithData(any()) } returns selection
@@ -451,63 +435,6 @@ internal class CollectiblesBlockModelTest {
         model.onDestroy()
     }
 
-    @Test
-    fun `GIVEN the banner shown WHEN conditions change THEN the collectibles clip is created and runs`() = runTest {
-        // Arrange
-        val model = createModel(testScope = this)
-
-        // Act
-        model.onBannerVideoConditionsChange(RUNNING)
-        advanceUntilIdle()
-
-        // Assert
-        verify(exactly = 1) {
-            videoFactory.create(
-                scope = any(),
-                videoRes = R.raw.collectibles_feed_banner,
-                frameSize = VideoFrameSize(width = 840, height = 840),
-                diagnosticsSubject = "Collectibles feed banner video",
-                onFailed = any(),
-            )
-        }
-        verify(exactly = 1) { bannerVideo.setRunning(isRunning = true) }
-        assertThat(model.bannerState.value.video).isEqualTo(videoSurface)
-        model.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN a running banner video WHEN the block opens collectibles THEN the video stops and is hidden`() =
-        runTest {
-            // Arrange
-            coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(walletA)
-            every { collectiblesAccountStatusSupplier(walletAId) } returns flowOf(ONBOARDED)
-            val model = createModel(testScope = this)
-            model.onBannerVideoConditionsChange(RUNNING)
-            clearMocks(bannerVideo, answers = false)
-
-            // Act
-            model.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 1) { bannerVideo.setRunning(isRunning = false) }
-            assertThat(model.bannerState.value.video).isNull()
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN a created banner video WHEN the model is destroyed THEN the player is released`() = runTest {
-        // Arrange
-        val model = createModel(testScope = this)
-        model.onBannerVideoConditionsChange(RUNNING)
-
-        // Act
-        model.onDestroy()
-
-        // Assert
-        verify(exactly = 1) { bannerVideo.release() }
-    }
-
     private fun createModel(testScope: TestScope): CollectiblesBlockModel = CollectiblesBlockModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         router = router,
@@ -521,7 +448,6 @@ internal class CollectiblesBlockModelTest {
         portfolioSelectorController = portfolioSelectorController,
         portfolioFetcherFactory = portfolioFetcherFactory,
         featureToggles = featureToggles,
-        videoFactory = videoFactory,
     )
 
     private fun mockWallet(
@@ -536,11 +462,5 @@ internal class CollectiblesBlockModelTest {
 
     private companion object {
         val ONBOARDED = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.CACHE)
-        val RUNNING = BannerVideoConditions(
-            isScreenResumed = true,
-            isOnScreen = true,
-            isSheetOpened = true,
-            isRowSettled = true,
-        )
     }
 }

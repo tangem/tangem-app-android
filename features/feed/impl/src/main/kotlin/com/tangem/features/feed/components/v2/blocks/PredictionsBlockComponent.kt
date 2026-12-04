@@ -3,12 +3,11 @@ package com.tangem.features.feed.components.v2.blocks
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.components.account.PredictionAccountIcon
 import com.tangem.core.ui.ds2.ambient.TangemAmbientBackground
@@ -18,12 +17,10 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.PredictionTestTags
 import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.feed.components.v2.blocks.model.PredictionsBlockModel
-import com.tangem.features.feed.components.v2.blocks.model.bannerVideoConditions
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import com.tangem.features.feed.ui.v2.FeedPromoCard
-import com.tangem.features.feed.ui.v2.FeedVideoBanner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -46,6 +43,20 @@ internal class PredictionsBlockComponent(
 
     override val isVisible: StateFlow<Boolean> = model.isVisible
 
+    private val videoBanner: FeedVideoBannerComponent? = if (model.isVideoBannerEnabled) {
+        FeedVideoBannerComponent(
+            context = child(key = FeedVideoBannerComponent.KEY),
+            params = model.bannerParams,
+            isBlockVisible = model.isVisible,
+            shtorkaExpansion = shtorkaExpansion,
+            isOnScreen = isOnScreen,
+            isRowSettled = isRowSettled,
+            onClick = model::onClick,
+        )
+    } else {
+        null
+    }
+
     init {
         val isSheetOpened = shtorkaExpansion
             .map { expansion -> expansion != ShtorkaExpansion.PILL }
@@ -55,14 +66,6 @@ internal class PredictionsBlockComponent(
             .filter { isOpened -> isOpened }
             .onEach { model.refreshVisibility() }
             .launchIn(componentScope)
-
-        lifecycle.bannerVideoConditions(
-            isSheetOpened = isSheetOpened,
-            isOnScreen = isOnScreen,
-            isRowSettled = isRowSettled,
-        )
-            .onEach(model::onBannerVideoConditionsChange)
-            .launchIn(componentScope)
     }
 
     @Composable
@@ -71,9 +74,8 @@ internal class PredictionsBlockComponent(
             .testTag(PredictionTestTags.FEED_BANNER)
             .zoomTransitionSource(key = SHARED_TRANSITION_KEY, shape = FeedBlockShape)
 
-        if (model.isVideoBannerEnabled) {
-            val banner by model.bannerState.collectAsStateWithLifecycle()
-            FeedVideoBanner(state = banner, modifier = cardModifier)
+        if (videoBanner != null) {
+            videoBanner.Content(modifier = cardModifier)
         } else {
             FeedPromoCard(
                 title = stringResourceSafe(R.string.prediction_main_title),

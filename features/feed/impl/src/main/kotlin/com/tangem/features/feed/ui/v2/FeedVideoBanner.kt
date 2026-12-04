@@ -28,12 +28,12 @@ import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.state.FeedVideoBannerUM
 
 @Composable
-internal fun FeedVideoBanner(state: FeedVideoBannerUM, modifier: Modifier = Modifier) {
+internal fun FeedVideoBanner(state: FeedVideoBannerUM, onClick: () -> Unit, modifier: Modifier = Modifier) {
     TangemSurface(
         modifier = modifier,
         color = Color.Transparent,
         shape = FeedBlockShape,
-        onClick = state.onClick,
+        onClick = onClick,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             val video = state.video
@@ -95,8 +95,8 @@ private fun FeedVideoBanner_Preview() {
                 message = resourceReference(R.string.prediction_feed_banner_message),
                 poster = R.drawable.ill_polymarket_feed_banner_poster,
                 video = null,
-                onClick = {},
             ),
+            onClick = {},
             modifier = Modifier.size(width = 186.dp, height = 192.dp),
         )
     }

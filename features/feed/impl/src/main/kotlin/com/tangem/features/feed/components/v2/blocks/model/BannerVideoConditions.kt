@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+/** @property isBlockVisible the host creates hidden blocks too, so a hidden one must not load its clip */
 internal data class BannerVideoConditions(
+    val isBlockVisible: Boolean,
     val isScreenResumed: Boolean,
     val isOnScreen: Boolean,
     val isSheetOpened: Boolean,
@@ -16,13 +18,14 @@ internal data class BannerVideoConditions(
 ) {
 
     val isShown: Boolean
-        get() = isScreenResumed && isSheetOpened && isRowSettled
+        get() = isBlockVisible && isScreenResumed && isSheetOpened && isRowSettled
 
     val isRunning: Boolean
         get() = isShown && isOnScreen
 }
 
 internal fun Lifecycle.bannerVideoConditions(
+    isBlockVisible: Flow<Boolean>,
     isSheetOpened: Flow<Boolean>,
     isOnScreen: Flow<Boolean>,
     isRowSettled: Flow<Boolean>,
@@ -32,10 +35,11 @@ internal fun Lifecycle.bannerVideoConditions(
     doOnPause { isScreenResumed.value = false }
 
     return combine(
-        flow = isScreenResumed,
-        flow2 = isOnScreen,
-        flow3 = isSheetOpened,
-        flow4 = isRowSettled,
+        flow = isBlockVisible,
+        flow2 = isScreenResumed,
+        flow3 = isOnScreen,
+        flow4 = isSheetOpened,
+        flow5 = isRowSettled,
         transform = ::BannerVideoConditions,
     ).distinctUntilChanged()
 }

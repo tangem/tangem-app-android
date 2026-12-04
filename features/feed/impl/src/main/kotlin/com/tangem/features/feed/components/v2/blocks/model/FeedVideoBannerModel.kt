@@ -1,11 +1,16 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
+import androidx.compose.runtime.Stable
+import com.tangem.core.decompose.di.ModelScoped
+import com.tangem.core.decompose.model.Model
+import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.media.VideoFrameSize
 import com.tangem.core.media.VideoSurfaceState
+import com.tangem.features.feed.components.v2.blocks.FeedVideoBannerComponent
 import com.tangem.features.feed.ui.v2.state.FeedVideoBannerUM
-import kotlinx.coroutines.CoroutineScope
+import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,14 +19,18 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
+import javax.inject.Inject
 
-/** A feed block's video banner: the player is created on the first show and lives until [release]. */
-internal class FeedVideoBannerController(
+/** The player is created on the first show and lives until the model is destroyed. */
+@Stable
+@ModelScoped
+internal class FeedVideoBannerModel @Inject constructor(
+    override val dispatchers: CoroutineDispatcherProvider,
+    paramsContainer: ParamsContainer,
     private val videoFactory: LoopingVideoController.Factory,
-    private val scope: CoroutineScope,
-    private val spec: FeedVideoBannerSpec,
-    private val onClick: () -> Unit,
-) {
+) : Model() {
+
+    private val params = paramsContainer.require<FeedVideoBannerComponent.Params>()
 
     private val videoState = MutableStateFlow<LoopingVideoState?>(null)
 
@@ -31,42 +40,37 @@ internal class FeedVideoBannerController(
 
     val state: StateFlow<FeedVideoBannerUM> = combine(videoState, isShown) { video, isShown ->
         createState(video = video?.takeIf { isShown && it.isMotionEnabled && !it.isFailed }?.surface)
-    }.stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = createState(video = null))
+    }.stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = createState(video = null))
 
     fun onConditionsChange(conditions: BannerVideoConditions) {
-        if (!scope.isActive) return
+        if (!modelScope.isActive) return
         if (conditions.isShown) createIfAbsent()
         isShown.value = conditions.isShown
         controller?.setRunning(isRunning = conditions.isRunning)
     }
 
-    fun hide() {
-        isShown.value = false
-        controller?.setRunning(isRunning = false)
-    }
-
-    fun release() {
+    override fun onDestroy() {
         controller?.release()
+        super.onDestroy()
     }
 
     private fun createIfAbsent() {
         if (controller != null) return
         val video = videoFactory.create(
-            scope = scope,
-            videoRes = spec.video,
+            scope = modelScope,
+            videoRes = params.video,
             frameSize = FRAME_SIZE,
-            diagnosticsSubject = spec.diagnosticsSubject,
+            diagnosticsSubject = params.diagnosticsSubject,
         )
         controller = video
-        video.state.onEach { videoState.value = it }.launchIn(scope)
+        video.state.onEach { videoState.value = it }.launchIn(modelScope)
     }
 
     private fun createState(video: VideoSurfaceState?) = FeedVideoBannerUM(
-        caption = spec.caption,
-        message = spec.message,
-        poster = spec.poster,
+        caption = params.caption,
+        message = params.message,
+        poster = params.poster,
         video = video,
-        onClick = onClick,
     )
 
     companion object {

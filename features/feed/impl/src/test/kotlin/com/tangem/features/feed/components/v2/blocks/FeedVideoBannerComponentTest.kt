@@ -12,16 +12,15 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ModelsEntryPoint
+import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
-import com.tangem.domain.polymarket.usecase.ObservePredictionsFeedAvailabilityUseCase
-import com.tangem.features.feed.components.v2.blocks.model.PredictionsBlockModel
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
-import com.tangem.features.polymarket.api.PredictionsAvailability
+import com.tangem.core.ui.extensions.stringReference
+import com.tangem.features.feed.components.v2.blocks.model.FeedVideoBannerModel
+import com.tangem.features.feed.impl.R
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import dagger.hilt.EntryPoints
 import io.mockk.clearMocks
-import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -33,7 +32,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -41,7 +39,7 @@ import org.junit.jupiter.api.Test
 import javax.inject.Provider
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class PredictionsBlockComponentTest {
+internal class FeedVideoBannerComponentTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val dispatchers = TestingCoroutineDispatcherProvider(
@@ -58,6 +56,14 @@ internal class PredictionsBlockComponentTest {
     private val shtorkaExpansion = MutableStateFlow(ShtorkaExpansion.FULL)
     private val isOnScreen = MutableStateFlow(true)
     private val isRowSettled = MutableStateFlow(true)
+    private val isBlockVisible = MutableStateFlow(true)
+    private val params = FeedVideoBannerComponent.Params(
+        caption = stringReference("Caption"),
+        message = stringReference("Message"),
+        poster = R.drawable.ill_collectibles_feed_banner_poster,
+        video = R.raw.collectibles_feed_banner,
+        diagnosticsSubject = "Test banner video",
+    )
 
     @BeforeEach
     fun setUp() {
@@ -204,26 +210,49 @@ internal class PredictionsBlockComponentTest {
         verify(exactly = 0) { bannerVideo.release() }
     }
 
-    private fun createComponent() = PredictionsBlockComponent(
+    @Test
+    fun `GIVEN a hidden block WHEN the screen resumes THEN no player is created`() {
+        // Arrange
+        isBlockVisible.value = false
+        createComponent()
+
+        // Act
+        lifecycle.resume()
+
+        // Assert
+        verify(exactly = 0) { videoFactory.create(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN a hidden block on a resumed screen WHEN the block appears THEN the video runs`() {
+        // Arrange
+        isBlockVisible.value = false
+        createComponent()
+        lifecycle.resume()
+
+        // Act
+        isBlockVisible.value = true
+
+        // Assert
+        verify(exactly = 1) { bannerVideo.setRunning(isRunning = true) }
+    }
+
+    private fun createComponent() = FeedVideoBannerComponent(
         context = createAppComponentContext(),
+        params = params,
+        isBlockVisible = isBlockVisible,
         shtorkaExpansion = shtorkaExpansion,
         isOnScreen = isOnScreen,
         isRowSettled = isRowSettled,
+        onClick = {},
     )
 
-    private fun createModel(): PredictionsBlockModel {
-        val availability: PredictionsAvailability = mockk()
-        coEvery { availability.isAvailable() } returns true
-        val featureToggles: PolymarketFeatureToggles = mockk()
-        every { featureToggles.isPolymarketPhaseTwoEnabled } returns true
-        val observeFeedAvailability: ObservePredictionsFeedAvailabilityUseCase = mockk()
-        every { observeFeedAvailability(any()) } returns flowOf(true)
-        return PredictionsBlockModel(
+    private fun createModel(): FeedVideoBannerModel {
+        val paramsContainer: ParamsContainer = mockk()
+        every { paramsContainer.require<FeedVideoBannerComponent.Params>() } returns params
+        return FeedVideoBannerModel(
             dispatchers = dispatchers,
-            router = mockk(relaxed = true),
-            predictionsAvailability = availability,
-            observePredictionsFeedAvailability = observeFeedAvailability,
-            featureToggles = featureToggles,
+            paramsContainer = paramsContainer,
             videoFactory = videoFactory,
         )
     }
@@ -237,7 +266,7 @@ internal class PredictionsBlockComponentTest {
 
         val entryPoint: ModelsEntryPoint = mockk()
         every { entryPoint.models() } returns mapOf(
-            PredictionsBlockModel::class.java to Provider<Model> { createModel() },
+            FeedVideoBannerModel::class.java to Provider<Model> { createModel() },
         )
         mockkStatic(EntryPoints::class)
         every { EntryPoints.get(any(), ModelsEntryPoint::class.java) } returns entryPoint
