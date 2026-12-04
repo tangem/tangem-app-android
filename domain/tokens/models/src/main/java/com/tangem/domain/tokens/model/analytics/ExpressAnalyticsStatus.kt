@@ -1,4 +1,4 @@
-package com.tangem.core.analytics.models
+package com.tangem.domain.tokens.model.analytics
 
 enum class ExpressAnalyticsStatus(val value: String) {
     WaitingTxHash("Waiting tx hash"),
