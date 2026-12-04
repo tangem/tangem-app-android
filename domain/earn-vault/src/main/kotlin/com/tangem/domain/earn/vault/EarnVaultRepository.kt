@@ -10,6 +10,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.domain.earn.vault.models.EarnVaultRegistration
 import com.tangem.domain.earn.vault.models.EarnVaultSendResult
+import com.tangem.domain.earn.vault.models.EarnVaultTransaction
 import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.coroutines.flow.Flow
@@ -69,4 +70,18 @@ interface EarnVaultRepository {
         txHash: String,
         result: EarnVaultSendResult,
     ): Either<EarnVaultError, Unit>
+
+    /**
+     * Looks among the newest transactions of [address] only: a just-sent one is at the top. The hash is compared
+     * ignoring case.
+     */
+    suspend fun findTransaction(
+        networkId: String,
+        address: String,
+        vaultId: String,
+        txHash: String,
+    ): Either<EarnVaultError, EarnVaultTransaction?>
+
+    /** @param id the Tangem transaction id from a registration or a push */
+    suspend fun getTransaction(id: String): Either<EarnVaultError, EarnVaultTransaction>
 }

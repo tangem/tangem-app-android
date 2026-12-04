@@ -4,7 +4,7 @@ import arrow.core.getOrElse
 import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesFetcher
 import com.tangem.features.yield.supply.impl.common.YieldSupplyCurrencyStatusResolver
 import com.tangem.utils.logging.TangemLogger
@@ -43,6 +43,8 @@ import com.tangem.features.yield.supply.impl.YieldBoostStoryPreloader
 import com.tangem.features.yield.supply.impl.common.formatter.formatApy
 import com.tangem.common.ui.earn.EarnBlockUM
 import com.tangem.features.yield.supply.impl.main.entity.YieldSupplyUM
+import com.tangem.features.yield.supply.impl.main.experiment.GetYieldModeButtonVariantUseCase
+import com.tangem.features.yield.supply.impl.main.experiment.YieldModeButtonVariant
 import com.tangem.features.yield.supply.impl.main.model.converter.YieldSupplyToEarnBlockConverter
 import com.tangem.features.yield.supply.impl.main.model.transformers.YieldSupplyTokenStatusSuccessTransformer
 import com.tangem.utils.StringsSigns
@@ -53,6 +55,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.properties.Delegates
+import com.tangem.core.res.R as CoreResR
 
 @Suppress("LongParameterList", "LargeClass")
 @ModelScoped
@@ -80,10 +83,18 @@ internal class YieldSupplyModel @Inject constructor(
     private val isYieldBoostPromoEnabledForTokenUseCase: IsYieldBoostPromoEnabledForTokenUseCase,
     private val getBoostedApyUseCase: GetBoostedApyUseCase,
     private val boostStoryPreloader: YieldBoostStoryPreloader,
+    private val getYieldModeButtonVariantUseCase: GetYieldModeButtonVariantUseCase,
 ) : Model(), YieldSupplyClickIntents {
 
-    private val earnBlockConverter = YieldSupplyToEarnBlockConverter()
     private val params = paramsContainer.require<YieldSupplyComponent.Params>()
+
+    private val availableButtonText: TextReference by lazy {
+        val isEnableButton = params.account == AccountKind.Portfolio &&
+            getYieldModeButtonVariantUseCase() == YieldModeButtonVariant.TREATMENT
+        resourceReference(if (isEnableButton) CoreResR.string.common_enable else CoreResR.string.common_more)
+    }
+
+    private val earnBlockConverter = YieldSupplyToEarnBlockConverter(availableButtonText = { availableButtonText })
 
     val uiStateLegacy: StateFlow<YieldSupplyUM>
         field = MutableStateFlow<YieldSupplyUM>(YieldSupplyUM.Initial)

@@ -15,6 +15,7 @@ import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.express.models.ExpressRateType
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -22,6 +23,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
 import com.tangem.domain.quotes.QuotesRepository
@@ -181,6 +183,18 @@ internal open class SwapInteractorImplTestBase {
         clearAllMocks()
         unmockkAll()
     }
+
+    protected fun stubExchangeData(exchangeData: SwapDataModel) {
+        coEvery {
+            repository.getExchangeData(
+                userWallet = any(), fromContractAddress = any(), fromNetwork = any(),
+                toContractAddress = any(), fromAddress = any(), toNetwork = any(),
+                fromAmount = any(), fromDecimals = any(), toDecimals = any(),
+                providerId = any(), rateType = any(), toAddress = any(),
+                expressOperationType = any(), refundAddress = any(),
+            )
+        } returns exchangeData.right()
+    }
 }
 
 // region — Test Builders
@@ -207,6 +221,7 @@ internal fun buildSwapCurrencyStatus(
     yieldSupplyActive: Boolean = false,
     yieldSupplyAllowedToSpend: Boolean = true,
     fiatRate: BigDecimal = BigDecimal.ONE,
+    transactionExtrasType: Network.TransactionExtrasType = Network.TransactionExtrasType.NONE,
 ): SwapCurrencyStatus {
     val networkId = mockk<Network.ID>(relaxed = true) {
         every { rawId } returns Network.RawID(networkRawId)
@@ -215,6 +230,7 @@ internal fun buildSwapCurrencyStatus(
         every { rawId } returns networkRawId
         every { id } returns networkId
         every { derivationPath } returns Network.DerivationPath.None
+        every { this@mockk.transactionExtrasType } returns transactionExtrasType
     }
 
     val currencyId = mockk<CryptoCurrency.ID>(relaxed = true) {
@@ -255,7 +271,9 @@ internal fun buildSwapCurrencyStatus(
         every { this@mockk.amount } returns amount
         every { this@mockk.networkAddress } returns networkAddress
         every { this@mockk.pendingTransactions } returns emptySet()
-        every { this@mockk.yieldSupplyStatus } returns maybeYield
+        every { this@mockk.contributions } returns listOfNotNull(
+            maybeYield?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+        )
         every { this@mockk.fiatRate } returns fiatRate
     }
 
@@ -324,6 +342,28 @@ internal fun buildSwapProvider(
     slippage = slippage,
     isExtraIdSupported = false,
     isCustomSlippageSupported = isCustomSlippageSupported,
+)
+
+internal fun buildCexSwapData(
+    txExtraId: String? = null,
+    txTo: String = "0xCexDepositAddress",
+    txId: String = "cex-tx-id",
+    fromAmount: BigDecimal = BigDecimal("10"),
+    toAmount: BigDecimal = BigDecimal("9"),
+    decimals: Int = 6,
+): SwapDataModel = SwapDataModel(
+    toTokenAmount = SwapAmount(toAmount, decimals),
+    transaction = ExpressTransactionModel.CEX(
+        fromAmount = SwapAmount(fromAmount, decimals),
+        toAmount = SwapAmount(toAmount, decimals),
+        txValue = null,
+        txId = txId,
+        txTo = txTo,
+        txExtraId = txExtraId,
+        externalTxId = "ext-id",
+        externalTxUrl = "https://explorer/tx",
+        txExtraIdName = null,
+    ),
 )
 
 /**

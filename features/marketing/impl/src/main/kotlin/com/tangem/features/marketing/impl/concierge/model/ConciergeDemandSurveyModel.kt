@@ -6,8 +6,9 @@ import com.arkivanov.decompose.router.stack.replaceAll
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
@@ -33,6 +34,7 @@ internal class ConciergeDemandSurveyModel @Inject constructor(
     private val router: Router,
     private val submitDemandSurveyUseCase: SubmitDemandSurveyUseCase,
     private val uiMessageSender: UiMessageSender,
+    private val urlOpener: UrlOpener,
 ) : Model() {
 
     private val params = paramsContainer.require<ConciergeDemandSurveyComponent.Params>()
@@ -67,6 +69,7 @@ internal class ConciergeDemandSurveyModel @Inject constructor(
         isSubmitting = false,
         onSubmitClick = ::submit,
         onDismiss = ::onClose,
+        onPrivacyPolicyClick = ::openPrivacyPolicy,
     )
 
     /**
@@ -78,6 +81,8 @@ internal class ConciergeDemandSurveyModel @Inject constructor(
         isFinished = true
         router.pop()
     }
+
+    private fun openPrivacyPolicy() = urlOpener.openUrl(PRIVACY_POLICY_URL)
 
     private fun selectOption(questionKey: String, optionKey: String) {
         if (uiState.value.isSubmitting) return
@@ -138,5 +143,9 @@ internal class ConciergeDemandSurveyModel @Inject constructor(
                 secondActionBuilder = { cancelAction() },
             ),
         )
+    }
+
+    private companion object {
+        const val PRIVACY_POLICY_URL = "https://tangem.com/docs/en/concierge-waitlist-privacy-notice.pdf"
     }
 }

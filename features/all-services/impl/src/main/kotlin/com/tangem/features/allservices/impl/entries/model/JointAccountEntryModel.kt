@@ -3,7 +3,7 @@ package com.tangem.features.allservices.impl.entries.model
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.isLocked
@@ -44,7 +44,7 @@ internal class JointAccountEntryModel @Inject constructor(
         analyticsSender.itemClicked(AllServicesAnalyticsEvent.Item.JointAccount)
         val source = JointAccountFeatureEntry.JointAccountCreation.Source.AllServices
         analyticsEventHandler.send(JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
-        router.push(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source))
+        router.openService(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source))
     }
 
     private fun isOfferable(wallets: List<UserWallet>?): Boolean =

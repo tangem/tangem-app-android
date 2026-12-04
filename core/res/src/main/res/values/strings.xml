@@ -1943,6 +1943,7 @@
   <string name="money_account_balance_unavailable_title">Balance unavailable</string>
   <string name="money_account_banner_proceed">Proceed</string>
   <string name="money_account_close_account">Close account</string>
+  <string name="money_account_eur_main_name">EUR account</string>
   <string name="money_account_main_details_button">Details</string>
   <string name="money_account_main_name">USD account</string>
   <string name="money_account_main_status_action_required">Action required</string>
@@ -3377,9 +3378,12 @@
   <string name="survey_demand_current_solution_cash_exchange">Cash exchange</string>
   <string name="survey_demand_current_solution_exchange">Crypto exchange</string>
   <string name="survey_demand_current_solution_otc_desk">OTC desk</string>
+  <string name="survey_demand_current_solution_other">Other</string>
   <string name="survey_demand_current_solution_p2p">P2P</string>
   <string name="survey_demand_current_solution_question">Where do you buy and sell crypto now?</string>
   <string name="survey_demand_footer">No commitment – your answers only help us plan the launch</string>
+  <string name="survey_demand_footer_privacy_policy">Tangem\'s Privacy Policy</string>
+  <string name="survey_demand_footer_v2">No commitment. Your answers help us plan the launch and let us notify you in the app.</string>
   <string name="survey_demand_frequency_few_times_month">A few times a month</string>
   <string name="survey_demand_frequency_few_times_year">A few times a year</string>
   <string name="survey_demand_frequency_one_off">Just once</string>
@@ -3402,6 +3406,7 @@
   <string name="survey_demand_optional">Optional</string>
   <string name="survey_demand_subtitle">Concierge isn’t available in your country yet. A few quick questions help us decide where to launch next.</string>
   <string name="survey_demand_success_description">We’re launching Concierge country by country. We’ll message you in the app as soon as it’s available where you are.</string>
+  <string name="survey_demand_success_description_v2">We\'ll let you know in the app if Concierge becomes available where you are.</string>
   <string name="survey_demand_success_title">You’re all set</string>
   <string name="survey_demand_title">Join the waitlist</string>
   <string name="survey_demand_transaction_size_1m_plus">$1M+</string>
@@ -3790,6 +3795,7 @@
   <string name="tangempay_declined_reason_9">card locked</string>
   <string name="tangempay_declined_reason_reason">Reason</string>
   <string name="tangempay_digital_card">Digital card</string>
+  <string name="tangempay_eurc_on_base_network">EURC on Base network</string>
   <string name="tangempay_factory_settings_warning_title">I understand that I will completely lose access to my Tangem Pay Card and all funds on it without the possibility of recovery</string>
   <string name="tangempay_failed_to_issue_card">Failed to issue card</string>
   <string name="tangempay_failed_to_issue_card_retry_description">A technical error has occurred. Please try again by tapping the button below.</string>

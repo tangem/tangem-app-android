@@ -3,6 +3,7 @@ package com.tangem.features.earn.impl.info.ui
 import com.google.common.truth.Truth.assertThat
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -34,6 +35,15 @@ internal class PinnedChipsTest {
             PinnedModel(name = "chips not laid out above", chipsOffset = null, firstVisibleIndex = 5, expected = true),
             PinnedModel(name = "chips not laid out below", chipsOffset = null, firstVisibleIndex = 0, expected = false),
         )
+
+        @Test
+        fun `GIVEN page without chips WHEN areChipsPinned THEN never pinned`() {
+            // Act
+            val actual = areChipsPinned(chipsOffset = null, chipsIndex = -1, firstVisibleIndex = 3)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
     }
 
     @Nested

@@ -76,21 +76,33 @@ internal class CollectiblesActivityDetailsConverterTest {
 
         // Assert
         assertThat(copiedAddresses).containsExactly(ADDRESS)
-        assertThat(copiedTxIds).containsExactly(TX_ID)
+        assertThat(copiedTxIds).containsExactly(TX_HASH)
     }
 
     @Test
-    fun `GIVEN details WHEN menu items clicked THEN the event is reported`() {
+    fun `GIVEN details WHEN the rows are clicked THEN only the tx id row opens the event in the explorer`() {
+        // Arrange
+        val event = createFundsAdded()
+        val rows = converter.convert(event = event, isBalanceHidden = false).rows
+
+        // Act
+        rows.forEach { row -> row.onExploreClick?.invoke() }
+
+        // Assert
+        assertThat(rows.map { row -> row.onExploreClick != null }).containsExactly(false, true).inOrder()
+        assertThat(exploredEvents).containsExactly(event)
+    }
+
+    @Test
+    fun `GIVEN details WHEN get assistance clicked THEN the event is reported`() {
         // Arrange
         val event = createFundsAdded()
         val details = converter.convert(event = event, isBalanceHidden = false)
 
         // Act
-        details.onExploreClick()
         details.onGetAssistanceClick()
 
         // Assert
-        assertThat(exploredEvents).containsExactly(event)
         assertThat(assistanceEvents).containsExactly(event)
     }
 
@@ -102,7 +114,7 @@ internal class CollectiblesActivityDetailsConverterTest {
                 icon = Icons.ic_arrow_down_28,
                 headline = stringReference("+$500.00"),
                 description = stringReference("+500.00${NBSP}USDC"),
-                rows = listOf(row(R.string.common_from, ADDRESS)),
+                rows = listOf(row(R.string.common_from, BRIEF_ADDRESS)),
             ),
         ),
         DetailsModel(
@@ -110,6 +122,7 @@ internal class CollectiblesActivityDetailsConverterTest {
                 id = "withdrawn",
                 occurredAt = OCCURRED_AT,
                 txId = TX_ID,
+                txHash = TX_HASH,
                 amount = BigDecimal("250"),
                 toAddress = ADDRESS,
             ),
@@ -118,7 +131,7 @@ internal class CollectiblesActivityDetailsConverterTest {
                 icon = Icons.ic_arrow_up_28,
                 headline = stringReference("−$250.00"),
                 description = stringReference("−250.00${NBSP}USDC"),
-                rows = listOf(row(R.string.common_to, ADDRESS)),
+                rows = listOf(row(R.string.common_to, BRIEF_ADDRESS)),
             ),
         ),
         DetailsModel(
@@ -126,6 +139,7 @@ internal class CollectiblesActivityDetailsConverterTest {
                 id = "purchased",
                 occurredAt = OCCURRED_AT,
                 txId = TX_ID,
+                txHash = TX_HASH,
                 amount = BigDecimal("52"),
                 machineName = MACHINE,
             ),
@@ -142,6 +156,7 @@ internal class CollectiblesActivityDetailsConverterTest {
                 id = "refunded",
                 occurredAt = OCCURRED_AT,
                 txId = TX_ID,
+                txHash = TX_HASH,
                 amount = BigDecimal("50"),
                 machineName = MACHINE,
             ),
@@ -159,6 +174,7 @@ internal class CollectiblesActivityDetailsConverterTest {
                 id = "instant",
                 occurredAt = OCCURRED_AT,
                 txId = TX_ID,
+                txHash = TX_HASH,
                 amount = BigDecimal("23.52"),
                 card = CARD,
             ),
@@ -175,6 +191,7 @@ internal class CollectiblesActivityDetailsConverterTest {
                 id = "manual",
                 occurredAt = OCCURRED_AT,
                 txId = TX_ID,
+                txHash = TX_HASH,
                 amount = BigDecimal("41.1"),
                 card = CARD,
             ),
@@ -225,24 +242,23 @@ internal class CollectiblesActivityDetailsConverterTest {
         headline = headline,
         description = description,
         status = status,
-        rows = (rows + row(R.string.common_transaction_id, TX_ID)).toImmutableList(),
+        rows = (rows + row(R.string.common_transaction_id, BRIEF_TX_HASH)).toImmutableList(),
         isBalanceHidden = false,
         onGetAssistanceClick = NO_ACTION,
-        onExploreClick = NO_ACTION,
     )
 
     private fun row(title: Int, value: String) = RowUM(title = resourceReference(title), value = stringReference(value))
 
     private fun CollectiblesActivityDetailsUM.withoutActions() = copy(
-        rows = rows.map { row -> row.copy(onCopyClick = null) }.toImmutableList(),
+        rows = rows.map { row -> row.copy(onCopyClick = null, onExploreClick = null) }.toImmutableList(),
         onGetAssistanceClick = NO_ACTION,
-        onExploreClick = NO_ACTION,
     )
 
     private fun createFundsAdded() = CollectibleActivityEvent.FundsAdded(
         id = "funds_added",
         occurredAt = OCCURRED_AT,
         txId = TX_ID,
+        txHash = TX_HASH,
         amount = BigDecimal("500"),
         fromAddress = ADDRESS,
     )
@@ -251,6 +267,7 @@ internal class CollectiblesActivityDetailsConverterTest {
         id = "nft",
         occurredAt = OCCURRED_AT,
         txId = TX_ID,
+        txHash = TX_HASH,
         card = CARD,
         insuredValue = insuredValue,
     )
@@ -258,7 +275,10 @@ internal class CollectiblesActivityDetailsConverterTest {
     private companion object {
         val OCCURRED_AT: Instant = Instant.parse("2026-09-24T12:00:00Z")
         const val ADDRESS = "5QwXk9vJ3yHbZr7NmT2pLcE8dFgA4sU6hR1oWiBn32b8"
+        const val BRIEF_ADDRESS = "5Qw...32b8"
         const val TX_ID = "tx"
+        const val TX_HASH = "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi1Q3t7p8sUoAZJm2dNJXuE5fyCo6QpZ3s6BYYgDxStRzYr"
+        const val BRIEF_TX_HASH = "4vJ...RzYr"
         const val MACHINE = "Pokemon 150"
         val CARD = CollectibleActivityEvent.Card(year = "2000", serialNumber = "236", cardName = "Tom Brady")
         const val CARD_TITLE = "2000 #236 Tom Brady"

@@ -1,37 +1,38 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.PredictionAccountStatusValue
-import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindow
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
 import com.tangem.domain.polymarket.model.PolymarketEvent
-import com.tangem.domain.polymarket.model.PolymarketGeoblock
+import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionBalancePoller
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.model.PolymarketPositionReadError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPriceError
-import com.tangem.domain.polymarket.model.findMarket
-import com.tangem.domain.polymarket.model.findOutcome
-import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
-import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
+import com.tangem.domain.polymarket.model.PredictionSellMarket
+import com.tangem.domain.polymarket.model.PredictionTradingPermission
 import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCase
-import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderMarketUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionTradingPermissionUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.endInstantOrNull
+import com.tangem.features.polymarket.impl.common.resolvePositionOutcomePresentation
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
 import com.tangem.features.polymarket.impl.common.funding.PredictionFundingRequisites
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
@@ -56,6 +57,7 @@ import com.tangem.features.polymarket.impl.placeprediction.model.transformers.Se
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetBalanceTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetCollateralTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetMarketTransformer
+import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetOutcomePresentationTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetOutcomePriceTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetPositionTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetPriceErrorTransformer
@@ -65,6 +67,7 @@ import com.tangem.features.polymarket.impl.placeprediction.model.transformers.Se
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetSellPositionStateTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetTradingPermissionTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetWindowEndedTransformer
+import com.tangem.features.polymarket.impl.quickorder.model.PolymarketQuickBuyPricing
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -105,13 +108,12 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     router: Router,
     messageSender: UiMessageSender,
     private val dispatchers: CoroutineDispatcherProvider,
-    private val getPolymarketEventUseCase: GetPolymarketEventUseCase,
+    private val getPredictionOrderMarketUseCase: GetPredictionOrderMarketUseCase,
     getPolymarketCollateralCurrencyUseCase: GetPolymarketCollateralCurrencyUseCase,
-    private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
     private val getPredictionOrderQuoteUseCase: GetPredictionOrderQuoteUseCase,
     private val getPredictionPriceUseCase: GetPredictionPriceUseCase,
-    private val checkPolymarketGeoblockUseCase: CheckPolymarketGeoblockUseCase,
-    private val positionsRepository: PolymarketPositionsRepository,
+    private val getPredictionTradingPermissionUseCase: GetPredictionTradingPermissionUseCase,
+    private val getPolymarketPositionUseCase: GetPolymarketPositionUseCase,
     private val predictionFundingWindow: PredictionFundingWindow,
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier,
     private val predictionBalancePoller: PredictionBalancePoller,
@@ -154,6 +156,9 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private var tradedAssetId: String = params.assetId
     private var isTradedAssetResolved = params is PlacePredictionComponent.Params.Sell
 
+    private var liveBuyPricing: PolymarketQuickBuyPricing? = null
+    private var buyMarket: PolymarketMarket? = null
+
     private var isResumed = false
 
     private var isResolutionDateRead = false
@@ -188,13 +193,14 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         if (windowEndMillis != null) watchWindowEnd()
     }
 
-    fun onResume() {
+    fun onResume(liveBuyPricing: PolymarketQuickBuyPricing? = null) {
+        this.liveBuyPricing = liveBuyPricing
         isResumed = true
         if (isHeld) isResumeSkipped = true else resumeSources()
     }
 
     private fun resumeSources() {
-        if (tradingPermission.value == TradingPermissionUM.Unknown) loadTradingAllowance()
+        reloadTradingAllowanceIfUnknown()
         addFunds.retryIfFailed()
         pollBalance()
         if (params is PlacePredictionComponent.Params.Sell) loadPosition(params = params)
@@ -211,6 +217,9 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         isResumed = false
         cancelQuote()
         balancePollJobHolder.cancel()
+        if (liveBuyPricing != null && !isHeld) {
+            uiState.update { SetAmountTransformer(it.amountValue, it.isAmountFromFraction).transform(it) }
+        }
     }
 
     fun onAmountChange(value: String, isPicked: Boolean = false) {
@@ -242,13 +251,17 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     }
 
     fun retryQuote() {
-        if (isHeld || reloadPositionIfLost()) return
+        if (isHeld) return
+        reloadTradingAllowanceIfUnknown()
+        if (reloadPositionIfLost()) return
+        cancelQuote()
 
         restartQuoteLoop(withDebounce = false, isUserAction = true)
     }
 
     fun prepare(): PreparedPrediction? {
         if (isHeld) return null
+        if (liveBuyPricing != null && (!isResumed || endWindowIfDue())) return null
 
         val state = uiState.value
         val isNegRisk = isNegRiskMarket ?: return null
@@ -298,18 +311,20 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         }
     }
 
+    private fun reloadTradingAllowanceIfUnknown() {
+        if (tradingPermission.value == TradingPermissionUM.Unknown) loadTradingAllowance()
+    }
+
     private fun loadTradingAllowance() {
         if (tradingAllowanceJobHolder.isActive) return
 
+        uiState.update(SetTradingPermissionTransformer(permission = TradingPermissionUM.Checking))
         scope.launch {
             val permission = withContext(dispatchers.default) {
-                when (checkPolymarketGeoblockUseCase().getOrNull()) {
-                    PolymarketGeoblock.ALLOWED -> TradingPermissionUM.Allowed
-                    PolymarketGeoblock.BLOCKED -> TradingPermissionUM.Restricted
-                    PolymarketGeoblock.UNRECOGNIZED_RESPONSE,
-                    PolymarketGeoblock.NO_RESPONSE,
-                    null,
-                    -> TradingPermissionUM.Unknown
+                when (getPredictionTradingPermissionUseCase()) {
+                    PredictionTradingPermission.ALLOWED -> TradingPermissionUM.Allowed
+                    PredictionTradingPermission.RESTRICTED -> TradingPermissionUM.Restricted
+                    PredictionTradingPermission.UNKNOWN -> TradingPermissionUM.Unknown
                 }
             }
 
@@ -352,20 +367,30 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
     private fun loadMarket(params: PlacePredictionComponent.Params.Buy) {
         scope.launch {
-            val event = withContext(dispatchers.default) {
-                getPolymarketEventUseCase(userWalletId = params.userWalletId, eventId = params.eventId).getOrNull()
+            val (market, outcome, event) = withContext(dispatchers.default) {
+                getPredictionOrderMarketUseCase.buy(
+                    userWalletId = params.userWalletId,
+                    eventId = params.eventId,
+                    marketId = params.marketId,
+                    assetId = params.assetId,
+                    market = params.market,
+                )
             } ?: return@launch
 
-            val market = event.markets.firstOrNull { it.id == params.marketId } ?: return@launch
-            val outcome = market.findOutcome(params.assetId) ?: return@launch
-
+            buyMarket = market
             isNegRiskMarket = market.isNegRisk
             tradedAssetId = outcome.assetId
             isTradedAssetResolved = true
             positionId = market.conditionId?.let { PolymarketPositionId(conditionId = it, assetId = outcome.assetId) }
 
-            uiState.update(SetMarketTransformer(market = market, outcome = outcome))
-            watchWindow(event = event)
+            uiState.update(
+                SetMarketTransformer(
+                    market = market,
+                    outcome = outcome,
+                    outcomePresentation = params.outcomePresentation,
+                ),
+            )
+            event?.let(::watchWindow)
 
             restartQuoteLoop(withDebounce = false)
         }
@@ -443,20 +468,16 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         if (positionJobHolder.isActive) return
 
         scope.launch {
-            val addresses = withContext(dispatchers.default) {
-                derivePolymarketAddressesUseCase.stored(userWalletId = params.userWalletId)
-            }
-            if (addresses == null) {
-                logger.e("No stored addresses; the screen keeps nothing sellable")
-                failPosition(position = SellPositionUM.Unreadable)
-                return@launch
-            }
-
             val position = withContext(dispatchers.default) {
-                positionsRepository.getPosition(addresses = addresses, id = params.positionId)
+                getPolymarketPositionUseCase(userWalletId = params.userWalletId, positionId = params.positionId)
             }.fold(
                 ifLeft = { error ->
-                    logger.e("Position could not be read, the screen keeps nothing sellable: $error")
+                    when (error) {
+                        PolymarketPositionReadError.NoStoredAddresses ->
+                            logger.e("No stored addresses; the screen keeps nothing sellable")
+                        is PolymarketPositionReadError.Positions ->
+                            logger.e("Position could not be read, the screen keeps nothing sellable: ${error.cause}")
+                    }
                     failPosition(position = SellPositionUM.Unreadable)
                     return@launch
                 },
@@ -471,7 +492,12 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
             isNegRiskMarket = position.isNegRisk
 
-            uiState.update(SetPositionTransformer(position = position))
+            uiState.update(
+                SetPositionTransformer(
+                    position = position,
+                    outcomePresentation = params.outcomePresentation,
+                ),
+            )
             loadResolutionDate(position = position)
 
             restartQuoteLoop(withDebounce = false)
@@ -485,15 +511,26 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     }
 
     private fun loadResolutionDate(position: PolymarketPosition.Open) {
-        val eventId = position.eventId ?: return
+        if (position.eventId == null) return
         if (isResolutionDateRead || resolutionDateJobHolder.isActive) return
 
         scope.launch {
-            val event = withContext(dispatchers.default) {
-                getPolymarketEventUseCase(userWalletId = params.userWalletId, eventId = eventId).getOrNull()
+            val loaded = withContext(dispatchers.default) {
+                getPredictionOrderMarketUseCase.sell(userWalletId = params.userWalletId, position = position)
             } ?: return@launch
-            watchWindow(event = event)
-            val endInstant = event.findMarket(position)?.endInstantOrNull() ?: return@launch
+            val loadedPresentation = when (loaded) {
+                is PredictionSellMarket.OfMatch ->
+                    loaded.match.resolvePositionOutcomePresentation(position, useShortLabel = true)
+                is PredictionSellMarket.OfEvent -> {
+                    watchWindow(event = loaded.event)
+                    loaded.event.resolvePositionOutcomePresentation(position)
+                }
+            }
+            val presentation = params.outcomePresentation ?: loadedPresentation
+            if (presentation != null) {
+                uiState.update(SetOutcomePresentationTransformer(presentation = presentation))
+            }
+            val endInstant = loaded.market?.endInstantOrNull() ?: return@launch
             isResolutionDateRead = true
             uiState.update(SetResolutionDateTransformer(resolutionDateMillis = endInstant.toEpochMilli()))
         }.saveIn(resolutionDateJobHolder)
@@ -504,11 +541,15 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     }
 
     private fun restartQuoteLoop(withDebounce: Boolean, isUserAction: Boolean = false) {
-        cancelQuote()
-
         if (endWindowIfDue()) return
         if (!isResumed || !isTradedAssetResolved || isHeld) return
-        if (!uiState.value.canPollPrice()) return
+        if (!uiState.value.canPollPrice()) {
+            cancelQuote()
+            return
+        }
+
+        if (startLiveBuy()) return
+        cancelQuote()
 
         scope.launch {
             if (withDebounce && uiState.value.isQuotable()) delay(timeMillis = QUOTE_DEBOUNCE_MILLIS)
@@ -528,6 +569,25 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
                 delay(timeMillis = QUOTE_POLL_INTERVAL_MILLIS)
             }
         }.saveIn(quoteJobHolder)
+    }
+
+    private fun startLiveBuy(): Boolean {
+        val live = liveBuyPricing ?: return false
+        val buy = params as? PlacePredictionComponent.Params.Buy ?: return false
+        val market = buyMarket ?: return false
+        if (!quoteJobHolder.isActive) {
+            uiState.update { SetAmountTransformer(it.amountValue, it.isAmountFromFraction).transform(it) }
+            scope.launch {
+                live.follow(
+                    params = buy,
+                    assetId = tradedAssetId,
+                    market = market,
+                    ui = uiState,
+                    onUnauthorized = ::relinkWallet,
+                )
+            }.saveIn(quoteJobHolder)
+        }
+        return true
     }
 
     private suspend fun requestPrice(): Boolean {
@@ -582,8 +642,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         uiState.update(
             SetQuoteResultTransformer(
                 result = result,
+                request = request,
                 receivedAtMillis = currentTimeProvider.nowMillis(),
-                assetId = tradedAssetId,
             ),
         )
         if (canAskToLinkWallet && result.leftOrNull() == PredictionOrderQuoteError.WalletNotAuthorized) relinkWallet()
@@ -600,6 +660,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         scope.launch {
             if (walletLinkRetry.relink(params.userWalletId)) {
                 isWalletRelinked = true
+                cancelQuote()
                 restartQuoteLoop(withDebounce = false, isUserAction = true)
             }
         }.saveIn(walletRelinkJobHolder)

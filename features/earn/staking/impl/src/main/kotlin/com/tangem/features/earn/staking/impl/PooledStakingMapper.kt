@@ -1,8 +1,9 @@
 package com.tangem.features.earn.staking.impl
 
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -26,6 +27,7 @@ import com.tangem.features.earn.product.api.product.EarnLimits
 import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
+import com.tangem.features.earn.product.api.product.EarnProductCard
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnRisk
@@ -68,6 +70,7 @@ internal class PooledStakingMapper @Inject constructor() {
             source = status.value.stakingSource,
             onClickAction = PooledStakingAction(buttonLabel(hasPossibleStake(position, isBalanceFailed))),
             route = stakingRoute(userWalletId, status.currency),
+            card = CARD,
         )
     }
 
@@ -196,6 +199,17 @@ internal class PooledStakingMapper @Inject constructor() {
         const val PERCENT_SHIFT = 2
 
         val RISK = EarnRisk.Low
+
+        const val WITHDRAWAL_DAYS = 5
+
+        val CARD = EarnProductCard(
+            label = resourceReference(R.string.earn_yield_picker_card_pooled_staking_label),
+            withdrawals = pluralReference(
+                id = R.plurals.earn_yield_picker_card_withdrawal_days,
+                count = WITHDRAWAL_DAYS,
+                formatArgs = wrappedList(WITHDRAWAL_DAYS),
+            ),
+        )
 
         // The validator is a brand name, not a translated text.
         const val VALIDATOR_VALUE = "P2P"

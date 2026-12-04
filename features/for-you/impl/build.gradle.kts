@@ -33,7 +33,10 @@ dependencies {
     /** Project - Core */
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
+    implementation(projects.core.configToggles)
+    implementation(projects.core.res)
     api(projects.core.decompose)
+    api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.ui)
 
@@ -41,7 +44,6 @@ dependencies {
     implementation(projects.common)
     api(projects.common.ui)
     implementation(projects.common.uiMarkets)
-    implementation(projects.common.routing)
 
     /** Project - Domain */
     api(projects.domain.account.status)

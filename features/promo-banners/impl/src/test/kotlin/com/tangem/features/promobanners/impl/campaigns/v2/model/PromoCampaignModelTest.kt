@@ -10,7 +10,7 @@ import com.tangem.common.ui.tokens.TokenRowStateConverter
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
@@ -727,7 +727,6 @@ internal class PromoCampaignModelTest {
         networkAddress = NetworkAddress.Single(
             NetworkAddress.Address(value = "0xUser", type = NetworkAddress.Address.Type.Primary),
         ),
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         sources = CryptoCurrencyStatus.Sources(),

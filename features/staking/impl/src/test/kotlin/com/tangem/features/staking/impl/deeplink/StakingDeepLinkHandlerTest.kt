@@ -4,11 +4,8 @@ import android.net.Uri
 import arrow.core.left
 import arrow.core.right
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.staking.GetStakingAvailabilityUseCase
 import com.tangem.domain.staking.model.StakingAvailability
@@ -55,8 +52,8 @@ internal class StakingDeepLinkHandlerTest {
     private val currency = coin(Blockchain.Solana)
     private val option = StakingOption.StakeKit(StakingIntegrationID.StakeKit.Coin.Solana, MockStaking.solanaYield)
     private val params = mapOf(
-        NETWORK_ID_KEY to currency.network.rawId.uppercase(),
-        TOKEN_ID_KEY to requireNotNull(currency.id.rawCurrencyId).value.uppercase(),
+        "network_id" to currency.network.rawId.uppercase(),
+        "token_id" to requireNotNull(currency.id.rawCurrencyId).value.uppercase(),
     )
     private val expectedRoute = StakingFeatureEntry(
         userWalletId = wallet.walletId,
@@ -104,8 +101,8 @@ internal class StakingDeepLinkHandlerTest {
         coEvery { availabilityUseCase.invokeSync(wallet.walletId, ethereum) } returns
             StakingAvailability.Available(StakingOption.P2PEthPool(listOf(MockStaking.vault()))).right()
         val ethereumParams = mapOf(
-            NETWORK_ID_KEY to ethereum.network.rawId,
-            TOKEN_ID_KEY to requireNotNull(ethereum.id.rawCurrencyId).value,
+            "network_id" to ethereum.network.rawId,
+            "token_id" to requireNotNull(ethereum.id.rawCurrencyId).value,
         )
 
         // Act
@@ -176,7 +173,7 @@ internal class StakingDeepLinkHandlerTest {
     @Test
     fun `GIVEN wallet id of other wallet WHEN handled THEN ignored`() = runTest {
         // Act
-        handle(params + (WALLET_ID_KEY to "ffff"))
+        handle(params + ("user_wallet_id" to "ffff"))
 
         // Assert
         verifyNothingPushed()
@@ -186,7 +183,7 @@ internal class StakingDeepLinkHandlerTest {
     @Test
     fun `GIVEN non-hex wallet id WHEN handled THEN ignored`() = runTest {
         // Act
-        handle(params + (WALLET_ID_KEY to "not-a-hex-id"))
+        handle(params + ("user_wallet_id" to "not-a-hex-id"))
 
         // Assert
         verifyNothingPushed()
@@ -196,7 +193,7 @@ internal class StakingDeepLinkHandlerTest {
     @Test
     fun `GIVEN wallet id of selected wallet WHEN handled THEN staking route pushed`() = runTest {
         // Act
-        handle(params + (WALLET_ID_KEY to wallet.walletId.stringValue))
+        handle(params + ("user_wallet_id" to wallet.walletId.stringValue))
 
         // Assert
         verify(exactly = 1) { router.push(expectedRoute, any()) }
@@ -218,7 +215,7 @@ internal class StakingDeepLinkHandlerTest {
     @Test
     fun `GIVEN network mismatch WHEN handled THEN nothing pushed`() = runTest {
         // Act
-        handle(params + (NETWORK_ID_KEY to "bitcoin"))
+        handle(params + ("network_id" to "bitcoin"))
 
         // Assert
         verifyNothingPushed()
@@ -227,7 +224,7 @@ internal class StakingDeepLinkHandlerTest {
     @Test
     fun `GIVEN token mismatch WHEN handled THEN nothing pushed`() = runTest {
         // Act
-        handle(params + (TOKEN_ID_KEY to "other"))
+        handle(params + ("token_id" to "other"))
 
         // Assert
         verifyNothingPushed()

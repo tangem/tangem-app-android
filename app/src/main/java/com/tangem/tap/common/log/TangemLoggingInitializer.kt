@@ -12,7 +12,6 @@ import com.tangem.datasource.local.logs.SensitiveUrlMasker
 import com.tangem.datasource.remote.interceptors.NetworkLogsSaveInterceptor
 import com.tangem.datasource.remote.interceptors.WireMockRedirectInterceptor
 import com.tangem.datasource.remote.interceptors.createNetworkLoggingInterceptor
-import com.tangem.operations.attestation.api.TangemApiServiceSettings
 import com.tangem.utils.JsonStringValuesExtractor
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.wallet.BuildConfig
@@ -23,7 +22,7 @@ import okhttp3.Interceptor
  * Owns all app-startup wiring of the logging subsystem in a single place:
  *  - [initAppLogging] — registers [TangemLogger] writers (Logcat + file).
  *  - [initSdkLogging] — registers the Card SDK logger with [Log] and installs OkHttp
- *    interceptors for the Blockchain SDK and the Tangem API.
+ *    interceptors for the Blockchain SDK.
  *
  * @property appLogsStore     app logs store used by file-based writer and the network logs save
  *                            interceptor
@@ -53,7 +52,7 @@ class TangemLoggingInitializer(
     /**
      * Configure logging for the underlying SDKs:
      *  - register [tangemSdkLogger] with the Card SDK static [Log] facade,
-     *  - install OkHttp interceptors for the Blockchain SDK and Tangem API.
+     *  - install OkHttp interceptors for the Blockchain SDK.
      */
     fun initSdkLogging(application: Application) {
         Log.addLogger(logger = tangemSdkLogger)
@@ -71,16 +70,6 @@ class TangemLoggingInitializer(
                 ),
             )
         }
-
-        TangemApiServiceSettings.addInterceptors(
-            *buildList {
-                if (BuildConfig.MOCK_DATA_SOURCE) {
-                    add(WireMockRedirectInterceptor())
-                }
-                addAll(createConsoleInterceptors(application))
-                add(NetworkLogsSaveInterceptor(appLogsStore))
-            }.toTypedArray(),
-        )
     }
 
     /**

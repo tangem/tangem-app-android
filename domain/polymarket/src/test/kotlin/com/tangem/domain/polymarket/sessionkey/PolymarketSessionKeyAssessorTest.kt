@@ -287,6 +287,14 @@ internal class PolymarketSessionKeyAssessorTest {
                 expected = Disabled(key(Owner.LOCAL, isEnabled = false, renewAfter = NOW), isRenewDue = true),
             ),
             Model(
+                case = "active local key without a renewal date is due within 30 days of expiry",
+                snapshot = snapshot(
+                    keys = listOf(key(Owner.LOCAL, validUntil = NOW + Duration.ofDays(29))),
+                    signers = listOf(matching(key(Owner.LOCAL, validUntil = NOW + Duration.ofDays(29)))),
+                ),
+                expected = Active(key(Owner.LOCAL, validUntil = NOW + Duration.ofDays(29)), isRenewDue = true),
+            ),
+            Model(
                 case = "active local key within ten minutes of its validity no longer signs",
                 snapshot = snapshot(
                     keys = listOf(key(Owner.LOCAL, validUntil = ALMOST_EXPIRED)),
@@ -620,6 +628,19 @@ internal class PolymarketSessionKeyAssessorTest {
                 expected = NOW + Duration.ofDays(10),
             ),
             NextChangeModel(
+                case = "own active key with a renewal date changes when the renewal is due, not 30 days before expiry",
+                snapshot = snapshot(
+                    keys = listOf(
+                        key(
+                            Owner.LOCAL,
+                            validUntil = NOW + Duration.ofDays(40),
+                            renewAfter = NOW + Duration.ofDays(37),
+                        ),
+                    ),
+                ),
+                expected = NOW + Duration.ofDays(37),
+            ),
+            NextChangeModel(
                 case = "own active key changes when its renewal is due",
                 snapshot = snapshot(keys = listOf(key(Owner.LOCAL, renewAfter = IN_ONE_HOUR))),
                 expected = IN_ONE_HOUR,
@@ -643,6 +664,122 @@ internal class PolymarketSessionKeyAssessorTest {
                 expected = VALID_UNTIL - Duration.ofDays(30),
             ),
         )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RenewDue {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a session key WHEN isRenewDue THEN tells whether to offer the extension`(model: RenewDueModel) {
+            // Act
+            val actual = PolymarketSessionKeyAssessor.isRenewDue(model.key, NOW)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a session key WHEN renewDueFrom THEN returns when the extension is offered`(model: RenewDueModel) {
+            // Act
+            val actual = PolymarketSessionKeyAssessor.renewDueFrom(model.key)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expectedFrom)
+        }
+
+        private fun provideTestModels() = listOf(
+            RenewDueModel(
+                case = "before its renewal date, even within 30 days of expiry",
+                key = key(Owner.LOCAL, validUntil = NOW + Duration.ofDays(29), renewAfter = NOW + Duration.ofDays(26)),
+                expected = false,
+                expectedFrom = NOW + Duration.ofDays(26),
+            ),
+            RenewDueModel(
+                case = "at its renewal date",
+                key = key(Owner.LOCAL, validUntil = NOW + Duration.ofDays(3), renewAfter = NOW),
+                expected = true,
+                expectedFrom = NOW,
+            ),
+            RenewDueModel(
+                case = "past its renewal date",
+                key = key(Owner.LOCAL, validUntil = NOW + Duration.ofDays(2), renewAfter = NOW - Duration.ofDays(1)),
+                expected = true,
+                expectedFrom = NOW - Duration.ofDays(1),
+            ),
+            RenewDueModel(
+                case = "without a renewal date, exactly 30 days before expiry",
+                key = key(Owner.LOCAL, validUntil = NOW + Duration.ofDays(30)),
+                expected = true,
+                expectedFrom = NOW,
+            ),
+            RenewDueModel(
+                case = "without a renewal date, more than 30 days before expiry",
+                key = key(Owner.LOCAL, validUntil = NOW + Duration.ofDays(30).plusSeconds(1)),
+                expected = false,
+                expectedFrom = NOW.plusSeconds(1),
+            ),
+            RenewDueModel(
+                case = "once expired",
+                key = key(Owner.LOCAL, validUntil = NOW, renewAfter = NOW - Duration.ofDays(3)),
+                expected = false,
+                expectedFrom = NOW - Duration.ofDays(3),
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class DeviceStateRenewDue {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a device state WHEN isRenewDue THEN tells whether this device offers the extension`(
+            model: DeviceStateRenewDueModel,
+        ) {
+            // Act
+            val actual = model.state.isRenewDue
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels(): List<DeviceStateRenewDueModel> {
+            val own = key(Owner.LOCAL)
+            return listOf(
+                DeviceStateRenewDueModel(Active(own, isRenewDue = true), expected = true),
+                DeviceStateRenewDueModel(Active(own, isRenewDue = false), expected = false),
+                DeviceStateRenewDueModel(Disabled(own, isRenewDue = true), expected = true),
+                DeviceStateRenewDueModel(Disabled(own, isRenewDue = false), expected = false),
+                DeviceStateRenewDueModel(RenewalRequired(own), expected = true),
+                DeviceStateRenewDueModel(OfferEnable, expected = false),
+                DeviceStateRenewDueModel(Enabling(own), expected = false),
+                DeviceStateRenewDueModel(Revoking(own), expected = false),
+                DeviceStateRenewDueModel(Reenable(own), expected = false),
+                DeviceStateRenewDueModel(RepairByRenewal(own), expected = false),
+                DeviceStateRenewDueModel(WaitingForPrevious(own), expected = false),
+                DeviceStateRenewDueModel(Replace.ByRevocation(own), expected = false),
+                DeviceStateRenewDueModel(Replace.ByOverwrite(own), expected = false),
+            )
+        }
+    }
+
+    data class DeviceStateRenewDueModel(
+        val state: PolymarketSessionKeyDeviceState,
+        val expected: Boolean,
+    ) {
+        override fun toString(): String = state.toString()
+    }
+
+    data class RenewDueModel(
+        val case: String,
+        val key: PolymarketSessionKey,
+        val expected: Boolean,
+        val expectedFrom: Instant?,
+    ) {
+        override fun toString(): String = case
     }
 
     data class Model(

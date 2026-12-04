@@ -2,7 +2,9 @@ package com.tangem.store.datasource.news.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class NewsArticleDto(
     @Json(name = "id") val id: Int,
@@ -16,12 +18,14 @@ data class NewsArticleDto(
     @Json(name = "newsUrl") val newsUrl: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class NewsCategoryDto(
     @Json(name = "id") val id: Int,
     @Json(name = "name") val name: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class NewsRelatedTokenDto(
     @Json(name = "id") val id: String,

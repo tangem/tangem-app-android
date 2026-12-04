@@ -1,7 +1,7 @@
 package com.tangem.features.hotwallet.hardwareupgrade
 
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.pushIfAbsent
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.pushIfAbsent
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.hotwallet.HardwareUpgradeLauncher
 import com.tangem.features.hotwallet.HotWalletFeatureEntry

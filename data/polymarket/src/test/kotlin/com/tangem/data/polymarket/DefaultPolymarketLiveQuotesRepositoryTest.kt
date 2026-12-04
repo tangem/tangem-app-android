@@ -3,6 +3,7 @@ package com.tangem.data.polymarket
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.socket.SocketState
 import com.tangem.data.polymarket.quote.PolymarketQuoteStore
+import com.tangem.domain.polymarket.model.PolymarketBuyBook
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.grow.datasource.polymarket.socket.PolymarketMarketEventDto
 import com.tangem.grow.datasource.polymarket.socket.PolymarketMarketSubscriptions
@@ -182,6 +183,52 @@ internal class DefaultPolymarketLiveQuotesRepositoryTest {
             verify(exactly = 1) { subscriptions.resubscribe(setOf("a")) }
         }
 
+    @Test
+    fun `GIVEN no other subscriber WHEN the buy book is collected THEN it holds the subscription until a book arrives`() =
+        runTest {
+            // Arrange
+            state.value = SocketState.Connecting(attempt = 1)
+            val repository = createRepository()
+            val values = mutableListOf<PolymarketBuyBook?>()
+            backgroundScope.launch { repository.observeBuyBook("a").toList(values) }
+            runCurrent()
+            val heldWhileConnecting = events.subscriptionCount.value
+
+            // Act
+            state.value = SocketState.Connected
+            runCurrent()
+            events.emit(book(ask = "0.6"))
+            runCurrent()
+
+            // Assert
+            assertThat(heldWhileConnecting).isEqualTo(1)
+            assertThat(values.last()).isEqualTo(expectedBook(ask = "0.6"))
+            verify(exactly = 1) { subscriptions.resubscribe(setOf("a")) }
+        }
+
+    @Test
+    fun `GIVEN a buy book WHEN the connection drops THEN it is cleared and the subscription is still held`() = runTest {
+        // Arrange
+        val repository = createRepository()
+        val values = mutableListOf<PolymarketBuyBook?>()
+        val collector = backgroundScope.launch { repository.observeBuyBook("a").toList(values) }
+        runCurrent()
+        events.emit(book(ask = "0.6"))
+        runCurrent()
+
+        // Act
+        state.value = SocketState.Paused(SocketState.PauseReason.NoNetwork)
+        runCurrent()
+
+        // Assert
+        assertThat(values).containsExactly(null, expectedBook(ask = "0.6"), null).inOrder()
+        assertThat(events.subscriptionCount.value).isEqualTo(1)
+        collector.cancel()
+        runCurrent()
+        assertThat(events.subscriptionCount.value).isEqualTo(0)
+        assertThat(state.subscriptionCount.value).isEqualTo(0)
+    }
+
     private fun TestScope.createRepository(): DefaultPolymarketLiveQuotesRepository {
         every { subscriptions.observe(any()) } returns events
         every { subscriptions.observeState(any()) } returns state
@@ -189,6 +236,16 @@ internal class DefaultPolymarketLiveQuotesRepositoryTest {
             subscriptions, PolymarketQuoteStore(testScheduler.timeSource), createTestingCoroutineDispatcherProvider(),
         )
     }
+
+    private fun book(ask: String, timestamp: String = "1") = PolymarketMarketEventDto.Book(
+        assetId = "a",
+        bids = emptyList(),
+        asks = listOf(PolymarketMarketEventDto.Level(ask, "10")),
+        timestamp = timestamp,
+    )
+
+    private fun expectedBook(ask: String) =
+        PolymarketBuyBook(BigDecimal(ask), listOf(PolymarketBuyBook.Level(BigDecimal(ask), BigDecimal("10"))))
 
     private fun delta(bid: String? = null, ask: String? = null, timestamp: String = "1") =
         PolymarketMarketEventDto.PriceChange(listOf(PolymarketMarketEventDto.Change("a", bid, ask)), timestamp)

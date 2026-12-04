@@ -10,11 +10,14 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.tangempay.model.bankofframp.BankWithdrawAttempt
+import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.repository.BankOfframpOrderRepository
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
-import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransfer
-import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransferError
+import com.tangem.features.tangempay.withdraw.bank.model.chargesLike
+import com.tangem.features.tangempay.withdraw.bank.model.isPricedAt
 import com.tangem.features.tangempay.withdraw.bank.model.scheduledCharge
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.isLockTrusted
@@ -35,12 +38,13 @@ import java.util.UUID
 internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
     @Assisted private val userWalletId: UserWalletId,
     @Assisted private val productInstanceId: String,
+    @Assisted private val onDestinationChanged: (OfframpDestination) -> Unit,
     @Assisted private val onNetworkFeeChanged: (BigDecimal) -> Unit,
     @Assisted private val onQuoteExpired: () -> Unit,
     @Assisted private val newRecipientListener: NewRecipientListener,
     @Assisted private val onTransferSent: (BankOfframpTransfer) -> Unit,
     private val bankOfframpOrderRepository: BankOfframpOrderRepository,
-    private val moneyAccountTransfer: MoneyAccountTransfer,
+    private val bankWithdrawTransfer: BankWithdrawTransfer,
     private val currentTimeProvider: CurrentTimeProvider,
 ) : BankWithdrawCompletion {
 
@@ -53,9 +57,18 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
 
     private var isTransferOutcomeUnknown = false
 
+    private var isEarlierSendUnresolved = false
+
+    private var outcomeToAcknowledge: List<BankWithdrawAttempt> = emptyList()
+
     override suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
         val request = draft.toQuoteRequest() ?: return
         if (sendableQuoteFor(request) == null) refreshQuote(request = request, onState = onState)
+    }
+
+    override suspend fun acknowledgeOutcome() {
+        bankWithdrawTransfer.acknowledge(userWalletId = userWalletId, shown = outcomeToAcknowledge)
+        outcomeToAcknowledge = emptyList()
     }
 
     override suspend fun complete(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
@@ -63,6 +76,11 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
             onState(CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown))
             return
         }
+        if (isEarlierSendUnresolved) {
+            onState(CompletionState.WithdrawalInProgress)
+            return
+        }
+        outcomeToAcknowledge = emptyList()
         val request = draft.toQuoteRequest() ?: return
         val token = draft.source?.token ?: return
         val quote = sendableQuoteFor(request)
@@ -75,7 +93,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
             ifLeft = { error -> onTransferRequestFailed(error = error, request = request, onState = onState) },
             ifRight = { transfer ->
                 if (transfer.matches(quote)) {
-                    send(transfer = transfer, token = token, maxNetworkFee = draft.networkFee, onState = onState)
+                    send(transfer = transfer, quote = quote, draft = draft, token = token, onState = onState)
                 } else {
                     onTransferMismatch(transfer = transfer, quote = quote, onState = onState)
                 }
@@ -89,8 +107,8 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
         onState: (CompletionState) -> Unit,
     ) {
         TangemLogger.withTag(TAG).e(
-            "SPEI transfer ${transfer.transferId} asks for ${transfer.sourceAmount}, quote ${quote.quoteId} " +
-                "for ${quote.sourceAmount}; nothing sent",
+            "SPEI transfer ${transfer.transferId} pays ${transfer.destinationAmount} for ${transfer.sourceAmount}, " +
+                "quote ${quote.quoteId} ${quote.destinationAmount} for ${quote.sourceAmount}; nothing sent",
         )
         attempt = null
         onState(CompletionState.Failed(PreviewFailure.General))
@@ -108,12 +126,27 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
      * growing pause, under the same key, for about two minutes. A refusal, an expired session or a longer silence shows
      * its failure, since the same code also covers failures that never recover.
      */
-    private suspend fun refreshQuote(request: QuoteRequest, onState: (CompletionState) -> Unit) {
+    private suspend fun refreshQuote(
+        request: QuoteRequest,
+        onState: (CompletionState) -> Unit,
+        isTariffAdopted: Boolean = false,
+    ) {
         onState(CompletionState.Idle)
         var retryDelayMillis = FIRST_RETRY_DELAY_MILLIS
         var attemptsLeft = MAX_UNANSWERED_QUOTE_ATTEMPTS
         while (true) {
-            val error = requestQuote(request).leftOrNull() ?: return
+            val error = when (val result = requestQuote(request)) {
+                is Either.Left -> result.value
+                is Either.Right -> {
+                    onQuoteReceived(
+                        request = request,
+                        newQuote = result.value,
+                        isTariffAdopted = isTariffAdopted,
+                        onState = onState,
+                    )
+                    return
+                }
+            }
             attemptsLeft--
             if (!error.isUnanswered() || attemptsLeft == 0) {
                 onQuoteFailed(error = error, request = request, onState = onState)
@@ -148,25 +181,57 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
                 registeredRecipients[recipient] = BankOfframpRecipient.Saved(newQuote.bankAccountId)
                 newRecipientListener.onSaved(recipient.details)
             }
-            ensure(BankWithdrawCharge.Quoted.of(requested = request.charge, quote = newQuote) != null) {
-                BankOfframpError.Unknown(
-                    cause = IllegalStateException(
-                        "SPEI quote ${newQuote.quoteId} locks ${newQuote.sourceAmount}, " +
-                            "${request.charge.sourceAmount} was asked",
-                    ),
+            ensure(newQuote.isPricedAt(request.charge.sourceAmount)) {
+                val tariffFee = newQuote.fee.amountFor(newQuote.sourceAmount)
+                quoteRefusal(
+                    "SPEI quote ${newQuote.quoteId} locks ${newQuote.sourceAmount} for a fee of " +
+                        "${newQuote.feeAmount} where its tariff charges $tariffFee; " +
+                        "${request.charge.sourceAmount} was asked",
                 )
             }
             newQuote
         }
-            .onRight { newQuote ->
-                attempt = current.copy(
-                    quote = newQuote,
-                    isLockTrusted = newQuote.isLockTrusted(currentTimeProvider.nowMillis()),
-                )
-                quote.value = newQuote
-            }
             .onLeft { error -> if (!error.isOutcomeUnknown()) attempt = null }
     }
+
+    private suspend fun onQuoteReceived(
+        request: QuoteRequest,
+        newQuote: BankOfframpQuote,
+        isTariffAdopted: Boolean,
+        onState: (CompletionState) -> Unit,
+    ) {
+        when {
+            newQuote.fee.chargesLike(request.charge.fee) -> hold(request = request, newQuote = newQuote)
+            isTariffAdopted -> {
+                attempt = null
+                val refusal = quoteRefusal(
+                    "SPEI quote ${newQuote.quoteId} charges ${newQuote.fee} after ${request.charge.fee} was adopted",
+                )
+                onQuoteFailed(error = refusal, request = request, onState = onState)
+            }
+            else -> {
+                TangemLogger.withTag(TAG).i(
+                    "SPEI quote ${newQuote.quoteId} charges ${newQuote.fee}, not ${request.charge.fee}; requoting",
+                )
+                attempt = null
+                val repriced = request.repricedAt(newQuote)
+                onDestinationChanged(repriced.destination)
+                refreshQuote(request = repriced, onState = onState, isTariffAdopted = true)
+            }
+        }
+    }
+
+    private fun hold(request: QuoteRequest, newQuote: BankOfframpQuote) {
+        val current = attempt?.takeIf { it.request == request } ?: return
+        attempt = current.copy(
+            quote = newQuote,
+            isLockTrusted = newQuote.isLockTrusted(currentTimeProvider.nowMillis()),
+        )
+        quote.value = newQuote
+    }
+
+    private fun quoteRefusal(message: String): BankOfframpError =
+        BankOfframpError.Unknown(cause = IllegalStateException(message))
 
     private suspend fun onTransferRequestFailed(
         error: BankOfframpError,
@@ -197,36 +262,46 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
 
     private suspend fun send(
         transfer: BankOfframpTransfer,
+        quote: BankOfframpQuote,
+        draft: BankWithdrawDraft,
         token: CryptoCurrency.Token,
-        maxNetworkFee: BigDecimal,
         onState: (CompletionState) -> Unit,
     ) {
-        moneyAccountTransfer.send(
+        val result = bankWithdrawTransfer.send(
             userWalletId = userWalletId,
             token = token,
-            amount = transfer.sourceAmount,
-            destination = transfer.depositAddress,
-            maxNetworkFee = maxNetworkFee,
-        ).fold(
-            ifLeft = { error -> onSendFailed(error = error, onState = onState) },
-            ifRight = {
+            request = BankWithdrawSendRequest(
+                productInstanceId = productInstanceId,
+                idempotencyKey = quote.quoteId,
+                rail = BankRail.SPEI,
+                isRecipientSaved = draft.toRecipient() is BankOfframpRecipient.Saved,
+                bankAccountId = quote.bankAccountId,
+                depositAddress = transfer.depositAddress,
+                amount = transfer.sourceAmount,
+                fee = quote.feeAmount ?: BigDecimal.ZERO,
+            ),
+            maxNetworkFee = draft.networkFee,
+        )
+        when (result) {
+            is BankWithdrawSendResult.Sent -> {
+                outcomeToAcknowledge = listOfNotNull(result.accepted)
                 attempt = null
                 onTransferSent(transfer)
                 onState(CompletionState.Completed)
-            },
-        )
-    }
-
-    private fun onSendFailed(error: MoneyAccountTransferError, onState: (CompletionState) -> Unit) {
-        when (error) {
-            MoneyAccountTransferError.Cancelled -> onState(CompletionState.Idle)
-            MoneyAccountTransferError.NotSent -> onState(CompletionState.Failed(PreviewFailure.General))
-            MoneyAccountTransferError.OutcomeUnknown -> {
+            }
+            BankWithdrawSendResult.Cancelled -> onState(CompletionState.Idle)
+            BankWithdrawSendResult.NotSent -> onState(CompletionState.Failed(PreviewFailure.General))
+            BankWithdrawSendResult.OutcomeUnknown -> {
                 isTransferOutcomeUnknown = true
                 onState(CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown))
             }
-            is MoneyAccountTransferError.NetworkFeeIncreased -> {
-                onNetworkFeeChanged(error.networkFee)
+            is BankWithdrawSendResult.EarlierSendUnresolved -> {
+                isEarlierSendUnresolved = true
+                outcomeToAcknowledge = result.unseen
+                onState(CompletionState.WithdrawalInProgress)
+            }
+            is BankWithdrawSendResult.NetworkFeeIncreased -> {
+                onNetworkFeeChanged(result.networkFee)
                 onState(CompletionState.Idle)
             }
         }
@@ -234,8 +309,9 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
 
     private fun BankWithdrawDraft.toQuoteRequest(): QuoteRequest? {
         val charge = scheduledCharge() ?: return null
+        val destination = destination ?: return null
         val recipient = toRecipient() ?: return null
-        return QuoteRequest(charge = charge, recipient = recipient)
+        return QuoteRequest(amount = charge.amount, destination = destination, recipient = recipient)
     }
 
     private fun BankOfframpRecipient.unregisteredNew(): BankOfframpRecipient.New? =
@@ -247,9 +323,18 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
         this is BankOfframpError.Unknown && errorCode in UNANSWERED_ERROR_CODES
 
     private fun BankOfframpTransfer.matches(quote: BankOfframpQuote): Boolean =
-        sourceAmount.compareTo(quote.sourceAmount) == 0
+        sourceAmount.compareTo(quote.sourceAmount) == 0 && destinationAmount.compareTo(quote.destinationAmount) == 0
 
-    private data class QuoteRequest(val charge: BankWithdrawCharge.Scheduled, val recipient: BankOfframpRecipient)
+    private data class QuoteRequest(
+        val amount: BigDecimal,
+        val destination: OfframpDestination,
+        val recipient: BankOfframpRecipient,
+    ) {
+        val charge = BankWithdrawCharge.Scheduled(amount = amount, fee = destination.fee)
+
+        fun repricedAt(quote: BankOfframpQuote): QuoteRequest =
+            copy(destination = destination.copy(fee = quote.fee, eta = quote.eta))
+    }
 
     private data class QuoteAttempt(
         val request: QuoteRequest,
@@ -263,6 +348,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
         fun create(
             userWalletId: UserWalletId,
             productInstanceId: String,
+            onDestinationChanged: (OfframpDestination) -> Unit,
             onNetworkFeeChanged: (BigDecimal) -> Unit,
             onQuoteExpired: () -> Unit,
             newRecipientListener: NewRecipientListener,

@@ -111,7 +111,9 @@ internal class DefaultStoryV2ContentRepository @Inject constructor(
 
     private suspend fun resolve(key: LoadKey): StoryV2ContentLoad = when (key.type) {
         StoryV2Type.ONBOARDING -> bundledOnboarding
-        StoryV2Type.HARDWARE_UPGRADE -> resolveRemote(key)
+        StoryV2Type.HARDWARE_UPGRADE,
+        StoryV2Type.PREDICTIONS_ONBOARDING,
+        -> resolveRemote(key)
     }
 
     private suspend fun resolveRemote(key: LoadKey): StoryV2ContentLoad {

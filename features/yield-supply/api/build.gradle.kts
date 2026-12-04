@@ -17,7 +17,6 @@ dependencies {
     api(projects.core.analytics.models)
 
     /** Routing */
-    api(projects.common.routing)
 
     /** Serialization */
     api(deps.kotlin.serialization.core)

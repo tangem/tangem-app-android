@@ -1,11 +1,14 @@
 package com.tangem.features.polymarket.impl.navigation
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
+import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
 
 /**
@@ -34,6 +37,8 @@ internal sealed interface PolymarketRoute : Route {
      */
     data class Main(val userWalletId: UserWalletId) : PolymarketRoute
 
+    data object OnboardingStory : PolymarketRoute
+
     data class Category(
         val userWalletId: UserWalletId,
         val category: PolymarketCategory,
@@ -51,6 +56,8 @@ internal sealed interface PolymarketRoute : Route {
         val action: PolymarketFastTradingActivationComponent.Action,
     ) : FastTrading
 
+    sealed interface Trade : PolymarketRoute
+
     data class Positions(val userWalletId: UserWalletId, val initialTab: PolymarketPositionsTab) : PolymarketRoute
 
     data class PositionDetails(val userWalletId: UserWalletId, val positionId: PolymarketPositionId) : PolymarketRoute
@@ -66,8 +73,8 @@ internal sealed interface PolymarketRoute : Route {
      *  different wallet than the one the feature was opened with.
      * @property marketId market preselected by the caller, e.g. by tapping an outcome on the feed card
      * @property assetId outcome preselected by the caller
-     * @property isSoccerMatch whether the caller knew the event to be a soccer match; `null` leaves it to the event
-     *  screen, which moves to the soccer screen once the loaded event turns out to be one
+     * @property kind what the caller knew of the event; `null` leaves it to the event screen, which moves to the
+     *  match screen once the loaded event turns out to be a match
      * @property isCryptoUpDown the caller already knows the event to be a crypto Up/Down one, so its own screen
      *  opens at once; otherwise the ordinary screen finds it out when the event is loaded
      */
@@ -77,8 +84,10 @@ internal sealed interface PolymarketRoute : Route {
         val marketId: String? = null,
         val assetId: String? = null,
         val categoryLabel: String? = null,
-        val isSoccerMatch: Boolean? = null,
+        val kind: PolymarketEventKind? = null,
         val isCryptoUpDown: Boolean = false,
+        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val isAnalyticsOpenedReported: Boolean = false,
     ) : PolymarketRoute
 
     /**
@@ -86,13 +95,20 @@ internal sealed interface PolymarketRoute : Route {
      *
      * Carries no access mode: a route cannot know whether trading is allowed — the region is the only
      * producer of that answer, and the flow reads it itself before it lets an order be placed.
+     *
+     * @property market the market as the opening screen has loaded it; the flow then requests no event. A match
+     *  hands over the markets of its child events only, which cannot be read by [eventId]
      */
     data class PlacePrediction(
         val userWalletId: UserWalletId,
         val eventId: String,
         val marketId: String,
         val assetId: String,
-    ) : PolymarketRoute
+        val market: PolymarketMarket? = null,
+        val outcomePresentation: PolymarketOutcomePresentation? = null,
+        val orderOrigin: PredictionsAnalytics.OrderOrigin =
+            PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+    ) : Trade
 
     /**
      * Sell of a held position, served by the same flow as [PlacePrediction] with the side fixed to a sell.
@@ -107,7 +123,9 @@ internal sealed interface PolymarketRoute : Route {
         val positionId: PolymarketPositionId,
         val marketId: String,
         val closesAtMillis: Long? = null,
-    ) : PolymarketRoute
+        val outcomePresentation: PolymarketOutcomePresentation? = null,
+        val orderOrigin: PredictionsAnalytics.OrderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+    ) : Trade
 
     /**
      * Full-text search over discoverable events.

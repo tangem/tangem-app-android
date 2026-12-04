@@ -148,6 +148,44 @@ internal class DefaultCurrencyChecksRepositoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class GetRentExemptionError {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun getRentExemptionError(model: RentExemptionTestModel) = runTest {
+            // Arrange
+            coEvery { walletManagersFacade.getRentInfo(USER_WALLET_ID, any()) } returns RENT
+
+            // Act
+            val actual = repository.getRentExemptionError(
+                userWalletId = USER_WALLET_ID,
+                currencyStatus = status(amount = 0),
+                balanceAfterTransaction = model.balanceAfterTransaction,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(rentWarning().takeIf { model.isWarningExpected })
+        }
+
+        private fun provideTestModels() = listOf(
+            RentExemptionTestModel("negative balance (fee not covered) -> no warning", BigDecimal("-0.5"), false),
+            RentExemptionTestModel("zero balance -> no warning", BigDecimal.ZERO, false),
+            RentExemptionTestModel("below exemption -> warns", BigDecimal.ONE, true),
+            RentExemptionTestModel("at exemption -> no warning", BigDecimal(2), false),
+        )
+    }
+
+    internal data class RentExemptionTestModel(
+        val description: String,
+        val balanceAfterTransaction: BigDecimal,
+        val isWarningExpected: Boolean,
+    ) {
+
+        override fun toString(): String = description
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class GetIncompleteBalanceWarning {
 
         private val alephium by lazy { cryptoCurrencyFactory.createCoin(Blockchain.Alephium) }
@@ -227,7 +265,6 @@ internal class DefaultCurrencyChecksRepositoryTest {
         fiatAmount = BigDecimal(amount),
         fiatRate = BigDecimal.ONE,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = mockk(relaxed = true),

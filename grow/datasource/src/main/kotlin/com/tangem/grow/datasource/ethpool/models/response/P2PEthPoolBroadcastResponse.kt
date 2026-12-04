@@ -2,10 +2,12 @@ package com.tangem.grow.datasource.ethpool.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Response for POST /api/v1/staking/pool/{network}/transaction/send
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class P2PEthPoolBroadcastResponse(
     @Json(name = "hash")

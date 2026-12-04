@@ -1,8 +1,5 @@
 package com.tangem.features.staking.impl.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.wallet.UserWalletId
@@ -86,3 +83,7 @@ internal class StakingDeepLinkHandler @Inject constructor(
         const val DEEPLINK_KEY = "tangem://staking"
     }
 }
+
+private const val WALLET_ID_KEY = "user_wallet_id"
+private const val NETWORK_ID_KEY = "network_id"
+private const val TOKEN_ID_KEY = "token_id"

@@ -5,7 +5,7 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
@@ -19,6 +19,8 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
 import com.tangem.features.polymarket.impl.category.PolymarketCategoryComponent
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsCategory
 import com.tangem.features.polymarket.impl.category.ui.state.PolymarketCategoryUM
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
@@ -31,7 +33,7 @@ import com.tangem.features.polymarket.impl.common.feed.model.converter.Polymarke
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerController
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
-import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
+import com.tangem.features.polymarket.impl.navigation.kind
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -212,10 +214,11 @@ internal class PolymarketCategoryModel @Inject constructor(
         router.push(
             PolymarketRoute.EventDetails(
                 eventId = event.id,
-                isSoccerMatch = event.isSoccerMatch,
+                kind = event.kind,
                 isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = selectedCategory().label,
+                analyticsCategory = params.category.toAnalyticsCategory(),
             ),
         )
     }
@@ -228,6 +231,7 @@ internal class PolymarketCategoryModel @Inject constructor(
                 eventId = eventId,
                 marketId = marketId,
                 assetId = assetId,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.feed(params.category.toAnalyticsCategory()),
             ),
         )
     }

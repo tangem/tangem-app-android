@@ -2,7 +2,7 @@ package com.tangem.features.txhistory.model
 
 import arrow.core.Either
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.express.models.ExchangeTransaction
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.models.SupportChatSwapInfo

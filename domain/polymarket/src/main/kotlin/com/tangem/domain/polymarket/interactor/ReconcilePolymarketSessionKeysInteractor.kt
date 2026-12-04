@@ -38,7 +38,7 @@ class ReconcilePolymarketSessionKeysInteractor(
     private val tradingStore: PolymarketSessionKeyTradingStore,
     private val deriveAddresses: DerivePolymarketAddressesUseCase,
     private val getApiCredentials: GetPolymarketApiCredentialsUseCase,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     suspend operator fun invoke(
@@ -46,7 +46,8 @@ class ReconcilePolymarketSessionKeysInteractor(
     ): Either<PolymarketWalletError, PolymarketSessionKeyOverview> = either {
         val wallet = polymarketRepository.getWalletStatusByWalletId(walletId = userWalletId.stringValue).bind()
         val localKeyAddress = guarded { sessionKeyStore.heldAddress(userWalletId) }
-        val signers = readSigners(userWalletId)
+        val signersRead = readSigners(userWalletId)
+        val signers = signersRead.signers
         val deviceId = guarded { deviceIdProvider.deviceId() }
         val assessment = PolymarketSessionKeyAssessor.assess(
             PolymarketSessionKeySnapshot(
@@ -74,6 +75,7 @@ class ReconcilePolymarketSessionKeysInteractor(
             deviceId = deviceId,
             assessment = assessment,
             isTradable = isTradable(userWalletId = userWalletId, wallet = wallet, localKeyAddress = localKeyAddress),
+            isSignersReadFailed = signersRead.isFailed,
         )
     }
 
@@ -130,16 +132,23 @@ class ReconcilePolymarketSessionKeysInteractor(
         return address.lowercase() in checked.listedSigners && address in checked.missingOnExchange
     }
 
-    private suspend fun readSigners(userWalletId: UserWalletId): List<PolymarketSessionSigner>? {
+    private suspend fun readSigners(userWalletId: UserWalletId): SignersRead {
         val owner = runSuspendCatching { ownerIdentity(userWalletId) }.getOrElse { error ->
             TangemLogger.e("Polymarket session signers could not be read, the owner identity failed", error)
-            return null
-        } ?: return null
+            return SignersRead(signers = null, isFailed = true)
+        } ?: return SignersRead(signers = null, isFailed = false)
         return sessionKeyRepository
             .getSessionSigners(owner)
-            .onLeft { error -> TangemLogger.e("Polymarket session signers could not be read: $error") }
-            .getOrNull()
+            .fold(
+                ifLeft = { error ->
+                    TangemLogger.e("Polymarket session signers could not be read: $error")
+                    SignersRead(signers = null, isFailed = true)
+                },
+                ifRight = { signers -> SignersRead(signers = signers, isFailed = false) },
+            )
     }
+
+    private data class SignersRead(val signers: List<PolymarketSessionSigner>?, val isFailed: Boolean)
 
     private suspend fun ownerIdentity(userWalletId: UserWalletId): PolymarketClobIdentity.Owner? {
         val addresses = deriveAddresses.stored(userWalletId) ?: return null
@@ -163,4 +172,5 @@ data class PolymarketSessionKeyOverview(
     val deviceId: String,
     val assessment: PolymarketSessionKeyAssessment,
     val isTradable: Boolean,
+    val isSignersReadFailed: Boolean,
 )

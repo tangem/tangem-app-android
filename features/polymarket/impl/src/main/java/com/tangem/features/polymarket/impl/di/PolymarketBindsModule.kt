@@ -19,10 +19,12 @@ import com.tangem.domain.polymarket.interactor.CheckNewPolymarketAccountAllowedI
 import com.tangem.domain.polymarket.interactor.ResolvePolymarketEntryInteractor
 import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
+import com.tangem.features.polymarket.api.PolymarketFastTradingOutcomeToasts
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.features.polymarket.api.PredictionsAvailability
 import com.tangem.features.polymarket.impl.availability.DefaultPredictionsAvailability
+import com.tangem.features.polymarket.impl.fasttrading.DefaultPolymarketFastTradingOutcomeToasts
 import com.tangem.features.polymarket.impl.DefaultPolymarketComponent
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
 import com.tangem.features.polymarket.impl.crypto.model.DevicePolymarketCryptoClockFormat
@@ -81,6 +83,12 @@ internal interface PolymarketBindsModule {
 
     @Binds
     fun bindPolymarketWalletRelinker(impl: PolymarketWalletLinkRetry): PolymarketWalletRelinker
+
+    @Binds
+    @Singleton
+    fun providePolymarketFastTradingOutcomeToasts(
+        impl: DefaultPolymarketFastTradingOutcomeToasts,
+    ): PolymarketFastTradingOutcomeToasts
 }
 
 @Module

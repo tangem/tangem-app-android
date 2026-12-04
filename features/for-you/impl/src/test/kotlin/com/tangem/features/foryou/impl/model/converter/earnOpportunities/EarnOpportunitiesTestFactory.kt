@@ -1,6 +1,6 @@
 package com.tangem.features.foryou.impl.model.converter.earnOpportunities
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.account.models.AccountStatusList
@@ -16,6 +16,7 @@ import com.tangem.domain.models.earn.EarnToken
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.network.Network
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.staking.model.StakingBalance
 import com.tangem.domain.staking.model.StakingID
 import com.tangem.domain.models.wallet.UserWalletId
@@ -183,10 +184,20 @@ internal fun createEarnStatusValue(
     stakingBalance: StakingBalance? = if (isStakingActive) createP2PEthPoolBalance() else null,
 ): CryptoCurrencyStatus.Loaded = mockk {
     every { this@mockk.fiatAmount } returns fiatAmount
-    every { yieldSupplyStatus } returns yieldSupplyActive?.let { active ->
-        mockk<YieldSupplyStatus> { every { isActive } returns active }
-    }
-    every { contributions } returns listOfNotNull(stakingBalance)
+    every { contributions } returns listOfNotNull(
+        stakingBalance,
+        yieldSupplyActive?.let { active ->
+            YieldSupplyContribution(
+                status = YieldSupplyStatus(
+                    isActive = active,
+                    isInitialized = true,
+                    isAllowedToSpend = true,
+                    effectiveProtocolBalance = null,
+                ),
+                source = StatusSource.ACTUAL,
+            )
+        },
+    )
     every { isError } returns false
     every { sources } returns CryptoCurrencyStatus.Sources()
 }
@@ -266,12 +277,12 @@ internal fun createSelectedPortfolio(
 /** [hasBanner] marks a currency Earn owns; without it the headline is a plain Staking or Yield Mode rate. */
 internal fun createEarnOverviews(
     currency: CryptoCurrency,
-    rate: BigDecimal = BigDecimal("0.06"),
+    rate: BigDecimal? = BigDecimal("0.06"),
     isActive: Boolean = false,
     route: Route? = null,
     hasBanner: Boolean = true,
 ): EarnOverviews {
-    val productRate = EarnProductRate(fraction = rate, type = EarnRateType.APY)
+    val productRate = rate?.let { EarnProductRate(fraction = it, type = EarnRateType.APY) }
     val overview = EarnOverview(
         headline = EarnHeadline(
             rate = productRate,

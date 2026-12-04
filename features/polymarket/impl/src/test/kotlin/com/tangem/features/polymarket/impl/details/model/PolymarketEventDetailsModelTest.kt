@@ -3,9 +3,10 @@ package com.tangem.features.polymarket.impl.details.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
@@ -15,11 +16,15 @@ import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.impl.R
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
@@ -28,6 +33,7 @@ import com.tangem.features.polymarket.impl.createSoccerMatchTeams
 import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.details.ui.state.PolymarketEventDetailsUM
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
@@ -56,6 +62,7 @@ internal class PolymarketEventDetailsModelTest {
     private val shareManager: ShareManager = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private var model: PolymarketEventDetailsModel? = null
 
@@ -575,7 +582,12 @@ internal class PolymarketEventDetailsModelTest {
         runCurrent()
 
         // Assert
-        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isSoccerMatch = true))
+        assertThat(transform.captured(listOf(original))).containsExactly(
+            original.copy(
+                isAnalyticsOpenedReported = true,
+                kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
+            ),
+        )
         advanceTimeBy(30_000)
         runCurrent()
         coVerify(exactly = 1) { getEventUseCase(any(), any()) }
@@ -619,15 +631,22 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @ParameterizedTest
-    @CsvSource(",false", "false,true")
-    fun `GIVEN no soccer match to move to WHEN loaded THEN the event stays on this screen`(
-        routeIsSoccerMatch: Boolean?,
+    @CsvSource("soccer,,false,false", "soccer,event,true,false", "american_football,,true,false")
+    fun `GIVEN no match to move to WHEN loaded THEN the event stays on this screen`(
+        eventType: String,
+        routeKind: String?,
         hasTeams: Boolean,
+        isAmericanFootballOn: Boolean,
     ) = runTest {
         // Arrange
-        val event = createEvent().copy(eventType = "soccer", teams = createSoccerMatchTeams().takeIf { hasTeams })
+        val event = createEvent().copy(eventType = eventType, teams = createSoccerMatchTeams().takeIf { hasTeams })
         coEvery { getEventUseCase(any(), any()) } returns event.right()
-        val model = createModel(this, soccerMatchEnabled = true, isSoccerMatch = routeIsSoccerMatch)
+        val model = createModel(
+            this,
+            soccerMatchEnabled = true,
+            americanFootballMatchEnabled = isAmericanFootballOn,
+            kind = PolymarketEventKind.Event.takeIf { routeKind == "event" },
+        )
 
         // Act
         model.onResume()
@@ -653,7 +672,9 @@ internal class PolymarketEventDetailsModelTest {
         runCurrent()
 
         // Assert
-        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isCryptoUpDown = true))
+        assertThat(transform.captured(listOf(original))).containsExactly(
+            original.copy(isAnalyticsOpenedReported = true, isCryptoUpDown = true),
+        )
         advanceTimeBy(30_000)
         runCurrent()
         coVerify(exactly = 1) { getEventUseCase(any(), any()) }
@@ -674,7 +695,12 @@ internal class PolymarketEventDetailsModelTest {
         runCurrent()
 
         // Assert
-        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isSoccerMatch = true))
+        assertThat(transform.captured(listOf(original))).containsExactly(
+            original.copy(
+                isAnalyticsOpenedReported = true,
+                kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
+            ),
+        )
         model.onDestroy()
     }
 
@@ -694,14 +720,109 @@ internal class PolymarketEventDetailsModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN american football match and its toggle alone WHEN loaded THEN it moves to the match screen`() = runTest {
+        // Arrange
+        val event = createEvent().copy(eventType = "american_football", teams = createSoccerMatchTeams())
+        coEvery { getEventUseCase(any(), any()) } returns event.right()
+        val transform = slot<(List<Route>) -> List<Route>>()
+        every { router.navigate(capture(transform), any()) } returns Unit
+        val model = createModel(this, soccerMatchEnabled = false, americanFootballMatchEnabled = true)
+        val original = PolymarketRoute.EventDetails("event-1", UserWalletId("011"))
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(transform.captured(listOf(original))).containsExactly(
+            original.copy(
+                isAnalyticsOpenedReported = true,
+                kind = PolymarketEventKind.Match(PolymarketMatchSport.AMERICAN_FOOTBALL),
+            ),
+        )
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN event details opened WHEN resumed and retried THEN EventScreenOpened is sent once`() = runTest {
+        // Arrange
+        val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.POLITICS)
+        coEvery { getEventUseCase(any(), any()) } returns createEvent().right()
+
+        // Act
+        val model = createModel(this, analyticsCategory = category)
+        model.onResume()
+        runCurrent()
+        model.onPause()
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(PredictionsAnalyticsEvent.EventScreenOpened(category = category))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN redirected event details WHEN opened THEN EventScreenOpened is not duplicated`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createEvent().right()
+
+        // Act
+        val model = createModel(this, isAnalyticsOpenedReported = true)
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.EventScreenOpened::class))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN event details with category WHEN outcome clicked THEN place prediction receives EventDetails origin`() =
+        runTest {
+            // Arrange
+            val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+            coEvery { getEventUseCase(any(), any()) } returns createEvent().right()
+            val model = createModel(this, analyticsCategory = category)
+            model.onResume()
+            runCurrent()
+            val content = model.uiState.value as PolymarketEventDetailsUM.Content
+
+            // Act
+            content.activeMarkets.single().outcomes.single().onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = UserWalletId("011"),
+                        eventId = "event-1",
+                        marketId = "market-1",
+                        assetId = "asset-1",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(category),
+                    ),
+                    any(),
+                )
+            }
+            model.onDestroy()
+        }
+
     private fun createModel(
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         categoryLabel: String? = null,
+        analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        isAnalyticsOpenedReported: Boolean = false,
         eventChartsEnabled: Boolean = false,
         phaseTwoEnabled: Boolean = false,
         soccerMatchEnabled: Boolean = phaseTwoEnabled,
-        isSoccerMatch: Boolean? = null,
+        americanFootballMatchEnabled: Boolean = false,
+        kind: PolymarketEventKind? = null,
         cryptoUpDownEnabled: Boolean = false,
     ): PolymarketEventDetailsModel {
         return PolymarketEventDetailsModel(
@@ -710,7 +831,9 @@ internal class PolymarketEventDetailsModelTest {
                     eventId = "event-1",
                     userWalletId = UserWalletId("011"),
                     categoryLabel = categoryLabel,
-                    isSoccerMatch = isSoccerMatch,
+                    analyticsCategory = analyticsCategory,
+                    isAnalyticsOpenedReported = isAnalyticsOpenedReported,
+                    kind = kind,
                 ),
             ),
             router = router,
@@ -723,11 +846,13 @@ internal class PolymarketEventDetailsModelTest {
             polymarketFeatureToggles = mockk {
                 every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled
                 every { isPolymarketSoccerMatchEnabled } returns soccerMatchEnabled
+                every { isPolymarketAmericanFootballMatchEnabled } returns americanFootballMatchEnabled
                 every { isPolymarketCryptoUpDownEnabled } returns cryptoUpDownEnabled
                 every { isPolymarketEventChartsEnabled } returns eventChartsEnabled
             },
             getPriceHistoryUseCase = getPriceHistoryUseCase,
             currentTimeProvider = { testScope.testScheduler.currentTime },
+            analyticsEventHandler = analyticsEventHandler,
         ).also { model = it }
     }
 

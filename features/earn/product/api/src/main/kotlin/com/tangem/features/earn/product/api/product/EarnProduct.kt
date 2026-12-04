@@ -7,9 +7,11 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.earn.api.overview.EarnBadgeAccent
+import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
 import com.tangem.features.earn.product.api.session.EarnAction
+import com.tangem.features.earn.product.api.session.EarnFlowAction
 import kotlinx.coroutines.flow.Flow
 
 interface EarnProduct {
@@ -24,6 +26,10 @@ interface EarnProduct {
 
     val provider: EarnProvider
 
+    /** Labels the product's rate while its value is unknown */
+    val rateType: EarnRateType
+        get() = EarnRateType.APY
+
     val analytics: EarnProductAnalytics
 
     /** The product offers several variants per currency (`<id>:<variant>`), so its plain [id] names none of them */
@@ -37,6 +43,9 @@ interface EarnProduct {
     /** The sheet the product screen and the deposit flow open from their info buttons; `null` hides the buttons */
     val howItWorks: EarnHowItWorks?
         get() = null
+
+    /** A flow action opened from outside the product screens, e.g. from a notice on the token page */
+    fun flowAction(id: String): EarnFlowAction? = null
 
     fun summaries(userWalletId: UserWalletId): Flow<EarnSummaries>
 

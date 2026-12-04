@@ -5,13 +5,15 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
@@ -198,7 +200,7 @@ internal class ResidencyListModel @Inject constructor(
                 if (customerInfo.kycStatus == KycStatus.APPROVED) {
                     router.replaceAll(WalletFeatureEntry)
                 } else {
-                    router.replaceAll(WalletFeatureEntry, KycFeatureEntry(userWalletId = params.userWalletId))
+                    router.replaceAll(WalletFeatureEntry, KycFeatureEntry(params.userWalletId, ONBOARDING_KYC_ORIGIN))
                 }
             },
         )
@@ -365,3 +367,5 @@ internal class ResidencyListModel @Inject constructor(
         is Step.Regions -> resourceReference(R.string.tangempay_residency_all_state)
     }
 }
+
+private val ONBOARDING_KYC_ORIGIN = KycOrigin(source = KycSource.ONBOARDING, kycCase = null)

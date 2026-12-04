@@ -37,11 +37,12 @@ internal object PolymarketCryptoWindowConverter : Converter<PolymarketEventDto, 
         val channel = feed.channel?.takeIf(String::isNotBlank) ?: return null
         val filter = feed.filter ?: return null
         val symbol = filter.symbol?.takeIf(String::isNotBlank) ?: return null
+        val provider = filter.provider?.takeIf(String::isNotBlank) ?: return null
 
         return PolymarketCryptoPriceFeed(
             channel = channel,
             symbol = symbol,
-            provider = filter.provider?.takeIf(String::isNotBlank),
+            provider = provider,
             windowSeconds = filter.windowSeconds,
         )
     }

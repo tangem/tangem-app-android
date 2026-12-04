@@ -2,7 +2,6 @@ package com.tangem.common.ui.notifications
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.ResettableOneTimeEventSender
-import com.tangem.core.analytics.models.event.NetworkFeeUnavailableAnalyticsEvent
 
 /**
  * Sends [NetworkFeeUnavailableAnalyticsEvent] once per appearance of the fee-unreachable banner: notification lists

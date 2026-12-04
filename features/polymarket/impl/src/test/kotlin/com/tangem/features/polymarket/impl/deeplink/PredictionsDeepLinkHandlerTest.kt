@@ -2,8 +2,8 @@ package com.tangem.features.polymarket.impl.deeplink
 
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.wallet.UserWallet
@@ -54,7 +54,7 @@ internal class PredictionsDeepLinkHandlerTest {
         every { router.navigate(any(), any()) } answers {
             stack = firstArg<(List<Route>) -> List<Route>>().invoke(stack)
         }
-        coEvery { predictionsAvailability.isAvailable() } returns true
+        coEvery { predictionsAvailability.isAvailableForSelectedWallet() } returns true
         coEvery { getEligibleWallets() } returns listOf(wallet)
         coEvery { onboardedStore.isOnboardedSync(any()) } returns false
     }
@@ -93,7 +93,7 @@ internal class PredictionsDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 0) { router.navigate(any(), any()) }
-        coVerify(exactly = 0) { predictionsAvailability.isAvailable() }
+        coVerify(exactly = 0) { predictionsAvailability.isAvailableForSelectedWallet() }
     }
 
     @Test
@@ -101,34 +101,38 @@ internal class PredictionsDeepLinkHandlerTest {
         runTest {
             // Arrange
             coEvery { onboardedStore.isOnboardedSync(walletId) } returns true
-            coEvery { predictionsAvailability.isAvailable() } returns false
+            coEvery { predictionsAvailability.isAvailableForSelectedWallet() } returns false
 
             // Act
             handle()
 
             // Assert
-            assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
-            coVerify(exactly = 0) { predictionsAvailability.isAvailable() }
+            assertThat(stack)
+                .containsExactly(WalletFeatureEntry, PolymarketFeatureEntry(isFromDeeplink = true))
+                .inOrder()
+            coVerify(exactly = 0) { predictionsAvailability.isAvailableForSelectedWallet() }
         }
 
     @Test
     fun `GIVEN not onboarded and experiment on WHEN handle THEN appends Polymarket`() = runTest {
         // Arrange
         coEvery { onboardedStore.isOnboardedSync(walletId) } returns false
-        coEvery { predictionsAvailability.isAvailable() } returns true
+        coEvery { predictionsAvailability.isAvailableForSelectedWallet() } returns true
 
         // Act
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
+        assertThat(stack)
+            .containsExactly(WalletFeatureEntry, PolymarketFeatureEntry(isFromDeeplink = true))
+            .inOrder()
     }
 
     @Test
     fun `GIVEN not onboarded and experiment off WHEN handle THEN does not navigate`() = runTest {
         // Arrange
         coEvery { onboardedStore.isOnboardedSync(walletId) } returns false
-        coEvery { predictionsAvailability.isAvailable() } returns false
+        coEvery { predictionsAvailability.isAvailableForSelectedWallet() } returns false
 
         // Act
         handle()
@@ -146,7 +150,9 @@ internal class PredictionsDeepLinkHandlerTest {
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry, OtherScreen, PolymarketFeatureEntry()).inOrder()
+        assertThat(stack)
+            .containsExactly(WalletFeatureEntry, OtherScreen, PolymarketFeatureEntry(isFromDeeplink = true))
+            .inOrder()
     }
 
     @Test

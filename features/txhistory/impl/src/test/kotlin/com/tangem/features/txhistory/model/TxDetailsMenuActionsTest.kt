@@ -8,9 +8,12 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.domain.models.network.TxInfo
+import com.tangem.domain.txhistory.model.EarnVaultOperation
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
+import com.tangem.test.mock.earn.MockEarnVault
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -89,6 +92,44 @@ internal class TxDetailsMenuActionsTest {
         // Assert
         verify(exactly = 1) { urlOpener.openUrl(url = EXPLORER_URL) }
     }
+
+    @Test
+    fun `GIVEN vault operation whose main tx is loaded WHEN explore clicked THEN the main tx opens`() {
+        // Arrange
+        every { getExplorerTransactionUrlUseCase(txHash = TX_HASH, currency = currency) } returns EXPLORER_URL.right()
+        val explore = menuActions.exploreAction(
+            txInfo = vaultTx(txHash = TX_HASH, legs = listOf(onChainTx())),
+            currency = currency,
+        )!!
+
+        // Act
+        explore()
+
+        // Assert
+        verify(exactly = 1) { urlOpener.openUrl(url = EXPLORER_URL) }
+    }
+
+    @Test
+    fun `GIVEN vault operation with no hash and no legs WHEN menu built THEN no explore and no copy id`() {
+        // Act
+        val menu = menuActions.menu(
+            txInfo = vaultTx(txHash = null, legs = emptyList()),
+            currency = currency,
+            onAddContact = null,
+        )
+
+        // Assert
+        assertThat(menu).isEmpty()
+    }
+
+    private fun vaultTx(txHash: String?, legs: List<OnChainTx.BSDK>) = EarnVaultTx(
+        operation = MockEarnVault.createEarnVaultOperation(
+            status = EarnVaultOperation.Status.SUBMITTED,
+            txHash = txHash,
+        ),
+        isIncoming = false,
+        legs = legs,
+    )
 
     private fun onChainTx(txHash: String = TX_HASH) = OnChainTx.BSDK(
         TxInfo.Single(

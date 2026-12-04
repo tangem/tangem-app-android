@@ -48,7 +48,6 @@ dependencies {
 
     /** Common */
     implementation(projects.common.google)
-    implementation(projects.common.routing)
     runtimeOnly(projects.common.ui)
 
     /** Tangem libraries */

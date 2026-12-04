@@ -13,6 +13,14 @@ class AddWalletBottomSheetPageObject(semanticsProvider: SemanticsNodeInteraction
     val cardOrRingRow: KNode = child {
         hasTestTag(AddWalletSheetTestTags.CARD_OR_RING_ROW)
     }
+
+    val seedPhraseRow: KNode = child {
+        hasTestTag(AddWalletSheetTestTags.SEED_PHRASE_ROW)
+    }
+
+    val importWalletRow: KNode = child {
+        hasTestTag(AddWalletSheetTestTags.IMPORT_WALLET_ROW)
+    }
 }
 
 internal fun BaseTestCase.onAddWalletBottomSheet(function: AddWalletBottomSheetPageObject.() -> Unit) =

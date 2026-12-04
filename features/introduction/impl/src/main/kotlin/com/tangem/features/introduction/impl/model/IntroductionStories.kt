@@ -6,9 +6,8 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.card.analytics.Shop
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.features.storiesv2.StoriesV2PendingAction
 import com.tangem.features.storiesv2.StoriesV2Result
 import com.tangem.utils.logging.TangemLogger
@@ -22,8 +21,7 @@ internal class IntroductionStories(
     private val host: Host,
     private val scope: CoroutineScope,
     private val analyticsEventHandler: AnalyticsEventHandler,
-    private val urlOpener: UrlOpener,
-    private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase,
+    private val tangemShopOpener: TangemShopOpener,
 ) {
 
     interface Host {
@@ -163,8 +161,8 @@ internal class IntroductionStories(
         pendingStoreAction = action
         scope.launch {
             // The url the story carries is the bare storefront; the generated one adds the language, the utm
-            // campaign and the referral promocode, which is what every other buy entry point reports on.
-            urlOpener.openUrl(generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Creation))
+            // campaign and the promo codes, which is what every other buy entry point reports on.
+            tangemShopOpener.open(TangemShopOpener.Source.Creation)
         }
     }
 

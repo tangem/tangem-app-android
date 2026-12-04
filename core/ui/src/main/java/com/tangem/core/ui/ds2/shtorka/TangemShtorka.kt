@@ -228,6 +228,12 @@ object TangemShtorka {
         /** The entire parent height; the card is edge-to-edge at this detent. */
         data object Full : Detent
     }
+
+    /**
+     * A completed move of the shtorka from [fromDetent], the detent it rested at before, to [detent].
+     * [isByGesture] is true when the user dragged it, false for [TangemShtorkaState.animateTo].
+     */
+    data class Settle(val fromDetent: Detent, val detent: Detent, val isByGesture: Boolean)
 }
 
 /** Pinned overlay at the top of the card: the grabber and the caller's [header], scaled with the card. */

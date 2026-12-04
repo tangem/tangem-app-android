@@ -24,14 +24,15 @@ import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.DialogFullScreen
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.models.network.TxInfo
@@ -132,6 +133,7 @@ val TxHistoryInfo.debugSubtype: String
         is ExpressTx.Swap -> "ExpressTx.Swap"
         is ExpressTx.Onramp -> "ExpressTx.Onramp"
         is JointOperationTx -> "JointOperationTx"
+        is EarnVaultTx -> "EarnVaultTx"
     }
 
 /** Whether the row is backed by one provider record or by a group of them merged under one hash. */
@@ -147,12 +149,15 @@ private fun TxHistoryInfo.bsdkTxInfo(): TxInfo? = when (this) {
     is OnChainTx.TangemPay -> null
     is ExpressTx -> (txInfo as? OnChainTx.BSDK)?.txInfo
     is JointOperationTx -> (txInfo as? OnChainTx.BSDK)?.txInfo
+    is EarnVaultTx -> mainLeg?.txInfo
 }
 
 val TxHistoryInfo.debugMatchedOnChainLeg: String
     get() = when (this) {
         is ExpressTx -> txInfo?.debugSubtype ?: "null (unmatched or not loaded yet)"
         is JointOperationTx -> txInfo?.debugSubtype ?: "null (unmatched or not loaded yet)"
+        is EarnVaultTx -> mainLeg?.debugSubtype?.let { "$it + ${legs.size - 1} more leg(s)" }
+            ?: "null (main leg not loaded yet, ${legs.size} leg(s))"
         is OnChainTx -> "$debugSubtype (self)"
     }
 

@@ -10,9 +10,11 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.details.model.PolymarketEventDetailsModel
 import com.tangem.features.polymarket.impl.details.ui.PolymarketEventDetailsChart
 import com.tangem.features.polymarket.impl.details.ui.PolymarketEventDetailsScreen
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 
 /**
  * Event details screen, pushed onto the feature stack over the Discovery feed.
@@ -57,8 +59,8 @@ internal class PolymarketEventDetailsComponent(
      *  screen starts.
      * @property marketId market preselected by the caller, e.g. by tapping an outcome on the feed card
      * @property assetId outcome preselected by the caller
-     * @property isSoccerMatch whether the caller knew the event to be a soccer match; `null` lets the screen move
-     *  to the soccer screen once the loaded event turns out to be one
+     * @property kind what the caller knew of the event; `null` lets the screen move to the match screen once the
+     *  loaded event turns out to be a match
      */
     data class Params(
         val eventId: String,
@@ -66,6 +68,8 @@ internal class PolymarketEventDetailsComponent(
         val marketId: String? = null,
         val assetId: String? = null,
         val categoryLabel: String? = null,
-        val isSoccerMatch: Boolean? = null,
+        val kind: PolymarketEventKind? = null,
+        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val isAnalyticsOpenedReported: Boolean = false,
     )
 }

@@ -42,7 +42,8 @@ internal fun BaseExtension.configureCompose(project: Project) {
                 !contains(":core:biometric-auth") &&
                 !contains(":core:navigation") &&
                 !contains(":spend:push-provisioning") &&
-                !contains(":store:features:ad-offer")
+                !contains(":store:features:ad-offer") &&
+                !contains(":store:features:shop")
     }
 
     buildFeatures.compose = useCompose

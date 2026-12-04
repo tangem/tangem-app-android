@@ -1,10 +1,11 @@
 package com.tangem.features.polymarket.impl.details.model
 
 import arrow.core.Either
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
@@ -17,14 +18,18 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.PolymarketUrlBuilder
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketEventChartController
 import com.tangem.features.polymarket.impl.details.model.transformer.PolymarketEventDetailsContentTransformer
 import com.tangem.features.polymarket.impl.details.ui.state.PolymarketEventDetailsUM
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
-import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
+import com.tangem.features.polymarket.impl.navigation.isMatchScreenEnabled
+import com.tangem.features.polymarket.impl.navigation.kind
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -58,6 +63,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
     private val regionAccess: PredictionRegionAccess,
     private val urlOpener: UrlOpener,
     private val polymarketFeatureToggles: PolymarketFeatureToggles,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     getPriceHistoryUseCase: GetPolymarketPriceHistoryUseCase,
     currentTimeProvider: CurrentTimeProvider,
 ) : Model() {
@@ -85,6 +91,11 @@ internal class PolymarketEventDetailsModel @Inject constructor(
     val chartState = chartController.state
 
     init {
+        if (!params.isAnalyticsOpenedReported) {
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.EventScreenOpened(category = params.analyticsCategory),
+            )
+        }
         load()
     }
 
@@ -179,14 +190,14 @@ internal class PolymarketEventDetailsModel @Inject constructor(
      */
     private fun ownScreenRoute(): ((PolymarketRoute.EventDetails) -> PolymarketRoute.EventDetails)? {
         val loaded = event ?: return null
-        val isSoccerMatch = params.isSoccerMatch != false && loaded.isSoccerMatch
+        val match = (loaded.kind as? PolymarketEventKind.Match)?.takeIf {
+            params.kind != PolymarketEventKind.Event && polymarketFeatureToggles.isMatchScreenEnabled(it.sport)
+        }
         return when {
             polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled && loaded.cryptoWindow != null -> { route ->
-                route.copy(isCryptoUpDown = true)
+                route.copy(isCryptoUpDown = true, isAnalyticsOpenedReported = true)
             }
-            polymarketFeatureToggles.isPolymarketSoccerMatchEnabled && isSoccerMatch -> { route ->
-                route.copy(isSoccerMatch = true)
-            }
+            match != null -> { route -> route.copy(kind = match, isAnalyticsOpenedReported = true) }
             else -> null
         }
     }
@@ -235,6 +246,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
                 eventId = params.eventId,
                 marketId = marketId,
                 assetId = assetId,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory),
             ),
         )
     }

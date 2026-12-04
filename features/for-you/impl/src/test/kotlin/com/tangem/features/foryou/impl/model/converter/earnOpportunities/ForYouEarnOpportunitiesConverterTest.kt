@@ -2,7 +2,7 @@ package com.tangem.features.foryou.impl.model.converter.earnOpportunities
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.R
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -474,6 +474,23 @@ internal class ForYouEarnOpportunitiesConverterTest {
                 earnOverviews = mapOf(
                     MockAccounts.userWalletId to createEarnOverviews(currency, hasBanner = false),
                 ),
+            )
+
+            // Act
+            val result = converter.convert(createSelectedPortfolio(createPortfolioStatus(listOf(status))))
+
+            // Assert
+            assertThat((result as EarnOpportunitiesUM.Content).rateOfRow(currency.id.value))
+                .isEqualTo("APY " + BigDecimal("0.03").format { percent() })
+        }
+
+        @Test
+        fun `GIVEN headline with null rate WHEN convert THEN the staking rate is kept`() {
+            // Arrange
+            val status = createStatus(currency, createEarnStatusValue(fiatAmount = BigDecimal("100")))
+            val converter = createConverter(
+                yieldStakingAvailability = stakingOnlyRate,
+                earnOverviews = mapOf(MockAccounts.userWalletId to createEarnOverviews(currency, rate = null)),
             )
 
             // Act

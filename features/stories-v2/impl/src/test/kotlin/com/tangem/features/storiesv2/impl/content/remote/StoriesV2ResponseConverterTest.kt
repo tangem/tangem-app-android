@@ -563,7 +563,11 @@ internal class StoriesV2ResponseConverterTest {
         }
 
         private fun provideTestModels(): List<AllowedTargetModel> {
-            val deeplinks = listOf(HARDWARE_WALLET_DEEPLINK, "tangem://hardware_wallet/buy?ref=story").map { uri ->
+            val deeplinks = listOf(
+                HARDWARE_WALLET_DEEPLINK,
+                "tangem://hardware_wallet/buy?ref=story",
+                "tangem://predictions",
+            ).map { uri ->
                 AllowedTargetModel(deeplink = uri, expected = StoryV2Action.Target.Deeplink(uri = uri))
             }
             val webUrls = listOf(

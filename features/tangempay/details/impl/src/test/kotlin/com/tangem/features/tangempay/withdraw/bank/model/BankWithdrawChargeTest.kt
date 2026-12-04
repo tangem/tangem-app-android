@@ -38,14 +38,11 @@ internal class BankWithdrawChargeTest {
 
     @ParameterizedTest
     @MethodSource("provideQuotedModels")
-    fun `GIVEN quote of the requested source amount WHEN quoted THEN the quote's fee replaces the estimate`(
+    fun `GIVEN quote WHEN quoted THEN only the requested source amount at the scheduled tariff prices it`(
         model: QuotedModel,
     ) {
-        // Arrange
-        val requested = BankWithdrawCharge.Scheduled(amount = BigDecimal("500.00"), fee = speiDestination().fee)
-
         // Act
-        val actual = BankWithdrawCharge.Quoted.of(requested = requested, quote = model.quote)
+        val actual = BankWithdrawCharge.Quoted.of(requested = model.requested, quote = model.quote)
 
         // Assert
         assertThat(actual?.let { QuotedFigures(it.sourceAmount, it.railFee, it.isRailFeeQuoted) })
@@ -169,8 +166,46 @@ internal class BankWithdrawChargeTest {
 
     private fun provideQuotedModels() = listOf(
         QuotedModel(
-            quote = bankOfframpQuote(feeAmount = BigDecimal("5.50")),
-            expected = QuotedFigures(BigDecimal("505.56"), BigDecimal("5.50"), isRailFeeQuoted = true),
+            quote = bankOfframpQuote(),
+            expected = QuotedFigures(BigDecimal("505.56"), BigDecimal("5.56"), isRailFeeQuoted = true),
+        ),
+        QuotedModel(
+            quote = bankOfframpQuote(feeAmount = BigDecimal("5.55")),
+            expected = QuotedFigures(BigDecimal("505.56"), BigDecimal("5.55"), isRailFeeQuoted = true),
+        ),
+        QuotedModel(
+            quote = bankOfframpQuote(feeAmount = BigDecimal("5.57")),
+            expected = QuotedFigures(BigDecimal("505.56"), BigDecimal("5.57"), isRailFeeQuoted = true),
+        ),
+        QuotedModel(
+            quote = bankOfframpQuote(feeAmount = BigDecimal("5.570")),
+            expected = QuotedFigures(BigDecimal("505.56"), BigDecimal("5.570"), isRailFeeQuoted = true),
+        ),
+        QuotedModel(quote = bankOfframpQuote(feeAmount = BigDecimal("5.54")), expected = null),
+        QuotedModel(quote = bankOfframpQuote(feeAmount = BigDecimal("5.58")), expected = null),
+        QuotedModel(
+            quote = bankOfframpQuote(feeAmount = BigDecimal("5.06"), fee = PERCENTAGE_ONLY_REQUEST.fee),
+            expected = null,
+        ),
+        QuotedModel(
+            requested = PERCENTAGE_ONLY_REQUEST,
+            quote = percentageOnlyQuote(feeAmount = BigDecimal("0.03")),
+            expected = QuotedFigures(BigDecimal("3.03"), BigDecimal("0.03"), isRailFeeQuoted = true),
+        ),
+        QuotedModel(
+            requested = PERCENTAGE_ONLY_REQUEST,
+            quote = percentageOnlyQuote(feeAmount = BigDecimal("2.00")),
+            expected = null,
+        ),
+        QuotedModel(
+            requested = FIXED_FEE_REQUEST,
+            quote = fixedFeeQuote(feeAmount = BigDecimal("1.00")),
+            expected = QuotedFigures(BigDecimal("501.00"), BigDecimal("1.00"), isRailFeeQuoted = true),
+        ),
+        QuotedModel(
+            requested = FIXED_FEE_REQUEST,
+            quote = fixedFeeQuote(feeAmount = BigDecimal("2.00")),
+            expected = null,
         ),
         QuotedModel(
             quote = bankOfframpQuote(feeAmount = null),
@@ -196,11 +231,21 @@ internal class BankWithdrawChargeTest {
         ),
         DraftChargeModel(
             amount = BigDecimal("500"),
-            quote = bankOfframpQuote(feeAmount = BigDecimal("5.50")),
+            quote = bankOfframpQuote(feeAmount = BigDecimal("5.55")),
             expected = BankWithdrawCharge.Quoted::class to ChargeFigures(
                 sourceAmount = BigDecimal("505.56"),
-                railFee = BigDecimal("5.50"),
-                totalFee = BigDecimal("5.53"),
+                railFee = BigDecimal("5.55"),
+                totalFee = BigDecimal("5.58"),
+                total = BigDecimal("505.59"),
+            ),
+        ),
+        DraftChargeModel(
+            amount = BigDecimal("500"),
+            quote = bankOfframpQuote(feeAmount = BigDecimal("200.00")),
+            expected = BankWithdrawCharge.Scheduled::class to ChargeFigures(
+                sourceAmount = BigDecimal("505.56"),
+                railFee = BigDecimal("5.56"),
+                totalFee = BigDecimal("5.59"),
                 total = BigDecimal("505.59"),
             ),
         ),
@@ -290,7 +335,11 @@ internal class BankWithdrawChargeTest {
         val fixedFeeAmount: BigDecimal? = null,
     )
 
-    internal data class QuotedModel(val quote: BankOfframpQuote, val expected: QuotedFigures?)
+    internal data class QuotedModel(
+        val quote: BankOfframpQuote,
+        val expected: QuotedFigures?,
+        val requested: BankWithdrawCharge.Scheduled = PERCENTAGE_WITH_FIXED_REQUEST,
+    )
 
     internal data class DraftChargeModel(
         val amount: BigDecimal,
@@ -317,8 +366,36 @@ internal class BankWithdrawChargeTest {
 
     internal data class SourceAccountModel(val account: BankWithdrawSourceAccount, val expected: Boolean)
 
+    private fun percentageOnlyQuote(feeAmount: BigDecimal) = bankOfframpQuote(
+        sourceAmount = BigDecimal("3.03"),
+        feeAmount = feeAmount,
+        fee = PERCENTAGE_ONLY_REQUEST.fee,
+    )
+
+    private fun fixedFeeQuote(feeAmount: BigDecimal) = bankOfframpQuote(
+        sourceAmount = BigDecimal("501.00"),
+        feeAmount = feeAmount,
+        fee = FIXED_FEE_REQUEST.fee,
+    )
+
     private companion object {
         val NETWORK_FEE = BigDecimal("0.03")
         val USER_WALLET_ID = UserWalletId("011")
+        val PERCENTAGE_WITH_FIXED_REQUEST = BankWithdrawCharge.Scheduled(
+            amount = BigDecimal("500.00"),
+            fee = speiDestination().fee,
+        )
+        val PERCENTAGE_ONLY_REQUEST = BankWithdrawCharge.Scheduled(
+            amount = BigDecimal("3.00"),
+            fee = offrampDestination(
+                rail = BankRail.SPEI,
+                fee = BigDecimal("1"),
+                calculationType = FeeCalculationType.PERCENTAGE,
+            ).fee,
+        )
+        val FIXED_FEE_REQUEST = BankWithdrawCharge.Scheduled(
+            amount = BigDecimal("500.00"),
+            fee = offrampDestination(fee = BigDecimal("1.00")).fee,
+        )
     }
 }

@@ -98,7 +98,6 @@ internal class SingleAccountStatusListProducerContributionsTest {
             effectiveProtocolBalance = BigDecimal("7"),
         )
         assertThat(status.value.yieldSupply).isEqualTo(expectedStatus)
-        assertThat(status.value.yieldSupplyStatus).isNull()
         assertThat(status.value.contributions).containsExactly(
             YieldSupplyContribution(status = expectedStatus, source = StatusSource.ONLY_CACHE),
         )
@@ -124,7 +123,6 @@ internal class SingleAccountStatusListProducerContributionsTest {
 
             // Assert
             assertThat(status.value.yieldSupply).isNull()
-            assertThat(status.value.yieldSupplyStatus).isNull()
             assertThat(status.value.contributions).isEmpty()
         }
 
@@ -226,6 +224,7 @@ internal class SingleAccountStatusListProducerContributionsTest {
                 YieldModuleStatusContributionProvider(
                     yieldModuleStatusSupplier = yieldModuleStatusSupplier,
                     wrappedNativeFactory = mockk { every { create(any()) } returns null },
+                    isJointAccountYieldModeEnabled = { false },
                 ),
             ),
         )

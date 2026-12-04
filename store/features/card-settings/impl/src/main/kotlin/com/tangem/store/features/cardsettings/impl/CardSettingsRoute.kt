@@ -1,6 +1,6 @@
 package com.tangem.store.features.cardsettings.impl
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.serialization.Serializable
 

@@ -10,9 +10,11 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
+import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.features.txhistory.impl.R
 import com.tangem.utils.converter.Converter
 
@@ -240,6 +242,65 @@ internal val IncentiveClaimSpec = PillSpec(
     amount = PillAmount.NEVER,
     isSuccessWhenSettled = true,
 )
+
+/**
+ * The chip of a finished joint Yield Mode operation, built from the operation's own status: a cancelled one never
+ * reached the chain, so there is no transaction to read. `null` for a send through the module, which is a transfer row.
+ */
+internal fun JointOperationTx.Yield.toYieldPillOrNull(txHash: String, currencySymbol: String): TransactionItemUM.Pill? {
+    val status = operation.status.toUiStatus()
+    val isFailed = status is TransactionItemUM.Content.Status.Failed
+
+    return when (val intent = yield.intent) {
+        is JointYieldIntent.Enable -> YieldEnterSpec.toPill(
+            txHash = txHash,
+            status = status,
+            failedLabel = resourceReference(R.string.transaction_history_yield_mode_not_enabled),
+        )
+        is JointYieldIntent.Disable -> YieldExitSpec.toPill(txHash = txHash, status = status)
+        // The approval restored is always the unlimited one, granted to the account's module
+        is JointYieldIntent.Approve -> ApproveSpec.toPill(
+            txHash = txHash,
+            status = status,
+            amount = resourceReference(R.string.transaction_history_unlimited),
+            currencySymbol = currencySymbol,
+            subtitle = TransactionItemUM.PillSubtitle.Address(
+                rawAddress = intent.moduleAddress,
+            ).takeUnless { isFailed },
+        )
+        is JointYieldIntent.Send,
+        is JointYieldIntent.Withdraw,
+        -> null
+    }
+}
+
+private fun PillSpec.toPill(
+    txHash: String,
+    status: TransactionItemUM.Content.Status,
+    failedLabel: TextReference? = null,
+    amount: TextReference? = null,
+    currencySymbol: String? = null,
+    subtitle: TransactionItemUM.PillSubtitle? = null,
+): TransactionItemUM.Pill {
+    val split = confirmedSplit?.takeIf { status.isSettled() }
+
+    return TransactionItemUM.Pill(
+        txHash = txHash,
+        kind = kind,
+        status = status,
+        label = split?.let { resourceReference(it.label) }
+            ?: failedLabel?.takeIf { status is TransactionItemUM.Content.Status.Failed }
+            ?: labels.resolve(status),
+        amount = split?.let { resourceReference(it.value) } ?: amount,
+        currencySymbol = currencySymbol,
+        subtitle = subtitle,
+        onClick = NoClick,
+        isSuccess = isSuccessWhenSettled && status.isSettled(),
+    )
+}
+
+/** A row that opens nothing */
+internal val NoClick: () -> Unit = {}
 
 /** The counterparty tail: a spec-wide provider, or the spender an approval granted its allowance to. */
 private fun TxInfo.buildPillSubtitle(

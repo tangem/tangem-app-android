@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.quickorder.model
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -11,17 +12,18 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.polymarketTimeLeft
 import com.tangem.features.polymarket.impl.common.secondTicks
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionFeeSheetUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPrediction
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
-import com.tangem.features.polymarket.impl.placeprediction.entity.closesPosition
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import com.tangem.features.polymarket.impl.placeprediction.model.BuyAmountPresets
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionButtonStyle
@@ -32,7 +34,6 @@ import com.tangem.features.polymarket.impl.placeprediction.model.PlacePrediction
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSlippagePicker
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetSubmitTransformer
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderComponent
-import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.features.polymarket.impl.quickorder.entity.PolymarketQuickOrderUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
@@ -52,7 +53,7 @@ import java.math.BigDecimal
 import javax.inject.Inject
 
 /**
- * An order placed from a sheet over the crypto Up/Down screen. Quotes, signing and sending are those of the
+ * An order placed from a sheet over an event screen. Quotes, signing and sending are those of the
  * order screens; what is its own is the end: a toast and the screen underneath instead of a result screen.
  */
 @Suppress("LongParameterList", "TooManyFunctions")
@@ -66,7 +67,9 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     quoteEngineFactory: PlacePredictionQuoteEngine.Factory,
     orderSubmitterFactory: PlacePredictionOrderSubmitter.Factory,
     buttonStyleFactory: PlacePredictionButtonStyle.Factory,
+    private val liveBuyPricing: PolymarketQuickBuyPricing,
     private val quoteFreshness: PlacePredictionQuoteFreshness,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model(), PolymarketQuickOrderIntents {
 
     private val params = paramsContainer.require<PolymarketQuickOrderComponent.Params>()
@@ -122,11 +125,15 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         onClose = { slippageNavigation.dismiss() },
     )
 
+    init {
+        analyticsEventHandler.send(PredictionsAnalyticsEvent.OrderScreenOpened(order = order.analyticsOrder))
+    }
+
     fun onResume() {
         if (isStillProcessing.value) return
 
         modelScope.launch { clock.secondTicks().collect { nowMillis.value = it } }.saveIn(tickJob)
-        quoteEngine.onResume()
+        quoteEngine.onResume(liveBuyPricing.takeIf { order is PlacePredictionComponent.Params.Buy })
         buttonStyle.checkSessionKey()
     }
 
@@ -171,20 +178,25 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     }
 
     override fun onFeeClick() {
-        feeSheet.onFeeClick()
+        if (!isLocked()) feeSheet.onFeeClick()
     }
 
     override fun onQuoteRetryClick() {
         quoteEngine.retryQuote()
     }
 
-    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) {
+    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM, displayedQuote: QuoteUM) {
+        if (order is PlacePredictionComponent.Params.Buy) {
+            val displayed = (displayedQuote as? QuoteUM.Content)?.signable?.quote
+            val current = (orderState.value.quote as? QuoteUM.Content)?.signable?.quote
+            if (displayed == null || displayed != current) return settleButtonIfIdle()
+        }
         val prepared = quoteEngine.prepare()
         if (prepared == null) settleButtonIfIdle() else place(prepared, confirmedWith)
     }
 
     private fun place(prepared: PreparedPrediction, confirmedWith: PlaceButtonStyleUM) {
-        if (quoteFreshness.refuseIfStale(quote = prepared.quote)) {
+        if (quoteFreshness.refuseIfStale(quote = prepared.quote, order = order.analyticsOrder)) {
             quoteEngine.requote()
             settleButtonIfIdle()
             return
@@ -213,31 +225,16 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         when (result) {
             is PlaceResultUM.Filled,
             is PlaceResultUM.PartiallyFilled,
-            -> {
-                report(result = result, isFillKnown = true)
-                params.onDismiss()
-            }
+            -> params.onDismiss()
             is PlaceResultUM.NotFilled -> {
                 orderState.update(SetSubmitTransformer(submit = SubmitUM.Idle))
                 settleButtonIfIdle()
             }
             is PlaceResultUM.StillProcessing -> {
-                report(result = result, isFillKnown = false)
                 isStillProcessing.value = true
                 onPause()
             }
         }
-    }
-
-    private fun report(result: PlaceResultUM, isFillKnown: Boolean) {
-        params.onPlaced(
-            PolymarketQuickOrderPlacement(
-                assetId = order.assetId,
-                side = order.side,
-                isFillKnown = isFillKnown,
-                isPositionClosed = orderState.value.closesPosition(result = result),
-            ),
-        )
     }
 
     private fun settleButtonIfIdle() {
@@ -273,8 +270,9 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     }
 
     /** An input is judged by the clock at the tap: the order learns of the window's end up to a second later. */
-    private fun isLocked(): Boolean =
-        isSubmitting() || !orderState.value.isTradable() || clock.nowMillis() >= config.windowEndMillis
+    private fun isLocked(): Boolean = isSubmitting() || !orderState.value.isTradable() || hasWindowEnded()
+
+    private fun hasWindowEnded(): Boolean = config.windowEndMillis?.let { clock.nowMillis() >= it } == true
 
     private fun createState(
         order: PlacePredictionUM,
@@ -284,9 +282,11 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         eventTitle = config.eventTitle,
         order = order,
         presets = presets,
-        countdown = polymarketTimeLeft(endMillis = config.windowEndMillis, nowMillis = nowMillis)
-            .takeIf { order.isTradable() && !isStillProcessing },
+        countdown = config.windowEndMillis
+            ?.let { polymarketTimeLeft(endMillis = it, nowMillis = nowMillis) }
+            ?.takeIf { order.isTradable() && !isStillProcessing },
         canGoToLiveMarket = params.hasLiveMarket(),
+        hasWindow = config.windowEndMillis != null,
         isStillProcessing = isStillProcessing,
     )
 }

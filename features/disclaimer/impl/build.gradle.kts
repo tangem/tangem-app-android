@@ -28,7 +28,6 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.ui)
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Domain modules */

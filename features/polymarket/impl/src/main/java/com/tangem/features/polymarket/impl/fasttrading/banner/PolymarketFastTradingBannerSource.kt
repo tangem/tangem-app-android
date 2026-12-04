@@ -1,6 +1,9 @@
 package com.tangem.features.polymarket.impl.fasttrading.banner
 
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.wallet.isHotWallet
+import com.tangem.domain.polymarket.PolymarketServerClock
+import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketFastTradingState
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
@@ -9,12 +12,12 @@ import com.tangem.domain.polymarket.model.hasSettlingChange
 import com.tangem.domain.polymarket.model.nextPendingSettlingEnd
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerKind
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
-import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyReconciliation
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.fasttrading.tickingAtBoundaries
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +40,7 @@ internal class PolymarketFastTradingBannerSource(
     private val refreshFastTrading: RefreshPolymarketFastTradingUseCase,
     private val bannerStore: PolymarketFastTradingBannerStore,
     private val featureToggles: PolymarketFeatureToggles,
+    private val getUserWallet: GetUserWalletUseCase,
     private val clock: Clock,
 ) {
 
@@ -46,12 +50,15 @@ internal class PolymarketFastTradingBannerSource(
         refreshFastTrading: RefreshPolymarketFastTradingUseCase,
         bannerStore: PolymarketFastTradingBannerStore,
         featureToggles: PolymarketFeatureToggles,
+        getUserWallet: GetUserWalletUseCase,
+        serverClock: PolymarketServerClock,
     ) : this(
         observeFastTrading = observeFastTrading,
         refreshFastTrading = refreshFastTrading,
         bannerStore = bannerStore,
         featureToggles = featureToggles,
-        clock = Clock.systemUTC(),
+        getUserWallet = getUserWallet,
+        clock = serverClock.asClock(),
     )
 
     fun observe(
@@ -78,6 +85,8 @@ internal class PolymarketFastTradingBannerSource(
             }
             .distinctUntilChanged()
     }
+
+    fun isHotWallet(userWalletId: UserWalletId): Boolean = getUserWallet(userWalletId).getOrNull()?.isHotWallet == true
 
     suspend fun refresh(userWalletId: UserWalletId) {
         if (featureToggles.isPolymarketFastOrdersEnabled) refreshFastTrading(userWalletId)
@@ -126,7 +135,7 @@ internal class PolymarketFastTradingBannerSource(
             is PolymarketSessionKeyDeviceState.Active,
             is PolymarketSessionKeyDeviceState.Disabled,
             is PolymarketSessionKeyDeviceState.RenewalRequired,
-            -> deviceState.extendableKey()?.let { extensionOffer(it, now) }
+            -> deviceState.renewDueKey()?.let { extensionOffer(it, now) }
             is PolymarketSessionKeyDeviceState.Enabling,
             is PolymarketSessionKeyDeviceState.Revoking,
             is PolymarketSessionKeyDeviceState.WaitingForPrevious,
@@ -142,11 +151,8 @@ internal class PolymarketFastTradingBannerSource(
         PolymarketFastTradingBanner.Reactivate(request)
     }
 
-    private fun extensionOffer(sessionKey: PolymarketSessionKey, now: Instant): PolymarketFastTradingBanner? {
-        val validUntil = sessionKey.validUntil ?: return null
-        if (Duration.between(now, validUntil) > PolymarketSessionKeyAssessor.EXTENSION_OFFER_WINDOW) return null
-        return daysLeft(sessionKey, now)?.let(PolymarketFastTradingBanner::Extend)
-    }
+    private fun extensionOffer(sessionKey: PolymarketSessionKey, now: Instant): PolymarketFastTradingBanner? =
+        daysLeft(sessionKey, now)?.let(PolymarketFastTradingBanner::Extend)
 
     private fun daysLeft(sessionKey: PolymarketSessionKey, now: Instant): Int? {
         val remaining = sessionKey.validUntil?.let { Duration.between(now, it) } ?: return null
@@ -160,22 +166,21 @@ internal class PolymarketFastTradingBannerSource(
         val overview = state.overview.getOrNull()
         val pendingEnds = listOfNotNull(overview?.wallet?.sessionKeys.orEmpty().nextPendingSettlingEnd(now))
         val dismissalEnds = dismissals.mapNotNull { (kind, dismissedAt) -> dismissedAt?.plus(kind.dismissalPeriod) }
-        val extensionBoundary = overview?.assessment?.deviceState?.extendableKey()?.let { extensionBoundary(it, now) }
+        val extensionBoundary = overview?.assessment?.deviceState?.renewDueKey()?.let { daysLeftBoundary(it, now) }
         return (pendingEnds + dismissalEnds + listOfNotNull(extensionBoundary)).filter { it > now }.minOrNull()
     }
 
-    private fun extensionBoundary(sessionKey: PolymarketSessionKey, now: Instant): Instant? {
+    private fun daysLeftBoundary(sessionKey: PolymarketSessionKey, now: Instant): Instant? {
         val validUntil = sessionKey.validUntil ?: return null
-        val windowStart = validUntil.minus(PolymarketSessionKeyAssessor.EXTENSION_OFFER_WINDOW)
-        if (now < windowStart) return windowStart
         val daysLeft = daysLeft(sessionKey, now) ?: return null
         return validUntil.minus(DAY.multipliedBy(daysLeft - 1L))
     }
 
-    private fun PolymarketSessionKeyDeviceState.extendableKey(): PolymarketSessionKey? = when (this) {
-        is PolymarketSessionKeyDeviceState.Active -> sessionKey
-        is PolymarketSessionKeyDeviceState.Disabled -> sessionKey
-        is PolymarketSessionKeyDeviceState.RenewalRequired -> sessionKey
+    private fun PolymarketSessionKeyDeviceState.renewDueKey(): PolymarketSessionKey? = when {
+        !isRenewDue -> null
+        this is PolymarketSessionKeyDeviceState.Active -> sessionKey
+        this is PolymarketSessionKeyDeviceState.Disabled -> sessionKey
+        this is PolymarketSessionKeyDeviceState.RenewalRequired -> sessionKey
         else -> null
     }
 

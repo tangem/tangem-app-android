@@ -35,7 +35,11 @@ internal class PredictionsDeepLinkHandler @Inject constructor(
             }
             request.router.navigate(
                 transformer = { stack ->
-                    if (stack.any { it is PolymarketFeatureEntry }) stack else stack + PolymarketFeatureEntry()
+                    if (stack.any { it is PolymarketFeatureEntry }) {
+                        stack
+                    } else {
+                        stack + PolymarketFeatureEntry(isFromDeeplink = true)
+                    }
                 },
             )
         }
@@ -43,7 +47,7 @@ internal class PredictionsDeepLinkHandler @Inject constructor(
 
     private suspend fun isAccessible(wallets: List<UserWallet>): Boolean {
         return wallets.any { polymarketOnboardedStore.isOnboardedSync(it.walletId) } ||
-            predictionsAvailability.isAvailable()
+            predictionsAvailability.isAvailableForSelectedWallet()
     }
 
     companion object {

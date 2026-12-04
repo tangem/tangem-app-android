@@ -2,7 +2,7 @@ package com.tangem.features.onramp.deeplink
 
 import arrow.core.Either
 import com.tangem.features.onramp.OnrampFeatureEntry
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId

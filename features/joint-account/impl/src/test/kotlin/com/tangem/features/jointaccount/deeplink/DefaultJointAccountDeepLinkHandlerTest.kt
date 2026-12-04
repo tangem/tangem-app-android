@@ -2,11 +2,8 @@ package com.tangem.features.jointaccount.deeplink
 
 import android.net.Uri
 import arrow.core.Either
-import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.ENTRY_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher
@@ -82,9 +79,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
         createHandler(
             scope = this,
             queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                ACCOUNT_ID_KEY to jointAccount.accountId.value,
-                ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_MEMBERS,
+                "user_wallet_id" to "011",
+                "account_id" to jointAccount.accountId.value,
+                "entry" to JointAccountDeepLinkHandler.ENTRY_MEMBERS,
             ),
         )
         advanceUntilIdle()
@@ -116,9 +113,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
         createHandler(
             scope = this,
             queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                ACCOUNT_ID_KEY to jointAccount.accountId.value,
-                ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_MEMBERS,
+                "user_wallet_id" to "011",
+                "account_id" to jointAccount.accountId.value,
+                "entry" to JointAccountDeepLinkHandler.ENTRY_MEMBERS,
             ),
         )
         advanceUntilIdle()
@@ -143,9 +140,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
         createHandler(
             scope = this,
             queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                ACCOUNT_ID_KEY to jointAccount.accountId.value,
-                ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
+                "user_wallet_id" to "011",
+                "account_id" to jointAccount.accountId.value,
+                "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
             ),
         )
         advanceUntilIdle()
@@ -168,9 +165,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
         createHandler(
             scope = this,
             queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                ACCOUNT_ID_KEY to jointAccount.accountId.value,
-                ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
+                "user_wallet_id" to "011",
+                "account_id" to jointAccount.accountId.value,
+                "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
             ),
         )
         advanceUntilIdle()
@@ -188,9 +185,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
         createHandler(
             scope = this,
             queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                ACCOUNT_ID_KEY to notFoundAccountId,
-                ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
+                "user_wallet_id" to "011",
+                "account_id" to notFoundAccountId,
+                "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
             ),
         )
         advanceUntilIdle()
@@ -211,9 +208,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
         createHandler(
             scope = this,
             queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                ACCOUNT_ID_KEY to jointAccount.accountId.value,
-                ENTRY_KEY to "unknown_entry",
+                "user_wallet_id" to "011",
+                "account_id" to jointAccount.accountId.value,
+                "entry" to "unknown_entry",
             ),
         )
         advanceUntilIdle()
@@ -238,9 +235,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
             createHandler(
                 scope = this,
                 queryParams = mapOf(
-                    WALLET_ID_KEY to "011",
-                    ACCOUNT_ID_KEY to notFoundAccountId,
-                    ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
+                    "user_wallet_id" to "011",
+                    "account_id" to notFoundAccountId,
+                    "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
                 ),
                 isFromOnNewIntent = false,
             )
@@ -275,9 +272,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
         createHandler(
             scope = this,
             queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                ACCOUNT_ID_KEY to jointAccount.accountId.value,
-                ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
+                "user_wallet_id" to "011",
+                "account_id" to jointAccount.accountId.value,
+                "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
             ),
             isFromOnNewIntent = true,
         )
@@ -312,9 +309,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
             createHandler(
                 scope = this,
                 queryParams = mapOf(
-                    WALLET_ID_KEY to "011",
-                    ACCOUNT_ID_KEY to jointAccount.accountId.value,
-                    ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
+                    "user_wallet_id" to "011",
+                    "account_id" to jointAccount.accountId.value,
+                    "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
                 ),
                 isFromOnNewIntent = true,
             )
@@ -341,9 +338,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
         createHandler(
             scope = this,
             queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                ACCOUNT_ID_KEY to notFoundAccountId,
-                ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
+                "user_wallet_id" to "011",
+                "account_id" to notFoundAccountId,
+                "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
             ),
             isFromOnNewIntent = true,
         )
@@ -364,9 +361,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
             createHandler(
                 scope = this,
                 queryParams = mapOf(
-                    WALLET_ID_KEY to "011",
-                    ACCOUNT_ID_KEY to "account123",
-                    ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
+                    "user_wallet_id" to "011",
+                    "account_id" to "account123",
+                    "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
                 ),
             )
             advanceUntilIdle()
@@ -385,9 +382,9 @@ class DefaultJointAccountDeepLinkHandlerTest {
         createHandler(
             scope = this,
             queryParams = mapOf(
-                WALLET_ID_KEY to "not-a-hex-id",
-                ACCOUNT_ID_KEY to notFoundAccountId,
-                ENTRY_KEY to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
+                "user_wallet_id" to "not-a-hex-id",
+                "account_id" to notFoundAccountId,
+                "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
             ),
         )
         advanceUntilIdle()

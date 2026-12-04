@@ -13,13 +13,13 @@ android {
 
 dependencies {
     implementation(projects.features.commonFeatures.api)
+    implementation(projects.features.jointAccount.api)
     implementation(projects.features.walletconnect.api)
     implementation(projects.features.mcp.api)
     implementation(projects.features.send.api)
     implementation(projects.features.qrScanning.api)
 
     /** Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Core */
@@ -82,6 +82,7 @@ dependencies {
     implementation(tangemDeps.blockchain)
 
     /** Test libraries */
+    testImplementation(deps.kotlin.serialization)
     testImplementation(deps.test.junit5)
     testRuntimeOnly(deps.orgJson)
     testImplementation(deps.test.truth)

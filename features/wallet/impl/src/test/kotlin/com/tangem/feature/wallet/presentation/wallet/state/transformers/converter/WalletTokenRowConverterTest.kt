@@ -8,6 +8,9 @@ import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.jointaccount.model.JointOperationTransfer
+import com.tangem.domain.jointaccount.model.JointYieldIntent
+import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.jointaccount.model.JointPendingOperation
 import com.tangem.domain.models.account.Account.Personal.Companion.createMainAccount
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -30,6 +33,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.util.Locale
 import kotlin.reflect.KClass
 
@@ -292,7 +296,7 @@ internal class WalletTokenRowConverterTest {
     fun `GIVEN no amount status with pending joint operation WHEN convert THEN pending bubble is shown`() {
         // Arrange
         val operation: JointPendingOperation = mockk(relaxed = true) {
-            every { transfer.currency } returns coin
+            every { subject } returns JointOperationTransfer(currency = coin, intent = mockk())
         }
         val jointConverter = createConverter(jointPendingOperations = listOf(operation))
         val status = CryptoCurrencyStatus(
@@ -308,12 +312,57 @@ internal class WalletTokenRowConverterTest {
         assertThat(actual.onPromoShown).isNull()
     }
 
+    @Test
+    fun `GIVEN a pending send of the token through its module WHEN convert THEN pending bubble is shown`() {
+        // Arrange
+        val token = MockCryptoCurrencyFactory().createToken(Blockchain.Ethereum)
+        val operation: JointPendingOperation = mockk(relaxed = true) {
+            every { subject } returns JointOperationYield(
+                currency = token,
+                intent = JointYieldIntent.Send(
+                    tokenContract = token.contractAddress,
+                    moduleAddress = "0x4444444444444444444444444444444444444444",
+                    recipient = "0x2222222222222222222222222222222222222222",
+                    amountWei = BigInteger.ONE,
+                ),
+            )
+        }
+        val jointConverter = createConverter(jointPendingOperations = listOf(operation))
+
+        // Act
+        val actual = jointConverter.convert(CryptoCurrencyStatus(currency = token, value = loaded()), false)
+
+        // Assert
+        assertThat((actual.state as TangemTokenRow.State.Content).messageBubble).isNotNull()
+    }
+
+    @Test
+    fun `GIVEN a pending switch of Yield Mode WHEN convert THEN no pending bubble`() {
+        // Arrange
+        val token = MockCryptoCurrencyFactory().createToken(Blockchain.Ethereum)
+        val operation: JointPendingOperation = mockk(relaxed = true) {
+            every { subject } returns JointOperationYield(
+                currency = token,
+                intent = JointYieldIntent.Disable(
+                    tokenContract = token.contractAddress,
+                    moduleAddress = "0x4444444444444444444444444444444444444444",
+                ),
+            )
+        }
+        val jointConverter = createConverter(jointPendingOperations = listOf(operation))
+
+        // Act
+        val actual = jointConverter.convert(CryptoCurrencyStatus(currency = token, value = loaded()), false)
+
+        // Assert
+        assertThat((actual.state as TangemTokenRow.State.Content).messageBubble).isNull()
+    }
+
     private fun loaded() = CryptoCurrencyStatus.Loaded(
         amount = BigDecimal.ONE,
         fiatAmount = BigDecimal.TEN,
         fiatRate = BigDecimal.TEN,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = networkAddress,

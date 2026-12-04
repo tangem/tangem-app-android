@@ -16,6 +16,7 @@ import com.tangem.domain.polymarket.model.PredictionOrderDraftError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderFees
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderValidationError
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
@@ -97,6 +98,25 @@ internal class SignPredictionOrderInteractorTest {
     }
 
     @Test
+    fun `GIVEN a quote request WHEN signed THEN the order names the asset and side that request was quoted for`() =
+        runTest {
+            // Arrange
+            val quotedAssetId = "42"
+            val request = createRequest().copy(quoteRequest = QUOTE_REQUEST.copy(assetId = quotedAssetId))
+
+            // Act
+            interactor(request = request)
+
+            // Assert
+            verify(exactly = 1) {
+                buildDraft(quote = QUOTE, assetId = quotedAssetId, isNegRisk = false, side = PredictionOrderSide.BUY)
+            }
+            verify(exactly = 1) {
+                validateOrder(any(), any(), any(), quotedAssetId, any(), any(), any(), any())
+            }
+        }
+
+    @Test
     fun `GIVEN the session route WHEN signed THEN the session key signs and the checks expect its envelope`() =
         runTest {
             // Arrange
@@ -119,6 +139,43 @@ internal class SignPredictionOrderInteractorTest {
                 validateOrder(any(), any(), any(), any(), any(), any(), any(), route)
             }
         }
+
+    @Test
+    fun `GIVEN a quote that spends more than entered WHEN signed THEN nothing is drafted or asked of the card`() =
+        runTest {
+            // Arrange
+            val request = createRequest().copy(quoteRequest = QUOTE_REQUEST.copy(amount = BigDecimal("71.99")))
+
+            // Act
+            val actual = interactor(request = request)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PredictionOrderFailure.Invalid(
+                    error = PredictionOrderValidationError.GivesMoreThanRequested(
+                        given = BigDecimal("72.00"),
+                        requested = BigDecimal("71.99"),
+                    ),
+                ).left(),
+            )
+            verify(exactly = 0) { buildDraft(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { signer.signOrder(any(), any()) }
+            coVerify(exactly = 0) { signer.signOrderWithSessionKey(any(), any(), any()) }
+            verifyNothingValidated()
+        }
+
+    @Test
+    fun `GIVEN a quote priced beyond the entered slippage WHEN signed THEN nothing is asked of the card`() = runTest {
+        // Arrange
+        val request = createRequest().copy(quoteRequest = QUOTE_REQUEST.copy(slippagePercent = BigDecimal.ZERO))
+
+        // Act
+        val actual = interactor(request = request)
+
+        // Assert
+        assertThat(actual.leftOrNull()).isInstanceOf(PredictionOrderFailure.Invalid::class.java)
+        coVerify(exactly = 0) { signer.signOrder(any(), any()) }
+    }
 
     @Test
     fun `GIVEN the quote cannot become an order WHEN signed THEN nothing is asked of the card`() = runTest {
@@ -239,16 +296,14 @@ internal class SignPredictionOrderInteractorTest {
         assertThat(isNegRisk.captured).isFalse()
     }
 
-    private fun createRequest(
-        route: PredictionOrderSigningRoute = PredictionOrderSigningRoute.Owner,
-    ) = PredictionSignRequest(
-        addresses = ADDRESSES,
-        quote = QUOTE,
-        assetId = ASSET_ID,
-        side = PredictionOrderSide.BUY,
-        isNegRisk = false,
-        route = route,
-    )
+    private fun createRequest(route: PredictionOrderSigningRoute = PredictionOrderSigningRoute.Owner) =
+        PredictionSignRequest(
+            addresses = ADDRESSES,
+            quote = QUOTE,
+            quoteRequest = QUOTE_REQUEST,
+            isNegRisk = false,
+            route = route,
+        )
 
     private fun createPlaceableQuote(
         version: PolymarketMarketVersion,
@@ -314,8 +369,32 @@ internal class SignPredictionOrderInteractorTest {
             builderCode = "0x" + "00".repeat(n = 32),
         )
 
-        val QUOTE: PredictionOrderQuote = mockk(relaxed = true) {
-            every { version } returns PolymarketMarketVersion.V1
-        }
+        val QUOTE = PredictionOrderQuote(
+            status = PredictionQuoteStatus.FULL,
+            side = PredictionOrderSide.BUY,
+            shares = BigDecimal("97.95918"),
+            notional = BigDecimal("72.00"),
+            expectedExecutionAmount = BigDecimal("97.95918"),
+            averagePrice = BigDecimal("0.720"),
+            worstCasePrice = BigDecimal("0.735"),
+            fees = PredictionOrderFees(market = BigDecimal.ZERO, builder = BigDecimal.ZERO, total = BigDecimal.ZERO),
+            total = BigDecimal("72.00"),
+            builderCode = "0x" + "00".repeat(n = 32),
+            minOrderSize = BigDecimal.ONE,
+            minOrderAmount = BigDecimal.ONE,
+            tickSize = BigDecimal("0.001"),
+            isLive = false,
+            version = PolymarketMarketVersion.V1,
+            exchange = null,
+            signingDomainVersion = "2",
+        )
+
+        val QUOTE_REQUEST = PredictionOrderQuoteRequest(
+            marketId = "market",
+            assetId = ASSET_ID,
+            side = PredictionOrderSide.BUY,
+            amount = BigDecimal("72"),
+            slippagePercent = BigDecimal("3"),
+        )
     }
 }

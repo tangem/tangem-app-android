@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.onramp.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class OnrampItemResponse(
     // region transaction info

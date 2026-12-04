@@ -2,6 +2,7 @@ package com.tangem.domain.polymarket
 
 import arrow.core.Either
 import com.tangem.domain.polymarket.model.PolymarketAddresses
+import com.tangem.domain.polymarket.model.PolymarketHeldSharesSnapshot
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPositionsError
@@ -34,6 +35,11 @@ interface PolymarketPositionsRepository {
         addresses: PolymarketAddresses,
         id: PolymarketPositionId,
     ): Either<PolymarketPositionsError, PolymarketPosition.Open?>
+
+    suspend fun getHeldShares(
+        addresses: PolymarketAddresses,
+        conditionIds: Set<String>,
+    ): Either<PolymarketPositionsError, PolymarketHeldSharesSnapshot>
 
     /** The current value of every open holding, read from the data API without a wallet id. Zero when there are none. */
     suspend fun getPositionsValue(addresses: PolymarketAddresses): Either<PolymarketPositionsError, BigDecimal>

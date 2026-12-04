@@ -1,16 +1,14 @@
 package com.tangem.features.onboarding.v2.entry.impl.routing
 
 import com.tangem.core.decompose.context.AppComponentContext
-import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.managetokens.component.OnboardingManageTokensComponent
+import com.tangem.features.onboarding.v2.design.OnboardingDesign
 import com.tangem.features.onboarding.v2.done.api.OnboardingDoneComponent
 import com.tangem.features.onboarding.v2.entry.impl.model.OnboardingEntryModel
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.note.api.OnboardingNoteComponent
 import com.tangem.features.onboarding.v2.twin.api.OnboardingTwinComponent
-import com.tangem.features.pushnotifications.api.PushNotificationsComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
-import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import javax.inject.Inject
 
 @Suppress("LongParameterList")
@@ -18,10 +16,9 @@ internal class OnboardingChildFactory @Inject constructor(
     private val multiWalletComponentFactory: OnboardingMultiWalletComponent.Factory,
     private val onboardingManageTokensComponentFactory: OnboardingManageTokensComponent.Factory,
     private val onboardingDoneComponentFactory: OnboardingDoneComponent.Factory,
-    private val askBiometryComponentFactory: AskBiometryComponent.Factory,
     private val onboardingNoteComponentFactory: OnboardingNoteComponent.Factory,
     private val onboardingTwinComponentFactory: OnboardingTwinComponent.Factory,
-    private val pushNotificationsComponentFactory: PushNotificationsComponent.Factory,
+    private val onboardingDesign: OnboardingDesign,
 ) {
 
     fun createChild(
@@ -70,24 +67,15 @@ internal class OnboardingChildFactory @Inject constructor(
                     mode = route.mode,
                 ),
             )
-            is OnboardingRoute.AskBiometry -> askBiometryComponentFactory.create(
+            is OnboardingRoute.AskBiometry -> onboardingDesign.createAskBiometry(
                 context = childContext,
-                params = AskBiometryComponent.Params(
-                    isBottomSheetVariant = false,
-                    modelCallbacks = route.modelCallbacks,
-                ),
+                modelCallbacks = route.modelCallbacks,
             )
-            is OnboardingRoute.PushNotifications -> createPushNotifications(route, childContext)
+            is OnboardingRoute.PushNotifications -> onboardingDesign.createPushNotifications(
+                context = childContext,
+                source = PushNotificationsFeatureEntry.Source.ColdCreation,
+                modelCallbacks = route.modelCallbacks,
+            )
         }
     }
-
-    private fun createPushNotifications(route: OnboardingRoute.PushNotifications, childContext: AppComponentContext) =
-        pushNotificationsComponentFactory.create(
-            context = childContext,
-            params = PushNotificationsParams(
-                modelCallbacks = route.modelCallbacks,
-                source = PushNotificationsFeatureEntry.Source.ColdCreation,
-                isBackHandledByHost = true,
-            ),
-        )
 }

@@ -17,4 +17,7 @@ internal class DefaultTxHistoryFeatureToggles @Inject constructor(
 
     override val isAccountActivationEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19401_XRPL_ACCOUNT_ACTIVATION_ENABLED)
+
+    override val isEarnVaultHistoryEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1869_GAUNTLET_VAULT_ENABLED)
 }

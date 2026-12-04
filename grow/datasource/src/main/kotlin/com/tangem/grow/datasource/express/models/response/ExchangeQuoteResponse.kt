@@ -2,8 +2,10 @@ package com.tangem.grow.datasource.express.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExchangeQuoteResponse(
 
@@ -23,7 +25,7 @@ data class ExchangeQuoteResponse(
     val allowanceContract: String?,
 
     @Json(name = "minAmount")
-    val minAmount: BigDecimal,
+    val minAmount: SerializedBigDecimal,
 
     @Json(name = "quoteId")
     val quoteId: String? = null,
@@ -35,5 +37,5 @@ data class ExchangeQuoteResponse(
     val isRestricted: Boolean = false,
 
     @Json(name = "slippage")
-    val slippage: BigDecimal? = null,
+    val slippage: SerializedBigDecimal? = null,
 )

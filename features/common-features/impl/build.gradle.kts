@@ -22,6 +22,7 @@ dependencies {
     /** Core modules */
     api(projects.core.analytics)
     api(projects.core.decompose)
+    api(projects.core.navigation)
     api(projects.core.ui)
     api(projects.core.utils)
     implementation(projects.core.analytics.models)
@@ -55,7 +56,6 @@ dependencies {
     implementation(tangemDeps.blockchain)
 
     /** Common */
-    api(projects.common.routing)
     api(projects.common.ui)
     api(projects.common.uiMarkets)
     implementation(projects.common)

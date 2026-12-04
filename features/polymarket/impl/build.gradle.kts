@@ -18,13 +18,13 @@ dependencies {
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.wallet.api)
     implementation(projects.features.stories.api)
+    implementation(projects.features.storiesV2.api)
     implementation(projects.features.swap.api)
     implementation(projects.features.usedesk.api)
 
     /** Common */
     implementation(projects.common.ui)
     implementation(projects.common.uiCharts)
-    implementation(projects.common.routing)
     implementation(projects.domain.feedback)
     implementation(projects.domain.feedback.models)
 

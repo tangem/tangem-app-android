@@ -1,6 +1,7 @@
 package com.tangem.grow.datasource.collectibles.models.response
 
 import com.tangem.domain.models.serialization.SerializedBigDecimal
+import com.tangem.grow.datasource.collectibles.models.response.model.MachineSummaryDTO
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -30,16 +31,6 @@ data class CollectibleTxResponse(
     @SerialName("autoBuyback")
     val autoBuyback: AutoBuybackDTO? = null,
 ) {
-
-    @Serializable
-    data class MachineSummaryDTO(
-        @SerialName("externalId")
-        val externalId: String,
-        @SerialName("name")
-        val name: String,
-        @SerialName("shortName")
-        val shortName: String? = null,
-    )
 
     /**
      * @property toNetwork `solana` or `solana-dev`, by environment

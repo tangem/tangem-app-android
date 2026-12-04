@@ -7,6 +7,8 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.data.jointaccount.safe.DefaultJointBatchPayloadCodec
 import com.tangem.data.jointaccount.safe.DefaultJointTransferPayloadCodec
+import com.tangem.data.jointaccount.safe.DefaultJointYieldPayloadCodec
+import com.tangem.data.jointaccount.safe.JointYieldFixtures
 import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
@@ -16,6 +18,7 @@ import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.domain.jointaccount.model.JointOperationSigningError
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.model.SafeInnerCall
@@ -83,6 +86,7 @@ internal class CreateJointOperationUseCaseTest {
         networkReader = networkReader,
         payloadCodec = DefaultJointTransferPayloadCodec(),
         batchCodec = DefaultJointBatchPayloadCodec(),
+        yieldCodec = DefaultJointYieldPayloadCodec(),
         blockaidGate = blockaidGate,
         ownerAddressResolver = ownerAddressResolver,
         supportedNetworksRepository = supportedNetworksRepository,
@@ -676,6 +680,120 @@ internal class CreateJointOperationUseCaseTest {
             operation = SafeTx.OPERATION_DELEGATE_CALL,
         )
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PrepareYield {
+
+        @Test
+        fun `GIVEN an operation of two calls WHEN prepareYield THEN a multiSend operation built over them`() = runTest {
+            // Arrange
+            val calls = listOf(JointYieldFixtures.INIT_CALL, JointYieldFixtures.APPROVE_CALL)
+            val multiSendCall = requireNotNull(DefaultJointBatchPayloadCodec().encode(calls))
+            coEvery {
+                gasBuilder.buildBatch(any(), any(), multiSendCall = any(), innerCalls = any(), gasToken = any())
+            } returns safeTx().right()
+
+            // Act
+            val actual = prepareYield(intent = JointYieldFixtures.INITIALIZATION)
+
+            // Assert
+            val expected = prepared(verdict = JointOperationBlockaidGate.Verdict.Safe)
+                .copy(call = multiSendCall, innerCalls = calls)
+            assertThat(actual).isEqualTo(expected.right())
+            coVerify(exactly = 1) {
+                gasBuilder.buildBatch(
+                    userWalletId = MockAccounts.userWalletId,
+                    network = network,
+                    multiSendCall = multiSendCall,
+                    innerCalls = calls,
+                    gasToken = SafeGasToken.Coin,
+                )
+            }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun singleCall(model: SingleCallModel) = runTest {
+            // Act
+            val actual = prepareYield(intent = model.intent)
+
+            // Assert
+            val expected = prepared(verdict = JointOperationBlockaidGate.Verdict.Safe).copy(call = model.call)
+            assertThat(actual).isEqualTo(expected.right())
+            coVerify(exactly = 1) {
+                gasBuilder.build(
+                    userWalletId = MockAccounts.userWalletId,
+                    network = network,
+                    call = model.call,
+                    gasToken = SafeGasToken.Coin,
+                )
+            }
+            coVerify(exactly = 0) { gasBuilder.buildBatch(any(), any(), any(), any(), any()) }
+        }
+
+        // A batch of one is refused by the verifier and by the backend, so a lone call is never wrapped
+        private fun provideTestModels() = listOf(
+            SingleCallModel(intent = JointYieldFixtures.DISABLING, call = JointYieldFixtures.EXIT_CALL),
+            SingleCallModel(
+                intent = JointYieldFixtures.reactivation(isApprovalIncluded = false),
+                call = JointYieldFixtures.REACTIVATE_CALL,
+            ),
+        )
+
+        @Test
+        fun `GIVEN a module deployed for another owner WHEN prepareYield THEN InvalidPayload`() = runTest {
+            // Arrange
+            val intent = JointYieldFixtures.enable(
+                activation = JointYieldIntent.Activation.Deploy(
+                    factoryAddress = JointYieldFixtures.FACTORY,
+                    ownerAddress = RECIPIENT,
+                ),
+            )
+
+            // Act
+            val actual = prepareYield(intent = intent)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.InvalidPayload.left())
+            coVerify(exactly = 0) { gasBuilder.buildBatch(any(), any(), any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN a fee beyond uint240 WHEN prepareYield THEN InvalidPayload`() = runTest {
+            // Arrange
+            val intent = JointYieldFixtures.enable(
+                activation = JointYieldIntent.Activation.Init,
+                maxNetworkFee = BigInteger.ONE.shiftLeft(240),
+            )
+
+            // Act
+            val actual = prepareYield(intent = intent)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.InvalidPayload.left())
+        }
+
+        @Test
+        fun `GIVEN a lone withdraw WHEN prepareYield THEN InvalidPayload`() = runTest {
+            // Act
+            val actual = prepareYield(intent = JointYieldFixtures.FEE_WITHDRAWAL)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.InvalidPayload.left())
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        }
+
+        private suspend fun prepareYield(intent: JointYieldIntent) = useCase.prepareYield(
+            account = account,
+            network = network,
+            intent = intent,
+            gasToken = SafeGasToken.Coin,
+        )
+    }
+
+    data class SingleCallModel(val intent: JointYieldIntent, val call: SafeInnerCall)
 
     private suspend fun create(
         account: Account.Joint,

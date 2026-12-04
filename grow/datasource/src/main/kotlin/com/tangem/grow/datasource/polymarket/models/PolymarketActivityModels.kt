@@ -2,13 +2,17 @@ package com.tangem.grow.datasource.polymarket.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketActivityPageResponse(
     @Json(name = "items") val items: List<PolymarketActivityDto>,
     @Json(name = "nextCursor") val nextCursor: String? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketActivityDto(
     @Json(name = "id") val id: String,
@@ -21,6 +25,7 @@ data class PolymarketActivityDto(
     @Json(name = "redeem") val redeem: PolymarketActivityRedeemDto? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketActivityMarketDto(
     @Json(name = "conditionId") val conditionId: String,
@@ -33,10 +38,11 @@ data class PolymarketActivityMarketDto(
     @Json(name = "icon") val icon: String? = null,
     @Json(name = "image") val image: String? = null,
     @Json(name = "endDate") val endDate: String? = null,
-    @Json(name = "negRisk") val isNegRisk: Boolean? = null,
+    @SerialName("negRisk") @Json(name = "negRisk") val isNegRisk: Boolean? = null,
     @Json(name = "event") val event: PolymarketActivityEventDto? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketActivityOrderDto(
     @Json(name = "assetId") val assetId: String,
@@ -47,11 +53,13 @@ data class PolymarketActivityOrderDto(
     @Json(name = "tradeCount") val tradeCount: Int,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketActivityRedeemDto(
     @Json(name = "result") val result: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketActivityEventDto(
     @Json(name = "eventId") val eventId: String,
@@ -60,4 +68,5 @@ data class PolymarketActivityEventDto(
     @Json(name = "icon") val icon: String? = null,
     @Json(name = "image") val image: String? = null,
     @Json(name = "endDate") val endDate: String? = null,
+    @Json(name = "parentEventId") val parentEventId: String? = null,
 )

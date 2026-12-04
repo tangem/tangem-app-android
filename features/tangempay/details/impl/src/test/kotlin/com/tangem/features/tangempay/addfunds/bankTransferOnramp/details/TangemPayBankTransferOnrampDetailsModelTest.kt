@@ -14,21 +14,25 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
+import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.AccountFee
 import com.tangem.domain.tangempay.usecase.GetOnrampFeesUseCase
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.AmountLimits
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.domain.tangempay.model.BankDetails
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.DailyDepositLimitUM
+import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.Status
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.isEmpty
 import com.tangem.features.tangempay.bankCredentials
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
-import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent.FeeSource
-import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent.RequisiteField
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.onrampFee
 import com.tangem.test.core.ProvideTestModels
@@ -66,7 +70,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     private val getOnrampFeesUseCase: GetOnrampFeesUseCase = mockk()
     private val clipboardManager: ClipboardManager = mockk(relaxed = true)
     private val shareManager: ShareManager = mockk(relaxed = true)
-    private val detailsAnalytics: TangemPayBankTransferOnrampDetailsComponent.Analytics = mockk(relaxed = true)
+    private val getBankDetailsUseCase: GetBankDetailsUseCase = mockk()
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
 
     private val defaultLocale = Locale.getDefault()
@@ -75,7 +79,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     fun resetMocks() {
         Locale.setDefault(Locale.US)
         clearMocks(router, getOnrampFeesUseCase, clipboardManager, shareManager)
-        clearMocks(detailsAnalytics, moneyAccountFeatureToggles)
+        clearMocks(analytics, getBankDetailsUseCase, moneyAccountFeatureToggles)
         every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         coEvery { getOnrampFeesUseCase(userWalletId, product) } returns emptyList<AccountFee>().right()
     }
@@ -101,7 +105,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
                 "Bank name" to "SSB Bank",
                 "Bank address" to "8700 Perry Highway",
             ).inOrder()
-            verify(exactly = 1) { detailsAnalytics.onDetailsShown(bankCredentials()) }
+            verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.VaBankingDetailsShowed()) }
         }
 
     @Test
@@ -199,32 +203,51 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
             )
         }
 
-    @ParameterizedTest
-    @EnumSource(TangemPayProduct::class)
-    fun `GIVEN catalogue fee source of a product WHEN model created THEN fees requested for that product`(
-        catalogueProduct: TangemPayProduct,
-    ) = runTest {
-        // Arrange
-        coEvery { getOnrampFeesUseCase(userWalletId, catalogueProduct) } returns emptyList<AccountFee>().right()
-
+    @Test
+    fun `GIVEN preloaded Payment Account credentials WHEN model created THEN its onramp fees requested`() = runTest {
         // Act
-        val model = createModel(feeSource = FeeSource.Catalogue(catalogueProduct))
+        val model = createModel(product = TangemPayProduct.PAYMENT_ACCOUNT)
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 1) { getOnrampFeesUseCase(userWalletId, catalogueProduct) }
+        coVerify(exactly = 1) { getOnrampFeesUseCase(userWalletId, TangemPayProduct.PAYMENT_ACCOUNT) }
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN preloaded Money Account credentials WHEN model created THEN only the details opened event sent`() =
+        runTest {
+            // Act
+            createModelWithRails(rails = listOf(USD_ROUTE), product = TangemPayProduct.BANKING_ACCOUNT)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analytics.send(USD_DETAILS_OPENED) }
+            verify(exactly = 1) { analytics.send(any()) }
+        }
+
+    @ParameterizedTest
+    @EnumSource(TangemPayProduct::class, names = ["BANKING_ACCOUNT", "PAYMENT_ACCOUNT"])
+    fun `GIVEN preloaded credentials WHEN model created THEN bank details not requested`(type: TangemPayProduct) =
+        runTest {
+            // Act
+            val model = createModel(product = type)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.status).isEqualTo(Status.Loaded)
+            coVerify(exactly = 0) { getBankDetailsUseCase(any(), any()) }
+        }
+
     @ParameterizedTest
     @MethodSource("provideRouteFeeModels")
-    fun `GIVEN route fee source WHEN model created THEN route fee shown and catalogue not requested`(
+    fun `GIVEN Money Account credentials WHEN model created THEN route fee shown and catalogue not requested`(
         model: RouteFeeModel,
     ) = runTest {
         // Act
         val detailsModel = createModel(
             bankCredentials = bankCredentials(rail = model.rail, depositFee = model.depositFee),
-            feeSource = FeeSource.Route,
+            product = TangemPayProduct.BANKING_ACCOUNT,
         )
         advanceUntilIdle()
 
@@ -248,7 +271,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         // Act
         val detailsModel = createModel(
             bankCredentials = bankCredentials(rail = "ACH", depositFee = percentageFee),
-            feeSource = FeeSource.Route,
+            product = TangemPayProduct.BANKING_ACCOUNT,
         )
         advanceUntilIdle()
 
@@ -266,7 +289,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     @MethodSource("provideSwiftWarningModels")
     fun `GIVEN rail WHEN details shown THEN SWIFT note shown only for US rails`(model: SwiftWarningModel) = runTest {
         // Act
-        val detailsModel = createModel(bankCredentials = model.credentials, feeSource = model.feeSource)
+        val detailsModel = createModel(bankCredentials = model.credentials, product = model.product)
         advanceUntilIdle()
 
         // Assert
@@ -331,7 +354,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
         // Assert
         verify(exactly = 1) { clipboardManager.setText(text = "123456", isSensitive = true) }
-        verify(exactly = 1) { detailsAnalytics.onFieldCopied(RequisiteField.ACCOUNT_NUMBER, bankCredentials()) }
+        verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.VaCopyFieldClicked("Account number")) }
     }
 
     @Test
@@ -354,7 +377,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
                     "Bank address: 8700 Perry Highway",
             )
         }
-        verify(exactly = 1) { detailsAnalytics.onShareClicked(bankCredentials()) }
+        verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.VaShareDetailsButtonClicked()) }
     }
 
     @Test
@@ -408,11 +431,11 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
     @ParameterizedTest
     @MethodSource("provideMinimumDepositModels")
-    fun `GIVEN route credentials WHEN shown THEN minimum deposit in the rail currency and no daily limit`(
+    fun `GIVEN route credentials WHEN shown THEN minimum deposit as returned in its currency and no daily limit`(
         model: MinimumDepositModel,
     ) = runTest {
         // Act
-        val detailsModel = createModel(bankCredentials = model.credentials, feeSource = FeeSource.Route)
+        val detailsModel = createModel(bankCredentials = model.credentials, product = TangemPayProduct.BANKING_ACCOUNT)
         advanceUntilIdle()
 
         // Assert
@@ -427,7 +450,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         every { moneyAccountFeatureToggles.isMxnEnabled } returns false
 
         // Act
-        val model = createModel(bankCredentials = USD_ROUTE, feeSource = FeeSource.Route)
+        val model = createModel(bankCredentials = USD_ROUTE, product = TangemPayProduct.BANKING_ACCOUNT)
         advanceUntilIdle()
 
         // Assert
@@ -446,14 +469,14 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
     @ParameterizedTest
     @MethodSource("provideCatalogueLimitsModels")
-    fun `GIVEN catalogue amount limits WHEN shown THEN minimum deposit follows MXN toggle and daily limit stays`(
+    fun `GIVEN Payment Account limits WHEN shown THEN minimum deposit follows MXN toggle and daily limit stays`(
         model: CatalogueLimitsModel,
     ) = runTest {
         // Arrange
         every { moneyAccountFeatureToggles.isMxnEnabled } returns model.isMxnEnabled
 
         // Act
-        val detailsModel = createModel(bankCredentials = USD_ROUTE, feeSource = FeeSource.Catalogue(product))
+        val detailsModel = createModel(bankCredentials = USD_ROUTE, product = TangemPayProduct.PAYMENT_ACCOUNT)
         advanceUntilIdle()
 
         // Assert
@@ -473,7 +496,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     @Test
     fun `GIVEN lowercase spei rail WHEN shown THEN SPEI requisites shown`() = runTest {
         // Act
-        val model = createModel(SPEI_CREDENTIALS.copy(rail = "spei"), FeeSource.Route)
+        val model = createModel(SPEI_CREDENTIALS.copy(rail = "spei"), TangemPayProduct.BANKING_ACCOUNT)
         advanceUntilIdle()
 
         // Assert
@@ -485,7 +508,10 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     fun `GIVEN route credentials WHEN shown THEN fees, rate and notes follow the rail`(model: RouteFeesModel) =
         runTest {
             // Act
-            val detailsModel = createModel(bankCredentials = model.credentials, feeSource = FeeSource.Route)
+            val detailsModel = createModel(
+                bankCredentials = model.credentials,
+                product = TangemPayProduct.BANKING_ACCOUNT,
+            )
             advanceUntilIdle()
 
             // Assert
@@ -502,7 +528,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
             bankCredentials = SPEI_CREDENTIALS.copy(
                 exchangeRate = BankCredentials.ExchangeRate(rate = model.rate, base = "USD", quote = "MXN"),
             ),
-            feeSource = FeeSource.Route,
+            product = TangemPayProduct.BANKING_ACCOUNT,
         )
         advanceUntilIdle()
 
@@ -557,10 +583,10 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
         // Assert
         verifyOrder {
-            detailsAnalytics.onDetailsShown(bankCredentials())
-            detailsAnalytics.onDetailsShown(SPEI_CREDENTIALS)
+            analytics.send(USD_DETAILS_OPENED)
+            analytics.send(MXN_DETAILS_OPENED)
         }
-        verify(exactly = 2) { detailsAnalytics.onDetailsShown(any()) }
+        verify(exactly = 2) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened>()) }
     }
 
     @Test
@@ -574,8 +600,8 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         model.clickTab(index = 0)
 
         // Assert
-        verify(exactly = 1) { detailsAnalytics.onDetailsShown(bankCredentials()) }
-        verify(exactly = 1) { detailsAnalytics.onDetailsShown(SPEI_CREDENTIALS) }
+        verify(exactly = 1) { analytics.send(USD_DETAILS_OPENED) }
+        verify(exactly = 1) { analytics.send(MXN_DETAILS_OPENED) }
     }
 
     @Test
@@ -588,7 +614,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         model.clickTab(index = 0)
 
         // Assert
-        verify(exactly = 1) { detailsAnalytics.onDetailsShown(any()) }
+        verify(exactly = 1) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened>()) }
     }
 
     @Test
@@ -603,8 +629,10 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         model.uiState.value.onShareClick()
 
         // Assert
-        verify(exactly = 1) { detailsAnalytics.onFieldCopied(RequisiteField.CLABE, SPEI_CREDENTIALS) }
-        verify(exactly = 1) { detailsAnalytics.onShareClicked(SPEI_CREDENTIALS) }
+        verify(exactly = 1) {
+            analytics.send(MoneyAccountAnalyticsEvents.DetailsFieldCopied(field = "clabe", currency = MXN_CURRENCY))
+        }
+        verify(exactly = 1) { analytics.send(MoneyAccountAnalyticsEvents.DetailsShared(currency = MXN_CURRENCY)) }
     }
 
     @Test
@@ -642,7 +670,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     @Test
     fun `GIVEN SPEI requisites WHEN CLABE copied THEN value copied as sensitive and CLABE reported`() = runTest {
         // Arrange
-        val detailsModel = createModel(SPEI_CREDENTIALS, FeeSource.Route)
+        val detailsModel = createModel(SPEI_CREDENTIALS, TangemPayProduct.BANKING_ACCOUNT)
         advanceUntilIdle()
 
         // Act
@@ -650,23 +678,272 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
         // Assert
         verify(exactly = 1) { clipboardManager.setText(text = "646180157000000004", isSensitive = true) }
-        verify(exactly = 1) { detailsAnalytics.onFieldCopied(RequisiteField.CLABE, SPEI_CREDENTIALS) }
+        verify(exactly = 1) {
+            analytics.send(
+                MoneyAccountAnalyticsEvents.DetailsFieldCopied(
+                    field = "clabe",
+                    currency = MoneyAccountAnalyticsEvents.DepositCurrency.MXN,
+                ),
+            )
+        }
     }
 
+    @Test
+    fun `GIVEN bank details in flight WHEN model created THEN loading shown and nothing reported`() = runTest {
+        // Arrange
+        val pending = CompletableDeferred<Either<TangemPayApiError, BankDetails>>()
+        coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } coAnswers { pending.await() }
+
+        // Act
+        val model = createLoadingModel(TangemPayProduct.BANKING_ACCOUNT)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value.status).isEqualTo(Status.Loading)
+        verify(exactly = 0) { analytics.send(any()) }
+        pending.complete(TangemPayApiError.Unspecified.left())
+        advanceUntilIdle()
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideLoadedDetailsModels")
+    fun `GIVEN bank details loaded on the screen WHEN shown THEN the same details as preloaded ones`(
+        model: LoadedDetailsModel,
+    ) = runTest {
+        // Arrange
+        coEvery { getBankDetailsUseCase(userWalletId, model.type) } returns model.details.right()
+        coEvery { getOnrampFeesUseCase(userWalletId, product) } returns model.details.onrampFees.orEmpty().right()
+        val preloaded = createModelWithRails(rails = model.details.credentials, product = model.type)
+        advanceUntilIdle()
+
+        // Act
+        val loaded = createLoadingModel(model.type)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(loaded.uiState.value.toSnapshot()).isEqualTo(preloaded.uiState.value.toSnapshot())
+        coVerify(exactly = 1) { getBankDetailsUseCase(userWalletId, model.type) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideLoadedDetailsModels")
+    fun `GIVEN bank details loaded on the screen WHEN shown THEN shown events of the account sent`(
+        model: LoadedDetailsModel,
+    ) = runTest {
+        // Arrange
+        coEvery { getBankDetailsUseCase(userWalletId, model.type) } returns model.details.right()
+
+        // Act
+        createLoadingModel(model.type)
+        advanceUntilIdle()
+
+        // Assert
+        model.shownEvents.forEach { event -> verify(exactly = 1) { analytics.send(event) } }
+        verify(exactly = model.shownEvents.size) { analytics.send(any()) }
+    }
+
+    @Test
+    fun `GIVEN Payment Account fees in the details WHEN loaded on the screen THEN shown without a fees request`() =
+        runTest {
+            // Arrange
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.PAYMENT_ACCOUNT) } returns BankDetails(
+                credentials = listOf(USD_ROUTE),
+                onrampFees = listOf(onrampFee(amount = BigDecimal("1.00"))),
+            ).right()
+
+            // Act
+            val model = createLoadingModel(TangemPayProduct.PAYMENT_ACCOUNT)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.fees).isEqualTo(
+                TangemPayOnrampFeesUM.Content(
+                    rows = persistentListOf(
+                        TangemPayOnrampFeesUM.FeeRow(type = "ACH_ONRAMP", title = stringReference("ACH"), value = "$1"),
+                    ),
+                ),
+            )
+            coVerify(exactly = 0) { getOnrampFeesUseCase(any(), any()) }
+        }
+
+    @ParameterizedTest
+    @MethodSource("provideFailedDetailsModels")
+    fun `GIVEN bank details keep failing WHEN retried twice THEN failure reported once`(model: FailedDetailsModel) =
+        runTest {
+            // Arrange
+            coEvery { getBankDetailsUseCase(userWalletId, model.type) } returns model.result
+            val detailsModel = createLoadingModel(model.type)
+            advanceUntilIdle()
+
+            // Act
+            repeat(times = 2) {
+                (detailsModel.uiState.value.status as Status.Error).onRetryClick()
+                advanceUntilIdle()
+            }
+
+            // Assert
+            assertThat(detailsModel.uiState.value.status).isInstanceOf(Status.Error::class.java)
+            verify(exactly = 1) { analytics.send(model.failureEvent) }
+            coVerify(exactly = 3) { getBankDetailsUseCase(userWalletId, model.type) }
+        }
+
+    @ParameterizedTest
+    @MethodSource("provideFailedDetailsModels")
+    fun `GIVEN bank details fail WHEN model created THEN error shown and failure reported`(
+        model: FailedDetailsModel,
+    ) = runTest {
+        // Arrange
+        coEvery { getBankDetailsUseCase(userWalletId, model.type) } returns model.result
+
+        // Act
+        val detailsModel = createLoadingModel(model.type)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(detailsModel.uiState.value.status).isInstanceOf(Status.Error::class.java)
+        verify(exactly = 1) { analytics.send(model.failureEvent) }
+        verify(exactly = 1) { analytics.send(any()) }
+    }
+
+    @Test
+    fun `GIVEN bank details error WHEN retry succeeds THEN details shown and retry reported`() = runTest {
+        // Arrange
+        coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returnsMany listOf(
+            TangemPayApiError.Unspecified.left(),
+            BankDetails(credentials = listOf(USD_ROUTE), onrampFees = null).right(),
+        )
+        val model = createLoadingModel(TangemPayProduct.BANKING_ACCOUNT)
+        advanceUntilIdle()
+        val error = model.uiState.value.status as Status.Error
+
+        // Act
+        error.onRetryClick()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value.status).isEqualTo(Status.Loaded)
+        assertThat(model.uiState.value.requisites.map { it.key }).isEqualTo(US_REQUISITE_KEYS)
+        verify(exactly = 1) { analytics.send(MoneyAccountAnalyticsEvents.DetailsRetryTapped()) }
+        coVerify(exactly = 2) { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) }
+    }
+
+    @Test
+    fun `GIVEN retry in flight WHEN retry clicked again THEN loading shown and details requested once more`() =
+        runTest {
+            // Arrange
+            val pending = CompletableDeferred<Either<TangemPayApiError, BankDetails>>()
+            var calls = 0
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } coAnswers {
+                calls++
+                if (calls == 1) TangemPayApiError.Unspecified.left() else pending.await()
+            }
+            val model = createLoadingModel(TangemPayProduct.BANKING_ACCOUNT)
+            advanceUntilIdle()
+            val error = model.uiState.value.status as Status.Error
+
+            // Act
+            error.onRetryClick()
+            error.onRetryClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.status).isEqualTo(Status.Loading)
+            coVerify(exactly = 2) { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) }
+            verify(exactly = 1) { analytics.send(MoneyAccountAnalyticsEvents.DetailsRetryTapped()) }
+            pending.complete(TangemPayApiError.Unspecified.left())
+            advanceUntilIdle()
+            model.onDestroy()
+        }
+
+    private fun TestScope.createLoadingModel(product: TangemPayProduct) =
+        createModelWithRails(rails = null, product = product)
+
+    private fun TangemPayBankTransferOnrampDetailsScreenUM.toSnapshot() = Snapshot(
+        status = status,
+        tabs = tabs.map { it.toTabState() },
+        requisites = requisites.map { it.key to it.value },
+        fees = fees,
+        minimumDeposit = minimumDeposit,
+        dailyDepositLimit = dailyDepositLimit,
+    )
+
+    private fun provideLoadedDetailsModels() = listOf(
+        LoadedDetailsModel(
+            type = TangemPayProduct.BANKING_ACCOUNT,
+            details = BankDetails(credentials = listOf(USD_ROUTE, SPEI_CREDENTIALS), onrampFees = null),
+            shownEvents = listOf(
+                MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(currency = null),
+                USD_DETAILS_OPENED,
+            ),
+        ),
+        LoadedDetailsModel(
+            type = TangemPayProduct.BANKING_ACCOUNT,
+            details = BankDetails(credentials = listOf(SPEI_CREDENTIALS), onrampFees = null),
+            shownEvents = listOf(
+                MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(currency = MXN_CURRENCY),
+                MXN_DETAILS_OPENED,
+            ),
+        ),
+        LoadedDetailsModel(
+            type = TangemPayProduct.PAYMENT_ACCOUNT,
+            details = BankDetails(
+                credentials = listOf(USD_ROUTE),
+                onrampFees = listOf(onrampFee(amount = BigDecimal("1.00"))),
+            ),
+            shownEvents = listOf(TangemPayAnalyticsEvents.VaBankingDetailsShowed()),
+        ),
+    )
+
+    private fun provideFailedDetailsModels() = listOf(
+        FailedDetailsModel(
+            type = TangemPayProduct.BANKING_ACCOUNT,
+            result = TangemPayApiError.Unspecified.left(),
+            failureEvent = MoneyAccountAnalyticsEvents.DetailsLoadFailed(),
+        ),
+        FailedDetailsModel(
+            type = TangemPayProduct.PAYMENT_ACCOUNT,
+            result = TangemPayApiError.Unspecified.left(),
+            failureEvent = TangemPayAnalyticsEvents.VaDetailsErrorShowed(),
+        ),
+    )
+
+    data class LoadedDetailsModel(
+        val type: TangemPayProduct,
+        val details: BankDetails,
+        val shownEvents: List<AnalyticsEvent>,
+    )
+
+    data class FailedDetailsModel(
+        val type: TangemPayProduct,
+        val result: Either<TangemPayApiError, BankDetails>,
+        val failureEvent: AnalyticsEvent,
+    )
+
+    data class Snapshot(
+        val status: Status,
+        val tabs: List<TabState>,
+        val requisites: List<Pair<String, String>>,
+        val fees: TangemPayOnrampFeesUM,
+        val minimumDeposit: TextReference?,
+        val dailyDepositLimit: DailyDepositLimitUM?,
+    )
+
     private fun TestScope.createModelWithRails(
-        rails: List<BankCredentials>,
-        feeSource: FeeSource = FeeSource.Route,
+        rails: List<BankCredentials>?,
+        product: TangemPayProduct = TangemPayProduct.BANKING_ACCOUNT,
     ) = TangemPayBankTransferOnrampDetailsModel(
         paramsContainer = MutableParamsContainer(
             TangemPayBankTransferOnrampDetailsComponent.Params(
                 userWalletId = userWalletId,
-                bankCredentials = rails,
-                feeSource = feeSource,
-                analytics = detailsAnalytics,
+                product = product,
+                preloadedCredentials = rails,
             ),
         ),
+        analyticsEventHandler = analytics,
         dispatchers = createTestingCoroutineDispatcherProvider(),
         router = router,
+        getBankDetailsUseCase = getBankDetailsUseCase,
         getOnrampFeesUseCase = getOnrampFeesUseCase,
         clipboardManager = clipboardManager,
         shareManager = shareManager,
@@ -746,12 +1023,16 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     data class PercentLocaleModel(val locale: Locale, val expected: String)
 
     private fun provideSwiftWarningModels() = listOf(
-        SwiftWarningModel(credentials = USD_ROUTE, feeSource = FeeSource.Route, expected = true),
-        SwiftWarningModel(credentials = SPEI_CREDENTIALS, feeSource = FeeSource.Route, expected = false),
-        SwiftWarningModel(credentials = bankCredentials(), feeSource = FeeSource.Catalogue(product), expected = true),
+        SwiftWarningModel(credentials = USD_ROUTE, product = TangemPayProduct.BANKING_ACCOUNT, expected = true),
+        SwiftWarningModel(credentials = SPEI_CREDENTIALS, product = TangemPayProduct.BANKING_ACCOUNT, expected = false),
+        SwiftWarningModel(credentials = bankCredentials(), product = TangemPayProduct.PAYMENT_ACCOUNT, expected = true),
     )
 
-    data class SwiftWarningModel(val credentials: BankCredentials, val feeSource: FeeSource, val expected: Boolean)
+    data class SwiftWarningModel(
+        val credentials: BankCredentials,
+        val product: TangemPayProduct,
+        val expected: Boolean,
+    )
 
     private fun TangemPayBankTransferOnrampDetailsModel.clickTab(index: Int) {
         (uiState.value.tabs[index] as TangemTabItemUM.Content).onClick()
@@ -759,8 +1040,8 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
     private fun TestScope.createModel(
         bankCredentials: BankCredentials = bankCredentials(),
-        feeSource: FeeSource = FeeSource.Catalogue(product),
-    ) = createModelWithRails(rails = listOf(bankCredentials), feeSource = feeSource)
+        product: TangemPayProduct = TangemPayProduct.PAYMENT_ACCOUNT,
+    ) = createModelWithRails(rails = listOf(bankCredentials), product = product)
 
     private fun provideRouteFeeModels(): List<RouteFeeModel> {
         val achRow = { value: String ->
@@ -813,24 +1094,18 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         MinimumDepositModel(credentials = SPEI_CREDENTIALS, expected = stringReference("MX$38")),
         MinimumDepositModel(
             credentials = SPEI_CREDENTIALS.copy(
+                amountLimits = AmountLimits(min = BigDecimal("2"), max = null, currency = "USD"),
+                exchangeRate = BankCredentials.ExchangeRate(rate = BigDecimal("18.49"), base = "USD", quote = "MXN"),
+            ),
+            expected = stringReference("$2"),
+        ),
+        MinimumDepositModel(
+            credentials = SPEI_CREDENTIALS.copy(
                 amountLimits = AmountLimits(min = BigDecimal("2.50"), max = null, currency = "USD"),
-                exchangeRate = BankCredentials.ExchangeRate(rate = BigDecimal("17.25"), base = "USD", quote = "MXN"),
+                exchangeRate = null,
             ),
-            expected = stringReference("MX$44"),
+            expected = stringReference("$2.50"),
         ),
-        MinimumDepositModel(
-            credentials = SPEI_CREDENTIALS.copy(
-                exchangeRate = BankCredentials.ExchangeRate(rate = BigDecimal("18"), base = "USD", quote = "MXN"),
-            ),
-            expected = stringReference("MX$36"),
-        ),
-        MinimumDepositModel(
-            credentials = SPEI_CREDENTIALS.copy(
-                amountLimits = AmountLimits(min = BigDecimal("36"), max = null, currency = "MXN"),
-            ),
-            expected = stringReference("MX$36"),
-        ),
-        MinimumDepositModel(credentials = SPEI_CREDENTIALS.copy(exchangeRate = null), expected = stringReference("$2")),
         MinimumDepositModel(credentials = SPEI_CREDENTIALS.copy(amountLimits = null), expected = null),
     )
 
@@ -862,6 +1137,15 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     )
 
     private companion object {
+        val MXN_CURRENCY = MoneyAccountAnalyticsEvents.DepositCurrency.MXN
+        val USD_DETAILS_OPENED = MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened(
+            currency = MoneyAccountAnalyticsEvents.DepositCurrency.USD,
+            rail = MoneyAccountAnalyticsEvents.DepositRail.ACH_WIRE,
+        )
+        val MXN_DETAILS_OPENED = MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened(
+            currency = MXN_CURRENCY,
+            rail = MoneyAccountAnalyticsEvents.DepositRail.SPEI,
+        )
         val SPEI_CREDENTIALS = MockBankCredentials.speiBankCredentials(transferMessage = "TNG7K2Q9")
         val USD_ROUTE = bankCredentials(
             depositFee = BankCredentials.DepositFee(

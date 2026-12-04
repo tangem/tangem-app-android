@@ -3,38 +3,77 @@ package com.tangem.features.polymarket.impl.navigation
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.crypto.PolymarketCryptoEventComponent
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.soccer.PolymarketSoccerComponent
 
-private const val SOCCER_EVENT_TYPE = "soccer"
 private const val MATCH_TEAMS_COUNT = 2
 
+/** Which screen an event belongs on, as far as the event itself tells. */
+internal sealed interface PolymarketEventKind {
+    data object Event : PolymarketEventKind
+
+    data class Match(val sport: PolymarketMatchSport) : PolymarketEventKind
+}
+
+internal val PolymarketEvent.kind: PolymarketEventKind
+    get() {
+        val sport = PolymarketMatchSport.entries.find { it.value == eventType }
+        return if (sport != null && teams?.size == MATCH_TEAMS_COUNT) {
+            PolymarketEventKind.Match(sport)
+        } else {
+            PolymarketEventKind.Event
+        }
+    }
+
 internal val PolymarketEvent.isSoccerMatch: Boolean
-    get() = eventType == SOCCER_EVENT_TYPE && teams?.size == MATCH_TEAMS_COUNT
+    get() = (kind as? PolymarketEventKind.Match)?.sport == PolymarketMatchSport.SOCCER
+
+internal fun PolymarketFeatureToggles.isMatchScreenEnabled(sport: PolymarketMatchSport): Boolean = when (sport) {
+    PolymarketMatchSport.SOCCER -> isPolymarketSoccerMatchEnabled
+    PolymarketMatchSport.AMERICAN_FOOTBALL -> isPolymarketAmericanFootballMatchEnabled
+}
 
 internal fun PolymarketRoute.EventDetails.createEventDetailsComponent(
     context: AppComponentContext,
     toggles: PolymarketFeatureToggles,
-): ComposableContentComponent = when {
-    toggles.isPolymarketCryptoUpDownEnabled && isCryptoUpDown -> PolymarketCryptoEventComponent(
-        context,
-        PolymarketCryptoEventComponent.Params(eventId, userWalletId, categoryLabel),
-    )
-    toggles.isPolymarketSoccerMatchEnabled && isSoccerMatch == true -> PolymarketSoccerComponent(
-        context,
-        PolymarketSoccerComponent.Params(eventId, userWalletId),
-    )
-    else -> PolymarketEventDetailsComponent(
-        context,
-        PolymarketEventDetailsComponent.Params(
-            eventId = eventId,
-            userWalletId = userWalletId,
-            marketId = marketId,
-            assetId = assetId,
-            categoryLabel = categoryLabel,
-            isSoccerMatch = isSoccerMatch,
-        ),
-    )
+): ComposableContentComponent {
+    val match = kind as? PolymarketEventKind.Match
+    return when {
+        toggles.isPolymarketCryptoUpDownEnabled && isCryptoUpDown -> PolymarketCryptoEventComponent(
+            context,
+            PolymarketCryptoEventComponent.Params(
+                eventId = eventId,
+                userWalletId = userWalletId,
+                categoryLabel = categoryLabel,
+                analyticsCategory = analyticsCategory,
+                isAnalyticsOpenedReported = isAnalyticsOpenedReported,
+            ),
+        )
+        match != null && toggles.isMatchScreenEnabled(match.sport) -> PolymarketSoccerComponent(
+            context,
+            PolymarketSoccerComponent.Params(
+                eventId = eventId,
+                userWalletId = userWalletId,
+                sport = match.sport,
+                analyticsCategory = analyticsCategory,
+                isAnalyticsOpenedReported = isAnalyticsOpenedReported,
+            ),
+        )
+        else -> PolymarketEventDetailsComponent(
+            context,
+            PolymarketEventDetailsComponent.Params(
+                eventId = eventId,
+                userWalletId = userWalletId,
+                marketId = marketId,
+                assetId = assetId,
+                categoryLabel = categoryLabel,
+                kind = kind,
+                analyticsCategory = analyticsCategory,
+                isAnalyticsOpenedReported = isAnalyticsOpenedReported,
+            ),
+        )
+    }
 }

@@ -29,7 +29,6 @@ dependencies {
     implementation(projects.features.earn.api)
     implementation(projects.features.earn.product.api)
     implementation(projects.features.jointAccount.api)
-    implementation(projects.features.polymarket.api)
     implementation(projects.features.walletSettings.api)
     implementation(projects.features.account.api)
     implementation(projects.features.referral.api)
@@ -38,6 +37,7 @@ dependencies {
     implementation(projects.features.wallet.api)
     implementation(projects.features.yieldSupply.api)
     implementation(projects.features.polymarket.api)
+    implementation(projects.features.swap.api)
 
     /* Data */
     implementation(projects.data.common)
@@ -68,6 +68,8 @@ dependencies {
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.tokens.models)
     implementation(projects.domain.tangempay)
+    implementation(projects.domain.legacy)
+    implementation(projects.domain.polymarket)
     implementation(projects.domain.marketing.models)
     implementation(projects.domain.yieldSupply.models)
     runtimeOnly(projects.domain.manageTokens)
@@ -108,12 +110,14 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.ui)
     api(projects.core.utils)
+    implementation(projects.core.abTests)
     implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
+    implementation(projects.core.media)
+    implementation(projects.core.media.ui)
     implementation(projects.core.pagination)
 
     /* Common */
-    api(projects.common.routing)
     api(projects.common.ui)
     api(projects.common.uiMarkets)
     implementation(projects.common)

@@ -2,7 +2,7 @@ package com.tangem.features.allservices.impl.entries.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
@@ -11,6 +11,11 @@ import com.tangem.test.core.ProvideTestModels
 import io.mockk.verify
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.features.allservices.impl.R
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -42,47 +47,77 @@ internal class EarnOfferEntryModelTest {
     }
 
     @Test
-    fun `GIVEN a best offer WHEN model created THEN exposes its apy as percent`() = runTest {
+    fun `GIVEN offer not loaded yet WHEN model created THEN subtitle is loading`() = runTest {
         // Arrange
         coEvery { getBestEarnOfferUseCase(EarnType.STAKING) } returns Either.Right(earnToken(apy = "0.24"))
 
         // Act
         val model = createModel(type = EarnType.STAKING, testScope = this)
-        advanceUntilIdle()
 
         // Assert
-        assertThat(model.bestApy.value).isEqualTo("24.00%")
-        coVerify(exactly = 1) { getBestEarnOfferUseCase(EarnType.STAKING) }
+        assertThat(model.subtitle.value).isNull()
         model.onDestroy()
     }
 
-    @Test
-    fun `GIVEN no offer WHEN model created THEN apy stays null`() = runTest {
+    @ParameterizedTest
+    @MethodSource("provideSubtitleModels")
+    fun `GIVEN best offer result WHEN model created THEN exposes matching subtitle`(model: SubtitleModel) = runTest {
         // Arrange
-        coEvery { getBestEarnOfferUseCase(EarnType.YIELD) } returns Either.Right(null)
+        coEvery { getBestEarnOfferUseCase(model.type) } returns model.result
 
         // Act
-        val model = createModel(type = EarnType.YIELD, testScope = this)
+        val entryModel = createModel(type = model.type, testScope = this)
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.bestApy.value).isNull()
-        model.onDestroy()
+        assertThat(entryModel.subtitle.value).isEqualTo(model.expected)
+        coVerify(exactly = 1) { getBestEarnOfferUseCase(model.type) }
+        entryModel.onDestroy()
     }
 
-    @Test
-    fun `GIVEN request fails WHEN model created THEN apy stays null`() = runTest {
-        // Arrange
-        coEvery { getBestEarnOfferUseCase(EarnType.YIELD) } returns Either.Left(IllegalStateException())
+    private fun provideSubtitleModels() = listOf(
+        SubtitleModel(
+            type = EarnType.STAKING,
+            result = Either.Right(earnToken(apy = "0.24")),
+            expected = resourceReference(R.string.all_services_staking_subtitle, wrappedList("24.00%")),
+        ),
+        SubtitleModel(
+            type = EarnType.YIELD,
+            result = Either.Right(earnToken(apy = "0.0384")),
+            expected = resourceReference(R.string.all_services_yield_mode_subtitle, wrappedList("3.84%")),
+        ),
+        SubtitleModel(
+            type = EarnType.STAKING,
+            result = Either.Right(null),
+            expected = resourceReference(R.string.earn_filter_staking_type_text),
+        ),
+        SubtitleModel(
+            type = EarnType.YIELD,
+            result = Either.Right(null),
+            expected = resourceReference(R.string.earn_filter_yield_type_text),
+        ),
+        SubtitleModel(
+            type = EarnType.YIELD,
+            result = Either.Right(earnToken(apy = "0")),
+            expected = resourceReference(R.string.earn_filter_yield_type_text),
+        ),
+        SubtitleModel(
+            type = EarnType.STAKING,
+            result = Either.Right(earnToken(apy = "n/a")),
+            expected = resourceReference(R.string.earn_filter_staking_type_text),
+        ),
+        SubtitleModel(
+            type = EarnType.YIELD,
+            result = Either.Left(IllegalStateException()),
+            expected = resourceReference(R.string.earn_filter_yield_type_text),
+        ),
+    )
 
-        // Act
-        val model = createModel(type = EarnType.YIELD, testScope = this)
-        advanceUntilIdle()
-
-        // Assert
-        assertThat(model.bestApy.value).isNull()
-        model.onDestroy()
-    }
+    internal data class SubtitleModel(
+        val type: EarnType,
+        val result: Either<Throwable, EarnToken?>,
+        val expected: TextReference,
+    )
 
     @ParameterizedTest
     @ProvideTestModels
@@ -99,7 +134,7 @@ internal class EarnOfferEntryModelTest {
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(model.item)) }
         verify(exactly = 1) {
-            router.push(
+            router.replaceCurrent(
                 FeedFeatureEntry.Earn(
                     preselectedEarnType = model.preselectedType,
                     isTypeLocked = true,

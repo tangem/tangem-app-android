@@ -2,6 +2,7 @@ package com.tangem.store.datasource.jointaccount.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * A participant's identity, bound to the signature — the `creator` of [CreateJointAccountRequest] and the `member`
@@ -13,6 +14,7 @@ import com.squareup.moshi.JsonClass
  * @property address    owner address derived at `m/44'/60'/888888'/0/{derivation}`, `0x` + 40 hex
  * @property derivation derivation index of the owner key, counted in this wallet, >= 0
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class JointAccountParticipantDto(
     @Json(name = "walletId") val walletId: String,

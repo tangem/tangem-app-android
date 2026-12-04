@@ -1,34 +1,46 @@
 package com.tangem.features.tangempay.model
 
 import androidx.compose.runtime.Stable
+import androidx.compose.ui.text.style.TextDecoration
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
-import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
-import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
-import com.tangem.core.ui.components.bottomsheets.message.*
+import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
+import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.styledResourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.core.ui.message.ToastMessage
-import com.tangem.core.ui.message.bottomSheetMessage
+import com.tangem.core.ui.message.modal.MessageModalUM
+import com.tangem.core.ui.message.modal.messageModalUM
+import com.tangem.core.ui.message.modalMessage
+import com.tangem.core.ui.res.TangemTheme
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_clock_28
+import com.tangem.core.ui.res.generated.icons.ic_heart_broken_28
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.MainExpandedAccountsHolder
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.kyc.KycCase
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
@@ -36,14 +48,19 @@ import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
-import com.tangem.features.tangempay.component.kyc.KycRejectedComponent
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
+import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.tangempay.model.converter.TangemPayGroupConverter
 import com.tangem.features.tangempay.model.converter.TangemPayMainBlockConverter
 import com.tangem.features.tangempay.model.converter.TangemPayMainBlockIntents
-import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
 import com.tangem.features.tangempay.ui.state.TangemPayAccountsBlockUM
-import com.tangem.features.tangempay.entity.TangemPayMainUM
+import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -52,7 +69,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @Suppress("LongParameterList", "TooManyFunctions")
 @Stable
@@ -65,18 +81,21 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
     private val onboardingRepository: OnboardingRepository,
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
+    private val paySupportRouting: PaySupportRouting,
     private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val router: Router,
 ) : Model(),
     TangemPayMainBlockIntents,
-    KycRejectedComponent.ModelCallback,
     MoneyAccountRowComponent.ModelCallback {
 
     private val params = paramsContainer.require<TangemPayAccountsBlockComponent.Params>()
     private val states = mutableMapOf<UserWalletId, StateFlow<TangemPayAccountsBlockUM>>()
 
-    val bottomSheetNavigation = SlotNavigation<TangemPayAccountsBlockSheetConfig>()
+    val kycRejectedModal: StateFlow<MessageModalUM?>
+        field = MutableStateFlow(null)
+
+    val paySupportSlotNavigation = SlotNavigation<PaySupportAddressComponent.Params>()
 
     fun state(userWalletId: UserWalletId): StateFlow<TangemPayAccountsBlockUM> = states.getOrPut(userWalletId) {
         combine(
@@ -122,36 +141,37 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
             message = resourceReference(R.string.tangempay_kyc_confirm_cancellation_description),
             firstAction = EventMessageAction(
                 title = resourceReference(R.string.common_not_now),
-                onClick = { },
+                onClick = {},
             ),
             secondAction = EventMessageAction(
                 title = resourceReference(R.string.common_confirm),
-                onClick = { disableTangemPay(userWalletId) },
+                onClick = { disableTangemPay(userWalletId, IN_PROGRESS_SHEET_ORIGIN) },
             ),
         )
-        val kycInfoBottomSheet = bottomSheetMessage {
-            infoBlock {
-                iconImage(res = R.drawable.img_visa_notification)
+        val kycInfoModal = modalMessage {
+            status {
+                variant = TangemModalStatus.Variant.Info
                 title = resourceReference(R.string.tangempay_kyc_in_progress)
-                body = resourceReference(R.string.tangempay_kyc_in_progress_popup_description)
+                description = resourceReference(R.string.tangempay_kyc_in_progress_popup_description)
+                glyph(Icons.ic_clock_28)
             }
             primaryButton {
                 text = resourceReference(R.string.tangempay_kyc_in_progress_notification_button)
-                onClick = {
-                    openOnboarding(userWalletId)
-                    closeBs()
+                onClick {
+                    openOnboarding(userWalletId = userWalletId, kycOrigin = IN_PROGRESS_SHEET_ORIGIN)
+                    dismiss()
                 }
             }
             secondaryButton {
                 text = resourceReference(R.string.tangempay_cancel_kyc)
-                onClick = {
+                onClick {
                     uiMessageSender.send(cancelKycConfirmDialogMessage)
-                    closeBs()
+                    dismiss()
                 }
             }
         }
 
-        uiMessageSender.send(kycInfoBottomSheet)
+        uiMessageSender.send(kycInfoModal)
     }
 
     override fun onKycRequiredClicked(
@@ -162,7 +182,7 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
         if (customerResidency == null) {
             openEligibility(userWalletId)
         } else {
-            showRegionUnavailableBottomSheet(userWalletId, customerId)
+            showRegionUnavailableBottomSheet(userWalletId, customerId, customerResidency)
         }
     }
 
@@ -171,9 +191,47 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
     }
 
     override fun onKycRejectedClicked(userWalletId: UserWalletId, customerId: String) {
-        bottomSheetNavigation.activate(
-            TangemPayAccountsBlockSheetConfig.KycRejected(userWalletId = userWalletId, customerId = customerId),
-        )
+        kycRejectedModal.value = messageModalUM {
+            status {
+                variant = TangemModalStatus.Variant.Error
+                title = resourceReference(R.string.tangempay_kyc_rejected)
+                description = combinedReference(
+                    resourceReference(R.string.tangempay_kyc_rejected_description),
+                    stringReference(" "),
+                    styledResourceReference(
+                        id = R.string.tangempay_kyc_rejected_description_span,
+                        spanStyleReference = {
+                            TangemTheme.typography.body2.copy(TangemTheme.colors3.text.accent.blue).toSpanStyle()
+                                .copy(textDecoration = TextDecoration.None)
+                        },
+                        onClick = {
+                            openOnboarding(userWalletId = userWalletId, kycOrigin = REJECTED_SHEET_ORIGIN)
+                            onKycRejectedDismiss()
+                        },
+                    ),
+                )
+                glyph(Icons.ic_heart_broken_28)
+            }
+            primaryButton {
+                text = resourceReference(R.string.tangempay_go_to_support)
+                onClick {
+                    onClickGoToSupport(userWalletId = userWalletId, customerId = customerId)
+                    dismiss()
+                }
+            }
+            secondaryButton {
+                text = resourceReference(R.string.tangempay_kyc_rejected_button_text)
+                onClick {
+                    disableTangemPay(userWalletId, REJECTED_SHEET_ORIGIN)
+                    dismiss()
+                }
+            }
+        }
+        params.callback.onBottomSheetShown()
+    }
+
+    fun onKycRejectedDismiss() {
+        kycRejectedModal.value = null
     }
 
     override fun onGroupClick(accountId: AccountId, isExpanded: Boolean) {
@@ -185,28 +243,36 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
         }
     }
 
-    override fun onClickYourProfile(userWalletId: UserWalletId) {
-        openOnboarding(userWalletId)
-    }
-
-    override fun onClickGoToSupport(userWalletId: UserWalletId, customerId: String) {
+    private fun onClickGoToSupport(userWalletId: UserWalletId, customerId: String) {
+        val context = paySupportRouting.context(source = PaySupportSource.KYC_REJECTED_POPUP, customerId = customerId)
+        analyticsEventHandler.send(
+            context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
+        analyticsEventHandler.send(
+            TangemPayAnalyticsEvents.KycContactSupportClicked(
+                source = KycSource.REJECTED_SHEET,
+                kycCase = KycCase.DECLINED,
+            ),
+        )
         modelScope.launch {
-            analyticsEventHandler.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.KycRejected(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = customerId,
                 ),
-            )
+                paySupportContext = context,
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
         }
     }
 
-    override fun onClickHideKyc(userWalletId: UserWalletId) {
-        disableTangemPay(userWalletId)
-    }
-
-    override fun onKycRejectedDismiss() {
-        bottomSheetNavigation.dismiss()
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        paySupportSlotNavigation.activate(
+            PaySupportAddressComponent.Params(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     override fun onMoneyAccountOpened(userWalletId: UserWalletId) {
@@ -230,10 +296,13 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
         )
     }
 
-    private fun openOnboarding(userWalletId: UserWalletId) {
+    private fun openOnboarding(userWalletId: UserWalletId, kycOrigin: KycOrigin) {
         router.push(
             TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
-                mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
+                mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                    userWalletId = userWalletId,
+                    kycOrigin = kycOrigin,
+                ),
             ),
         )
     }
@@ -242,25 +311,48 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
         router.push(TangemPayEligibilityFeatureEntry(userWalletId = userWalletId))
     }
 
-    private fun showRegionUnavailableBottomSheet(userWalletId: UserWalletId, customerId: String?) {
+    private fun showRegionUnavailableBottomSheet(
+        userWalletId: UserWalletId,
+        customerId: String?,
+        customerResidency: TangemPayCustomerResidency,
+    ) {
         val bottomSheet = regionUnavailableBottomSheet(
             onContactSupportClick = {
-                modelScope.launch {
-                    sendFeedbackEmailUseCase(type = kycRequiredFeedbackEmailType(userWalletId, customerId))
-                }
+                contactSupportForRegionUnavailable(userWalletId, customerId, customerResidency)
             },
             secondaryAction = EventMessageAction(
                 title = resourceReference(R.string.tangempay_region_unavailable_secondary_button),
                 onClick = { openEligibility(userWalletId) },
             ),
-            onHideAccountClick = { disableTangemPay(userWalletId) },
+            onHideAccountClick = { disableTangemPay(userWalletId, REGION_UNAVAILABLE_ROW_ORIGIN) },
         )
 
         uiMessageSender.send(bottomSheet)
     }
 
-    private fun disableTangemPay(userWalletId: UserWalletId) {
-        analyticsEventHandler.send(TangemPayAnalyticsEvents.KycCancelled())
+    private fun contactSupportForRegionUnavailable(
+        userWalletId: UserWalletId,
+        customerId: String?,
+        customerResidency: TangemPayCustomerResidency,
+    ) {
+        val context = paySupportRouting.context(
+            source = PaySupportSource.REGION_UNAVAILABLE_POPUP,
+            customerId = customerId,
+            residency = customerResidency,
+        )
+        if (context != null) analyticsEventHandler.send(context.toRequestSupportEvent())
+        modelScope.launch {
+            sendFeedbackEmailUseCase(
+                type = kycRequiredFeedbackEmailType(userWalletId, customerId),
+                paySupportContext = context,
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+        }
+    }
+
+    private fun disableTangemPay(userWalletId: UserWalletId, origin: KycOrigin) {
+        analyticsEventHandler.send(
+            TangemPayAnalyticsEvents.KycCancelled(source = origin.source, kycCase = origin.kycCase),
+        )
         modelScope.launch {
             onboardingRepository.disableTangemPay(userWalletId)
                 .onRight {
@@ -283,5 +375,8 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
         const val STOP_TIMEOUT_MILLIS = 5_000L
 
         val EMPTY_STATE = TangemPayAccountsBlockUM(group = TangemPayGroupUM.Hidden, payment = TangemPayMainUM.Empty)
+        val IN_PROGRESS_SHEET_ORIGIN = KycOrigin(source = KycSource.IN_PROGRESS_SHEET, kycCase = KycCase.ON_REVIEW)
+        val REJECTED_SHEET_ORIGIN = KycOrigin(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED)
+        val REGION_UNAVAILABLE_ROW_ORIGIN = KycOrigin(source = KycSource.ROW, kycCase = KycCase.REGION_UNAVAILABLE)
     }
 }

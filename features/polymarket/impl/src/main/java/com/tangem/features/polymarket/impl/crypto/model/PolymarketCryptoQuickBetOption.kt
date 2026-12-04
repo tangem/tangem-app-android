@@ -1,8 +1,8 @@
 package com.tangem.features.polymarket.impl.crypto.model
 
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
+import com.tangem.domain.polymarket.model.PolymarketHeldShares
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
-import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.features.polymarket.impl.common.buyPrice
 import java.math.BigDecimal
 import java.math.MathContext
@@ -41,7 +41,7 @@ internal sealed interface PolymarketCryptoQuickBetOption {
         fun of(
             buyPrice: BigDecimal?,
             bestBid: BigDecimal?,
-            position: PolymarketPosition.Open?,
+            position: PolymarketHeldShares?,
             isConfirming: Boolean = false,
         ): List<PolymarketCryptoQuickBetOption> = buildList {
             if (buyPrice != null) {
@@ -61,12 +61,13 @@ internal sealed interface PolymarketCryptoQuickBetOption {
             return amount.divide(price, MathContext.DECIMAL64)
         }
 
-        private fun cashOut(position: PolymarketPosition.Open, bestBid: BigDecimal?): CashOut {
+        private fun cashOut(position: PolymarketHeldShares, bestBid: BigDecimal?): CashOut {
             val bid = bestBid?.takeIf { it.signum() > 0 } ?: return CashOut(proceeds = null, profit = null)
             val proceeds = position.size * bid
-            if (position.avgPrice.signum() <= 0) return CashOut(proceeds = proceeds, profit = null)
+            val avgPrice = position.avgPrice?.takeIf { it.signum() > 0 }
+                ?: return CashOut(proceeds = proceeds, profit = null)
 
-            val cost = position.size * position.avgPrice
+            val cost = position.size * avgPrice
             val amount = (proceeds - cost).setScale(MONEY_DECIMALS, RoundingMode.HALF_UP)
             return CashOut(
                 proceeds = proceeds,
@@ -75,6 +76,10 @@ internal sealed interface PolymarketCryptoQuickBetOption {
         }
     }
 }
+
+/** Whether the user has a stake in the outcome: shares held, or an order the position does not show yet. */
+internal fun PolymarketCryptoEventState.Content.hasPrediction(assetId: String): Boolean =
+    assetId in confirming || positions[assetId]?.size?.signum() == 1
 
 /** The menu of an outcome of the shown window as it stands now; empty when the outcome has nothing to offer. */
 internal fun PolymarketCryptoEventState.Content.quickBetOptions(assetId: String): List<PolymarketCryptoQuickBetOption> {

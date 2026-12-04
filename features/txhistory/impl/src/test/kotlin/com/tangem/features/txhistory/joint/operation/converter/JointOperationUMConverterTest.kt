@@ -15,6 +15,7 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperationSignerState
 import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
@@ -245,7 +246,9 @@ internal class JointOperationUMConverterTest {
     fun `GIVEN a long recipient address WHEN converted THEN the card shows it whole for the row to cut`() {
         // Arrange
         val state = state(isSending = false).copy(
-            displayed = JointTransferIntent.Native(recipient = LONG_RECIPIENT, amountWei = BigInteger.TEN.pow(18)),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = LONG_RECIPIENT, amountWei = BigInteger.TEN.pow(18)),
+            ),
         )
 
         // Act
@@ -305,7 +308,7 @@ internal class JointOperationUMConverterTest {
         hasAnswered: Boolean = false,
         isColdWallet: Boolean = true,
         fiatRate: BigDecimal? = null,
-        recipient: ResolvedOwner = ResolvedOwner.External(state.displayed.recipient),
+        recipient: ResolvedOwner = ResolvedOwner.External(requireNotNull(state.recipient)),
     ) = JointOperationUMConverter.Input(
         state = state,
         isSigning = false,
@@ -325,7 +328,9 @@ internal class JointOperationUMConverterTest {
         initiator: String = OTHER,
     ) = JointOperationState(
         account = MockAccounts.createJointAccount(),
-        displayed = JointTransferIntent.Native(recipient = OTHER, amountWei = BigInteger.TEN.pow(18)),
+        displayed = JointOperationIntent.Transfer(
+            transfer = JointTransferIntent.Native(recipient = OTHER, amountWei = BigInteger.TEN.pow(18)),
+        ),
         feeAmount = feeAmount,
         feeCurrency = feeCurrency,
         threshold = 2,

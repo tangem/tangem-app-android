@@ -2,8 +2,10 @@ package com.tangem.blockchainsdk.providers.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /** Config provider model */
+@Serializable(with = ProviderModelSerializer::class)
 sealed class ProviderModel {
 
     /**

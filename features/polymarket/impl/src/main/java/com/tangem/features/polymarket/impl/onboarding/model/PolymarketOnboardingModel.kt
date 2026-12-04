@@ -1,10 +1,11 @@
 package com.tangem.features.polymarket.impl.onboarding.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
@@ -33,8 +34,12 @@ import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.toAccountSetupAnalyticsEvent
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
 import com.tangem.features.polymarket.impl.onboarding.ui.state.PolymarketOnboardingUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
@@ -71,11 +76,15 @@ internal class PolymarketOnboardingModel @Inject constructor(
     private val imagePreloader: ImagePreloader,
     private val featureToggles: PolymarketFeatureToggles,
     private val fastTradingHandover: PolymarketOnboardingFastTradingHandover,
+    private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     videoFactory: LoopingVideoController.Factory,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
-    private val userWalletId: UserWalletId = paramsContainer.require<PolymarketOnboardingParams>().userWalletId
+    private val params = paramsContainer.require<PolymarketOnboardingParams>()
+    private val userWalletId: UserWalletId = params.userWalletId
+    private val entrySourceConsumer = params.entrySourceConsumer
 
     private val onPolymarketTermsClick: () -> Unit = {
         urlOpener.openUrl(PolymarketLegalUrls.polymarketTerms)
@@ -88,6 +97,8 @@ internal class PolymarketOnboardingModel @Inject constructor(
     private val onboardingJob = JobHolder()
 
     private var storyContentPrefetch: Deferred<Boolean>? = null
+
+    private var isRemoteStoryReady = false
 
     private val heroVideo = videoFactory.create(
         scope = modelScope,
@@ -127,6 +138,9 @@ internal class PolymarketOnboardingModel @Inject constructor(
             result.fold(
                 ifLeft = {
                     uiState.value = welcome(isInProgress = false)
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                    )
                     reportFailure()
                 },
                 ifRight = { entry -> renderEntry(entry) },
@@ -141,13 +155,24 @@ internal class PolymarketOnboardingModel @Inject constructor(
                     isInProgress = false,
                     actionButtonText = startButtonText(status = entry.status),
                 )
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                )
                 prefetchStory()
             }
             PolymarketEntry.Undetermined -> {
                 uiState.value = welcome(isInProgress = false)
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                )
                 prefetchStory()
             }
-            PolymarketEntry.Reconnect -> uiState.value = reconnect()
+            PolymarketEntry.Reconnect -> {
+                uiState.value = reconnect()
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                )
+            }
             PolymarketEntry.Onboarded -> openFeed()
         }
     }
@@ -162,6 +187,8 @@ internal class PolymarketOnboardingModel @Inject constructor(
             val allowance = checkNewPolymarketAccountAllowed(userWalletId)
 
             ensureActive()
+
+            allowance.toAccountSetupAnalyticsEvent()?.let(analyticsEventHandler::send)
 
             when (allowance) {
                 PolymarketNewAccountAllowance.ALLOWED -> Unit
@@ -201,10 +228,26 @@ internal class PolymarketOnboardingModel @Inject constructor(
 
     private suspend fun CoroutineScope.runOnboarding() {
         val isFastTradingRequested = (uiState.value as? PolymarketOnboardingUM.Welcome)?.fastTrading?.isEnabled == true
+        var isResultReported = false
 
         runPolymarketOnboardingInteractor(userWalletId, isFastTradingRequested).collect { progress ->
             ensureActive()
+            if (!isResultReported) {
+                progress.toAccountSetupAnalyticsEvent()?.let { event ->
+                    isResultReported = true
+                    analyticsEventHandler.send(event)
+                }
+            }
             render(progress)
+        }
+
+        if (!isResultReported) {
+            ensureActive()
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.AccountSetupResult(
+                    result = PredictionsAnalytics.AccountSetupResult.Canceled,
+                ),
+            )
         }
     }
 
@@ -213,6 +256,10 @@ internal class PolymarketOnboardingModel @Inject constructor(
             val fastTrading = welcome.fastTrading?.copy(isEnabled = isEnabled)
             if (welcome.isInProgress) welcome else welcome.copy(fastTrading = fastTrading)
         }
+    }
+
+    private fun setFastTradingFaqShown(isShown: Boolean) {
+        updateWelcome { welcome -> welcome.copy(fastTrading = welcome.fastTrading?.copy(isFaqShown = isShown)) }
     }
 
     private fun render(progress: PolymarketOnboardingProgress) {
@@ -288,8 +335,13 @@ internal class PolymarketOnboardingModel @Inject constructor(
         onTangemTermsClick = onTangemTermsClick,
         isRegionRestrictionsShown = isRegionRestrictionsShown,
         onRegionRestrictionsDismiss = ::dismissRegionRestrictions,
-        fastTrading = PolymarketOnboardingUM.FastTrading(isEnabled = true, onToggle = ::toggleFastTrading)
-            .takeIf { featureToggles.isPolymarketFastOrdersEnabled },
+        fastTrading = PolymarketOnboardingUM.FastTrading(
+            isEnabled = true,
+            onToggle = ::toggleFastTrading,
+            isFaqShown = false,
+            onInfoClick = { setFastTradingFaqShown(isShown = true) },
+            onFaqDismiss = { setFastTradingFaqShown(isShown = false) },
+        ).takeIf { featureToggles.isPolymarketFastOrdersEnabled },
     )
 
     private fun reconnect() = PolymarketOnboardingUM.Reconnect(
@@ -313,12 +365,26 @@ internal class PolymarketOnboardingModel @Inject constructor(
         modelScope.launch {
             if (isNewAccount) reportAccountCreated()
 
-            if (isNewAccount && isStoryAvailable()) {
-                router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
+            when {
+                !isNewAccount -> openFeed()
+                isRemoteStoryReady -> openFeedWithRemoteStoryIfNotShown()
+                isStoryAvailable() -> {
+                    router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
+                    openFeed()
+                }
+                else -> openFeed()
             }
-
-            openFeed()
         }
+    }
+
+    private suspend fun openFeedWithRemoteStoryIfNotShown() {
+        if (!shouldShowStoriesInteractor.isNotShownYet(STORY_ID)) {
+            openFeed()
+            return
+        }
+
+        remoteOnboardingStory.markLegacyStoryShown()
+        router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId), PolymarketRoute.OnboardingStory)
     }
 
     private fun reportAccountCreated() {
@@ -333,6 +399,7 @@ internal class PolymarketOnboardingModel @Inject constructor(
 
     private fun prefetchStory() {
         storyContentPrefetch = modelScope.async { fetchStoryContent() }
+        modelScope.launch { isRemoteStoryReady = remoteOnboardingStory.load() }
     }
 
     private suspend fun isStoryAvailable(): Boolean = withTimeoutOrNull(STORY_AVAILABILITY_TIMEOUT) {
