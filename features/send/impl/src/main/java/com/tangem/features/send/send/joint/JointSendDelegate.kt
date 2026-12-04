@@ -268,7 +268,9 @@ internal class JointSendDelegate @Inject constructor(
             .mapLeft(JointOperationCreateError::Failed)
             .bind()
         // A fee token in Yield Mode is held by the module, so the operation withdraws the fee from it
-        val feeModuleAddress = if (feeToken != null && feeTokenStatus.value.yieldSupply != null) {
+        val isFeeTokenInYieldMode = feeTokenStatus != null && feeToken != null &&
+            feeTokenStatus.value.yieldSupply != null
+        val feeModuleAddress = if (isFeeTokenInYieldMode) {
             readYieldModuleAddress(userWalletId, network).mapLeft(JointOperationCreateError::Failed).bind()
         } else {
             null
