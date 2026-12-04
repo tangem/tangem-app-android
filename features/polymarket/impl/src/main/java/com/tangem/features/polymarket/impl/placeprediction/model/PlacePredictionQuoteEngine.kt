@@ -5,7 +5,6 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.PredictionAccountStatusValue
-import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindow
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
@@ -17,6 +16,7 @@ import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.model.PolymarketPositionReadError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
@@ -24,9 +24,9 @@ import com.tangem.domain.polymarket.model.PredictionPriceError
 import com.tangem.domain.polymarket.model.PredictionTradingPermission
 import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.domain.polymarket.model.findOutcome
-import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
@@ -115,11 +115,10 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private val getPolymarketEventUseCase: GetPolymarketEventUseCase,
     private val getPolymarketSoccerEventUseCase: GetPolymarketSoccerEventUseCase,
     getPolymarketCollateralCurrencyUseCase: GetPolymarketCollateralCurrencyUseCase,
-    private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
     private val getPredictionOrderQuoteUseCase: GetPredictionOrderQuoteUseCase,
     private val getPredictionPriceUseCase: GetPredictionPriceUseCase,
     private val getPredictionTradingPermissionUseCase: GetPredictionTradingPermissionUseCase,
-    private val positionsRepository: PolymarketPositionsRepository,
+    private val getPolymarketPositionUseCase: GetPolymarketPositionUseCase,
     private val predictionFundingWindow: PredictionFundingWindow,
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier,
     private val predictionBalancePoller: PredictionBalancePoller,
@@ -472,20 +471,16 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         if (positionJobHolder.isActive) return
 
         scope.launch {
-            val addresses = withContext(dispatchers.default) {
-                derivePolymarketAddressesUseCase.stored(userWalletId = params.userWalletId)
-            }
-            if (addresses == null) {
-                logger.e("No stored addresses; the screen keeps nothing sellable")
-                failPosition(position = SellPositionUM.Unreadable)
-                return@launch
-            }
-
             val position = withContext(dispatchers.default) {
-                positionsRepository.getPosition(addresses = addresses, id = params.positionId)
+                getPolymarketPositionUseCase(userWalletId = params.userWalletId, positionId = params.positionId)
             }.fold(
                 ifLeft = { error ->
-                    logger.e("Position could not be read, the screen keeps nothing sellable: $error")
+                    when (error) {
+                        PolymarketPositionReadError.NoStoredAddresses ->
+                            logger.e("No stored addresses; the screen keeps nothing sellable")
+                        is PolymarketPositionReadError.Positions ->
+                            logger.e("Position could not be read, the screen keeps nothing sellable: ${error.cause}")
+                    }
                     failPosition(position = SellPositionUM.Unreadable)
                     return@launch
                 },

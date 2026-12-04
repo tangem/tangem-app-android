@@ -55,6 +55,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketApiCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCategoriesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
@@ -251,6 +252,16 @@ internal object PolymarketDomainModule {
         checkPolymarketGeoblockUseCase: CheckPolymarketGeoblockUseCase,
     ): GetPredictionTradingPermissionUseCase = GetPredictionTradingPermissionUseCase(
         checkGeoblock = checkPolymarketGeoblockUseCase,
+    )
+
+    @Provides
+    @Singleton
+    fun provideGetPolymarketPositionUseCase(
+        deriveAddresses: DerivePolymarketAddressesUseCase,
+        repository: PolymarketPositionsRepository,
+    ): GetPolymarketPositionUseCase = GetPolymarketPositionUseCase(
+        deriveAddresses = deriveAddresses,
+        repository = repository,
     )
 
     @Provides
