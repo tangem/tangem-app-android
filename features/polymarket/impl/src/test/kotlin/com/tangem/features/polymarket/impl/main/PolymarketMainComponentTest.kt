@@ -139,6 +139,7 @@ internal class PolymarketMainComponentTest {
                     router = router,
                     dispatchers = TestingCoroutineDispatcherProvider(),
                     loader = positionsPreviewLoader,
+                    getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(false) },
                 )
             },
         )

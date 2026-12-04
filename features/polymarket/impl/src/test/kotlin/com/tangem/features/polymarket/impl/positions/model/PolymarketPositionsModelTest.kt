@@ -5,6 +5,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.util.TangemPriceChange
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
 import com.tangem.domain.polymarket.model.PolymarketPositionsFilter
@@ -46,6 +47,10 @@ internal class PolymarketPositionsModelTest {
     private val activeState = MutableStateFlow(FilteredContent(content = activeContent))
     private val finishedState = MutableStateFlow(FilteredContent(content = Content.Empty))
     private val wallet = UserWalletId("022")
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PolymarketPositionsModelTest.isBalanceHidden
+    }
     private var model: PolymarketPositionsModel? = null
     private val positionClick = slot<(PolymarketPosition.Open) -> Unit>()
     private val finishedClick = slot<(PolymarketPosition.Closed) -> Unit>()
@@ -79,6 +84,22 @@ internal class PolymarketPositionsModelTest {
             TangemPriceChange.State(stringReference("<$0.01 (12.34%)"), TangemPriceChange.Direction.Neutral),
             TangemPriceChange.State(stringReference("$0.01 (12.34%)"), TangemPriceChange.Direction.Up),
         ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN balances shown WHEN the user hides them THEN the positions are marked hidden`() = runTest {
+        // Arrange
+        val model = createModel()
+        runCurrent()
+        val wasHidden = model.uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.isBalanceHidden).isTrue()
     }
 
     @Test
@@ -467,6 +488,7 @@ internal class PolymarketPositionsModelTest {
             dispatchers = TestingCoroutineDispatcherProvider(dispatcher, dispatcher, dispatcher, dispatcher, dispatcher),
             loader = loader,
             urlOpener = mockk(relaxed = true),
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
         ).also { model = it }
     }
 

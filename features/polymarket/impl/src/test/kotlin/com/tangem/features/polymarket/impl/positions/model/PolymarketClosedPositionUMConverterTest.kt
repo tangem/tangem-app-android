@@ -3,7 +3,6 @@ package com.tangem.features.polymarket.impl.positions.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_checkmark_16
 import com.tangem.core.ui.res.generated.icons.ic_heart_broken_16
@@ -38,14 +37,14 @@ internal class PolymarketClosedPositionUMConverterTest {
             outcomeVariant = TangemMessageBubble.Variant.Info,
             priceChange = null,
             currentValue = null,
-            result = TangemBadgeUM(
-                text = resourceReference(
-                    R.string.prediction_positions_result_amount,
-                    wrappedList(resourceReference(model.label), model.amount),
+            result = PolymarketPositionUM.Result(
+                badge = TangemBadgeUM(
+                    text = resourceReference(model.label),
+                    status = model.status,
+                    size = TangemBadge.Size.X6,
+                    iconStart = model.icon,
                 ),
-                status = model.status,
-                size = TangemBadge.Size.X6,
-                iconStart = model.icon,
+                amount = model.amount,
             ),
         )
 

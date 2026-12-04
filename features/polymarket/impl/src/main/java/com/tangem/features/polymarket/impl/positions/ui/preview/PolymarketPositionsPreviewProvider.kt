@@ -75,9 +75,12 @@ private fun filteredCases(active: Content.Data): List<PolymarketPositionsPreview
     val won = active.copy(
         positions = active.positions.take(1).map { position ->
             position.copy(
-                result = TangemBadgeUM(
-                    text = resourceReference(R.string.prediction_positions_won),
-                    status = TangemBadge.Status.Success,
+                result = PolymarketPositionUM.Result(
+                    badge = TangemBadgeUM(
+                        text = resourceReference(R.string.prediction_positions_won),
+                        status = TangemBadge.Status.Success,
+                    ),
+                    amount = null,
                 ),
             )
         }.toImmutableList(),

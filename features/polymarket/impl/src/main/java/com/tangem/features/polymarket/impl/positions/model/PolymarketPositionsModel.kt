@@ -6,6 +6,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
 import com.tangem.domain.polymarket.model.PolymarketPositionsFilter
 import com.tangem.domain.polymarket.model.PolymarketPosition
@@ -33,6 +34,7 @@ internal class PolymarketPositionsModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val loader: PolymarketPositionsLoader,
     private val urlOpener: UrlOpener,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketPositionsComponent.Params>()
@@ -61,6 +63,9 @@ internal class PolymarketPositionsModel @Inject constructor(
 
     init {
         observeTab()
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
+            .launchIn(modelScope)
     }
 
     fun onResume() {
