@@ -102,7 +102,11 @@ internal class AddressSyncModel @Inject constructor(
                     nextScreen(AddressSyncIntent.Next(step = AddressSyncStep.ADDRESS_SYNC))
                 }
             }
-            AddressSyncStep.LOADING, AddressSyncStep.ASK_BIOMETRY, AddressSyncStep.ADDRESS_SYNC -> Unit
+            AddressSyncStep.LOADING,
+            AddressSyncStep.ASK_BIOMETRY,
+            AddressSyncStep.ADDRESS_SYNC,
+            AddressSyncStep.SUCCESS,
+            -> Unit
         }
     }
 
@@ -186,10 +190,7 @@ internal class AddressSyncModel @Inject constructor(
                                 launch { fetchNetworks(cryptoCurrencies) },
                                 launch { fetchStaking(cryptoCurrencies) },
                             ).joinAll()
-                            state.update { addressSyncState ->
-                                addressSyncState as AddressSyncState.Success
-                                addressSyncState.copy(shouldExit = true)
-                            }
+                            nextScreen(AddressSyncIntent.Next(step = AddressSyncStep.SUCCESS))
                         }
                     }
                 },
@@ -222,6 +223,6 @@ internal class AddressSyncModel @Inject constructor(
     }
 
     private companion object {
-        const val ADDRESS_SYNC_MAX_STEPS = 3
+        const val ADDRESS_SYNC_MAX_STEPS = 4
     }
 }
