@@ -189,6 +189,7 @@ internal class PredictionWithdrawalWalletHoldTest {
             store = store,
             codec = mockk(),
             depositWalletLock = lock,
+            walletRelinker = mockk(),
             clock = clock,
         )
         return lock to interactor

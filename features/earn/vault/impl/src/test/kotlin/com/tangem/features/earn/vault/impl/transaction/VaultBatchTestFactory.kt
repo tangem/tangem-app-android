@@ -15,6 +15,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultStep
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
+import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.test.mock.earn.MockEarnVault
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -119,4 +120,17 @@ internal object VaultBatchTestFactory {
         blockchain = Blockchain.Ethereum,
         owner = owner,
     )
+
+    fun createVerifiedWithdrawal(owner: String, market: EarnVaultMarket = createMarket()) =
+        VerifiedVaultBatch.Withdrawal(
+            preparation = EarnVaultWithdrawPreparation(
+                batch = createBatch(emptyList()),
+                expectedAmount = BigDecimal.ONE,
+                minAmount = BigDecimal.ONE,
+                unwrapAmount = null,
+            ),
+            market = market,
+            blockchain = Blockchain.Ethereum,
+            owner = owner,
+        )
 }

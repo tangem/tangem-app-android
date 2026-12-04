@@ -17,7 +17,10 @@ internal class DefaultTangemPayEligibilityComponentFactory @Inject constructor(
     ): ComposableContentComponent {
         return tangemPayEligibilityComponentFactory.create(
             context = context,
-            params = TangemPayEligibilityComponent.Params(userWalletId = entry.userWalletId),
+            params = TangemPayEligibilityComponent.Params(
+                userWalletId = entry.userWalletId,
+                shouldPreserveStackThroughKyc = entry.shouldPreserveStackThroughKyc,
+            ),
         )
     }
 }

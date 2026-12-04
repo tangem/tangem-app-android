@@ -9,7 +9,6 @@ import com.tangem.core.analytics.api.PerformanceTrace
 import com.tangem.core.analytics.api.PerformanceTracer
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.domain.wallets.usecase.CheckIsWalletToppedUpUseCase
 import com.tangem.domain.wallets.models.WalletBalanceState
@@ -19,6 +18,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isMultiCurrency
+import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent.MainScreen
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletState
 import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvider
@@ -249,7 +249,7 @@ internal class TokenListAnalyticsSender @Inject constructor(
         if (yieldPromoShownMap[key] == true) return
 
         analyticsEventHandler.send(
-            MainScreenAnalyticsEvent.YieldPromo(
+            WalletScreenAnalyticsEvent.MainScreen.YieldPromo(
                 token = token,
                 blockchain = blockchain,
             ),

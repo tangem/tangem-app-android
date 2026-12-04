@@ -58,7 +58,7 @@ class Collectibles(
 
     private fun createProdEnvironment(): ApiEnvironmentConfig = ApiEnvironmentConfig(
         environment = ApiEnvironment.PROD,
-        baseUrl = "[REDACTED_ENV_URL]", // TODO Collectibles replace with actual prod env
+        baseUrl = "https://collectibles.tangem.com/",
         headers = createHeaders(),
     )
 

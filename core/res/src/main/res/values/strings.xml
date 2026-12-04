@@ -406,6 +406,9 @@
   <string name="collectibles_machine_powered_by">Powered by %s</string>
   <string name="collectibles_machine_prize_pool_load_error">Failed to load prize pool.\nTap to reload</string>
   <string name="collectibles_machine_prize_pool_section">In prize pool</string>
+  <string name="collectibles_machine_recent_openings_load_error">Failed to load recent openings.\nTap to reload</string>
+  <string name="collectibles_machine_recent_openings_owner">by %s</string>
+  <string name="collectibles_machine_recent_openings_section">Recent openings</string>
   <string name="collectibles_machine_relink_button">Relink account to use</string>
   <string name="collectibles_machine_tier_common">Common</string>
   <string name="collectibles_machine_tier_epic">Epic</string>
@@ -583,6 +586,10 @@
     <item quantity="one">%d day ago</item>
     <item quantity="other">%d days ago</item>
   </plurals>
+  <plurals name="common_days_time_ago_short">
+    <item quantity="one">%dd ago</item>
+    <item quantity="other">%dd ago</item>
+  </plurals>
   <string name="common_decline">Decline</string>
   <string name="common_default">Default</string>
   <string name="common_delete">Delete</string>
@@ -657,6 +664,10 @@
     <item quantity="one">%d minute ago</item>
     <item quantity="other">%d minutes ago</item>
   </plurals>
+  <plurals name="common_minutes_time_ago_short">
+    <item quantity="one">%dm ago</item>
+    <item quantity="other">%dm ago</item>
+  </plurals>
   <string name="common_month">month</string>
   <string-array name="common_month_in">
     <item>January</item>
@@ -726,6 +737,10 @@
   <string name="common_search">Search</string>
   <string name="common_search_tokens">Search tokens</string>
   <string name="common_second_no_param">sec</string>
+  <plurals name="common_seconds_time_ago_short">
+    <item quantity="one">%ds ago</item>
+    <item quantity="other">%ds ago</item>
+  </plurals>
   <string name="common_see_all">See all</string>
   <string name="common_seed_phrase">Seed phrase</string>
   <string name="common_select_account">Select account</string>
@@ -1937,12 +1952,16 @@
   <string name="mobile_wallet_requires_min_os_warning_body">You must update to %1$s before creating a mobile wallet</string>
   <string name="mobile_wallet_requires_min_os_warning_title">Mobile Wallet requires %1$s or later</string>
   <string name="money_account_add_funds_bank_description">USD via ACH from the US, MXN via SPEI from Mexico</string>
+  <string name="money_account_add_funds_eur_bank_description">Receive EUR from a bank account via SEPA</string>
+  <string name="money_account_add_funds_eur_receive_description">Receive EURC on Base to your address</string>
+  <string name="money_account_add_funds_eur_swap_description">Use crypto wallet to top up your account</string>
   <string name="money_account_add_funds_receive_description">Send USDC on Polygon to your account address</string>
   <string name="money_account_add_funds_swap_description">Use crypto from your wallet to top up your USD account</string>
   <string name="money_account_balance_unavailable_description">We’re having trouble loading your balance. Try again later</string>
   <string name="money_account_balance_unavailable_title">Balance unavailable</string>
   <string name="money_account_banner_proceed">Proceed</string>
   <string name="money_account_close_account">Close account</string>
+  <string name="money_account_eur_disclaimer">Tangem Pay is not a bank. Account details are provided by MoonPay. Funds are held as EURC, not as bank deposits.</string>
   <string name="money_account_eur_main_name">EUR account</string>
   <string name="money_account_eur_main_status_active">SEPA</string>
   <string name="money_account_main_details_button">Details</string>
@@ -3564,8 +3583,10 @@
   <string name="tangempay_bank_transfer_details_daily_deposits">Daily deposits</string>
   <string name="tangempay_bank_transfer_details_daily_deposits_hint">If you want to deposit more than %s – contact support</string>
   <string name="tangempay_bank_transfer_details_daily_deposits_left">Left today</string>
+  <string name="tangempay_bank_transfer_details_eur_limit_notice">Deposits are subject to a personal 12-month limit. To deposit more, contact support</string>
   <string name="tangempay_bank_transfer_details_exchange_rate">Exchange rate</string>
   <string name="tangempay_bank_transfer_details_fee_header">Deposit methods and fees</string>
+  <string name="tangempay_bank_transfer_details_first_party_notice">Send only from a bank account in your own name. Transfers from other people may be returned</string>
   <string name="tangempay_bank_transfer_details_limitations">Limitations</string>
   <string name="tangempay_bank_transfer_details_minimum_deposit">Minimum deposit</string>
   <string name="tangempay_bank_transfer_details_rate_disclaimer">Indicative rate. A deposit is credited at the rate on the day it arrives.</string>
@@ -4361,7 +4382,9 @@
   <string name="virtual_account_requisites_bank_name">Bank name</string>
   <string name="virtual_account_requisites_beneficiary_address">Beneficiary address</string>
   <string name="virtual_account_requisites_beneficiary_name">Beneficiary name</string>
+  <string name="virtual_account_requisites_bic">BIC/SWIFT code</string>
   <string name="virtual_account_requisites_clabe">CLABE</string>
+  <string name="virtual_account_requisites_iban">IBAN</string>
   <string name="virtual_account_requisites_reference">Reference</string>
   <string name="virtual_account_requisites_routing_number">Routing number</string>
   <string name="virtual_account_title">USD account</string>

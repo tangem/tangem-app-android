@@ -12,6 +12,7 @@ import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.analytics.api.AnalyticsUserIdHandler
 import com.tangem.core.analytics.api.AnalyticsUserPropertiesHandler
 import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.core.analytics.api.ParamsInterceptor
 import com.tangem.core.analytics.api.ParamsInterceptorHolder
 import com.tangem.core.analytics.filter.AppsFlyerEventFilter
@@ -64,6 +65,9 @@ internal interface AnalyticsModule {
 
     @Multibinds
     fun appsFlyerLinkParamsHandlers(): Set<AppsFlyerLinkParamsHandler>
+
+    @Multibinds
+    fun appsFlyerResponseHandlers(): Set<AppsFlyerResponseHandler>
 
     @Binds
     @IntoSet

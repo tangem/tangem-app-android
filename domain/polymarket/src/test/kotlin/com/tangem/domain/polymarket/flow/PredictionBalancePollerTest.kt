@@ -5,6 +5,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PredictionBalancePollingConfig
+import com.tangem.domain.polymarket.usecase.ReconcilePredictionDepositsUseCase
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -31,16 +32,18 @@ internal class PredictionBalancePollerTest {
 
     private val statusFetcher: PredictionAccountStatusFetcher = mockk()
     private val fundingWindow: PredictionFundingWindow = mockk()
+    private val reconcileDeposits: ReconcilePredictionDepositsUseCase = mockk()
     private val isOpen = MutableStateFlow(false)
     private val config = PredictionBalancePollingConfig(baseInterval = 30.seconds, fundingInterval = 5.seconds)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(statusFetcher, fundingWindow)
+        clearMocks(statusFetcher, fundingWindow, reconcileDeposits)
         coEvery { statusFetcher(any()) } returns Unit.right()
         isOpen.value = false
         every { fundingWindow.isOpen(any()) } returns isOpen
         coEvery { fundingWindow.watch(any()) } coAnswers { awaitCancellation() }
+        coEvery { reconcileDeposits.onLaunch(any()) } returns Unit
     }
 
     @Test
@@ -154,6 +157,7 @@ internal class PredictionBalancePollerTest {
         val poller = PredictionBalancePoller(
             statusFetcher = statusFetcher,
             fundingWindow = fundingWindow,
+            reconcileDeposits = reconcileDeposits,
             config = config,
             appScope = TestAppCoroutineScope(
                 coroutineContext = StandardTestDispatcher(testScheduler) +
@@ -186,6 +190,7 @@ internal class PredictionBalancePollerTest {
             val poller = PredictionBalancePoller(
                 statusFetcher = statusFetcher,
                 fundingWindow = fundingWindow,
+                reconcileDeposits = reconcileDeposits,
                 config = config,
                 appScope = TestAppCoroutineScope(
                     coroutineContext = StandardTestDispatcher(testScheduler) +
@@ -309,9 +314,45 @@ internal class PredictionBalancePollerTest {
         assertThat(isWatching).isFalse()
     }
 
+    @Test
+    fun `GIVEN subscriber WHEN the loop starts THEN deposits are reconciled on launch`() = runTest {
+        // Arrange
+        val poller = createPoller()
+
+        // Act
+        val subscription = poller.subscribe(WALLET_ID).launchIn(this)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { reconcileDeposits.onLaunch(WALLET_ID) }
+
+        subscription.cancel()
+        runCurrent()
+    }
+
+    @Test
+    fun `GIVEN two wallets WHEN both loops start THEN deposits are reconciled on launch for each`() = runTest {
+        // Arrange
+        val poller = createPoller()
+
+        // Act
+        val first = poller.subscribe(WALLET_ID).launchIn(this)
+        val second = poller.subscribe(OTHER_WALLET_ID).launchIn(this)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { reconcileDeposits.onLaunch(WALLET_ID) }
+        coVerify(exactly = 1) { reconcileDeposits.onLaunch(OTHER_WALLET_ID) }
+
+        first.cancel()
+        second.cancel()
+        runCurrent()
+    }
+
     private fun TestScope.createPoller() = PredictionBalancePoller(
         statusFetcher = statusFetcher,
         fundingWindow = fundingWindow,
+        reconcileDeposits = reconcileDeposits,
         config = config,
         appScope = TestAppCoroutineScope(coroutineContext = StandardTestDispatcher(testScheduler)),
     )

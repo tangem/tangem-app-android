@@ -2,9 +2,6 @@ package com.tangem.features.feed.ui.news.list
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,9 +12,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.TopFade
 import com.tangem.core.ui.components.chip.entity.ChipUM
+import com.tangem.core.ui.components.haze.ProvideHaze
 import com.tangem.core.ui.components.label.entity.LabelUM
-import com.tangem.core.ui.ds.tabs.TangemTab
-import com.tangem.core.ui.event.EventEffect
+import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
+import com.tangem.core.ui.ds2.tabnavigation.TangemTabNavigation
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.res.LocalMainBottomSheetColor
 import com.tangem.core.ui.res.TangemTheme
@@ -29,19 +27,27 @@ import com.tangem.features.feed.ui.news.list.state.NewsListState
 import com.tangem.features.feed.ui.news.list.state.NewsListUM
 import com.tangem.features.feed.ui.utils.FadeConstants.BASE_FADE_LEVEL
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 
 @Composable
 internal fun NewsListContent(contentPadding: PaddingValues, state: NewsListUM, modifier: Modifier = Modifier) {
     val background = LocalMainBottomSheetColor.current.value
     val lazyListState = rememberLazyListState()
-    val chipsListState = rememberLazyListState()
     var chipsHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     val topPadding = contentPadding.calculateTopPadding()
     val fadeColor = TangemTheme.colors3.bg.primary.copy(BASE_FADE_LEVEL)
-
-    ScrollChipsToSelected(state = state, chipsListState = chipsListState)
+    val tabs = remember(state.filters) {
+        state.filters.map { filter ->
+            TangemTabItemUM.Content(
+                id = filter.id.toString(),
+                label = filter.text,
+                isSelected = filter.isSelected,
+                onClick = filter.onClick,
+            )
+        }.toImmutableList()
+    }
 
     Box(
         modifier = modifier
@@ -63,8 +69,8 @@ internal fun NewsListContent(contentPadding: PaddingValues, state: NewsListUM, m
             height = 16.dp + chipsHeight,
         )
 
-        LazyRow(
-            state = chipsListState,
+        TangemTabNavigation(
+            tabs = tabs,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(top = topPadding, bottom = 16.dp)
@@ -75,29 +81,7 @@ internal fun NewsListContent(contentPadding: PaddingValues, state: NewsListUM, m
                         }
                     }
                 },
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(
-                items = state.filters,
-                key = { it.id },
-            ) { filter ->
-                TangemTab(
-                    text = filter.text,
-                    isChecked = filter.isSelected,
-                    onCheckedChange = {
-                        filter.onClick()
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScrollChipsToSelected(state: NewsListUM, chipsListState: LazyListState) {
-    EventEffect(event = state.scrollToCategoryEvent) { index ->
-        chipsListState.animateScrollToItem(index)
+        )
     }
 }
 
@@ -169,16 +153,18 @@ private fun NewsListContentPreview() {
     )
 
     TangemThemePreview {
-        NewsListContent(
-            state = NewsListUM(
-                selectedCategoryId = 0,
-                filters = filters,
-                listOfArticles = articles,
-                newsListState = NewsListState.Content(loadMore = {}),
-                onArticleClick = {},
-                onBackClick = {},
-            ),
-            contentPadding = PaddingValues(),
-        )
+        ProvideHaze {
+            NewsListContent(
+                state = NewsListUM(
+                    selectedCategoryId = 0,
+                    filters = filters,
+                    listOfArticles = articles,
+                    newsListState = NewsListState.Content(loadMore = {}),
+                    onArticleClick = {},
+                    onBackClick = {},
+                ),
+                contentPadding = PaddingValues(),
+            )
+        }
     }
 }

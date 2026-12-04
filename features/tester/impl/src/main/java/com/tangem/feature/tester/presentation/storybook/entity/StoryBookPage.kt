@@ -2,8 +2,6 @@ package com.tangem.feature.tester.presentation.storybook.entity
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.state.ToggleableState
-import com.tangem.core.ui.ds.badge.TangemBadgeColor
-import com.tangem.core.ui.ds.field.search.TangemFieldShape
 import com.tangem.core.ui.ds.topbar.TangemTopBarType
 import com.tangem.core.ui.ds2.actionmessage.TangemActionMessage
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
@@ -49,18 +47,6 @@ internal data object StoryList : StoryBookPage
 /** Story player showcase. Full-bleed: the player draws its own system bar insets. */
 internal data object StoriesV2Story : StoryBookPage
 
-internal data class TangemBadgeStory(
-    val selectedColor: TangemBadgeColor,
-    val onColorChange: (TangemBadgeColor) -> Unit,
-) : StoryBookPage
-
-internal data class TangemCheckboxStory(
-    val isRoundedChecked: Boolean,
-    val onRoundedCheckedChange: (Boolean) -> Unit,
-    val isCircleChecked: Boolean,
-    val onCircleCheckedChange: (Boolean) -> Unit,
-) : StoryBookPage
-
 internal data class NorthernLightsStory(
     val variant: Variant,
     val onVariantChange: (Variant) -> Unit,
@@ -86,11 +72,6 @@ internal data class TangemHeaderRowStory(
     val onBalanceHiddenToggle: () -> Unit,
 ) : StoryBookPage
 
-internal data class TangemSearchFieldStory(
-    val selectedShape: TangemFieldShape,
-    val onShapeChange: (TangemFieldShape) -> Unit,
-) : StoryBookPage
-
 internal data class TypographyStory(
     val isFontScaleDefault: Boolean,
     val onFontScaleToggle: () -> Unit,
@@ -100,13 +81,6 @@ internal data class TangemTopBarStory(
     val selectedType: TangemTopBarType,
     val onTypeChange: (TangemTopBarType) -> Unit,
 ) : StoryBookPage
-
-internal data class TangemTabStory(
-    val checkedIndex: Int,
-    val onCheckedIndexChange: (Int) -> Unit,
-) : StoryBookPage
-
-internal data object TangemPagerIndicatorStory : StoryBookPage
 
 internal data object PlaceholderStory : StoryBookPage
 

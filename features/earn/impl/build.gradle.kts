@@ -14,6 +14,7 @@ dependencies {
     /** Feature */
     api(projects.features.earn.api)
     api(projects.features.earn.product.api)
+    implementation(projects.features.commonFeatures.api)
     implementation(projects.features.earn.flow.api)
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.txhistory.api)

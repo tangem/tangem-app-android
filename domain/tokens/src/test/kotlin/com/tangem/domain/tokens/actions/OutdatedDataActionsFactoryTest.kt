@@ -157,7 +157,6 @@ internal class OutdatedDataActionsFactoryTest {
             fiatAmount = BigDecimal.TEN,
             fiatRate = BigDecimal.ONE,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(

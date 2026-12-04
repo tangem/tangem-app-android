@@ -11,6 +11,8 @@ import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfi
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.wallet.isHotWallet
+import com.tangem.domain.polymarket.PolymarketServerClock
+import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
@@ -27,8 +29,9 @@ import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.domain.polymarket.model.nextPendingSettlingEnd
-import com.tangem.features.polymarket.impl.fasttrading.tickingAtBoundaries
+import com.tangem.domain.polymarket.tickingAtBoundaries
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -119,6 +122,7 @@ internal class PolymarketFastTradingSettingsModel(
         messageSender: UiMessageSender,
         deviceIdProvider: PolymarketDeviceIdProvider,
         getUserWallet: GetUserWalletUseCase,
+        serverClock: PolymarketServerClock,
     ) : this(
         dispatchers = dispatchers,
         paramsContainer = paramsContainer,
@@ -129,7 +133,7 @@ internal class PolymarketFastTradingSettingsModel(
         messageSender = messageSender,
         deviceIdProvider = deviceIdProvider,
         getUserWallet = getUserWallet,
-        clock = Clock.systemDefaultZone(),
+        clock = serverClock.asClock().withZone(ZoneId.systemDefault()),
     )
 
     private fun onBackClick() {

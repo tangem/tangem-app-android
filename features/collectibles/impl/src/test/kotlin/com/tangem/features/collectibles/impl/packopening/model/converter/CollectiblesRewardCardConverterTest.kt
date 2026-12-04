@@ -30,7 +30,7 @@ internal class CollectiblesRewardCardConverterTest {
                 rarity = resourceReference(R.string.collectibles_open_pack_pull_uncommon),
                 accent = RewardCardAccent.Green,
                 title = "2024 #216 Pikachu",
-                subtitle = "PSA 10 • $62",
+                subtitle = "PSA 10 • $62.00",
                 frontImageUrl = "https://tangem.com/front.png",
                 backImageUrl = "https://tangem.com/back.png",
             ),
@@ -58,7 +58,7 @@ internal class CollectiblesRewardCardConverterTest {
         val actual = CollectiblesRewardCardConverter.convert(pack = pack)
 
         // Assert
-        assertThat(actual.subtitle).isEqualTo("$62")
+        assertThat(actual.subtitle).isEqualTo("$62.00")
     }
 
     @Test

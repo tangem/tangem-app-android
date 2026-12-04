@@ -118,7 +118,6 @@ internal class ChooseTokenListItemConverterJointAccountTest {
                     value = SAFE,
                 ),
             ),
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             sources = CryptoCurrencyStatus.Sources(),

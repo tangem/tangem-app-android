@@ -8,6 +8,7 @@ import com.tangem.domain.polymarket.model.PolymarketClobIdentity
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
 import com.tangem.utils.logging.TangemLogger
 import java.time.Clock
 import java.time.Duration
@@ -17,8 +18,8 @@ class PolymarketOrderSigningRouter(
     private val sessionKeyStore: PolymarketSessionKeyStore,
     private val tradingStore: PolymarketSessionKeyTradingStore,
     private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
-    private val operationsInFlight: PolymarketSessionKeyOperationsInFlight,
-    private val clock: Clock = Clock.systemUTC(),
+    private val operationRunner: PolymarketSessionKeyOperationRunner,
+    private val clock: Clock,
 ) {
 
     suspend fun route(addresses: PolymarketAddresses): PredictionOrderSigningRoute {
@@ -39,7 +40,7 @@ class PolymarketOrderSigningRouter(
     }
 
     suspend fun isOperationInFlight(userWalletId: UserWalletId): Boolean {
-        val isInFlight = operationsInFlight.isInFlight(userWalletId)
+        val isInFlight = operationRunner.isInFlight(userWalletId)
         if (isInFlight) TangemLogger.i("The session key may not sign the Polymarket order: an own operation runs")
         return isInFlight
     }
@@ -81,7 +82,7 @@ class PolymarketOrderSigningRouter(
             clock = clock,
             readWallet = { polymarketRepository.getWalletStatusByWalletId(walletId = userWalletId.stringValue) },
         )
-        if (operationsInFlight.isInFlight(userWalletId)) {
+        if (operationRunner.isInFlight(userWalletId)) {
             return PolymarketSessionKeyTradability.Untradable(reason = "an own session key operation is in progress")
         }
         return tradability

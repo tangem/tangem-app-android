@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.PaymentNetworkStatus
@@ -63,7 +64,7 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
     private fun observeMoneyAccount(
         account: BankWithdrawSourceAccount.Money,
         offramp: BankOfframpOptions,
-    ): Flow<BankWithdrawOptions?> = moneyAccountStatusSupplier(account.userWalletId)
+    ): Flow<BankWithdrawOptions?> = moneyAccountStatusSupplier(account.userWalletId, MoneyAccountCurrency.USD)
         .map { status ->
             val active = status.value as? MoneyAccountStatusValue.Account.Active ?: return@map null
             if (active.isBankOfframpAvailable != true) return@map null

@@ -201,8 +201,11 @@ internal class JointOperationUMConverter(
         return stringReference(formatted)
     }
 
-    private fun amountValue(state: JointOperationState): BigDecimal =
-        state.displayed.amountWei.toBigDecimal().movePointLeft(currency.decimals)
+    private fun amountValue(state: JointOperationState): BigDecimal {
+        val amountWei = state.amountWei ?: TODO("The sheet of a Yield Mode switch waits for its texts")
+
+        return amountWei.toBigDecimal().movePointLeft(currency.decimals)
+    }
 
     /** The fee is the refund cap the Safe pays the relayer, the actual gas comes in lower, hence the tilde */
     private fun feeRow(state: JointOperationState): TxHistoryDetailsUM.InfoRowUM? {

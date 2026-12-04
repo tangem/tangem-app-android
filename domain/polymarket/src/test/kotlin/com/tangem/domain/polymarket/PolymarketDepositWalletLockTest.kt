@@ -36,7 +36,12 @@ internal class PolymarketDepositWalletLockTest {
 
     private val pendingAuthorizations = FakePolymarketPendingAuthorizationStore()
     private val withdrawals = FakePredictionWithdrawalStore()
-    private val lock = PolymarketDepositWalletLock(pendingAuthorizations, withdrawals, appScope = TestScope())
+    private val lock = PolymarketDepositWalletLock(
+        pendingAuthorizations = pendingAuthorizations,
+        withdrawals = withdrawals,
+        appScope = TestScope(),
+        clock = Clock.systemUTC(),
+    )
 
     @Test
     fun `GIVEN a session key operation holds the wallet WHEN a batch starts THEN it is busy at once`() = runTest {
@@ -496,6 +501,23 @@ internal class PolymarketDepositWalletLockTest {
         // Assert
         assertThat(actual).isEqualTo(BATCH_RESULT.right())
     }
+
+    @Test
+    fun `GIVEN a hold and a record live by the injected clock only WHEN a batch starts THEN both keep the wallet`() =
+        runTest {
+            // Arrange
+            val lock = fixedClockLock()
+            holdIn(lock, by = Busy.CLAIM)
+            withdrawals.save(OTHER_WALLET, withdrawalRecord(deadline = deadlineIn(seconds = 600)))
+
+            // Act
+            val heldBy = lock.heldBy(WALLET)
+            val otherRefusal = lock.batchRefusal(OTHER_WALLET)
+
+            // Assert
+            assertThat(heldBy).isEqualTo(Busy.CLAIM)
+            assertThat(otherRefusal).isEqualTo(Busy.WITHDRAWAL)
+        }
 
     @Test
     fun `GIVEN a withdrawal record WHEN the own withdrawal starts THEN it runs`() = runTest {

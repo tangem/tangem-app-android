@@ -27,7 +27,7 @@ internal object CollectiblesRewardCardConverter {
                     gradingCompany = pack.gradingCompany,
                     gradeNum = pack.gradeNum,
                 ),
-                insuredValue = pack.insuredValue?.formatUsd(),
+                insuredValue = pack.insuredValue?.formatUsd(isDecimalsOptional = false),
             ),
             frontImageUrl = pack.images.front,
             backImageUrl = pack.images.back,

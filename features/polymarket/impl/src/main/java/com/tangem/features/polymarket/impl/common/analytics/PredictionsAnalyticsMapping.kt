@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.common.analytics
 
+import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.interactor.PredictionSubmitOrderError
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketCategory
@@ -11,7 +12,9 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
+import java.math.BigDecimal
 
 internal fun PolymarketCategory?.toAnalyticsCategory(): PredictionsAnalytics.Category =
     PredictionsAnalytics.Category.from(this)
@@ -168,7 +171,29 @@ internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
     )
 }
 
-private fun PolymarketSigningError.isUserCancelled(): Boolean = when (this) {
+internal fun toWithdrawAnalyticsEvent(
+    status: PredictionAccountStatusValue.Active?,
+    withdraw: PredictionWithdrawAvailability.State,
+): PredictionsAnalyticsEvent.ButtonWithdraw? = when {
+    withdraw == PredictionWithdrawAvailability.State.LOADING -> null
+    withdraw == PredictionWithdrawAvailability.State.UNAVAILABLE -> PredictionsAnalyticsEvent.ButtonWithdraw(
+        state = PredictionsAnalytics.WithdrawState.Unavailable,
+        reason = PredictionsAnalytics.WithdrawReason.AccountUnavailable,
+    )
+    status == null -> PredictionsAnalyticsEvent.ButtonWithdraw(
+        state = PredictionsAnalytics.WithdrawState.Unavailable,
+        reason = PredictionsAnalytics.WithdrawReason.BalanceUnavailable,
+    )
+    status.balance <= BigDecimal.ZERO -> PredictionsAnalyticsEvent.ButtonWithdraw(
+        state = PredictionsAnalytics.WithdrawState.Unavailable,
+        reason = PredictionsAnalytics.WithdrawReason.EmptyBalance,
+    )
+    else -> PredictionsAnalyticsEvent.ButtonWithdraw(
+        state = PredictionsAnalytics.WithdrawState.Available,
+    )
+}
+
+internal fun PolymarketSigningError.isUserCancelled(): Boolean = when (this) {
     PolymarketSigningError.UserCancelled -> true
     is PolymarketSigningError.SessionKey ->
         (error as? PolymarketSessionKeyError.SigningFailed)?.cause?.isUserCancelled() == true

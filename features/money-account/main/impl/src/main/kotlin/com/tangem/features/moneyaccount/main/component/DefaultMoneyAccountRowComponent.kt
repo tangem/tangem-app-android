@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.childSlot
+import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.subscribe
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
@@ -16,6 +17,7 @@ import com.tangem.features.moneyaccount.main.model.MoneyAccountRowModel
 import com.tangem.features.moneyaccount.main.model.MoneyAccountRowSheetConfig
 import com.tangem.features.moneyaccount.main.ui.MoneyAccountCurrencyRowContent
 import com.tangem.features.moneyaccount.main.ui.MoneyAccountMainBlockContent
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -24,6 +26,7 @@ internal class DefaultMoneyAccountRowComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted params: MoneyAccountRowComponent.Params,
     private val moneyAccountActivationComponentFactory: MoneyAccountActivationComponent.Factory,
+    private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
 ) : MoneyAccountRowComponent, AppComponentContext by context {
 
     private val model: MoneyAccountRowModel = getOrCreateModel(params = params)
@@ -40,6 +43,15 @@ internal class DefaultMoneyAccountRowComponent @AssistedInject constructor(
                         userWalletId = config.userWalletId,
                         callback = model,
                     ),
+                )
+                is MoneyAccountRowSheetConfig.PaySupportAddress -> paySupportAddressComponentFactory.create(
+                    context = childByContext(componentContext),
+                    params = PaySupportAddressComponent.Params(
+                        address = config.address,
+                        sourceId = config.sourceId,
+                        logsPath = config.logsPath,
+                    ),
+                    onDismiss = model.bottomSheetNavigation::dismiss,
                 )
             }
         },

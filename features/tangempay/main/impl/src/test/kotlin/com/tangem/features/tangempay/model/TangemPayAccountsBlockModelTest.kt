@@ -2,23 +2,26 @@ package com.tangem.features.tangempay.model
 
 import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.Basic
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
-import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.ds2.modal.TangemModalContentUM
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.ModalMessage
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.MainExpandedAccountsHolder
+import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportContext
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.kyc.KycCase
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
@@ -29,17 +32,18 @@ import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
+import com.tangem.features.tangempay.component.TangemPayKycStatusComponent
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.MockAccounts
 import arrow.core.left
+import com.arkivanov.decompose.router.slot.SlotNavigation
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
-import io.mockk.runs
 import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -47,7 +51,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.io.File
 
 internal class TangemPayAccountsBlockModelTest {
 
@@ -56,6 +62,7 @@ internal class TangemPayAccountsBlockModelTest {
     private val onboardingRepository: OnboardingRepository = mockk()
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher = mockk()
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
+    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val router: Router = mockk(relaxUnitFun = true)
@@ -69,6 +76,7 @@ internal class TangemPayAccountsBlockModelTest {
             onboardingRepository,
             paymentAccountStatusFetcher,
             sendFeedbackEmailUseCase,
+            feedbackFeatureToggles,
             uiMessageSender,
             analyticsEventHandler,
             router,
@@ -126,111 +134,190 @@ internal class TangemPayAccountsBlockModelTest {
         model.onDestroy()
     }
 
-    @Test
-    fun `GIVEN rejected kyc modal WHEN go to support clicked THEN kyc rejected email sent and modal closed`() =
-        runTest {
+    @Nested
+    inner class OnRegionUnavailableContactSupport {
+
+        @Test
+        fun `GIVEN routing on WHEN region contact support clicked THEN l1 support event sent`() = runTest {
             // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
             val model = createModel(scope = this)
-            model.onKycRejectedClicked(userWalletId = MockAccounts.userWalletId, customerId = "customer")
-            val modal = requireNotNull(model.kycRejectedModal.value)
-            val goToSupportButton = modal.buttons.single { it.variant == TangemButton.Variant.Primary }
+            val onContactSupportClick = showRegionUnavailableModal(model)
+            val event = slot<AnalyticsEvent>()
 
             // Act
-            goToSupportButton.onClick(TangemModalActionScope { model.onKycRejectedDismiss() })
+            onContactSupportClick()
             advanceUntilIdle()
 
             // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(capture(event)) }
+            assertThat(event.captured.id).isEqualTo("[Basic] Request Support")
+            assertThat(event.captured.params).isEqualTo(
+                mapOf("Source" to "region_unavailable_popup", "Destination" to "l1"),
+            )
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN routing on and no customer id WHEN region contact support clicked THEN email has context`() =
+            runTest {
+                // Arrange
+                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+                val model = createModel(scope = this)
+                val onContactSupportClick = showRegionUnavailableModal(model)
+
+                // Act
+                onContactSupportClick()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    sendFeedbackEmailUseCase(
+                        type = FeedbackEmailType.DirectUserRequest(
+                            walletMetaInfo = WalletMetaInfo(userWalletId = MockAccounts.userWalletId),
+                        ),
+                        paySupportContext = PaySupportContext(
+                            source = PaySupportSource.REGION_UNAVAILABLE_POPUP,
+                            customerId = null,
+                            details = listOf("Country: US", "State: CA"),
+                        ),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN routing off WHEN region contact support clicked THEN plain email sent and no event`() = runTest {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
+            val model = createModel(scope = this)
+            val onContactSupportClick = showRegionUnavailableModal(model)
+
+            // Act
+            onContactSupportClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(any()) }
             coVerify(exactly = 1) {
                 sendFeedbackEmailUseCase(
-                    type = FeedbackEmailType.TangemPay.KycRejected(
+                    type = FeedbackEmailType.DirectUserRequest(
                         walletMetaInfo = WalletMetaInfo(userWalletId = MockAccounts.userWalletId),
-                        customerId = "customer",
                     ),
+                    paySupportContext = null,
                 )
             }
-            assertThat(model.kycRejectedModal.value).isNull()
             model.onDestroy()
         }
 
-    @Test
-    fun `GIVEN rejected kyc modal WHEN go to support clicked THEN contact support sent from rejected sheet`() =
-        runTest {
+        @Test
+        fun `GIVEN no mail app WHEN region contact support clicked THEN pay support sheet opened`() = runTest {
             // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+            stubNoMailApp()
             val model = createModel(scope = this)
-            model.onKycRejectedClicked(userWalletId = MockAccounts.userWalletId, customerId = "customer")
-            val modal = requireNotNull(model.kycRejectedModal.value)
-            val goToSupportButton = modal.buttons.single { it.variant == TangemButton.Variant.Primary }
+            val openedSheets = model.paySupportSlotNavigation.trackSlot()
+            val onContactSupportClick = showRegionUnavailableModal(model)
 
             // Act
-            goToSupportButton.onClick(TangemModalActionScope { model.onKycRejectedDismiss() })
+            onContactSupportClick()
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) {
-                analyticsEventHandler.send(
-                    TangemPayAnalyticsEvents.KycContactSupportClicked(
-                        source = KycSource.REJECTED_SHEET,
-                        kycCase = KycCase.DECLINED,
-                    ),
-                )
-            }
-            verify(exactly = 1) { analyticsEventHandler.send(ofType<Basic.ButtonSupport>()) }
+            assertThat(openedSheets.last()).isEqualTo(
+                PaySupportAddressComponent.Params(
+                    address = SUPPORT_ADDRESS,
+                    sourceId = "region_unavailable_popup",
+                    logsPath = "log.zip",
+                ),
+            )
             model.onDestroy()
         }
 
-    @Test
-    fun `GIVEN rejected kyc modal WHEN profile link clicked THEN onboarding continued from rejected sheet`() =
-        runTest {
-            // Arrange
-            val model = createModel(scope = this)
-            model.onKycRejectedClicked(userWalletId = MockAccounts.userWalletId, customerId = "customer")
-            val modal = requireNotNull(model.kycRejectedModal.value)
-            val description = (modal.content as TangemModalContentUM.Status).description as TextReference.Combined
-            val profileLink = description.refs.filterIsInstance<TextReference.StyledRes>().single()
-
-            // Act
-            requireNotNull(profileLink.onClick).invoke()
-
-            // Assert
-            verify(exactly = 1) {
-                router.push(continueOnboardingEntry(MockAccounts.userWalletId, REJECTED_SHEET_ORIGIN), any())
-            }
-            assertThat(model.kycRejectedModal.value).isNull()
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN kyc in progress modal WHEN view status clicked THEN onboarding continued from in progress sheet`() =
-        runTest {
-            // Arrange
-            val model = createModel(scope = this)
+        private fun showRegionUnavailableModal(model: TangemPayAccountsBlockModel): () -> Unit {
             val message = slot<ModalMessage>()
-            model.onKycProgressClicked(userWalletId = MockAccounts.userWalletId)
+            model.onKycRequiredClicked(
+                userWalletId = MockAccounts.userWalletId,
+                customerId = null,
+                customerResidency = TangemPayCustomerResidency(countryCode = "US", regionCode = "CA"),
+            )
             verify(exactly = 1) { uiMessageSender.send(capture(message)) }
-            val viewStatusButton = message.captured.messageModalUM.buttons
-                .single { it.variant == TangemButton.Variant.Primary }
-
-            // Act
-            viewStatusButton.onClick(TangemModalActionScope {})
-
-            // Assert
-            verify(exactly = 1) {
-                router.push(continueOnboardingEntry(MockAccounts.userWalletId, IN_PROGRESS_SHEET_ORIGIN), any())
-            }
-            model.onDestroy()
+            val content = message.captured.messageModalUM.content as TangemModalContentUM.Status
+            val description = content.description as TextReference.Res
+            val contactSupportLink = description.formatArgs.filterIsInstance<TextReference.StyledRes>().single()
+            return requireNotNull(contactSupportLink.onClick)
         }
+    }
 
     @Test
-    fun `GIVEN kyc rejected status WHEN clicked THEN modal shown and host notified`() = runTest {
+    fun `GIVEN kyc in progress row WHEN clicked THEN in progress status sheet opened`() = runTest {
+        // Arrange
+        val model = createModel(scope = this)
+        val sheets = model.kycStatusSlotNavigation.trackSlot()
+
+        // Act
+        model.onKycProgressClicked(userWalletId = MockAccounts.userWalletId)
+
+        // Assert
+        assertThat(sheets.last()).isEqualTo(
+            TangemPayKycStatusComponent.Params(
+                userWalletId = MockAccounts.userWalletId,
+                status = TangemPayKycStatusComponent.Status.InProgress,
+                callback = model,
+            ),
+        )
+        verify(exactly = 0) { callback.onBottomSheetShown() }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN kyc rejected row WHEN clicked THEN rejected status sheet opened and host notified`() = runTest {
+        // Arrange
+        val model = createModel(scope = this)
+        val sheets = model.kycStatusSlotNavigation.trackSlot()
+
+        // Act
+        model.onKycRejectedClicked(userWalletId = MockAccounts.userWalletId, customerId = CUSTOMER_ID)
+
+        // Assert
+        assertThat(sheets.last()).isEqualTo(
+            TangemPayKycStatusComponent.Params(
+                userWalletId = MockAccounts.userWalletId,
+                status = TangemPayKycStatusComponent.Status.Rejected(CUSTOMER_ID),
+                callback = model,
+            ),
+        )
+        verify(exactly = 1) { callback.onBottomSheetShown() }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN kyc status sheet WHEN continue kyc clicked THEN onboarding continued with sheet origin`() = runTest {
         // Arrange
         val model = createModel(scope = this)
 
         // Act
-        model.onKycRejectedClicked(userWalletId = MockAccounts.userWalletId, customerId = "customer")
+        model.onContinueKycClick(userWalletId = MockAccounts.userWalletId, kycOrigin = REJECTED_SHEET_ORIGIN)
 
         // Assert
-        assertThat(model.kycRejectedModal.value).isNotNull()
-        verify(exactly = 1) { callback.onBottomSheetShown() }
+        verify(exactly = 1) {
+            router.push(continueOnboardingEntry(MockAccounts.userWalletId, REJECTED_SHEET_ORIGIN), any())
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN open kyc status sheet WHEN it reports closed THEN sheet dismissed`() = runTest {
+        // Arrange
+        val model = createModel(scope = this)
+        val sheets = model.kycStatusSlotNavigation.trackSlot()
+        model.onKycProgressClicked(userWalletId = MockAccounts.userWalletId)
+
+        // Act
+        model.onKycStatusClosed()
+
+        // Assert
+        assertThat(sheets.last()).isNull()
         model.onDestroy()
     }
 
@@ -257,56 +344,6 @@ internal class TangemPayAccountsBlockModelTest {
 
         // Assert
         verify(exactly = 1) { callback.onBottomSheetShown() }
-        model.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN kyc in progress modal WHEN cancellation confirmed THEN canceled sent from in progress sheet`() =
-        runTest {
-            // Arrange
-            val messages = mutableListOf<UiMessage>()
-            every { uiMessageSender.send(capture(messages)) } just runs
-            val model = createModel(scope = this)
-            model.onKycProgressClicked(userWalletId = MockAccounts.userWalletId)
-            val cancelButton = (messages.single() as ModalMessage).messageModalUM.buttons
-                .single { it.variant == TangemButton.Variant.Secondary }
-            cancelButton.onClick(TangemModalActionScope {})
-            val confirmation = messages.filterIsInstance<DialogMessage>().single()
-
-            // Act
-            requireNotNull(confirmation.secondAction).onClick()
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 1) {
-                analyticsEventHandler.send(
-                    TangemPayAnalyticsEvents.KycCancelled(
-                        source = KycSource.IN_PROGRESS_SHEET,
-                        kycCase = KycCase.ON_REVIEW,
-                    ),
-                )
-            }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN rejected kyc modal WHEN hide clicked THEN canceled sent from rejected sheet`() = runTest {
-        // Arrange
-        val model = createModel(scope = this)
-        model.onKycRejectedClicked(userWalletId = MockAccounts.userWalletId, customerId = "customer")
-        val modal = requireNotNull(model.kycRejectedModal.value)
-        val hideButton = modal.buttons.single { it.variant == TangemButton.Variant.Secondary }
-
-        // Act
-        hideButton.onClick(TangemModalActionScope { model.onKycRejectedDismiss() })
-        advanceUntilIdle()
-
-        // Assert
-        verify(exactly = 1) {
-            analyticsEventHandler.send(
-                TangemPayAnalyticsEvents.KycCancelled(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED),
-            )
-        }
         model.onDestroy()
     }
 
@@ -345,6 +382,17 @@ internal class TangemPayAccountsBlockModelTest {
             ),
         )
 
+    private fun stubNoMailApp() {
+        coEvery { sendFeedbackEmailUseCase(any(), any()) } returns
+            NoMailAppError(address = SUPPORT_ADDRESS, attachment = File("log.zip")).left()
+    }
+
+    private fun <T : Any> SlotNavigation<T>.trackSlot(): List<T?> {
+        val tracked = mutableListOf<T?>()
+        subscribe { event -> tracked.add(event.transformer(tracked.lastOrNull())) }
+        return tracked
+    }
+
     private fun createModel(scope: TestScope): TangemPayAccountsBlockModel {
         return TangemPayAccountsBlockModel(
             paramsContainer = MutableParamsContainer(TangemPayAccountsBlockComponent.Params(callback = callback)),
@@ -354,6 +402,7 @@ internal class TangemPayAccountsBlockModelTest {
             onboardingRepository = onboardingRepository,
             paymentAccountStatusFetcher = paymentAccountStatusFetcher,
             sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
+            paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
             router = router,
@@ -361,7 +410,8 @@ internal class TangemPayAccountsBlockModelTest {
     }
 
     private companion object {
-        val IN_PROGRESS_SHEET_ORIGIN = KycOrigin(source = KycSource.IN_PROGRESS_SHEET, kycCase = KycCase.ON_REVIEW)
+        const val CUSTOMER_ID = "customer"
+        const val SUPPORT_ADDRESS = "support@tangempay.com"
         val REJECTED_SHEET_ORIGIN = KycOrigin(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED)
     }
 }

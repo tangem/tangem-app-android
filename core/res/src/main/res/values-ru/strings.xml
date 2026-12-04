@@ -403,7 +403,7 @@
   </plurals>
   <string name="common_decline">Отклонить</string>
   <string name="common_delete">Удалить</string>
-  <string name="common_depositing">Депозит выполняется</string>
+  <string name="common_depositing">Внесение средств</string>
   <string name="common_disable">Отключить</string>
   <string name="common_disabled">Отключено</string>
   <string name="common_disabling">Выключение</string>
@@ -1762,6 +1762,15 @@
   <string name="money_account_send_send_button">Отправить %s</string>
   <string name="money_account_send_unavailable_description">Попробуйте снова через 5 минут</string>
   <string name="money_account_send_unavailable_title">Операция сейчас недоступна</string>
+  <string name="native_survey_comment_placeholder">Напишите что-нибудь</string>
+  <string name="native_survey_done_description">Это помогает нам делать Tangem лучше.</string>
+  <string name="native_survey_done_title">Спасибо за отзыв</string>
+  <string name="native_survey_invite_description">Нам важно ваше мнение.</string>
+  <string name="native_survey_invite_title">Как вам Tangem?</string>
+  <string name="native_survey_nps_scale_hint">0 означает совсем маловероятно, 10 означает очень вероятно</string>
+  <string name="native_survey_optional">Необязательно</string>
+  <string name="native_survey_send_feedback">Отправить отзыв</string>
+  <string name="native_survey_share_feedback">Поделиться мнением</string>
   <string name="news_all_news">Все новости</string>
   <string name="news_like">Нравится</string>
   <plurals name="news_published_hours_ago">
@@ -2047,7 +2056,7 @@
   <string name="organize_tokens_title">Упорядочить токены</string>
   <string name="organize_tokens_ungroup">Список</string>
   <string name="phone_call_protection_banner_title">Вам звонит не Tangem</string>
-  <string name="phone_call_protection_warning_description">Если звонящий представляется сотрудником Tangem, это мошенник. Можете смело завершить звонок. Никому не сообщайте свою сид-фразу или код доступа, не переводите криптовалюту и не сканируйте карту по чьей-либо просьбе.</string>
+  <string name="phone_call_protection_warning_description">Если звонящий представляется сотрудником Tangem, это мошенник. Можете спокойно завершить звонок. Никому не сообщайте свою сид-фразу или код доступа, не переводите криптовалюту и не сканируйте карту по чьей-либо просьбе.</string>
   <string name="phone_call_protection_warning_title">Tangem никогда не звонит</string>
   <string name="prediction_account_open_detailed_view">Открыть подробный вид</string>
   <string name="prediction_account_subtitle">Пополните счет и начните прогнозировать</string>
@@ -2105,6 +2114,8 @@
   <string name="prediction_fee_sheet_polymarket_fee">Комиссия Polymarket</string>
   <string name="prediction_fee_sheet_sell_description">Продажа %1$s долей по %2$s¢ за штуку. Итоговое количество долей (и соответствующая сумма в %3$s) может меняться в пределах вашего лимита проскальзывания %4$s в зависимости от доступной ликвидности рынка.</string>
   <string name="prediction_fee_sheet_total">Итого</string>
+  <string name="prediction_feed_banner_caption">Посмотреть рынки</string>
+  <string name="prediction_feed_banner_message">Делайте прогнозы на главные события дня</string>
   <string name="prediction_history_bought">Куплено</string>
   <string name="prediction_history_csv_average_price">Средняя цена</string>
   <string name="prediction_history_csv_date">Дата</string>
@@ -2239,8 +2250,10 @@
   <string name="prediction_position_result_split_title">Разделено %s</string>
   <string name="prediction_position_result_won_title">Вы выиграли %s</string>
   <string name="prediction_positions_active">Активные</string>
+  <string name="prediction_positions_active_count">Активных: %s</string>
   <string name="prediction_positions_closed">Закрытые</string>
   <string name="prediction_positions_closure_date">Дата закрытия</string>
+  <string name="prediction_positions_current_value">Текущая стоимость</string>
   <string name="prediction_positions_disputed">Оспаривается</string>
   <string name="prediction_positions_disputed_description">Предложенный результат находится на рассмотрении.</string>
   <string name="prediction_positions_disputed_title">Оспаривается</string>
@@ -2248,10 +2261,12 @@
   <string name="prediction_positions_empty_finished">Завершенных позиций пока нет</string>
   <string name="prediction_positions_finished">Завершенные</string>
   <string name="prediction_positions_finished_title">Завершенная позиция</string>
+  <string name="prediction_positions_if_you_win">В случае выигрыша</string>
   <string name="prediction_positions_invested">Инвестировано</string>
   <string name="prediction_positions_load_error">Не удалось загрузить позиции</string>
   <string name="prediction_positions_lost">Проигрыш</string>
   <string name="prediction_positions_main_title">Мои прогнозы</string>
+  <string name="prediction_positions_notional">Номинальная стоимость</string>
   <string name="prediction_positions_open">Открыта</string>
   <string name="prediction_positions_outcome">Исход</string>
   <string name="prediction_positions_payout">Выплата при победе %s</string>
@@ -2259,6 +2274,7 @@
   <string name="prediction_positions_pending_description">Рынок закрыт и ожидает финального результата.</string>
   <string name="prediction_positions_pending_title">Ожидание финального результата</string>
   <string name="prediction_positions_price_changes">Изменение цены позиции</string>
+  <string name="prediction_positions_profit_amount">Прибыль %s</string>
   <string name="prediction_positions_quantity">Доли</string>
   <string name="prediction_positions_realized_description">Прибыль или убыток, которые уже зафиксированы. Они формируются из проданных (частично или полностью) долей и позиций, разрешившихся выигрышем, проигрышем или разделением. Реализованный P&amp;L включает все комиссии.</string>
   <string name="prediction_positions_realized_pnl">Реализованный P&amp;L</string>
@@ -2270,6 +2286,7 @@
   <string name="prediction_positions_unknown">Неизвестно</string>
   <string name="prediction_positions_unrealized_description">Ваша расчетная прибыль или убыток при закрытии позиции по текущей цене. Динамически меняется, пока вы не продадите доли или событие не разрешится.</string>
   <string name="prediction_positions_unrealized_pnl">Нереализованный P&amp;L</string>
+  <string name="prediction_positions_value">Стоимость позиций</string>
   <string name="prediction_positions_view_all_active">Посмотреть все активные позиции</string>
   <string name="prediction_positions_won">Выигрыш</string>
   <string name="prediction_region_restrictions_subtitle">Прогнозы недоступны в вашем регионе на основании вашего IP-адреса. Вы по-прежнему можете просматривать события.</string>
@@ -3699,16 +3716,16 @@
   <string name="transaction_history_awaiting_signatures">Ожидает подписей</string>
   <string name="transaction_history_claiming_reward">Получение награды</string>
   <string name="transaction_history_contract_address">контракт: %s</string>
-  <string name="transaction_history_deposited">Депозит выполнен</string>
+  <string name="transaction_history_deposited">Внесено</string>
   <string name="transaction_history_disabling_yield_mode">Отключение режима доходности</string>
   <string name="transaction_history_earned_from_stake">Заработано на стейкинге</string>
   <string name="transaction_history_empty_transactions">У вас еще нет транзакций</string>
   <string name="transaction_history_error_failed_to_load">Не удалось загрузить историю транзакций.\nНажмите на кнопку перезагрузки, чтобы обновить информацию.</string>
   <string name="transaction_history_expected_by">Ожидается до %s</string>
   <string name="transaction_history_fee_for_sending">За отправку</string>
-  <string name="transaction_history_fee_for_yield_mode_deployment">За развёртывание режима Yield</string>
-  <string name="transaction_history_fee_for_yield_mode_initialization">За инициализацию режима Yield</string>
-  <string name="transaction_history_fee_for_yield_mode_reactivation">За реактивацию режима Yield</string>
+  <string name="transaction_history_fee_for_yield_mode_deployment">За развёртывание режима доходности</string>
+  <string name="transaction_history_fee_for_yield_mode_initialization">За инициализацию режима доходности</string>
+  <string name="transaction_history_fee_for_yield_mode_reactivation">За повторную активацию режима доходности</string>
   <string name="transaction_history_from_inline_address">от: %%image%% %s</string>
   <string name="transaction_history_lending_provider">Кредитование на Aave</string>
   <string name="transaction_history_multiple_addresses">Несколько адресов</string>
@@ -3720,7 +3737,7 @@
   <string name="transaction_history_rewards_restaked">Награды рестейкнуты</string>
   <string name="transaction_history_rewards_restaking">Рестейкинг наград</string>
   <string name="transaction_history_staking_reward">Награда за стейкинг</string>
-  <string name="transaction_history_status_deposit_failed">Ошибка депозита</string>
+  <string name="transaction_history_status_deposit_failed">Внесение не выполнено</string>
   <string name="transaction_history_status_send_cancelled">Отправка отменена</string>
   <string name="transaction_history_status_transfer_cancelled">Перевод отменён</string>
   <string name="transaction_history_status_withdraw_failed">Вывод не выполнен</string>
@@ -3729,8 +3746,8 @@
   <string name="transaction_history_transaction_from_address">от: %s</string>
   <string name="transaction_history_transaction_to_address">на: %s</string>
   <string name="transaction_history_transaction_validator">валидатор: %s</string>
-  <string name="transaction_history_unwrapped">Анврап %s</string>
-  <string name="transaction_history_withdrawal_in_progress">Вывод в процессе</string>
+  <string name="transaction_history_unwrapped">Конвертировано в %s</string>
+  <string name="transaction_history_withdrawal_in_progress">Выполняется вывод</string>
   <string name="transaction_history_withdrawn">Выведено</string>
   <string name="transaction_notifications_warning_description">Уведомления включены, но не будут работать, пока вы не разрешите их в настройках устройства.</string>
   <string name="transaction_notifications_warning_title">Уведомления о транзакциях</string>
@@ -4190,7 +4207,7 @@
   <string name="yield_module_balance_info_sheet_subtitle">Ваши средства в данный момент размещены в протоколе Aave, но вы можете воспользоваться ими в любое время.</string>
   <string name="yield_module_balance_info_sheet_title">Ваш %s внесён в Aave</string>
   <string name="yield_module_chart_loading_error">Невозможно загрузить график</string>
-  <string name="yield_module_claim_go_to_yield_button">Перейти к доходности</string>
+  <string name="yield_module_claim_go_to_yield_button">Перейти к режиму доходности</string>
   <string name="yield_module_deposit_error_notification_title">Отправка %1$s %2$s в Aave.</string>
   <string name="yield_module_disable_button">Завершить режим доходности</string>
   <string name="yield_module_earn_badge">APY %1$s%%</string>
@@ -4218,7 +4235,7 @@
   <string name="yield_module_high_network_fees_notification_description">Комиссии сейчас выше обычного из-за высокой активности на рынке. Вы можете продолжить сейчас или вернуться позже, когда комиссии снизятся.</string>
   <string name="yield_module_high_network_fees_notification_title">Высокая сетевая комиссия</string>
   <string name="yield_module_historical_returns">Историческая доходность</string>
-  <string name="yield_module_incentive_chart_average_apy">Средняя годовая доходность</string>
+  <string name="yield_module_incentive_chart_average_apy">Средний APY</string>
   <string name="yield_module_main_promo_button">Попробовать режим доходности</string>
   <string name="yield_module_main_promo_subtitle">Пусть свободные монеты работают. Без блокировки, вывод в любой момент.</string>
   <string name="yield_module_main_promo_title">Зарабатывайте на крипте с доходностью до %1$s%% APY</string>

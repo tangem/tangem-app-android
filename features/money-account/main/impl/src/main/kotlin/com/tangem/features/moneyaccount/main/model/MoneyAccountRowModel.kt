@@ -22,7 +22,10 @@ import com.tangem.core.ui.res.generated.icons.ic_heart_broken_28
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
@@ -39,8 +42,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,6 +57,7 @@ internal class MoneyAccountRowModel @Inject constructor(
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
     private val uiMessageSender: UiMessageSender,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
+    private val paySupportRouting: PaySupportRouting,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val router: Router,
 ) : Model(), MoneyAccountMainBlockIntents, MoneyAccountActivationComponent.ModelCallback {
@@ -70,12 +74,10 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     fun state(userWalletId: UserWalletId): StateFlow<MoneyAccountMainUM> = states.getOrPut(userWalletId) {
         singleAccountStatusListSupplier(userWalletId)
-            .map { accountList ->
-                accountList.accountStatuses
-                    .filterIsInstance<AccountStatus.Money>()
+            .mapNotNull { accountList ->
+                accountList.accountStatuses.filterIsInstance<AccountStatus.Money>()
                     .firstOrNull { it.account.currency == params.currency }
             }
-            .filterNotNull()
             .distinctUntilChanged()
             .map { status ->
                 MoneyAccountMainBlockConverter(
@@ -155,15 +157,29 @@ internal class MoneyAccountRowModel @Inject constructor(
     }
 
     private fun contactSupport(userWalletId: UserWalletId, customerId: String) {
-        analyticsEventHandler.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
+        val context = paySupportRouting.context(source = PaySupportSource.MONEY_ACCOUNT_FAILED, customerId = customerId)
+        analyticsEventHandler.send(
+            context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = customerId,
                 ),
-            )
+                paySupportContext = context,
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        bottomSheetNavigation.activate(
+            MoneyAccountRowSheetConfig.PaySupportAddress(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     private companion object {

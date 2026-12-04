@@ -3,7 +3,6 @@ package com.tangem.feature.tokendetails.presentation.tokendetails.state.transfor
 import com.tangem.common.ui.tokens.rendersActionAsEnabled
 import com.tangem.common.ui.tokens.rendersSwapAsEnabled
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.TransferAnalyticsEvent
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
@@ -11,6 +10,8 @@ import com.tangem.domain.tokens.model.isLoading
 import com.tangem.feature.tokendetails.presentation.tokendetails.model.TokenDetailsClickIntents
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDetailsUM
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TransferUM
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents.TransferButton
 import com.tangem.utils.transformer.Transformer
 
 internal class UpdateTransferTransformer(
@@ -18,6 +19,7 @@ internal class UpdateTransferTransformer(
     private val networkSource: StatusSource,
     private val clickIntents: TokenDetailsClickIntents,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val manageFundsAnalyticsEvents: ExternalManageFundsAnalyticsEvents,
     private val onActionDispatched: () -> Unit,
     private val isJointAccount: Boolean = false,
 ) : Transformer<TokenDetailsUM> {
@@ -34,7 +36,7 @@ internal class UpdateTransferTransformer(
                 isLoading = action.unavailabilityReason.isOutdatedLoading(),
                 isEnabled = action.unavailabilityReason.rendersActionAsEnabled(),
                 onClick = {
-                    analyticsEventHandler.send(TransferAnalyticsEvent.ButtonSend())
+                    analyticsEventHandler.send(manageFundsAnalyticsEvents.transferButtonClicked(TransferButton.Send))
                     onActionDispatched()
                     clickIntents.onSendClick(action.unavailabilityReason)
                 },
@@ -45,7 +47,7 @@ internal class UpdateTransferTransformer(
                 isLoading = action.unavailabilityReason.isLoading,
                 isEnabled = action.unavailabilityReason.rendersSwapAsEnabled(),
                 onClick = {
-                    analyticsEventHandler.send(TransferAnalyticsEvent.ButtonSwap())
+                    analyticsEventHandler.send(manageFundsAnalyticsEvents.transferButtonClicked(TransferButton.Swap))
                     onActionDispatched()
                     clickIntents.onSwapClick(action.unavailabilityReason)
                 },
@@ -67,7 +69,9 @@ internal class UpdateTransferTransformer(
                     isLoading = false,
                     isEnabled = true,
                     onClick = {
-                        analyticsEventHandler.send(TransferAnalyticsEvent.ButtonSwapAndSend())
+                        analyticsEventHandler.send(
+                            manageFundsAnalyticsEvents.transferButtonClicked(TransferButton.SwapAndSend),
+                        )
                         onActionDispatched()
                         clickIntents.onSwapAndSendClick(clickReason)
                     },
@@ -78,7 +82,7 @@ internal class UpdateTransferTransformer(
                 isLoading = action.unavailabilityReason.isOutdatedLoading(),
                 isEnabled = action.unavailabilityReason.rendersActionAsEnabled(),
                 onClick = {
-                    analyticsEventHandler.send(TransferAnalyticsEvent.ButtonSell())
+                    analyticsEventHandler.send(manageFundsAnalyticsEvents.transferButtonClicked(TransferButton.Sell))
                     onActionDispatched()
                     clickIntents.onSellClick(action.unavailabilityReason)
                 },

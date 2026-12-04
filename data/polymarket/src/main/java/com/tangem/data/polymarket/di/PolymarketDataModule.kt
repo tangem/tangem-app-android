@@ -55,6 +55,7 @@ import com.tangem.domain.polymarket.model.PredictionTransferCallCodec
 import com.tangem.domain.polymarket.model.PredictionWithdrawalTrackingConfig
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawalStateUseCase
+import com.tangem.domain.polymarket.usecase.ReconcilePredictionDepositsUseCase
 import com.tangem.grow.datasource.polymarket.PolymarketApiResponseObserver
 import com.tangem.grow.datasource.polymarket.socket.PolymarketPriceCredentialsSource
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -194,11 +195,13 @@ internal interface PolymarketDataModule {
         fun providePredictionBalancePoller(
             statusFetcher: PredictionAccountStatusFetcher,
             fundingWindow: PredictionFundingWindow,
+            reconcileDeposits: ReconcilePredictionDepositsUseCase,
             config: PredictionBalancePollingConfig,
             appScope: AppCoroutineScope,
         ): PredictionBalancePoller = PredictionBalancePoller(
             statusFetcher = statusFetcher,
             fundingWindow = fundingWindow,
+            reconcileDeposits = reconcileDeposits,
             config = config,
             appScope = appScope,
         )
@@ -228,10 +231,12 @@ internal interface PolymarketDataModule {
         @Singleton
         fun providePredictionFundingWindow(
             predictionAccountStatusSupplier: PredictionAccountStatusSupplier,
+            reconcileDeposits: ReconcilePredictionDepositsUseCase,
             config: PredictionBalancePollingConfig,
             appScope: AppCoroutineScope,
         ): PredictionFundingWindow = DefaultPredictionFundingWindow(
             predictionAccountStatusSupplier = predictionAccountStatusSupplier,
+            reconcileDeposits = reconcileDeposits,
             config = config,
             appScope = appScope,
         )
