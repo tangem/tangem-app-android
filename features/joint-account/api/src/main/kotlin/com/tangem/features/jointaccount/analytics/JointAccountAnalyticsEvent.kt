@@ -230,6 +230,7 @@ private val JointAccountFeatureEntry.JointAccountCreation.Source.value: String
         JointAccountFeatureEntry.JointAccountCreation.Source.AddAccount -> AnalyticsParam.ScreensSources.Settings.value
         JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen -> AnalyticsParam.ScreensSources.Markets.value
         JointAccountFeatureEntry.JointAccountCreation.Source.AllServices -> "All Services"
+        JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink -> AnalyticsParam.ScreensSources.Deeplink.value
     }
 
 private fun ApiResponseError.HttpException.errorCode(): String = bodyCode() ?: code.numericCode.toString()

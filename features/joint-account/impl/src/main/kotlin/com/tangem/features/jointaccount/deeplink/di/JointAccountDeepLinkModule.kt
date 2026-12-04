@@ -18,4 +18,9 @@ internal interface JointAccountDeepLinkModule {
     @IntoMap
     @DeepLinkKey(JointAccountDeepLinkHandler.DEEPLINK_KEY)
     fun bindJointAccountDeepLinkHandler(impl: DefaultJointAccountDeepLinkHandler): DeepLinkHandler
+
+    @Binds
+    @IntoMap
+    @DeepLinkKey(JointAccountDeepLinkHandler.CREATION_DEEPLINK_KEY)
+    fun bindJointAccountCreationDeepLinkHandler(impl: DefaultJointAccountDeepLinkHandler): DeepLinkHandler
 }
