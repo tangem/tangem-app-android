@@ -317,6 +317,7 @@ internal class TangemPayCardPageModel @Inject constructor(
         cardControllers.clear()
         cardControllers.putAll(ordered)
         cardControllersState.update { ordered.values.toPersistentList() }
+        googleWalletController.updateCards(cards)
 
         if (selectedCardId.value !in newIds) {
             ordered.keys.firstOrNull()?.let { selectedCardId.value = it }
@@ -338,14 +339,17 @@ internal class TangemPayCardPageModel @Inject constructor(
         val status = state.value
         if (status is PaymentAccountStatusValue.Loaded && status.source == StatusSource.ACTUAL) {
             val card = status.findCardWithId(selectedId)
-            googleWalletController.selectCard(card)
-            if (card == null) return
+            if (card == null) {
+                googleWalletController.selectCard(null)
+                return
+            }
             val frozenState = if (card.id in frozenStateChangingCardIds) {
                 TangemPayCardFrozenState.Pending
             } else {
                 card.frozenState
             }
             googleWalletController.updateFrozenState(frozenState)
+            googleWalletController.selectCard(card)
             uiState.update { uiState ->
                 uiState.copy(
                     dailyLimitState = buildDailyLimitState(state),

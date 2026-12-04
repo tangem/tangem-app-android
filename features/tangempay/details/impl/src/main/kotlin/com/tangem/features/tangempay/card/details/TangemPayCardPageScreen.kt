@@ -377,6 +377,7 @@ private fun LazyListScope.cardPageItem(
         val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
         AnimatedVisibility(
             visibleState = visibleState,
+            modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
             enter = fadeIn(animationSpec = tween(CONTENT_FADE_DURATION_MS)),
             exit = fadeOut(animationSpec = tween(CONTENT_FADE_DURATION_MS)),
         ) {
