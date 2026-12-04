@@ -58,6 +58,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.*
@@ -1282,6 +1283,32 @@ internal class SendConfirmModelTest : SendModelTestBase() {
         }
 
         @Test
+        fun `GIVEN the token status changed after the screen opened WHEN onSendClick THEN the current one is sent`() =
+            runTest {
+                // Arrange
+                val currentStatus = com.tangem.features.send.loadedStatus(ethereumUsdc, balance = BigDecimal.TEN)
+                val statuses = mutableListOf<CryptoCurrencyStatus>()
+                coEvery { jointSendDelegate.findJointAccount(any(), jointAccount) } returns storedJointAccount
+                coEvery { jointSendDelegate.isSafeDeployed(any(), any()) } returns true
+                coEvery {
+                    jointSendDelegate.prepareOperation(jointAccount, capture(statuses), any(), any(), any())
+                } returns prepared().right()
+                val params = jointConfirmParams(
+                    onSendTransaction = mockk(relaxed = true),
+                    cryptoCurrencyStatusFlow = MutableStateFlow(currentStatus),
+                )
+                val sut = createSendConfirmModel(this, params)
+                advanceUntilIdle()
+
+                // Act
+                sut.onSendClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(statuses).containsExactly(currentStatus)
+            }
+
+        @Test
         fun `GIVEN a coin fee and the sent token as the fee status WHEN onSendClick THEN no fee token is passed`() =
             runTest {
                 // Arrange
@@ -1824,6 +1851,7 @@ internal class SendConfirmModelTest : SendModelTestBase() {
             transactionFeeExtended: TransactionFeeExtended? = null,
             feeCryptoCurrencyStatus: CryptoCurrencyStatus = loadedFeeStatus,
             paramsFeeCryptoCurrencyStatus: CryptoCurrencyStatus = loadedFeeStatus,
+            cryptoCurrencyStatusFlow: StateFlow<CryptoCurrencyStatus> = MutableStateFlow(loadedFeeStatus),
         ) = MutableParamsContainer(
             defaultSendConfirmParams(
                 state = contentState(
@@ -1836,6 +1864,7 @@ internal class SendConfirmModelTest : SendModelTestBase() {
                 feeCryptoCurrencyStatus = paramsFeeCryptoCurrencyStatus,
             ).copy(
                 accountFlow = MutableStateFlow(jointAccount),
+                cryptoCurrencyStatusFlow = cryptoCurrencyStatusFlow,
                 onSendTransaction = onSendTransaction,
                 onCloseFlow = onCloseFlow,
             ),
