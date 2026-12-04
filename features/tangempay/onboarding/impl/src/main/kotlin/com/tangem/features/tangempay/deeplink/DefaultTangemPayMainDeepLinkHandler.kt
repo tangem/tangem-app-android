@@ -182,7 +182,7 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
     private suspend fun refreshAndCheckMoneyAccount(walletId: UserWalletId): Boolean {
         moneyAccountStatusFetcher(MoneyAccountStatusFetcher.Params(walletId))
         return moneyAccountStatusSupplier(walletId, MoneyAccountCurrency.USD).firstOrNull()?.value is
-            MoneyAccountStatusValue.Account
+        MoneyAccountStatusValue.Account
     }
 }
 
