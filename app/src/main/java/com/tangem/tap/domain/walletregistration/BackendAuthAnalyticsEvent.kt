@@ -1,6 +1,7 @@
 package com.tangem.tap.domain.walletregistration
 
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.TrackingContextExcludedEvent
 
 /**
  * Backend-authentication analytics events (category "Backend Auth").
@@ -19,16 +20,22 @@ internal sealed class BackendAuthAnalyticsEvent(
      * Wallet binding never surfaces to the user, and failures that don't reach the server are invisible
      * on the backend — so this event is the only production signal of how often binding fails.
      */
-    class WalletLinked(source: Source) : BackendAuthAnalyticsEvent(
+    open class WalletLinked(source: Source, cardParams: Map<String, String> = emptyMap()) : BackendAuthAnalyticsEvent(
         event = "Wallet Linked",
-        params = mapOf("Source" to source.value),
+        params = mapOf("Source" to source.value) + cardParams,
     )
 
-    class WalletRegistrationFailed(
+    /** Carries the params of a card that isn't the selected wallet, so the selected wallet's ones must not override them */
+    class CardWalletLinked(source: Source, cardParams: Map<String, String>) :
+        WalletLinked(source, cardParams),
+        TrackingContextExcludedEvent
+
+    open class WalletRegistrationFailed(
         walletType: WalletType,
         stage: Stage,
         reason: String,
         source: Source,
+        cardParams: Map<String, String> = emptyMap(),
     ) : BackendAuthAnalyticsEvent(
         event = "Wallet Registration Failed",
         params = mapOf(
@@ -36,8 +43,23 @@ internal sealed class BackendAuthAnalyticsEvent(
             "Stage" to stage.value,
             "Reason" to reason,
             "Source" to source.value,
-        ),
+        ) + cardParams,
     ) {
+
+        /** See [CardWalletLinked] */
+        class CardWalletRegistrationFailed(
+            stage: Stage,
+            reason: String,
+            source: Source,
+            cardParams: Map<String, String>,
+        ) : WalletRegistrationFailed(
+            walletType = WalletType.Cold,
+            stage = stage,
+            reason = reason,
+            source = source,
+            cardParams = cardParams,
+        ),
+            TrackingContextExcludedEvent
 
         enum class WalletType(val value: String) {
             Mobile("Mobile"),

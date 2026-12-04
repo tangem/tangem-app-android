@@ -24,7 +24,7 @@ internal class MoneyAccountMainBlockConverter(
         val userWalletId = value.account.userWalletId
         return when (val statusValue = value.value) {
             is MoneyAccountStatusValue.Empty,
-            is MoneyAccountStatusValue.Error.ExposedDevice,
+            is MoneyAccountStatusValue.Error,
             -> MoneyAccountMainUM.Empty
             is MoneyAccountStatusValue.Onboarding.NotStarted -> MoneyAccountMainUM.NotStarted(
                 onDetailsClick = { moneyAccountIntents.onMoneyAccountNotStartedClicked(userWalletId = userWalletId) },
@@ -47,9 +47,6 @@ internal class MoneyAccountMainBlockConverter(
                 },
             )
             is MoneyAccountStatusValue.Account.Active -> statusValue.toUM(userWalletId)
-            is MoneyAccountStatusValue.Error.Unavailable,
-            is MoneyAccountStatusValue.Error.NotSynced,
-            -> MoneyAccountMainUM.Unavailable
         }
     }
 

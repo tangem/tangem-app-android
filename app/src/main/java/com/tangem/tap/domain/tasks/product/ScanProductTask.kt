@@ -19,8 +19,6 @@ import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
 import com.tangem.domain.card.common.TwinsHelper
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.models.scan.CardDTO
-import com.tangem.domain.models.scan.CardDTO.Companion.RING_BATCH_IDS
-import com.tangem.domain.models.scan.CardDTO.Companion.RING_BATCH_PREFIX
 import com.tangem.domain.models.scan.ProductType
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.operations.PreflightReadMode
@@ -62,7 +60,7 @@ internal class ScanProductTask(
         }
         commandProcessor.proceed(cardDto, session) { processorResult ->
             when (processorResult) {
-                is CompletionResult.Success -> registerColdWalletThen(session) {
+                is CompletionResult.Success -> registerColdWalletThen(session, processorResult.data) {
                     runScanTask(session, processorResult.data, callback)
                 }
                 is CompletionResult.Failure -> callback(CompletionResult.Failure(processorResult.error))
@@ -71,9 +69,9 @@ internal class ScanProductTask(
     }
 
     // ScanTask's card attestation pauses the NFC session, so the registration has to sign on the card before it.
-    private fun registerColdWalletThen(session: CardSession, next: () -> Unit) {
+    private fun registerColdWalletThen(session: CardSession, scanResponse: ScanResponse, next: () -> Unit) {
         val registration = coldWalletRegistration ?: return next()
-        registration.register(session, next)
+        registration.register(session, scanResponse, next)
     }
 
     private fun runScanTask(
@@ -249,20 +247,11 @@ private class ScanWalletProcessor(
     ) {
         val scanResponse = ScanResponse(
             card = card,
-            productType = getWalletProductType(card),
+            productType = card.walletProductType(),
             walletData = session.environment.walletData,
             primaryCard = primaryCard,
         )
         callback(CompletionResult.Success(scanResponse))
-    }
-
-    private fun getWalletProductType(card: CardDTO): ProductType {
-        return when {
-            RING_BATCH_IDS.contains(card.batchId) || card.batchId.startsWith(RING_BATCH_PREFIX) -> ProductType.Ring
-            card.firmwareVersion >= FirmwareVersion.Ed25519Slip0010Available &&
-                card.settings.isKeysImportAllowed -> ProductType.Wallet2
-            else -> ProductType.Wallet
-        }
     }
 }
 

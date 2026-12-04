@@ -55,6 +55,11 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
             return
         }
 
+        if (JointAccountDeepLinkHandler.isCreation(request.uri)) {
+            openCreation(request)
+            return
+        }
+
         val queryParams = request.queryParams
         val walletId = queryParams[WALLET_ID_KEY]
         val accountId = queryParams[ACCOUNT_ID_KEY]
@@ -108,6 +113,23 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
                 }
                 else -> TangemLogger.e("Unknown $ENTRY_KEY: $entry")
             }
+        }
+    }
+
+    /**
+     * The link names no wallet, so the flow picks one after its intro and refuses there when no wallet has room for
+     * one more account.
+     */
+    private fun openCreation(request: DeepLinkRequest) {
+        request.scope.launch {
+            val route = JointAccountFeatureEntry.JointAccountCreation(
+                userWalletId = null,
+                source = JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink,
+            )
+            // The link opened twice must not stack the flow on itself
+            if (request.router.contains(route)) return@launch
+
+            request.router.push(route)
         }
     }
 
