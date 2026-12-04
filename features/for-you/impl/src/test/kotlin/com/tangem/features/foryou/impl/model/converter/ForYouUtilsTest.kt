@@ -3,9 +3,7 @@ package com.tangem.features.foryou.impl.model.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchainsdk.compatibility.ETHEREUM_COIN_ID
 import com.tangem.blockchainsdk.compatibility.l2BlockchainsCoinIds
-import com.tangem.core.ui.ds.badge.TangemBadgeColor
-import com.tangem.core.ui.ds.badge.TangemBadgeSize
-import com.tangem.core.ui.ds.badge.TangemBadgeType
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.account.models.AccountStatusList
@@ -280,7 +278,7 @@ internal class ForYouUtilsTest {
             } else {
                 assertThat(result).isNotNull()
                 assertThat(result!!.text).isEqualTo(model.expected.first)
-                assertThat(result.color).isEqualTo(model.expected.second)
+                assertThat(result.status).isEqualTo(model.expected.second)
             }
         }
 
@@ -306,7 +304,7 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.SENTIMENT, Signal.NOT_AVAILABLE),
                     createReading(CoinIndicators.Reading.Type.MA_CROSS, Signal.NOT_AVAILABLE),
                 ),
-                expected = resourceReference(R.string.common_neutral) to TangemBadgeColor.Blue,
+                expected = resourceReference(R.string.common_neutral) to TangemBadge.Status.Info,
             ),
             // Hiding is decided over every reading, not the selected timeframe: a WEEK signal keeps the
             // badge for DAY, where the only reading is unavailable → score 0 → Neutral
@@ -315,7 +313,7 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.RSI, Signal.NOT_AVAILABLE, Timeframe.DAY),
                     createReading(CoinIndicators.Reading.Type.RSI, Signal.POSITIVE, Timeframe.WEEK),
                 ),
-                expected = resourceReference(R.string.common_neutral) to TangemBadgeColor.Blue,
+                expected = resourceReference(R.string.common_neutral) to TangemBadge.Status.Info,
             ),
             // 3 loaded → band 0, so even a net score of +1 is already decisive → Positive
             BadgeModel(
@@ -324,7 +322,7 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.MACD, Signal.POSITIVE, Timeframe.DAY),
                     createReading(CoinIndicators.Reading.Type.SENTIMENT, Signal.NEGATIVE),
                 ),
-                expected = resourceReference(R.string.common_positive) to TangemBadgeColor.Green,
+                expected = resourceReference(R.string.common_positive) to TangemBadge.Status.Success,
             ),
             // …and a net score of -1 on the same 3-wide scale likewise → Negative
             BadgeModel(
@@ -333,7 +331,7 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.MACD, Signal.NEGATIVE, Timeframe.DAY),
                     createReading(CoinIndicators.Reading.Type.MA_CROSS, Signal.NEGATIVE),
                 ),
-                expected = resourceReference(R.string.common_negative) to TangemBadgeColor.Red,
+                expected = resourceReference(R.string.common_negative) to TangemBadge.Status.Error,
             ),
             // A unanimous 3-wide scale is Positive too — the badge follows the sign, not the margin
             BadgeModel(
@@ -342,7 +340,7 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.MACD, Signal.POSITIVE, Timeframe.DAY),
                     createReading(CoinIndicators.Reading.Type.SENTIMENT, Signal.POSITIVE),
                 ),
-                expected = resourceReference(R.string.common_positive) to TangemBadgeColor.Green,
+                expected = resourceReference(R.string.common_positive) to TangemBadge.Status.Success,
             ),
             // Three negatives likewise → Negative
             BadgeModel(
@@ -351,7 +349,7 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.MACD, Signal.NEGATIVE, Timeframe.DAY),
                     createReading(CoinIndicators.Reading.Type.MA_CROSS, Signal.NEGATIVE),
                 ),
-                expected = resourceReference(R.string.common_negative) to TangemBadgeColor.Red,
+                expected = resourceReference(R.string.common_negative) to TangemBadge.Status.Error,
             ),
             // Balanced score → Neutral
             BadgeModel(
@@ -359,21 +357,21 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.RSI, Signal.POSITIVE, Timeframe.DAY),
                     createReading(CoinIndicators.Reading.Type.MACD, Signal.NEGATIVE, Timeframe.DAY),
                 ),
-                expected = resourceReference(R.string.common_neutral) to TangemBadgeColor.Blue,
+                expected = resourceReference(R.string.common_neutral) to TangemBadge.Status.Info,
             ),
             // All-neutral actionable signals → Neutral (unlike non-actionable, they do produce a badge)
             BadgeModel(
                 coinIndicators = createIndicators(
                     createReading(CoinIndicators.Reading.Type.GALAXY_SCORE, Signal.NEUTRAL),
                 ),
-                expected = resourceReference(R.string.common_neutral) to TangemBadgeColor.Blue,
+                expected = resourceReference(R.string.common_neutral) to TangemBadge.Status.Info,
             ),
             // The only reading belongs to another timeframe → nothing scores for DAY → Neutral
             BadgeModel(
                 coinIndicators = createIndicators(
                     createReading(CoinIndicators.Reading.Type.RSI, Signal.POSITIVE, Timeframe.WEEK),
                 ),
-                expected = resourceReference(R.string.common_neutral) to TangemBadgeColor.Blue,
+                expected = resourceReference(R.string.common_neutral) to TangemBadge.Status.Info,
             ),
             // WEEK selection picks the WEEK reading of RSI, not the DAY one
             BadgeModel(
@@ -382,7 +380,7 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.RSI, Signal.NEGATIVE, Timeframe.WEEK),
                 ),
                 timeframe = Timeframe.WEEK,
-                expected = resourceReference(R.string.common_negative) to TangemBadgeColor.Red,
+                expected = resourceReference(R.string.common_negative) to TangemBadge.Status.Error,
             ),
             // Social indicators are keyed by timeframe too: the MONTH reading scores for a MONTH selection
             BadgeModel(
@@ -390,7 +388,7 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.SENTIMENT, Signal.POSITIVE, Timeframe.MONTH),
                 ),
                 timeframe = Timeframe.MONTH,
-                expected = resourceReference(R.string.common_positive) to TangemBadgeColor.Green,
+                expected = resourceReference(R.string.common_positive) to TangemBadge.Status.Success,
             ),
             // …and no longer count outside it: a DAY-only SENTIMENT reading scores nothing for MONTH
             BadgeModel(
@@ -398,7 +396,7 @@ internal class ForYouUtilsTest {
                     createReading(CoinIndicators.Reading.Type.SENTIMENT, Signal.POSITIVE, Timeframe.DAY),
                 ),
                 timeframe = Timeframe.MONTH,
-                expected = resourceReference(R.string.common_neutral) to TangemBadgeColor.Blue,
+                expected = resourceReference(R.string.common_neutral) to TangemBadge.Status.Info,
             ),
         )
 
@@ -416,8 +414,8 @@ internal class ForYouUtilsTest {
 
             // Assert
             assertThat(result).isNotNull()
-            assertThat(result!!.size).isEqualTo(TangemBadgeSize.X4)
-            assertThat(result.type).isEqualTo(TangemBadgeType.Tinted)
+            assertThat(result!!.size).isEqualTo(TangemBadge.Size.X4)
+            assertThat(result.variant).isEqualTo(TangemBadge.Variant.Tinted)
         }
 
         @Test
@@ -586,7 +584,7 @@ internal class ForYouUtilsTest {
     internal data class BadgeModel(
         val coinIndicators: CoinIndicators?,
         val timeframe: CoinIndicators.Reading.Timeframe = CoinIndicators.Reading.Timeframe.DAY,
-        val expected: Pair<TextReference, TangemBadgeColor>?,
+        val expected: Pair<TextReference, TangemBadge.Status>?,
     )
 
     private fun createIndicators(vararg readings: CoinIndicators.Reading): CoinIndicators = CoinIndicators(

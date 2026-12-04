@@ -13,8 +13,8 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.label.entity.LabelLeadingContentUM
 import com.tangem.core.ui.components.label.entity.LabelUM
-import com.tangem.core.ui.ds.badge.*
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.utils.StringsSigns
@@ -125,12 +125,10 @@ private fun ArticleHeaderTags(tags: ImmutableList<LabelUM>) {
 private fun ArticleHeaderTagBadge(tag: LabelUM) {
     TangemBadge(
         text = tag.text,
-        tangemIconUM = labelLeadingIcon(tag.leadingContent),
-        shape = TangemBadgeShape.Rounded,
-        size = TangemBadgeSize.X9,
-        type = TangemBadgeType.Tinted,
-        color = TangemBadgeColor.Gray,
-        iconPosition = labelLeadingBadgeIconPosition(tag.leadingContent),
+        iconStart = labelLeadingIcon(tag.leadingContent),
+        size = TangemBadge.Size.X9,
+        variant = TangemBadge.Variant.Tinted,
+        status = TangemBadge.Status.Neutral,
     )
 }
 
@@ -140,11 +138,6 @@ private fun labelLeadingIcon(content: LabelLeadingContentUM): TangemIconUM? = wh
         url = content.iconUrl,
         fallbackRes = R.drawable.ic_alert_24,
     )
-}
-
-private fun labelLeadingBadgeIconPosition(content: LabelLeadingContentUM): TangemBadgeIconPosition = when (content) {
-    LabelLeadingContentUM.None -> TangemBadgeIconPosition.None
-    is LabelLeadingContentUM.Token -> TangemBadgeIconPosition.Start
 }
 
 @Preview(showBackground = true, widthDp = 360)

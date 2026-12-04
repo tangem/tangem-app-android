@@ -46,7 +46,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
  * Design-system v2 badge: a compact pill displaying a short label with optional leading / trailing
  * icons.
  *
- * Version: 1.1.2
+ * Version: 1.1.3
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=2002-213)
  *
@@ -58,6 +58,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
  * - The badge is non-interactive by default. Pass [onClick] to make it clickable.
  * - A focused clickable badge draws the brand focus ring in place of its border.
  * - The label is single-line and ellipsized; a [maxLines] above 1 lets it wrap into centered lines.
+ * - An empty [text] gives an icon-only badge: the label and its padding are skipped.
  *
  * @param text Badge label.
  * @param modifier Modifier applied to the badge container.
@@ -121,6 +122,42 @@ fun TangemBadge(
     }
 }
 
+/**
+ * Design-system v2 badge built from a [TangemBadgeUM], for callers that keep the badge inside their UI model.
+ *
+ * Version: 1.1.3
+ *
+ * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=2002-213)
+ *
+ * Renders exactly like the parameter-based [TangemBadge]; see its behavior notes.
+ *
+ * @param badgeUM Label, style, size, icons and accessibility label of the badge.
+ * @param modifier Modifier applied to the badge container.
+ * @param iconTint Overrides the icon tint derived from the variant and status, for an icon the design
+ *   colors on its own (e.g. an account icon in the account color).
+ * @param onClick Optional click handler. `null` makes the badge non-interactive.
+ */
+@Composable
+fun TangemBadge(
+    badgeUM: TangemBadgeUM,
+    modifier: Modifier = Modifier,
+    iconTint: Color? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    TangemBadge(
+        text = badgeUM.text,
+        modifier = modifier,
+        variant = badgeUM.variant,
+        status = badgeUM.status,
+        size = badgeUM.size,
+        iconStart = badgeUM.iconStart,
+        iconEnd = badgeUM.iconEnd,
+        iconTint = iconTint,
+        contentDescription = badgeUM.contentDescription,
+        onClick = onClick,
+    )
+}
+
 @Composable
 internal fun BadgeContent(
     iconStart: TangemIconUM?,
@@ -145,16 +182,19 @@ internal fun BadgeContent(
                 tangemIconUM = icon.applyTint(colorTokens.iconTint),
             )
         }
-        Text(
-            modifier = Modifier.padding(horizontal = sizeTokens.labelPadding),
-            text = text.resolveReference(),
-            color = colorTokens.textColor,
-            style = sizeTokens.textStyle,
-            textAlign = TextAlign.Center,
-            maxLines = maxLines,
-            softWrap = maxLines > 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val label = text.resolveReference()
+        if (label.isNotEmpty()) {
+            Text(
+                modifier = Modifier.padding(horizontal = sizeTokens.labelPadding),
+                text = label,
+                color = colorTokens.textColor,
+                style = sizeTokens.textStyle,
+                textAlign = TextAlign.Center,
+                maxLines = maxLines,
+                softWrap = maxLines > 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         iconEnd?.let { icon ->
             TangemIcon(
                 modifier = Modifier.size(sizeTokens.iconSize),
@@ -175,7 +215,7 @@ private fun TangemIconUM.applyTint(tint: Color): TangemIconUM = when (this) {
 
 object TangemBadge {
 
-    val version = DsVersion(major = 1, minor = 1, patch = 2)
+    val version = DsVersion(major = 1, minor = 1, patch = 3)
 
     /**
      * Visual style of the badge.
