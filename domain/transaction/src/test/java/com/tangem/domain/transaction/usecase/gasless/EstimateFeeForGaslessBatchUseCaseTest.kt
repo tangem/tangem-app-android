@@ -557,7 +557,111 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
         assertThat(result).isEqualTo(nativeFeeExtended(enterNativeFee()).right())
     }
 
+    @Test
+    fun `GIVEN coin operation and native short WHEN invoke THEN the largest token pays`() = runTest {
+        // Arrange
+        val coinStatus = coinStatus(balance = BigDecimal.ZERO)
+        val usdcStatus = usdcStatus(balance = BigDecimal("5"))
+        val usdtStatus = usdtStatus(balance = BigDecimal("50"), yieldSupplyStatus = null)
+        givenAccountStatusList(coinStatus, usdcStatus, usdtStatus)
+
+        // Act
+        val result = useCase(
+            userWallet = userWallet,
+            operationTokenStatus = coinStatus,
+            calls = exitCalls(),
+            sameTokenRule = YieldModuleSameTokenRule.Exit,
+        )
+
+        // Assert
+        val expected = coinOperationTokenFee(feeToken = usdt, tokenFee = result.tokenFee())
+        assertThat(result).isEqualTo(expected.right())
+    }
+
+    @Test
+    fun `GIVEN yield module fee not allowed and the largest token in a module WHEN invoke THEN a liquid token pays`() =
+        runTest {
+            // Arrange
+            val coinStatus = coinStatus(balance = BigDecimal.ZERO)
+            val usdcStatus = usdcStatus(balance = BigDecimal("5"))
+            val usdtStatus = usdtStatus(
+                balance = BigDecimal("50"),
+                yieldSupplyStatus = activeYieldStatus(effectiveProtocolBalance = BigDecimal("50")),
+            )
+            givenAccountStatusList(coinStatus, usdcStatus, usdtStatus)
+
+            // Act
+            val result = useCase(
+                userWallet = userWallet,
+                operationTokenStatus = coinStatus,
+                calls = exitCalls(),
+                sameTokenRule = YieldModuleSameTokenRule.Exit,
+                isYieldModuleFeeAllowed = false,
+            )
+
+            // Assert
+            val expected = coinOperationTokenFee(feeToken = usdc, tokenFee = result.tokenFee())
+            assertThat(result).isEqualTo(expected.right())
+        }
+
+    @Test
+    fun `GIVEN yield module fee not allowed and only a token in a module WHEN invoke THEN native fee`() = runTest {
+        // Arrange
+        val coinStatus = coinStatus(balance = BigDecimal.ZERO)
+        val usdtStatus = usdtStatus(
+            balance = BigDecimal("50"),
+            yieldSupplyStatus = activeYieldStatus(effectiveProtocolBalance = BigDecimal("50")),
+        )
+        givenAccountStatusList(coinStatus, usdtStatus)
+
+        // Act
+        val result = useCase(
+            userWallet = userWallet,
+            operationTokenStatus = coinStatus,
+            calls = exitCalls(),
+            sameTokenRule = YieldModuleSameTokenRule.Exit,
+            isYieldModuleFeeAllowed = false,
+        )
+
+        // Assert
+        assertThat(result).isEqualTo(nativeFeeExtended(exitNativeFee()).right())
+    }
+
+    @Test
+    fun `GIVEN yield module fee not allowed and a token in a module picked WHEN invoke THEN not enough funds`() =
+        runTest {
+            // Arrange
+            val coinStatus = coinStatus(balance = BigDecimal("1"))
+            val usdtStatus = usdtStatus(
+                balance = BigDecimal("50"),
+                yieldSupplyStatus = activeYieldStatus(effectiveProtocolBalance = BigDecimal("50")),
+            )
+            givenAccountStatusList(coinStatus, usdtStatus)
+
+            // Act
+            val result = useCase(
+                userWallet = userWallet,
+                operationTokenStatus = coinStatus,
+                calls = exitCalls(),
+                sameTokenRule = YieldModuleSameTokenRule.Exit,
+                feeCurrencyStatus = usdtStatus,
+                isYieldModuleFeeAllowed = false,
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(GetFeeError.GaslessError.NotEnoughFunds.left())
+        }
+
     // region fixtures
+
+    private fun coinOperationTokenFee(feeToken: CryptoCurrency.Token, tokenFee: Fee.Ethereum.TokenCurrency) =
+        tokenFeeExtended(
+            feeToken = feeToken,
+            tokenFee = tokenFee,
+            gaslessFeePlan = null,
+            callGasLimits = EXIT_CALL_GAS_LIMITS,
+            nativeFee = exitNativeFee(),
+        )
 
     private fun enterNativeFee() = TransactionFee.Single(
         normal = callFee(gasLimit = BigInteger("450000"), amount = BigDecimal("0.0000045")),
