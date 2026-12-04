@@ -51,7 +51,7 @@ internal class CollectiblesConfigTest {
             mapOf(
                 ApiEnvironment.DEV to "[REDACTED_ENV_URL]",
                 ApiEnvironment.MOCK to "[REDACTED_ENV_URL]",
-                ApiEnvironment.PROD to "[REDACTED_ENV_URL]",
+                ApiEnvironment.PROD to "https://collectibles.tangem.com/",
             ),
         )
     }
