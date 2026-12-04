@@ -96,7 +96,10 @@ internal class DefaultCollectiblesEntryComponent @AssistedInject constructor(
             CollectiblesRoute.Stories -> storiesComponentFactory.create(context = childContext)
             is CollectiblesRoute.Main -> mainComponentFactory.create(
                 context = childContext,
-                params = CollectiblesMainComponent.Params(userWalletId = route.userWalletId),
+                params = CollectiblesMainComponent.Params(
+                    userWalletId = route.userWalletId,
+                    entrySource = params.source,
+                ),
             )
             is CollectiblesRoute.MachineDetails -> machineDetailsComponentFactory.create(
                 context = childContext,
