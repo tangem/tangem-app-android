@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
+import java.util.Currency
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class BankWithdrawOptionsFactoryTest {
@@ -36,6 +37,12 @@ internal class BankWithdrawOptionsFactoryTest {
     private val daiPolygon = paymentToken(
         contractAddress = "0x8f3Cf7ad23Cd3CaDbD9735AFf958023239c6A063",
         symbol = "DAI",
+    )
+    private val eurcBase = paymentToken(
+        networkId = "base",
+        networkName = "Base",
+        contractAddress = "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42",
+        symbol = "EURC",
     )
 
     private val destinations = bankWithdrawOptions().destinations
@@ -161,6 +168,59 @@ internal class BankWithdrawOptionsFactoryTest {
 
         // Assert
         assertThat(actual).isEqualTo(bankWithdrawOptions(sources = sources, destinations = listOf(ach, spei)))
+    }
+
+    @Test
+    fun `GIVEN EUR account and SEPA beside US rails and SPEI WHEN create THEN only SEPA offered in EUR`() {
+        // Arrange
+        val sepa = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")
+        val rails = listOf(
+            offrampDestination(rail = BankRail.ACH),
+            sepa,
+            offrampDestination(rail = BankRail.WIRE, fee = BigDecimal("11.00")),
+            offrampDestination(rail = BankRail.SPEI),
+        )
+        val sources = listOf(bankWithdrawSource(token = eurcBase, chainId = BASE_CHAIN_ID))
+
+        // Act
+        val actual = BankWithdrawOptionsFactory.create(
+            destinations = rails,
+            sources = sources,
+            balanceCurrencyCode = "EUR",
+            isLimitedPerRail = true,
+            isSpeiOffered = true,
+            isEurAccount = true,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            bankWithdrawOptions(
+                sources = sources,
+                destinations = listOf(sepa),
+                currency = Currency.getInstance("EUR"),
+                isLimitedPerRail = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN EUR account and no SEPA rail WHEN create THEN null`() {
+        // Arrange
+        val rails = listOf(offrampDestination(rail = BankRail.ACH), offrampDestination(rail = BankRail.SPEI))
+        val sources = listOf(bankWithdrawSource(token = eurcBase, chainId = BASE_CHAIN_ID))
+
+        // Act
+        val actual = BankWithdrawOptionsFactory.create(
+            destinations = rails,
+            sources = sources,
+            balanceCurrencyCode = "EUR",
+            isLimitedPerRail = true,
+            isSpeiOffered = true,
+            isEurAccount = true,
+        )
+
+        // Assert
+        assertThat(actual).isNull()
     }
 
     @Test

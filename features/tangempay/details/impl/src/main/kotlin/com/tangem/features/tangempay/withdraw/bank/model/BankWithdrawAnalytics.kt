@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.withdraw.bank.model
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientType
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.SendMethod
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -36,12 +37,19 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
 
     fun onAmountScreenOpened(rail: BankRail?) = send(
         paymentAccountEvent = null,
-        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = rail),
+        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(
+            rail = rail,
+            currency = sourceAccount.analyticsCurrency,
+        ),
     )
 
     fun onAmountErrorShown(rail: BankRail, reason: AmountErrorReason) = send(
         paymentAccountEvent = null,
-        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(rail = rail, reason = reason),
+        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(
+            rail = rail,
+            reason = reason,
+            currency = sourceAccount.analyticsCurrency,
+        ),
     )
 
     fun onRecipientFormOpened(draft: BankWithdrawDraft) {
@@ -142,3 +150,7 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
         else -> RecipientType.OWN
     }
 }
+
+/** Only the EUR account names its currency: the USD account's events keep their shape. */
+internal val BankWithdrawSourceAccount.analyticsCurrency: DepositCurrency?
+    get() = DepositCurrency.EUR.takeIf { isEurAccount }

@@ -188,6 +188,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
             getBankAccountsUseCase(
                 userWalletId = params.userWalletId,
                 includeSpeiRecipients = params.sourceAccount is BankWithdrawSourceAccount.Money,
+                rail = params.sourceAccount.recipientsRail,
             ).fold(
                 ifLeft = { error -> TangemLogger.withTag(TAG).e("Failed to load saved bank accounts: $error") },
                 ifRight = { accounts ->

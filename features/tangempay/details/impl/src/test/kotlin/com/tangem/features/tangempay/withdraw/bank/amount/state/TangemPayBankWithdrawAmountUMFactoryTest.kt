@@ -99,6 +99,18 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
             expectedFrom = moneyAccountFrom,
             expectedSourceClick = null,
         ),
+        AccountModel(
+            account = BankWithdrawSourceAccount.Money(
+                userWalletId = userWalletId,
+                productInstanceId = "instance-eur",
+                currency = MoneyAccountCurrency.EUR,
+            ),
+            expectedFrom = BankWithdrawFromUM(
+                title = resourceReference(R.string.money_account_eur_main_name),
+                icon = AccountIconUM.Money,
+            ),
+            expectedSourceClick = null,
+        ),
     )
 
     internal data class AccountModel(

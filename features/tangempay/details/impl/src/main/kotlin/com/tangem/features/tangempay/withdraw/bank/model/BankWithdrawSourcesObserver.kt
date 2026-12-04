@@ -83,6 +83,7 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
                 balanceCurrencyCode = active.balance?.currencyCode,
                 isLimitedPerRail = true,
                 isSpeiOffered = true,
+                isEurAccount = account.isEurAccount,
             )
         }
 

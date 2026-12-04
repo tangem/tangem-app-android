@@ -16,9 +16,9 @@ internal object BankWithdrawOptionsFactory {
     private val DEFAULT_MAX_AMOUNT = BigDecimal("10000.00")
 
     /**
-     * Null when a bank withdrawal cannot start: the off-ramp offers no rail the account can take — a fixed-fee ACH or
-     * wire rail, or SPEI where [isSpeiOffered] — the account holds none of the tokens it accepts, or neither the
-     * account nor the rail names a currency the platform knows.
+     * Null when a bank withdrawal cannot start: the off-ramp offers no rail the account can take — SEPA for the EUR
+     * account; a fixed-fee ACH or wire rail, or SPEI where [isSpeiOffered], for the others — the account holds none
+     * of the tokens it accepts, or neither the account nor the rail names a currency the platform knows.
      */
     fun create(
         destinations: List<OfframpDestination>,
@@ -26,8 +26,11 @@ internal object BankWithdrawOptionsFactory {
         balanceCurrencyCode: String?,
         isLimitedPerRail: Boolean,
         isSpeiOffered: Boolean,
+        isEurAccount: Boolean = false,
     ): BankWithdrawOptions? {
-        val offeredDestinations = destinations.filter { destination -> destination.isTakenBy(isSpeiOffered) }
+        val offeredDestinations = destinations.filter { destination ->
+            destination.isTakenBy(isSpeiOffered = isSpeiOffered, isEurAccount = isEurAccount)
+        }
         if (offeredDestinations.isEmpty() || sources.none(BankWithdrawSource::isAvailable)) return null
         val currency = currencyOrNull(balanceCurrencyCode)
             ?: currencyOrNull(offeredDestinations.first().fee.currency)
@@ -61,10 +64,10 @@ internal object BankWithdrawOptionsFactory {
         )
     }
 
-    private fun OfframpDestination.isTakenBy(isSpeiOffered: Boolean): Boolean = when (rail) {
-        BankRail.ACH, BankRail.WIRE -> fee.calculationType == FeeCalculationType.FIXED
-        BankRail.SPEI -> isSpeiOffered
-        BankRail.SEPA -> false
+    private fun OfframpDestination.isTakenBy(isSpeiOffered: Boolean, isEurAccount: Boolean): Boolean = when (rail) {
+        BankRail.ACH, BankRail.WIRE -> !isEurAccount && fee.calculationType == FeeCalculationType.FIXED
+        BankRail.SPEI -> !isEurAccount && isSpeiOffered
+        BankRail.SEPA -> isEurAccount
     }
 
     private fun currencyOrNull(code: String?): Currency? =

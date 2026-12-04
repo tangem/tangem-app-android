@@ -418,6 +418,66 @@ internal class BankWithdrawAnalyticsTest {
             SentEvent(category = "VA Transfer", event = event, params = params)
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class EurMoneyAccount {
+
+        private val withdrawAnalytics = BankWithdrawAnalytics(
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                userWalletId = USER_WALLET_ID,
+                productInstanceId = "instance-eur",
+                currency = MoneyAccountCurrency.EUR,
+            ),
+            analytics = analytics,
+        )
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN EUR money account WHEN amount step reported THEN events carry the EUR currency`(
+            model: MoneyAccountModel,
+        ) {
+            // Act
+            model.report(withdrawAnalytics)
+
+            // Assert
+            val actual = sentEvents.map { SentEvent(category = it.category, event = it.event, params = it.params) }
+            assertThat(actual).containsExactlyElementsIn(model.expectedEvents).inOrder()
+        }
+
+        private fun provideTestModels() = listOf(
+            MoneyAccountModel(
+                step = "amount screen opened",
+                report = { onAmountScreenOpened(rail = BankRail.SEPA) },
+                expectedEvents = listOf(
+                    transferEvent(
+                        event = "VA Offramp Amount Screen Opened",
+                        params = mapOf("rail" to "sepa", "currency" to "eur"),
+                    ),
+                ),
+            ),
+            MoneyAccountModel(
+                step = "amount screen opened before the rail is known",
+                report = { onAmountScreenOpened(rail = null) },
+                expectedEvents = listOf(
+                    transferEvent(event = "VA Offramp Amount Screen Opened", params = mapOf("currency" to "eur")),
+                ),
+            ),
+            MoneyAccountModel(
+                step = "amount error shown",
+                report = { onAmountErrorShown(rail = BankRail.SEPA, reason = AmountErrorReason.BELOW_MINIMUM) },
+                expectedEvents = listOf(
+                    transferEvent(
+                        event = "VA Offramp Amount Error Shown",
+                        params = mapOf("rail" to "sepa", "reason" to "below_minimum", "currency" to "eur"),
+                    ),
+                ),
+            ),
+        )
+
+        private fun transferEvent(event: String, params: Map<String, String>) =
+            SentEvent(category = "VA Transfer", event = event, params = params)
+    }
+
     data class PaymentAccountModel(
         val step: String,
         val report: BankWithdrawAnalytics.() -> Unit,
