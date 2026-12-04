@@ -3,6 +3,7 @@ package com.tangem.domain.moneyaccount.usecase
 import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
@@ -37,6 +38,8 @@ class GetBankDetailsUseCase(
     private suspend fun Raise<TangemPayApiError>.getEurAccountDetails(userWalletId: UserWalletId): BankDetails {
         val productInstanceId = getProductInstanceId(userWalletId) { it.eurAccountProductInstance }
         val credentials = onboardingRepository.getAllBankCredentials(userWalletId, productInstanceId).bind()
+            .filter(BankCredentials::isSepa)
+        ensure(credentials.isNotEmpty()) { TangemPayApiError.UnknownWithoutCode }
         return BankDetails(credentials = credentials, onrampFees = null)
     }
 

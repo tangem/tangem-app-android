@@ -179,7 +179,7 @@ internal class DefaultOnboardingRepository @Inject constructor(
                 rails = ALL_RAILS,
             )
         }.flatMap { response ->
-            val converter = bankCredentialsConverter()
+            val converter = BankCredentialsConverter(isDepositFeeRead = true)
             val credentials = response.result.orEmpty()
                 .filter { result -> BANK_CREDENTIALS_TYPES.any { it.equals(result.type, ignoreCase = true) } }
                 .mapNotNull { result -> converter.convert(result).takeIf(BankCredentials::canTakeDeposits) }

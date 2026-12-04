@@ -349,6 +349,35 @@ internal class GetBankDetailsUseCaseTest {
         }
 
         @Test
+        fun `GIVEN routes of other rails next to the sepa one WHEN invoke THEN only the sepa route returned`() =
+            runTest {
+                // Arrange
+                every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()
+                coEvery { onboardingRepository.getAllBankCredentials(userWalletId, EUR_INSTANCE_ID) } returns
+                    (ROUTES + EUR_ROUTES).right()
+
+                // Act
+                val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+                // Assert
+                assertThat(actual).isEqualTo(BankDetails(credentials = EUR_ROUTES, onrampFees = null).right())
+            }
+
+        @Test
+        fun `GIVEN only routes of other rails WHEN invoke THEN the load error returned`() = runTest {
+            // Arrange
+            every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()
+            coEvery { onboardingRepository.getAllBankCredentials(userWalletId, EUR_INSTANCE_ID) } returns
+                ROUTES.right()
+
+            // Act
+            val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+            // Assert
+            assertThat(actual).isEqualTo(TangemPayApiError.UnknownWithoutCode.left())
+        }
+
+        @Test
         fun `GIVEN credentials request fails WHEN invoke THEN its error returned`() = runTest {
             // Arrange
             every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()

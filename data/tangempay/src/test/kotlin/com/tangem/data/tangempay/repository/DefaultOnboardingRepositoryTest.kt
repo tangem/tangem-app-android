@@ -54,6 +54,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.IOException
 import java.math.BigDecimal
 
@@ -948,6 +949,42 @@ internal class DefaultOnboardingRepositoryTest {
                 status = BankCredentials.Status.ACTIVE,
             )
             assertThat(actual).isEqualTo(listOf(expected).right())
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [false, true])
+        fun `GIVEN deposit and legacy fee WHEN getAllBankCredentials THEN deposit fee read with MXN on or off`(
+            isMxnEnabled: Boolean,
+        ) = runTest {
+            // Arrange
+            every { moneyAccountFeatureToggles.isMxnEnabled } returns isMxnEnabled
+            val route = sepaResult(status = "ACTIVE", iban = "DE89370400440532013000").copy(
+                fee = BankCredentialsResponse.LegacyFee(type = "flat", amount = "5.00"),
+                depositFee = FeesResponse.Fee(
+                    type = "SEPA_ONRAMP",
+                    group = "ONRAMP",
+                    name = "SEPA",
+                    paymentMethodId = null,
+                    calculationType = "FIXED",
+                    amount = BigDecimal("1.00"),
+                    fixedAmount = null,
+                    currency = "EUR",
+                    description = null,
+                ),
+            )
+            coEvery { tangemPayApi.getAllBankCredentials(AUTH_HEADER, PRODUCT_INSTANCE_ID, "all") } returns
+                ApiResponse.Success(BankCredentialsListResponse(result = listOf(route)))
+
+            // Act
+            val actual = repository.getAllBankCredentials(USER_WALLET_ID, PRODUCT_INSTANCE_ID)
+
+            // Assert
+            val expected = BankCredentials.DepositFee(
+                calculationType = FeeCalculationType.FIXED,
+                amount = BigDecimal("1.00"),
+                currency = "EUR",
+            )
+            assertThat(actual.getOrNull()?.single()?.depositFee).isEqualTo(expected)
         }
 
         @ParameterizedTest
