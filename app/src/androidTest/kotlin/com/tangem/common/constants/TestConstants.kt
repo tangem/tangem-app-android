@@ -70,6 +70,8 @@ object TestConstants {
         "bread much nature basic fun iron benefit egg error prosper"
     const val SVS_SEED_PHRASE_12 = "diagram thunder merit soup muscle amused refuse usual ring couch popular wash"
 
+    const val SECOND_SVS_SEED_PHRASE_12 = "legal winner thank year wave sausage worth useful legal winner thank yellow"
+
     const val SEED_PHRASE_HAPPY_PATH =
         "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 
