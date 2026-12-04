@@ -22,6 +22,7 @@ import com.tangem.features.send.api.mcp.SendIntentComponent
 import com.tangem.features.send.mcp.SendIntentSendRouteConverter
 import com.tangem.features.send.mcp.SendIntentSource
 import com.tangem.features.send.mcp.SendIntentSourceResolver
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Job
@@ -200,18 +201,21 @@ internal class SendIntentModel @Inject constructor(
 
     private fun onToTransactions(walletId: UserWalletId, currency: CryptoCurrency) {
         if (!finish()) return
-        val route = AppRoute.CurrencyDetails(userWalletId = walletId, currency = currency)
+        val route = TokenDetailsFeatureEntry(userWalletId = walletId, currency = currency)
 
+        // The sheet lives in its own slot: the root stack is changed as it is, then the sheet is dismissed. A token
+        // screen in the stack is matched by wallet and currency, as it may carry a navigation action
         router.navigate(
             transformer = { stack ->
-                val withoutSheet = stack.dropLast(1)
-                when {
-                    route in withoutSheet -> withoutSheet.take(withoutSheet.lastIndexOf(route) + 1)
-                    else -> withoutSheet + route
-                }
+                val index = stack.indexOfLast { it is TokenDetailsFeatureEntry && it.isScreenOf(walletId, currency) }
+                if (index == -1) stack + route else stack.take(index + 1)
             },
         )
+        router.pop()
     }
+
+    private fun TokenDetailsFeatureEntry.isScreenOf(walletId: UserWalletId, currency: CryptoCurrency): Boolean =
+        userWalletId == walletId && this.currency.id == currency.id
 
     /** Not knowing the agent must not hold the offer back, so a slow or failed lookup gives the unknown agent. */
     private suspend fun getAgent(intent: SendIntent): McpAgent {

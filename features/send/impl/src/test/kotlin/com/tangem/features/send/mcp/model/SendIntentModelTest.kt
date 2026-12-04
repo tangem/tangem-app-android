@@ -32,6 +32,7 @@ import com.tangem.features.send.mcp.SendIntentSource
 import com.tangem.features.send.mcp.SendIntentSourceResolver
 import com.tangem.features.send.mcp.createSendIntent
 import com.tangem.features.send.mcp.createToken
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -338,14 +339,14 @@ internal class SendIntentModelTest {
     }
 
     @Test
-    fun `GIVEN intent already carried out WHEN To transactions THEN the token screen replaces the sheet once`() =
+    fun `GIVEN intent already carried out WHEN To transactions THEN the token screen opens and the sheet closes once`() =
         runTest {
             // Arrange
             coEvery { getSendIntentUseCase(INTENT_ID) } returns intent.copy(isHandled = true).right()
             val model = createModel(testScope = this)
             advanceUntilIdle()
-            val sheetRoute = AppRoute.Swap(userWalletId = walletId, screenSource = "Main")
-            rootStack = listOf(sheetRoute, sheetRoute.copy(screenSource = "Intent"))
+            val underlying = UnderlyingScreen
+            rootStack = listOf(underlying)
 
             // Act
             val status = model.shownStatus()
@@ -354,12 +355,36 @@ internal class SendIntentModelTest {
 
             // Assert
             assertThat(rootStack).containsExactly(
-                sheetRoute,
-                AppRoute.CurrencyDetails(userWalletId = walletId, currency = usdt),
+                underlying,
+                TokenDetailsFeatureEntry(userWalletId = walletId, currency = usdt),
             ).inOrder()
             verify(exactly = 1) { router.navigate(any(), any()) }
+            verify(exactly = 1) { router.pop(any()) }
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN its token screen in the stack WHEN To transactions THEN it pops back to that screen`() = runTest {
+        // Arrange
+        coEvery { getSendIntentUseCase(INTENT_ID) } returns intent.copy(isHandled = true).right()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val tokenScreen = TokenDetailsFeatureEntry(
+            userWalletId = walletId,
+            currency = usdt,
+            shouldShowMarketBlock = false,
+        )
+        val underlying = UnderlyingScreen
+        rootStack = listOf(tokenScreen, underlying)
+
+        // Act
+        model.shownStatus().primaryButton.onClick()
+
+        // Assert
+        assertThat(rootStack).containsExactly(tokenScreen)
+        verify(exactly = 1) { router.pop(any()) }
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN intent already carried out and not sent from the wallet WHEN model created THEN Got it closes once`() =
@@ -897,4 +922,6 @@ internal class SendIntentModelTest {
         const val INTENT_ID = "my_intent_id123"
         const val AGENT_LOOKUP_TIMEOUT_MILLIS = 3_000L
     }
+
+    private data object UnderlyingScreen : Route
 }
