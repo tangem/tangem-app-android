@@ -52,7 +52,7 @@ internal data class TesterActionsContentState(
     data class AdOfferToolsUM(
         val storedKey: String?,
         val onSendClick: (deepLinkValue: String, deepLinkSub1: String, deepLinkSub2: String) -> Unit,
-        val onResetClick: () -> Unit,
+        val onClearKeyClick: () -> Unit,
         val onRestartClick: () -> Unit,
     )
 }

@@ -56,7 +56,7 @@ internal class TesterActionsViewModel @Inject constructor(
             adOfferToolsUM = AdOfferToolsUM(
                 storedKey = null,
                 onSendClick = this::sendAdOfferDeepLink,
-                onResetClick = this::clearAdOfferKey,
+                onClearKeyClick = this::clearAdOfferKey,
                 onRestartClick = { /* no-op */ },
             ),
             onBackClick = { /* no-op */ },

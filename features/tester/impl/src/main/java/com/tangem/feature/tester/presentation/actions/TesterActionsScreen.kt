@@ -292,7 +292,7 @@ private fun TesterActionsScreenSample(modifier: Modifier = Modifier) {
                 adOfferToolsUM = TesterActionsContentState.AdOfferToolsUM(
                     storedKey = "offer_tron_swap",
                     onSendClick = { _, _, _ -> },
-                    onResetClick = {},
+                    onClearKeyClick = {},
                     onRestartClick = {},
                 ),
                 onBackClick = {},

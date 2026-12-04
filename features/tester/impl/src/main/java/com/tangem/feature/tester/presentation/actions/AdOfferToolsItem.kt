@@ -91,13 +91,13 @@ private fun AdOfferTools(um: AdOfferToolsUM, modifier: Modifier = Modifier) {
                 }
                 .padding(vertical = 8.dp),
         )
-        SecondaryButton(text = "Reset ad offer state", onClick = um.onResetClick, modifier = Modifier.fillMaxWidth())
+        SecondaryButton(text = "Clear stored key", onClick = um.onClearKeyClick, modifier = Modifier.fillMaxWidth())
         SecondaryButton(
             text = stringResourceSafe(R.string.restart_app),
             onClick = um.onRestartClick,
             modifier = Modifier.fillMaxWidth(),
         )
-        Hint(text = RESET_HINT)
+        Hint(text = CLEAR_HINT)
     }
 }
 
@@ -112,6 +112,6 @@ private const val SEND_HINT = "The values go through the AppsFlyer deep link han
     "TangemTech DEV. Until the app data is cleared, deep_link_sub1 and deep_link_sub2 stay as referral params, " +
     "and a referral or tpay_for_… value opens its screen on every launch instead of the start screen."
 
-private const val RESET_HINT = "Reset clears only the stored key, tap it above to copy; an offer already loaded in " +
-    "this launch still shows. One offer is shown per launch, and a key already taken in this launch is ignored: " +
-    "restart the app to send it again."
+private const val CLEAR_HINT = "Tap the stored key above to copy it. An offer already loaded in this launch still " +
+    "shows. One offer is shown per launch, and a key already taken in this launch is ignored: restart the app " +
+    "to send it again."
