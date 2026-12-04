@@ -15,6 +15,7 @@ import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.PolymarketWithdrawRepository
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
+import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.derivation.PolymarketDepositWalletDeriver
 import com.tangem.domain.polymarket.derivation.PolymarketEoaDeriver
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
@@ -373,12 +374,14 @@ internal object PolymarketDomainModule {
         tradingStore: PolymarketSessionKeyTradingStore,
         sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
         operationRunner: PolymarketSessionKeyOperationRunner,
+        serverClock: PolymarketServerClock,
     ): PolymarketOrderSigningRouter = PolymarketOrderSigningRouter(
         polymarketRepository = polymarketRepository,
         sessionKeyStore = sessionKeyStore,
         tradingStore = tradingStore,
         sessionCredentialsProvider = sessionCredentialsProvider,
         operationsInFlight = operationRunner,
+        clock = serverClock.asClock(),
     )
 
     @Provides
@@ -453,6 +456,7 @@ internal object PolymarketDomainModule {
         fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
         walletRelinker: PolymarketWalletRelinker,
         depositWalletLock: PolymarketDepositWalletLock,
+        serverClock: PolymarketServerClock,
     ): RunPolymarketOnboardingInteractor = RunPolymarketOnboardingInteractor(
         signingSession = signingSession,
         deriveAddresses = deriveAddresses,
@@ -468,6 +472,7 @@ internal object PolymarketDomainModule {
         fastTradingSigning = fastTradingSigning,
         walletRelinker = walletRelinker,
         depositWalletLock = depositWalletLock,
+        clock = serverClock.asClock(),
     )
 
     @Provides
@@ -476,10 +481,12 @@ internal object PolymarketDomainModule {
         sessionKeyStore: PolymarketSessionKeyStore,
         deviceIdProvider: PolymarketDeviceIdProvider,
         getRelayerNonce: GetPolymarketRelayerNonceUseCase,
+        serverClock: PolymarketServerClock,
     ): PolymarketOnboardingAuthorizationSigning = PolymarketOnboardingAuthorizationSigning(
         sessionKeyStore = sessionKeyStore,
         deviceIdProvider = deviceIdProvider,
         getRelayerNonce = getRelayerNonce,
+        clock = serverClock.asClock(),
     )
 
     @Provides
@@ -584,10 +591,12 @@ internal object PolymarketDomainModule {
         pendingAuthorizations: PolymarketPendingAuthorizationStore,
         withdrawalStore: PredictionWithdrawalStore,
         appCoroutineScope: AppCoroutineScope,
+        serverClock: PolymarketServerClock,
     ): PolymarketDepositWalletLock = PolymarketDepositWalletLock(
         pendingAuthorizations = pendingAuthorizations,
         withdrawals = withdrawalStore,
         appScope = appCoroutineScope,
+        clock = serverClock.asClock(),
     )
 
     @Provides
@@ -597,11 +606,13 @@ internal object PolymarketDomainModule {
         deriveAddresses: DerivePolymarketAddressesUseCase,
         getRelayerNonce: GetPolymarketRelayerNonceUseCase,
         getApiCredentials: GetPolymarketApiCredentialsUseCase,
+        serverClock: PolymarketServerClock,
     ): SignPolymarketSessionKeyBatchesInteractor = SignPolymarketSessionKeyBatchesInteractor(
         signingSession = signingSession,
         deriveAddresses = deriveAddresses,
         getRelayerNonce = getRelayerNonce,
         getApiCredentials = getApiCredentials,
+        clock = serverClock.asClock(),
     )
 
     @Provides
@@ -619,6 +630,7 @@ internal object PolymarketDomainModule {
         depositWalletLock: PolymarketDepositWalletLock,
         pendingAuthorizations: PolymarketPendingAuthorizationStore,
         walletRelinker: PolymarketWalletRelinker,
+        serverClock: PolymarketServerClock,
     ): ManagePolymarketSessionKeyInteractor = ManagePolymarketSessionKeyInteractor(
         signBatches = signBatches,
         sessionKeyRepository = sessionKeyRepository,
@@ -632,6 +644,7 @@ internal object PolymarketDomainModule {
         depositWalletLock = depositWalletLock,
         pendingAuthorizations = pendingAuthorizations,
         walletRelinker = walletRelinker,
+        clock = serverClock.asClock(),
     )
 
     @Provides
@@ -644,6 +657,7 @@ internal object PolymarketDomainModule {
         tradingStore: PolymarketSessionKeyTradingStore,
         deriveAddresses: DerivePolymarketAddressesUseCase,
         getApiCredentials: GetPolymarketApiCredentialsUseCase,
+        serverClock: PolymarketServerClock,
     ): ReconcilePolymarketSessionKeysInteractor = ReconcilePolymarketSessionKeysInteractor(
         polymarketRepository = polymarketRepository,
         sessionKeyRepository = sessionKeyRepository,
@@ -652,6 +666,7 @@ internal object PolymarketDomainModule {
         tradingStore = tradingStore,
         deriveAddresses = deriveAddresses,
         getApiCredentials = getApiCredentials,
+        clock = serverClock.asClock(),
     )
 
     @Provides
@@ -659,9 +674,11 @@ internal object PolymarketDomainModule {
     fun providePolymarketSessionKeyStateService(
         reconcile: ReconcilePolymarketSessionKeysInteractor,
         appCoroutineScope: AppCoroutineScope,
+        serverClock: PolymarketServerClock,
     ): PolymarketSessionKeyStateService = PolymarketSessionKeyStateService(
         reconcile = reconcile,
         scope = appCoroutineScope,
+        clock = serverClock.asClock(),
     )
 
     @Provides
@@ -673,6 +690,7 @@ internal object PolymarketDomainModule {
         bannerStore: PolymarketFastTradingBannerStore,
         pendingAuthorizations: PolymarketPendingAuthorizationStore,
         appCoroutineScope: AppCoroutineScope,
+        serverClock: PolymarketServerClock,
     ): PolymarketSessionKeyOperationRunner = PolymarketSessionKeyOperationRunner(
         manage = manage,
         stateService = stateService,
@@ -680,6 +698,7 @@ internal object PolymarketDomainModule {
         bannerStore = bannerStore,
         pendingAuthorizations = pendingAuthorizations,
         appScope = appCoroutineScope,
+        clock = serverClock.asClock(),
     )
 
     @Provides
