@@ -342,6 +342,17 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
+        fun provideReportMoonpayTransferSentUseCase(
+            orderRepository: TangemPayOrderRepository,
+            moonpayWithdrawDraftStore: MoonpayWithdrawDraftStore,
+        ): ReportMoonpayTransferSentUseCase {
+            return ReportMoonpayTransferSentUseCase(
+                orderRepository = orderRepository,
+                draftStore = moonpayWithdrawDraftStore,
+            )
+        }
+
+        @Provides
         @Singleton
         fun provideMoonpayWithdrawDraftStore(
             prefs: AppPreferencesStore,

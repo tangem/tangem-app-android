@@ -214,7 +214,9 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         }
         state.update { it.copy(completion = completionState) }
         when (completionState) {
-            CompletionState.WithdrawalInProgress -> showWithdrawalInProgress()
+            CompletionState.WithdrawalInProgress,
+            is CompletionState.ActiveOrderFound,
+            -> showWithdrawalInProgress()
             CompletionState.RecipientCheckContinues -> params.onCloseFlow()
             CompletionState.Idle,
             CompletionState.Sending,
@@ -282,7 +284,9 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
                 params.callback.onSendAttempted(draft)
                 params.onCompleted()
             }
-            CompletionState.WithdrawalInProgress -> showWithdrawalInProgress()
+            CompletionState.WithdrawalInProgress,
+            is CompletionState.ActiveOrderFound,
+            -> showWithdrawalInProgress()
             CompletionState.RecipientCheckContinues -> params.onCloseFlow()
             is CompletionState.Failed -> onCompletionFailed(failed = completionState, draft = draft)
             CompletionState.Idle,

@@ -36,6 +36,8 @@ internal sealed interface CompletionState {
 
     data object RecipientCheckContinues : CompletionState
 
+    data class ActiveOrderFound(val order: ActiveMoonpayOrder) : CompletionState
+
     data class Failed(
         val failure: PreviewFailure,
         val errorCode: Int? = null,

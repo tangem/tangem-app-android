@@ -2,16 +2,19 @@ package com.tangem.features.tangempay.withdraw.bank.preview.completion
 
 import arrow.core.Either
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.tangempay.model.OrderDetails
+import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
+import com.tangem.domain.tangempay.model.bankofframp.MoonpayOfframpOrderState
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
+import com.tangem.domain.tangempay.model.bankofframp.toMoonpayOfframpState
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.BankOfframpOrderRepository
 import com.tangem.domain.tangempay.repository.MoonpayWithdrawDraftStore
+import com.tangem.domain.tangempay.usecase.bankofframp.ReportMoonpayTransferSentUseCase
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -19,6 +22,7 @@ internal class MoonpayWithdrawOrders @Inject constructor(
     private val orderRepository: TangemPayOrderRepository,
     private val bankOfframpOrderRepository: BankOfframpOrderRepository,
     private val draftStore: MoonpayWithdrawDraftStore,
+    private val reportMoonpayTransferSentUseCase: ReportMoonpayTransferSentUseCase,
     private val appCoroutineScope: AppCoroutineScope,
 ) {
 
@@ -40,7 +44,7 @@ internal class MoonpayWithdrawOrders @Inject constructor(
 
     suspend fun reportTransferSent(userWalletId: UserWalletId, draft: MoonpayWithdrawDraft) {
         saveDraft(userWalletId, draft.copy(isTransferSigned = true))
-        appCoroutineScope.launch { report(userWalletId = userWalletId, draft = draft) }
+        appCoroutineScope.launch { reportMoonpayTransferSentUseCase(userWalletId = userWalletId, draft = draft) }
     }
 
     suspend fun cancel(userWalletId: UserWalletId, orderId: String): Either<BankOfframpError, Unit> =
@@ -51,41 +55,37 @@ internal class MoonpayWithdrawOrders @Inject constructor(
                 discardDraft(userWalletId, orderId)
             }
 
-    private suspend fun report(userWalletId: UserWalletId, draft: MoonpayWithdrawDraft) {
-        var retryDelayMillis = FIRST_RETRY_DELAY_MILLIS
-        repeat(MAX_REPORT_ATTEMPTS) { attemptIndex ->
-            val error = orderRepository.reportBankOfframpTransferSent(
-                userWalletId = userWalletId,
-                orderId = draft.orderId,
-                idempotencyKey = draft.transferReportKey,
-            ).leftOrNull()
-            when (error) {
-                null -> {
-                    logger.i("Transfer of MoonPay payout order ${draft.orderId} reported")
-                    discardDraft(userWalletId, draft.orderId)
-                    return
-                }
-                TangemPayApiError.OrderNotFound -> {
-                    logger.e("MoonPay payout order ${draft.orderId} no longer awaits a transfer report")
-                    discardDraft(userWalletId, draft.orderId)
-                    return
-                }
-                else -> logger.e(
-                    "Transfer of MoonPay payout order ${draft.orderId} not reported " +
-                        "(attempt ${attemptIndex + 1} of $MAX_REPORT_ATTEMPTS): $error",
-                )
-            }
-            if (attemptIndex < MAX_REPORT_ATTEMPTS - 1) {
-                delay(retryDelayMillis)
-                retryDelayMillis = (retryDelayMillis * 2).coerceAtMost(MAX_RETRY_DELAY_MILLIS)
-            }
-        }
+    suspend fun findBankAccountId(userWalletId: UserWalletId, orderId: String): String? =
+        orderRepository.getOrder(userWalletId = userWalletId, orderId = orderId)
+            .onLeft { logger.e("MoonPay payout order $orderId cannot be read: $it") }
+            .getOrNull()
+            ?.let { order -> (order.details as? OrderDetails.BankOfframpMoonpay)?.bankAccountId }
+
+    suspend fun findActiveOrder(userWalletId: UserWalletId, productInstanceId: String): ActiveMoonpayOrder? {
+        val order = orderRepository.findOrders(
+            userWalletId = userWalletId,
+            types = setOf(TangemPayOrder.Type.BANK_OFFRAMP_MOONPAY),
+            statuses = setOf(TangemPayOrder.Status.NEW, TangemPayOrder.Status.PROCESSING),
+        )
+            .onLeft { logger.e("Active MoonPay payout orders cannot be read: $it") }
+            .getOrNull()
+            ?.filter { (it.details as? OrderDetails.BankOfframpMoonpay)?.productInstanceId == productInstanceId }
+            ?.maxByOrNull { it.createdAt?.millis ?: Long.MIN_VALUE }
+            ?: return null
+        return ActiveMoonpayOrder(
+            orderId = order.id,
+            isAwaitingTransfer = order.toMoonpayOfframpState() is MoonpayOfframpOrderState.AwaitingTransfer,
+            draft = findDraft(userWalletId = userWalletId, orderId = order.id),
+        )
     }
 
     private companion object {
         val logger = TangemLogger.withTag("MoonpayWithdrawOrders")
-        const val MAX_REPORT_ATTEMPTS = 6
-        const val FIRST_RETRY_DELAY_MILLIS = 2_000L
-        const val MAX_RETRY_DELAY_MILLIS = 30_000L
     }
 }
+
+internal data class ActiveMoonpayOrder(
+    val orderId: String,
+    val isAwaitingTransfer: Boolean,
+    val draft: MoonpayWithdrawDraft?,
+)

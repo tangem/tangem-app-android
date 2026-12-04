@@ -24,6 +24,7 @@ import com.tangem.domain.tangempay.order.RunningOrder
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.BankOfframpOrderRepository
 import com.tangem.domain.tangempay.repository.MoonpayWithdrawDraftStore
+import com.tangem.domain.tangempay.usecase.bankofframp.ReportMoonpayTransferSentUseCase
 import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
 import com.tangem.domain.transaction.models.GaslessSignedMessage
 import com.tangem.domain.transaction.usecase.gasless.GetEvmTransactionExecutionUseCase
@@ -34,6 +35,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransferErr
 import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.model.toNewBankAccountDetails
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
+import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.paymentToken
 import com.tangem.features.tangempay.withdraw.bank.personalFormValues
@@ -101,7 +103,7 @@ internal class MoonpayBankWithdrawCompletionTest {
         newRecipient = NewRecipientDraft(
             isThirdParty = false,
             accountType = BankAccountType.CHECKING,
-            fields = personalFormValues,
+            fields = personalFormValues + (BankWithdrawFormField.Iban to IBAN),
         ),
     )
 
@@ -122,6 +124,7 @@ internal class MoonpayBankWithdrawCompletionTest {
         stubStartOrder(runningOrder(awaitingTransfer()))
         coEvery { orderRepository.reportBankOfframpTransferSent(userWalletId, any(), any()) } returns Unit.right()
         coEvery { bankOfframpOrderRepository.cancelOrder(userWalletId, any()) } returns Unit.right()
+        coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns emptyList<TangemPayOrder>().right()
         coEvery { getGaslessExecutorNonceUseCase(userWalletId, any(), any()) } returns EXECUTOR_NONCE.right()
         stubTransfer(result = TX_HASH.right(), isSigned = true)
     }
@@ -212,6 +215,110 @@ internal class MoonpayBankWithdrawCompletionTest {
             )
             assertThat(stored.transferReportKey).isNotEmpty()
         }
+
+        @ParameterizedTest
+        @MethodSource("provideForeignOrderModels")
+        fun `GIVEN order not for this request WHEN prepare THEN in progress and the order left alone`(
+            model: ForeignOrderModel,
+        ) = runTest {
+            // Arrange
+            stubStartOrder(runningOrder(OrderPollingState.Loaded(model.order)))
+            val completion = createCompletion()
+
+            // Act
+            completion.prepare(draft, states::add)
+            completion.complete(draft, states::add)
+            val isCanceled = completion.cancelOrder()
+
+            // Assert
+            assertThat(states.take(2))
+                .containsExactly(CompletionState.CheckingRecipient, CompletionState.WithdrawalInProgress)
+                .inOrder()
+            assertThat(draftStore.drafts).isEmpty()
+            assertThat(isCanceled).isTrue()
+            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { bankOfframpOrderRepository.cancelOrder(any(), any()) }
+        }
+
+        private fun provideForeignOrderModels() = listOf(
+            ForeignOrderModel(name = "another saved account", order = order(bankAccountId = "acc-other")),
+            ForeignOrderModel(name = "another product instance", order = order(productInstanceId = "pi-usd")),
+        )
+
+        @Test
+        fun `GIVEN active order found on 140140 WHEN prepare THEN it is offered and can be canceled`() = runTest {
+            // Arrange
+            val blocking = order(id = SECOND_ORDER_ID, bankAccountId = "acc-other")
+            val blockingDraft = storedDraft().copy(orderId = SECOND_ORDER_ID)
+            draftStore.drafts += blockingDraft
+            coEvery { startOrderUseCase(userWalletId, any()) } returns
+                TangemPayApiError.BankOfframpActiveOrderExists.left()
+            coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns listOf(blocking).right()
+            val completion = createCompletion()
+
+            // Act
+            completion.prepare(draft, states::add)
+            val isCanceled = completion.cancelOrder()
+
+            // Assert
+            assertThat(states).containsExactly(
+                CompletionState.CheckingRecipient,
+                CompletionState.ActiveOrderFound(
+                    ActiveMoonpayOrder(orderId = SECOND_ORDER_ID, isAwaitingTransfer = true, draft = blockingDraft),
+                ),
+            ).inOrder()
+            assertThat(isCanceled).isTrue()
+            coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, SECOND_ORDER_ID) }
+        }
+
+        @Test
+        fun `GIVEN active order without a local draft on 140140 WHEN prepare THEN offered with nothing invented`() =
+            runTest {
+                // Arrange
+                val other = order(
+                    id = SECOND_ORDER_ID,
+                    step = OrderStep.ROUTE_ISSUE,
+                    productInstanceId = PRODUCT_INSTANCE_ID,
+                )
+                coEvery { startOrderUseCase(userWalletId, any()) } returns
+                    TangemPayApiError.BankOfframpActiveOrderExists.left()
+                coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns listOf(
+                    order(id = "order-usd", productInstanceId = "pi-usd"),
+                    other,
+                ).right()
+
+                // Act
+                createCompletion().prepare(draft, states::add)
+
+                // Assert
+                assertThat(states.last()).isEqualTo(
+                    CompletionState.ActiveOrderFound(
+                        ActiveMoonpayOrder(orderId = SECOND_ORDER_ID, isAwaitingTransfer = false, draft = null),
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN active order on 140140 was signed here WHEN prepare THEN reported again and in progress`() =
+            runTest {
+                // Arrange
+                val signed = storedDraft().copy(orderId = SECOND_ORDER_ID, isTransferSigned = true)
+                draftStore.drafts += signed
+                coEvery { startOrderUseCase(userWalletId, any()) } returns
+                    TangemPayApiError.BankOfframpActiveOrderExists.left()
+                coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns
+                    listOf(order(id = SECOND_ORDER_ID)).right()
+
+                // Act
+                createCompletion().prepare(draft, states::add)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(states.last()).isEqualTo(CompletionState.WithdrawalInProgress)
+                coVerify(exactly = 1) {
+                    orderRepository.reportBankOfframpTransferSent(userWalletId, SECOND_ORDER_ID, STORED_REPORT_KEY)
+                }
+            }
 
         @Test
         fun `GIVEN active order returned with its transfer signed WHEN prepare THEN reported again and not paid`() =
@@ -526,40 +633,6 @@ internal class MoonpayBankWithdrawCompletionTest {
         }
 
         @Test
-        fun `GIVEN transfer-sent keeps failing WHEN retries run out THEN the draft stays marked signed`() = runTest {
-            // Arrange
-            coEvery { orderRepository.reportBankOfframpTransferSent(userWalletId, ORDER_ID, any()) } returns
-                TangemPayApiError.ServerUnavailable.left()
-            val completion = createCompletion()
-            completion.prepare(draft, states::add)
-
-            // Act
-            completion.complete(draft, states::add)
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 6) { orderRepository.reportBankOfframpTransferSent(userWalletId, ORDER_ID, any()) }
-            assertThat(draftStore.drafts.single().isTransferSigned).isTrue()
-        }
-
-        @Test
-        fun `GIVEN order no longer awaits a report WHEN reported THEN no retry and the draft dropped`() = runTest {
-            // Arrange
-            coEvery { orderRepository.reportBankOfframpTransferSent(userWalletId, ORDER_ID, any()) } returns
-                TangemPayApiError.OrderNotFound.left()
-            val completion = createCompletion()
-            completion.prepare(draft, states::add)
-
-            // Act
-            completion.complete(draft, states::add)
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 1) { orderRepository.reportBankOfframpTransferSent(userWalletId, ORDER_ID, any()) }
-            assertThat(draftStore.drafts).isEmpty()
-        }
-
-        @Test
         fun `GIVEN transfer refused after transfer-sent WHEN complete again THEN a new order is checked`() = runTest {
             // Arrange
             stubTransfer(result = MoneyAccountTransferError.NotSent.left(), isSigned = true)
@@ -622,6 +695,44 @@ internal class MoonpayBankWithdrawCompletionTest {
             assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Completed).inOrder()
             coVerify(exactly = 1) { orderRepository.reportBankOfframpTransferSent(userWalletId, ORDER_ID, any()) }
         }
+
+        @Test
+        fun `GIVEN new recipient's ready order has no bank account WHEN complete THEN the order is read again`() =
+            runTest {
+                // Arrange
+                stubStartOrder(runningOrder(OrderPollingState.Loaded(order(bankAccountId = null))))
+                coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returns
+                    order(bankAccountId = "acc-new").right()
+                val completion = createCompletion()
+                completion.prepare(newRecipientDraft, states::add)
+
+                // Act
+                completion.complete(newRecipientDraft, states::add)
+
+                // Assert
+                assertThat(attemptStore.attempts.single().bankAccountId).isEqualTo("acc-new")
+            }
+
+        @Test
+        fun `GIVEN ready order's bank account unknown after a re-read WHEN complete THEN nothing is sent`() =
+            runTest {
+                // Arrange
+                stubStartOrder(runningOrder(OrderPollingState.Loaded(order(bankAccountId = null))))
+                coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returns
+                    TangemPayApiError.ServerUnavailable.left()
+                val completion = createCompletion()
+                completion.prepare(newRecipientDraft, states::add)
+                states.clear()
+
+                // Act
+                completion.complete(newRecipientDraft, states::add)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(states).containsExactly(CompletionState.Failed(PreviewFailure.General))
+                coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
+                coVerify(exactly = 0) { orderRepository.reportBankOfframpTransferSent(any(), any(), any()) }
+            }
 
         @Test
         fun `GIVEN deposit address is not an EVM address WHEN complete THEN nothing signed or reported`() = runTest {
@@ -760,6 +871,10 @@ internal class MoonpayBankWithdrawCompletionTest {
                 orderRepository = orderRepository,
                 bankOfframpOrderRepository = bankOfframpOrderRepository,
                 draftStore = draftStore,
+                reportMoonpayTransferSentUseCase = ReportMoonpayTransferSentUseCase(
+                    orderRepository = orderRepository,
+                    draftStore = draftStore,
+                ),
                 appCoroutineScope = object : AppCoroutineScope, CoroutineScope by testScope {},
             ),
             bankWithdrawTransfer = BankWithdrawTransfer(
@@ -783,13 +898,15 @@ internal class MoonpayBankWithdrawCompletionTest {
         step: OrderStep = OrderStep.AWAITING_TRANSFER,
         depositAddress: String? = DEPOSIT_ADDRESS.takeIf { step == OrderStep.AWAITING_TRANSFER },
         errorCode: String? = null,
+        productInstanceId: String = PRODUCT_INSTANCE_ID,
+        bankAccountId: String? = BANK_ACCOUNT_ID,
     ) = TangemPayOrder(
         id = id,
         status = status,
         step = step,
         details = OrderDetails.BankOfframpMoonpay(
-            productInstanceId = PRODUCT_INSTANCE_ID,
-            bankAccountId = BANK_ACCOUNT_ID,
+            productInstanceId = productInstanceId,
+            bankAccountId = bankAccountId,
             depositAddress = depositAddress,
         ),
         errorCode = errorCode,
@@ -821,6 +938,10 @@ internal class MoonpayBankWithdrawCompletionTest {
     )
 
     internal data class CanceledModel(val errorCode: String?)
+
+    internal data class ForeignOrderModel(val name: String, val order: TangemPayOrder) {
+        override fun toString(): String = name
+    }
 
     internal data class CreationErrorModel(val error: TangemPayApiError, val expected: CompletionState)
 

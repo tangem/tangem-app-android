@@ -38,6 +38,7 @@ import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithd
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.personalFormValues
 import com.tangem.features.tangempay.withdraw.bank.preview.TangemPayBankWithdrawPreviewComponent
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.ActiveMoonpayOrder
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.BankWithdrawCompletion
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.BankWithdrawCompletionFactory
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.CompletionState
@@ -991,6 +992,25 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             // Assert
             verify(exactly = 1) { uiMessageSender.send(any()) }
             assertThat(summary(model).isSendEnabled).isTrue()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN another active order found on open WHEN model created THEN withdrawal in progress shown`() {
+            // Arrange
+            preparationReports(
+                CompletionState.CheckingRecipient,
+                CompletionState.ActiveOrderFound(
+                    ActiveMoonpayOrder(orderId = "order-2", isAwaitingTransfer = true, draft = null),
+                ),
+            )
+
+            // Act
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Assert
+            verify(exactly = 1) { uiMessageSender.send(any()) }
+            assertThat(model.uiState.value).isInstanceOf(Summary::class.java)
             model.onDestroy()
         }
 
