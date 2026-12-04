@@ -1,5 +1,9 @@
 package com.tangem.features.tangempay.model
 
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.Flow
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent.SellVerification
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.Basic
@@ -221,6 +225,27 @@ internal class TangemPayAccountsBlockModelTest {
         }
 
     @Test
+    fun `GIVEN Sell pending request WHEN view status clicked THEN onboarding continued from in progress sheet`() =
+        runTest {
+            // Arrange
+            val model = createModel(this, flowOf(SellVerification.Pending(MockAccounts.userWalletId)))
+            val message = slot<ModalMessage>()
+            advanceUntilIdle()
+            verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+            val viewStatusButton = message.captured.messageModalUM.buttons
+                .single { it.variant == TangemButton.Variant.Primary }
+
+            // Act
+            viewStatusButton.onClick(TangemModalActionScope {})
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(KycFeatureEntry(MockAccounts.userWalletId, IN_PROGRESS_SHEET_ORIGIN), any())
+            }
+            model.onDestroy()
+        }
+
+    @Test
     fun `GIVEN kyc rejected status WHEN clicked THEN modal shown and host notified`() = runTest {
         // Arrange
         val model = createModel(scope = this)
@@ -345,9 +370,9 @@ internal class TangemPayAccountsBlockModelTest {
             ),
         )
 
-    private fun createModel(scope: TestScope): TangemPayAccountsBlockModel {
+    private fun createModel(scope: TestScope, requests: Flow<SellVerification>? = null): TangemPayAccountsBlockModel {
         return TangemPayAccountsBlockModel(
-            paramsContainer = MutableParamsContainer(TangemPayAccountsBlockComponent.Params(callback = callback)),
+            paramsContainer = MutableParamsContainer(TangemPayAccountsBlockComponent.Params(callback, requests)),
             dispatchers = scope.createTestingCoroutineDispatcherProvider(),
             singleAccountStatusListSupplier = singleAccountStatusListSupplier,
             expandedAccountsHolder = expandedAccountsHolder,

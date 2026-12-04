@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.eligibility.country
 
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -167,6 +168,36 @@ internal class ResidencyListModelTest {
         verify(exactly = 1) {
             router.replaceCurrent(
                 KycFeatureEntry(USER_WALLET_ID, KycOrigin(source = KycSource.ONBOARDING, kycCase = null)),
+                any(),
+            )
+        }
+        verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN Sell residency WHEN KYC is approved THEN approved activation replaces residency`() = runTest {
+        // Arrange
+        coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns
+            customerInfo(KycStatus.APPROVED).right()
+        coEvery { getProductsAvailabilityUseCase(GERMANY.code, null) } returns
+            setOf(TangemPayProduct.BANKING_ACCOUNT).right()
+        val model = createModel(testScope = this, shouldPreserveStackThroughKyc = true)
+        advanceUntilIdle()
+
+        // Act
+        model.item(GERMANY.code).onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            router.replaceCurrent(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                    TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromUsdAccountSell(
+                        userWalletId = USER_WALLET_ID,
+                        isResidencyApproved = true,
+                    ),
+                ),
                 any(),
             )
         }

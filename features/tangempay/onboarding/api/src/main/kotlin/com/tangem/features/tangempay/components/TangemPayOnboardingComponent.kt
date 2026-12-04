@@ -13,7 +13,10 @@ interface TangemPayOnboardingComponent : ComposableContentComponent {
             val deeplink: String,
         ) : Params()
 
-        data class FromUsdAccountSell(val userWalletId: UserWalletId) : Params()
+        data class FromUsdAccountSell(
+            val userWalletId: UserWalletId,
+            val isResidencyApproved: Boolean = false,
+        ) : Params()
 
         data class ContinueOnboarding(
             val userWalletId: UserWalletId,

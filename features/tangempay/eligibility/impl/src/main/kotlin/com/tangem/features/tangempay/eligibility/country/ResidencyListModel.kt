@@ -1,5 +1,10 @@
 package com.tangem.features.tangempay.eligibility.country
 
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.domain.models.kyc.KycSource
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.features.kyc.KycFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import androidx.compose.runtime.Stable
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
@@ -192,14 +197,7 @@ internal class ResidencyListModel @Inject constructor(
                 releaseContinuing()
                 showError()
             },
-            ifRight = { customerInfo ->
-                router.continueToKyc(
-                    userWalletId = params.userWalletId,
-                    approved = customerInfo.kycStatus == KycStatus.APPROVED,
-                    preserveStack = params.shouldPreserveStackThroughKyc,
-                    onApproved = params.onCloseClick,
-                )
-            },
+            ifRight = { router.finishResidency(params, isApproved = it.kycStatus == KycStatus.APPROVED) },
         )
     }
 
@@ -362,5 +360,22 @@ internal class ResidencyListModel @Inject constructor(
     private fun allSectionTitle(): TextReference = when (params.step) {
         Step.Countries -> resourceReference(R.string.tangempay_residency_all_country)
         is Step.Regions -> resourceReference(R.string.tangempay_residency_all_state)
+    }
+}
+
+private fun Router.finishResidency(params: ResidencyListComponent.Params, isApproved: Boolean) {
+    val kyc = KycFeatureEntry(params.userWalletId, KycOrigin(source = KycSource.ONBOARDING, kycCase = null))
+    when {
+        params.shouldPreserveStackThroughKyc && isApproved -> replaceCurrent(
+            TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromUsdAccountSell(
+                    userWalletId = params.userWalletId,
+                    isResidencyApproved = true,
+                ),
+            ),
+        )
+        params.shouldPreserveStackThroughKyc -> replaceCurrent(kyc)
+        isApproved -> replaceAll(WalletFeatureEntry)
+        else -> replaceAll(WalletFeatureEntry, kyc)
     }
 }

@@ -1,5 +1,9 @@
 package com.tangem.features.tangempay.model
 
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent.SellVerification
+import com.tangem.features.kyc.KycFeatureEntry
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.text.style.TextDecoration
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -87,6 +91,15 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
 
     val kycRejectedModal: StateFlow<MessageModalUM?>
         field = MutableStateFlow(null)
+
+    init {
+        params.sellVerificationRequests?.onEach { request ->
+            when (request) {
+                is SellVerification.Pending -> onKycProgressClicked(request.userWalletId)
+                is SellVerification.Rejected -> onKycRejectedClicked(request.userWalletId, request.customerId)
+            }
+        }?.launchIn(modelScope)
+    }
 
     fun state(userWalletId: UserWalletId): StateFlow<TangemPayAccountsBlockUM> = states.getOrPut(userWalletId) {
         combine(
@@ -274,6 +287,10 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
     }
 
     private fun openOnboarding(userWalletId: UserWalletId, kycOrigin: KycOrigin) {
+        if (params.sellVerificationRequests != null) {
+            router.push(KycFeatureEntry(userWalletId, kycOrigin))
+            return
+        }
         router.push(
             TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
                 mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(

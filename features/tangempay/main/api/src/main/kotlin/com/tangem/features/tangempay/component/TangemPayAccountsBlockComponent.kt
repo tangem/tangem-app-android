@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.component
 
+import kotlinx.coroutines.flow.Flow
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -15,10 +16,17 @@ interface TangemPayAccountsBlockComponent {
     @Composable
     fun BottomSheets()
 
-    fun showVerificationStatus(userWalletId: UserWalletId)
-    fun showVerificationRejected(userWalletId: UserWalletId, customerId: String)
+    data class Params(
+        val callback: ModelCallback,
+        val sellVerificationRequests: Flow<SellVerification>? = null,
+    )
 
-    data class Params(val callback: ModelCallback)
+    sealed interface SellVerification {
+        val userWalletId: UserWalletId
+
+        data class Pending(override val userWalletId: UserWalletId) : SellVerification
+        data class Rejected(override val userWalletId: UserWalletId, val customerId: String) : SellVerification
+    }
 
     interface ModelCallback {
         fun onGroupExpanded()

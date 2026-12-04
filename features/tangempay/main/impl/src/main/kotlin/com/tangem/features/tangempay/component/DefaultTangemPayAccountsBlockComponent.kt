@@ -66,14 +66,6 @@ internal class DefaultTangemPayAccountsBlockComponent @AssistedInject constructo
         moneyAccountComponent.BottomSheet()
     }
 
-    override fun showVerificationStatus(userWalletId: UserWalletId) {
-        model.onKycProgressClicked(userWalletId)
-    }
-
-    override fun showVerificationRejected(userWalletId: UserWalletId, customerId: String) {
-        model.onKycRejectedClicked(userWalletId, customerId)
-    }
-
     @AssistedFactory
     interface Factory : TangemPayAccountsBlockComponent.Factory {
         override fun create(

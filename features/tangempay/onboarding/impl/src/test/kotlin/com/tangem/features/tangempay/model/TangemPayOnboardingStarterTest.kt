@@ -2,6 +2,7 @@
 
 package com.tangem.features.tangempay.model
 
+import com.tangem.features.tangempay.model.TangemPayOnboardingStarter.BackStack
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -602,7 +603,7 @@ internal class TangemPayOnboardingStarterTest {
             val keepingCallbacks = TangemPayOnboardingStarter.Callbacks(
                 onLoadingChange = { isLoading -> loadingChanges += isLoading },
                 onExit = { exitCount++ },
-                shouldKeepBackStack = true,
+                backStack = BackStack.KeepUntilKyc,
             )
 
             // Act
@@ -627,8 +628,7 @@ internal class TangemPayOnboardingStarterTest {
                 val sellCallbacks = TangemPayOnboardingStarter.Callbacks(
                     onLoadingChange = {},
                     onExit = {},
-                    shouldKeepBackStack = true,
-                    shouldPreserveStackThroughKyc = true,
+                    backStack = BackStack.KeepCaller,
                 )
 
                 // Act

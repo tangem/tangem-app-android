@@ -51,40 +51,40 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
     private val mutexMap = ConcurrentHashMap<UserWalletId, Mutex>()
 
     override suspend fun invoke(params: MoneyAccountStatusFetcher.Params): Either<Throwable, Unit> {
-        val userWalletId = params.userWalletId
-        val mutex = mutexMap.getOrPut(userWalletId, ::Mutex)
+        val mutex = mutexMap.getOrPut(params.userWalletId, ::Mutex)
         if (!mutex.tryLock()) {
             mutex.withLock {}
             return Unit.right()
         }
         return try {
-            runFetching(userWalletId).map {}
+            runFetching(params)
         } finally {
             mutex.unlock()
         }
     }
 
-    override suspend fun fetchStatus(userWalletId: UserWalletId): Either<Throwable, MoneyAccountStatusValue> =
-        mutexMap.getOrPut(userWalletId, ::Mutex).withLock { runFetching(userWalletId) }
-
-    private suspend fun runFetching(userWalletId: UserWalletId): Either<Throwable, MoneyAccountStatusValue> {
-        val account = Account.Money(userWalletId = userWalletId)
+    private suspend fun runFetching(params: MoneyAccountStatusFetcher.Params): Either<Throwable, Unit> {
+        val account = Account.Money(userWalletId = params.userWalletId)
         return Either.catchOn(dispatchers.default) {
-            val value = fetch(userWalletId)
             moneyAccountStatusesStore.store(
-                userWalletId = userWalletId,
-                status = AccountStatus.Money(account = account, value = value),
+                userWalletId = params.userWalletId,
+                status = AccountStatus.Money(
+                    account = account,
+                    value = fetch(params.userWalletId),
+                ),
             )
-            value
         }.onLeft {
             runSuspendCatching {
                 val cached = getCachedStatusOrNull(
-                    userWalletId = userWalletId,
+                    userWalletId = params.userWalletId,
                     error = MoneyAccountStatusValue.Error.Unavailable,
                 )
                 moneyAccountStatusesStore.store(
-                    userWalletId = userWalletId,
-                    status = AccountStatus.Money(account = account, value = cached ?: MoneyAccountStatusValue.Empty),
+                    userWalletId = params.userWalletId,
+                    status = AccountStatus.Money(
+                        account = account,
+                        value = cached ?: MoneyAccountStatusValue.Empty,
+                    ),
                 )
             }
         }
