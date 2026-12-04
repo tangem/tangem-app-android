@@ -1,26 +1,33 @@
 package com.tangem.features.onboarding.v2.addresssync.model
 
+import arrow.core.getOrElse
 import com.arkivanov.decompose.DelicateDecomposeApi
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.replaceCurrent
+import com.tangem.common.core.TangemSdkError
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.message.DialogMessage
+import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.core.ui.message.dialog.Dialogs
-import com.tangem.domain.account.supplier.MultiAccountListSupplier
+import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.domain.networks.multi.MultiNetworkStatusFetcher
 import com.tangem.domain.settings.CanUseBiometryUseCase
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.settings.ShouldShowAskBiometryUseCase
-import com.tangem.domain.staking.StakingIdFactory
-import com.tangem.domain.staking.multi.MultiStakingBalanceFetcher
 import com.tangem.domain.tokens.MultiWalletAccountListFetcher
+import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
+import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.usecase.DerivationOutcome
 import com.tangem.domain.wallets.usecase.DeriveCurrencyAndOwnerKeysUseCase
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
+import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.features.onboarding.v2.addresssync.navigation.AddressSyncStep
+import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.MultiWalletInnerNavigationState
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
@@ -28,8 +35,10 @@ import com.tangem.features.onboarding.v2.title.OnboardingTitle
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
-import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -42,11 +51,12 @@ internal class AddressSyncModel @Inject constructor(
     private val canUseBiometryUseCase: CanUseBiometryUseCase,
     private val shouldAskPermissionUseCase: ShouldAskPermissionUseCase,
     private val multiWalletAccountListFetcher: MultiWalletAccountListFetcher,
-    private val multiAccountListSupplier: MultiAccountListSupplier,
+    private val singleAccountListSupplier: SingleAccountListSupplier,
     private val deriveCurrencyAndOwnerKeysUseCase: DeriveCurrencyAndOwnerKeysUseCase,
-    private val multiNetworkStatusFetcher: MultiNetworkStatusFetcher,
-    private val multiStakingBalanceFetcher: MultiStakingBalanceFetcher,
-    private val stakingIdFactory: StakingIdFactory,
+    private val getUserWalletUseCase: GetUserWalletUseCase,
+    private val getWalletLinkStatusUseCase: GetWalletLinkStatusUseCase,
+    private val linkWalletToDeviceUseCase: LinkWalletToDeviceUseCase,
+    private val walletBalanceFetcher: WalletBalanceFetcher,
     private val uiMessageSender: UiMessageSender,
     paramsContainer: ParamsContainer,
 ) : Model() {
@@ -59,12 +69,14 @@ internal class AddressSyncModel @Inject constructor(
             value = AddressSyncState.Loading,
         )
 
+    private val currentStep = MutableStateFlow(AddressSyncStep.LOADING)
+
     init {
         params.innerNavigation.value = MultiWalletInnerNavigationState(
             stackSize = AddressSyncStep.ASK_BIOMETRY.pageNumber,
             stackMaxSize = ADDRESS_SYNC_MAX_STEPS,
         )
-        fetchWalletCrypto()
+        checkSyncRequired()
     }
 
     fun onIntent(intent: AddressSyncIntent) {
@@ -75,6 +87,7 @@ internal class AddressSyncModel @Inject constructor(
     }
 
     private fun nextScreen(next: AddressSyncIntent.Next) {
+        currentStep.value = next.step
         stackNavigation.replaceCurrent(configuration = next.step)
         updateStepperPage(next)
         updateTitle(next)
@@ -129,97 +142,130 @@ internal class AddressSyncModel @Inject constructor(
         }
     }
 
-    private fun fetchWalletCrypto() {
+    private fun checkSyncRequired() {
         modelScope.launch {
-            multiWalletAccountListFetcher(
+            val isSyncRequired = multiWalletAccountListFetcher(
                 params = MultiWalletAccountListFetcher.Params(userWalletId = walletId),
             ).fold(
-                ifLeft = {
-                    state.value = AddressSyncState.Exit
-                },
-                ifRight = {
-                    handleAddressSyncStep()
-                },
+                ifLeft = { false },
+                ifRight = { isSyncRequired(getCurrencies()) },
             )
+
+            if (isSyncRequired) {
+                state.value = AddressSyncState.Ready()
+            } else {
+                currentStep.first { it == AddressSyncStep.ADDRESS_SYNC }
+                state.value = AddressSyncState.Exit
+            }
         }
     }
 
-    private suspend fun handleAddressSyncStep() {
-        multiAccountListSupplier()
-            .map { accountLists ->
-                accountLists
-                    .first { it.userWalletId == walletId }
-                    .flattenCurrencies()
-            }
-            .onEach { currencies ->
-                val updatedState = if (currencies.isEmpty()) {
-                    AddressSyncState.Exit
-                } else {
-                    AddressSyncState.Success(currencies = currencies)
-                }
-                state.value = updatedState
-            }
-            .collect()
+    private suspend fun getCurrencies(): List<CryptoCurrency> {
+        return singleAccountListSupplier.getSyncOrNull(walletId)
+            ?.flattenCurrencies()
+            .orEmpty()
     }
+
+    private suspend fun isSyncRequired(currencies: List<CryptoCurrency>): Boolean {
+        val hasMissingKeys = deriveCurrencyAndOwnerKeysUseCase.hasMissingKeys(walletId, currencies)
+            .getOrElse { throwable ->
+                TangemLogger.e("Unable to check the wallet's missing keys", throwable)
+                true
+            }
+
+        return hasMissingKeys || !isLinked()
+    }
+
+    private suspend fun isLinked(): Boolean = getWalletLinkStatusUseCase(walletId).first()
 
     private fun startSyncing() {
+        if (state.value != AddressSyncState.Ready(isSyncing = false)) return
+
+        state.value = AddressSyncState.Ready(isSyncing = true)
         modelScope.launch {
-            val successWithLoading = (state.value as AddressSyncState.Success).copy(isButtonLoading = true)
-            state.value = successWithLoading
-            val cryptoCurrencies = successWithLoading.currencies
-            deriveCurrencyAndOwnerKeysUseCase(
-                userWalletId = walletId,
-                currencies = cryptoCurrencies,
-            ).fold(
-                ifLeft = { throwable ->
-                    state.value = successWithLoading.copy(
-                        isButtonLoading = false,
-                    )
-                    TangemLogger.e("Failed to derive public keys", throwable)
-                },
-                ifRight = { outcome ->
-                    when (outcome) {
-                        DerivationOutcome.NOTHING_DERIVED -> {
-                            state.value = successWithLoading.copy(isButtonLoading = false)
-                            uiMessageSender.send(Dialogs.wrongWalletTapped())
-                        }
-                        DerivationOutcome.DERIVED,
-                        DerivationOutcome.NOTHING_MISSING,
-                        -> {
-                            listOf(
-                                launch { fetchNetworks(cryptoCurrencies) },
-                                launch { fetchStaking(cryptoCurrencies) },
-                            ).joinAll()
-                            nextScreen(AddressSyncIntent.Next(step = AddressSyncStep.SUCCESS))
-                        }
+            val currencies = getCurrencies()
+            if (sync(currencies)) {
+                modelScope.launch { fetchWalletBalance() }
+                nextScreen(AddressSyncIntent.Next(step = AddressSyncStep.SUCCESS))
+            } else {
+                state.value = AddressSyncState.Ready(isSyncing = false)
+            }
+        }
+    }
+
+    private suspend fun sync(currencies: List<CryptoCurrency>): Boolean {
+        return deriveCurrencyAndOwnerKeysUseCase(userWalletId = walletId, currencies = currencies).fold(
+            ifLeft = { throwable ->
+                handleDerivationError(throwable)
+                false
+            },
+            ifRight = { outcome ->
+                when (outcome) {
+                    DerivationOutcome.DERIVED -> true
+                    DerivationOutcome.NOTHING_DERIVED -> {
+                        uiMessageSender.send(Dialogs.wrongWalletTapped())
+                        false
                     }
-                },
+                    DerivationOutcome.NOTHING_MISSING -> isLinked() || linkWallet()
+                }
+            },
+        )
+    }
+
+    private fun handleDerivationError(throwable: Throwable) {
+        when (throwable) {
+            is TangemSdkError.UserCancelled,
+            is TangemSdkError.WalletNotFound,
+            -> Unit
+            else -> showSyncFailed(message = "Unable to derive the wallet keys", throwable = throwable)
+        }
+    }
+
+    private suspend fun linkWallet(): Boolean {
+        val userWallet = getUserWalletUseCase(walletId).getOrElse { error ->
+            showSyncFailed(message = "Unable to get the wallet to link: $error")
+            return false
+        }
+
+        return linkWalletToDeviceUseCase(userWallet).fold(
+            ifLeft = { error ->
+                when (error) {
+                    WalletLinkError.NotSupported -> true
+                    WalletLinkError.Cancelled,
+                    WalletLinkError.WrongCard,
+                    -> false
+                    is WalletLinkError.Failed -> {
+                        showSyncFailed(message = "Unable to link the wallet: $error")
+                        false
+                    }
+                }
+            },
+            ifRight = { true },
+        )
+    }
+
+    private fun showSyncFailed(message: String, throwable: Throwable? = null) {
+        TangemLogger.e(message, throwable)
+        uiMessageSender.send(syncFailedDialog())
+    }
+
+    private fun syncFailedDialog(): DialogMessage = DialogMessage(
+        title = resourceReference(R.string.common_something_went_wrong),
+        message = resourceReference(R.string.common_try_again_later),
+        firstActionBuilder = {
+            EventMessageAction(title = resourceReference(R.string.alert_button_try_again), onClick = ::startSyncing)
+        },
+        secondActionBuilder = {
+            EventMessageAction(
+                title = resourceReference(R.string.common_later),
+                onClick = { state.value = AddressSyncState.Exit },
             )
-        }
-    }
+        },
+    )
 
-    private suspend fun fetchNetworks(cryptoCurrencies: List<CryptoCurrency>) {
-        multiNetworkStatusFetcher.invoke(
-            MultiNetworkStatusFetcher.Params(
-                userWalletId = walletId,
-                networks = cryptoCurrencies.map(CryptoCurrency::network).toSet(),
-            ),
-        )
-            .onLeft { TangemLogger.e("Unable to fetch networks: $it") }
-    }
-
-    private suspend fun fetchStaking(cryptoCurrencies: List<CryptoCurrency>) {
-        val stakingIds = cryptoCurrencies.mapNotNullTo(hashSetOf()) {
-            stakingIdFactory.create(userWalletId = walletId, cryptoCurrency = it).getOrNull()
-        }
-
-        multiStakingBalanceFetcher(
-            params = MultiStakingBalanceFetcher.Params(
-                userWalletId = walletId,
-                stakingIds = stakingIds,
-            ),
-        )
-            .onLeft { TangemLogger.e("Unable to fetch yield balances: $it") }
+    private suspend fun fetchWalletBalance() {
+        walletBalanceFetcher(WalletBalanceFetcher.Params(userWalletId = walletId))
+            .onLeft { TangemLogger.e("Unable to fetch the wallet balance", it) }
     }
 
     private companion object {

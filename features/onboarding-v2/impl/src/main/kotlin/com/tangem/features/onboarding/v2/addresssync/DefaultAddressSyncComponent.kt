@@ -115,8 +115,8 @@ internal class DefaultAddressSyncComponent(
                 val state by model.state.collectAsStateWithLifecycle()
                 when (state) {
                     AddressSyncState.Loading -> AddressSyncLoading()
-                    is AddressSyncState.Success -> AddressSyncButtonScreen(
-                        state = state as AddressSyncState.Success,
+                    is AddressSyncState.Ready -> AddressSyncButtonScreen(
+                        state = state as AddressSyncState.Ready,
                         onSyncClick = {
                             model.onIntent(AddressSyncIntent.Sync)
                         },

@@ -25,7 +25,7 @@ import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 internal fun AddressSyncButtonScreen(
-    state: AddressSyncState.Success,
+    state: AddressSyncState.Ready,
     onSyncClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -47,7 +47,7 @@ internal fun AddressSyncButtonScreen(
             text = resourceReference(R.string.onboarding_sync_wallet_button),
             size = TangemButton.Size.X12,
             iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_20),
-            isLoading = state.isButtonLoading,
+            isLoading = state.isSyncing,
             onClick = onSyncClick,
         ),
         modifier = modifier,
@@ -69,7 +69,7 @@ internal fun AddressSyncButtonScreen(
 private fun AddressSyncButtonScreenPreview() {
     TangemThemePreviewRedesign {
         AddressSyncButtonScreen(
-            state = AddressSyncState.Success(currencies = emptyList()),
+            state = AddressSyncState.Ready(),
             onSyncClick = {},
             modifier = Modifier.background(TangemTheme.colors3.bg.primary),
         )
