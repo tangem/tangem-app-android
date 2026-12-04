@@ -273,7 +273,6 @@ internal class SingleAccountStatusListProducerJointAccountsTest {
             address = NetworkAddress.Single(NetworkAddress.Address(value = SAFE, type = NetworkAddress.Address.Type.Primary)),
             amounts = mapOf(jointEthereum.id to NetworkStatus.Amount.Loaded(value = BigDecimal.TEN)),
             pendingTransactions = emptyMap(),
-            yieldSupplyStatuses = emptyMap(),
             source = StatusSource.ACTUAL,
         ),
     )

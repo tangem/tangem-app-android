@@ -12,6 +12,7 @@ import com.tangem.domain.yield.supply.isWrappedNative
 import com.tangem.domain.yield.supply.models.status.YieldModuleStatus
 import com.tangem.domain.yield.supply.models.status.findFor
 import com.tangem.domain.yield.supply.models.status.toYieldSupplyStatus
+import com.tangem.utils.extensions.orZero
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -65,13 +66,8 @@ class YieldModuleStatusContributionProvider(
         val networkAmount = (verified.amounts[currency.id] as? NetworkStatus.Amount.Loaded)?.value
             ?: return BigDecimal.ZERO
 
-        // An SDK not yet reading the wallet balance alone (or a network status cached before it did) reports an
-        // active token's amount as the module's effective balance and attaches its yield status
-        val isSuppliedInsideNetworkAmount = verified.yieldSupplyStatuses[currency.id]?.isActive == true
+        if (!isActive) return BigDecimal.ZERO
 
-        if (!isActive || isSuppliedInsideNetworkAmount) return BigDecimal.ZERO
-
-        // A position stored before it carried the paired total falls back to the supplied part until it is refreshed
-        return effectiveBalance?.minus(networkAmount) ?: effectiveProtocolBalance ?: BigDecimal.ZERO
+        return effectiveBalance?.minus(networkAmount).orZero()
     }
 }

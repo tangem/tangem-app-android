@@ -16,7 +16,7 @@ import java.math.BigDecimal
  * @property tokenAddress             token contract address, normalized with [normalizeEvmAddress]
  * @property effectiveProtocolBalance supplied balance excluding the service fee; read only for an active token
  * @property effectiveBalance         wallet + supplied balance, read alongside [effectiveProtocolBalance] in one SDK
- * call; read only for an active token, `null` in positions stored before it existed
+ * call; read only for an active token
  */
 data class YieldModuleStatus(
     val networkId: Network.ID,
