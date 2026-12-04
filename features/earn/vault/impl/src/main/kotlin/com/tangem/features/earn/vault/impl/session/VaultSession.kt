@@ -416,6 +416,7 @@ private fun isRepriced(old: VaultPlan, new: VaultPlan, networkId: String): Boole
         newGas == null ||
         newGas > oldGas ||
         new.withdrawMode != old.withdrawMode ||
+        new.withdrawal?.period != old.withdrawal?.period ||
         isExpectedLower(old = old.expectedAmount, new = new.expectedAmount)
 }
 

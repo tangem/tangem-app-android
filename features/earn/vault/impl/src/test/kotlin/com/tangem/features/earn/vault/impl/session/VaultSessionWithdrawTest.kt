@@ -211,6 +211,44 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
     }
 
     @Test
+    fun `GIVEN queued plan and longer market period now WHEN verify THEN changed`() = runTest {
+        // Arrange
+        val queued = verifiedWithdrawal(batchId = "withdraw-1", mode = EarnVaultMode.QUEUED)
+        coEvery { transactions.prepareWithdraw(userWallet, any(), any()) } returns Either.Right(queued)
+        every { transactions.build(queued, any()) } returns Either.Right(withdrawSteps)
+        val session = createSession()
+        val plan = session.prepare(withdraw, exactAmount, feeSelection).getOrNull() as VaultPlan
+        givenState(withdrawState.copy(market = withdrawState.market.copy(withdrawalPeriod = LONGER_HOURS.hours)))
+        advanceClock(61.seconds)
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        val longerPeriod = pluralReference(
+            R.plurals.earn_vault_withdrawal_period_up_to,
+            LONGER_HOURS,
+            wrappedList(LONGER_HOURS),
+        )
+        val expectedPlan = plan.copy(
+            rows = listOf(
+                EarnRow(
+                    label = resourceReference(R.string.earn_withdrawal_result_period),
+                    value = EarnValue.Text(longerPeriod),
+                ),
+            ),
+            notice = pluralReference(
+                R.plurals.earn_vault_withdrawal_queued_notice,
+                LONGER_HOURS,
+                wrappedList(LONGER_HOURS),
+            ),
+            preparedAt = plan.preparedAt + 61.seconds,
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = longerPeriod),
+        )
+        assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
+    }
+
+    @Test
     fun `GIVEN old plan and same mode and steps WHEN verify THEN verified with new batch`() = runTest {
         // Arrange
         val session = createSession()
@@ -754,6 +792,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
 
     private companion object {
         const val WITHDRAWAL_HOURS = 48
+        const val LONGER_HOURS = 72
         val INSTANT_PERIOD = resourceReference(R.string.earn_product_details_usually_instant)
         val QUEUED_PERIOD = pluralReference(
             R.plurals.earn_vault_withdrawal_period_up_to,
