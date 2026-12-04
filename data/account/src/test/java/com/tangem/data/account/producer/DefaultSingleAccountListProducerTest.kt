@@ -9,8 +9,11 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.core.flow.FlowProducerTools
 import com.tangem.domain.models.TokensSortType
 import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.MoneyAccountCurrency.EUR
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.getEmittedValues
@@ -49,6 +52,9 @@ class DefaultSingleAccountListProducerTest {
     private val polymarketOnboardedStore = mockk<PolymarketOnboardedStore> {
         every { isOnboarded(any()) } returns flowOf(false)
     }
+    private val moneyAccountFeatureToggles = mockk<MoneyAccountFeatureToggles> {
+        every { isEurEnabled } returns false
+    }
 
     private val producer = DefaultSingleAccountListProducer(
         params = SingleAccountListProducer.Params(userWalletId = userWalletId),
@@ -56,6 +62,7 @@ class DefaultSingleAccountListProducerTest {
         flowProducerTools = flowProducerTools,
         userWalletsListRepository = userWalletsListRepository,
         polymarketOnboardedStore = polymarketOnboardedStore,
+        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 
@@ -209,9 +216,44 @@ class DefaultSingleAccountListProducerTest {
         }
     }
 
+    @Test
+    fun `GIVEN EUR money account enabled WHEN produce THEN account list contains USD and EUR money accounts`() =
+        runTest {
+            // Arrange
+            val producer = createProducer(
+                toggles = mockk { every { isEurEnabled } returns true },
+            )
+            val accountList = AccountList.empty(userWalletId)
+            every { walletAccountListFlowFactory.create(userWalletId) } returns flowOf(accountList)
+
+            // Act
+            val actual = producer.produce().let(::getEmittedValues)
+
+            // Assert
+            val expected = accountList.withPaymentAndMoneyAccounts()
+                .plus(Account.Money(userWalletId, EUR))
+                .getOrElse { error("Unable to add EUR money account: $it") }
+            Truth.assertThat(actual).containsExactly(expected)
+        }
+
+    @Test
+    fun `GIVEN EUR money account disabled WHEN produce THEN account list contains only USD money account`() =
+        runTest {
+            // Arrange
+            val accountList = AccountList.empty(userWalletId)
+            every { walletAccountListFlowFactory.create(userWalletId) } returns flowOf(accountList)
+
+            // Act
+            val actual = producer.produce().let(::getEmittedValues)
+
+            // Assert
+            val moneyAccounts = actual.single().accounts.filterIsInstance<Account.Money>()
+            Truth.assertThat(moneyAccounts).containsExactly(Account.Money(userWalletId, USD))
+        }
+
     private fun AccountList.withPaymentAndMoneyAccounts(): AccountList = plus(Account.Payment(userWalletId))
         .getOrElse { error("Unable to add payment account: $it") }
-        .plus(Account.Money(userWalletId))
+        .plus(Account.Money(userWalletId, USD))
         .getOrElse { error("Unable to add money account: $it") }
 
     private fun AccountList.withPredictionAccount(): AccountList = plus(Account.Prediction(userWalletId))
@@ -223,6 +265,7 @@ class DefaultSingleAccountListProducerTest {
             every { isOnboarded(any()) } returns onboardedFlow
         },
         walletsRepository: UserWalletsListRepository = userWalletsListRepository,
+        toggles: MoneyAccountFeatureToggles = moneyAccountFeatureToggles,
     ): DefaultSingleAccountListProducer {
         return DefaultSingleAccountListProducer(
             params = SingleAccountListProducer.Params(userWalletId = userWalletId),
@@ -230,6 +273,7 @@ class DefaultSingleAccountListProducerTest {
             flowProducerTools = flowProducerTools,
             userWalletsListRepository = walletsRepository,
             polymarketOnboardedStore = onboardedStore,
+            moneyAccountFeatureToggles = toggles,
             dispatchers = TestingCoroutineDispatcherProvider(),
         )
     }

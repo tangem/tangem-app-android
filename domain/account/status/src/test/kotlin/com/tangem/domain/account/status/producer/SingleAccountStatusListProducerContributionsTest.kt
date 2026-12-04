@@ -194,7 +194,7 @@ internal class SingleAccountStatusListProducerContributionsTest {
                 every { this@mockk.invoke(userWalletId = id) } returns flowOf(mockk(relaxed = true))
             },
             moneyAccountStatusSupplier = mockk<MoneyAccountStatusSupplier> {
-                every { this@mockk.invoke(userWalletId = id) } returns flowOf(mockk(relaxed = true))
+                every { this@mockk.invoke(userWalletId = id, currency = any()) } returns flowOf(mockk(relaxed = true))
             },
             predictionAccountStatusSupplier = mockk<PredictionAccountStatusSupplier> {
                 every { this@mockk.invoke(userWalletId = id) } returns flowOf(PredictionAccountStatusValue.Loading)
