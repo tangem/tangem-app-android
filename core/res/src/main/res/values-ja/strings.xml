@@ -1705,6 +1705,15 @@
   <string name="money_account_send_send_button">%sを送金する</string>
   <string name="money_account_send_unavailable_description">5分後に再試行してください</string>
   <string name="money_account_send_unavailable_title">現在この操作は利用できません</string>
+  <string name="native_survey_comment_placeholder">入力してください</string>
+  <string name="native_survey_done_description">Tangemの改善に役立てます。</string>
+  <string name="native_survey_done_title">フィードバックありがとうございます</string>
+  <string name="native_survey_invite_description">ぜひご意見をお聞かせください。</string>
+  <string name="native_survey_invite_title">Tangemの使い心地はいかがですか？</string>
+  <string name="native_survey_nps_scale_hint">0は「まったくない」、10は「非常に高い」</string>
+  <string name="native_survey_optional">任意</string>
+  <string name="native_survey_send_feedback">フィードバックを送信</string>
+  <string name="native_survey_share_feedback">意見を伝える</string>
   <string name="news_all_news">すべてのニュース</string>
   <string name="news_like">いいね</string>
   <plurals name="news_published_hours_ago">

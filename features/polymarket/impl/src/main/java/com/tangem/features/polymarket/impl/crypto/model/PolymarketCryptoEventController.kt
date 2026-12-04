@@ -15,8 +15,8 @@ import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
 import com.tangem.features.polymarket.impl.common.secondTicks
-import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
@@ -50,7 +50,7 @@ internal class PolymarketCryptoEventController(
     private val getEvent: GetPolymarketEventUseCase,
     private val observePrices: ObservePolymarketCryptoPricesUseCase,
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase,
-    private val positions: PolymarketCryptoPositions,
+    private val positions: PolymarketEventPositions,
     private val clock: PolymarketServerClock,
     private val onStaleData: () -> Unit,
 ) {
@@ -79,8 +79,7 @@ internal class PolymarketCryptoEventController(
     private val quoteJob = JobHolder()
 
     init {
-        scope.launch { positions.held.collect { publish() } }
-        scope.launch { positions.confirming.collect { publish() } }
+        scope.launch { positions.state.collect { publish() } }
     }
 
     /** Reads the event the screen was opened with; also the retry after [PolymarketCryptoEventState.Failed]. */
@@ -115,8 +114,6 @@ internal class PolymarketCryptoEventController(
 
     fun goToLive() = choose { it.goToLive(clock.nowMillis()) }
 
-    fun onOrderPlaced(placement: PolymarketQuickOrderPlacement) = positions.onOrderPlaced(placement)
-
     private fun show(event: PolymarketEvent) {
         val loaded = PolymarketCryptoWindows.of(event)
         if (loaded == null) {
@@ -137,6 +134,7 @@ internal class PolymarketCryptoEventController(
         followPrices()
         followQuotes()
         followPositions()
+        positions.resume()
     }
 
     private fun stop() {
@@ -146,7 +144,7 @@ internal class PolymarketCryptoEventController(
         switchJob.cancel()
         priceJob.cancel()
         quoteJob.cancel()
-        positions.stop()
+        positions.pause()
     }
 
     private fun onTick(nowMillis: Long) {
@@ -326,7 +324,10 @@ internal class PolymarketCryptoEventController(
     private fun followPositions() {
         val shown = windows ?: return
         val isEnded = shown.phaseAt(clock.nowMillis()) == PolymarketCryptoWindowPhase.ENDED
-        positions.follow(market = shown.shown.markets.firstOrNull()?.takeUnless { isEnded })
+        val market = shown.shown.markets.firstOrNull()?.takeUnless { isEnded }
+        val conditionId = market?.conditionId
+        val assetIds = market?.outcomes.orEmpty().map { it.assetId }.filter(String::isNotBlank)
+        positions.follow(if (conditionId == null) emptyMap() else assetIds.associateWith { conditionId })
     }
 
     private suspend fun fetch(eventId: String): Either<PolymarketEventError, PolymarketEvent> {
@@ -345,8 +346,8 @@ internal class PolymarketCryptoEventController(
             points = points,
             isPriceUnavailable = isPriceUnavailable,
             quotes = quotes,
-            positions = positions.held.value,
-            confirming = positions.confirming.value,
+            positions = positions.state.value.positions,
+            confirming = positions.state.value.confirming,
         )
     }
 

@@ -3,6 +3,7 @@ package com.tangem.data.txhistory.list
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.model.FinishedJointOperation
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
 import com.tangem.domain.jointaccount.safe.JointOperationYieldResolver
 import com.tangem.domain.models.account.Account
@@ -85,6 +86,8 @@ internal class FinishedJointOperations @Inject constructor(
                 network = currency.network,
                 safeAddress = safeAddress,
             )
+            // A withdraw only closes another operation and is not a row of its own
+            ?.takeUnless { yield -> yield.intent is JointYieldIntent.Withdraw }
             ?.let { yield -> JointOperationTx.Yield(operation = this, yield = yield, txInfo = null) }
     }
 }

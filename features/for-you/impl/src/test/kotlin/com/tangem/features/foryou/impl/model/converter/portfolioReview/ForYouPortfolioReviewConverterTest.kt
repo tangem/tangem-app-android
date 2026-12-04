@@ -1,8 +1,8 @@
 package com.tangem.features.foryou.impl.model.converter.portfolioReview
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.ds.badge.TangemBadgeColor
-import com.tangem.core.ui.ds.badge.TangemBadgeUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.pluralReference
@@ -885,7 +885,7 @@ internal class ForYouPortfolioReviewConverterTest {
             // Assert
             val badge = result.tokenList.single().assetBadge()
             assertThat(badge?.text).isEqualTo(resourceReference(R.string.common_positive))
-            assertThat(badge?.color).isEqualTo(TangemBadgeColor.Green)
+            assertThat(badge?.status).isEqualTo(TangemBadge.Status.Success)
         }
 
         @Test
@@ -946,7 +946,7 @@ internal class ForYouPortfolioReviewConverterTest {
             // Assert
             val badge = result.tokenList.single().assetBadge()
             assertThat(badge?.text).isEqualTo(resourceReference(R.string.common_negative))
-            assertThat(badge?.color).isEqualTo(TangemBadgeColor.Red)
+            assertThat(badge?.status).isEqualTo(TangemBadge.Status.Error)
         }
 
         @Test
@@ -966,7 +966,7 @@ internal class ForYouPortfolioReviewConverterTest {
             // Assert
             val badge = result.tokenList.single().assetBadge()
             assertThat(badge?.text).isEqualTo(resourceReference(R.string.common_neutral))
-            assertThat(badge?.color).isEqualTo(TangemBadgeColor.Blue)
+            assertThat(badge?.status).isEqualTo(TangemBadge.Status.Info)
         }
 
         @Test

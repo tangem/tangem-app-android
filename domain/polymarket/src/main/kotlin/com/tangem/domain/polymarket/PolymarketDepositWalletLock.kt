@@ -5,6 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStore
+import com.tangem.domain.polymarket.sessionkey.isAuthorizationInFlight
 import com.tangem.domain.polymarket.signing.PolymarketRelayerDeadline
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -21,7 +22,7 @@ class PolymarketDepositWalletLock(
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
     private val withdrawals: PredictionWithdrawalStore,
     private val appScope: CoroutineScope,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     private val holders = ConcurrentHashMap<UserWalletId, MutableStateFlow<Holder?>>()
@@ -110,14 +111,10 @@ class PolymarketDepositWalletLock(
         isOwnWithdrawal: Boolean,
         replacing: Busy?,
     ): Busy? = heldBy(userWalletId)?.takeIf { it != replacing }
-        ?: Busy.FAST_TRADING_CHANGE.takeIf { isBatch && isAuthorizationPending(userWalletId) }
+        ?: Busy.FAST_TRADING_CHANGE.takeIf {
+            isBatch && pendingAuthorizations.isAuthorizationInFlight(userWalletId, clock)
+        }
         ?: Busy.WITHDRAWAL.takeIf { !isOwnWithdrawal && isWithdrawalHolding(userWalletId) }
-
-    private suspend fun isAuthorizationPending(userWalletId: UserWalletId): Boolean =
-        pendingAuthorizations.get(userWalletId).fold(
-            ifLeft = { true },
-            ifRight = { pending -> pending?.isInFlight(clock.millis()) == true },
-        )
 
     private suspend fun isWithdrawalHolding(userWalletId: UserWalletId): Boolean =
         runSuspendCatching { withdrawals.get(userWalletId) }.fold(

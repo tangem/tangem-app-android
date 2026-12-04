@@ -6,4 +6,5 @@ import com.tangem.domain.models.wallet.UserWalletId
 data class CollectiblesFeatureEntry(
     val userWalletId: UserWalletId,
     val startRoute: CollectiblesStartRoute,
+    val source: CollectiblesEntrySource,
 ) : FeatureEntry

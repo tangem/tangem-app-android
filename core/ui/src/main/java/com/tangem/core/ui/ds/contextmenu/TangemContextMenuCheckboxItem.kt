@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.SpacerW
-import com.tangem.core.ui.ds.checkbox.TangemCheckbox
+import com.tangem.core.ui.ds2.checkbox.TangemCheckmark
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.resolveReference
@@ -41,11 +41,9 @@ fun TangemContextMenuCheckboxItem(title: TextReference, isChecked: Boolean, onCl
             maxLines = 1,
         )
         SpacerW(8.dp)
-        TangemCheckbox(
-            modifier = Modifier,
-            isRounded = true,
-            isChecked = isChecked,
-            onCheckedChange = { onClick() },
+        TangemCheckmark(
+            checked = isChecked,
+            onCheckedChange = null,
         )
     }
 }

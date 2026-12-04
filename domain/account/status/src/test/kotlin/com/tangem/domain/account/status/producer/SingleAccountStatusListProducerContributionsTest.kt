@@ -98,7 +98,6 @@ internal class SingleAccountStatusListProducerContributionsTest {
             effectiveProtocolBalance = BigDecimal("7"),
         )
         assertThat(status.value.yieldSupply).isEqualTo(expectedStatus)
-        assertThat(status.value.yieldSupplyStatus).isNull()
         assertThat(status.value.contributions).containsExactly(
             YieldSupplyContribution(status = expectedStatus, source = StatusSource.ONLY_CACHE),
         )
@@ -106,9 +105,9 @@ internal class SingleAccountStatusListProducerContributionsTest {
     }
 
     @Test
-    fun `GIVEN supplied funds inside the network amount WHEN produced with positions THEN they are not added again`() =
+    fun `GIVEN network amount equal to the position total WHEN produced THEN amount stays the position total`() =
         runTest {
-            // Act — today's SDK: amount 10 already holds the supplied funds
+            // Act
             val status = produceCurrencyStatus(currency = yieldToken)
 
             // Assert
@@ -117,14 +116,13 @@ internal class SingleAccountStatusListProducerContributionsTest {
         }
 
     @Test
-    fun `GIVEN no yield position WHEN produced THEN network yield status is ignored`() =
+    fun `GIVEN no yield position WHEN produced THEN no yield contribution`() =
         runTest {
             // Act
             val status = produceCurrencyStatus(currency = yieldToken, positions = emptySet())
 
             // Assert
             assertThat(status.value.yieldSupply).isNull()
-            assertThat(status.value.yieldSupplyStatus).isNull()
             assertThat(status.value.contributions).isEmpty()
         }
 
@@ -250,13 +248,6 @@ internal class SingleAccountStatusListProducerContributionsTest {
         contractAddress = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
     )
 
-    private val networkYieldStatus = YieldSupplyStatus(
-        isActive = true,
-        isInitialized = true,
-        isAllowedToSpend = true,
-        effectiveProtocolBalance = BigDecimal("4"),
-    )
-
     private val yieldPosition = YieldModuleStatus(
         networkId = yieldToken.network.id,
         tokenAddress = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
@@ -294,7 +285,6 @@ internal class SingleAccountStatusListProducerContributionsTest {
             ),
             amounts = mapOf(currency.id to NetworkStatus.Amount.Loaded(value = BigDecimal.TEN)),
             pendingTransactions = emptyMap(),
-            yieldSupplyStatuses = mapOf(yieldToken.id to networkYieldStatus),
             source = StatusSource.ACTUAL,
         ),
     )

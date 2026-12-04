@@ -1,10 +1,12 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketAddFundsComponent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetConfig
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -23,6 +25,7 @@ internal class PlacePredictionAmountModel @Inject constructor(
     private val router: Router,
     override val dispatchers: CoroutineDispatcherProvider,
     quoteEngineFactory: PlacePredictionQuoteEngine.Factory,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model(), PlacePredictionAmountIntents, PolymarketAddFundsComponent.ModelCallback {
 
     private val params = paramsContainer.require<PlacePredictionComponent.Params>()
@@ -34,6 +37,10 @@ internal class PlacePredictionAmountModel @Inject constructor(
 
     val fundingSheetNavigation: SlotNavigation<PolymarketFundingSheetConfig>
         get() = quoteEngine.addFunds.navigation
+
+    init {
+        analyticsEventHandler.send(PredictionsAnalyticsEvent.OrderScreenOpened(order = params.analyticsOrder))
+    }
 
     fun onResume() {
         quoteEngine.onResume()
@@ -61,6 +68,7 @@ internal class PlacePredictionAmountModel @Inject constructor(
     }
 
     override fun onAddFundsClick() {
+        analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds())
         quoteEngine.addFunds.onAddFundsClick()
     }
 
@@ -84,7 +92,13 @@ internal class PlacePredictionAmountModel @Inject constructor(
     override fun onLiveMarketClick() {
         val liveEventId = uiState.value.liveWindowEventId ?: return
 
-        router.replaceCurrent(PolymarketRoute.EventDetails(eventId = liveEventId, userWalletId = params.userWalletId))
+        router.replaceCurrent(
+            PolymarketRoute.EventDetails(
+                eventId = liveEventId,
+                userWalletId = params.userWalletId,
+                analyticsCategory = params.orderOrigin.category,
+            ),
+        )
     }
 
     override fun onNextClick() {

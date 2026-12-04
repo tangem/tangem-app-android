@@ -542,7 +542,6 @@ internal class YieldSupplyRewardsBannerModelTest {
             amount = BigDecimal.TEN,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
-            yieldSupplyStatus = null,
             networkAddress = NetworkAddress.Single(
                 defaultAddress = NetworkAddress.Address(
                     value = USER_ADDRESS,

@@ -5,6 +5,7 @@ import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
@@ -70,6 +71,7 @@ internal class CollectiblesDeepLinkHandler @Inject constructor(
     private fun Entry.Open.toRoute(): CollectiblesFeatureEntry = CollectiblesFeatureEntry(
         userWalletId = userWalletId,
         startRoute = if (isOnboardingRequired) CollectiblesStartRoute.Onboarding else CollectiblesStartRoute.Main,
+        source = CollectiblesEntrySource.Deeplink,
     )
 
     companion object {

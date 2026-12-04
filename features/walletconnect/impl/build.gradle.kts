@@ -13,6 +13,7 @@ android {
 
 dependencies {
     implementation(projects.features.commonFeatures.api)
+    implementation(projects.features.jointAccount.api)
     implementation(projects.features.walletconnect.api)
     implementation(projects.features.mcp.api)
     implementation(projects.features.send.api)

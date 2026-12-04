@@ -9,8 +9,8 @@ import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
-import com.tangem.core.ui.ds.badge.TangemBadgeColor
-import com.tangem.core.ui.ds.badge.TangemBadgeUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
@@ -966,7 +966,7 @@ internal class ForYouModelTest {
                 // Assert
                 val badge = model.assetBadge()
                 assertThat(badge?.text).isEqualTo(resourceReference(R.string.common_positive))
-                assertThat(badge?.color).isEqualTo(TangemBadgeColor.Green)
+                assertThat(badge?.status).isEqualTo(TangemBadge.Status.Success)
             }
 
         @Test
@@ -987,7 +987,7 @@ internal class ForYouModelTest {
             // Assert
             val badge = model.assetBadge()
             assertThat(badge?.text).isEqualTo(resourceReference(R.string.common_negative))
-            assertThat(badge?.color).isEqualTo(TangemBadgeColor.Red)
+            assertThat(badge?.status).isEqualTo(TangemBadge.Status.Error)
         }
 
         @Test

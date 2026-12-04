@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.containers.pullToRefresh.getPullToRefreshIndicatorOffset
-import com.tangem.core.ui.ds.TangemPagerIndicator
+import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingAppBarBehavior
 
 private const val MIN_SCALE = 0.75f
@@ -61,7 +61,7 @@ internal fun WalletPagerIndicator(
                 .alpha(alpha),
             contentAlignment = Alignment.TopCenter,
         ) {
-            TangemPagerIndicator(
+            TangemPagination(
                 pagerState = pagerState,
                 modifier = Modifier
                     .padding(top = topOffset)

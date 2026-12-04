@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.deeplink
 
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.tangempay.deeplink.TangemPayMainDeepLinkHandler.Companion.CUSTOMER_WALLET_ID_KEY
 import com.tangem.features.tangempay.deeplink.TangemPayMainDeepLinkHandler.Companion.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -180,7 +181,8 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
 
     private suspend fun refreshAndCheckMoneyAccount(walletId: UserWalletId): Boolean {
         moneyAccountStatusFetcher(MoneyAccountStatusFetcher.Params(walletId))
-        return moneyAccountStatusSupplier(walletId).firstOrNull()?.value is MoneyAccountStatusValue.Account
+        return moneyAccountStatusSupplier(walletId, MoneyAccountCurrency.USD).firstOrNull()?.value is
+        MoneyAccountStatusValue.Account
     }
 }
 

@@ -95,6 +95,7 @@ data class CustomerInfo(
         val status: Status,
         val specificationDataType: SpecificationDataType,
         val paymentAccountType: PaymentAccountType,
+        val bankingAccountCurrency: BankingAccountCurrency?,
     ) {
         enum class Status {
             NEW,
@@ -129,6 +130,21 @@ data class CustomerInfo(
                     "COLLATERAL_CARD" -> COLLATERAL_CARD
                     "COLLATERAL_BANKING_ACCOUNT" -> COLLATERAL_BANKING_ACCOUNT
                     "COLLATERAL_VIRTUAL_ACCOUNT" -> COLLATERAL_VIRTUAL_ACCOUNT
+                    else -> UNKNOWN
+                }
+            }
+        }
+
+        enum class BankingAccountCurrency {
+            USD,
+            EUR,
+            UNKNOWN,
+            ;
+
+            companion object {
+                fun fromString(value: String) = when (value.uppercase(Locale.US)) {
+                    "USD" -> USD
+                    "EUR" -> EUR
                     else -> UNKNOWN
                 }
             }

@@ -1,8 +1,11 @@
 package com.tangem.features.collectibles.impl.machinedetails.model.transformer
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.features.collectibles.impl.createNft
 import com.tangem.features.collectibles.impl.createNftsBatchListState
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
@@ -13,6 +16,7 @@ import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CollectiblesPrizePoolTransformerTest {
@@ -45,6 +49,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         val transformer = CollectiblesPrizePoolTransformer(
             batchListState = model.batchListState,
             onReloadClick = {},
+            onNextPageRetryClick = {},
             onPrizeClick = {},
         )
 
@@ -66,7 +71,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         )
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}, onPrizeClick = {}).transform(content)
+        val actual = createTransformer(batchListState).transform(content)
 
         // Assert
         val pool = (actual as CollectiblesMachineDetailsUM.Content).prizePool
@@ -87,7 +92,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         )
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}, onPrizeClick = {}).transform(content)
+        val actual = createTransformer(batchListState).transform(content)
 
         // Assert
         val pool = (actual as CollectiblesMachineDetailsUM.Content).prizePool
@@ -108,8 +113,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         val batchListState = createNftsBatchListState(status = PaginationStatus.InitialLoading)
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = onReloadClick, onPrizeClick = {})
-            .transform(error)
+        val actual = createTransformer(batchListState, onReloadClick = onReloadClick).transform(error)
 
         // Assert
         assertThat((actual as CollectiblesMachineDetailsUM.Content).prizePool).isEqualTo(
@@ -127,12 +131,69 @@ internal class CollectiblesPrizePoolTransformerTest {
         val loading = CollectiblesMachineDetailsUM.Loading(onCloseClick = {})
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(createNftsBatchListState(), onReloadClick = {}, onPrizeClick = {})
-            .transform(loading)
+        val actual = createTransformer(createNftsBatchListState()).transform(loading)
 
         // Assert
         assertThat(actual).isSameInstanceAs(loading)
     }
+
+    @ParameterizedTest
+    @MethodSource("provideNextPageModels")
+    fun nextPage(model: NextPageModel) {
+        // Arrange
+        val onNextPageRetryClick = {}
+        val batchListState = createNftsBatchListState(status = model.status)
+
+        // Act
+        val actual = createTransformer(batchListState, onNextPageRetryClick = onNextPageRetryClick).transform(content)
+
+        // Assert
+        val pool = (actual as CollectiblesMachineDetailsUM.Content).prizePool
+        val expected = model.expected(onNextPageRetryClick)
+        assertThat((pool as CollectiblesMachineDetailsUM.PrizePoolUM.Content).nextPage).isEqualTo(expected)
+    }
+
+    private fun createTransformer(
+        batchListState: CollectibleGachaMachineNftsBatchListState,
+        onReloadClick: () -> Unit = {},
+        onNextPageRetryClick: () -> Unit = {},
+    ) = CollectiblesPrizePoolTransformer(
+        batchListState = batchListState,
+        onReloadClick = onReloadClick,
+        onNextPageRetryClick = onNextPageRetryClick,
+        onPrizeClick = {},
+    )
+
+    internal data class NextPageModel(
+        val status: PaginationStatus<List<CollectibleNft>>,
+        val expected: (onRetryClick: () -> Unit) -> CollectiblesMachineDetailsUM.NextPageUM,
+    )
+
+    private fun provideNextPageModels() = listOf(
+        NextPageModel(
+            status = PaginationStatus.NextBatchLoading,
+            expected = { CollectiblesMachineDetailsUM.NextPageUM.Loading },
+        ),
+        NextPageModel(
+            status = PaginationStatus.Paginating(
+                BatchFetchResult.Success(data = listOf(createNft()), isEmpty = false, isLast = false),
+            ),
+            expected = { CollectiblesMachineDetailsUM.NextPageUM.Idle },
+        ),
+        NextPageModel(
+            status = PaginationStatus.Paginating(BatchFetchResult.Error(IllegalStateException("boom"))),
+            expected = { onRetryClick ->
+                CollectiblesMachineDetailsUM.NextPageUM.Error(
+                    message = resourceReference(R.string.common_unable_to_load),
+                    onRetryClick = onRetryClick,
+                )
+            },
+        ),
+        NextPageModel(
+            status = PaginationStatus.EndOfPagination,
+            expected = { CollectiblesMachineDetailsUM.NextPageUM.Idle },
+        ),
+    )
 
     internal data class TestModel(
         val batchListState: CollectibleGachaMachineNftsBatchListState,

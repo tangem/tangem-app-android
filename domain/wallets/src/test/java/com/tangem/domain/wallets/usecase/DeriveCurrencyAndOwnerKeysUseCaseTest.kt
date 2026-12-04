@@ -18,6 +18,7 @@ import com.tangem.test.core.ProvideTestModels
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -269,4 +270,62 @@ internal class DeriveCurrencyAndOwnerKeysUseCaseTest {
         // Assert
         assertThat(actual.leftOrNull()).isEqualTo(error)
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class HasMissingKeys {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN missing derivations WHEN hasMissingKeys THEN answers without deriving`(model: HasMissingKeysModel) =
+            runTest {
+                // Arrange
+                coEvery { derivationsRepository.findMissingDerivations(userWalletId, currencies) } returns
+                    model.currencyDerivations
+                coEvery { jointOwnerKeysRepository.findMissingOwnerKeyDerivations(userWalletId) } returns
+                    model.jointDerivations
+                coEvery { collectiblesOwnerKeysRepository.findMissingOwnerKeyDerivation(userWalletId) } returns
+                    model.collectiblesDerivations
+
+                // Act
+                val actual = useCase.hasMissingKeys(userWalletId, currencies)
+
+                // Assert
+                assertThat(actual.getOrNull()).isEqualTo(model.expected)
+                coVerify(exactly = 0) {
+                    derivationsRepository.derivePublicKeys(userWalletId = any(), derivations = any())
+                }
+            }
+
+        @Test
+        fun `GIVEN lookup throws WHEN hasMissingKeys THEN returns the error`() = runTest {
+            // Arrange
+            val error = IllegalStateException("lookup failed")
+            coEvery { derivationsRepository.findMissingDerivations(userWalletId, currencies) } throws error
+
+            // Act
+            val actual = useCase.hasMissingKeys(userWalletId, currencies)
+
+            // Assert
+            assertThat(actual.leftOrNull()).isEqualTo(error)
+        }
+
+        private fun provideTestModels() = listOf(
+            HasMissingKeysModel(currencyDerivations = mapOf(currencySeedKey to listOf(currencyPath)), expected = true),
+            HasMissingKeysModel(jointDerivations = mapOf(jointSeedKey to listOf(jointPath)), expected = true),
+            HasMissingKeysModel(
+                collectiblesDerivations = mapOf(solanaSeedKey to listOf(collectiblesPath)),
+                expected = true,
+            ),
+            HasMissingKeysModel(currencyDerivations = mapOf(currencySeedKey to emptyList()), expected = false),
+            HasMissingKeysModel(expected = false),
+        )
+    }
+
+    internal data class HasMissingKeysModel(
+        val currencyDerivations: Map<ByteArrayKey, List<DerivationPath>> = emptyMap(),
+        val jointDerivations: Map<ByteArrayKey, List<DerivationPath>> = emptyMap(),
+        val collectiblesDerivations: Map<ByteArrayKey, List<DerivationPath>> = emptyMap(),
+        val expected: Boolean,
+    )
 }

@@ -439,8 +439,9 @@ class CryptoCurrencyExtensionsTest {
         contributions: List<BalanceContribution> = emptyList(),
     ): CryptoCurrencyStatus {
         val value = mockk<CryptoCurrencyStatus.Value> {
-            every { this@mockk.yieldSupplyStatus } returns yieldSupplyStatus
-            every { this@mockk.contributions } returns contributions
+            every { this@mockk.contributions } returns contributions + listOfNotNull(
+                yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+            )
             every { this@mockk.amount } returns amount
             every { this@mockk.fiatRate } returns fiatRate
         }

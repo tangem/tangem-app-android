@@ -18,6 +18,7 @@ sealed class OnrampQuote {
         val minFromAmount: OnrampAmount?,
         val maxFromAmount: OnrampAmount?,
         val isRestricted: Boolean = false,
+        val maxDurationSeconds: Long?,
     ) : OnrampQuote()
 
     data class AmountError(

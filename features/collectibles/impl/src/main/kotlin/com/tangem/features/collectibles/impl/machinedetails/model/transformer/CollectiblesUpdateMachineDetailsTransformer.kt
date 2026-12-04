@@ -35,6 +35,7 @@ internal class CollectiblesUpdateMachineDetailsTransformer(
                 buyButton = CollectiblesBuyButtonConverter(machine).convert(CollectiblesBuyButtonState.Ready),
                 onBuyClick = onBuyClick,
             ),
+            recentOpenings = previousContent?.recentOpenings ?: CollectiblesMachineDetailsUM.RecentOpeningsUM.Hidden,
         )
     }
 }

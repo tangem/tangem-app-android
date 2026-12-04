@@ -34,6 +34,7 @@ import com.tangem.core.ui.res.generated.icons.ic_clock_24
 import com.tangem.core.ui.res.generated.icons.ic_stack_24
 import com.tangem.core.ui.test.SelectPaymentMethodBottomSheetTestTags
 import com.tangem.domain.onramp.model.OnrampPaymentMethod
+import com.tangem.domain.onramp.model.OnrampProcessingTime
 import com.tangem.domain.onramp.model.PaymentMethodStatus
 import com.tangem.domain.onramp.model.PaymentMethodType
 import com.tangem.features.onramp.alloffers.entity.AllOffersPaymentMethodUM
@@ -114,7 +115,10 @@ private fun PaymentMethodBodyDs(methodUM: AllOffersPaymentMethodUM, modifier: Mo
                     ) {
                         ProvidersCountBlockInfoDs(providersCount = methodUM.providersCount)
                         SpacerW(4.dp)
-                        TimingBlockInfoDs(speed = methodUM.methodConfig.method.type.getProcessingSpeed())
+                        TimingBlockInfoDs(
+                            speed = methodUM.methodConfig.method.type.getProcessingSpeed(),
+                            processingTime = methodUM.processingTime,
+                        )
                     }
                 }
                 is PaymentMethodStatus.Unavailable -> {
@@ -285,7 +289,7 @@ private fun ChipRowDs(content: @Composable RowScope.() -> Unit) {
 
 @RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun TimingBlockInfoDs(speed: PaymentMethodType.PaymentSpeed) {
+private fun TimingBlockInfoDs(speed: PaymentMethodType.PaymentSpeed, processingTime: OnrampProcessingTime?) {
     ChipRowDs {
         Icon(
             modifier = Modifier
@@ -296,7 +300,7 @@ private fun TimingBlockInfoDs(speed: PaymentMethodType.PaymentSpeed) {
             contentDescription = null,
         )
         SpacerW(4.dp)
-        TimingBlock(speed)
+        TimingBlock(speed = speed, processingTime = processingTime)
     }
 }
 

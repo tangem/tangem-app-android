@@ -10,6 +10,7 @@ internal data class TesterActionsContentState(
     val usedeskTokenTtlUM: UsedeskTokenTtlUM,
     val shareLogsUM: ShareLogsUM,
     val upgradeBannerThresholdUM: UpgradeBannerThresholdUM,
+    val adOfferToolsUM: AdOfferToolsUM,
     val onBackClick: () -> Unit,
 ) {
     @Immutable
@@ -45,5 +46,13 @@ internal data class TesterActionsContentState(
     data class UpgradeBannerThresholdUM(
         val onCheckUsdBalance: (BigDecimal) -> Unit,
         val onResetClick: () -> Unit,
+    )
+
+    @Immutable
+    data class AdOfferToolsUM(
+        val storedKey: String?,
+        val onSendClick: (deepLinkValue: String, deepLinkSub1: String, deepLinkSub2: String) -> Unit,
+        val onClearKeyClick: () -> Unit,
+        val onRestartClick: () -> Unit,
     )
 }

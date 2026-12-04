@@ -14,16 +14,14 @@ import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.flicker
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
-import com.tangem.core.ui.ds.badge.TangemBadgeColor
-import com.tangem.core.ui.ds.badge.TangemBadgeUM
+import com.tangem.core.ui.ds2.image.TangemIcon
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.accountrow.TangemAccountRow
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.expandable.ExpandableRowRevealItem
 import com.tangem.core.ui.ds2.expandablerow.TangemExpandableRow
-import com.tangem.core.ui.ds2.image.TangemIcon
-import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.row.*
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
@@ -163,7 +161,7 @@ private fun ForYouTokenRow(row: TangemTokenRowUM, segmentColor: DonutSegmentColo
                     if (title.isBadgeLoading) {
                         TangemShimmer(modifier = Modifier.size(width = 56.dp, height = 16.dp))
                     } else {
-                        title.badge?.let { badge -> SentimentBadge(badge = badge) }
+                        title.badge?.let { badge -> TangemBadge(badgeUM = badge) }
                     }
                 }
             }
@@ -223,21 +221,6 @@ private fun TangemTokenRowUM.EndContentUM.slot(role: TangemRowTextRole): (@Compo
             content.endIcons.fastForEach { TangemIcon(tangemIconUM = it, modifier = Modifier.size(16.dp)) }
         }
     }
-}
-
-@Composable
-private fun SentimentBadge(badge: TangemBadgeUM) {
-    TangemBadge(
-        text = badge.text,
-        variant = TangemBadge.Variant.Tinted,
-        status = when (badge.color) {
-            TangemBadgeColor.Green, TangemBadgeColor.GreenAlt -> TangemBadge.Status.Success
-            TangemBadgeColor.Red -> TangemBadge.Status.Error
-            TangemBadgeColor.Blue -> TangemBadge.Status.Info
-            TangemBadgeColor.Gray -> TangemBadge.Status.Neutral
-        },
-        size = TangemBadge.Size.X4,
-    )
 }
 
 private fun TangemTokenRowUM.toExpandableState(): TangemExpandableRow.State {

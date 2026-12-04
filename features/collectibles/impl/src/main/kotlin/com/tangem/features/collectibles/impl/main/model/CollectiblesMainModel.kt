@@ -3,6 +3,7 @@ package com.tangem.features.collectibles.impl.main.model
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -28,6 +29,11 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ErrorSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.PackUnopenedSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ReceiveMethod
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
@@ -86,6 +92,7 @@ internal class CollectiblesMainModel @Inject constructor(
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory,
     private val storiesPreloader: CollectiblesStoriesPreloader,
     private val getViewedTokenReceiveWarningUseCase: GetViewedTokenReceiveWarningUseCase,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -131,6 +138,10 @@ internal class CollectiblesMainModel @Inject constructor(
         storiesPreloader.preload()
     }
 
+    fun onScreenShown() {
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.AccountScreenOpened(params.entrySource))
+    }
+
     fun onScreenResumed() {
         modelScope.launch {
             collectiblesAccountStatusFetcher(CollectiblesAccountStatusFetcher.Params(params.userWalletId))
@@ -147,16 +158,22 @@ internal class CollectiblesMainModel @Inject constructor(
         val readyToOpen = pendingPacks.firstNotNullOfOrNull { it as? CollectiblePendingPack.ReadyToOpen }
 
         when {
-            readyToOpen != null -> bottomSheetNavigation.activate(
-                CollectiblesMainBottomSheetConfig.PackUnopened(
-                    txId = readyToOpen.txId,
-                    machineId = readyToOpen.machineId,
-                    isTurboModeEnabled = readyToOpen.isTurboModeEnabled,
-                ),
-            )
-            pendingPacks.any { it is CollectiblePendingPack.PaymentInProgress } -> bottomSheetNavigation.activate(
-                CollectiblesMainBottomSheetConfig.PaymentInProgress,
-            )
+            readyToOpen != null -> {
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.PackUnopenedShown(PackUnopenedSource.AccountScreen),
+                )
+                bottomSheetNavigation.activate(
+                    CollectiblesMainBottomSheetConfig.PackUnopened(
+                        txId = readyToOpen.txId,
+                        machineId = readyToOpen.machineId,
+                        isTurboModeEnabled = readyToOpen.isTurboModeEnabled,
+                    ),
+                )
+            }
+            pendingPacks.any { it is CollectiblePendingPack.PaymentInProgress } -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.PaymentInProgressShown())
+                bottomSheetNavigation.activate(CollectiblesMainBottomSheetConfig.PaymentInProgress)
+            }
             else -> router.push(CollectiblesRoute.MachineDetails(externalId = externalId))
         }
     }
@@ -224,8 +241,17 @@ internal class CollectiblesMainModel @Inject constructor(
     private fun refreshRegion() {
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId, skipCache = true)
-            val description = (status as? CollectiblesRegionStatus.Restricted)
-                ?.let { restricted -> regionRestrictionDescription(restricted.countryCode) }
+            val restricted = status as? CollectiblesRegionStatus.Restricted
+            // No banner yet: report it once when it appears, not on every refresh while it stays
+            if (restricted != null && uiState.value.regionRestrictionDescription == null) {
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(
+                        restricted.countryCode,
+                        RegionRestrictionSource.Main,
+                    ),
+                )
+            }
+            val description = restricted?.let { regionRestrictionDescription(it.countryCode) }
             uiState.update { state -> state.copy(regionRestrictionDescription = description) }
         }
     }
@@ -298,6 +324,9 @@ internal class CollectiblesMainModel @Inject constructor(
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
             val isAllowed = handleRegionStatus(status) { countryCode ->
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(countryCode, RegionRestrictionSource.Funding),
+                )
                 bottomSheetNavigation.activate(CollectiblesMainBottomSheetConfig.RegionRestricted(countryCode))
             }
             if (!isAllowed) return@launch
@@ -311,6 +340,7 @@ internal class CollectiblesMainModel @Inject constructor(
     }
 
     fun onFromTangemWalletClick() {
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.AddFundsClicked(ReceiveMethod.Wallet))
         val vault = vaultStatus ?: return sendUnknownErrorMessage()
 
         bottomSheetNavigation.dismiss()
@@ -330,6 +360,7 @@ internal class CollectiblesMainModel @Inject constructor(
     }
 
     fun onFromAnotherWalletClick() {
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.AddFundsClicked(ReceiveMethod.ExternalWallet))
         val vault = vaultStatus ?: return sendUnknownErrorMessage()
 
         modelScope.launch {
@@ -346,6 +377,7 @@ internal class CollectiblesMainModel @Inject constructor(
     }
 
     private fun onWithdrawalClick() {
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.WithdrawalClicked())
         val vault = vaultStatus ?: return sendUnknownErrorMessage()
 
         router.push(
@@ -387,13 +419,14 @@ internal class CollectiblesMainModel @Inject constructor(
     private fun onRelinkClick() {
         if (isRelinkLoading()) return
 
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.RelinkAccountClicked())
         setRelinkLoading(true)
 
         modelScope.launch {
             val userWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)
 
             if (userWallet == null) {
-                sendUnknownErrorMessage()
+                onRelinkFailed()
             } else {
                 createOrReactivateCollectiblesAccountUseCase(userWallet).onLeft(::onVaultActionFailed)
             }
@@ -413,6 +446,11 @@ internal class CollectiblesMainModel @Inject constructor(
         // A card refusal is already on the NFC sheet, and a cancellation is the user's own choice: neither needs one
         if (failure is CollectiblesAccountError.CardError || failure is CollectiblesAccountError.Cancelled) return
 
-        messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_unknown_error)))
+        onRelinkFailed()
+    }
+
+    private fun onRelinkFailed() {
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Relink))
+        sendUnknownErrorMessage()
     }
 }
