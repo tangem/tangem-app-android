@@ -1,7 +1,7 @@
 package com.tangem.features.polymarket.impl.soccer.ui
 
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.extensions.TextReference
