@@ -383,7 +383,9 @@ class AccountCreationTest : BaseTestCase() {
                 onDetailsScreen { topAppBarBackButton.clickWithAssertion() }
             }
 
-            scrollToAccountOnLoadedMainScreen(createdAccountName)
+            step("Scroll to account '$createdAccountName' once the main screen has loaded") {
+                scrollToAccountOnLoadedMainScreen(createdAccountName)
+            }
             step("Assert accounts mode is on main: account '$createdAccountName' section is visible") {
                 onMainScreen { findAccountSectionByName(createdAccountName).assertIsDisplayed() }
             }
@@ -454,7 +456,9 @@ class AccountCreationTest : BaseTestCase() {
             step("Navigate back to main screen") {
                 onDetailsScreen { topAppBarBackButton.clickWithAssertion() }
             }
-            scrollToAccountOnLoadedMainScreen(createdAccountName)
+            step("Scroll to account '$createdAccountName' once the main screen has loaded") {
+                scrollToAccountOnLoadedMainScreen(createdAccountName)
+            }
             step("Expand empty account '$createdAccountName' section") {
                 onMainScreen {
                     findAccountSectionByName(createdAccountName).clickAndWaitFor(
