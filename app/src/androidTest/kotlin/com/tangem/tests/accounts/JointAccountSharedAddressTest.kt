@@ -3,17 +3,13 @@ package com.tangem.tests.accounts
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.SECOND_SVS_SEED_PHRASE_12
 import com.tangem.common.constants.TestConstants.SVS_SEED_PHRASE_12
-import com.tangem.common.constants.TestConstants.USER_TOKENS_API_SCENARIO
-import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.configtoggle.FeatureToggles
 import com.tangem.scenarios.assertDisplayedAddressEqualsIgnoringCase
 import com.tangem.scenarios.expandAccountAndOpenToken
 import com.tangem.scenarios.goToQrCodeBottomSheet
-import com.tangem.scenarios.openMainScreenWithExistingHotWallet
+import com.tangem.scenarios.openMainScreenWithJointAccount
 import com.tangem.scenarios.openReceiveViaAddFunds
 import com.tangem.scenarios.pullToRefreshMainScreen
-import com.tangem.scenarios.synchronizeAddresses
-import com.tangem.scenarios.waitForAddressesGenerated
 import com.tangem.screens.onMainScreen
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.qameta.allure.kotlin.AllureId
@@ -49,16 +45,7 @@ class JointAccountSharedAddressTest : BaseTestCase() {
 
     private fun assertMemberSeesSafeAddress(seedPhrase: String) {
         setupHooks().run {
-            step("Set WireMock scenario '$USER_TOKENS_API_SCENARIO' to '$jointActiveState'") {
-                setWireMockScenarioState(USER_TOKENS_API_SCENARIO, jointActiveState)
-            }
-            step("Open 'Main' screen with existing hot wallet") {
-                openMainScreenWithExistingHotWallet(seedPhrase)
-            }
-            step("Generate missing addresses") {
-                synchronizeAddresses(assertBalance = false)
-                waitForAddressesGenerated()
-            }
+            openMainScreenWithJointAccount(seedPhrase, jointActiveState)
             step("Pull to refresh 'Main' screen") {
                 pullToRefreshMainScreen()
             }
