@@ -19,8 +19,7 @@ import com.tangem.core.ui.message.modal.messageModalUM
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_28
-
-private const val PARTNER_NAME = "Collector Crypt"
+import com.tangem.features.collectibles.impl.common.COLLECTIBLES_PROVIDER_NAME
 
 @Composable
 internal fun CollectiblesPhysicalDeliveryComingSoonSheet(onPartnerClick: () -> Unit, onDismiss: () -> Unit) {
@@ -50,8 +49,8 @@ private fun physicalDeliveryComingSoonModalUM(linkColor: Color, onPartnerClick: 
 
 private fun partnerLink(linkColor: Color, onClick: () -> Unit) = annotatedReference(
     buildAnnotatedString {
-        withLink(LinkAnnotation.Clickable(tag = PARTNER_NAME, linkInteractionListener = { onClick() })) {
-            withStyle(SpanStyle(color = linkColor)) { append(PARTNER_NAME) }
+        withLink(LinkAnnotation.Clickable(tag = COLLECTIBLES_PROVIDER_NAME, linkInteractionListener = { onClick() })) {
+            withStyle(SpanStyle(color = linkColor)) { append(COLLECTIBLES_PROVIDER_NAME) }
         }
     },
 )
