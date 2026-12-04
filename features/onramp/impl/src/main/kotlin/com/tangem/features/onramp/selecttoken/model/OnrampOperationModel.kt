@@ -5,7 +5,6 @@ import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -23,6 +22,7 @@ import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.onramp.impl.R
+import com.tangem.features.onramp.selecttoken.OnrampOperationAnalyticsEvent
 import com.tangem.features.onramp.selecttoken.OnrampOperationComponent.Params
 import com.tangem.features.onramp.selecttoken.entity.OnrampOperationUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -58,8 +58,8 @@ internal class OnrampOperationModel @Inject constructor(
     init {
         analyticsEventHandler.send(
             event = when (params) {
-                is Params.Buy -> MainScreenAnalyticsEvent.BuyScreenOpened()
-                is Params.Sell -> MainScreenAnalyticsEvent.SellScreenOpened()
+                is Params.Buy -> OnrampOperationAnalyticsEvent.BuyScreenOpened()
+                is Params.Sell -> OnrampOperationAnalyticsEvent.SellScreenOpened()
             },
         )
     }
@@ -68,8 +68,8 @@ internal class OnrampOperationModel @Inject constructor(
         val currencySymbol = status.currency.symbol
         analyticsEventHandler.send(
             event = when (params) {
-                is Params.Buy -> MainScreenAnalyticsEvent.BuyTokenClicked(currencySymbol = currencySymbol)
-                is Params.Sell -> MainScreenAnalyticsEvent.SellTokenClicked(currencySymbol = currencySymbol)
+                is Params.Buy -> OnrampOperationAnalyticsEvent.BuyTokenClicked(currencySymbol = currencySymbol)
+                is Params.Sell -> OnrampOperationAnalyticsEvent.SellTokenClicked(currencySymbol = currencySymbol)
             },
         )
 
@@ -85,7 +85,7 @@ internal class OnrampOperationModel @Inject constructor(
 
             if (unavailabilityReason == ScenarioUnavailabilityReason.None) {
                 analyticsEventHandler.send(
-                    event = MainScreenAnalyticsEvent.HotTokenClicked(currencySymbol = status.currency.symbol),
+                    event = OnrampOperationAnalyticsEvent.HotTokenClicked(currencySymbol = status.currency.symbol),
                 )
 
                 selectTokenIfDemoModeOff(status)
@@ -140,7 +140,7 @@ internal class OnrampOperationModel @Inject constructor(
 
     private fun onBackClick() {
         analyticsEventHandler.send(
-            event = MainScreenAnalyticsEvent.ButtonClose(
+            event = OnrampOperationAnalyticsEvent.ButtonClose(
                 source = when (params) {
                     is Params.Buy -> AnalyticsParam.ScreensSources.Buy
                     is Params.Sell -> AnalyticsParam.ScreensSources.Sell
