@@ -12,6 +12,7 @@ import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent
 import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent.IntentType
 import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent.Reason
 import com.tangem.domain.mcp.repository.McpRepository
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.swap.models.ExchangeIntent
 import com.tangem.domain.swap.models.ExchangeIntentError
@@ -142,16 +143,20 @@ internal class ExchangeIntentModel @Inject constructor(
 
     private suspend fun showProcessed(walletId: UserWalletId, intent: ExchangeIntent) {
         TangemLogger.i("Exchange intent ${params.intentId} has already been carried out")
-        val holdings = holdingsResolver.resolve(
-            userWalletId = walletId,
-            intent = intent,
-        ) as? ExchangeIntentHoldings.Both
+        val holdings = holdingsResolver.resolve(userWalletId = walletId, intent = intent)
+        val both = holdings as? ExchangeIntentHoldings.Both
+        val heldFrom = when (holdings) {
+            is ExchangeIntentHoldings.Both -> holdings.from
+            is ExchangeIntentHoldings.MissingTo -> holdings.from
+            else -> null
+        }
         val status = processedConverter.convert(
             ExchangeIntentProcessedConverter.Input(
                 intent = intent,
-                from = holdings?.from,
-                to = holdings?.to,
+                from = both?.from,
+                to = both?.to,
                 onClose = ::onClose,
+                onToTransactions = heldFrom?.let { from -> { onToTransactions(walletId = walletId, currency = from) } },
             ),
         )
 
@@ -221,6 +226,21 @@ internal class ExchangeIntentModel @Inject constructor(
 
         openSwap(route)
         router.pop()
+    }
+
+    private fun onToTransactions(walletId: UserWalletId, currency: CryptoCurrency) {
+        if (!finish()) return
+        val route = AppRoute.CurrencyDetails(userWalletId = walletId, currency = currency)
+
+        router.navigate(
+            transformer = { stack ->
+                val withoutSheet = stack.dropLast(1)
+                when {
+                    route in withoutSheet -> withoutSheet.take(withoutSheet.lastIndexOf(route) + 1)
+                    else -> withoutSheet + route
+                }
+            },
+        )
     }
 
     /** Opens Swap in place of an open one, unless that one is an account flow: it is a different one using Swap. */

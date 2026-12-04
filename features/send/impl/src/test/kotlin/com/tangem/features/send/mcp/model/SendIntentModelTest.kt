@@ -318,10 +318,55 @@ internal class SendIntentModelTest {
         }
 
     @Test
-    fun `GIVEN intent already carried out WHEN model created THEN processed sheet names the send and closes once`() =
+    fun `GIVEN intent already carried out WHEN model created THEN processed sheet names the send`() = runTest {
+        // Arrange
+        coEvery { getSendIntentUseCase(INTENT_ID) } returns intent.copy(isHandled = true).right()
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val status = model.shownStatus()
+
+        // Assert
+        assertThat(status.variant).isEqualTo(TangemModalStatus.Variant.Info)
+        assertThat(status.title).isEqualTo(resourceReference(R.string.mcp_intent_processed_title))
+        assertThat(status.subtitle).isEqualTo(
+            resourceReference(R.string.mcp_send_intent_processed_subtitle, wrappedList("42.00\u00a0USDT")),
+        )
+        assertThat(status.primaryButton.text).isEqualTo(resourceReference(R.string.mcp_intent_to_transactions))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN intent already carried out WHEN To transactions THEN the token screen replaces the sheet once`() =
         runTest {
             // Arrange
             coEvery { getSendIntentUseCase(INTENT_ID) } returns intent.copy(isHandled = true).right()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val sheetRoute = AppRoute.Swap(userWalletId = walletId, screenSource = "Main")
+            rootStack = listOf(sheetRoute, sheetRoute.copy(screenSource = "Intent"))
+
+            // Act
+            val status = model.shownStatus()
+            status.primaryButton.onClick()
+            status.primaryButton.onClick()
+
+            // Assert
+            assertThat(rootStack).containsExactly(
+                sheetRoute,
+                AppRoute.CurrencyDetails(userWalletId = walletId, currency = usdt),
+            ).inOrder()
+            verify(exactly = 1) { router.navigate(any(), any()) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN intent already carried out and not sent from the wallet WHEN model created THEN Got it closes once`() =
+        runTest {
+            // Arrange
+            coEvery { getSendIntentUseCase(INTENT_ID) } returns intent.copy(isHandled = true).right()
+            coEvery { sourceResolver.resolve(walletId, any()) } returns SendIntentSource.TokenMissing
 
             // Act
             val model = createModel(testScope = this)
@@ -331,11 +376,6 @@ internal class SendIntentModelTest {
             status.primaryButton.onClick()
 
             // Assert
-            assertThat(status.variant).isEqualTo(TangemModalStatus.Variant.Info)
-            assertThat(status.title).isEqualTo(resourceReference(R.string.mcp_intent_processed_title))
-            assertThat(status.subtitle).isEqualTo(
-                resourceReference(R.string.mcp_send_intent_processed_subtitle, wrappedList("42.00\u00a0USDT")),
-            )
             assertThat(status.primaryButton.text).isEqualTo(resourceReference(R.string.common_got_it))
             verify(exactly = 1) { router.pop(any()) }
             model.onDestroy()
