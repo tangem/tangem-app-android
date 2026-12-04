@@ -50,16 +50,11 @@ internal class YieldSupplySmartGas @Inject constructor(
     }
 
     /** Matches iOS: the fee currency opens for picking only when the list would offer more than one. */
-    suspend fun hasFeeCurrencyChoice(
-        userWallet: UserWallet,
-        cryptoCurrencyStatus: CryptoCurrencyStatus,
-        enteringYieldTokenId: CryptoCurrency.ID? = null,
-    ): Boolean {
+    suspend fun hasFeeCurrencyChoice(userWallet: UserWallet, cryptoCurrencyStatus: CryptoCurrencyStatus): Boolean {
         return getAvailableFeeTokensUseCase(
             userWallet = userWallet,
             network = cryptoCurrencyStatus.currency.network,
             sentCurrencyStatus = cryptoCurrencyStatus,
-            enteringYieldTokenId = enteringYieldTokenId,
         ).fold(ifLeft = { false }, ifRight = { it.tokens.size > 1 })
     }
 

@@ -20,16 +20,13 @@ dependencies {
     api(projects.domain.moneyAccount)
     api(projects.domain.models)
     api(projects.domain.networks)
-    api(projects.domain.nft) // AND_18965_PLUGGABLE_BALANCE_SOURCES_ENABLED
     api(projects.domain.referral)
-    api(projects.domain.staking) // AND_18965_PLUGGABLE_BALANCE_SOURCES_ENABLED
     api(projects.domain.tokens)
     api(projects.domain.tokens.models)
     api(projects.domain.tangempay)
     api(projects.domain.walletManager)
     api(projects.domain.wallets)
     api(projects.core.analytics)
-    api(projects.domain.yieldSupply.models)
     api(deps.arrow.core)
     api(deps.kotlin.coroutines)
 
