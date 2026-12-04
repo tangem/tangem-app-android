@@ -8,6 +8,9 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
+import com.tangem.domain.models.account.MoneyAccountCurrency.EUR
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWallet
@@ -34,7 +37,7 @@ internal class MoneyAccountStatusesStoreTest {
     @Test
     fun `GIVEN statuses for two wallets WHEN clear one THEN only it is cleared from both stores`() = runTest {
         // Arrange
-        val persistenceDataStore = MockStateDataStore<WalletIdWithMoneyAccountStatusDM>(default = emptyMap())
+        val persistenceDataStore = MockStateDataStore<MoneyAccountKeyWithStatusDM>(default = emptyMap())
         val store = createStore(persistenceDataStore)
         advanceUntilIdle()
         store.storeEmpty(WALLET_A)
@@ -46,15 +49,15 @@ internal class MoneyAccountStatusesStoreTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(store.getSyncOrNull(WALLET_A)).isNull()
-        assertThat(store.getSyncOrNull(WALLET_B)).isNotNull()
+        assertThat(store.getSyncOrNull(WALLET_A, USD)).isNull()
+        assertThat(store.getSyncOrNull(WALLET_B, USD)).isNotNull()
         assertThat(persistenceDataStore.data.first().keys).containsExactly(WALLET_B.stringValue)
     }
 
     @Test
     fun `GIVEN statuses for two wallets WHEN clear both THEN both cleared from both stores`() = runTest {
         // Arrange
-        val persistenceDataStore = MockStateDataStore<WalletIdWithMoneyAccountStatusDM>(default = emptyMap())
+        val persistenceDataStore = MockStateDataStore<MoneyAccountKeyWithStatusDM>(default = emptyMap())
         val store = createStore(persistenceDataStore)
         advanceUntilIdle()
         store.storeEmpty(WALLET_A)
@@ -66,25 +69,25 @@ internal class MoneyAccountStatusesStoreTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(store.getSyncOrNull(WALLET_A)).isNull()
-        assertThat(store.getSyncOrNull(WALLET_B)).isNull()
+        assertThat(store.getSyncOrNull(WALLET_A, USD)).isNull()
+        assertThat(store.getSyncOrNull(WALLET_B, USD)).isNull()
         assertThat(persistenceDataStore.data.first()).isEmpty()
     }
 
     @Test
     fun `GIVEN persisted status still restoring WHEN getSyncOrNull THEN returns cached status`() = runTest {
         // Arrange
-        val persistenceDataStore = MockStateDataStore<WalletIdWithMoneyAccountStatusDM>(
+        val persistenceDataStore = MockStateDataStore<MoneyAccountKeyWithStatusDM>(
             default = mapOf(WALLET_A.stringValue to MoneyAccountStatusValueDM.Failed(customerId = CUSTOMER_ID)),
         )
         val store = createStore(DelayedReadDataStore(persistenceDataStore, readDelayMillis = RESTORE_DELAY_MS))
 
         // Act
-        val actual = store.getSyncOrNull(WALLET_A)
+        val actual = store.getSyncOrNull(WALLET_A, USD)
 
         // Assert
         val expected = AccountStatus.Money(
-            account = Account.Money(WALLET_A),
+            account = Account.Money(WALLET_A, USD),
             value = MoneyAccountStatusValue.Onboarding.Failed(
                 source = StatusSource.CACHE,
                 customerId = CUSTOMER_ID,
@@ -97,7 +100,7 @@ internal class MoneyAccountStatusesStoreTest {
     @Test
     fun `GIVEN persisted status still restoring WHEN store THEN restored cache does not overwrite it`() = runTest {
         // Arrange
-        val persistenceDataStore = MockStateDataStore<WalletIdWithMoneyAccountStatusDM>(
+        val persistenceDataStore = MockStateDataStore<MoneyAccountKeyWithStatusDM>(
             default = mapOf(WALLET_A.stringValue to MoneyAccountStatusValueDM.Failed(customerId = CUSTOMER_ID)),
         )
         val store = createStore(DelayedReadDataStore(persistenceDataStore, readDelayMillis = RESTORE_DELAY_MS))
@@ -107,8 +110,11 @@ internal class MoneyAccountStatusesStoreTest {
         advanceUntilIdle()
 
         // Assert
-        val expected = AccountStatus.Money(account = Account.Money(WALLET_A), value = MoneyAccountStatusValue.Empty)
-        assertThat(store.getSyncOrNull(WALLET_A)).isEqualTo(expected)
+        val expected = AccountStatus.Money(
+            account = Account.Money(WALLET_A, USD),
+            value = MoneyAccountStatusValue.Empty,
+        )
+        assertThat(store.getSyncOrNull(WALLET_A, USD)).isEqualTo(expected)
         assertThat(persistenceDataStore.data.first())
             .containsExactly(WALLET_A.stringValue, MoneyAccountStatusValueDM.Empty)
     }
@@ -124,13 +130,13 @@ internal class MoneyAccountStatusesStoreTest {
                     CRYPTO_CURRENCY
                 }
             }
-            val persistenceDataStore = MockStateDataStore<WalletIdWithMoneyAccountStatusDM>(
+            val persistenceDataStore = MockStateDataStore<MoneyAccountKeyWithStatusDM>(
                 default = mapOf(WALLET_A.stringValue to activeAccountDM()),
             )
             val store = createStore(persistenceDataStore, userWallets, currencyFactory)
 
             // Act
-            val actual = async { store.getSyncOrNull(WALLET_A) }
+            val actual = async { store.getSyncOrNull(WALLET_A, USD) }
             advanceUntilIdle()
             val isCompletedBeforeWalletsLoaded = actual.isCompleted
             userWallets.value = emptyList()
@@ -155,12 +161,12 @@ internal class MoneyAccountStatusesStoreTest {
                 WALLET_A.stringValue to activeAccountDM(),
                 WALLET_B.stringValue to activeAccountDM(),
             )
-            val persistenceDataStore = MockStateDataStore<WalletIdWithMoneyAccountStatusDM>(default = persistedStatuses)
+            val persistenceDataStore = MockStateDataStore<MoneyAccountKeyWithStatusDM>(default = persistedStatuses)
             val store = createStore(persistenceDataStore, currencyFactory = currencyFactory)
 
             // Act
-            val actualA = store.getSyncOrNull(WALLET_A)
-            val actualB = store.getSyncOrNull(WALLET_B)
+            val actualA = store.getSyncOrNull(WALLET_A, USD)
+            val actualB = store.getSyncOrNull(WALLET_B, USD)
 
             // Assert
             assertThat(actualA).isNull()
@@ -168,12 +174,87 @@ internal class MoneyAccountStatusesStoreTest {
             assertThat(persistenceDataStore.data.first()).isEqualTo(persistedStatuses)
         }
 
+    @Test
+    fun `GIVEN USD and EUR statuses of one wallet WHEN store THEN they are kept under separate keys`() = runTest {
+        // Arrange
+        val persistenceDataStore = MockStateDataStore<MoneyAccountKeyWithStatusDM>(default = emptyMap())
+        val store = createStore(persistenceDataStore)
+        advanceUntilIdle()
+
+        // Act
+        store.store(
+            statuses = listOf(
+                AccountStatus.Money(Account.Money(WALLET_A, USD), MoneyAccountStatusValue.Empty),
+                AccountStatus.Money(Account.Money(WALLET_A, EUR), MoneyAccountStatusValue.Empty),
+            ),
+        )
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(store.getSyncOrNull(WALLET_A, USD))
+            .isEqualTo(AccountStatus.Money(Account.Money(WALLET_A, USD), MoneyAccountStatusValue.Empty))
+        assertThat(store.getSyncOrNull(WALLET_A, EUR))
+            .isEqualTo(AccountStatus.Money(Account.Money(WALLET_A, EUR), MoneyAccountStatusValue.Empty))
+        assertThat(persistenceDataStore.data.first().keys)
+            .containsExactly(WALLET_A.stringValue, "eur_${WALLET_A.stringValue}")
+    }
+
+    @Test
+    fun `GIVEN USD and EUR statuses WHEN clear wallet THEN both currencies are cleared`() = runTest {
+        // Arrange
+        val persistenceDataStore = MockStateDataStore<MoneyAccountKeyWithStatusDM>(default = emptyMap())
+        val store = createStore(persistenceDataStore)
+        advanceUntilIdle()
+        store.storeEmpty(WALLET_A, USD)
+        store.storeEmpty(WALLET_A, EUR)
+        advanceUntilIdle()
+
+        // Act
+        store.clear(listOf(WALLET_A))
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(store.getSyncOrNull(WALLET_A, USD)).isNull()
+        assertThat(store.getSyncOrNull(WALLET_A, EUR)).isNull()
+        assertThat(persistenceDataStore.data.first()).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN persisted USD and EUR statuses WHEN restored THEN each is bound to its currency account`() = runTest {
+        // Arrange
+        val persistenceDataStore = MockStateDataStore<MoneyAccountKeyWithStatusDM>(
+            default = mapOf(
+                WALLET_A.stringValue to MoneyAccountStatusValueDM.Empty,
+                "eur_${WALLET_A.stringValue}" to MoneyAccountStatusValueDM.Failed(customerId = CUSTOMER_ID),
+            ),
+        )
+        val store = createStore(persistenceDataStore)
+
+        // Act
+        val actualUsd = store.getSyncOrNull(WALLET_A, USD)
+        val actualEur = store.getSyncOrNull(WALLET_A, EUR)
+
+        // Assert
+        assertThat(actualUsd)
+            .isEqualTo(AccountStatus.Money(Account.Money(WALLET_A, USD), MoneyAccountStatusValue.Empty))
+        assertThat(actualEur).isEqualTo(
+            AccountStatus.Money(
+                account = Account.Money(WALLET_A, EUR),
+                value = MoneyAccountStatusValue.Onboarding.Failed(
+                    source = StatusSource.CACHE,
+                    customerId = CUSTOMER_ID,
+                    reason = MoneyAccountStatusValue.Onboarding.Failed.Reason.UNKNOWN,
+                ),
+            ),
+        )
+    }
+
     private fun TestScope.createStore(
-        persistenceDataStore: DataStore<WalletIdWithMoneyAccountStatusDM>,
+        persistenceDataStore: DataStore<MoneyAccountKeyWithStatusDM>,
         userWallets: MutableStateFlow<List<UserWallet>?> = MutableStateFlow(emptyList()),
         currencyFactory: MoneyAccountCurrencyFactory = mockk(relaxed = true),
     ) = MoneyAccountStatusesStore(
-        runtimeStore = RuntimeSharedStore<WalletIdWithMoneyAccountStatus>(),
+        runtimeStore = RuntimeSharedStore<MoneyAccountKeyWithStatus>(),
         persistenceDataStore = persistenceDataStore,
         converter = MoneyAccountStatusValueDMConverter(moneyAccountCurrencyFactory = currencyFactory),
         userWalletsListRepository = mockk<UserWalletsListRepository> {
@@ -189,7 +270,7 @@ internal class MoneyAccountStatusesStoreTest {
     )
 
     private fun cachedActiveStatus(userWalletId: UserWalletId) = AccountStatus.Money(
-        account = Account.Money(userWalletId),
+        account = Account.Money(userWalletId, USD),
         value = MoneyAccountStatusValue.Account.Active(
             source = StatusSource.CACHE,
             cryptoCurrency = CRYPTO_CURRENCY,
@@ -201,12 +282,16 @@ internal class MoneyAccountStatusesStoreTest {
         ),
     )
 
-    private suspend fun MoneyAccountStatusesStore.storeEmpty(userWalletId: UserWalletId) {
+    private suspend fun MoneyAccountStatusesStore.storeEmpty(
+        userWalletId: UserWalletId,
+        currency: MoneyAccountCurrency = USD,
+    ) {
         store(
-            userWalletId = userWalletId,
-            status = AccountStatus.Money(
-                account = Account.Money(userWalletId),
-                value = MoneyAccountStatusValue.Empty,
+            statuses = listOf(
+                AccountStatus.Money(
+                    account = Account.Money(userWalletId, currency),
+                    value = MoneyAccountStatusValue.Empty,
+                ),
             ),
         )
     }
