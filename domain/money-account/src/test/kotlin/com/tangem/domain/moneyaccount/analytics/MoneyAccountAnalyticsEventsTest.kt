@@ -8,6 +8,7 @@ import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.Amou
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.BalanceBand
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositRail
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.PendingWithdrawalStatus
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientType
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.SendMethod
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
@@ -435,6 +436,46 @@ internal class MoneyAccountAnalyticsEventsTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PendingWithdrawalBanner {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN banner status WHEN shown event created THEN id and params match the spec`(model: StatusModel) {
+            // Act
+            val event = MoneyAccountAnalyticsEvents.OfframpPendingBannerShown(
+                status = model.status,
+                currency = DepositCurrency.EUR,
+            )
+
+            // Assert
+            assertThat(event.id).isEqualTo("[VA Transfer] VA Offramp Pending Banner Shown")
+            assertThat(event.params).isEqualTo(mapOf("status" to model.expectedValue, "currency" to "eur"))
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN banner status WHEN clicked event created THEN id and params match the spec`(model: StatusModel) {
+            // Act
+            val event = MoneyAccountAnalyticsEvents.OfframpPendingBannerClicked(
+                status = model.status,
+                currency = DepositCurrency.EUR,
+            )
+
+            // Assert
+            assertThat(event.id).isEqualTo("[VA Transfer] VA Offramp Pending Banner Clicked")
+            assertThat(event.params).isEqualTo(mapOf("status" to model.expectedValue, "currency" to "eur"))
+        }
+
+        private fun provideTestModels() = listOf(
+            StatusModel(status = PendingWithdrawalStatus.CHECKING, expectedValue = "checking"),
+            StatusModel(status = PendingWithdrawalStatus.READY, expectedValue = "ready"),
+            StatusModel(status = PendingWithdrawalStatus.IN_PROGRESS, expectedValue = "in_progress"),
+            StatusModel(status = PendingWithdrawalStatus.REJECTED, expectedValue = "rejected"),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class AmountErrorShown {
 
         @ParameterizedTest
@@ -585,6 +626,8 @@ internal class MoneyAccountAnalyticsEventsTest {
     )
 
     data class ReasonModel(val reason: AmountErrorReason, val expectedValue: String)
+
+    data class StatusModel(val status: PendingWithdrawalStatus, val expectedValue: String)
 
     data class SendMethodModel(val rail: BankRail, val expectedValue: String)
 

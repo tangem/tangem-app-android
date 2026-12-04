@@ -1,0 +1,191 @@
+package com.tangem.features.tangempay.withdraw.pending.model
+
+import androidx.compose.runtime.Stable
+import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.decompose.di.ModelScoped
+import com.tangem.core.decompose.model.Model
+import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.PendingWithdrawalStatus
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
+import com.tangem.features.tangempay.common.TangemPayMessagesFactory
+import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
+import com.tangem.features.tangempay.withdraw.pending.state.TangemPayPendingWithdrawalsUM
+import com.tangem.features.tangempay.withdraw.pending.state.TangemPayPendingWithdrawalsUMFactory
+import com.tangem.features.tangempay.withdraw.toFullName
+import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.coroutines.JobHolder
+import com.tangem.utils.coroutines.saveIn
+import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Polls only while the banners are on screen, and only until no recipient check is left. A failed read keeps the
+ * banners already shown: the host screen owns the recovery of an expired session.
+ */
+@Suppress("LongParameterList")
+@Stable
+@ModelScoped
+internal class TangemPayPendingWithdrawalsModel @Inject constructor(
+    paramsContainer: ParamsContainer,
+    override val dispatchers: CoroutineDispatcherProvider,
+    private val orders: MoonpayWithdrawOrders,
+    private val getBankAccountsUseCase: GetBankAccountsUseCase,
+    private val uiMessageSender: UiMessageSender,
+    private val analyticsEventHandler: AnalyticsEventHandler,
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
+    getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
+) : Model() {
+
+    private val params = paramsContainer.require<TangemPayPendingWithdrawalsComponent.Params>()
+
+    private val umFactory = TangemPayPendingWithdrawalsUMFactory(onDetailsClick = ::onDetailsClick)
+
+    private val withdrawals = MutableStateFlow<List<PendingWithdrawal>>(emptyList())
+
+    private val recipientNames = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    private val pollingJobHolder = JobHolder()
+
+    private val shownBanners = mutableSetOf<Pair<String, PendingWithdrawalStatus>>()
+
+    private var isCancelling = false
+
+    val uiState: StateFlow<TangemPayPendingWithdrawalsUM>
+        field = MutableStateFlow(TangemPayPendingWithdrawalsUM())
+
+    init {
+        combine(
+            withdrawals,
+            recipientNames,
+            getBalanceHidingSettingsUseCase.isBalanceHidden(),
+        ) { withdrawals, recipientNames, isBalanceHidden ->
+            umFactory.create(
+                withdrawals = withdrawals,
+                recipientNames = recipientNames,
+                isBalanceHidden = isBalanceHidden,
+            )
+        }
+            .onEach { uiState.value = it }
+            .launchIn(modelScope)
+    }
+
+    fun onVisibilityChanged(isVisible: Boolean) {
+        if (isVisible && moneyAccountFeatureToggles.isEurEnabled) {
+            modelScope.launch { poll() }.saveIn(pollingJobHolder)
+        } else {
+            pollingJobHolder.cancel()
+        }
+    }
+
+    private suspend fun poll() {
+        while (true) {
+            val isLoaded = refresh()
+            if (isLoaded && withdrawals.value.none { it.status == PendingWithdrawalStatus.CHECKING }) return
+            delay(POLL_INTERVAL)
+        }
+    }
+
+    private suspend fun refresh(): Boolean {
+        val payouts = orders.findPayouts(
+            userWalletId = params.userWalletId,
+            productInstanceId = params.productInstanceId,
+        ) ?: return false
+        payouts.abandonedDraftOrderIds().forEach { orderId -> orders.discardDraft(params.userWalletId, orderId) }
+        val pending = payouts.toPendingWithdrawals()
+        withdrawals.value = pending
+        reportShown(pending)
+        loadMissingRecipientNames(pending)
+        return true
+    }
+
+    private fun reportShown(pending: List<PendingWithdrawal>) {
+        pending
+            .filter { shownBanners.add(it.orderId to it.status) }
+            .forEach { withdrawal ->
+                analyticsEventHandler.send(
+                    MoneyAccountAnalyticsEvents.OfframpPendingBannerShown(
+                        status = withdrawal.status,
+                        currency = DepositCurrency.EUR,
+                    ),
+                )
+            }
+    }
+
+    /** A withdrawal started on another device has no draft: only the saved recipient can name whom it pays. */
+    private suspend fun loadMissingRecipientNames(pending: List<PendingWithdrawal>) {
+        val isAnyNameMissing = pending.any { withdrawal ->
+            withdrawal.draft == null && withdrawal.bankAccountId?.let { it !in recipientNames.value } == true
+        }
+        if (!isAnyNameMissing) return
+        getBankAccountsUseCase(
+            userWalletId = params.userWalletId,
+            includeSpeiRecipients = false,
+            rail = BankRail.SEPA,
+        )
+            .onLeft { logger.e("Recipients of pending withdrawals cannot be read: $it") }
+            .onRight { accounts ->
+                recipientNames.value = accounts.associate { it.id to it.details.beneficiary.toFullName() }
+            }
+    }
+
+    private fun onDetailsClick(orderId: String) {
+        val withdrawal = withdrawals.value.firstOrNull { it.orderId == orderId } ?: return
+        analyticsEventHandler.send(
+            MoneyAccountAnalyticsEvents.OfframpPendingBannerClicked(
+                status = withdrawal.status,
+                currency = DepositCurrency.EUR,
+            ),
+        )
+        when (withdrawal.status) {
+            PendingWithdrawalStatus.READY -> params.callback.onConfirmTransferClick(orderId)
+            PendingWithdrawalStatus.IN_PROGRESS -> uiMessageSender.send(
+                TangemPayMessagesFactory.createActiveWithdrawalMessage(onCancelTransferClick = { cancel(orderId) }),
+            )
+            PendingWithdrawalStatus.REJECTED -> uiMessageSender.send(
+                TangemPayMessagesFactory.createRejectedWithdrawalMessage(onDismissed = { dismiss(orderId) }),
+            )
+            PendingWithdrawalStatus.CHECKING -> Unit
+        }
+    }
+
+    private fun cancel(orderId: String) {
+        if (isCancelling) return
+        isCancelling = true
+        modelScope.launch {
+            orders.cancel(userWalletId = params.userWalletId, orderId = orderId)
+                .onLeft { uiMessageSender.send(TangemPayMessagesFactory.createGenericError()) }
+                .onRight { remove(orderId) }
+            isCancelling = false
+        }
+    }
+
+    private fun dismiss(orderId: String) {
+        remove(orderId)
+        modelScope.launch { orders.discardDraft(userWalletId = params.userWalletId, orderId = orderId) }
+    }
+
+    private fun remove(orderId: String) {
+        withdrawals.update { pending -> pending.filterNot { it.orderId == orderId } }
+    }
+
+    private companion object {
+        val logger = TangemLogger.withTag("TangemPayPendingWithdrawalsModel")
+        val POLL_INTERVAL = 10.seconds
+    }
+}

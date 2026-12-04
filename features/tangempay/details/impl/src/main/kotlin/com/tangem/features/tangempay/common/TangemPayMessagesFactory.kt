@@ -2,12 +2,15 @@ package com.tangem.features.tangempay.common
 
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.message.*
+import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.bottomSheetMessage
+import com.tangem.core.ui.message.modalMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_error_28
 import com.tangem.core.ui.res.generated.icons.ic_snowflake_20
@@ -81,6 +84,16 @@ internal object TangemPayMessagesFactory {
                 onClick { closeBs() }
             }
         }
+    }
+
+    fun createRejectedWithdrawalMessage(onDismissed: () -> Unit): ModalMessage = modalMessage {
+        status {
+            variant = TangemModalStatus.Variant.Warning
+            title = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_title)
+            description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description)
+        }
+        primaryButton { text = resourceReference(R.string.common_got_it) }
+        onDismiss(onDismissed)
     }
 
     fun createFreezeCardMessage(onFreezeClicked: () -> Unit): BottomSheetMessage {

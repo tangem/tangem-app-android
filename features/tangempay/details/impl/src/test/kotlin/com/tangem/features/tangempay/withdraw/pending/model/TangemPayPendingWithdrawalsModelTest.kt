@@ -1,0 +1,363 @@
+package com.tangem.features.tangempay.withdraw.pending.model
+
+import arrow.core.left
+import arrow.core.right
+import com.google.common.truth.Truth.assertThat
+import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.message.DialogMessage
+import com.tangem.core.ui.message.ModalMessage
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.PendingWithdrawalStatus
+import com.tangem.domain.tangempay.model.OrderDetails
+import com.tangem.domain.tangempay.model.OrderStep
+import com.tangem.domain.tangempay.model.TangemPayOrder
+import com.tangem.domain.tangempay.model.bankofframp.BankAccount
+import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
+import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
+import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
+import com.tangem.features.tangempay.TangemPayModelTestBase
+import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
+import com.tangem.features.tangempay.details.impl.R
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayPayout
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
+import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.ofType
+import io.mockk.slot
+import io.mockk.verify
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.joda.time.DateTime
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+
+internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
+
+    private val orders: MoonpayWithdrawOrders = mockk(relaxed = true)
+    private val getBankAccountsUseCase: GetBankAccountsUseCase = mockk()
+    private val callback: TangemPayPendingWithdrawalsComponent.ModelCallback = mockk(relaxed = true)
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
+
+    @BeforeEach
+    fun setUp() {
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        coEvery { getBankAccountsUseCase(any(), any(), any()) } returns emptyList<BankAccount>().right()
+    }
+
+    @Test
+    fun `GIVEN EUR disabled WHEN banners become visible THEN orders are not read`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns false
+        val model = createModel()
+
+        // Act
+        model.onVisibilityChanged(isVisible = true)
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { orders.findPayouts(any(), any()) }
+        assertThat(model.uiState.value.banners).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN order awaiting transfer WHEN banners become visible THEN banner shown and reported once`() = runTest {
+        // Arrange
+        stubPayouts(MoonpayPayout(order = order(), draft = draft()))
+        val model = createModel()
+
+        // Act
+        model.onVisibilityChanged(isVisible = true)
+        advanceUntilIdle()
+        model.onVisibilityChanged(isVisible = false)
+        model.onVisibilityChanged(isVisible = true)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value.banners.map { it.orderId }).containsExactly(ORDER_ID)
+        verify(exactly = 1) {
+            analytics.send(
+                MoneyAccountAnalyticsEvents.OfframpPendingBannerShown(
+                    status = PendingWithdrawalStatus.READY,
+                    currency = DepositCurrency.EUR,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN recipient check WHEN visible THEN orders are read again until the check ends`() = runTest {
+        // Arrange
+        coEvery { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) } returnsMany listOf(
+            listOf(MoonpayPayout(order = order(step = OrderStep.ROUTE_ISSUE), draft = draft())),
+            listOf(MoonpayPayout(order = order(), draft = draft())),
+        )
+        val model = createModel()
+
+        // Act
+        model.onVisibilityChanged(isVisible = true)
+        runCurrent()
+        advanceTimeBy(POLL_INTERVAL_MILLIS + 1)
+        advanceTimeBy(POLL_INTERVAL_MILLIS * 3)
+
+        // Assert
+        coVerify(exactly = 2) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
+        assertThat(model.uiState.value.banners.single().isRecipientCheck).isFalse()
+    }
+
+    @Test
+    fun `GIVEN recipient check WHEN banners hidden THEN polling stops`() = runTest {
+        // Arrange
+        stubPayouts(MoonpayPayout(order = order(step = OrderStep.ROUTE_ISSUE), draft = draft()))
+        val model = createModel()
+
+        // Act
+        model.onVisibilityChanged(isVisible = true)
+        runCurrent()
+        model.onVisibilityChanged(isVisible = false)
+        advanceTimeBy(POLL_INTERVAL_MILLIS * 3)
+
+        // Assert
+        coVerify(exactly = 1) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
+    }
+
+    @Test
+    fun `GIVEN banners shown WHEN the next read fails THEN banners are kept and read again`() = runTest {
+        // Arrange
+        coEvery { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) } returnsMany listOf(
+            listOf(MoonpayPayout(order = order(step = OrderStep.ROUTE_ISSUE), draft = draft())),
+            null,
+            listOf(MoonpayPayout(order = order(step = OrderStep.ROUTE_ISSUE), draft = draft())),
+        )
+        val model = createModel()
+
+        // Act
+        model.onVisibilityChanged(isVisible = true)
+        runCurrent()
+        advanceTimeBy(POLL_INTERVAL_MILLIS + 1)
+        val bannersAfterFailure = model.uiState.value.banners.map { it.orderId }
+        advanceTimeBy(POLL_INTERVAL_MILLIS)
+
+        // Assert
+        assertThat(bannersAfterFailure).containsExactly(ORDER_ID)
+        coVerify(exactly = 3) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
+        model.onVisibilityChanged(isVisible = false)
+    }
+
+    @Test
+    fun `GIVEN transfer ready to confirm WHEN Details clicked THEN its confirmation is requested and reported`() =
+        runTest {
+            // Arrange
+            stubPayouts(MoonpayPayout(order = order(), draft = draft()))
+            val model = visibleModel()
+
+            // Act
+            model.uiState.value.onDetailsClick(ORDER_ID)
+
+            // Assert
+            verify(exactly = 1) { callback.onConfirmTransferClick(ORDER_ID) }
+            verify(exactly = 1) {
+                analytics.send(
+                    MoneyAccountAnalyticsEvents.OfframpPendingBannerClicked(
+                        status = PendingWithdrawalStatus.READY,
+                        currency = DepositCurrency.EUR,
+                    ),
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN withdrawal without draft WHEN transfer canceled in its sheet THEN order canceled and removed`() =
+        runTest {
+            // Arrange
+            stubPayouts(MoonpayPayout(order = order(), draft = null))
+            coEvery { orders.cancel(USER_WALLET_ID, ORDER_ID) } returns Unit.right()
+            val model = visibleModel()
+
+            // Act
+            model.uiState.value.onDetailsClick(ORDER_ID)
+            clickCancelTransfer()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { orders.cancel(USER_WALLET_ID, ORDER_ID) }
+            assertThat(model.uiState.value.banners).isEmpty()
+            verify(exactly = 0) { callback.onConfirmTransferClick(any()) }
+        }
+
+    @Test
+    fun `GIVEN cancel fails WHEN transfer canceled from its sheet THEN error shown and banner kept`() = runTest {
+        // Arrange
+        stubPayouts(MoonpayPayout(order = order(), draft = null))
+        coEvery { orders.cancel(USER_WALLET_ID, ORDER_ID) } returns BankOfframpError.WithdrawalInProgress.left()
+        val model = visibleModel()
+
+        // Act
+        model.uiState.value.onDetailsClick(ORDER_ID)
+        clickCancelTransfer()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(ofType<DialogMessage>()) }
+        assertThat(model.uiState.value.banners.map { it.orderId }).containsExactly(ORDER_ID)
+    }
+
+    @Test
+    fun `GIVEN rejected transfer WHEN its sheet dismissed THEN draft discarded and banner removed`() = runTest {
+        // Arrange
+        stubPayouts(MoonpayPayout(order = rejectedOrder(), draft = draft()))
+        val model = visibleModel()
+
+        // Act
+        model.uiState.value.onDetailsClick(ORDER_ID)
+        val message = slot<ModalMessage>()
+        verify { uiMessageSender.send(capture(message)) }
+        message.captured.messageModalUM.onDismiss()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { orders.discardDraft(USER_WALLET_ID, ORDER_ID) }
+        assertThat(model.uiState.value.banners).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN withdrawal started on another device WHEN loaded THEN saved recipient names it`() = runTest {
+        // Arrange
+        stubPayouts(MoonpayPayout(order = order(), draft = null))
+        coEvery {
+            getBankAccountsUseCase(USER_WALLET_ID, includeSpeiRecipients = false, rail = BankRail.SEPA)
+        } returns listOf(bankAccount()).right()
+
+        // Act
+        val model = visibleModel()
+
+        // Assert
+        assertThat(model.uiState.value.banners.single().recipient).isEqualTo(
+            resourceReference(R.string.tangempay_withdraw_bank_order_recipient, wrappedList("Max Weber")),
+        )
+    }
+
+    @Test
+    fun `GIVEN canceled order with unsigned draft WHEN loaded THEN its draft is discarded`() = runTest {
+        // Arrange
+        stubPayouts(
+            MoonpayPayout(order = order(status = TangemPayOrder.Status.CANCELED), draft = draft()),
+        )
+
+        // Act
+        val model = visibleModel()
+
+        // Assert
+        coVerify(exactly = 1) { orders.discardDraft(USER_WALLET_ID, ORDER_ID) }
+        assertThat(model.uiState.value.banners).isEmpty()
+    }
+
+    private fun stubPayouts(vararg payouts: MoonpayPayout) {
+        coEvery { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) } returns payouts.toList()
+    }
+
+    private fun clickCancelTransfer() {
+        val sheet = lastBottomSheet()
+        sheet.elements.filterIsInstance<MessageBottomSheetUM.Button>().first().onClick?.invoke(sheet.closeScope)
+    }
+
+    private fun TestScope.visibleModel(): TangemPayPendingWithdrawalsModel = createModel().also { model ->
+        model.onVisibilityChanged(isVisible = true)
+        advanceUntilIdle()
+    }
+
+    private fun TestScope.createModel(): TangemPayPendingWithdrawalsModel = TangemPayPendingWithdrawalsModel(
+        paramsContainer = MutableParamsContainer(
+            TangemPayPendingWithdrawalsComponent.Params(
+                userWalletId = USER_WALLET_ID,
+                productInstanceId = PRODUCT_INSTANCE_ID,
+                callback = callback,
+            ),
+        ),
+        dispatchers = createTestingCoroutineDispatcherProvider(),
+        orders = orders,
+        getBankAccountsUseCase = getBankAccountsUseCase,
+        uiMessageSender = uiMessageSender,
+        analyticsEventHandler = analytics,
+        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
+        getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(false) },
+    ).destroyAfterTest()
+
+    private fun rejectedOrder() = order(
+        status = TangemPayOrder.Status.CANCELED,
+        step = OrderStep.BANK_ACCOUNT_REGISTRATION,
+        errorCode = "UNKNOWN",
+    )
+
+    private fun order(
+        status: TangemPayOrder.Status = TangemPayOrder.Status.PROCESSING,
+        step: OrderStep = OrderStep.AWAITING_TRANSFER,
+        errorCode: String? = null,
+    ) = TangemPayOrder(
+        id = ORDER_ID,
+        status = status,
+        step = step,
+        details = OrderDetails.BankOfframpMoonpay(
+            productInstanceId = PRODUCT_INSTANCE_ID,
+            bankAccountId = BANK_ACCOUNT_ID,
+            depositAddress = "0xdeposit".takeIf { step == OrderStep.AWAITING_TRANSFER },
+        ),
+        errorCode = errorCode,
+        createdAt = CREATED_AT,
+    )
+
+    private fun draft() = MoonpayWithdrawDraft(
+        orderId = ORDER_ID,
+        productInstanceId = PRODUCT_INSTANCE_ID,
+        amount = BigDecimal("500.00"),
+        railFee = BigDecimal("1.00"),
+        networkFee = BigDecimal("0.01"),
+        currency = "EUR",
+        recipientName = "Anna Schmidt",
+        accountNumberTail = "3000",
+        createdAtMillis = CREATED_AT.millis,
+        transferReportKey = "report-key",
+    )
+
+    private fun bankAccount() = BankAccount(
+        id = BANK_ACCOUNT_ID,
+        displayName = "Max Weber",
+        details = BankAccountDetails(
+            currency = "EUR",
+            rail = BankRail.SEPA,
+            isThirdParty = false,
+            beneficiary = Beneficiary.Individual(firstName = "Max", lastName = "Weber"),
+            beneficiaryAddress = null,
+            bankName = null,
+            bankAddress = null,
+            accountNumber = "DE89370400440532013000",
+            routingNumber = null,
+            accountType = null,
+        ),
+    )
+
+    private companion object {
+        val USER_WALLET_ID = UserWalletId("011")
+        const val PRODUCT_INSTANCE_ID = "instance-eur"
+        const val ORDER_ID = "order-1"
+        const val BANK_ACCOUNT_ID = "bank-account-1"
+        const val POLL_INTERVAL_MILLIS = 10_000L
+        val CREATED_AT: DateTime = DateTime.parse("2026-12-04T10:00:00Z")
+    }
+}

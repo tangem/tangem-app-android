@@ -193,6 +193,24 @@ sealed class MoneyAccountAnalyticsEvents(
         params = railParams(rail) + ("reason" to reason.value),
     )
 
+    data class OfframpPendingBannerShown(
+        val status: PendingWithdrawalStatus,
+        val currency: DepositCurrency,
+    ) : MoneyAccountAnalyticsEvents(
+        categoryName = TRANSFER_CATEGORY,
+        event = "VA Offramp Pending Banner Shown",
+        params = mapOf("status" to status.value) + currencyParams(currency),
+    )
+
+    data class OfframpPendingBannerClicked(
+        val status: PendingWithdrawalStatus,
+        val currency: DepositCurrency,
+    ) : MoneyAccountAnalyticsEvents(
+        categoryName = TRANSFER_CATEGORY,
+        event = "VA Offramp Pending Banner Clicked",
+        params = mapOf("status" to status.value) + currencyParams(currency),
+    )
+
     data class SendConfirmed(val amountBand: AmountBand, val method: SendMethod) : MoneyAccountAnalyticsEvents(
         categoryName = TRANSFER_CATEGORY,
         event = "VA Send Confirmed",
@@ -314,6 +332,13 @@ sealed class MoneyAccountAnalyticsEvents(
         ABOVE_BALANCE("above_balance"),
         QUOTE_UNAVAILABLE("quote_unavailable"),
         QUOTE_EXPIRED("quote_expired"),
+    }
+
+    enum class PendingWithdrawalStatus(val value: String) {
+        CHECKING("checking"),
+        READY("ready"),
+        IN_PROGRESS("in_progress"),
+        REJECTED("rejected"),
     }
 
     enum class AmountBand(val value: String) {

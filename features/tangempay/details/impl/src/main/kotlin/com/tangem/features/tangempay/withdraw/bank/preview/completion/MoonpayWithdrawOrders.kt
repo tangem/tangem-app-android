@@ -27,10 +27,7 @@ internal class MoonpayWithdrawOrders @Inject constructor(
 ) {
 
     suspend fun findDraft(userWalletId: UserWalletId, orderId: String): MoonpayWithdrawDraft? =
-        runSuspendCatching { draftStore.getAll(userWalletId) }
-            .onFailure { logger.e("Drafts of MoonPay payout orders cannot be read", it) }
-            .getOrNull()
-            ?.firstOrNull { it.orderId == orderId }
+        readDrafts(userWalletId).firstOrNull { it.orderId == orderId }
 
     suspend fun saveDraft(userWalletId: UserWalletId, draft: MoonpayWithdrawDraft) {
         runSuspendCatching { draftStore.save(userWalletId, draft) }
@@ -69,7 +66,7 @@ internal class MoonpayWithdrawOrders @Inject constructor(
         )
             .onLeft { logger.e("Active MoonPay payout orders cannot be read: $it") }
             .getOrNull()
-            ?.filter { (it.details as? OrderDetails.BankOfframpMoonpay)?.productInstanceId == productInstanceId }
+            ?.filter { it.isOf(productInstanceId) }
             ?.maxByOrNull { it.createdAt?.millis ?: Long.MIN_VALUE }
             ?: return null
         return ActiveMoonpayOrder(
@@ -79,10 +76,44 @@ internal class MoonpayWithdrawOrders @Inject constructor(
         )
     }
 
+    /** Unfinished and canceled payout orders of the account, each with the draft this device keeps for it. */
+    suspend fun findPayouts(userWalletId: UserWalletId, productInstanceId: String): List<MoonpayPayout>? {
+        val orders = orderRepository.findOrders(
+            userWalletId = userWalletId,
+            types = setOf(TangemPayOrder.Type.BANK_OFFRAMP_MOONPAY),
+            statuses = setOf(
+                TangemPayOrder.Status.NEW,
+                TangemPayOrder.Status.PROCESSING,
+                TangemPayOrder.Status.CANCELED,
+            ),
+        )
+            .onLeft { logger.e("MoonPay payout orders cannot be read: $it") }
+            .getOrNull()
+            ?: return null
+        val drafts = readDrafts(userWalletId).associateBy(MoonpayWithdrawDraft::orderId)
+        return orders
+            .filter { it.isOf(productInstanceId) }
+            .map { order -> MoonpayPayout(order = order, draft = drafts[order.id]) }
+    }
+
+    private suspend fun readDrafts(userWalletId: UserWalletId): List<MoonpayWithdrawDraft> =
+        runSuspendCatching { draftStore.getAll(userWalletId) }
+            .onFailure { logger.e("Drafts of MoonPay payout orders cannot be read", it) }
+            .getOrNull()
+            .orEmpty()
+
+    private fun TangemPayOrder.isOf(productInstanceId: String): Boolean =
+        (details as? OrderDetails.BankOfframpMoonpay)?.productInstanceId == productInstanceId
+
     private companion object {
         val logger = TangemLogger.withTag("MoonpayWithdrawOrders")
     }
 }
+
+internal data class MoonpayPayout(
+    val order: TangemPayOrder,
+    val draft: MoonpayWithdrawDraft?,
+)
 
 internal data class ActiveMoonpayOrder(
     val orderId: String,
