@@ -10,7 +10,6 @@ import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindow
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
 import com.tangem.domain.polymarket.model.PolymarketEvent
-import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionBalancePoller
@@ -22,15 +21,16 @@ import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPriceError
+import com.tangem.domain.polymarket.model.PredictionTradingPermission
 import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.domain.polymarket.model.findOutcome
-import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionTradingPermissionUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
@@ -118,7 +118,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
     private val getPredictionOrderQuoteUseCase: GetPredictionOrderQuoteUseCase,
     private val getPredictionPriceUseCase: GetPredictionPriceUseCase,
-    private val checkPolymarketGeoblockUseCase: CheckPolymarketGeoblockUseCase,
+    private val getPredictionTradingPermissionUseCase: GetPredictionTradingPermissionUseCase,
     private val positionsRepository: PolymarketPositionsRepository,
     private val predictionFundingWindow: PredictionFundingWindow,
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier,
@@ -327,13 +327,10 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         uiState.update(SetTradingPermissionTransformer(permission = TradingPermissionUM.Checking))
         scope.launch {
             val permission = withContext(dispatchers.default) {
-                when (checkPolymarketGeoblockUseCase().getOrNull()) {
-                    PolymarketGeoblock.ALLOWED -> TradingPermissionUM.Allowed
-                    PolymarketGeoblock.BLOCKED -> TradingPermissionUM.Restricted
-                    PolymarketGeoblock.UNRECOGNIZED_RESPONSE,
-                    PolymarketGeoblock.NO_RESPONSE,
-                    null,
-                    -> TradingPermissionUM.Unknown
+                when (getPredictionTradingPermissionUseCase()) {
+                    PredictionTradingPermission.ALLOWED -> TradingPermissionUM.Allowed
+                    PredictionTradingPermission.RESTRICTED -> TradingPermissionUM.Restricted
+                    PredictionTradingPermission.UNKNOWN -> TradingPermissionUM.Unknown
                 }
             }
 
