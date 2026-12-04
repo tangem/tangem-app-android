@@ -1392,6 +1392,7 @@
   <string name="markets_loading_error_title">Impossibile caricare i dati…</string>
   <string name="markets_loading_no_data_title">Nessun dato</string>
   <string name="markets_portfolio_block_add_token_title">**Aggiungere al portafoglio** per iniziare ad acquistare, scambiare o ricevere questo asset</string>
+  <string name="markets_portfolio_block_get_token">Ottieni %1$s</string>
   <string name="markets_portfolio_block_subtitle">Nel suo portafoglio</string>
   <string name="markets_portfolio_block_title">Il suo portafoglio</string>
   <string name="markets_portfolio_block_token_unsupported">**Token non supportato**. Questo token non è attualmente supportato nel portafoglio</string>
@@ -1791,7 +1792,12 @@
     <item quantity="one">fino a %d giorno</item>
     <item quantity="other">fino a %d giorni</item>
   </plurals>
+  <plurals name="onramp_timing_hours">
+    <item quantity="one">fino a %d ora</item>
+    <item quantity="other">fino a %d ore</item>
+  </plurals>
   <string name="onramp_timing_minutes">%s min</string>
+  <string name="onramp_timing_minutes_range">da %1$d a %2$d min</string>
   <string name="onramp_title_you_get">Riceve</string>
   <string name="onramp_token_is_not_supported_banner_subtitle">Questo token non è supportato. Scegliere un token diverso per l\'acquisto.</string>
   <string name="onramp_token_is_not_supported_banner_title">%s non è supportato</string>

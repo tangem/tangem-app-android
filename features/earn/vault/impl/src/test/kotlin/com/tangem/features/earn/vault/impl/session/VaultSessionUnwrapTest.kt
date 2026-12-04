@@ -2,7 +2,10 @@ package com.tangem.features.earn.vault.impl.session
 
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
@@ -67,8 +70,16 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
         assertThat(actual.batch).isEqualTo(unwrapBatch)
         assertThat(actual.transactions).isEqualTo(unwrapSteps)
         assertThat(actual.rows).containsExactly(
-            EarnRow(label = stringReference("You unwrap"), value = EarnValue.Text(stringReference("0.003\u00A0WETH"))),
-            EarnRow(label = stringReference("Rate"), value = EarnValue.Text(stringReference("1 WETH = 1 ETH"))),
+            EarnRow(
+                label = resourceReference(R.string.earn_vault_unwrap_you_unwrap),
+                value = EarnValue.Text(stringReference("0.003\u00A0WETH")),
+            ),
+            EarnRow(
+                label = resourceReference(R.string.common_rate),
+                value = EarnValue.Text(
+                    resourceReference(R.string.earn_vault_unwrap_rate_value, wrappedList("WETH", "ETH")),
+                ),
+            ),
         ).inOrder()
         assertThat(actual.withdrawMode).isNull()
         assertThat(actual.isEstimate).isFalse()
@@ -228,8 +239,6 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
     )
 
     private companion object {
-        val PENDING_TEXT = stringReference(
-            "Your previous vault transaction is still processing. Try again once it is confirmed.",
-        )
+        val PENDING_TEXT = resourceReference(R.string.earn_vault_previous_transaction_processing)
     }
 }
