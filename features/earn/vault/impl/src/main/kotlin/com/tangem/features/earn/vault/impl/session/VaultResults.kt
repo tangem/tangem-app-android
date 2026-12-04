@@ -252,6 +252,13 @@ internal fun vaultPartlySent(operation: VaultOperation, lastSentHash: String): E
         )
     }
 
+/** No hash came back, so the support email names the batch */
+internal fun vaultOutcomeUnknown(batchId: String): EarnSigningStep.PartlySent = EarnSigningStep.PartlySent(
+    lastSentHash = batchId,
+    title = resourceReference(R.string.common_something_went_wrong),
+    message = VaultTexts.outcomeUnknownMessage,
+)
+
 /** The push of a returned withdrawal reads the same: the ETH is back in the vault, nothing is lost */
 private fun returnedResult(amount: BigDecimal, currency: CryptoCurrency, vaultName: String) = EarnResult(
     title = VaultTexts.withdrawalReturnedTitle,
