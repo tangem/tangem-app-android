@@ -11,6 +11,7 @@ import com.tangem.screens.accounts.onArchivedAccountsScreen
 import com.tangem.screens.onAddAccountTypeBottomSheet
 import com.tangem.screens.onDetailsScreen
 import com.tangem.screens.onDialog
+import com.tangem.screens.onMainScreen
 import com.tangem.screens.onMainScreenTopBar
 import com.tangem.screens.onWalletSettingsScreen
 import com.tangem.utils.logging.TangemLogger
@@ -40,6 +41,17 @@ fun BaseTestCase.startAccountCreation() {
     }
     step("Assert 'Account info editor' screen is displayed") {
         onAccountInfoEditorScreen { screenContainer.assertIsDisplayed() }
+    }
+}
+
+fun BaseTestCase.scrollToAccountOnLoadedMainScreen(accountName: String) {
+    step("Collapse header and scroll to account '$accountName' once the main screen has loaded") {
+        awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_VERY_LONG) {
+            onMainScreen {
+                collapseHeader()
+                scrollToAccountWithSubtitle(accountName)
+            }
+        }
     }
 }
 
