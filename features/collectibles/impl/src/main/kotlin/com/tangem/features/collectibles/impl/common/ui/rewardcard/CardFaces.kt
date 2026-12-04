@@ -63,6 +63,7 @@ internal fun CardFaces(
     isInteractive: Boolean,
     modifier: Modifier = Modifier,
     onFrontAspectLoaded: ((Float) -> Unit)? = null,
+    onTap: () -> Unit = {},
 ) {
     val hapticManager = LocalHapticManager.current
     var turns by remember { mutableIntStateOf(0) }
@@ -75,6 +76,7 @@ internal fun CardFaces(
             onTap = {
                 turns++
                 hapticManager.perform(TangemHapticEffect.View.SegmentTick)
+                onTap()
             },
             onHold = { position, size ->
                 if (!tilt.isHeld) hapticManager.perform(TangemHapticEffect.View.ContextClick)
