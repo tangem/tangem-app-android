@@ -113,6 +113,67 @@ internal class CreateAndSendSolanaGaslessTransactionUseCaseTest {
     }
 
     @Test
+    fun `GIVEN blockhash expired while linking WHEN invoke THEN signs again and submits the fresh bytes`() = runTest {
+        // Arrange
+        val freshBytes = ByteArray(20) { 2 }
+        coEvery { repository.sign(walletId, network, txData, "FeePayer", hotSigner, false) } returnsMany listOf(
+            Result.Success(SolanaGaslessSignedTransaction(signedBytes, lastValidBlockHeight = 9)),
+            Result.Success(SolanaGaslessSignedTransaction(freshBytes, lastValidBlockHeight = 12)),
+        )
+        coEvery { repository.submit(walletId, signedBytes, 9) } returnsMany listOf(
+            SolanaGaslessError.WalletNotLinked.left(),
+            SolanaGaslessError.BlockhashExpired.left(),
+        )
+        coEvery { repository.submit(walletId, freshBytes, 12) } returns "sig".right()
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns
+            EnsureWalletLinkedUseCase.Result.Linked
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo("sig".right())
+        coVerify(exactly = 2) { repository.sign(walletId, network, txData, "FeePayer", hotSigner, false) }
+        coVerify(exactly = 1) { repository.submit(walletId, freshBytes, 12) }
+    }
+
+    @Test
+    fun `GIVEN blockhash expired while linking and signing again fails WHEN invoke THEN signing error`() = runTest {
+        // Arrange
+        coEvery { repository.sign(any(), any(), any(), any(), any(), any()) } returnsMany listOf(
+            Result.Success(SolanaGaslessSignedTransaction(signedBytes, lastValidBlockHeight = 9)),
+            Result.Failure(BlockchainSdkError.Solana.GaslessMessageTooLarge),
+        )
+        coEvery { repository.submit(any(), any(), any()) } returnsMany listOf(
+            SolanaGaslessError.WalletNotLinked.left(),
+            SolanaGaslessError.BlockhashExpired.left(),
+        )
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns
+            EnsureWalletLinkedUseCase.Result.Linked
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual.leftOrNull()).isInstanceOf(SendTransactionError.BlockchainSdkError::class.java)
+        coVerify(exactly = 2) { repository.submit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN blockhash expired without relinking WHEN invoke THEN not signed again`() = runTest {
+        // Arrange
+        givenSignedAndRejected(error = SolanaGaslessError.BlockhashExpired)
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo(SendTransactionError.SolanaGasless(SolanaGaslessError.BlockhashExpired).left())
+        coVerify(exactly = 1) { repository.sign(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { repository.submit(any(), any(), any()) }
+    }
+
+    @Test
     fun `GIVEN link sheet closed WHEN invoke THEN returns UserCancelled without resubmit`() =
         runTest {
             // Arrange
