@@ -775,6 +775,16 @@ internal class CreateJointOperationUseCaseTest {
             assertThat(actual).isEqualTo(JointOperationCreateError.InvalidPayload.left())
         }
 
+        @Test
+        fun `GIVEN a lone withdraw WHEN prepareYield THEN InvalidPayload`() = runTest {
+            // Act
+            val actual = prepareYield(intent = JointYieldFixtures.FEE_WITHDRAWAL)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.InvalidPayload.left())
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        }
+
         private suspend fun prepareYield(intent: JointYieldIntent) = useCase.prepareYield(
             account = account,
             network = network,

@@ -55,8 +55,8 @@ class JointOperationSubjectResolver(
             network = network,
             safeAddress = safeAddress,
         ) ?: return null
-        // No screen shows a pending approval yet
-        if (yield.intent is JointYieldIntent.Approve) return null
+        // No screen shows a pending approval yet, and a withdraw only closes another operation
+        if (yield.intent is JointYieldIntent.Approve || yield.intent is JointYieldIntent.Withdraw) return null
 
         val isShown = displayGate.isYieldShown(
             account = account,
