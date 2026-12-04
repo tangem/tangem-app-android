@@ -9,6 +9,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
+import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -17,7 +18,6 @@ import com.tangem.core.ui.format.bigdecimal.fee
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.core.ui.utils.toTimeFormat
-import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultTransaction
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionErrorCode
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionStatus
@@ -81,11 +81,10 @@ internal class VaultResultsTest {
         // Assert
         assertThat(actual).isEqualTo(
             EarnResult(
-                title = stringReference("Depositing $formattedPlanned"),
-                subtitle = combinedReference(
-                    stringReference("Your ETH in "),
-                    accountName,
-                    stringReference(" is being deposited into the $VAULT_NAME Vault, this may take a few minutes"),
+                title = resourceReference(R.string.earn_vault_depositing_title, wrappedList(formattedPlanned)),
+                subtitle = resourceReference(
+                    R.string.earn_vault_depositing_subtitle,
+                    wrappedList("ETH", accountName, VAULT_NAME),
                 ),
                 chip = apyChip,
                 rows = emptyList(),
@@ -106,11 +105,10 @@ internal class VaultResultsTest {
         // Assert
         assertThat(actual).isEqualTo(
             EarnResult(
-                title = stringReference("Depositing $formattedPlanned"),
-                subtitle = combinedReference(
-                    stringReference("Your ETH in "),
-                    accountName,
-                    stringReference(" is being deposited into the $VAULT_NAME Vault, this may take a few minutes"),
+                title = resourceReference(R.string.earn_vault_depositing_title, wrappedList(formattedPlanned)),
+                subtitle = resourceReference(
+                    R.string.earn_vault_depositing_subtitle,
+                    wrappedList("ETH", accountName, VAULT_NAME),
                 ),
                 chip = null,
                 rows = emptyList(),
@@ -127,7 +125,7 @@ internal class VaultResultsTest {
 
         // Assert
         assertThat(actual.subtitle)
-            .isEqualTo(stringReference("You received WETH. Unwrap it to ETH on the Ethereum page."))
+            .isEqualTo(resourceReference(R.string.earn_vault_unwrap_pending, wrappedList("WETH", "ETH", "Ethereum")))
         assertThat(actual.asset).isEqualTo(EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark))
         assertThat(actual.isExplorerShown).isTrue()
         assertThat(actual.rows.map { it.label }).containsExactly(
@@ -138,8 +136,12 @@ internal class VaultResultsTest {
 
     private val fee = Fee.Common(Amount(currencySymbol = "ETH", value = BigDecimal("0.001"), decimals = 18))
 
-    private fun withdrawalInfo(mode: EarnVaultMode, expectedBy: Instant?) =
-        VaultWithdrawalInfo(mode = mode, expectedBy = expectedBy, fee = fee)
+    private val instantPeriod = resourceReference(R.string.earn_product_details_usually_instant)
+    private val queuedPeriod =
+        pluralReference(R.plurals.earn_vault_withdrawal_period_up_to, WITHDRAWAL_HOURS, wrappedList(WITHDRAWAL_HOURS))
+
+    private fun withdrawalInfo(period: TextReference, expectedBy: Instant?) =
+        VaultWithdrawalInfo(expectedBy = expectedBy, fee = fee, period = period)
     private val formattedFee = fee.amount.value.format { crypto("ETH", 18).fee() }
 
     private fun transaction(
@@ -171,9 +173,9 @@ internal class VaultResultsTest {
         asset = EarnResultAsset.Status(TangemStatusIcon.Kind.HeartBroken),
     )
 
-    private fun withdrawError(subtitle: String) = EarnResult(
-        title = stringReference("Withdrawal failed"),
-        subtitle = stringReference(subtitle),
+    private fun withdrawError() = EarnResult(
+        title = resourceReference(R.string.earn_vault_withdrawal_failed_title),
+        subtitle = resourceReference(R.string.earn_vault_withdrawal_failed_message),
         chip = null,
         rows = emptyList(),
         primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
@@ -182,8 +184,11 @@ internal class VaultResultsTest {
     )
 
     private fun withdrawReturned() = EarnResult(
-        title = stringReference("Withdrawal returned"),
-        subtitle = stringReference("$formattedPlanned is back in ETH Enhanced Yield."),
+        title = resourceReference(R.string.earn_vault_withdrawal_returned_title),
+        subtitle = resourceReference(
+            R.string.earn_vault_withdrawal_returned_message,
+            wrappedList(formattedPlanned, VAULT_NAME),
+        ),
         chip = null,
         rows = emptyList(),
         primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
@@ -206,8 +211,9 @@ internal class VaultResultsTest {
     )
 
     private fun unwrapDone() = EarnResult(
-        title = stringReference(
-            "Unwrapped ${planned.format { crypto("WETH", currency.decimals, ignoreSymbolPosition = true) }}",
+        title = resourceReference(
+            R.string.transaction_history_unwrapped,
+            wrappedList(planned.format { crypto("WETH", currency.decimals, ignoreSymbolPosition = true) }),
         ),
         subtitle = null,
         chip = null,
@@ -219,8 +225,8 @@ internal class VaultResultsTest {
     )
 
     private fun unwrapError() = EarnResult(
-        title = stringReference("Unwrap failed"),
-        subtitle = stringReference("Your WETH is still in your wallet. Please try again later."),
+        title = resourceReference(R.string.earn_vault_unwrap_failed_title),
+        subtitle = resourceReference(R.string.earn_vault_unwrap_failed_text, wrappedList("WETH")),
         chip = null,
         rows = emptyList(),
         primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
@@ -230,7 +236,7 @@ internal class VaultResultsTest {
 
     private fun depositDone() = EarnResult(
         title = resourceReference(R.string.lending_deposited_title, wrappedList(formattedPlanned)),
-        subtitle = stringReference("Now earning in the ETH Enhanced Yield Vault"),
+        subtitle = resourceReference(R.string.earn_vault_deposited_subtitle, wrappedList(VAULT_NAME)),
         chip = apyChip,
         rows = emptyList(),
         primary = goToYield,
@@ -323,10 +329,7 @@ internal class VaultResultsTest {
                 expected = EarnTxStatus(
                     status = TxInfo.TransactionStatus.Failed,
                     detail = EarnStatusDetail.ErrorCode("UNKNOWN"),
-                    result = withdrawError(
-                        "We couldn't complete your withdrawal. " +
-                            "Your funds are safe and still earning in the vault. Please try again later.",
-                    ),
+                    result = withdrawError(),
                 ),
             ),
             ToTxStatusModel(type = unwrap, status = EarnVaultTransactionStatus.SUBMITTED, expected = unconfirmed),
@@ -384,9 +387,9 @@ internal class VaultResultsTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN mode WHEN vaultWithdrawingResult THEN checkmark, fiat subtitle and rows`(model: WithdrawingModel) {
+        fun `GIVEN period WHEN vaultWithdrawingResult THEN checkmark, fiat subtitle and rows`(model: WithdrawingModel) {
             // Arrange
-            val info = withdrawalInfo(mode = model.mode, expectedBy = model.expectedBy)
+            val info = withdrawalInfo(period = model.period, expectedBy = model.expectedBy)
 
             // Act
             val actual = vaultWithdrawingResult(planned, currency, info)
@@ -403,7 +406,7 @@ internal class VaultResultsTest {
                     rows = listOf(
                         EarnRow(
                             label = resourceReference(R.string.earn_withdrawal_result_period),
-                            value = EarnValue.Text(model.period),
+                            value = EarnValue.Text(model.expectedPeriod),
                         ),
                         EarnRow(
                             label = resourceReference(R.string.common_network_fee_title),
@@ -419,10 +422,19 @@ internal class VaultResultsTest {
         }
 
         @Test
+        fun `GIVEN no withdrawal info WHEN vaultWithdrawingResult THEN no rows`() {
+            // Act
+            val actual = vaultWithdrawingResult(planned, currency, info = null)
+
+            // Assert
+            assertThat(actual.rows).isEmpty()
+        }
+
+        @Test
         fun `GIVEN withdrawal sent here WHEN completed THEN result keeps period and fee rows`() {
             // Arrange
             val received = BigDecimal("0.25")
-            val info = withdrawalInfo(mode = EarnVaultMode.INSTANT, expectedBy = null)
+            val info = withdrawalInfo(period = instantPeriod, expectedBy = null)
             val transaction = transaction(
                 type = EarnVaultTransactionType.WITHDRAW,
                 status = EarnVaultTransactionStatus.COMPLETED,
@@ -451,20 +463,12 @@ internal class VaultResultsTest {
         }
 
         private fun provideTestModels() = listOf(
+            WithdrawingModel(period = instantPeriod, expectedBy = null, expectedPeriod = instantPeriod),
+            WithdrawingModel(period = queuedPeriod, expectedBy = null, expectedPeriod = queuedPeriod),
             WithdrawingModel(
-                mode = EarnVaultMode.INSTANT,
-                expectedBy = null,
-                period = resourceReference(R.string.earn_product_details_usually_instant),
-            ),
-            WithdrawingModel(
-                mode = EarnVaultMode.QUEUED,
-                expectedBy = null,
-                period = stringReference("Up to 72 hours"),
-            ),
-            WithdrawingModel(
-                mode = EarnVaultMode.QUEUED,
+                period = queuedPeriod,
                 expectedBy = expectedBy,
-                period = stringReference(
+                expectedPeriod = stringReference(
                     expectedBy.toEpochMilliseconds().toTimeFormat(DateTimeFormatters.dateFormatter),
                 ),
             ),
@@ -472,12 +476,13 @@ internal class VaultResultsTest {
     }
 
     data class WithdrawingModel(
-        val mode: EarnVaultMode,
-        val expectedBy: Instant?,
         val period: TextReference,
+        val expectedBy: Instant?,
+        val expectedPeriod: TextReference,
     )
 
     private companion object {
         const val VAULT_NAME = "ETH Enhanced Yield"
+        const val WITHDRAWAL_HOURS = 48
     }
 }

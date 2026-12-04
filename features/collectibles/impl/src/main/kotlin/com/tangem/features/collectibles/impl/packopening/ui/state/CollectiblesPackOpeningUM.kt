@@ -46,6 +46,7 @@ internal sealed interface CollectiblesPackOpeningUM {
         val isSkipped: Boolean = false,
         val onPackAnimationFinished: () -> Unit = {},
         val onRevealTap: () -> Unit = {},
+        val onCardTap: () -> Unit = {},
         val onSurfaceAttached: (SurfaceView) -> Unit = {},
         val onSurfaceDetached: (SurfaceView) -> Unit = {},
     )

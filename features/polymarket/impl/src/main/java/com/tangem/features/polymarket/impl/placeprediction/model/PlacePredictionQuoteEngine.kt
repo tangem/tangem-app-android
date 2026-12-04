@@ -598,23 +598,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
         return result.fold(
             ifLeft = { error ->
-                when (error) {
-                    PredictionPriceError.MarketClosed -> {
-                        uiState.update(SetPriceErrorTransformer(error = PriceErrorUM.MarketClosed))
-                        false
-                    }
-                    PredictionPriceError.InvalidAsset -> {
-                        uiState.update(SetPriceErrorTransformer(error = PriceErrorUM.Unknown))
-                        false
-                    }
-                    PredictionPriceError.EmptyBook -> {
-                        uiState.update(SetPriceErrorTransformer(error = PriceErrorUM.EmptyBook))
-                        true
-                    }
-                    PredictionPriceError.Network,
-                    is PredictionPriceError.Unknown,
-                    -> true
-                }
+                error.toPriceErrorUM()?.let { uiState.update(SetPriceErrorTransformer(error = it)) }
+                !error.isFinal
             },
             ifRight = { price ->
                 uiState.update(SetOutcomePriceTransformer(price = price))
@@ -679,4 +664,13 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private companion object {
         val logger = TangemLogger.withTag(tag = "PlacePredictionQuoteEngine")
     }
+}
+
+private fun PredictionPriceError.toPriceErrorUM(): PriceErrorUM? = when (this) {
+    PredictionPriceError.MarketClosed -> PriceErrorUM.MarketClosed
+    PredictionPriceError.InvalidAsset -> PriceErrorUM.Unknown
+    PredictionPriceError.EmptyBook -> PriceErrorUM.EmptyBook
+    PredictionPriceError.Network,
+    is PredictionPriceError.Unknown,
+    -> null
 }

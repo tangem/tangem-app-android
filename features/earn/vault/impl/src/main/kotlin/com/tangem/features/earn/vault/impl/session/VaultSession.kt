@@ -361,7 +361,7 @@ internal class VaultSession @AssistedInject constructor(
 
         val ref = refOf(hash)
         if (isFinalResult) finalResultHashes += hash
-        plan.withdrawalInfo()?.let { sentWithdrawals[hash] = it }
+        plan.withdrawal?.let { sentWithdrawals[hash] = it }
         emit(EarnSigningStep.Sent(ref))
         refreshPositions()
         emit(EarnSigningStep.Done(ref, result()))
@@ -416,6 +416,7 @@ private fun isRepriced(old: VaultPlan, new: VaultPlan, networkId: String): Boole
         newGas == null ||
         newGas > oldGas ||
         new.withdrawMode != old.withdrawMode ||
+        new.withdrawal?.period != old.withdrawal?.period ||
         isExpectedLower(old = old.expectedAmount, new = new.expectedAmount)
 }
 

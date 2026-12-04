@@ -3,6 +3,8 @@ package com.tangem.core.analytics.models.event
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.CriticalEvent
+import com.tangem.core.analytics.models.MobileContextExcluded
+import com.tangem.core.analytics.models.TrackingContextExcludedEvent
 
 sealed class SignIn(
     event: String,
@@ -17,15 +19,21 @@ sealed class SignIn(
         params = mapOf(
             AnalyticsParam.WALLETS_COUNT to walletsCount.toString(),
         ),
-    ), CriticalEvent
+    ), CriticalEvent, TrackingContextExcludedEvent
 
     class ButtonBiometricSignIn : SignIn(event = "Button - Biometric Sign In")
 
-    class ButtonUnlockAllWithBiometric : SignIn(event = "Button - Unlock All With Biometric")
+    class ButtonUnlockAllWithBiometric :
+        SignIn(event = "Button - Unlock All With Biometric"),
+        MobileContextExcluded
 
     data class ErrorBiometricUpdated(
         val isFromUnlockAll: Boolean,
-    ) : SignIn(event = "Error - Biometric Updated")
+    ) : SignIn(event = "Error - Biometric Updated"), TrackingContextExcludedEvent {
+
+        override val isTrackingContextExcluded: Boolean
+            get() = isFromUnlockAll
+    }
 
     class ButtonWallet(
         signInType: AnalyticsParam.SignInType,
@@ -45,5 +53,5 @@ sealed class SignIn(
         params = mapOf(
             AnalyticsParam.SOURCE to sources.value,
         ),
-    )
+    ), TrackingContextExcludedEvent
 }

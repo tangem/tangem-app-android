@@ -62,6 +62,8 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderMarketUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionLiveBuyTermsUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.AwaitPredictionOrderWindowEndUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionTradingPermissionUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
@@ -274,6 +276,16 @@ internal object PolymarketDomainModule {
     fun provideAwaitPredictionOrderWindowEndUseCase(
         clock: PolymarketServerClock,
     ): AwaitPredictionOrderWindowEndUseCase = AwaitPredictionOrderWindowEndUseCase(clock = clock)
+
+    @Provides
+    @Singleton
+    fun provideGetPredictionLiveBuyTermsUseCase(
+        polymarketRepository: PolymarketRepository,
+        getPredictionOrderQuoteUseCase: GetPredictionOrderQuoteUseCase,
+    ): GetPredictionLiveBuyTermsUseCase = GetPredictionLiveBuyTermsUseCase(
+        repository = polymarketRepository,
+        getQuote = getPredictionOrderQuoteUseCase,
+    )
 
     @Provides
     @Singleton

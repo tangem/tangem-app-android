@@ -37,6 +37,7 @@ internal data class VaultPlan(
     val batch: VerifiedVaultBatch,
     val transactions: List<VaultStepTransaction>,
     val preparedAt: Instant,
+    val withdrawal: VaultWithdrawalInfo?,
     val gaslessFee: TransactionFeeExtended? = null,
 ) : EarnPlan {
 

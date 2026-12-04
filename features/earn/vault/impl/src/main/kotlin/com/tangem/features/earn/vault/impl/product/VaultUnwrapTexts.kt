@@ -1,38 +1,48 @@
 package com.tangem.features.earn.vault.impl.product
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 
-// Temporary plain text until the unwrap texts move to Lokalise.
 internal object VaultUnwrapTexts {
 
-    val button: TextReference = stringReference("Unwrap")
+    val button: TextReference = resourceReference(R.string.earn_vault_unwrap_button)
 
-    val youUnwrap: TextReference = stringReference("You unwrap")
+    val youUnwrap: TextReference = resourceReference(R.string.earn_vault_unwrap_you_unwrap)
 
-    val rate: TextReference = stringReference("Rate")
+    val rate: TextReference = resourceReference(R.string.common_rate)
 
-    val failedTitle: TextReference = stringReference("Unwrap failed")
+    val failedTitle: TextReference = resourceReference(R.string.earn_vault_unwrap_failed_title)
 
-    fun title(wrappedSymbol: String): TextReference = stringReference("Unwrap $wrappedSymbol")
+    fun title(wrappedSymbol: String): TextReference =
+        resourceReference(R.string.earn_vault_unwrap_title, wrappedList(wrappedSymbol))
 
-    fun noticeTitle(coinSymbol: String): TextReference = stringReference("You have wrapped $coinSymbol to unwrap")
+    fun noticeTitle(wrappedSymbol: String): TextReference =
+        resourceReference(R.string.earn_vault_unwrap_notice_title, wrappedList(wrappedSymbol))
 
-    fun noticeDescription(amount: String, fiat: String?, coinSymbol: String): TextReference {
-        val held = if (fiat == null) amount else "$amount ($fiat)"
-        return stringReference("$held is in your wallet. Unwrap it to $coinSymbol")
-    }
+    fun noticeDescription(amount: String, fiat: String, coinSymbol: String, isHotWallet: Boolean): TextReference =
+        resourceReference(
+            id = if (isHotWallet) {
+                R.string.earn_vault_unwrap_notice_text_one_step
+            } else {
+                R.string.earn_vault_unwrap_notice_text_card_tap
+            },
+            formatArgs = wrappedList(amount, fiat, coinSymbol),
+        )
 
     fun rateValue(wrappedSymbol: String, coinSymbol: String): TextReference =
-        stringReference("1 $wrappedSymbol = 1 $coinSymbol")
+        resourceReference(R.string.earn_vault_unwrap_rate_value, wrappedList(wrappedSymbol, coinSymbol))
 
-    fun unwrapping(amount: String): TextReference = stringReference("Unwrapping $amount")
+    fun unwrapping(amount: String): TextReference =
+        resourceReference(R.string.earn_vault_unwrapping_title, wrappedList(amount))
 
-    fun unwrapped(amount: String): TextReference = stringReference("Unwrapped $amount")
+    fun unwrapped(amount: String): TextReference =
+        resourceReference(R.string.transaction_history_unwrapped, wrappedList(amount))
 
     fun failedSubtitle(wrappedSymbol: String): TextReference =
-        stringReference("Your $wrappedSymbol is still in your wallet. Please try again later.")
+        resourceReference(R.string.earn_vault_unwrap_failed_text, wrappedList(wrappedSymbol))
 
     fun inProgressSubtitle(coinSymbol: String): TextReference =
-        stringReference("Your $coinSymbol will arrive in a few minutes")
+        resourceReference(R.string.earn_vault_unwrap_in_progress, wrappedList(coinSymbol))
 }

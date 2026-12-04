@@ -11,6 +11,7 @@ import com.tangem.core.analytics.models.AnalyticsParam.Key.STATUS
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.VALUE
+import com.tangem.core.analytics.models.MobileContextExcluded
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 
 /**
@@ -271,7 +272,7 @@ sealed class TokenScreenAnalyticsEvent(
             CURRENCY to currency,
             VALUE to value,
         ),
-    )
+    ), MobileContextExcluded
 
     companion object {
         const val AVAILABLE = "Available"

@@ -86,7 +86,7 @@ internal fun StrategySection(
     details: ImmutableList<EarnRowUM>,
     modifier: Modifier = Modifier,
 ) {
-    Section(title = EarnInfoTexts.strategyTitle, modifier = modifier) {
+    Section(title = resourceReference(R.string.earn_info_strategy_title), modifier = modifier) {
         Text(
             text = description.resolveReference(),
             style = TangemTheme.typography3.subheading.medium,
