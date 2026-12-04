@@ -124,10 +124,10 @@ internal fun withdrawBlockOf(state: VaultMarketState, now: Instant): EarnBlock? 
 /** Shown only while the deposit lock is what keeps Withdraw disabled, so it never contradicts the button */
 internal fun lockNoticeOf(state: VaultMarketState, now: Instant): TextReference? {
     val lockedUntil = withdrawBlockOf(state, now)?.until ?: return null
-    val minutesLeft = (lockedUntil - now).toWholeMinutesUp().coerceAtLeast(1)
+    val timeLeft = VaultDurationFormat.format(lockedUntil - now)
     return state.market.lockText()
-        ?.let { lock -> VaultTexts.lockNotice(lock, minutesLeft) }
-        ?: VaultTexts.lockTimeLeft(minutesLeft)
+        ?.let { lock -> VaultTexts.lockNotice(lock, timeLeft) }
+        ?: VaultTexts.lockTimeLeft(timeLeft)
 }
 
 /** Unwrapping needs no vault call, so only a transaction still in the network stops it */

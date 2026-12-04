@@ -8,8 +8,6 @@ import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchain.common.transaction.withGasLimit
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.combinedReference
-import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -28,6 +26,7 @@ import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.product.api.session.EarnVerification
 import com.tangem.features.earn.product.api.session.VerifiedPlan
 import com.tangem.features.earn.product.api.session.Withdraw
+import com.tangem.features.earn.vault.impl.product.VaultDurationFormat
 import com.tangem.features.earn.vault.impl.product.VaultTexts
 import com.tangem.features.earn.vault.impl.product.vaultHowItWorks
 import com.tangem.features.earn.vault.impl.rate.displayedRate
@@ -41,11 +40,15 @@ import com.tangem.test.core.ProvideTestModels
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.mockkObject
 import io.mockk.slot
+import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -468,6 +471,19 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class LockNotice {
 
+        @BeforeAll
+        fun mockDurationFormat() {
+            mockkObject(VaultDurationFormat)
+            listOf(1.hours, 30.minutes).forEach { duration ->
+                every { VaultDurationFormat.format(duration) } returns duration.toString()
+            }
+        }
+
+        @AfterAll
+        fun unmockDurationFormat() {
+            unmockkObject(VaultDurationFormat)
+        }
+
         @ParameterizedTest
         @ProvideTestModels
         fun `GIVEN unit lock WHEN prepare deposit THEN notice tells when withdrawals open`(model: LockNoticeModel) =
@@ -487,19 +503,11 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             LockNoticeModel(unitLock = Duration.ZERO, expected = null),
             LockNoticeModel(
                 unitLock = 1.hours,
-                expected = combinedReference(
-                    stringReference("You can withdraw "),
-                    pluralReference(R.plurals.common_hours, 1, wrappedList(1)),
-                    stringReference(" after this deposit"),
-                ),
+                expected = resourceReference(R.string.earn_vault_withdraw_after_deposit, wrappedList("1h")),
             ),
             LockNoticeModel(
                 unitLock = 30.minutes,
-                expected = combinedReference(
-                    stringReference("You can withdraw "),
-                    stringReference("30 minutes"),
-                    stringReference(" after this deposit"),
-                ),
+                expected = resourceReference(R.string.earn_vault_withdraw_after_deposit, wrappedList("30m")),
             ),
         )
     }

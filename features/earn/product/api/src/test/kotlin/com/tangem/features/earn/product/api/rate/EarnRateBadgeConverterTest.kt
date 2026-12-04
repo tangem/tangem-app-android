@@ -68,7 +68,7 @@ internal class EarnRateBadgeConverterTest {
         val expected = combinedReference(
             resourceReference(model.expectedLabel),
             stringReference(" "),
-            resourceReference(R.string.token_market_metrics_no_data),
+            resourceReference(R.string.earn_apy_not_available),
         )
         assertThat(actual).isEqualTo(expected)
     }

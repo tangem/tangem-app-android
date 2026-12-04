@@ -298,6 +298,7 @@ internal class VaultSession @AssistedInject constructor(
                 batch = preparation.batch,
                 transactions = steps,
                 preparedAt = preparation.preparedAt,
+                withdrawal = null,
             )
             is VaultPreparation.Unwrap -> vaultUnwrapPlan(
                 action = action,
@@ -313,6 +314,7 @@ internal class VaultSession @AssistedInject constructor(
                 steps = steps,
                 fee = fee,
                 feeType = feeType,
+                state = state,
             )
         }
     }
@@ -360,7 +362,7 @@ internal class VaultSession @AssistedInject constructor(
 
         val ref = refOf(hash)
         if (isFinalResult) finalResultHashes += hash
-        plan.withdrawalInfo()?.let { sentWithdrawals[hash] = it }
+        plan.withdrawal?.let { sentWithdrawals[hash] = it }
         emit(EarnSigningStep.Sent(ref))
         refreshPositions()
         emit(EarnSigningStep.Done(ref, result()))
