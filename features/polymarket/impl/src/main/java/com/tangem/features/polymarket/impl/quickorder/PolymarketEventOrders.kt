@@ -6,10 +6,10 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketMarket
-import com.tangem.domain.polymarket.model.PolymarketHeldShares
 import com.tangem.domain.polymarket.model.canCashOut
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -67,10 +67,13 @@ internal class PolymarketEventOrders(
 
     fun cashOut(
         eventTitle: String,
-        position: PolymarketHeldShares,
+        held: PolymarketHeldOutcomes,
+        assetId: String,
         market: PolymarketMarket,
         outcomePresentation: PolymarketOutcomePresentation? = null,
     ) {
+        if (assetId in held.confirming) return
+        val position = held.positions[assetId] ?: return
         if (!position.canCashOut(market)) return
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 

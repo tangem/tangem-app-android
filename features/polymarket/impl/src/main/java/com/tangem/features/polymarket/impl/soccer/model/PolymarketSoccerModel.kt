@@ -214,14 +214,12 @@ internal class PolymarketSoccerModel @Inject constructor(
 
     fun onCashOutClick(bet: PolymarketBetUM) {
         val loaded = event ?: return
-        val held = positions.state.value
-        if (bet.assetId in held.confirming) return
-        val position = held.positions[bet.assetId] ?: return
         val market = loaded.tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }
             .firstOrNull { it.id == bet.marketId } ?: return
         orders.cashOut(
             eventTitle = loaded.title,
-            position = position,
+            held = positions.state.value,
+            assetId = bet.assetId,
             market = market,
             outcomePresentation = loaded.resolveOutcomePresentation(bet.marketId, bet.assetId),
         )

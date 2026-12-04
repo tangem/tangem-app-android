@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -103,7 +103,7 @@ internal fun PolymarketOutcomeButton(
         } else {
             null
         },
-        shape = CircleShape,
+        shape = RoundedCornerShape(dimensions.height / 2),
         onClick = onClick,
         enabled = isEnabled,
         interactionSource = interactionSource,
@@ -127,7 +127,11 @@ internal fun PolymarketOutcomeButton(
                     verticalArrangement = Arrangement.spacedBy(StackedLineGap, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.heightIn(min = PredictionMarkSize),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         TitleLine(title = title, hasPrediction = hasPrediction, colors = colors)
                     }
                     price?.let { Price(text = it.resolveReference(), color = colors.content, separator = "") }

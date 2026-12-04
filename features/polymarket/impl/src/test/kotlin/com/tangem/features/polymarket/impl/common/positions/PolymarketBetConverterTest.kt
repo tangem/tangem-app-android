@@ -14,7 +14,6 @@ import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
-import com.tangem.utils.StringsSigns.DASH_SIGN
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 
@@ -82,7 +81,9 @@ internal class PolymarketBetConverterTest {
     @Test
     fun `GIVEN a held outcome priced at zero WHEN converted THEN it is valued as a full loss`() {
         // Arrange
-        val held = PolymarketHeldOutcomes(positions = mapOf(ASSET to position(size = "10", avgPrice = "0.40", curPrice = "0")))
+        val held = PolymarketHeldOutcomes(
+            positions = mapOf(ASSET to position(size = "10", avgPrice = "0.40", curPrice = "0")),
+        )
 
         // Act
         val bet = convert(held)
@@ -117,7 +118,9 @@ internal class PolymarketBetConverterTest {
     @Test
     fun `GIVEN a held outcome of a closed market WHEN converted THEN its cash out is disabled`() {
         // Arrange
-        val held = PolymarketHeldOutcomes(positions = mapOf(ASSET to position(size = "10", avgPrice = "0.40")))
+        val held = PolymarketHeldOutcomes(
+            positions = mapOf(ASSET to position(size = "10", avgPrice = "0.40")),
+        )
 
         // Act
         val bet = PolymarketBetConverter.convert(

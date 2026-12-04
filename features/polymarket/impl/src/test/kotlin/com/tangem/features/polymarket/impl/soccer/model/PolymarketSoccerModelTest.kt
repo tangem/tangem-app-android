@@ -504,6 +504,7 @@ internal class PolymarketSoccerModelTest {
                     userWalletId = wallet,
                     positionId = HOME_POSITION,
                     marketId = "left",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                 ),
                 eventTitle = "Home vs Away",
                 windowEndMillis = null,
@@ -524,7 +525,16 @@ internal class PolymarketSoccerModelTest {
         model.onCashOutClick(content().cards.single().bets.single())
 
         // Assert
-        verify { router.push(PolymarketRoute.ClosePosition(wallet, HOME_POSITION, "left")) }
+        verify {
+            router.push(
+                PolymarketRoute.ClosePosition(
+                    userWalletId = wallet,
+                    positionId = HOME_POSITION,
+                    marketId = "left",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                ),
+            )
+        }
         assertThat(quickOrders?.configuration).isNull()
         model.onDestroy()
     }
@@ -552,6 +562,7 @@ internal class PolymarketSoccerModelTest {
                         title = "AWY -1.5",
                         accent = PolymarketOutcomeAccent.Error,
                     ),
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                 ),
             )
         }
@@ -580,6 +591,7 @@ internal class PolymarketSoccerModelTest {
                         title = "AWY -1.5",
                         accent = PolymarketOutcomeAccent.Error,
                     ),
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                 ),
             )
         }
