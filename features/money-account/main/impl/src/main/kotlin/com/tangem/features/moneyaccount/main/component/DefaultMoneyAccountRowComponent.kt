@@ -38,6 +38,7 @@ internal class DefaultMoneyAccountRowComponent @AssistedInject constructor(
                     context = childByContext(componentContext),
                     params = MoneyAccountActivationComponent.Params(
                         userWalletId = config.userWalletId,
+                        currency = params.currency,
                         callback = model,
                     ),
                 )

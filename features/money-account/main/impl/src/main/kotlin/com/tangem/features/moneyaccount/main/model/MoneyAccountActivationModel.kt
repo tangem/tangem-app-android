@@ -9,9 +9,12 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.R
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.model.IssueMoneyAccountError
 import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.features.moneyaccount.main.impl.R as ImplR
 
 @Suppress("LongParameterList")
 @Stable
@@ -39,6 +43,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
     private val router: Router,
     private val uiMessageSender: UiMessageSender,
     private val urlOpener: UrlOpener,
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<MoneyAccountActivationComponent.Params>()
@@ -47,6 +52,8 @@ internal class MoneyAccountActivationModel @Inject constructor(
     val uiState: StateFlow<MoneyAccountActivationUM>
         field = MutableStateFlow(
             MoneyAccountActivationUM(
+                header = createHeader(),
+                activateButtonText = createActivateButtonText(),
                 isColdWallet = isColdWallet(),
                 isActivationInProgress = false,
                 onActivateClick = ::onActivateClick,
@@ -60,6 +67,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
     }
 
     private fun onActivateClick() {
+        if (params.currency == MoneyAccountCurrency.EUR) return
         if (uiState.value.isActivationInProgress) return
 
         modelScope.launch {
@@ -93,6 +101,28 @@ internal class MoneyAccountActivationModel @Inject constructor(
                 message = resourceReference(R.string.common_try_again_later),
             ),
         )
+    }
+
+    private fun createHeader(): MoneyAccountActivationUM.HeaderUM = when (params.currency) {
+        MoneyAccountCurrency.USD -> MoneyAccountActivationUM.HeaderUM(
+            icon = if (moneyAccountFeatureToggles.isEurEnabled) {
+                MoneyAccountActivationUM.IconUM.Flag(res = ImplR.drawable.img_flag_usa_40)
+            } else {
+                MoneyAccountActivationUM.IconUM.MoneyAvatar
+            },
+            title = resourceReference(R.string.money_account_main_name),
+            description = resourceReference(R.string.money_account_main_status_dialog_not_started_description),
+        )
+        MoneyAccountCurrency.EUR -> MoneyAccountActivationUM.HeaderUM(
+            icon = MoneyAccountActivationUM.IconUM.Flag(res = ImplR.drawable.img_flag_eu_40),
+            title = resourceReference(R.string.money_account_eur_main_name),
+            description = resourceReference(R.string.money_account_eur_main_status_dialog_not_started_description),
+        )
+    }
+
+    private fun createActivateButtonText(): TextReference = when (params.currency) {
+        MoneyAccountCurrency.USD -> resourceReference(R.string.common_activate)
+        MoneyAccountCurrency.EUR -> resourceReference(R.string.common_get_started)
     }
 
     private fun isColdWallet(): Boolean {

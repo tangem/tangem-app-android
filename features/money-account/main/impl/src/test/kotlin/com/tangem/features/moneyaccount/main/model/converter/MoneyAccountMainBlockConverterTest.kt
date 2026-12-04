@@ -71,6 +71,55 @@ internal class MoneyAccountMainBlockConverterTest {
         verify(exactly = 1) { moneyAccountIntents.onMoneyAccountActivatingClicked() }
     }
 
+    @ParameterizedTest
+    @MethodSource("provideActionRequiredModels")
+    fun `GIVEN action required WHEN clicked THEN action specific dialog opened`(model: ActionRequiredModel) {
+        // Arrange
+        val status = moneyAccount(
+            MoneyAccountStatusValue.Onboarding.ActionRequired(
+                source = StatusSource.ACTUAL,
+                customerId = "customer",
+                orderId = "order",
+                action = model.action,
+            ),
+        )
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Onboarding
+        result.onClick()
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_activating))
+        verify(exactly = if (model.isCompleteVerification) 1 else 0) {
+            moneyAccountIntents.onMoneyAccountCompleteVerificationClicked()
+        }
+        verify(exactly = if (model.isCompleteVerification) 0 else 1) {
+            moneyAccountIntents.onMoneyAccountActivatingClicked()
+        }
+    }
+
+    private fun provideActionRequiredModels() = listOf(
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.COMPLETE_VERIFICATION,
+            isCompleteVerification = true,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.ACCEPT_TERMS,
+            isCompleteVerification = false,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE,
+            isCompleteVerification = false,
+        ),
+    )
+
+    data class ActionRequiredModel(
+        val action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action,
+        val isCompleteVerification: Boolean,
+    ) {
+        override fun toString(): String = action.name
+    }
+
     @Test
     fun `GIVEN not started onboarding WHEN details clicked THEN activation opened`() {
         // Arrange
