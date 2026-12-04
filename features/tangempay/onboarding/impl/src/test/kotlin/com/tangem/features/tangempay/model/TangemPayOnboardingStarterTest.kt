@@ -2,6 +2,7 @@
 
 package com.tangem.features.tangempay.model
 
+import com.tangem.features.tangempay.model.TangemPayOnboardingStarter.BackStack
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -602,7 +603,7 @@ internal class TangemPayOnboardingStarterTest {
             val keepingCallbacks = TangemPayOnboardingStarter.Callbacks(
                 onLoadingChange = { isLoading -> loadingChanges += isLoading },
                 onExit = { exitCount++ },
-                shouldKeepBackStack = true,
+                backStack = BackStack.KeepUntilKyc,
             )
 
             // Act
@@ -619,6 +620,31 @@ internal class TangemPayOnboardingStarterTest {
             }
             verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
         }
+
+        @Test
+        fun `GIVEN USD account Sell entry WHEN onboarding reaches residency THEN carries token back stack into KYC`() =
+            runTest {
+                // Arrange
+                val sellCallbacks = TangemPayOnboardingStarter.Callbacks(
+                    onLoadingChange = {},
+                    onExit = {},
+                    backStack = BackStack.KeepCaller,
+                )
+
+                // Act
+                starter.startOnboarding(USER_WALLET_ID, campaignKey = null, sellCallbacks)
+
+                // Assert
+                verify(exactly = 1) {
+                    router.replaceCurrent(
+                        TangemPayEligibilityFeatureEntry(
+                            userWalletId = USER_WALLET_ID,
+                            shouldPreserveStackThroughKyc = true,
+                        ),
+                        onComplete = any(),
+                    )
+                }
+            }
 
         @Test
         fun `GIVEN campaign WHEN startOnboarding THEN order created before residency`() =

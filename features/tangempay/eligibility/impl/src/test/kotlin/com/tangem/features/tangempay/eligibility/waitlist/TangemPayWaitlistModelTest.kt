@@ -318,6 +318,24 @@ internal class TangemPayWaitlistModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN Sell waitlist WHEN joined THEN closes outer eligibility once`() = runTest {
+        // Arrange
+        val onJoined = mockk<() -> Unit>(relaxed = true)
+        coEvery { joinWaitlistUseCase(any(), any(), any(), any()) } returns Unit.right()
+        val model = createModel(this, onJoined)
+        model.uiState.value.onEmailChange(VALID_EMAIL)
+
+        // Act
+        model.uiState.value.onSaveClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { onJoined() }
+        verify(exactly = 0) { router.replaceAll(*anyVararg(), onComplete = any()) }
+        model.onDestroy()
+    }
+
     private fun provideTestModels() = listOf(
         "",
         "   ",
@@ -330,7 +348,7 @@ internal class TangemPayWaitlistModelTest {
         "user@@tangem.com",
     )
 
-    private fun createModel(testScope: TestScope): TangemPayWaitlistModel = TangemPayWaitlistModel(
+    private fun createModel(testScope: TestScope, onJoined: (() -> Unit)? = null) = TangemPayWaitlistModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         router = router,
         uiMessageSender = uiMessageSender,
@@ -344,6 +362,7 @@ internal class TangemPayWaitlistModelTest {
                 countryCode = COUNTRY_CODE,
                 regionCode = REGION_CODE,
                 onDismiss = onDismiss,
+                onJoined = onJoined,
             ),
         ),
     )

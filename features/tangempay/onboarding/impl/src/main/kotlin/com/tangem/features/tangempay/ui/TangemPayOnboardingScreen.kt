@@ -36,6 +36,10 @@ internal fun TangemPayOnboardingScreen(
     modifier: Modifier = Modifier,
 ) {
     when (state) {
+        TangemPayOnboardingScreenState.IssuingUsdAccount -> TangemPayOnboardingLoading(
+            onBack = null,
+            modifier = modifier,
+        )
         is TangemPayOnboardingScreenState.Loading -> TangemPayOnboardingLoading(
             onBack = state.onBack,
             modifier = modifier,
@@ -55,12 +59,12 @@ internal fun TangemPayOnboardingScreen(
 }
 
 @Composable
-private fun TangemPayOnboardingLoading(onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun TangemPayOnboardingLoading(onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
     TangemTopBarScaffold(
         modifier = modifier,
         containerColor = TangemTheme.colors3.bg.primary,
         topBar = {
-            TangemTopNavigation(endButton = { TangemButton.Close(onClick = onBack) })
+            TangemTopNavigation(endButton = { onBack?.let { TangemButton.Close(onClick = it) } })
         },
     ) { contentPadding ->
         Box(
