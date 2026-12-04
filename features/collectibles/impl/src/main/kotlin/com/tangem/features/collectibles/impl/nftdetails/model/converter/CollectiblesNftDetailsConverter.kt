@@ -110,11 +110,11 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
         is BuybackState.InProgress -> convertOffer(offer = state.offer, isLoading = true, now = now)
     }
 
-    private fun convertOffer(offer: CollectibleBuybackOffer, isLoading: Boolean, now: Instant): BuybackUM? {
+    private fun convertOffer(offer: CollectibleBuybackOffer, isLoading: Boolean, now: Instant): BuybackUM {
         val expiresAt = offer.expiresAt
         val isExpired = expiresAt != null && !expiresAt.isAfter(now)
         // A sale started before the window closed keeps its spinner: leaving the screen mid-sale is blocked
-        if (isExpired && !isLoading) return null
+        val isEnabled = isLoading || !isExpired
 
         val timeLeft = expiresAt
             ?.takeIf { it.isAfter(now) }
@@ -122,11 +122,16 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
 
         return BuybackUM(
             timeLeft = timeLeft?.let(::convertTimeLeft),
-            buttonText = resourceReference(
-                id = R.string.collectibles_card_details_accept_buyback_button,
-                formatArgs = wrappedList(offer.amount.formatUsd()),
-            ),
+            buttonText = if (isEnabled) {
+                resourceReference(
+                    id = R.string.collectibles_card_details_accept_buyback_button,
+                    formatArgs = wrappedList(offer.amount.formatUsd()),
+                )
+            } else {
+                resourceReference(R.string.collectibles_open_pack_buyback_unavailable)
+            },
             isLoading = isLoading,
+            isEnabled = isEnabled,
             isHotWallet = isHotWallet,
         )
     }
