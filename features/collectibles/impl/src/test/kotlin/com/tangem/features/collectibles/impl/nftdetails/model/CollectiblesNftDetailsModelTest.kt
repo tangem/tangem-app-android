@@ -112,6 +112,7 @@ internal class CollectiblesNftDetailsModelTest {
         ticks.value = NOW
         every { clock.ticks() } returns ticks
         every { clock.now() } returns NOW
+        every { clock.tick() } answers { ticks.value = clock.now() }
         coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns ITEM_WITH_OFFER.right()
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         coEvery { removeFromInventoryUseCase(any(), any()) } returns Unit.right()
@@ -193,7 +194,7 @@ internal class CollectiblesNftDetailsModelTest {
         }
 
         @Test
-        fun `GIVEN an offer with a deadline WHEN the clock passes it THEN the buyback is hidden`() = runTest {
+        fun `GIVEN an offer with a deadline WHEN the clock passes it THEN the buyback is disabled`() = runTest {
             // Arrange
             val offer = OFFER.copy(expiresAt = NOW.plusSeconds(60))
             coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
@@ -203,6 +204,19 @@ internal class CollectiblesNftDetailsModelTest {
             // Act
             ticks.value = NOW.plusSeconds(61)
             advanceUntilIdle()
+
+            // Assert
+            assertThat(model.buyback()).isEqualTo(EXPIRED_BUYBACK)
+        }
+
+        @Test
+        fun `GIVEN an offer already expired WHEN model created THEN no buyback is shown`() = runTest {
+            // Arrange
+            coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
+                createInventoryItem(buybackOffer = OFFER.copy(expiresAt = NOW)).right()
+
+            // Act
+            val model = startModel()
 
             // Assert
             assertThat(model.buyback()).isNull()
@@ -343,7 +357,7 @@ internal class CollectiblesNftDetailsModelTest {
         }
 
         @Test
-        fun `GIVEN an offer expired before the next tick WHEN buyback tapped THEN no sale starts and it is hidden`() =
+        fun `GIVEN an offer expired before the next tick WHEN buyback tapped THEN no sale starts and it is disabled`() =
             runTest {
                 // Arrange
                 coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
@@ -356,7 +370,7 @@ internal class CollectiblesNftDetailsModelTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(model.buyback()).isNull()
+                assertThat(model.buyback()).isEqualTo(EXPIRED_BUYBACK)
                 coVerify(exactly = 0) {
                     getRegionStatusUseCase(any(), any())
                     buybackCollectibleUseCase.prepare(any(), any())
@@ -758,7 +772,12 @@ internal class CollectiblesNftDetailsModelTest {
                 formatArgs = wrappedList("$42.50"),
             ),
             isLoading = false,
+            isEnabled = true,
             isHotWallet = false,
+        )
+        val EXPIRED_BUYBACK = AVAILABLE_BUYBACK.copy(
+            buttonText = resourceReference(R.string.collectibles_open_pack_buyback_unavailable),
+            isEnabled = false,
         )
         val SALE_SUCCESS_MESSAGE = resourceReference(
             id = R.string.collectibles_open_pack_sell_back_success,
