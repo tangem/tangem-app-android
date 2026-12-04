@@ -14,6 +14,7 @@ internal object BankWithdrawOptionsFactory {
 
     private val DEFAULT_MIN_AMOUNT = BigDecimal("1.00")
     private val DEFAULT_MAX_AMOUNT = BigDecimal("10000.00")
+    private val EUR_ACCOUNT_DEFAULT_MIN_AMOUNT = BigDecimal("10.00")
 
     /**
      * Null when a bank withdrawal cannot start: the off-ramp offers no rail the account can take — SEPA for the EUR
@@ -39,11 +40,7 @@ internal object BankWithdrawOptionsFactory {
             sources = sources.sortedByAvailabilityAndSymbol().toImmutableList(),
             destinations = offeredDestinations.toImmutableList(),
             currency = currency,
-            defaultAmountLimits = AmountLimits(
-                min = DEFAULT_MIN_AMOUNT,
-                max = DEFAULT_MAX_AMOUNT,
-                currency = currency.currencyCode,
-            ),
+            defaultAmountLimits = defaultAmountLimits(currency = currency, isEurAccount = isEurAccount),
             isLimitedPerRail = isLimitedPerRail,
         )
     }
@@ -68,6 +65,12 @@ internal object BankWithdrawOptionsFactory {
         BankRail.ACH, BankRail.WIRE -> !isEurAccount && fee.calculationType == FeeCalculationType.FIXED
         BankRail.SPEI -> !isEurAccount && isSpeiOffered
         BankRail.SEPA -> isEurAccount
+    }
+
+    private fun defaultAmountLimits(currency: Currency, isEurAccount: Boolean): AmountLimits = if (isEurAccount) {
+        AmountLimits(min = EUR_ACCOUNT_DEFAULT_MIN_AMOUNT, max = null, currency = currency.currencyCode)
+    } else {
+        AmountLimits(min = DEFAULT_MIN_AMOUNT, max = DEFAULT_MAX_AMOUNT, currency = currency.currencyCode)
     }
 
     private fun currencyOrNull(code: String?): Currency? =

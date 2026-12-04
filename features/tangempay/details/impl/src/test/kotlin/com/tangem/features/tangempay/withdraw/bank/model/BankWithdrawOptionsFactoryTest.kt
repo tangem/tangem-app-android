@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.tangempay.model.AmountLimits
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
@@ -198,9 +199,35 @@ internal class BankWithdrawOptionsFactoryTest {
                 sources = sources,
                 destinations = listOf(sepa),
                 currency = Currency.getInstance("EUR"),
+                defaultAmountLimits = EUR_ACCOUNT_DEFAULT_LIMITS,
                 isLimitedPerRail = true,
             ),
         )
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideEurLimitModels")
+    fun `GIVEN EUR account WHEN SEPA limits resolved THEN EUR rail limits apply or the ten euro minimum without a cap`(
+        model: EurLimitModel,
+    ) {
+        // Arrange
+        val sepa = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR", amountLimits = model.railLimits)
+        val options = requireNotNull(
+            BankWithdrawOptionsFactory.create(
+                destinations = listOf(sepa),
+                sources = listOf(bankWithdrawSource(token = eurcBase, chainId = BASE_CHAIN_ID)),
+                balanceCurrencyCode = "EUR",
+                isLimitedPerRail = true,
+                isSpeiOffered = false,
+                isEurAccount = true,
+            ),
+        )
+
+        // Act
+        val actual = options.amountLimitsFor(sepa)
+
+        // Assert
+        assertThat(actual).isEqualTo(model.expected)
     }
 
     @Test
@@ -353,6 +380,20 @@ internal class BankWithdrawOptionsFactoryTest {
         )
     }
 
+    private fun provideEurLimitModels() = listOf(
+        EurLimitModel(description = "no rail limits", railLimits = null, expected = EUR_ACCOUNT_DEFAULT_LIMITS),
+        EurLimitModel(
+            description = "rail limits in another currency",
+            railLimits = AmountLimits(min = BigDecimal("2.00"), max = BigDecimal("500.00"), currency = "USD"),
+            expected = EUR_ACCOUNT_DEFAULT_LIMITS,
+        ),
+        EurLimitModel(
+            description = "rail limits in euros",
+            railLimits = AmountLimits(min = BigDecimal("20.00"), max = BigDecimal("5000.00"), currency = "EUR"),
+            expected = AmountLimits(min = BigDecimal("20.00"), max = BigDecimal("5000.00"), currency = "EUR"),
+        ),
+    )
+
     private fun provideNoOptionsModels(): List<NoOptionsModel> = listOf(
         NoOptionsModel(
             description = "no rail",
@@ -390,9 +431,19 @@ internal class BankWithdrawOptionsFactoryTest {
         val expected: List<BankWithdrawSource>,
     )
 
+    internal data class EurLimitModel(
+        val description: String,
+        val railLimits: AmountLimits?,
+        val expected: AmountLimits,
+    )
+
     internal data class NoOptionsModel(
         val description: String,
         val destinations: List<OfframpDestination>,
         val sources: List<BankWithdrawSource>,
     )
+
+    private companion object {
+        val EUR_ACCOUNT_DEFAULT_LIMITS = AmountLimits(min = BigDecimal("10.00"), max = null, currency = "EUR")
+    }
 }
