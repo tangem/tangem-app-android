@@ -25,6 +25,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R
+import com.tangem.features.polymarket.impl.common.resolveOutcomePresentation
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
@@ -169,8 +170,11 @@ internal class PolymarketSoccerModel @Inject constructor(
     fun onOutcomeClick(target: PolymarketSoccerCardUM.Target) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
         val loaded = event
-        val market = loaded?.findChildMarket(marketId = target.marketId)
-            ?.let { it.copy(iconUrl = it.iconUrl ?: loaded.iconUrl ?: loaded.imageUrl) }
+        val market = loaded?.findChildMarket(marketId = target.marketId)?.withMatchIcon(loaded)
+        val outcomePresentation = loaded?.resolveOutcomePresentation(
+            marketId = target.marketId,
+            assetId = target.assetId,
+        )
         if (loaded != null && toggles.isPolymarketFastOrdersEnabled) {
             val order = PlacePredictionComponent.Params.Buy(
                 userWalletId = params.userWalletId,
@@ -178,6 +182,7 @@ internal class PolymarketSoccerModel @Inject constructor(
                 marketId = target.marketId,
                 assetId = target.assetId,
                 market = market,
+                outcomePresentation = outcomePresentation,
             )
             quickOrderNavigation.activate(
                 PolymarketQuickOrderConfig(order = order, eventTitle = loaded.title, windowEndMillis = null),
@@ -191,6 +196,7 @@ internal class PolymarketSoccerModel @Inject constructor(
                 marketId = target.marketId,
                 assetId = target.assetId,
                 market = market,
+                outcomePresentation = outcomePresentation,
             ),
         )
     }

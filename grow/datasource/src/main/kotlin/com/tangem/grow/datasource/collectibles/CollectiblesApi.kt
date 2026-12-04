@@ -54,7 +54,6 @@ interface CollectiblesApi {
      */
     @GET("api/v1/machine/{externalId}/nfts")
     suspend fun getMachineNfts(
-        @Header("user-id") userWalletId: String,
         @Path("externalId") externalId: String,
         @Query("cursor") cursor: String? = null,
         @Query("limit") limit: Int? = null,

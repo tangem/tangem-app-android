@@ -280,7 +280,6 @@ internal class TokenItemStateConverterEarnBadgeTest {
         fiatAmount = BigDecimal.ONE,
         fiatRate = BigDecimal.ONE,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = networkAddress,
@@ -293,7 +292,6 @@ internal class TokenItemStateConverterEarnBadgeTest {
         fiatAmount = BigDecimal.ONE,
         fiatRate = BigDecimal.ONE,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = networkAddress,
@@ -303,7 +301,6 @@ internal class TokenItemStateConverterEarnBadgeTest {
 
     private fun noQuote() = CryptoCurrencyStatus.NoQuote(
         amount = BigDecimal.ONE,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = networkAddress,

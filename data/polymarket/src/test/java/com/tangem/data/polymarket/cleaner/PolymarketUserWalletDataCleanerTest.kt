@@ -14,6 +14,7 @@ import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketCredentialsStore
+import com.tangem.domain.polymarket.PolymarketHeldPositionsStore
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.PredictionDepositRequisitesStore
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
@@ -55,6 +56,7 @@ internal class PolymarketUserWalletDataCleanerTest {
     private val sessionKeyTradingStore: PolymarketSessionKeyTradingStore = mockk(relaxUnitFun = true)
     private val fastTradingBannerStore: PolymarketFastTradingBannerStore = mockk(relaxUnitFun = true)
     private val pendingAuthorizationStore: PolymarketPendingAuthorizationStore = mockk(relaxUnitFun = true)
+    private val heldPositionsStore: PolymarketHeldPositionsStore = mockk(relaxUnitFun = true)
 
     private val cleaner = PolymarketUserWalletDataCleaner(
         credentialsStore = credentialsStore,
@@ -66,6 +68,7 @@ internal class PolymarketUserWalletDataCleanerTest {
         sessionKeyTradingStore = sessionKeyTradingStore,
         fastTradingBannerStore = fastTradingBannerStore,
         pendingAuthorizationStore = pendingAuthorizationStore,
+        heldPositionsStore = heldPositionsStore,
     )
 
     @BeforeEach
@@ -80,6 +83,7 @@ internal class PolymarketUserWalletDataCleanerTest {
             sessionKeyTradingStore,
             fastTradingBannerStore,
             pendingAuthorizationStore,
+            heldPositionsStore,
         )
         coEvery { sessionKeyStore.delete(any()) } returns Unit.right()
     }
@@ -100,6 +104,8 @@ internal class PolymarketUserWalletDataCleanerTest {
         coVerify(exactly = 1) { sessionKeyTradingStore.clear(WALLET_B) }
         coVerify(exactly = 1) { pendingAuthorizationStore.clear(WALLET_A) }
         coVerify(exactly = 1) { pendingAuthorizationStore.clear(WALLET_B) }
+        coVerify(exactly = 1) { heldPositionsStore.clear(WALLET_A) }
+        coVerify(exactly = 1) { heldPositionsStore.clear(WALLET_B) }
     }
 
     @Test
@@ -179,6 +185,7 @@ internal class PolymarketUserWalletDataCleanerTest {
             sessionKeyTradingStore = sessionKeyTradingStore,
             fastTradingBannerStore = fastTradingBannerStore,
             pendingAuthorizationStore = pendingAuthorizationStore,
+            heldPositionsStore = heldPositionsStore,
         ).clear(listOf(WALLET_A))
 
         // Assert
@@ -202,6 +209,7 @@ internal class PolymarketUserWalletDataCleanerTest {
             sessionKeyTradingStore = sessionKeyTradingStore,
             fastTradingBannerStore = fastTradingBannerStore,
             pendingAuthorizationStore = pendingAuthorizationStore,
+            heldPositionsStore = heldPositionsStore,
         ).clear(listOf(WALLET_A))
 
         // Assert
@@ -263,6 +271,7 @@ internal class PolymarketUserWalletDataCleanerTest {
                 sessionKeyTradingStore = sessionKeyTradingStore,
                 fastTradingBannerStore = fastTradingBannerStore,
                 pendingAuthorizationStore = pendingAuthorizationStore,
+                heldPositionsStore = heldPositionsStore,
             ).clear(listOf(WALLET_A))
 
             // Assert
@@ -353,6 +362,7 @@ internal class PolymarketUserWalletDataCleanerTest {
             sessionKeyTradingStore = sessionKeyTradingStore,
             fastTradingBannerStore = fastTradingBannerStore,
             pendingAuthorizationStore = pendingAuthorizationStore,
+            heldPositionsStore = heldPositionsStore,
         ).clear(listOf(WALLET_A))
 
         // Assert

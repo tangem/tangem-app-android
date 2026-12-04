@@ -5,6 +5,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.yield.supply.models.YieldMarketToken
 import com.tangem.domain.yield.supply.models.incentives.YieldClaimCalldata
@@ -211,7 +212,9 @@ object MockYieldSupply {
             fiatAmount = fiatAmount,
             fiatRate = fiatRate,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = yieldSupplyStatus,
+            contributions = listOfNotNull(
+                yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+            ),
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(

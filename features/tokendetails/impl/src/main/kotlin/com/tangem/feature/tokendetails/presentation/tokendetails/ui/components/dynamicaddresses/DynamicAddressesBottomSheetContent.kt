@@ -32,7 +32,7 @@ import com.tangem.core.ui.components.audits.AuditLabel
 import com.tangem.core.ui.components.audits.AuditLabelUM
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.notifications.MessageBanner
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.res.generated.icons.*
 import com.tangem.core.ui.extensions.resourceReference

@@ -14,7 +14,7 @@ reviews on Confirm, and sends.
 ```
 features/swap-v2/
   api/   — com.tangem.features.swap.v2.api
-           SendWithSwapComponent (+ Params/Factory), SwapFeatureToggles,
+           SendWithSwapComponent (+ Params/Factory),
            SwapAmountUpdateTrigger, subcomponents/, choosetoken/
   impl/  — com.tangem.features.swap.v2.impl   (android-library + Hilt/kapt)
            sendviaswap/   — SvS flow root, model, routes, confirm/, success/, analytics/
@@ -134,6 +134,23 @@ In the linear flow Confirm is re-created fresh from `params.sendWithSwapUM`, so 
   to-amount); `SwapAmountType.From` uses `Float`. Provider filtering checks
   `provider.rateTypes.contains(rateType)` before requesting a quote.
 
+## Max fee coverage (`AND_16208_SEND_WITH_SWAP_FEE_FOR_SENT_AMOUNT_ENABLED`)
+
+`SendWithSwapFeatureToggles.isFeeForSentAmountEnabled`. The send-via-swap side of swap's max fee coverage. SvS is
+CEX-only, so every rule here is swap's **CEX-like** one (`features/swap/CLAUDE.md`, "Max fee coverage"); change
+them together. With the toggle off, the CEX send keeps cutting the amount by the fee but quotes the entered amount.
+
+| Piece | Where | Rule (same as swap CEX-like) |
+|---|---|---|
+| Cut amount | `ConfirmData.feeAdjustedFromAmount` | The entered From amount while it fits beside a fee paid from the same balance, else exactly balance − reduceBy − fee (`FeeCalculationUtils.checkAndCalculateSubtractedAmount`), rounded down to the token's decimals. No headroom, no rent rule: those are DEX rules. `null` for a To amount |
+| Requested amount | `SwapAmountUM.FeeAdjustedQuote` / `feeAdjustedQuoteAmount` | The cut, valid only for its `FeeAdjustedQuoteKey` (From, To, entered amount). `SwapAmountModel.loadQuotes` drops one for another key, so it can't come back when the pair and amount do |
+| Re-quote | `SendWithSwapConfirmModel.requoteIfFeeAdjustedAmountChanged` → `SwapAmountReduceTrigger.triggerFeeAdjustedQuote` | On every fee result, in both directions. Only the Confirm amount block (`AmountBlockParams`) re-quotes, silently, keeping the chosen provider and the fee selector (Loading would drop a gasless fee token). Like swap's CEX-like re-quote it doesn't reload the fee (`isFeeReloaded = false`): the fee is for the entered amount, and on EVM every estimate moves the gas, so a reload would move the cut and re-quote forever. The next quote tick reloads it, and an amount edit returning to Confirm sets the fee selector to Loading and reloads it (`updateEditedState`), like the reduce notifications. Only the latest availability refresh is kept (`JobHolder`), so an older fee's answer can't overwrite a newer one. A stopped block (Confirm under an edit screen) only records the request and quotes it on its `onStart` tick, and `updateState` cancels a load in flight: Confirm's fee still reloads behind an edit screen (the reload trigger is a singleton), and a quote landing on the edited state would overwrite the entered amount |
+| Send blocked | `SendWithSwapConfirmModel.primaryButtonUM` | Disabled until the selected quote's `fromAmount` is the requested amount (`ConfirmData.requestedFromAmount`) and that is the cut (`isFeeAdjustedQuotePending`). The re-quote decision compares with the requested amount, so a re-quote in flight isn't asked for again. A tap re-checks availability first (`sendTransaction`); a second tap during the check is ignored (`sendJobHolder`), a pending cut re-quotes instead of sending, and the send reads `confirmData` after the check |
+| Field | `SwapAmountSelectQuoteTransformer` | Keeps the entered amount while a fee-adjusted quote is active |
+| Fee / send amount | `loadFee` / `loadFeeExtended`, `SwapTransactionSender.getFromSwapDataAmount` | The fee is estimated for the **entered** amount, as in Send. The CEX exchange-data asks for the cut |
+| Banner | send-v2 `addFeeCoverageNotification` | entered − sent: the actual cut, which at Max equals the fee |
+| Timing events | `sendviaswap/analytics/SendWithSwapFlowAnalyticsTracker` | `[Token / Send] Send With Swap Amount Ready` (Confirm opened or amount edited → the quote is for the amount the fee leaves room for, i.e. Send enabled; requotes, reduced, duration) and `Send With Swap Fee Loaded`, a copy of swap's tracker; sent only with the toggle on. No Fee Sent: Express returns no gas for a CEX. `[Swap] Express Call` for these calls follows this toggle (`ExpressCallAnalyticsTracker.Flow.SEND_WITH_SWAP`) |
+
 ## Choose provider / token, Notifications
 
 - `chooseprovider/` — `SwapChooseProviderComponent`/`Model`, bottom-sheet provider list (converters
@@ -160,13 +177,15 @@ auto-next, and **on back only when `!route.isEditMode`**.
 
 | Module | Scope | Provides |
 |---|---|---|
-| `SwapFeatureModules` | Singleton | `SwapFeatureToggles` |
 | `SendWithSwapModule` | Singleton + Model | `SendWithSwapComponent.Factory`, `SendWithSwapModel` |
 | `SwapAmountModule` | Singleton + Model | `SwapAmountModel`, `SwapAmountUpdateTrigger/Listener`, `SwapAmountReduceTrigger/Listener` |
 | `SendWithSwapConfirmModule` | Model | `SendWithSwapConfirmModel` |
 | `SwapChooseProviderModule` | Model | `SwapChooseProviderModel` |
 | `SwapChooseTokenModule` | Singleton + Model | choose-token factories/model |
 | `SwapNotificationsModule` | Singleton + Model | `SwapNotificationsModel`, `SwapNotificationsUpdateTrigger/Listener` |
+
+Toggles: `SendWithSwapFeatureToggles` (`impl/.../SendWithSwapFeatureToggles.kt`) is an internal `@Inject` class with
+no binding.
 
 ## Analytics
 

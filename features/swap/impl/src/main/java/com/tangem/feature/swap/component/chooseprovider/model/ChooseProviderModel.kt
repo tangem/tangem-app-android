@@ -1,11 +1,11 @@
 package com.tangem.feature.swap.component.chooseprovider.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.SwapAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.domain.express.models.ProviderFilterType
+import com.tangem.feature.swap.analytics.SwapEvents
 import com.tangem.feature.swap.component.chooseprovider.ChooseProviderComponent
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.models.states.ChooseProviderBottomSheetConfig
@@ -43,7 +43,7 @@ internal class ChooseProviderModel @Inject constructor(
 
     fun onFilterSelect(filterType: ProviderFilterType) {
         analyticsEventHandler.send(
-            SwapAnalyticsEvent.FilterProvider(
+            SwapEvents.FilterProvider(
                 filterType = when (filterType) {
                     ProviderFilterType.ALL -> "All"
                     ProviderFilterType.CEX -> "CEX"

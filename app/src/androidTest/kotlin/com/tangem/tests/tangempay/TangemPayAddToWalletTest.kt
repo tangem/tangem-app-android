@@ -9,6 +9,7 @@ import com.tangem.common.extensions.collapseAppByHomeButton
 import com.tangem.common.extensions.restartApp
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.res.R as CoreResR
+import com.tangem.scenarios.clickTangemPayTileUntilPaymentAccountOpens
 import com.tangem.scenarios.openTangemPayAddToWalletGuide
 import com.tangem.scenarios.openTangemPayCardPage
 import com.tangem.scenarios.openTangemPayCardPageFromPaymentAccount
@@ -114,8 +115,8 @@ class TangemPayAddToWalletTest : BaseTestCase() {
                 flakySafely { onTangemPayCardPageScreen { moreButton.assertIsDisplayed() } }
                 onTangemPayCardPageScreen { addToWalletBanner.assertDoesNotExist() }
             }
-            // Decompose restores its child stack from saved state, so a relaunch lands back on Payment account.
             step("Force-close and re-launch the app") { restartApp(packageName) }
+            step("Click on Tangem Pay tile") { clickTangemPayTileUntilPaymentAccountOpens() }
             step("Open Tangem Pay card page again") { openTangemPayCardPageFromPaymentAccount() }
             step("Assert 'Add to wallet' banner is not displayed after restart") {
                 onTangemPayCardPageScreen { addToWalletBanner.assertDoesNotExist() }

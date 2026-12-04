@@ -5,8 +5,11 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.data.tangempay.analytics.TangemPayKycAnalyticsSender
 import com.tangem.data.tangempay.analytics.TangemPayUserPropertiesSender
 import com.tangem.data.tangempay.store.TangemPayCustomerSummaryStore
+import com.tangem.data.tangempay.util.CustomerSummaryConverter
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.error.TangemPayApiError
@@ -15,6 +18,7 @@ import com.tangem.spend.datasource.tangempay.models.response.CustomerSummaryResp
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.async
@@ -30,17 +34,23 @@ internal class DefaultCustomerSummaryRepositoryTest {
     private val requestHelper: TangemPayRequestPerformer = mockk()
     private val customerSummaryStore = TangemPayCustomerSummaryStore()
     private val userPropertiesSender: TangemPayUserPropertiesSender = mockk(relaxed = true)
+    private val kycAnalyticsSender: TangemPayKycAnalyticsSender = mockk(relaxed = true)
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk {
+        every { isEurEnabled } returns true
+    }
 
     private val repository = DefaultCustomerSummaryRepository(
         tangemPayApi = tangemPayApi,
         requestHelper = requestHelper,
         customerSummaryStore = customerSummaryStore,
         userPropertiesSender = userPropertiesSender,
+        customerSummaryConverter = CustomerSummaryConverter(moneyAccountFeatureToggles = moneyAccountFeatureToggles),
+        kycAnalyticsSender = kycAnalyticsSender,
     )
 
     @BeforeEach
     fun setUp() {
-        clearMocks(tangemPayApi, requestHelper, userPropertiesSender)
+        clearMocks(tangemPayApi, requestHelper, userPropertiesSender, kycAnalyticsSender)
         customerSummaryStore.clear()
 
         coEvery {
@@ -74,11 +84,20 @@ internal class DefaultCustomerSummaryRepositoryTest {
                 ),
                 cards = CustomerSummary.Cards(active = 1, frozen = 0, pending = 0),
             ),
-            moneyAccount = CustomerSummary.MoneyAccount(
+            moneyAccountUsd = CustomerSummary.MoneyAccountUsd(
                 id = null,
-                activation = CustomerSummary.MoneyAccount.Activation(
-                    status = CustomerSummary.MoneyAccount.Activation.Status.PROCESSING,
-                    step = CustomerSummary.MoneyAccount.Activation.Step.AWAITING_KYC,
+                activation = CustomerSummary.MoneyAccountUsd.Activation(
+                    status = CustomerSummary.MoneyAccountUsd.Activation.Status.PROCESSING,
+                    step = CustomerSummary.MoneyAccountUsd.Activation.Step.AWAITING_KYC,
+                    failureReason = null,
+                ),
+            ),
+            moneyAccountEur = CustomerSummary.MoneyAccountEur(
+                id = null,
+                orderId = null,
+                activation = CustomerSummary.MoneyAccountEur.Activation(
+                    status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
+                    step = null,
                     failureReason = null,
                 ),
             ),
@@ -127,6 +146,23 @@ internal class DefaultCustomerSummaryRepositoryTest {
     }
 
     @Test
+    fun `GIVEN concurrent callers WHEN fetch THEN kyc analytics reported once from the fresh summary`() = runTest {
+        // Arrange
+        coEvery { tangemPayApi.getCustomerSummary(authHeader = AUTH_HEADER) } coAnswers {
+            delay(1_000)
+            ApiResponse.Success(CustomerSummaryResponse(result = customerSummaryResult()))
+        }
+
+        // Act
+        val results = List(size = 2) { async { repository.fetch(USER_WALLET_ID) } }.awaitAll()
+
+        // Assert
+        val summary = results[0].getOrNull()
+        assertThat(summary).isNotNull()
+        coVerify(exactly = 1) { kycAnalyticsSender.onSummaryFetched(USER_WALLET_ID, summary!!) }
+    }
+
+    @Test
     fun `GIVEN sequential callers WHEN fetch THEN each fetches`() = runTest {
         // Arrange
         coEvery { tangemPayApi.getCustomerSummary(authHeader = AUTH_HEADER) } returns
@@ -165,6 +201,7 @@ internal class DefaultCustomerSummaryRepositoryTest {
         // Assert
         assertThat(actual).isEqualTo(TangemPayApiError.Unspecified.left())
         assertThat(repository.getFromCache(USER_WALLET_ID)).isNull()
+        coVerify(exactly = 0) { kycAnalyticsSender.onSummaryFetched(any(), any()) }
     }
 
     private fun customerSummaryResult() = CustomerSummaryResponse.Result(
@@ -177,13 +214,18 @@ internal class DefaultCustomerSummaryRepositoryTest {
             activation = CustomerSummaryResponse.Activation(status = "COMPLETED", step = null, failureReason = null),
             cards = CustomerSummaryResponse.Cards(active = 1, frozen = 0, pending = 0),
         ),
-        bankingAccount = CustomerSummaryResponse.BankingAccount(
+        bankingAccount = CustomerSummaryResponse.BankingAccountUsd(
             id = null,
             activation = CustomerSummaryResponse.Activation(
                 status = "PROCESSING",
                 step = "AWAITING_KYC",
                 failureReason = null,
             ),
+        ),
+        bankingAccountEur = CustomerSummaryResponse.BankingAccountEur(
+            id = null,
+            orderId = null,
+            activation = CustomerSummaryResponse.Activation(status = "NOT_STARTED", step = null, failureReason = null),
         ),
     )
 

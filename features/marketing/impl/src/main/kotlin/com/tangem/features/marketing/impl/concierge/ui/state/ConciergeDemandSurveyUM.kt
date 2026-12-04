@@ -10,6 +10,7 @@ internal data class ConciergeDemandSurveyUM(
     val isSubmitting: Boolean,
     val onSubmitClick: () -> Unit,
     val onDismiss: () -> Unit,
+    val onPrivacyPolicyClick: () -> Unit,
 ) {
 
     val isSubmitEnabled: Boolean

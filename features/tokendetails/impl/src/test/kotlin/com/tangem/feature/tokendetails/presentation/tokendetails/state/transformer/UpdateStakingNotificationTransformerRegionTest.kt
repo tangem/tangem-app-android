@@ -111,7 +111,6 @@ internal class UpdateStakingNotificationTransformerRegionTest {
         val value = mockk<CryptoCurrencyStatus.Value>(relaxed = true) {
             every { contributions } returns listOfNotNull(stakingBalance)
             every { fiatRate } returns BigDecimal.ONE
-            every { yieldSupplyStatus } returns null
         }
         return CryptoCurrencyStatus(currency = currency, value = value)
     }
@@ -136,7 +135,6 @@ internal class UpdateStakingNotificationTransformerRegionTest {
         val value = mockk<CryptoCurrencyStatus.Value>(relaxed = true) {
             every { contributions } returns listOfNotNull(stakingBalance)
             every { fiatRate } returns BigDecimal.ONE
-            every { yieldSupplyStatus } returns null
         }
         return CryptoCurrencyStatus(currency = currency, value = value)
     }

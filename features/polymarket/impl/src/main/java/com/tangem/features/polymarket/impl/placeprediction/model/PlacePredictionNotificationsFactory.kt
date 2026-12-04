@@ -37,7 +37,13 @@ internal object PlacePredictionNotificationsFactory {
             -> Unit
         }
 
-        if (state.tradingPermission == TradingPermissionUM.Restricted) add(PredictionNotificationUM.RegionRestricted)
+        when (state.tradingPermission) {
+            TradingPermissionUM.Restricted -> add(PredictionNotificationUM.RegionRestricted)
+            TradingPermissionUM.Unknown -> add(PredictionNotificationUM.RegionUnknown)
+            TradingPermissionUM.Checking,
+            TradingPermissionUM.Allowed,
+            -> Unit
+        }
 
         val order = state.order
         if (order is OrderSideUM.Sell) {

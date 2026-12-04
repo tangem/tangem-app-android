@@ -2,6 +2,7 @@ package com.tangem.features.earn.vault.impl.product
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -17,6 +18,7 @@ import com.tangem.features.earn.product.api.product.DefaultEarnProjection
 import com.tangem.features.earn.product.api.product.EarnActionItem
 import com.tangem.features.earn.product.api.product.EarnBlock
 import com.tangem.features.earn.product.api.product.EarnFreshness
+import com.tangem.features.earn.product.api.product.EarnInfoLayout
 import com.tangem.features.earn.product.api.product.EarnLimits
 import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
@@ -45,6 +47,8 @@ import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 internal class VaultStateMapperTest {
 
@@ -268,6 +272,7 @@ internal class VaultStateMapperTest {
                         ),
                     ),
                     position = expectedPosition(position),
+                    footerNotice = stringReference("Approximate time: 120 min."),
                 ),
             )
         }
@@ -297,7 +302,7 @@ internal class VaultStateMapperTest {
     inner class Position {
 
         @Test
-        fun `GIVEN pending withdrawal only WHEN map THEN position shows withdrawal in progress`() {
+        fun `GIVEN pending withdrawal only WHEN map THEN position counts it without rows`() {
             // Arrange
             val market = baseMarket()
             val position = basePosition(balance = BigDecimal.ZERO, pendingWithdraw = BigDecimal("0.1"))
@@ -314,7 +319,6 @@ internal class VaultStateMapperTest {
                     position = expectedPosition(
                         position = position,
                         totalBalance = BigDecimal("0.1"),
-                        pendingWithdraw = BigDecimal("0.1"),
                     ),
                 ),
             )
@@ -338,7 +342,6 @@ internal class VaultStateMapperTest {
                     position = expectedPosition(
                         position = position,
                         totalBalance = BigDecimal("1.6"),
-                        pendingWithdraw = BigDecimal("0.1"),
                     ),
                 ),
             )
@@ -480,6 +483,96 @@ internal class VaultStateMapperTest {
         }
     }
 
+    @Nested
+    inner class Header {
+
+        @Test
+        fun `GIVEN market name starts with the token symbol WHEN map THEN title drops it and ends with Vault`() {
+            // Arrange
+            val market = baseMarket().copy(name = "ETH Enhanced Yield")
+            val state = VaultTestFactory.createMarketState(market = market, position = VaultPositionState.None)
+
+            // Act
+            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+
+            // Assert
+            assertThat(actual).isEqualTo(expectedReady(title = "Enhanced Yield Vault"))
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class LockNotice {
+
+        @ParameterizedTest
+        @MethodSource("provideRemainingModels")
+        fun `GIVEN active lock WHEN lockNoticeOf THEN minutes left are rounded up`(model: RemainingModel) {
+            // Arrange
+            val state = loadedState(
+                market = baseMarket(unitLock = 1.hours),
+                position = basePosition(unitsLockedUntil = NOW + model.remaining),
+            )
+
+            // Act
+            val actual = lockNoticeOf(state, NOW)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                combinedReference(
+                    stringReference("Withdrawals are locked for "),
+                    pluralReference(R.plurals.common_hours, 1, wrappedList(1)),
+                    stringReference(" after each deposit.\n"),
+                    stringReference("Approximate time: ${model.minutes} min."),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN active lock and no unit lock duration WHEN lockNoticeOf THEN only time left is shown`() {
+            // Arrange
+            val state = loadedState(baseMarket(), basePosition(unitsLockedUntil = NOW + 56.minutes))
+
+            // Act
+            val actual = lockNoticeOf(state, NOW)
+
+            // Assert
+            assertThat(actual).isEqualTo(stringReference("Approximate time: 56 min."))
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideNoNoticeStates")
+        fun `GIVEN lock is not the withdraw block WHEN lockNoticeOf THEN no notice`(state: VaultMarketState) {
+            // Act
+            val actual = lockNoticeOf(state, NOW)
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        private fun provideRemainingModels() = listOf(
+            RemainingModel(remaining = 56.minutes, minutes = 56),
+            RemainingModel(remaining = 55.minutes + 1.seconds, minutes = 56),
+            RemainingModel(remaining = 30.seconds, minutes = 1),
+            RemainingModel(remaining = 60.minutes, minutes = 60),
+        )
+
+        private fun provideNoNoticeStates(): List<VaultMarketState> {
+            val locked = basePosition(unitsLockedUntil = NOW + 56.minutes)
+            return listOf(
+                VaultTestFactory.createMarketState(
+                    market = baseMarket(unitLock = 1.hours),
+                    position = VaultPositionState.Loaded(locked),
+                    hasPendingTx = true,
+                ),
+                loadedState(baseMarket(unitLock = 1.hours, isWithdrawalsEnabled = false), locked),
+                loadedState(baseMarket(unitLock = 1.hours), basePosition(unitsLockedUntil = NOW - 1.minutes)),
+                loadedState(baseMarket(unitLock = 1.hours), basePosition(unitsLockedUntil = null)),
+            )
+        }
+    }
+
+    data class RemainingModel(val remaining: Duration, val minutes: Int)
+
     private fun baseMarket(
         currentApy: BigDecimal? = BigDecimal("0.045"),
         projectionApy: BigDecimal? = BigDecimal("0.04"),
@@ -490,6 +583,7 @@ internal class VaultStateMapperTest {
         isDepositsEnabled: Boolean = true,
         isWithdrawalsEnabled: Boolean = true,
         isStale: Boolean = false,
+        unitLock: Duration = Duration.ZERO,
     ) = MockEarnVault.createMarket(
         currentApy = currentApy,
         projectionApy = projectionApy,
@@ -503,6 +597,7 @@ internal class VaultStateMapperTest {
         isWithdrawalsEnabled = isWithdrawalsEnabled,
         asOf = MARKET_AS_OF,
         isStale = isStale,
+        unitLock = unitLock,
     )
 
     private fun basePosition(
@@ -536,6 +631,8 @@ internal class VaultStateMapperTest {
         secondary: List<EarnActionItem> = emptyList(),
         freshness: EarnFreshness = EarnFreshness(asOf = MARKET_AS_OF, isStale = false),
         position: EarnPositionState = EarnPositionState.None,
+        title: String = "gteth Vault",
+        footerNotice: TextReference? = null,
     ) = EarnProductState.Ready(
         rate = rate,
         description = stringReference(DESCRIPTION),
@@ -548,7 +645,10 @@ internal class VaultStateMapperTest {
         secondary = secondary,
         freshness = freshness,
         position = position,
-        title = stringReference("gteth"),
+        title = stringReference(title),
+        subtitle = stringReference("Ethereum in Ethereum"),
+        footerNotice = footerNotice,
+        infoLayout = EarnInfoLayout.Strategy,
     )
 
     private fun expectedDetails(
@@ -576,7 +676,7 @@ internal class VaultStateMapperTest {
             } else {
                 EarnRow(
                     label = withdrawals,
-                    value = EarnValue.Text(combinedReference(stringReference("Up to "), HOURS_48)),
+                    value = EarnValue.Text(combinedReference(stringReference("Expected within "), HOURS_48)),
                     info = EarnRowInfo.Text(title = withdrawals, text = WITHDRAWALS_INFO),
                     kind = EarnRowKind.Withdrawals,
                 )
@@ -618,25 +718,13 @@ internal class VaultStateMapperTest {
         position: EarnVaultPosition,
         earned: BigDecimal? = position.earned,
         totalBalance: BigDecimal = position.balance,
-        pendingWithdraw: BigDecimal? = null,
         freshness: EarnFreshness = EarnFreshness(asOf = MARKET_AS_OF, isStale = false),
     ) = EarnPositionState.Known(
         EarnPosition(
             cryptoAmount = totalBalance,
             earned = earned,
             description = null,
-            rows = listOfNotNull(
-                EarnRow(
-                    label = resourceReference(R.string.token_details_balance_total),
-                    value = EarnValue.Amount(totalBalance),
-                ),
-                pendingWithdraw?.let {
-                    EarnRow(
-                        label = stringReference("Withdrawal in progress"),
-                        value = EarnValue.Amount(it),
-                    )
-                },
-            ),
+            rows = emptyList(),
             rewards = null,
             freshness = freshness,
         ),

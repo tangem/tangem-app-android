@@ -15,6 +15,7 @@ import java.math.BigDecimal
  * @property route where a click on the badge or the For You card leads if this product wins: an existing screen, or
  * `null` to open Earn
  * @property title the name of the offer when the product has several per currency; `null` takes the product title
+ * @property card the texts of the product card in the Yield Picker; `null` shows the title without the withdrawals badge
  */
 data class EarnProductSummary(
     val productId: EarnProductId,
@@ -27,7 +28,10 @@ data class EarnProductSummary(
     val onClickAction: EarnAction,
     val route: Route? = null,
     val title: TextReference? = null,
+    val card: EarnProductCard? = null,
 )
+
+data class EarnProductCard(val label: TextReference, val withdrawals: TextReference)
 
 enum class EarnRisk { Low, Medium, High }
 

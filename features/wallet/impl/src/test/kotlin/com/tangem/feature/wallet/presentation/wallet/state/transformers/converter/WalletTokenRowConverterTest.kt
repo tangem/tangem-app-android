@@ -8,6 +8,7 @@ import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointPendingOperation
 import com.tangem.domain.models.account.Account.Personal.Companion.createMainAccount
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -292,7 +293,7 @@ internal class WalletTokenRowConverterTest {
     fun `GIVEN no amount status with pending joint operation WHEN convert THEN pending bubble is shown`() {
         // Arrange
         val operation: JointPendingOperation = mockk(relaxed = true) {
-            every { transfer.currency } returns coin
+            every { subject } returns JointOperationTransfer(currency = coin, intent = mockk())
         }
         val jointConverter = createConverter(jointPendingOperations = listOf(operation))
         val status = CryptoCurrencyStatus(
@@ -313,7 +314,6 @@ internal class WalletTokenRowConverterTest {
         fiatAmount = BigDecimal.TEN,
         fiatRate = BigDecimal.TEN,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = networkAddress,

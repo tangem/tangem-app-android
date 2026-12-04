@@ -22,6 +22,7 @@ import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.lib.auth.attestation.AttestationProvider
 import com.tangem.lib.auth.devicekey.DeviceKeyManager
+import com.tangem.lib.auth.devicekey.internal.AndroidStrongBoxKeyDetector
 import com.tangem.lib.auth.devicekey.internal.DefaultDeviceKeyManager
 import com.tangem.lib.auth.devicekey.internal.DisabledDeviceKeyManager
 import com.tangem.lib.auth.dpop.DpopProofFactory
@@ -106,12 +107,17 @@ internal object AuthModule {
     @Provides
     @Singleton
     fun provideDeviceKeyManager(
+        @ApplicationContext context: Context,
         dispatchers: CoroutineDispatcherProvider,
         analyticsExceptionHandler: AnalyticsExceptionHandler,
     ): DeviceKeyManager {
         return runCatching {
             val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            DefaultDeviceKeyManager(keyStore, dispatchers)
+            DefaultDeviceKeyManager(
+                keyStore = keyStore,
+                strongBoxKeyDetector = AndroidStrongBoxKeyDetector(context.packageManager),
+                dispatchers = dispatchers,
+            )
         }.getOrElse { e ->
             TangemLogger.e("Failed to init AndroidKeyStore, falling back to disabled DeviceKeyManager", e)
             analyticsExceptionHandler.sendException(ExceptionAnalyticsEvent(exception = e))

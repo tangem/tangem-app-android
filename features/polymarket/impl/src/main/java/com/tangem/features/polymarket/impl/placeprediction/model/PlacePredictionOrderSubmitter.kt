@@ -12,23 +12,23 @@ import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
-import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateEmitter
 import com.tangem.domain.polymarket.interactor.GetPolymarketBalanceInteractor
 import com.tangem.domain.polymarket.interactor.PredictionSignRequest
 import com.tangem.domain.polymarket.interactor.PredictionOrderSubmitStep
 import com.tangem.domain.polymarket.interactor.PredictionSubmitOrderError
 import com.tangem.domain.polymarket.interactor.SubmitPredictionOrderInteractor
 import com.tangem.domain.polymarket.model.PolymarketAddresses
+import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
-import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
+import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
@@ -36,6 +36,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPredic
 import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SignableQuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.closesPosition
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.placeprediction.model.converter.PlaceOutcome
 import com.tangem.features.polymarket.impl.placeprediction.model.converter.PlaceResultUMConverter
@@ -72,7 +73,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private val awaitDelayedPredictionOrderUseCase: AwaitDelayedPredictionOrderUseCase,
     private val positionsRepository: PolymarketPositionsRepository,
     private val predictionFundingWindow: PredictionFundingWindow,
-    private val positionsUpdateEmitter: PredictionPositionsUpdateEmitter,
+    private val reportPolymarketOrderUseCase: ReportPolymarketOrderUseCase,
 ) {
 
     private var isAwaitingResultDate = false
@@ -162,13 +163,13 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                     onSignFailure(failure = error.failure)
                     null
                 }
-                is PredictionSubmitOrderError.NotPlaced -> onPlaceError(error = error.error)
+                is PredictionSubmitOrderError.NotPlaced -> onPlaceError(error = error.error, prepared = prepared)
                 PredictionSubmitOrderError.SessionKeyUnavailable -> onSessionKeyLost(onKeyLost)
                 PredictionSubmitOrderError.MarketClosed -> onWindowEnded()
                 is PredictionSubmitOrderError.Unanswered -> onUnanswered(
                     error = error,
                     addresses = addresses,
-                    quote = frozen.quote,
+                    prepared = prepared,
                 )
             }
         }
@@ -182,7 +183,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         return onPlaceOutcome(
             outcome = outcome,
             addresses = addresses,
-            quote = frozen.quote,
+            prepared = prepared,
             route = submitted.route,
         )
     }
@@ -190,13 +191,13 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private suspend fun onUnanswered(
         error: PredictionSubmitOrderError.Unanswered,
         addresses: PolymarketAddresses,
-        quote: PredictionOrderQuote,
+        prepared: PreparedPrediction,
     ): PlaceResultUM? {
         logger.e("Order ${error.orderHash} was sent without an answer (${error.detail}), looking it up")
         return awaitFill(
             addresses = addresses,
             orderId = error.orderHash,
-            quote = quote,
+            prepared = prepared,
             placedAt = System.currentTimeMillis(),
             route = error.route,
         )
@@ -291,11 +292,14 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         }
     }
 
-    private fun onPlaceError(error: PredictionPlaceOrderError): PlaceResultUM? {
+    private fun onPlaceError(error: PredictionPlaceOrderError, prepared: PreparedPrediction): PlaceResultUM? {
         when (error) {
             is PredictionPlaceOrderError.NoLiquidity -> {
                 logger.e("The exchange found no match for the order: $error")
-                return showResult(result = PlaceResultUM.NotFilled(placedAt = System.currentTimeMillis()))
+                return showResult(
+                    result = PlaceResultUM.NotFilled(placedAt = System.currentTimeMillis()),
+                    prepared = prepared,
+                )
             }
             is PredictionPlaceOrderError.Unauthorized -> {
                 logger.e("The exchange refused the credentials, leaving the gate to reconnect: $error")
@@ -309,10 +313,10 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private suspend fun onPlaceOutcome(
         outcome: PlaceOutcome,
         addresses: PolymarketAddresses,
-        quote: PredictionOrderQuote,
+        prepared: PreparedPrediction,
         route: PredictionOrderSigningRoute,
     ): PlaceResultUM? = when (outcome) {
-        is PlaceOutcome.Reportable -> showResult(result = outcome.result)
+        is PlaceOutcome.Reportable -> showResult(result = outcome.result, prepared = prepared)
         is PlaceOutcome.Anomalous -> {
             showPlaceFailure(reason = outcome.reason, closesOrder = true)
             null
@@ -320,7 +324,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         is PlaceOutcome.Delayed -> awaitFill(
             addresses = addresses,
             orderId = outcome.orderId,
-            quote = quote,
+            prepared = prepared,
             placedAt = outcome.placedAt,
             route = route,
         )
@@ -329,7 +333,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private suspend fun awaitFill(
         addresses: PolymarketAddresses,
         orderId: String,
-        quote: PredictionOrderQuote,
+        prepared: PreparedPrediction,
         placedAt: Long,
         route: PredictionOrderSigningRoute,
     ): PlaceResultUM? {
@@ -343,40 +347,57 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             is DelayedPredictionOrderOutcome.Matched -> return onPlaceOutcome(
                 outcome = PlaceResultUMConverter.convert(
                     order = outcome.order,
-                    quote = quote,
+                    quote = prepared.quote.quote,
                     placedAt = placedAt,
                 ),
                 addresses = addresses,
-                quote = quote,
+                prepared = prepared,
                 route = route,
             )
             is DelayedPredictionOrderOutcome.NotFilled -> {
                 logger.e("Order $orderId was canceled without a fill")
-                return showResult(result = PlaceResultUM.NotFilled(placedAt = placedAt))
+                return showResult(result = PlaceResultUM.NotFilled(placedAt = placedAt), prepared = prepared)
             }
             is DelayedPredictionOrderOutcome.Failed -> {
                 showPlaceFailure(reason = "Order $orderId did not fill: ${outcome.detail}")
             }
             is DelayedPredictionOrderOutcome.Unconfirmed -> {
                 logger.e("Order $orderId: the book did not say whether it matched within the reads allowed")
-                return showResult(result = PlaceResultUM.StillProcessing(placedAt = placedAt))
+                return showResult(result = PlaceResultUM.StillProcessing(placedAt = placedAt), prepared = prepared)
             }
         }
         return null
     }
 
-    private fun showResult(result: PlaceResultUM): PlaceResultUM {
+    private fun showResult(result: PlaceResultUM, prepared: PreparedPrediction): PlaceResultUM {
         if (result.movesBalance()) {
-            refreshBalanceAndPositions()
+            refreshBalanceAndPositions(result = result, prepared = prepared)
         }
 
         uiState.update(SetSubmitTransformer(submit = SubmitUM.Result(result = result)))
         return result
     }
 
-    private fun refreshBalanceAndPositions() {
+    private fun refreshBalanceAndPositions(result: PlaceResultUM, prepared: PreparedPrediction) {
         predictionFundingWindow.open(userWalletId = params.userWalletId)
-        positionsUpdateEmitter.triggerUpdate(userWalletId = params.userWalletId)
+        val positionId = when (val params = params) {
+            is PlacePredictionComponent.Params.Buy -> prepared.positionId
+            is PlacePredictionComponent.Params.Sell -> params.positionId
+        }
+        reportPolymarketOrderUseCase(
+            userWalletId = params.userWalletId,
+            order = PolymarketPlacedOrder(
+                conditionId = positionId?.conditionId,
+                assetId = positionId?.assetId ?: params.assetId,
+                side = params.side,
+                shares = prepared.quote.quote.shares,
+                fill = if (result is PlaceResultUM.StillProcessing) {
+                    PolymarketPlacedOrder.Fill.Unconfirmed
+                } else {
+                    PolymarketPlacedOrder.Fill.Confirmed(isPositionClosed = uiState.value.closesPosition(result))
+                },
+            ),
+        )
     }
 
     private fun PlaceResultUM.movesBalance(): Boolean = when (this) {

@@ -6,6 +6,8 @@ import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_DERIVATION_PATH
+import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_EUR_DERIVATION_PATH
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
@@ -34,7 +36,7 @@ internal class IsMoneyAccountPathOccupiedUseCaseTest {
         coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns null
 
         // Act
-        val result = useCase(userWalletId)
+        val result = useCase(userWalletId, MONEY_ACCOUNT_DERIVATION_PATH)
 
         // Assert
         assertThat(result).isFalse()
@@ -46,7 +48,7 @@ internal class IsMoneyAccountPathOccupiedUseCaseTest {
         mockCurrencies(derivationPath = "m/44'/60'/999998'/0/0")
 
         // Act
-        val result = useCase(userWalletId)
+        val result = useCase(userWalletId, MONEY_ACCOUNT_DERIVATION_PATH)
 
         // Assert
         assertThat(result).isTrue()
@@ -58,7 +60,31 @@ internal class IsMoneyAccountPathOccupiedUseCaseTest {
         mockCurrencies(derivationPath = "m/44'/60'/1'/0/0")
 
         // Act
-        val result = useCase(userWalletId)
+        val result = useCase(userWalletId, MONEY_ACCOUNT_DERIVATION_PATH)
+
+        // Assert
+        assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `GIVEN currency on eur money account path WHEN invoke with eur path THEN returns true`() = runTest {
+        // Arrange
+        mockCurrencies(derivationPath = "m/44'/60'/999997'/0/0")
+
+        // Act
+        val result = useCase(userWalletId, MONEY_ACCOUNT_EUR_DERIVATION_PATH)
+
+        // Assert
+        assertThat(result).isTrue()
+    }
+
+    @Test
+    fun `GIVEN currency on usd money account path WHEN invoke with eur path THEN returns false`() = runTest {
+        // Arrange
+        mockCurrencies(derivationPath = "m/44'/60'/999998'/0/0")
+
+        // Act
+        val result = useCase(userWalletId, MONEY_ACCOUNT_EUR_DERIVATION_PATH)
 
         // Assert
         assertThat(result).isFalse()

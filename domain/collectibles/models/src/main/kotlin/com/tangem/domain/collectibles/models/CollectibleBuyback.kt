@@ -44,3 +44,22 @@ enum class CollectibleBuybackStatus {
     /** A value this app does not know yet; the status poll keeps going. */
     UNKNOWN,
 }
+
+/** Blockaid's opinion of a buyback transaction; a flagged one is still the user's to sign. */
+sealed interface BuybackBlockaidVerdict {
+
+    data object Safe : BuybackBlockaidVerdict
+
+    /** [classification] is Blockaid's category of the threat, such as `untrusted_contract`. */
+    data class Warning(val classification: String?) : BuybackBlockaidVerdict
+
+    data class Malicious(val classification: String?) : BuybackBlockaidVerdict
+
+    /** The check is off, failed, timed out or Blockaid could not judge the transaction. */
+    data object Unchecked : BuybackBlockaidVerdict
+}
+
+data class PreparedBuyback(
+    val tx: CollectibleBuybackTx,
+    val verdict: BuybackBlockaidVerdict,
+)

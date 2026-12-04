@@ -100,7 +100,6 @@ internal class MoneyAccountStatusValueTest {
                 fiatAmount = BigDecimal("100").multiply(BigDecimal("0.99")),
                 fiatRate = BigDecimal("0.99"),
                 priceChange = BigDecimal.ZERO,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = DEPOSIT_NETWORK_ADDRESS,
@@ -123,7 +122,6 @@ internal class MoneyAccountStatusValueTest {
             currency = cryptoCurrency,
             value = CryptoCurrencyStatus.NoQuote(
                 amount = BigDecimal("100"),
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = DEPOSIT_NETWORK_ADDRESS,
@@ -148,7 +146,6 @@ internal class MoneyAccountStatusValueTest {
             currency = cryptoCurrency,
             value = CryptoCurrencyStatus.NoQuote(
                 amount = BigDecimal("100"),
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = DEPOSIT_NETWORK_ADDRESS,

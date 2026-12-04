@@ -66,6 +66,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.domain.models.earn.EarnProductId
+import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
 import com.tangem.features.earn.impl.fake.FakeEarnProductPreset
 import com.tangem.features.earn.impl.fake.createFakeEarnProduct
@@ -83,6 +84,7 @@ import com.tangem.features.earn.impl.ui.EarnDetailRow
 import com.tangem.features.earn.impl.ui.EarnIncentiveBadge
 import com.tangem.features.earn.impl.ui.EarnIncentiveUM
 import com.tangem.features.earn.product.api.product.EarnBlock
+import com.tangem.features.earn.product.api.product.EarnRisk
 import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.session.EarnAction
@@ -150,7 +152,7 @@ internal fun EarnPickerContent(
             }
             item(key = "title") { EarnPickerTitle(title = state.title, subtitle = state.subtitle) }
             if (state.products.isNotEmpty()) {
-                item(key = "products") { EarnProductCards(products = state.products) }
+                item(key = "products") { EarnProductCards(state.products, state.isCardsLayout) }
             }
             content(state = state, calculator = calculator) { tabsItem(tabs) { tabsHeightPx = it } }
         }
@@ -358,20 +360,27 @@ private fun LazyListState.reachedSection(
 }
 
 @Composable
-private fun Description(description: TextReference, incentive: EarnIncentiveUM?) {
+private fun Description(description: TextReference?, incentive: EarnIncentiveUM?) {
+    if (description == null && incentive == null) return
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        incentive?.let { EarnIncentiveBadge(incentive = it) }
-        Text(
-            text = description.resolveReference(),
-            style = TangemTheme.typography3.subheading.medium,
-            color = TangemTheme.colors3.text.primary,
-        )
+        if (incentive != null) EarnIncentiveBadge(incentive = incentive)
+        if (description != null) DescriptionText(description = description)
     }
+}
+
+@Composable
+private fun DescriptionText(description: TextReference, modifier: Modifier = Modifier) {
+    Text(
+        text = description.resolveReference(),
+        style = TangemTheme.typography3.subheading.medium,
+        color = TangemTheme.colors3.text.primary,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -406,6 +415,12 @@ private fun BenefitsSection(content: ContentUM.Ready) {
 @Composable
 private fun DetailsSection(content: ContentUM.Ready) {
     Section(title = resourceReference(R.string.earn_product_details_more_details)) {
+        if (content.detailsDescription != null) {
+            DescriptionText(
+                description = content.detailsDescription,
+                modifier = Modifier.padding(horizontal = PAGE_MARGIN, vertical = 12.dp),
+            )
+        }
         Column(modifier = Modifier.padding(horizontal = 8.dp)) {
             content.details.forEachIndexed { index, row ->
                 EarnDetailRow(state = row, divider = index < content.details.lastIndex)
@@ -542,10 +557,9 @@ private object PreviewData {
 
     private val lending = createFakeEarnProduct(FakeEarnProductPreset.Lending)
     private val vault = createFakeEarnProduct(FakeEarnProductPreset.Vault)
-    private val converter = EarnPickerConverter(
-        registry = EarnProductsRegistry(products = setOf(lending, vault), rateSources = emptySet()),
-        cta = EarnPickerCta(),
-    )
+    private val registry = EarnProductsRegistry(products = setOf(lending, vault), rateSources = emptySet())
+    private val converter = converter(isCardsLayout = false)
+    private val cardsConverter = converter(isCardsLayout = true)
     private val intents = object : EarnPickerClickIntents {
         override fun onProductClick(id: EarnProductId) = Unit
         override fun onActionClick(offerId: EarnProductId, action: EarnAction) = Unit
@@ -562,6 +576,29 @@ private object PreviewData {
     private val summaries = listOf(
         fakeSummary(FakeEarnProductPreset.Lending, FakeEarnPosition.None),
         fakeSummary(FakeEarnProductPreset.Vault, FakeEarnPosition.None),
+    )
+
+    private val cardSummaries = listOf(
+        fakeSummary(FakeEarnProductPreset.Lending, FakeEarnPosition.None),
+        fakeSummary(FakeEarnProductPreset.Vault, FakeEarnPosition.None).copy(risk = EarnRisk.Medium),
+    )
+
+    private fun converter(isCardsLayout: Boolean) = EarnPickerConverter(
+        registry = registry,
+        cta = EarnPickerCta(),
+        toggles = object : EarnFeatureToggles {
+            override val isGauntletVaultEnabled = isCardsLayout
+        },
+    )
+
+    fun cards(): EarnPickerUM = cardsConverter.convert(
+        product = lending,
+        state = fakeReadyState(FakeEarnProductPreset.Lending, FakeEarnPosition.None),
+        summaries = cardSummaries,
+        selectedId = lending.id,
+        ethBalance = BigDecimal.ONE,
+        capacity = EarnPickerDepositCapacity.Unknown,
+        intents = intents,
     )
 
     fun ready(
@@ -587,6 +624,13 @@ private object PreviewData {
 @Composable
 private fun EarnPickerContentReadyPreview() {
     PreviewContent(state = PreviewData.ready())
+}
+
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EarnPickerContentCardsPreview() {
+    PreviewContent(state = PreviewData.cards())
 }
 
 @Preview(name = "Light")

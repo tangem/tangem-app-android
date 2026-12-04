@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.onEach
 
  * so an unselected tab keeps its state but knows it is not visible.
  */
+@Suppress("LongParameterList")
 internal class FeedHomeComponent(
     context: AppComponentContext,
     portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
@@ -50,6 +51,7 @@ internal class FeedHomeComponent(
     analyticsEventHandler: AnalyticsEventHandler,
     blocksAnalytics: FeedBlocksAnalytics,
     requestedTab: Flow<FeedTabId>,
+    onContentUsed: () -> Unit,
 ) : FeedScreenComponent, AppComponentContext by context {
 
     override val isPartialExpansionSupported: Boolean = true
@@ -65,6 +67,7 @@ internal class FeedHomeComponent(
         portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
         addAccountTypeComponentFactory = addAccountTypeComponentFactory,
         blocksAnalytics = blocksAnalytics,
+        onUse = onContentUsed,
     )
 
     private val pages: Value<ChildPages<FeedTabId, FeedTabComponent>> = childPages(
@@ -123,6 +126,7 @@ internal class FeedHomeComponent(
             contentPadding = contentPadding,
             onExpandSheet = onExpandSheet,
             collapseTopBlocksRequests = model.topBlocksCollapseRequests,
+            onTopBlocksSettledChange = topBlocksComponent::setRowSettled,
             modifier = modifier,
             topBlocks = { blockModifier -> topBlocksComponent.Content(modifier = blockModifier) },
             tabContent = { tabModifier, tabContentPadding ->

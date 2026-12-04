@@ -169,4 +169,11 @@ sealed class WalletScreenAnalyticsEvent {
         class ButtonAllowPush : PushBannerPromo(event = "Button - Allow Push")
         class ButtonLaterPush : PushBannerPromo(event = "Button - Later Push")
     }
+
+    class MarketsScreenAutoOpen : AnalyticsEvent(category = "Markets", event = "Markets Screen Auto Open")
+
+    class CollectiblesSyncAddressesClicked : AnalyticsEvent(
+        category = "Collectibles Main Tangem Screen",
+        event = "Button - Synchronize Addresses",
+    )
 }

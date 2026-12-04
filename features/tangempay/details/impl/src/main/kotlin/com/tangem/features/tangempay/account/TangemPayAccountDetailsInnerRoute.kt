@@ -5,6 +5,7 @@ import com.tangem.domain.models.account.TangemPayTariffPlanState
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.features.tangempay.orderCard.api.TangemPayOrderCardIntent
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -33,7 +34,10 @@ internal sealed class TangemPayAccountDetailsInnerRoute : Route {
     data object BankTransferOnrampOnboarding : TangemPayAccountDetailsInnerRoute()
 
     @Serializable
-    data class BankTransferOnrampDetails(val bankCredentials: BankCredentials) : TangemPayAccountDetailsInnerRoute()
+    data class BankTransferOnrampDetails(
+        @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
+        val bankCredentials: BankCredentials? = null,
+    ) : TangemPayAccountDetailsInnerRoute()
 
     @Serializable
     data object Cashback : TangemPayAccountDetailsInnerRoute()

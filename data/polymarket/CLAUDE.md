@@ -55,6 +55,8 @@ the date the code last matched each one; move that date in the same PR as the co
   (relayer rejections) are matched on the `detail` text; unknown text must fall back to `Other`, never fail.
   A `403` with `code: WALLET_NOT_AUTHORIZED` (wallet not registered for the device) is `WalletNotAuthorized`,
   matched before the status.
+  On the withdrawal endpoints any other `403` problem detail (`status` equal to the code, a `code` or a `reason`) is
+  `ForeignDepositWallet`; a bare `403` stays `Unexpected` (iOS rule).
 - **`sessionKeys` in `GET /wallet` is filled only on the lookup by `walletId`.** An element that does not
   decode is dropped, not the wallet status. CLOB `session-signers` sends `valid_until` as a number or a
   string; Moshi's `Long` adapter reads both.
@@ -65,6 +67,8 @@ the date the code last matched each one; move that date in the same PR as the co
   `400`, as is a cursor from another list or wallet. A `400` on a cursor is `StaleCursor`; the session answers it
   with a fresh first page. The order is the BFF's (open: current value descending, closed: latest first) and is
   not negotiable per request.
+- **`/positions/shares` refuses the whole batch for one malformed `conditionId`** (`400`), so ids are filtered
+  before sending; it answers ids in lowercase, matched back to the requested ones.
 - **`CONDITIONAL-V2` is not in Polymarket's OpenAPI** (only `COLLATERAL` / `CONDITIONAL` are) — the V2 shares
   asset type comes from the migration guide and has not been seen live. The sync before a SELL is best-effort
   for exactly that reason.

@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
@@ -35,10 +36,16 @@ import com.tangem.domain.stories.models.StoryContent
 import com.tangem.domain.stories.models.StoryContentIds
 import com.tangem.core.ui.R as CoreUiR
 import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.storiesv2.StoriesV2Prefetcher
+import com.tangem.features.storiesv2.StoryV2Type
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
 import com.tangem.features.polymarket.impl.onboarding.ui.state.PolymarketOnboardingUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -50,6 +57,9 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
+import io.mockk.coVerifyOrder
+import io.mockk.just
+import io.mockk.Runs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -77,11 +87,13 @@ internal class PolymarketOnboardingModelTest {
     private val imagePreloader: ImagePreloader = mockk(relaxed = true)
     private val featureToggles: PolymarketFeatureToggles = mockk()
     private val fastTradingHandover: PolymarketOnboardingFastTradingHandover = mockk(relaxed = true)
+    private val storiesV2Prefetcher: StoriesV2Prefetcher = mockk()
     private val router: Router = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val heroVideo: LoopingVideoController = mockk(relaxed = true)
     private val videoFactory: LoopingVideoController.Factory = mockk()
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private val userWalletId = UserWalletId("011")
     private val params = PolymarketOnboardingParams(userWalletId = userWalletId)
@@ -97,14 +109,17 @@ internal class PolymarketOnboardingModelTest {
             imagePreloader,
             featureToggles,
             fastTradingHandover,
+            storiesV2Prefetcher,
             router,
             urlOpener,
             messageSender,
             heroVideo,
             videoFactory,
+            analyticsEventHandler,
         )
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns heroVideo
         every { featureToggles.isPolymarketFastOrdersEnabled } returns false
+        every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
         allowsNewAccount(PolymarketNewAccountAllowance.ALLOWED)
         storyWasSeen()
         coEvery { getStoryContentUseCase.invokeSync(id = any(), refresh = any()) } returns null.right()
@@ -1158,6 +1173,146 @@ internal class PolymarketOnboardingModelTest {
     private fun PolymarketOnboardingModel.welcome(): PolymarketOnboardingUM.Welcome =
         uiState.value as PolymarketOnboardingUM.Welcome
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RemoteStory {
+
+        @BeforeEach
+        fun setUp() {
+            every { featureToggles.isPolymarketPhaseTwoEnabled } returns true
+            coEvery { shouldShowStoriesInteractor.neverToShow(STORY_ID) } just Runs
+            coEvery { shouldShowStoriesInteractor.isNotShownYet(STORY_ID) } returns true
+            owesOnboarding()
+            every { runOnboardingUseCase(userWalletId) } returns
+                flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN the remote story is ready WHEN run reports ready THEN it is shown instead of the legacy one`(
+            isLegacyStoryAvailable: Boolean,
+        ) = runTest {
+            // Arrange
+            if (isLegacyStoryAvailable) storyIsUnseen() else storyWasSeen()
+            coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns true
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerifyOrder {
+                shouldShowStoriesInteractor.neverToShow(STORY_ID)
+                router.replaceAll(
+                    routes = arrayOf(PolymarketRoute.Main(userWalletId = userWalletId), PolymarketRoute.OnboardingStory),
+                    onComplete = any(),
+                )
+            }
+            verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            coVerify(exactly = 0) { shouldShowStoriesInteractor.invokeSync(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the remote story failed to load WHEN run reports ready THEN the legacy story is shown`() = runTest {
+            // Arrange
+            storyIsUnseen()
+            coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns false
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
+            }
+            verify(exactly = 1) { router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId)) }
+            coVerify(exactly = 0) { shouldShowStoriesInteractor.neverToShow(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the remote story is still loading WHEN run reports ready THEN the legacy story is shown`() =
+            runTest {
+                // Arrange
+                storyIsUnseen()
+                coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } coAnswers {
+                    awaitCancellation()
+                }
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.welcome().onActionClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the story was seen WHEN run reports ready THEN only the feed is opened`() = runTest {
+            // Arrange
+            coEvery { shouldShowStoriesInteractor.isNotShownYet(STORY_ID) } returns false
+            coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns true
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId)) }
+            verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            coVerify(exactly = 0) { shouldShowStoriesInteractor.neverToShow(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN an existing account WHEN run reports ready THEN the remote story is not shown`() = runTest {
+            // Arrange
+            storyIsUnseen()
+            coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns true
+            every { runOnboardingUseCase(userWalletId) } returns
+                flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = false))
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId)) }
+            verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            coVerify(exactly = 0) { shouldShowStoriesInteractor.neverToShow(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN phase two is off WHEN the gate opens THEN the remote story is not prefetched`() = runTest {
+            // Arrange
+            every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { storiesV2Prefetcher.awaitPrefetch(any()) }
+            model.onDestroy()
+        }
+    }
+
     private fun PolymarketOnboardingModel.reconnect(): PolymarketOnboardingUM.Reconnect =
         uiState.value as PolymarketOnboardingUM.Reconnect
 
@@ -1455,6 +1610,276 @@ internal class PolymarketOnboardingModelTest {
         }
     }
 
+    @Nested
+    inner class Analytics {
+
+        @Test
+        fun `GIVEN normal entry on welcome WHEN resolved THEN sends WelcomeScreenOpened without Source`() = runTest {
+            // Arrange
+            owesOnboarding()
+
+            // Act
+            createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = null))
+            }
+        }
+
+        @Test
+        fun `GIVEN deeplink entry on welcome WHEN resolved THEN sends WelcomeScreenOpened with Deeplink Source`() =
+            runTest {
+                // Arrange
+                owesOnboarding()
+                val consumer = oneShotConsumer(PredictionsAnalytics.EntrySource.Deeplink)
+
+                // Act
+                createModel(testScope = this, entrySourceConsumer = consumer)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.WelcomeScreenOpened(
+                            source = PredictionsAnalytics.EntrySource.Deeplink,
+                        ),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN deeplink entry on onboarded wallet WHEN resolved THEN skips welcome event and leaves source unconsumed`() =
+            runTest {
+                // Arrange
+                gateResolves(PolymarketEntry.Onboarded)
+                val consumer = oneShotConsumer(PredictionsAnalytics.EntrySource.Deeplink)
+
+                // Act
+                createModel(testScope = this, entrySourceConsumer = consumer)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 0) {
+                    analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.WelcomeScreenOpened::class))
+                }
+                verify(exactly = 1) {
+                    router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId), onComplete = any())
+                }
+                assertThat(consumer.consume()).isEqualTo(PredictionsAnalytics.EntrySource.Deeplink)
+            }
+
+        @Test
+        fun `GIVEN deeplink entry on welcome WHEN onboarding succeeds THEN source is already consumed before Main`() =
+            runTest {
+                // Arrange
+                owesOnboarding()
+                val consumer = oneShotConsumer(PredictionsAnalytics.EntrySource.Deeplink)
+                coEvery { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
+                    PolymarketOnboardingProgress.AwaitingSignature,
+                    PolymarketOnboardingProgress.Working(PolymarketWalletStatus.APPROVALS_IN_PROGRESS),
+                    PolymarketOnboardingProgress.Ready(isNewAccount = true),
+                )
+                val model = createModel(testScope = this, entrySourceConsumer = consumer)
+                advanceUntilIdle()
+
+                // Act
+                (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.AccountSetupResult(
+                            result = PredictionsAnalytics.AccountSetupResult.Success,
+                            account = PredictionsAnalytics.Account.New,
+                        ),
+                    )
+                }
+                verify(exactly = 1) {
+                    router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId), onComplete = any())
+                }
+                assertThat(consumer.consume()).isNull()
+            }
+
+        @Test
+        fun `GIVEN reconnect entry WHEN resolved THEN sends WelcomeScreenOpened`() = runTest {
+            // Arrange
+            gateResolves(PolymarketEntry.Reconnect)
+
+            // Act
+            createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = null))
+            }
+        }
+
+        @Test
+        fun `GIVEN undetermined entry WHEN resolved THEN sends WelcomeScreenOpened`() = runTest {
+            // Arrange
+            gateResolves(PolymarketEntry.Undetermined)
+
+            // Act
+            createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = null))
+            }
+        }
+
+        @Test
+        fun `GIVEN resolve entry fails WHEN resolved THEN sends WelcomeScreenOpened`() = runTest {
+            // Arrange
+            coEvery { resolvePolymarketEntryInteractor.withoutPrompting(userWalletId) } returns
+                PolymarketOnboardingError.Network.left()
+
+            // Act
+            createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = null))
+            }
+        }
+
+        @Test
+        fun `GIVEN onboarding run in progress WHEN model destroyed THEN does not send AccountSetupResult`() = runTest {
+            // Arrange
+            owesOnboarding()
+            coEvery { runOnboardingUseCase(userWalletId, any()) } returns flow {
+                emit(PolymarketOnboardingProgress.AwaitingSignature)
+                awaitCancellation()
+            }
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+            runCurrent()
+
+            // Act
+            model.onDestroy()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.AccountSetupResult::class))
+            }
+        }
+
+        @Test
+        fun `GIVEN region blocked WHEN start clicked THEN sends AccountSetupResult with Region Blocked`() = runTest {
+            // Arrange
+            owesOnboarding()
+            allowsNewAccount(PolymarketNewAccountAllowance.REGION_BLOCKED)
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.AccountSetupResult(
+                        result = PredictionsAnalytics.AccountSetupResult.RegionBlocked,
+                    ),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN undetermined region WHEN start clicked THEN sends AccountSetupResult with Region Unknown`() =
+            runTest {
+                // Arrange
+                owesOnboarding()
+                allowsNewAccount(PolymarketNewAccountAllowance.UNDETERMINED)
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.AccountSetupResult(
+                            result = PredictionsAnalytics.AccountSetupResult.Failed,
+                            errorCode = PredictionsAnalytics.AccountSetupErrorCode.RegionUnknown,
+                        ),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN multiple failures in one run WHEN start clicked THEN sends AccountSetupResult once`() = runTest {
+            // Arrange
+            owesOnboarding()
+            coEvery { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
+                PolymarketOnboardingProgress.AwaitingSignature,
+                PolymarketOnboardingProgress.Working(PolymarketWalletStatus.APPROVALS_IN_PROGRESS),
+                PolymarketOnboardingProgress.Failed(
+                    error = PolymarketOnboardingError.Network,
+                    isRetryable = true,
+                ),
+                PolymarketOnboardingProgress.Failed(
+                    error = PolymarketOnboardingError.Unknown,
+                    isRetryable = true,
+                ),
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.AccountSetupResult(
+                        result = PredictionsAnalytics.AccountSetupResult.Failed,
+                        errorCode = PredictionsAnalytics.AccountSetupErrorCode.ServerError,
+                    ),
+                )
+            }
+            verify(exactly = 1) {
+                analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.AccountSetupResult::class))
+            }
+        }
+
+        @Test
+        fun `GIVEN run completes without terminal progress WHEN start clicked THEN sends Canceled`() = runTest {
+            // Arrange
+            owesOnboarding()
+            coEvery { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
+                PolymarketOnboardingProgress.AwaitingSignature,
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.AccountSetupResult(
+                        result = PredictionsAnalytics.AccountSetupResult.Canceled,
+                    ),
+                )
+            }
+        }
+    }
+
     private fun allowsNewAccount(allowance: PolymarketNewAccountAllowance) {
         coEvery { checkNewAccountAllowed(userWalletId) } returns allowance
     }
@@ -1463,8 +1888,19 @@ internal class PolymarketOnboardingModelTest {
         gateResolves(PolymarketEntry.Onboard(status = PolymarketWalletStatus.NOT_CREATED))
     }
 
-    private fun createModel(testScope: TestScope): PolymarketOnboardingModel = PolymarketOnboardingModel(
-        paramsContainer = MutableParamsContainer(params),
+    private fun oneShotConsumer(source: PredictionsAnalytics.EntrySource?): PredictionsEntrySourceConsumer =
+        object : PredictionsEntrySourceConsumer {
+            private var pending = source
+            override fun consume(): PredictionsAnalytics.EntrySource? = pending.also { pending = null }
+        }
+
+    private fun createModel(
+        testScope: TestScope,
+        entrySourceConsumer: PredictionsEntrySourceConsumer = PredictionsEntrySourceConsumer.None,
+    ): PolymarketOnboardingModel = PolymarketOnboardingModel(
+        paramsContainer = MutableParamsContainer(
+            PolymarketOnboardingParams(userWalletId = userWalletId, entrySourceConsumer = entrySourceConsumer),
+        ),
         router = router,
         urlOpener = urlOpener,
         messageSender = messageSender,
@@ -1476,6 +1912,12 @@ internal class PolymarketOnboardingModelTest {
         imagePreloader = imagePreloader,
         featureToggles = featureToggles,
         fastTradingHandover = fastTradingHandover,
+        remoteOnboardingStory = PolymarketRemoteOnboardingStory(
+            featureToggles = featureToggles,
+            storiesV2Prefetcher = storiesV2Prefetcher,
+            shouldShowStoriesInteractor = shouldShowStoriesInteractor,
+        ),
+        analyticsEventHandler = analyticsEventHandler,
         videoFactory = videoFactory,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
     )

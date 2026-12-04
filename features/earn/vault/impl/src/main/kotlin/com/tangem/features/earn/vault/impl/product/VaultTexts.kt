@@ -13,8 +13,6 @@ internal object VaultTexts {
 
     val curator: TextReference = stringReference("Curator")
 
-    val withdrawalInProgress: TextReference = stringReference("Withdrawal in progress")
-
     val depositsPaused: TextReference = stringReference("Deposits are paused by the provider.")
 
     val withdrawalsPaused: TextReference = stringReference("Withdrawals are paused by the provider.")
@@ -88,7 +86,7 @@ internal object VaultTexts {
     )
 
     fun withdrawalsValue(withdrawal: TextReference): TextReference =
-        combinedReference(stringReference("Up to "), withdrawal)
+        combinedReference(stringReference("Expected within "), withdrawal)
 
     fun withdrawalsInfo(withdrawal: TextReference): TextReference = combinedReference(
         stringReference("Withdrawals may take up to "),
@@ -137,6 +135,20 @@ internal object VaultTexts {
         lock,
         stringReference("."),
     )
+
+    fun vaultTitle(name: String): TextReference = stringReference("$name Vault")
+
+    fun vaultSubtitle(currencyName: String, networkName: String): TextReference =
+        stringReference("$currencyName in $networkName")
+
+    fun lockNotice(lock: TextReference, minutesLeft: Int): TextReference = combinedReference(
+        stringReference("Withdrawals are locked for "),
+        lock,
+        stringReference(" after each deposit.\n"),
+        lockTimeLeft(minutesLeft),
+    )
+
+    fun lockTimeLeft(minutesLeft: Int): TextReference = stringReference("Approximate time: $minutesLeft min.")
 
     fun minutes(count: Int): TextReference = stringReference(if (count == 1) "1 minute" else "$count minutes")
 

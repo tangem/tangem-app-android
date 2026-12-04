@@ -7,9 +7,12 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.BottomSheetMessage
+import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
@@ -18,20 +21,29 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
+import com.tangem.domain.models.kyc.KycCase
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.AccountType
+import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.feature.wallet.presentation.router.InnerWalletRouter
 import com.tangem.feature.wallet.presentation.wallet.analytics.utils.WalletTangemPayAnalyticsEventSender
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.runs
 import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -56,6 +68,7 @@ internal class TangemPayClickIntentsTest {
     private val tangemPayAnalyticsEventSender: WalletTangemPayAnalyticsEventSender = mockk(relaxUnitFun = true)
     private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
     private val router: InnerWalletRouter = mockk(relaxed = true)
+    private val tangemPayOnboardingRepository: OnboardingRepository = mockk()
 
     private val userWalletId = UserWalletId(stringValue = "0123456789ABCDEF")
 
@@ -69,8 +82,11 @@ internal class TangemPayClickIntentsTest {
             tangemPayAnalyticsEventSender,
             feedbackFeatureToggles,
             router,
+            tangemPayOnboardingRepository,
         )
         every { stateHolder.getSelectedWalletId() } returns userWalletId
+        coEvery { tangemPayOnboardingRepository.disableTangemPay(any()) } returns
+            TangemPayApiError.UnknownWithoutCode.left()
     }
 
     @Nested
@@ -96,26 +112,87 @@ internal class TangemPayClickIntentsTest {
     }
 
     @Nested
+    inner class OnKycProgressClicked {
+
+        @Test
+        fun `GIVEN kyc in progress sheet WHEN view status clicked THEN onboarding continued from in progress sheet`() =
+            runTest {
+                // Arrange
+                val message = slot<UiMessage>()
+                createImplementor(scope = this).onKycProgressClicked(userWalletId = userWalletId)
+                verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+                val sheet = (message.captured as BottomSheetMessage).messageBottomSheetUM
+                val viewStatusButton = sheet.elements
+                    .filterIsInstance<MessageBottomSheetUM.Button>()
+                    .single { it.text == resourceReference(R.string.tangempay_kyc_in_progress_notification_button) }
+
+                // Act
+                requireNotNull(viewStatusButton.onClick).invoke(sheet.closeScope)
+
+                // Assert
+                verify(exactly = 1) {
+                    router.openTangemPayOnboarding(
+                        TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                            userWalletId = userWalletId,
+                            kycOrigin = KycOrigin(source = KycSource.IN_PROGRESS_SHEET, kycCase = KycCase.ON_REVIEW),
+                        ),
+                    )
+                }
+            }
+    }
+
+    @Nested
+    inner class OnKycRejectedOpenProfileClicked {
+
+        @Test
+        fun `GIVEN kyc rejected sheet WHEN open profile clicked THEN onboarding continued from rejected sheet`() =
+            runTest {
+                // Act
+                createImplementor(scope = this).onKycRejectedOpenProfileClicked(userWalletId = userWalletId)
+
+                // Assert
+                verify(exactly = 1) {
+                    router.openTangemPayOnboarding(
+                        TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                            userWalletId = userWalletId,
+                            kycOrigin = KycOrigin(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED),
+                        ),
+                    )
+                }
+            }
+    }
+
+    @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class OnKycRejectedGoToSupportClicked {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN pay support routing toggle WHEN go to support clicked THEN support event and email routed`(
+        fun `GIVEN pay support routing toggle WHEN go to support clicked THEN support events sent and email routed`(
             model: SupportModel,
         ) = runTest {
             // Arrange
             every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns model.isRoutingEnabled
-            val event = slot<AnalyticsEvent>()
 
             // Act
             createImplementor(scope = this).onKycRejectedGoToSupportClicked(customerId = CUSTOMER_ID)
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { analyticsEventHandler.send(capture(event)) }
-            assertThat(event.captured.id).isEqualTo("[Basic] Request Support")
-            assertThat(event.captured.params).isEqualTo(model.expectedParams)
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    match { it.id == "[Basic] Request Support" && it.params == model.expectedParams },
+                )
+            }
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    TangemPayAnalyticsEvents.KycContactSupportClicked(
+                        source = KycSource.REJECTED_SHEET,
+                        kycCase = KycCase.DECLINED,
+                    ),
+                )
+            }
+            verify(exactly = 2) { analyticsEventHandler.send(any()) }
             coVerify(exactly = 1) {
                 sendFeedbackEmailUseCase(
                     type = FeedbackEmailType.TangemPay.KycRejected(
@@ -164,6 +241,86 @@ internal class TangemPayClickIntentsTest {
                 expectedContext = null,
             ),
         )
+    }
+
+    @Nested
+    inner class KycCancelledEvent {
+
+        @Test
+        fun `GIVEN kyc in progress sheet WHEN cancellation confirmed THEN canceled sent from in progress sheet`() =
+            runTest {
+                // Arrange
+                val messages = mutableListOf<UiMessage>()
+                every { uiMessageSender.send(capture(messages)) } just runs
+                createImplementor(scope = this).onKycProgressClicked(userWalletId = userWalletId)
+                val sheet = (messages.single() as BottomSheetMessage).messageBottomSheetUM
+                val cancelButton = sheet.elements
+                    .filterIsInstance<MessageBottomSheetUM.Button>()
+                    .single { it.text == resourceReference(R.string.tangempay_cancel_kyc) }
+                requireNotNull(cancelButton.onClick).invoke(sheet.closeScope)
+                val confirmation = messages.filterIsInstance<DialogMessage>().single()
+
+                // Act
+                requireNotNull(confirmation.secondAction).onClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        TangemPayAnalyticsEvents.KycCancelled(
+                            source = KycSource.IN_PROGRESS_SHEET,
+                            kycCase = KycCase.ON_REVIEW,
+                        ),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN kyc rejected sheet WHEN hide clicked THEN canceled sent from rejected sheet`() = runTest {
+            // Act
+            createImplementor(scope = this).onKycRejectedHideKycClicked(userWalletId = userWalletId)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    TangemPayAnalyticsEvents.KycCancelled(
+                        source = KycSource.REJECTED_SHEET,
+                        kycCase = KycCase.DECLINED,
+                    ),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN region unavailable sheet WHEN hide account clicked THEN canceled sent from row`() = runTest {
+            // Arrange
+            val message = slot<UiMessage>()
+            createImplementor(scope = this).onKycRequiredClicked(
+                userWalletId = userWalletId,
+                customerId = null,
+                customerResidency = TangemPayCustomerResidency(countryCode = "US", regionCode = "CA"),
+            )
+            verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+            val sheet = (message.captured as BottomSheetMessage).messageBottomSheetUM
+            val hideAccountButton = sheet.elements
+                .filterIsInstance<MessageBottomSheetUM.Button>()
+                .single { it.text == resourceReference(R.string.money_account_main_status_dialog_hide_account) }
+
+            // Act
+            requireNotNull(hideAccountButton.onClick).invoke(sheet.closeScope)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    TangemPayAnalyticsEvents.KycCancelled(
+                        source = KycSource.ROW,
+                        kycCase = KycCase.REGION_UNAVAILABLE,
+                    ),
+                )
+            }
+        }
     }
 
     @Nested
@@ -283,7 +440,7 @@ internal class TangemPayClickIntentsTest {
             onboardingRepository = mockk(),
             renewTangemPaySessionUseCase = mockk(),
             sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
-            tangemPayOnboardingRepository = mockk(),
+            tangemPayOnboardingRepository = tangemPayOnboardingRepository,
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
             paymentAccountStatusFetcher = mockk(),

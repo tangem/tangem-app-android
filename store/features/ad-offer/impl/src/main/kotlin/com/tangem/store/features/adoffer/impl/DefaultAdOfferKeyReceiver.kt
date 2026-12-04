@@ -2,6 +2,7 @@ package com.tangem.store.features.adoffer.impl
 
 import android.net.Uri
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
 import com.tangem.utils.logging.TangemLogger
@@ -10,7 +11,7 @@ import javax.inject.Inject
 internal class DefaultAdOfferKeyReceiver @Inject constructor(
     private val featureToggles: AdOfferFeatureToggles,
     private val service: DefaultAdOfferService,
-) : AdOfferKeyReceiver, AppsFlyerDeepLinkValueHandler {
+) : AdOfferKeyReceiver, AppsFlyerDeepLinkValueHandler, AppsFlyerResponseHandler {
 
     override fun handle(deepLinkValue: String): Boolean {
         if (!featureToggles.isAdLinkOfferEnabled) return false
@@ -18,6 +19,10 @@ internal class DefaultAdOfferKeyReceiver @Inject constructor(
 
         service.receive(key)
         return true
+    }
+
+    override fun onResponded() {
+        if (featureToggles.isAdLinkOfferEnabled) service.onAppsFlyerResponded()
     }
 
     override fun receiveMarketingLink(link: Uri) {

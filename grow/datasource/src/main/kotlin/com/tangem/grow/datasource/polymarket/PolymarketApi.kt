@@ -10,6 +10,8 @@ import com.tangem.grow.datasource.polymarket.models.PolymarketEventResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketEventsResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketOrderQuoteRequest
 import com.tangem.grow.datasource.polymarket.models.PolymarketOrderQuoteResponse
+import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesRequest
+import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketSearchResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketClosedPositionsResponse
@@ -98,6 +100,12 @@ interface PolymarketApi {
         @Query("conditionId") conditionId: String,
         @Query("assetId") assetId: String,
     ): ApiResponse<PolymarketPositionResponse>
+
+    @POST("api/predictions/v1/positions/shares")
+    suspend fun getOwnedShares(
+        @Header("wallet-id") walletId: String,
+        @Body request: PolymarketOwnedSharesRequest,
+    ): ApiResponse<PolymarketOwnedSharesResponse>
 
     /**
      * BFF-owned UI categories shown as Discovery feed tabs.

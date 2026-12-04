@@ -572,13 +572,13 @@ internal class YieldSupplyModelTest {
     }
 
     @Test
-    fun `GIVEN inactive status on first emission WHEN model created THEN deactivates protocol`() = runTest {
+    fun `GIVEN inactive yield on first emission WHEN model created THEN protocol status not sent`() = runTest {
         // Act
         createModel()
         advanceUntilIdle()
 
         // Assert
-        coVerify { deactivateUseCase(token, SOURCE_ADDRESS) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
     }
 
@@ -803,11 +803,16 @@ internal class YieldSupplyModelTest {
             fiatAmount = amount,
             fiatRate = fiatRate,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = YieldSupplyStatus(
-                isActive = isActive,
-                isInitialized = true,
-                isAllowedToSpend = isAllowedToSpend,
-                effectiveProtocolBalance = effectiveProtocolBalance,
+            contributions = listOf(
+                YieldSupplyContribution(
+                    status = YieldSupplyStatus(
+                        isActive = isActive,
+                        isInitialized = true,
+                        isAllowedToSpend = isAllowedToSpend,
+                        effectiveProtocolBalance = effectiveProtocolBalance,
+                    ),
+                    source = StatusSource.ACTUAL,
+                ),
             ),
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
@@ -818,15 +823,14 @@ internal class YieldSupplyModelTest {
         ),
     )
 
-    /** An active Yield Module position with the network field empty */
+    /** An active Yield Module position read with [positionSource] */
     private fun positionStatus(positionSource: StatusSource): CryptoCurrencyStatus {
         val base = status(isActive = true, effectiveProtocolBalance = BigDecimal.TEN)
         val value = base.value as CryptoCurrencyStatus.Custom
-        val position = YieldSupplyContribution(status = value.yieldSupplyStatus!!, source = positionSource)
+        val position = (value.contributions.single() as YieldSupplyContribution).copy(source = positionSource)
 
         return base.copy(
             value = value.copy(
-                yieldSupplyStatus = null,
                 contributions = listOf(position),
                 sources = value.sources.copy(contributionSources = listOf(positionSource)),
             ),

@@ -7,7 +7,7 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
-import com.tangem.domain.models.account.MoneyAccountStatusValue
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
@@ -21,12 +21,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
-internal typealias WalletIdWithMoneyAccountStatus = Map<String, AccountStatus.Money>
-internal typealias WalletIdWithMoneyAccountStatusDM = Map<String, MoneyAccountStatusValueDM>
+internal typealias MoneyAccountKeyWithStatus = Map<String, AccountStatus.Money>
+internal typealias MoneyAccountKeyWithStatusDM = Map<String, MoneyAccountStatusValueDM>
 
 internal class MoneyAccountStatusesStore(
-    private val runtimeStore: RuntimeSharedStore<WalletIdWithMoneyAccountStatus>,
-    private val persistenceDataStore: DataStore<WalletIdWithMoneyAccountStatusDM>,
+    private val runtimeStore: RuntimeSharedStore<MoneyAccountKeyWithStatus>,
+    private val persistenceDataStore: DataStore<MoneyAccountKeyWithStatusDM>,
     private val converter: MoneyAccountStatusValueDMConverter,
     private val userWalletsListRepository: UserWalletsListRepository,
     scope: AppCoroutineScope,
@@ -45,65 +45,84 @@ internal class MoneyAccountStatusesStore(
         }
     }
 
-    fun get(userWalletId: UserWalletId): Flow<AccountStatus.Money?> {
+    fun get(userWalletId: UserWalletId, currency: MoneyAccountCurrency): Flow<AccountStatus.Money?> {
+        val key = createKey(userWalletId = userWalletId, currency = currency)
         return runtimeStore.get()
             .onStart { awaitInitialLoad() }
-            .map { it[userWalletId.stringValue] }
+            .map { it[key] }
     }
 
-    suspend fun getSyncOrNull(userWalletId: UserWalletId): AccountStatus.Money? {
+    suspend fun getSyncOrNull(userWalletId: UserWalletId, currency: MoneyAccountCurrency): AccountStatus.Money? {
         awaitInitialLoad()
-        return runtimeStore.getSyncOrNull()?.get(userWalletId.stringValue)
+        return runtimeStore.getSyncOrNull()?.get(createKey(userWalletId = userWalletId, currency = currency))
     }
 
-    suspend fun store(userWalletId: UserWalletId, status: AccountStatus.Money) {
+    suspend fun store(statuses: List<AccountStatus.Money>) {
         awaitInitialLoad()
+        val keyWithStatus = statuses.associateBy { status ->
+            createKey(userWalletId = status.account.userWalletId, currency = status.account.currency)
+        }
         coroutineScope {
-            launch { storeInRuntime(userWalletId = userWalletId, status = status) }
-            launch { storeInPersistence(userWalletId = userWalletId, status = status.value) }
+            launch { storeInRuntime(keyWithStatus = keyWithStatus) }
+            launch { storeInPersistence(keyWithStatus = keyWithStatus) }
         }
     }
 
-    suspend fun contains(userWalletId: UserWalletId): Boolean {
+    suspend fun contains(userWalletId: UserWalletId, currency: MoneyAccountCurrency): Boolean {
         awaitInitialLoad()
-        return runtimeStore.getSyncOrDefault(emptyMap()).containsKey(userWalletId.stringValue)
+        val key = createKey(userWalletId = userWalletId, currency = currency)
+        return runtimeStore.getSyncOrDefault(emptyMap()).containsKey(key)
     }
 
     suspend fun clear(userWalletIds: List<UserWalletId>) {
         awaitInitialLoad()
-        val keys = userWalletIds.map { it.stringValue }.toSet()
+        val keys = userWalletIds.flatMapTo(mutableSetOf()) { userWalletId ->
+            MoneyAccountCurrency.entries.map { currency -> createKey(userWalletId = userWalletId, currency = currency) }
+        }
         coroutineScope {
             launch { runtimeStore.update(default = emptyMap()) { it - keys } }
             launch { persistenceDataStore.updateData { it - keys } }
         }
     }
 
-    private suspend fun storeInRuntime(userWalletId: UserWalletId, status: AccountStatus.Money) {
-        runtimeStore.update(default = emptyMap()) { stored ->
-            stored.toMutableMap().apply {
-                put(key = userWalletId.stringValue, value = status)
-            }
-        }
+    private suspend fun storeInRuntime(keyWithStatus: MoneyAccountKeyWithStatus) {
+        runtimeStore.update(default = emptyMap()) { stored -> stored + keyWithStatus }
     }
 
-    private suspend fun storeInPersistence(userWalletId: UserWalletId, status: MoneyAccountStatusValue) {
-        val statusDM = converter.convert(value = status) ?: return
-        persistenceDataStore.updateData { storedStatuses ->
-            storedStatuses.toMutableMap().apply {
-                put(key = userWalletId.stringValue, value = statusDM)
+    private suspend fun storeInPersistence(keyWithStatus: MoneyAccountKeyWithStatus) {
+        val keyWithStatusDM = buildMap {
+            keyWithStatus.forEach { (key, status) ->
+                converter.convert(value = status.value)?.let { statusDM -> put(key, statusDM) }
             }
         }
+        if (keyWithStatusDM.isEmpty()) return
+        persistenceDataStore.updateData { storedStatuses -> storedStatuses + keyWithStatusDM }
     }
 
     private suspend fun awaitInitialLoad() = initialLoadJob.join()
 
-    private fun restore(cachedStatuses: WalletIdWithMoneyAccountStatusDM): WalletIdWithMoneyAccountStatus {
+    private fun restore(cachedStatuses: MoneyAccountKeyWithStatusDM): MoneyAccountKeyWithStatus {
         return buildMap {
-            cachedStatuses.forEach { (rawUserWalletId, statusDM) ->
-                val account = Account.Money(userWalletId = UserWalletId(rawUserWalletId))
+            cachedStatuses.forEach { (key, statusDM) ->
+                val account = parseKey(key)
                 runCatching { converter.convertBack(userWalletId = account.userWalletId, value = statusDM) }
-                    .onSuccess { statusValue -> put(rawUserWalletId, AccountStatus.Money(account, statusValue)) }
+                    .onSuccess { statusValue -> put(key, AccountStatus.Money(account, statusValue)) }
             }
         }
+    }
+
+    private fun createKey(userWalletId: UserWalletId, currency: MoneyAccountCurrency): String = when (currency) {
+        MoneyAccountCurrency.USD -> userWalletId.stringValue
+        MoneyAccountCurrency.EUR -> "$EUR_KEY_PREFIX${userWalletId.stringValue}"
+    }
+
+    private fun parseKey(key: String): Account.Money {
+        val currency = if (key.startsWith(EUR_KEY_PREFIX)) MoneyAccountCurrency.EUR else MoneyAccountCurrency.USD
+        val rawUserWalletId = key.removePrefix(EUR_KEY_PREFIX)
+        return Account.Money(userWalletId = UserWalletId(rawUserWalletId), currency = currency)
+    }
+
+    private companion object {
+        const val EUR_KEY_PREFIX = "eur_"
     }
 }

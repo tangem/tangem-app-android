@@ -1,5 +1,7 @@
 package com.tangem.domain.feedback.pay
 
+import com.tangem.utils.annotations.RemoveWithToggle
+
 enum class PaySupportSource(
     val id: String,
     val destination: PaySupportDestination,
@@ -30,6 +32,8 @@ enum class PaySupportSource(
         topic = "Card issuing",
         openedFrom = "Pay main (Failed to issue card banner)",
     ),
+
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     VIRTUAL_ACCOUNT_ERROR(
         id = "virtual_account_error",
         destination = PaySupportDestination.DESK,

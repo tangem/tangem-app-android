@@ -3,15 +3,21 @@ package com.tangem.domain.earn.vault.models
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
 
-/** @property txHash stays null on a gasless batch until the gasless service returns it */
+/**
+ * @property txHash stays null on a gasless batch until the gasless service returns it
+ * @property settlementTxHash the payout of a queued withdrawal, sent by the vault days after [txHash]
+ */
 data class EarnVaultTransaction(
     val id: String,
+    val vaultId: String,
     val type: EarnVaultTransactionType,
     val amount: BigDecimal,
     val receivedAmount: BigDecimal?,
     val status: EarnVaultTransactionStatus,
     val txHash: String?,
+    val settlementTxHash: String?,
     val expectedBy: Instant?,
+    val completedAt: Instant?,
     val errorCode: EarnVaultTransactionErrorCode,
 )
 

@@ -47,7 +47,6 @@ dependencies {
     api(projects.domain.appCurrency.models)
     api(projects.domain.demo)
     api(projects.domain.models)
-    api(projects.domain.offramp)
     api(projects.domain.tokens)
     implementation(projects.domain.onramp.models)
     implementation(projects.domain.staking)
