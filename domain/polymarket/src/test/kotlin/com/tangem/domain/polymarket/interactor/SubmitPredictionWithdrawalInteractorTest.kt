@@ -152,6 +152,22 @@ internal class SubmitPredictionWithdrawalInteractorTest {
     }
 
     @Test
+    fun `GIVEN the deposit wallet belongs to another account WHEN confirmed THEN the record is cleared and Rejected is returned`() =
+        runTest {
+            // Arrange
+            val prepared = interactor.prepare(params()).getOrNull()!!
+            val error = PredictionWithdrawError.ForeignDepositWallet(detail = "another account")
+            coEvery { withdrawRepository.submit(any(), any()) } returns error.left()
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+        }
+
+    @Test
     fun `GIVEN the relayer rejects the batch and the clear throws WHEN confirmed THEN Rejected is still returned`() =
         runTest {
             // Arrange

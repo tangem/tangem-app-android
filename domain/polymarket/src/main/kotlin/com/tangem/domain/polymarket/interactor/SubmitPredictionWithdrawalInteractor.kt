@@ -376,6 +376,7 @@ class SubmitPredictionWithdrawalInteractor(
 private fun PredictionWithdrawError.recordedNothing(): Boolean = when (this) {
     is PredictionWithdrawError.RelayerRejected,
     is PredictionWithdrawError.InvalidRequest,
+    is PredictionWithdrawError.ForeignDepositWallet,
     is PredictionWithdrawError.NonceTaken,
     is PredictionWithdrawError.Conflict,
     PredictionWithdrawError.NoConnection,
