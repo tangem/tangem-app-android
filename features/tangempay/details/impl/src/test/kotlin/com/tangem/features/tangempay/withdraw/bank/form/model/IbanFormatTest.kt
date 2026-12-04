@@ -2,6 +2,8 @@ package com.tangem.features.tangempay.withdraw.bank.form.model
 
 import androidx.compose.ui.text.AnnotatedString
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -119,6 +121,42 @@ internal class IbanFormatTest {
             MaskModel(iban = "DE89", expected = "DE89"),
         )
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ShownAccountNumber {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN saved account on a rail WHEN shown THEN only an IBAN is masked`(model: ShownAccountNumberModel) {
+            // Arrange
+            val details = bankAccount(accountNumber = model.accountNumber, rail = model.rail).details
+
+            // Act
+            val actual = details.shownAccountNumber
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            ShownAccountNumberModel(
+                rail = BankRail.SEPA,
+                accountNumber = "DE89370400440532013000",
+                expected = "DE89 … 3000",
+            ),
+            ShownAccountNumberModel(rail = BankRail.ACH, accountNumber = "4830019271", expected = "4830019271"),
+            ShownAccountNumberModel(rail = BankRail.WIRE, accountNumber = "4830019271", expected = "4830019271"),
+            ShownAccountNumberModel(
+                rail = BankRail.SPEI,
+                accountNumber = "646180157000000004",
+                expected = "646180157000000004",
+            ),
+            ShownAccountNumberModel(rail = null, accountNumber = "4830019271", expected = "4830019271"),
+        )
+    }
+
+    data class ShownAccountNumberModel(val rail: BankRail?, val accountNumber: String, val expected: String)
 
     data class ValidateModel(val iban: String, val expected: BankWithdrawFieldError?)
 

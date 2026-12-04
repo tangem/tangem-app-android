@@ -232,6 +232,50 @@ internal object TangemPayBankWithdrawPreviewData {
     )
 
     val summarySepa = summaryMoneyAccount.copy(
+        transfer = requireNotNull(summaryMoneyAccount.transfer).copy(
+            amount = transfer.amount.copy(
+                from = BankWithdrawFromUM(
+                    title = resourceReference(R.string.money_account_eur_main_name),
+                    icon = AccountIconUM.Money,
+                ),
+                balance = "€1,250.00",
+                amount = "€500.00",
+            ),
+            route = RouteUM(
+                rail = BankRail.SEPA,
+                title = stringReference("SEPA"),
+                eta = stringReference("1–2 business days"),
+                fee = "€1.03",
+            ),
+            fees = FeesUM(
+                rows = persistentListOf(
+                    FeeRowUM(label = stringReference("SEPA"), value = "€1.00"),
+                    FeeRowUM(label = stringReference("Base network"), value = "~€0.03"),
+                ),
+                total = "€1.03",
+            ),
+            sendingSummary = stringReference("Fees include SEPA service charge and estimated network fee"),
+        ),
+        recipientCards = persistentListOf(
+            RecipientCardUM(
+                rows = persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Commerzbank Aktiengesellschaft"),
+                ),
+                onClick = {},
+            ),
+            RecipientCardUM(
+                rows = persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Saburo"),
+                    DetailRowUM(label = BankWithdrawFormField.LastName.label, value = "Arasaka"),
+                    DetailRowUM(label = BankWithdrawFormField.Country.label, value = "Germany"),
+                    DetailRowUM(label = BankWithdrawFormField.City.label, value = "Berlin"),
+                    DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "Friedrichstraße 43–45"),
+                    DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "10117"),
+                ),
+                onClick = {},
+            ),
+        ),
         sendText = stringReference("Send €501.03"),
         cancelTransfer = CancelTransferUM(isInProgress = false, onClick = {}),
     )

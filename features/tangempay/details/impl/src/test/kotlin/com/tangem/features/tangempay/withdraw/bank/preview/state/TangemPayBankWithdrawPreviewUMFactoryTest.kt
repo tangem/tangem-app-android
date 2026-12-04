@@ -1150,6 +1150,100 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         total = total,
     )
 
+    @ParameterizedTest
+    @MethodSource("provideSepaCardModels")
+    fun `GIVEN SEPA recipient WHEN create THEN masked IBAN sits with the bank name and no bank card follows`(
+        model: SepaCardModel,
+    ) {
+        // Act
+        val actual = eurFactory().create(draft = model.draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.recipientCards.map { it.rows }).containsExactlyElementsIn(model.expectedRows).inOrder()
+    }
+
+    private fun provideSepaCardModels() = listOf(
+        SepaCardModel(
+            draft = sepaDraft().copy(
+                recipient = bankAccount(
+                    id = "acc-1",
+                    beneficiary = Beneficiary.Individual(firstName = "Saburo", lastName = "Arasaka"),
+                    accountNumber = "DE89370400440532013000",
+                    rail = BankRail.SEPA,
+                ),
+            ),
+            expectedRows = listOf(
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Test Bank"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Saburo"),
+                    DetailRowUM(label = BankWithdrawFormField.LastName.label, value = "Arasaka"),
+                    DetailRowUM(label = BankWithdrawFormField.Country.label, value = "US"),
+                    DetailRowUM(label = BankWithdrawFormField.Region.label, value = "NY"),
+                    DetailRowUM(label = BankWithdrawFormField.City.label, value = "New York"),
+                    DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Main St"),
+                    DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "10001"),
+                ),
+            ),
+        ),
+        SepaCardModel(
+            draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination()),
+            expectedRows = listOf(
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "FR14 … 2606"),
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "BNP Paribas"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Anna"),
+                    DetailRowUM(label = BankWithdrawFormField.LastName.label, value = "Müller"),
+                    DetailRowUM(label = BankWithdrawFormField.Country.label, value = "FR"),
+                    DetailRowUM(label = BankWithdrawFormField.Region.label, value = "Île-de-France"),
+                    DetailRowUM(label = BankWithdrawFormField.City.label, value = "Paris"),
+                    DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Rue de Rivoli"),
+                    DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "75001"),
+                ),
+            ),
+        ),
+    )
+
+    internal data class SepaCardModel(
+        val draft: BankWithdrawDraft,
+        val expectedRows: List<ImmutableList<DetailRowUM>>,
+    )
+
+    @Test
+    fun `GIVEN EUR account WHEN create THEN SEPA and network fees listed and Send names the total`() {
+        // Arrange
+        val accountFactory = factoryFor(account = EUR_ACCOUNT)
+
+        // Act
+        val actual = accountFactory.create(draft = sepaDraft(), state = PreviewState()) as Summary
+
+        // Assert
+        val transfer = requireNotNull(actual.transfer)
+        assertThat(transfer.fees).isEqualTo(
+            FeesUM(
+                rows = persistentListOf(
+                    FeeRowUM(label = stringReference("SEPA"), value = "€1"),
+                    FeeRowUM(
+                        label = resourceReference(R.string.money_account_send_fees_network, wrappedList("Polygon")),
+                        value = "~€0.03",
+                    ),
+                ),
+                total = "€1.03",
+            ),
+        )
+        assertThat(transfer.route.fee).isEqualTo("€1.03")
+        assertThat(transfer.sendingSummary).isEqualTo(
+            resourceReference(R.string.money_account_send_fees_footer, wrappedList(stringReference("SEPA"))),
+        )
+        assertThat(actual.sendText).isEqualTo(
+            resourceReference(R.string.money_account_send_send_button, wrappedList("€501.03")),
+        )
+    }
+
     private fun eurFactory() = factoryFor(account = EUR_ACCOUNT)
 
     private fun sepaDestination() = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")
