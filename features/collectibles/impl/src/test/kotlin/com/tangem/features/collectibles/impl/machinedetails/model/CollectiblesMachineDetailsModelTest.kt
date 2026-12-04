@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.machinedetails.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -34,6 +35,8 @@ import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
 import com.tangem.features.collectibles.impl.createMachine
 import com.tangem.features.collectibles.impl.createNft
 import com.tangem.features.collectibles.impl.createNftsBatchListState
@@ -66,6 +69,8 @@ import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CollectiblesMachineDetailsModelTest {
+
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private val getMachineUseCase: GetCollectibleGachaMachineUseCase = mockk()
     private val getPrizePoolBatchFlowUseCase: GetCollectibleGachaMachineNftsBatchFlowUseCase = mockk()
@@ -103,6 +108,7 @@ internal class CollectiblesMachineDetailsModelTest {
             accountStatusSupplier,
             getRecentOpeningsUseCase,
             collectiblesFeatureToggles,
+            analyticsEventHandler,
         )
         coEvery { getRecentOpeningsUseCase(EXTERNAL_ID) } returns listOf(createRecentOpening()).right()
         every { collectiblesFeatureToggles.isRecentOpeningsEnabled } returns true
@@ -812,6 +818,122 @@ internal class CollectiblesMachineDetailsModelTest {
         coVerify(exactly = 1) { getMachineUseCase(EXTERNAL_ID, true) }
     }
 
+    @Test
+    fun `GIVEN the machine loads WHEN model created THEN the machine screen opening is reported`() = runModelTest {
+        // Arrange & Act
+        startModel()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(CollectiblesAnalyticsEvent.MachineScreenOpened(createMachine()))
+        }
+    }
+
+    @Test
+    fun `GIVEN the machine is shown WHEN its expected value is polled THEN the screen opening is not reported again`() =
+        runModelTest {
+            // Arrange
+            startModel()
+
+            // Act
+            advanceTimeBy(POLLING_DELAY_MS * 2 + 1)
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(ofType<CollectiblesAnalyticsEvent.MachineScreenOpened>()) }
+        }
+
+    @Test
+    fun `GIVEN the machine fails WHEN model created THEN the screen opening is not reported`() = runModelTest {
+        // Arrange
+        coEvery { getMachineUseCase(any(), any()) } returns CollectiblesError.Api(IllegalStateException()).left()
+
+        // Act
+        startModel()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<CollectiblesAnalyticsEvent.MachineScreenOpened>()) }
+    }
+
+    @Test
+    fun `GIVEN the machine failed WHEN the retry succeeds THEN the screen opening is reported once`() = runModelTest {
+        // Arrange
+        coEvery { getMachineUseCase(EXTERNAL_ID, false) } returns CollectiblesError.Api(IllegalStateException()).left()
+        val model = startModel()
+
+        // Act
+        (model.uiState.value as CollectiblesMachineDetailsUM.Error).onReloadClick()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(CollectiblesAnalyticsEvent.MachineScreenOpened(createMachine()))
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN the machine is shown WHEN turbo toggled THEN the toggle is reported`(isEnabled: Boolean) =
+        runModelTest {
+            // Arrange
+            val model = startModel()
+
+            // Act
+            (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer.onTurboCheckedChange(isEnabled)
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.TurboModeToggled(createMachine(), isEnabled))
+            }
+        }
+
+    @Test
+    fun `GIVEN the machine is shown WHEN turbo info tapped THEN the info opening is reported`() = runModelTest {
+        // Arrange
+        val model = startModel()
+
+        // Act
+        (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer.onTurboInfoClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(CollectiblesAnalyticsEvent.TurboModeInfoOpened()) }
+    }
+
+    @Test
+    fun `GIVEN the machine is shown WHEN buy tapped THEN the open click is reported`() = runModelTest {
+        // Arrange
+        val model = startModel()
+
+        // Act
+        (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer.onBuyClick()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(CollectiblesAnalyticsEvent.OpenForClicked(createMachine())) }
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<CollectiblesAnalyticsEvent.RegionRestrictionsShown>()) }
+    }
+
+    @Test
+    fun `GIVEN a restricted region WHEN buy tapped THEN the region restriction is reported`() = runModelTest {
+        // Arrange
+        coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns
+            CollectiblesRegionStatus.Restricted(countryCode = "US")
+        val model = startModel()
+
+        // Act
+        (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer.onBuyClick()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.RegionRestrictionsShown(
+                    countryCode = "US",
+                    source = RegionRestrictionSource.OpenPack,
+                ),
+            )
+        }
+    }
+
     private fun loadedPool() = createNftsBatchListState(
         batches = listOf(listOf(createNft())),
         status = PaginationStatus.EndOfPagination,
@@ -840,6 +962,7 @@ internal class CollectiblesMachineDetailsModelTest {
      */
     private fun TestScope.startModel(isResumed: Boolean = true): CollectiblesMachineDetailsModel {
         val model = CollectiblesMachineDetailsModel(
+            analyticsEventHandler = analyticsEventHandler,
             dispatchers = createTestingCoroutineDispatcherProvider(),
             getMachineUseCase = getMachineUseCase,
             router = router,

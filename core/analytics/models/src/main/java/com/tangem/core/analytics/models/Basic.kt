@@ -16,7 +16,7 @@ sealed class Basic(
         params = mapOf(
             AnalyticsParam.SOURCE to source.value,
         ),
-    ), CriticalEvent
+    ), CriticalEvent, TrackingContextExcludedEvent
 
     /**
      * Tracks any sign-in into a wallet (card scan, FaceID, or wallet switch).

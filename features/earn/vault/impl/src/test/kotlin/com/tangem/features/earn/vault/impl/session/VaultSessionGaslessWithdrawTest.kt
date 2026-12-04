@@ -8,7 +8,8 @@ import com.tangem.blockchain.common.Token
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
-import com.tangem.domain.earn.vault.models.EarnVaultMode
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessProtocolData
@@ -272,13 +273,18 @@ internal class VaultSessionGaslessWithdrawTest : VaultSessionTestBase() {
         steps = withdrawSteps,
         fee = tokenFee,
         feeType = gaslessSelection.feeType,
+        state = withdrawState,
         gaslessFee = gaslessFee,
     )
 
     private fun withdrawingResult() = vaultWithdrawingResult(
         amount = amount,
         currency = currency,
-        info = VaultWithdrawalInfo(mode = EarnVaultMode.INSTANT, expectedBy = null, fee = tokenFee),
+        info = VaultWithdrawalInfo(
+            expectedBy = null,
+            fee = tokenFee,
+            period = resourceReference(R.string.earn_product_details_usually_instant),
+        ),
     )
 
     private fun gaslessQuote(callGasLimits: List<Long>) = TransactionFeeExtended(

@@ -2,6 +2,12 @@ package com.tangem.domain.polymarket.model
 
 sealed interface PredictionPriceError : PolymarketError {
 
+    val isFinal: Boolean
+        get() = when (this) {
+            MarketClosed, InvalidAsset -> true
+            Network, EmptyBook, is Unknown -> false
+        }
+
     /** Transport failure (no connection / timeout) — poll on and keep the last known value. */
     data object Network : PredictionPriceError
 

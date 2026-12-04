@@ -1,7 +1,9 @@
 package com.tangem.features.earn.vault.impl.session
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.features.earn.product.api.session.EarnSessionError
@@ -44,7 +46,7 @@ internal class VaultSessionErrorsTest {
 
     private fun provideTestModels(): List<ToSessionErrorModel> {
         val unavailable = EarnSessionError.Rejected(
-            stringReference("This vault is unavailable right now. Try again later."),
+            resourceReference(R.string.earn_vault_unavailable),
         )
         return listOf(
             ToSessionErrorModel(
@@ -56,15 +58,13 @@ internal class VaultSessionErrorsTest {
                     EarnVaultError.UnitsLocked(Instant.fromEpochMilliseconds(LOCKED_UNTIL_MILLIS)),
                 ),
                 expected = EarnSessionError.Rejected(
-                    stringReference(
-                        "Funds from your recent deposit can't be withdrawn until 28.11.2025 11:00. Try again later.",
-                    ),
+                    resourceReference(R.string.earn_vault_units_locked_until, wrappedList("28.11.2025 11:00")),
                 ),
             ),
             ToSessionErrorModel(
                 error = VaultTxError.Backend(EarnVaultError.UnitsLocked(lockedUntil = null)),
                 expected = EarnSessionError.Rejected(
-                    stringReference("Funds from your recent deposit can't be withdrawn yet. Try again later."),
+                    resourceReference(R.string.earn_vault_units_locked),
                 ),
             ),
             ToSessionErrorModel(error = VaultTxError.Backend(EarnVaultError.VaultUnavailable), expected = unavailable),

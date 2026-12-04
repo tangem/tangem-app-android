@@ -50,6 +50,7 @@ internal fun RewardCard(
     modifier: Modifier = Modifier,
     cardAspect: Float? = null,
     isKeepCardEnabled: Boolean = true,
+    onCardTap: () -> Unit = {},
 ) {
     RewardCardContent(
         um = um,
@@ -60,6 +61,7 @@ internal fun RewardCard(
         cardAspect = cardAspect,
         onKeepCardClick = onKeepCardClick,
         onSellBackClick = onSellBackClick,
+        onCardTap = onCardTap,
         modifier = modifier,
     )
 }
@@ -102,6 +104,7 @@ internal fun RewardCardContent(
     cardAspect: Float? = null,
     onKeepCardClick: () -> Unit = {},
     onSellBackClick: () -> Unit = {},
+    onCardTap: () -> Unit = {},
 ) {
     val containerColor = if (progress.settle > 0f) TangemTheme.colors3.bg.primary else Color.Transparent
     CompositionLocalProvider(LocalMaterialShadowEnabled provides (progress.settle >= 1f)) {
@@ -141,6 +144,7 @@ internal fun RewardCardContent(
                                 timing = timing,
                                 progress = progress,
                                 cameraDistance = cameraDistance,
+                                onTap = onCardTap,
                             )
                         }
                     },

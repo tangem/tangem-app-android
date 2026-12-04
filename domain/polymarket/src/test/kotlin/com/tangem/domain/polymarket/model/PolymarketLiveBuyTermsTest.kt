@@ -2,6 +2,8 @@ package com.tangem.domain.polymarket.model
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
 
 internal class PolymarketLiveBuyTermsTest {
@@ -52,6 +54,28 @@ internal class PolymarketLiveBuyTermsTest {
         assertDecimal("98.09264", quote.shares)
         assertDecimal("100", quote.expectedExecutionAmount)
         assertDecimal("74.808", quote.total)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "0.001, 0.72, false",
+        "0.001, 0.7205, true",
+        "0.001, 0.999, false",
+        "0.01, 0.725, true",
+        "0.01, 0.70, false",
+        "0.01, 0.01, false",
+        "0.01, 0.005, true",
+    )
+    fun `GIVEN a tick WHEN checking an ask THEN only a price off the tick grid is off tick`(
+        tick: String,
+        price: String,
+        expected: Boolean,
+    ) {
+        // Act
+        val actual = terms(tick).isOffTick(BigDecimal(price))
+
+        // Assert
+        assertThat(actual).isEqualTo(expected)
     }
 
     private fun assertDecimal(expected: String, actual: BigDecimal) =

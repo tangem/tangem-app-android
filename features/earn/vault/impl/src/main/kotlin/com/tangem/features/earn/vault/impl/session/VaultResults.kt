@@ -13,7 +13,6 @@ import com.tangem.core.ui.format.bigdecimal.fee
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.core.ui.utils.toTimeFormat
-import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultTransaction
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionStatus
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionType
@@ -43,9 +42,9 @@ internal data class VaultDepositResultInfo(
 )
 
 internal data class VaultWithdrawalInfo(
-    val mode: EarnVaultMode,
     val expectedBy: Instant?,
     val fee: Fee,
+    val period: TextReference,
 )
 
 /**
@@ -68,7 +67,7 @@ internal fun vaultDepositingResult(amount: BigDecimal, currency: CryptoCurrency,
         secondary = goToTokenButton(),
     )
 
-internal fun vaultWithdrawingResult(amount: BigDecimal, currency: CryptoCurrency, info: VaultWithdrawalInfo) =
+internal fun vaultWithdrawingResult(amount: BigDecimal, currency: CryptoCurrency, info: VaultWithdrawalInfo?) =
     EarnResult(
         title = resourceReference(
             id = R.string.earn_withdrawal_result_in_progress,
@@ -76,7 +75,7 @@ internal fun vaultWithdrawingResult(amount: BigDecimal, currency: CryptoCurrency
         ),
         subtitle = null,
         chip = null,
-        rows = withdrawalRows(period = periodValue(info.mode, info.expectedBy), fee = info.fee),
+        rows = info?.let { withdrawalRows(period = periodValue(it), fee = it.fee) }.orEmpty(),
         primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
         secondary = null,
         asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
@@ -105,7 +104,7 @@ internal fun vaultUnwrapPendingResult(
         id = R.string.earn_withdrawal_result_withdrawn,
         formatArgs = wrappedList(amount.format { crypto(wrappedSymbol, currency.decimals) }),
     ),
-    subtitle = VaultTexts.unwrapPendingSubtitle(wrappedSymbol),
+    subtitle = VaultTexts.unwrapPendingSubtitle(wrappedSymbol, currency.symbol, currency.name),
     chip = null,
     rows = withdrawalRows(
         period = EarnValue.Text(resourceReference(R.string.earn_product_details_usually_instant)),
@@ -209,7 +208,7 @@ private fun withdrawDoneResult(amount: BigDecimal, currency: CryptoCurrency, inf
     ),
     subtitle = null,
     chip = null,
-    rows = info?.let { withdrawalRows(period = periodValue(it.mode, it.expectedBy), fee = it.fee) }.orEmpty(),
+    rows = info?.let { withdrawalRows(period = periodValue(it), fee = it.fee) }.orEmpty(),
     primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
     secondary = null,
     asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
@@ -298,13 +297,10 @@ private fun failureResult(operation: VaultOperation): EarnResult {
     )
 }
 
-private fun periodValue(mode: EarnVaultMode, expectedBy: Instant?): EarnValue.Text = EarnValue.Text(
-    when (mode) {
-        EarnVaultMode.INSTANT -> resourceReference(R.string.earn_product_details_usually_instant)
-        EarnVaultMode.QUEUED -> expectedBy?.let {
-            stringReference(it.toEpochMilliseconds().toTimeFormat(DateTimeFormatters.dateFormatter))
-        } ?: VaultTexts.withdrawalQueuedPeriod
-    },
+private fun periodValue(info: VaultWithdrawalInfo): EarnValue.Text = EarnValue.Text(
+    info.expectedBy
+        ?.let { stringReference(it.toEpochMilliseconds().toTimeFormat(DateTimeFormatters.dateFormatter)) }
+        ?: info.period,
 )
 
 private fun withdrawalRows(period: EarnValue.Text, fee: Fee): List<EarnRow> = listOf(
