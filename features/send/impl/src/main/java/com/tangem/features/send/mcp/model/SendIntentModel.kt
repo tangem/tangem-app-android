@@ -210,8 +210,18 @@ internal class SendIntentModel @Inject constructor(
                 val index = stack.indexOfLast { it is TokenDetailsFeatureEntry && it.isScreenOf(walletId, currency) }
                 if (index == -1) stack + route else stack.take(index + 1)
             },
+            onComplete = { isSuccess ->
+                // A custom completion replaces the router's own, which reports the failure to the user. The finished
+                // sheet is closed either way: its buttons no longer act
+                if (!isSuccess) {
+                    router.defaultCompletionHandler(
+                        isSuccess = false,
+                        errorMessage = "Unable to open the token of send intent ${params.intentId}",
+                    )
+                }
+                router.pop()
+            },
         )
-        router.pop()
     }
 
     private fun TokenDetailsFeatureEntry.isScreenOf(walletId: UserWalletId, currency: CryptoCurrency): Boolean =

@@ -364,6 +364,24 @@ internal class SendIntentModelTest {
         }
 
     @Test
+    fun `GIVEN the token screen cannot open WHEN To transactions THEN the failure is reported and the sheet closes`() =
+        runTest {
+            // Arrange
+            coEvery { getSendIntentUseCase(INTENT_ID) } returns intent.copy(isHandled = true).right()
+            every { router.navigate(any(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(false) }
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.shownStatus().primaryButton.onClick()
+
+            // Assert
+            verify(exactly = 1) { router.defaultCompletionHandler(isSuccess = false, errorMessage = any()) }
+            verify(exactly = 1) { router.pop(any()) }
+            model.onDestroy()
+        }
+
+    @Test
     fun `GIVEN its token screen in the stack WHEN To transactions THEN it pops back to that screen`() = runTest {
         // Arrange
         coEvery { getSendIntentUseCase(INTENT_ID) } returns intent.copy(isHandled = true).right()
