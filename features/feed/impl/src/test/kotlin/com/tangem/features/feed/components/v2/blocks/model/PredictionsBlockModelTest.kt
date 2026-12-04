@@ -4,9 +4,12 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.media.VideoFrameSize
+import com.tangem.core.media.VideoSurfaceState
+import com.tangem.core.navigation.Router
 import com.tangem.domain.polymarket.usecase.ObservePredictionsFeedAvailabilityUseCase
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
 import com.tangem.features.feed.impl.R
+import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.api.PredictionsAvailability
 import com.tangem.test.core.ProvideTestModels
@@ -38,6 +41,8 @@ internal class PredictionsBlockModelTest {
     private val bannerVideo: LoopingVideoController = mockk(relaxed = true)
     private val videoFactory: LoopingVideoController.Factory = mockk()
     private val videoState: LoopingVideoState = mockk()
+    private val videoSurface: VideoSurfaceState = mockk()
+    private val router: Router = mockk(relaxed = true)
 
     private val running = BannerVideoConditions(
         isScreenResumed = true,
@@ -55,12 +60,16 @@ internal class PredictionsBlockModelTest {
             featureToggles,
             bannerVideo,
             videoFactory,
+            router,
         )
         coEvery { predictionsAvailability.isAvailable() } returns true
         every { observePredictionsFeedAvailability(any()) } returns flowOf(true)
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns true
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns bannerVideo
         every { bannerVideo.state } returns MutableStateFlow(videoState)
+        every { videoState.isMotionEnabled } returns true
+        every { videoState.isFailed } returns false
+        every { videoState.surface } returns videoSurface
     }
 
     @ParameterizedTest
@@ -76,6 +85,9 @@ internal class PredictionsBlockModelTest {
         // Act
         val blockModel = createModel(testScope = this)
         advanceUntilIdle()
+
+        advanceUntilIdle()
+
 
         // Assert
         assertThat(blockModel.isVisible.value).isEqualTo(model.isAvailable)
@@ -95,6 +107,9 @@ internal class PredictionsBlockModelTest {
             // Act
             blockModel.refreshVisibility()
             advanceUntilIdle()
+
+            advanceUntilIdle()
+
 
             // Assert
             assertThat(blockModel.isVisible.value).isTrue()
@@ -120,6 +135,9 @@ internal class PredictionsBlockModelTest {
         staleAvailability.value = false
         advanceUntilIdle()
 
+        advanceUntilIdle()
+
+
         // Assert
         assertThat(visibility).containsExactly(true)
         blockModel.onDestroy()
@@ -138,6 +156,9 @@ internal class PredictionsBlockModelTest {
         availability.value = true
         advanceUntilIdle()
 
+        advanceUntilIdle()
+
+
         // Assert
         assertThat(blockModel.isVisible.value).isTrue()
         blockModel.onDestroy()
@@ -153,10 +174,12 @@ internal class PredictionsBlockModelTest {
         blockModel.onBannerVideoConditionsChange(running)
         advanceUntilIdle()
 
+        advanceUntilIdle()
+
+
         // Assert
         assertThat(blockModel.isVideoBannerEnabled).isFalse()
-        assertThat(blockModel.isBannerVideoShown.value).isFalse()
-        assertThat(blockModel.bannerVideoState.value).isNull()
+        assertThat(blockModel.bannerState.value.video).isNull()
         verify(exactly = 0) { videoFactory.create(any(), any(), any(), any(), any()) }
         blockModel.onDestroy()
     }
@@ -169,8 +192,11 @@ internal class PredictionsBlockModelTest {
         // Act
         blockModel.onBannerVideoConditionsChange(hidden)
 
+        advanceUntilIdle()
+
+
         // Assert
-        assertThat(blockModel.isBannerVideoShown.value).isFalse()
+        assertThat(blockModel.bannerState.value.video).isNull()
         verify(exactly = 0) { videoFactory.create(any(), any(), any(), any(), any()) }
         blockModel.onDestroy()
     }
@@ -187,6 +213,9 @@ internal class PredictionsBlockModelTest {
             blockModel.onBannerVideoConditionsChange(running)
             advanceUntilIdle()
 
+            advanceUntilIdle()
+
+
             // Assert
             verify(exactly = 1) {
                 videoFactory.create(
@@ -197,7 +226,7 @@ internal class PredictionsBlockModelTest {
                     onFailed = any(),
                 )
             }
-            assertThat(blockModel.bannerVideoState.value).isEqualTo(videoState)
+            assertThat(blockModel.bannerState.value.video).isEqualTo(videoSurface)
             blockModel.onDestroy()
         }
 
@@ -214,25 +243,32 @@ internal class PredictionsBlockModelTest {
         // Act
         blockModel.onBannerVideoConditionsChange(model.conditions)
 
+        advanceUntilIdle()
+
+
         // Assert
         verify(exactly = 1) { bannerVideo.setRunning(isRunning = model.conditions.isRunning) }
-        assertThat(blockModel.isBannerVideoShown.value).isEqualTo(model.conditions.isShown)
+        assertThat(blockModel.bannerState.value.video).isEqualTo(videoSurface.takeIf { model.conditions.isShown })
         blockModel.onDestroy()
     }
 
     @Test
-    fun `GIVEN a running video WHEN the banner is opened THEN the video stops and the poster is shown`() = runTest {
+    fun `GIVEN a running video WHEN the banner is tapped THEN the video stops AND predictions open`() = runTest {
         // Arrange
         val blockModel = createModel(testScope = this)
         blockModel.onBannerVideoConditionsChange(running)
         clearMocks(bannerVideo, answers = false)
 
         // Act
-        blockModel.hideBannerVideo()
+        blockModel.onClick()
+
+        advanceUntilIdle()
+
 
         // Assert
         verify(exactly = 1) { bannerVideo.setRunning(isRunning = false) }
-        assertThat(blockModel.isBannerVideoShown.value).isFalse()
+        verify(exactly = 1) { router.push(route = PolymarketFeatureEntry(), onComplete = any()) }
+        assertThat(blockModel.bannerState.value.video).isNull()
         blockModel.onDestroy()
     }
 
@@ -244,6 +280,9 @@ internal class PredictionsBlockModelTest {
 
         // Act
         blockModel.onBannerVideoConditionsChange(running)
+
+        advanceUntilIdle()
+
 
         // Assert
         verify(exactly = 0) { videoFactory.create(any(), any(), any(), any(), any()) }
@@ -257,6 +296,9 @@ internal class PredictionsBlockModelTest {
 
         // Act
         blockModel.onDestroy()
+
+        advanceUntilIdle()
+
 
         // Assert
         verify(exactly = 1) { bannerVideo.release() }
@@ -288,6 +330,7 @@ internal class PredictionsBlockModelTest {
 
     private fun createModel(testScope: TestScope): PredictionsBlockModel = PredictionsBlockModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
+        router = router,
         predictionsAvailability = predictionsAvailability,
         observePredictionsFeedAvailability = observePredictionsFeedAvailability,
         featureToggles = featureToggles,

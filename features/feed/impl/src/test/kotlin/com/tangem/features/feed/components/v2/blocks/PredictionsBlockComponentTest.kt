@@ -220,6 +220,7 @@ internal class PredictionsBlockComponentTest {
         every { observeFeedAvailability(any()) } returns flowOf(true)
         return PredictionsBlockModel(
             dispatchers = dispatchers,
+            router = mockk(relaxed = true),
             predictionsAvailability = availability,
             observePredictionsFeedAvailability = observeFeedAvailability,
             featureToggles = featureToggles,
