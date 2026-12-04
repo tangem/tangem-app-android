@@ -197,6 +197,43 @@ internal class CollectiblesMachineDetailsModelTest {
     }
 
     @Test
+    fun `GIVEN recent openings shown WHEN 5 seconds pass THEN the new openings are shown`() = runModelTest {
+        // Arrange
+        coEvery { getRecentOpeningsUseCase(EXTERNAL_ID) } returnsMany listOf(
+            listOf(createRecentOpening()).right(),
+            listOf(createRecentOpening(nftAddress = NEXT_RECENT_OPENING_NFT_ADDRESS)).right(),
+        )
+        val model = startModel()
+
+        // Act
+        advanceTimeBy(RECENT_OPENINGS_POLLING_DELAY_MS + 1)
+
+        // Assert
+        val state = model.uiState.value as CollectiblesMachineDetailsUM.Content
+        val recentOpenings = state.recentOpenings as CollectiblesMachineDetailsUM.RecentOpeningsUM.Content
+        assertThat(recentOpenings.items.map { it.id }).containsExactly(NEXT_RECENT_OPENING_NFT_ADDRESS)
+    }
+
+    @Test
+    fun `GIVEN recent openings shown WHEN a refresh fails THEN the shown openings are kept`() = runModelTest {
+        // Arrange
+        coEvery { getRecentOpeningsUseCase(EXTERNAL_ID) } returnsMany listOf(
+            listOf(createRecentOpening()).right(),
+            CollectiblesError.Api(IllegalStateException()).left(),
+        )
+        val model = startModel()
+
+        // Act
+        advanceTimeBy(RECENT_OPENINGS_POLLING_DELAY_MS + 1)
+
+        // Assert
+        val state = model.uiState.value as CollectiblesMachineDetailsUM.Content
+        val recentOpenings = state.recentOpenings as CollectiblesMachineDetailsUM.RecentOpeningsUM.Content
+        assertThat(recentOpenings.items.map { it.id }).containsExactly(RECENT_OPENING_NFT_ADDRESS)
+        coVerify(exactly = 2) { getRecentOpeningsUseCase(EXTERNAL_ID) }
+    }
+
+    @Test
     fun `GIVEN recent openings toggled off WHEN model created THEN they are not requested`() = runModelTest {
         // Arrange
         every { collectiblesFeatureToggles.isRecentOpeningsEnabled } returns false
@@ -660,6 +697,7 @@ internal class CollectiblesMachineDetailsModelTest {
     @Test
     fun `GIVEN the machine is shown WHEN 10 seconds pass THEN only the expected value is refreshed`() = runModelTest {
         // Arrange
+        every { collectiblesFeatureToggles.isRecentOpeningsEnabled } returns false
         coEvery { getMachineUseCase(EXTERNAL_ID, true) } returns createMachine(
             expectedValue = BigDecimal("15"),
             price = BigDecimal("99"),
@@ -805,8 +843,8 @@ internal class CollectiblesMachineDetailsModelTest {
         return model
     }
 
-    private fun createRecentOpening() = CollectibleRecentOpening(
-        nft = createNft(nftAddress = RECENT_OPENING_NFT_ADDRESS),
+    private fun createRecentOpening(nftAddress: String = RECENT_OPENING_NFT_ADDRESS) = CollectibleRecentOpening(
+        nft = createNft(nftAddress = nftAddress),
         ownerAddress = "DcKw9xK2pQ7vLmN4rT8sYbW3hJ6fGaF90",
         openedAt = Instant.parse("2026-12-03T12:00:00Z"),
     )
@@ -815,8 +853,10 @@ internal class CollectiblesMachineDetailsModelTest {
 
         const val EXTERNAL_ID = "pokemon_50"
         const val RECENT_OPENING_NFT_ADDRESS = "3xYi4gjZ8HKp8N2yEHiYKjVrTKX3K9KcC33qYxWzbDFZ"
+        const val NEXT_RECENT_OPENING_NFT_ADDRESS = "4ycYswb95r1CXx7PvrtXMAfGTXktAUAe2Q7KUNXMhE6p"
         val USER_WALLET_ID = UserWalletId("aa")
         const val POLLING_DELAY_MS = 10_000L
+        const val RECENT_OPENINGS_POLLING_DELAY_MS = 5_000L
         val ONBOARDED = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.ACTUAL)
         val UPDATE_REQUIRED = CollectiblesAccountStatusValue.UpdateRequired(source = StatusSource.ACTUAL)
         val RELINK_BUTTON = CollectiblesMachineDetailsUM.BuyButtonUM(
