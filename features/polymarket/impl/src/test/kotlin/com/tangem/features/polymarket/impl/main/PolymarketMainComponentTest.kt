@@ -181,6 +181,7 @@ internal class PolymarketMainComponentTest {
             every { observe(any(), any(), any()) } returns flowOf(null)
         },
         remoteOnboardingStory = mockk { coEvery { load() } returns false },
+        analyticsEventHandler = mockk(relaxed = true),
         polymarketFeatureToggles = mockk {
             every { isPolymarketPhaseTwoEnabled } returns false
             every { isPolymarketSportsEnabled } returns false

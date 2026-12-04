@@ -347,7 +347,6 @@ internal class AccountRowStateConverterTest {
         fiatAmount = BigDecimal.TEN,
         fiatRate = BigDecimal.TEN,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = NetworkAddress.Single(

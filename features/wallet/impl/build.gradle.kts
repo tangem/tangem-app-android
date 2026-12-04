@@ -91,7 +91,6 @@ dependencies {
     api(projects.domain.networks)
     api(projects.domain.nft)
     api(projects.domain.notifications)
-    api(projects.domain.offramp)
     api(projects.domain.onramp)
     api(projects.domain.pushNotificationPreferences)
     api(projects.domain.qrScanning)

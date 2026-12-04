@@ -69,6 +69,7 @@ import com.tangem.features.foryou.impl.model.converter.ForYouWalletHeaderConvert
 import com.tangem.features.foryou.impl.model.converter.TOP_EARN_TOKENS_BATCH_SIZE
 import com.tangem.features.foryou.impl.model.converter.earnOpportunities.createEarnOverviews
 import com.tangem.features.foryou.impl.model.converter.earnOpportunities.items
+import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.staking.api.StakingFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
@@ -115,6 +116,9 @@ internal class ForYouModelTest {
     private val portfolioSelectorBridgeFactory: PortfolioSelectorBridge.Factory = mockk()
     private val router: Router = mockk(relaxUnitFun = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val forYouFeatureToggles: ForYouFeatureToggles = mockk {
+        every { isTokenOutlookStatesEnabled } returns false
+    }
     private val earnOverviewSupplier: EarnOverviewSupplier = mockk()
 
     // A working controller fake: selecting accounts pushes them into the flow the model observes.
@@ -1253,6 +1257,7 @@ internal class ForYouModelTest {
             walletHeaderConverter = walletHeaderConverter,
             analyticsEventHandler = analyticsEventHandler,
             earnOverviewSupplier = earnOverviewSupplier,
+            forYouFeatureToggles = forYouFeatureToggles,
         ).also { model = it }
     }
 

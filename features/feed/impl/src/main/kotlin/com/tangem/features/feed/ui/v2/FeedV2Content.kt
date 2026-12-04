@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -73,6 +74,7 @@ internal fun FeedV2Content(
     contentPadding: PaddingValues,
     onExpandSheet: () -> Unit,
     collapseTopBlocksRequests: Flow<Unit>,
+    onTopBlocksSettledChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     topBlocks: @Composable (Modifier) -> Unit,
     tabContent: @Composable (Modifier, PaddingValues) -> Unit,
@@ -110,6 +112,8 @@ internal fun FeedV2Content(
         }
     }
 
+    TopBlocksSettledReporter(offsetState = topBlocksOffsetState, onSettledChange = onTopBlocksSettledChange)
+
     val blockColor by animateFeedBlockColor(isExpanded)
 
     val feedHazeState = rememberFeedHazeState()
@@ -127,7 +131,7 @@ internal fun FeedV2Content(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSourceTangem(state = feedHazeState),
+                .then(if (isExpanded) Modifier.hazeSourceTangem(state = feedHazeState) else Modifier),
         ) {
             // No overscroll in the tabs: a downward fling at the list's top must hand its velocity
             // to the shtorka settle; the stretch effect would swallow it into a giant stretch that
@@ -156,6 +160,15 @@ internal fun FeedV2Content(
             fadeAlpha = { -topBlocksOffset / topBlocksHeightPx },
             tabRowOffsetPx = { chromeOffset.roundToInt() },
         )
+    }
+}
+
+@Composable
+private fun TopBlocksSettledReporter(offsetState: State<Float>, onSettledChange: (Boolean) -> Unit) {
+    val currentOnSettledChange by rememberUpdatedState(onSettledChange)
+    LaunchedEffect(offsetState) {
+        snapshotFlow { offsetState.value.roundToInt() == 0 }
+            .collect { isSettled -> currentOnSettledChange(isSettled) }
     }
 }
 

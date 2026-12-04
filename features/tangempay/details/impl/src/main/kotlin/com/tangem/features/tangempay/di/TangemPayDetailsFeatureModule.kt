@@ -22,6 +22,7 @@ import com.tangem.features.tangempay.support.DefaultPaySupportAddressComponent
 import com.tangem.features.tangempay.tiers.select.DefaultTangemPaySelectPlanComponent
 import com.tangem.features.tangempay.txhistory.details.TangemPayTxHistoryDetailsComponent
 import com.tangem.features.tangempay.withdraw.hub.DefaultTangemPayWithdrawHubComponent
+import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -86,6 +87,7 @@ internal interface TangemPayDetailsFeatureModule {
 
     @Binds
     @Singleton
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun bindTangemPayBankingDetailsErrorComponentFactory(
         factory: DefaultTangemPayBankingDetailsErrorComponent.Factory,
     ): TangemPayBankingDetailsErrorComponent.Factory

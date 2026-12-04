@@ -48,6 +48,19 @@ internal class EarnVaultTransactionDtoTest {
     }
 
     @Test
+    fun `GIVEN row with updatedAt WHEN decode THEN field is parsed`() {
+        // Arrange
+        val body = row(extra = ""","updatedAt":"2026-12-02T10:15:30.123Z"""")
+        val expected = baseDto().copy(updatedAt = "2026-12-02T10:15:30.123Z")
+
+        // Act
+        val actual = json.decodeFromString<EarnVaultTransactionDto>(body)
+
+        // Assert
+        assertThat(actual).isEqualTo(expected)
+    }
+
+    @Test
     fun `GIVEN unknown withdrawMode WHEN decode THEN null`() {
         // Arrange
         val body = row(extra = ""","withdrawMode":"teleport"""")

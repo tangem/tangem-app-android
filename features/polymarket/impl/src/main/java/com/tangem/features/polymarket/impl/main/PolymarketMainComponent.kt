@@ -12,6 +12,7 @@ import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
 import com.tangem.features.polymarket.impl.main.addfunds.polymarketFundingSheetSlot
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainModel
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainParams
@@ -32,10 +33,14 @@ internal class PolymarketMainComponent(
     appComponentContext: AppComponentContext,
     private val userWalletId: UserWalletId,
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
+    entrySourceConsumer: PredictionsEntrySourceConsumer = PredictionsEntrySourceConsumer.None,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val model: PolymarketMainModel = getOrCreateModel(
-        params = PolymarketMainParams(userWalletId = userWalletId),
+        params = PolymarketMainParams(
+            userWalletId = userWalletId,
+            entrySourceConsumer = entrySourceConsumer,
+        ),
     )
 
     private val positionsPreview = PolymarketPositionsPreviewComponent(

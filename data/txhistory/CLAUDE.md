@@ -255,11 +255,20 @@ still belong in the history), reads the address from `WalletManagersFacade.getDe
 `(networkId, lower-cased address)`: a trigger while that key's job is active is skipped. Until a full walk has
 finished once, every sync pages until `nextCursor` is null; the finished walk is stored in `history_sync_state`
 with `type = "EARN_VAULT:<networkId>:<address>"` (`HistorySyncStateEntity.earnVaultType`) and
-`isInitialCompleted = true`, no cursors. An interrupted walk leaves no row, so the next sync walks again instead
-of stopping at the first known page. After that, a sync reads from the head until a page brings no new rows.
-Then it re-reads by id the open rows (`SUBMITTED`, `WITHDRAWAL_IN_PROGRESS`) the head pass did not cover — a
-queued withdrawal can be older than newer finished rows. Rows and sync state are removed with the wallet by
-`EarnVaultHistoryUserWalletDataCleaner`.
+`isInitialCompleted = true`. An interrupted walk leaves no row, so the next sync walks again instead of stopping
+at the first known page. The walk also stores the latest `updatedAt` it received as `deltaCursor` (kept as the
+backend's string, compared as an `Instant`). With a `deltaCursor`, a sync is one delta request:
+`getTransactions(updatedSince = deltaCursor)`, paged until `nextCursor` is null, every row upserted (`replaced` ones
+too — they are filtered on read), and the cursor moves to the latest `updatedAt` only after the last page, so an
+interrupted delta is asked again from the same point. In both modes the cursor is not moved past a skipped row of a
+vault the cached markets do not know yet: a finished operation never changes again, so a cursor past it would lose it.
+The backend compares `updatedAt` strictly (`>`, truncated to milliseconds), takes the latest change of any row of the
+batch, and accepts `cursor` only together with the `updatedSince` it was issued with. Without a `deltaCursor` (walk done by an older build, or
+rows with no `updatedAt`) a sync falls back to reading from the head until a page brings no new rows, then
+re-reading by id the open rows (`SUBMITTED`, `WITHDRAWAL_IN_PROGRESS`) the head pass did not cover — a queued
+withdrawal can be older than newer finished rows — and stores the latest `updatedAt` of both as the cursor, unless a
+refresh failed with anything but a 404 (a replaced row or a disabled market). Rows
+and sync state are removed with the wallet by `EarnVaultHistoryUserWalletDataCleaner`.
 
 ### 1.8 What part 1 does not cover
 

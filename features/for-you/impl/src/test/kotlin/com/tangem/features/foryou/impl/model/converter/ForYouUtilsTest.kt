@@ -268,7 +268,11 @@ internal class ForYouUtilsTest {
         @ProvideTestModels
         fun `GIVEN readings WHEN forYouSentimentBadge THEN badge matches the net signal score`(model: BadgeModel) {
             // Act
-            val result = forYouSentimentBadge(coinIndicators = model.coinIndicators, timeframe = model.timeframe)
+            val result = forYouSentimentBadge(
+                coinIndicators = model.coinIndicators,
+                timeframe = model.timeframe,
+                isOutlookStatesEnabled = false,
+            )
 
             // Assert
             if (model.expected == null) {
@@ -404,13 +408,74 @@ internal class ForYouUtilsTest {
             val indicators = createIndicators(createReading(CoinIndicators.Reading.Type.SENTIMENT, Signal.POSITIVE))
 
             // Act
-            val result = forYouSentimentBadge(coinIndicators = indicators, timeframe = Timeframe.DAY)
+            val result = forYouSentimentBadge(
+                coinIndicators = indicators,
+                timeframe = Timeframe.DAY,
+                isOutlookStatesEnabled = false,
+            )
 
             // Assert
             assertThat(result).isNotNull()
             assertThat(result!!.size).isEqualTo(TangemBadgeSize.X4)
             assertThat(result.type).isEqualTo(TangemBadgeType.Tinted)
         }
+
+        @Test
+        fun `GIVEN two loaded indicators and states enabled WHEN forYouSentimentBadge THEN no badge`() {
+            // Arrange
+            val indicators = twoLoadedIndicators()
+
+            // Act
+            val result = forYouSentimentBadge(
+                coinIndicators = indicators,
+                timeframe = Timeframe.DAY,
+                isOutlookStatesEnabled = true,
+            )
+
+            // Assert
+            assertThat(result).isNull()
+        }
+
+        @Test
+        fun `GIVEN two loaded indicators and states disabled WHEN forYouSentimentBadge THEN badge is kept`() {
+            // Arrange
+            val indicators = twoLoadedIndicators()
+
+            // Act
+            val result = forYouSentimentBadge(
+                coinIndicators = indicators,
+                timeframe = Timeframe.DAY,
+                isOutlookStatesEnabled = false,
+            )
+
+            // Assert
+            assertThat(result).isNotNull()
+        }
+
+        @Test
+        fun `GIVEN three loaded indicators and states enabled WHEN forYouSentimentBadge THEN badge is shown`() {
+            // Arrange
+            val indicators = createIndicators(
+                createReading(CoinIndicators.Reading.Type.RSI, Signal.POSITIVE),
+                createReading(CoinIndicators.Reading.Type.MACD, Signal.NEGATIVE),
+                createReading(CoinIndicators.Reading.Type.SENTIMENT, Signal.NEUTRAL),
+            )
+
+            // Act
+            val result = forYouSentimentBadge(
+                coinIndicators = indicators,
+                timeframe = Timeframe.DAY,
+                isOutlookStatesEnabled = true,
+            )
+
+            // Assert
+            assertThat(result?.text).isEqualTo(resourceReference(R.string.common_neutral))
+        }
+
+        private fun twoLoadedIndicators() = createIndicators(
+            createReading(CoinIndicators.Reading.Type.RSI, Signal.POSITIVE),
+            createReading(CoinIndicators.Reading.Type.MACD, Signal.POSITIVE),
+        )
     }
 
     @Nested

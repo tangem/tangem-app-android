@@ -13,6 +13,7 @@ import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldS
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyInitTokenCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyReactivateTokenCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplySendCallData
+import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyWithdrawCallData
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.JointYieldIntent.Activation
@@ -36,6 +37,7 @@ internal class DefaultJointYieldPayloadCodec @Inject constructor() : JointYieldP
         )?.let(::listOf)
         is JointYieldIntent.Approve -> intent.approvalCall()?.let(::listOf)
         is JointYieldIntent.Send -> intent.sendCall()?.let(::listOf)
+        is JointYieldIntent.Withdraw -> intent.withdrawCall()?.let(::listOf)
     }
 
     /**
@@ -116,6 +118,18 @@ internal class DefaultJointYieldPayloadCodec @Inject constructor() : JointYieldP
         )
     }
 
+    private fun JointYieldIntent.Withdraw.withdrawCall(): SafeInnerCall? {
+        if (amountWei.signum() <= 0 || amountWei.bitLength() > UINT256_BITS) return null
+
+        return call(
+            to = moduleAddress,
+            callData = EthereumYieldSupplyWithdrawCallData(
+                tokenContractAddress = tokenContract,
+                amount = amountWei.asRawAmount(),
+            ),
+        )
+    }
+
     /** `null` for a target or arguments the SDK does not validate, so nothing out of shape reaches its encoding */
     private fun call(to: String, callData: SmartContractCallData): SafeInnerCall? {
         val isValid = Blockchain.Ethereum.validateAddress(to) && to.isNotZeroAddress() &&
@@ -147,6 +161,13 @@ internal class DefaultJointYieldPayloadCodec @Inject constructor() : JointYieldP
                     moduleAddress = call.to,
                     recipient = send.destinationAddress,
                     amountWei = send.amount.raw() ?: return null,
+                )
+            }
+            ?: EthereumYieldSupplyWithdrawCallData.decode(data)?.let { withdraw ->
+                JointYieldIntent.Withdraw(
+                    tokenContract = withdraw.tokenContractAddress,
+                    moduleAddress = call.to,
+                    amountWei = withdraw.amount.raw() ?: return null,
                 )
             }
             ?: EthereumYieldSupplyReactivateTokenCallData.decode(data)?.let { reactivation ->

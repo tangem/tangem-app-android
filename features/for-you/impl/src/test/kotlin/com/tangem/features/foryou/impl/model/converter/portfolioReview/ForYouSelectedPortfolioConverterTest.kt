@@ -78,7 +78,6 @@ internal class ForYouSelectedPortfolioConverterTest {
                             fiatAmount = BigDecimal("100"),
                             fiatRate = null,
                             priceChange = null,
-                            yieldSupplyStatus = null,
                             hasCurrentNetworkTransactions = false,
                             pendingTransactions = emptySet(),
                             networkAddress = mockk(),

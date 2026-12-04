@@ -104,6 +104,29 @@ internal class FinishedJointOperationsTest {
     }
 
     @Test
+    fun `GIVEN a lone withdraw from the Yield Module WHEN observe THEN it is not a row`() = runTest {
+        // Arrange
+        val withdraw = createOperation(operationId = "withdraw")
+        every { repository.getFinishedOperations(account.accountId, CHAIN_ID, fromFinishedAtMillis = 10) } returns
+            flowOf(listOf(withdraw))
+        every { transferResolver.resolve(withdraw.safeTx, listOf(currency), jointNetwork, "0xsafe") } returns null
+        every { yieldResolver.resolve(withdraw.safeTx, listOf(currency), jointNetwork, "0xsafe") } returns
+            YIELD.copy(
+                intent = JointYieldIntent.Withdraw(
+                    tokenContract = "0xtoken",
+                    moduleAddress = "0xmodule",
+                    amountWei = BigInteger.TEN,
+                ),
+            )
+
+        // Act
+        val actual = finishedJointOperations.observe(MockAccounts.userWalletId, currency, fromFinishedAtMillis = 10).first()
+
+        // Assert
+        assertThat(actual).isEmpty()
+    }
+
+    @Test
     fun `GIVEN the Yield Mode toggle is off WHEN observe THEN a Yield Mode operation stays out`() = runTest {
         // Arrange
         val enable = createOperation(operationId = "enable")
