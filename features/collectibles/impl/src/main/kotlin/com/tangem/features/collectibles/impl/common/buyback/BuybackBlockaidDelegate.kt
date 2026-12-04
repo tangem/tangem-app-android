@@ -8,7 +8,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.domain.collectibles.models.BuybackBlockaidVerdict
 import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.BlockaidResultType
-import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.BuybackBlockaidIssue
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.BlockaidIssue
 import javax.inject.Inject
 
 /** Holds a malicious buyback while the user answers the Blockaid warning. The owning model calls [bind] in `init`. */
@@ -37,10 +37,10 @@ internal class BuybackBlockaidDelegate @Inject constructor(
             is BuybackBlockaidVerdict.Malicious -> {
                 pendingBuyback = pending
                 buybackBlockaidNavigation.activate(Unit)
-                analyticsEventHandler.send(BuybackBlockaidIssue(BlockaidResultType.Malicious, verdict.classification))
+                analyticsEventHandler.send(BlockaidIssue(BlockaidResultType.Malicious, verdict.classification))
             }
             is BuybackBlockaidVerdict.Warning -> {
-                analyticsEventHandler.send(BuybackBlockaidIssue(BlockaidResultType.Warning, verdict.classification))
+                analyticsEventHandler.send(BlockaidIssue(BlockaidResultType.Warning, verdict.classification))
                 onContinue(pending)
             }
             BuybackBlockaidVerdict.Safe, BuybackBlockaidVerdict.Unchecked -> onContinue(pending)
