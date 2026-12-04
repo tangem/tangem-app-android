@@ -1,7 +1,6 @@
 package com.tangem.features.tangempay.withdraw.pending.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.PendingWithdrawalStatus
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.OrderStep
 import com.tangem.domain.tangempay.model.TangemPayOrder

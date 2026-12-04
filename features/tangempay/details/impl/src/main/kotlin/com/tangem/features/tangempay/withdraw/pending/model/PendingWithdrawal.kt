@@ -1,6 +1,5 @@
 package com.tangem.features.tangempay.withdraw.pending.model
 
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.PendingWithdrawalStatus
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.OrderStep
 import com.tangem.domain.tangempay.model.TangemPayOrder
@@ -8,6 +7,13 @@ import com.tangem.domain.tangempay.model.bankofframp.MoonpayOfframpOrderState
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.model.bankofframp.toMoonpayOfframpState
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayPayout
+
+internal enum class PendingWithdrawalStatus {
+    CHECKING,
+    READY,
+    IN_PROGRESS,
+    REJECTED,
+}
 
 internal data class PendingWithdrawal(
     val orderId: String,

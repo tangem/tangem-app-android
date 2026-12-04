@@ -1,21 +1,20 @@
 package com.tangem.features.tangempay.withdraw.pending.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.PendingWithdrawalStatus
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckResult
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckScreen
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.RecipientCheckAnalyticsSender
 import com.tangem.features.tangempay.withdraw.pending.state.TangemPayPendingWithdrawalsUM
 import com.tangem.features.tangempay.withdraw.pending.state.TangemPayPendingWithdrawalsUMFactory
 import com.tangem.features.tangempay.withdraw.toFullName
@@ -47,7 +46,7 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
     private val orders: MoonpayWithdrawOrders,
     private val getBankAccountsUseCase: GetBankAccountsUseCase,
     private val uiMessageSender: UiMessageSender,
-    private val analyticsEventHandler: AnalyticsEventHandler,
+    private val recipientCheckAnalytics: RecipientCheckAnalyticsSender,
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
@@ -62,7 +61,7 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
 
     private val pollingJobHolder = JobHolder()
 
-    private val shownBanners = mutableSetOf<Pair<String, PendingWithdrawalStatus>>()
+    private val reportedRecipientChecks = mutableSetOf<String>()
 
     private var isCancelling = false
 
@@ -109,22 +108,34 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
         payouts.abandonedDraftOrderIds().forEach { orderId -> orders.discardDraft(params.userWalletId, orderId) }
         val pending = payouts.toPendingWithdrawals()
         withdrawals.value = pending
-        reportShown(pending)
+        reportRecipientChecks(pending)
         loadMissingRecipientNames(pending)
         return true
     }
 
-    private fun reportShown(pending: List<PendingWithdrawal>) {
-        pending
-            .filter { shownBanners.add(it.orderId to it.status) }
-            .forEach { withdrawal ->
-                analyticsEventHandler.send(
-                    MoneyAccountAnalyticsEvents.OfframpPendingBannerShown(
-                        status = withdrawal.status,
-                        currency = DepositCurrency.EUR,
-                    ),
-                )
+    /**
+     * Ready and rejected need this device's draft, so only orders sent from here are reported. MoonPay pays out over
+     * SEPA only.
+     */
+    private fun reportRecipientChecks(pending: List<PendingWithdrawal>) {
+        pending.forEach { withdrawal ->
+            val result = when (withdrawal.status) {
+                PendingWithdrawalStatus.READY -> RecipientCheckResult.READY
+                PendingWithdrawalStatus.REJECTED -> RecipientCheckResult.REFUSED
+                PendingWithdrawalStatus.CHECKING,
+                PendingWithdrawalStatus.IN_PROGRESS,
+                -> return@forEach
             }
+            val createdAtMillis = withdrawal.createdAtMillis ?: return@forEach
+            if (!reportedRecipientChecks.add(withdrawal.orderId)) return@forEach
+            recipientCheckAnalytics.send(
+                orderId = withdrawal.orderId,
+                orderCreatedAtMillis = createdAtMillis,
+                rail = BankRail.SEPA,
+                result = result,
+                shownOn = RecipientCheckScreen.BANNER,
+            )
+        }
     }
 
     /** A withdrawal started on another device has no draft: only the saved recipient can name whom it pays. */
@@ -146,12 +157,6 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
 
     private fun onDetailsClick(orderId: String) {
         val withdrawal = withdrawals.value.firstOrNull { it.orderId == orderId } ?: return
-        analyticsEventHandler.send(
-            MoneyAccountAnalyticsEvents.OfframpPendingBannerClicked(
-                status = withdrawal.status,
-                currency = DepositCurrency.EUR,
-            ),
-        )
         when (withdrawal.status) {
             PendingWithdrawalStatus.READY -> params.callback.onConfirmTransferClick(orderId)
             PendingWithdrawalStatus.IN_PROGRESS -> uiMessageSender.send(

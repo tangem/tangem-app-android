@@ -12,8 +12,9 @@ import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.PendingWithdrawalStatus
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckResult
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckScreen
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckWaitBand
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.OrderStep
 import com.tangem.domain.tangempay.model.TangemPayOrder
@@ -29,12 +30,13 @@ import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsCompo
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayPayout
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.RecipientCheckAnalyticsSender
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.utils.time.CurrentTimeProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.ofType
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
@@ -77,29 +79,56 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
     }
 
     @Test
-    fun `GIVEN order awaiting transfer WHEN banners become visible THEN banner shown and reported once`() = runTest {
+    fun `GIVEN order awaiting transfer WHEN banners become visible THEN banner shown and check reported once`() =
+        runTest {
+            // Arrange
+            stubPayouts(MoonpayPayout(order = order(), draft = draft()))
+            val model = createModel()
+
+            // Act
+            model.onVisibilityChanged(isVisible = true)
+            advanceUntilIdle()
+            model.onVisibilityChanged(isVisible = false)
+            model.onVisibilityChanged(isVisible = true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.banners.map { it.orderId }).containsExactly(ORDER_ID)
+            verify(exactly = 1) { analytics.send(recipientCheckFinished(RecipientCheckResult.READY)) }
+        }
+
+    @Test
+    fun `GIVEN rejected transfer WHEN banners become visible THEN refused check reported`() = runTest {
         // Arrange
-        stubPayouts(MoonpayPayout(order = order(), draft = draft()))
-        val model = createModel()
+        stubPayouts(MoonpayPayout(order = rejectedOrder(), draft = draft()))
 
         // Act
-        model.onVisibilityChanged(isVisible = true)
-        advanceUntilIdle()
-        model.onVisibilityChanged(isVisible = false)
-        model.onVisibilityChanged(isVisible = true)
-        advanceUntilIdle()
+        visibleModel()
 
         // Assert
-        assertThat(model.uiState.value.banners.map { it.orderId }).containsExactly(ORDER_ID)
-        verify(exactly = 1) {
-            analytics.send(
-                MoneyAccountAnalyticsEvents.OfframpPendingBannerShown(
-                    status = PendingWithdrawalStatus.READY,
-                    currency = DepositCurrency.EUR,
-                ),
-            )
-        }
+        verify(exactly = 1) { analytics.send(recipientCheckFinished(RecipientCheckResult.REFUSED)) }
     }
+
+    @Test
+    fun `GIVEN check still running or order of another device WHEN banners visible THEN no check reported`() =
+        runTest {
+            // Arrange
+            stubPayouts(
+                MoonpayPayout(order = order(step = OrderStep.ROUTE_ISSUE), draft = draft()),
+                MoonpayPayout(order = order(id = SECOND_ORDER_ID), draft = null),
+            )
+
+            val model = createModel()
+
+            // Act
+            model.onVisibilityChanged(isVisible = true)
+            runCurrent()
+            model.onVisibilityChanged(isVisible = false)
+
+            // Assert
+            assertThat(model.uiState.value.banners).hasSize(2)
+            verify(exactly = 0) { analytics.send(any()) }
+        }
 
     @Test
     fun `GIVEN recipient check WHEN visible THEN orders are read again until the check ends`() = runTest {
@@ -161,26 +190,17 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
     }
 
     @Test
-    fun `GIVEN transfer ready to confirm WHEN Details clicked THEN its confirmation is requested and reported`() =
-        runTest {
-            // Arrange
-            stubPayouts(MoonpayPayout(order = order(), draft = draft()))
-            val model = visibleModel()
+    fun `GIVEN transfer ready to confirm WHEN Details clicked THEN its confirmation is requested`() = runTest {
+        // Arrange
+        stubPayouts(MoonpayPayout(order = order(), draft = draft()))
+        val model = visibleModel()
 
-            // Act
-            model.uiState.value.onDetailsClick(ORDER_ID)
+        // Act
+        model.uiState.value.onDetailsClick(ORDER_ID)
 
-            // Assert
-            verify(exactly = 1) { callback.onConfirmTransferClick(ORDER_ID) }
-            verify(exactly = 1) {
-                analytics.send(
-                    MoneyAccountAnalyticsEvents.OfframpPendingBannerClicked(
-                        status = PendingWithdrawalStatus.READY,
-                        currency = DepositCurrency.EUR,
-                    ),
-                )
-            }
-        }
+        // Assert
+        verify(exactly = 1) { callback.onConfirmTransferClick(ORDER_ID) }
+    }
 
     @Test
     fun `GIVEN withdrawal without draft WHEN transfer canceled in its sheet THEN order canceled and removed`() =
@@ -294,10 +314,22 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
         orders = orders,
         getBankAccountsUseCase = getBankAccountsUseCase,
         uiMessageSender = uiMessageSender,
-        analyticsEventHandler = analytics,
+        recipientCheckAnalytics = RecipientCheckAnalyticsSender(
+            analyticsEventHandler = analytics,
+            currentTimeProvider = CurrentTimeProvider { NOW.millis },
+        ),
         moneyAccountFeatureToggles = moneyAccountFeatureToggles,
         getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(false) },
     ).destroyAfterTest()
+
+    private fun recipientCheckFinished(result: RecipientCheckResult) =
+        MoneyAccountAnalyticsEvents.OfframpRecipientCheckFinished(
+            orderId = ORDER_ID,
+            rail = BankRail.SEPA,
+            result = result,
+            shownOn = RecipientCheckScreen.BANNER,
+            waitBand = RecipientCheckWaitBand.FROM_1_HOUR_TO_24_HOURS,
+        )
 
     private fun rejectedOrder() = order(
         status = TangemPayOrder.Status.CANCELED,
@@ -306,11 +338,12 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
     )
 
     private fun order(
+        id: String = ORDER_ID,
         status: TangemPayOrder.Status = TangemPayOrder.Status.PROCESSING,
         step: OrderStep = OrderStep.AWAITING_TRANSFER,
         errorCode: String? = null,
     ) = TangemPayOrder(
-        id = ORDER_ID,
+        id = id,
         status = status,
         step = step,
         details = OrderDetails.BankOfframpMoonpay(
@@ -356,8 +389,10 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
         val USER_WALLET_ID = UserWalletId("011")
         const val PRODUCT_INSTANCE_ID = "instance-eur"
         const val ORDER_ID = "order-1"
+        const val SECOND_ORDER_ID = "order-2"
         const val BANK_ACCOUNT_ID = "bank-account-1"
         const val POLL_INTERVAL_MILLIS = 10_000L
         val CREATED_AT: DateTime = DateTime.parse("2026-12-04T10:00:00Z")
+        val NOW: DateTime = CREATED_AT.plusHours(2)
     }
 }

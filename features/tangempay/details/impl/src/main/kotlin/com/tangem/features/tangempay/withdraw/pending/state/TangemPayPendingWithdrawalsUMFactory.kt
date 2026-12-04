@@ -6,12 +6,12 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.getJavaCurrencyByCode
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.PendingWithdrawalStatus
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.amount.state.formatFiat
 import com.tangem.features.tangempay.withdraw.bank.model.truncatedToCents
 import com.tangem.features.tangempay.withdraw.pending.model.PendingWithdrawal
+import com.tangem.features.tangempay.withdraw.pending.model.PendingWithdrawalStatus
 import com.tangem.features.tangempay.withdraw.pending.state.PendingWithdrawalBannerUM.Tone
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.toImmutableList

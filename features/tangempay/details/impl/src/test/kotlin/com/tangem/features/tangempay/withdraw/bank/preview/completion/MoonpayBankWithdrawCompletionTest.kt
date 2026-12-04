@@ -4,7 +4,12 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.OfframpRecipientCheckFinished
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckResult
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckScreen
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckWaitBand
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.model.FeeCalculationType
@@ -59,6 +64,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import org.joda.time.DateTime
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -78,6 +84,7 @@ internal class MoonpayBankWithdrawCompletionTest {
     private val getGaslessExecutorNonceUseCase: GetGaslessExecutorNonceUseCase = mockk()
     private val getEvmTransactionExecutionUseCase: GetEvmTransactionExecutionUseCase = mockk()
     private val newRecipientListener: NewRecipientListener = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val attemptStore = FakeBankWithdrawAttemptStore()
     private val draftStore = FakeMoonpayWithdrawDraftStore()
     private val states = mutableListOf<CompletionState>()
@@ -117,6 +124,7 @@ internal class MoonpayBankWithdrawCompletionTest {
             moneyAccountTransfer,
             getGaslessExecutorNonceUseCase,
             newRecipientListener,
+            analyticsEventHandler,
         )
         attemptStore.reset()
         draftStore.drafts.clear()
@@ -361,6 +369,50 @@ internal class MoonpayBankWithdrawCompletionTest {
         }
 
         @Test
+        fun `GIVEN order awaits the transfer WHEN prepare THEN ready check reported from the wait screen`() = runTest {
+            // Arrange
+            val createdAt = DateTime(NOW_MILLIS - 45_000L)
+            stubStartOrder(runningOrder(OrderPollingState.Loaded(order(createdAt = createdAt))))
+
+            // Act
+            createCompletion().prepare(draft, states::add)
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    recipientCheckFinished(
+                        result = RecipientCheckResult.READY,
+                        waitBand = RecipientCheckWaitBand.FROM_30_SECONDS_TO_1_HOUR,
+                    ),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN order canceled without its time WHEN prepare THEN refused check reported from the draft time`() =
+            runTest {
+                // Arrange
+                stubStartOrder(
+                    runningOrder(
+                        OrderPollingState.Loaded(order(status = TangemPayOrder.Status.CANCELED, errorCode = "UNKNOWN")),
+                    ),
+                )
+
+                // Act
+                createCompletion().prepare(draft, states::add)
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        recipientCheckFinished(
+                            result = RecipientCheckResult.REFUSED,
+                            waitBand = RecipientCheckWaitBand.UNDER_30_SECONDS,
+                        ),
+                    )
+                }
+            }
+
+        @Test
         fun `GIVEN check outlasts 30 seconds WHEN prepare THEN the check continues without a failure`() = runTest {
             // Arrange
             stubStartOrder(
@@ -382,6 +434,7 @@ internal class MoonpayBankWithdrawCompletionTest {
                 .containsExactly(CompletionState.CheckingRecipient, CompletionState.RecipientCheckContinues)
                 .inOrder()
             assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(ORDER_ID)
+            verify(exactly = 0) { analyticsEventHandler.send(any()) }
         }
 
         @ParameterizedTest
@@ -883,8 +936,21 @@ internal class MoonpayBankWithdrawCompletionTest {
                 attempts = attempts,
             ),
             currentTimeProvider = CurrentTimeProvider { NOW_MILLIS },
+            recipientCheckAnalytics = RecipientCheckAnalyticsSender(
+                analyticsEventHandler = analyticsEventHandler,
+                currentTimeProvider = CurrentTimeProvider { NOW_MILLIS },
+            ),
         )
     }
+
+    private fun recipientCheckFinished(result: RecipientCheckResult, waitBand: RecipientCheckWaitBand) =
+        OfframpRecipientCheckFinished(
+            orderId = ORDER_ID,
+            rail = BankRail.SEPA,
+            result = result,
+            shownOn = RecipientCheckScreen.WAIT_SCREEN,
+            waitBand = waitBand,
+        )
 
     private fun runningOrder(vararg states: OrderPollingState, id: String = ORDER_ID) = RunningOrder(
         ref = OrderRef(userWalletId = userWalletId, id = id),
@@ -901,6 +967,7 @@ internal class MoonpayBankWithdrawCompletionTest {
         errorCode: String? = null,
         productInstanceId: String = PRODUCT_INSTANCE_ID,
         bankAccountId: String? = BANK_ACCOUNT_ID,
+        createdAt: DateTime? = null,
     ) = TangemPayOrder(
         id = id,
         status = status,
@@ -911,6 +978,7 @@ internal class MoonpayBankWithdrawCompletionTest {
             depositAddress = depositAddress,
         ),
         errorCode = errorCode,
+        createdAt = createdAt,
     )
 
     private fun storedDraft() = MoonpayWithdrawDraft(

@@ -4,6 +4,8 @@ import arrow.core.getOrElse
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckResult
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckScreen
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.model.OrderDetails
@@ -47,6 +49,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     private val orders: MoonpayWithdrawOrders,
     private val bankWithdrawTransfer: BankWithdrawTransfer,
     private val currentTimeProvider: CurrentTimeProvider,
+    private val recipientCheckAnalytics: RecipientCheckAnalyticsSender,
 ) : BankWithdrawCompletion {
 
     private var attempt: OrderAttempt? = null
@@ -236,12 +239,24 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             }
             is CheckOutcome.Ready -> {
                 logger.i("MoonPay payout order ${outcome.order.id} awaits the transfer")
+                reportCheckFinished(
+                    orderId = outcome.order.id,
+                    orderCreatedAtMillis = outcome.order.createdAtMillis ?: current.withdrawDraft?.createdAtMillis,
+                    result = RecipientCheckResult.READY,
+                    request = request,
+                )
                 attempt = current.copy(ready = outcome.order)
                 request.newRecipientDetails?.let(newRecipientListener::onSaved)
                 onState(CompletionState.Idle)
             }
-            CheckOutcome.Rejected -> {
-                logger.e("MoonPay payout order ${current.orderId} refused the recipient")
+            is CheckOutcome.Rejected -> {
+                logger.e("MoonPay payout order ${outcome.orderId} refused the recipient")
+                reportCheckFinished(
+                    orderId = outcome.orderId,
+                    orderCreatedAtMillis = outcome.createdAtMillis ?: current.withdrawDraft?.createdAtMillis,
+                    result = RecipientCheckResult.REFUSED,
+                    request = request,
+                )
                 attempt = null
                 request.newRecipientDetails?.let { newRecipientListener.onRejected(it, errorCode = null) }
                 onState(CompletionState.Failed(PreviewFailure.RecipientRejected))
@@ -253,6 +268,22 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
                 onState(CompletionState.Failed(PreviewFailure.General))
             }
         }
+    }
+
+    private fun reportCheckFinished(
+        orderId: String,
+        orderCreatedAtMillis: Long?,
+        result: RecipientCheckResult,
+        request: PayoutRequest,
+    ) {
+        val createdAtMillis = orderCreatedAtMillis ?: return
+        recipientCheckAnalytics.send(
+            orderId = orderId,
+            orderCreatedAtMillis = createdAtMillis,
+            rail = request.destination.rail,
+            result = result,
+            shownOn = RecipientCheckScreen.WAIT_SCREEN,
+        )
     }
 
     private suspend fun keepDraftCurrent(request: PayoutRequest) {
@@ -367,11 +398,12 @@ private fun TangemPayOrder.toCheckOutcome(): CheckOutcome? = when (val state = t
             id = id,
             depositAddress = state.depositAddress,
             bankAccountId = (details as? OrderDetails.BankOfframpMoonpay)?.bankAccountId,
+            createdAtMillis = createdAt?.millis,
         ),
     )
     MoonpayOfframpOrderState.Canceled,
     MoonpayOfframpOrderState.Failed,
-    -> CheckOutcome.Rejected
+    -> CheckOutcome.Rejected(orderId = id, createdAtMillis = createdAt?.millis)
     MoonpayOfframpOrderState.Completed,
     null,
     -> CheckOutcome.Lost
@@ -449,11 +481,16 @@ private data class OrderAttempt(
     val ready: ReadyOrder? = null,
 )
 
-private data class ReadyOrder(val id: String, val depositAddress: String, val bankAccountId: String?)
+private data class ReadyOrder(
+    val id: String,
+    val depositAddress: String,
+    val bankAccountId: String?,
+    val createdAtMillis: Long?,
+)
 
 private sealed interface CheckOutcome {
     data class Ready(val order: ReadyOrder) : CheckOutcome
-    data object Rejected : CheckOutcome
+    data class Rejected(val orderId: String, val createdAtMillis: Long?) : CheckOutcome
     data object Lost : CheckOutcome
     data class Foreign(val orderId: String) : CheckOutcome
     data object AlreadyPaid : CheckOutcome
