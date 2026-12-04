@@ -104,6 +104,38 @@ internal class PolymarketHeldPositionsReconciliationTest {
         }
 
         @Test
+        fun `GIVEN a held outcome WHEN an unconfirmed sale is placed THEN it stays shown and is pending`() {
+            // Arrange
+            val held = createPositions(createShares(size = "10"))
+
+            // Act
+            val actual = held.placing(UNCONFIRMED_SALE, until = UNTIL)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                held.copy(
+                    pendingIds = setOf(ID),
+                    staleSizes = mapOf(ID to setOf(BigDecimal("10"), BigDecimal.ZERO)),
+                    awaitedUntil = mapOf(ID to UNTIL),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN nothing held WHEN an unconfirmed sale is placed THEN it is not pending`() {
+            // Act
+            val actual = PolymarketHeldPositions().placing(UNCONFIRMED_SALE, until = UNTIL)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketHeldPositions(
+                    staleSizes = mapOf(ID to setOf(BigDecimal.ZERO)),
+                    awaitedUntil = mapOf(ID to UNTIL),
+                ),
+            )
+        }
+
+        @Test
         fun `GIVEN nothing held WHEN a closing sale is confirmed THEN the sold size is stale`() {
             // Act
             val actual = PolymarketHeldPositions().placing(CLOSING_SALE, until = UNTIL)
@@ -268,6 +300,31 @@ internal class PolymarketHeldPositionsReconciliationTest {
         }
 
         @Test
+        fun `GIVEN an unconfirmed sale WHEN the answer omits the outcome THEN it stays pending`() {
+            // Arrange
+            val held = createPositions(createShares(size = "10")).placing(UNCONFIRMED_SALE, until = UNTIL)
+
+            // Act
+            val actual = held.applying(createSnapshot(fetchedAt = null), setOf(CONDITION))
+
+            // Assert
+            assertThat(actual).isEqualTo(held)
+        }
+
+        @Test
+        fun `GIVEN an unconfirmed sale WHEN a smaller size arrives THEN it is no longer pending`() {
+            // Arrange
+            val held = createPositions(createShares(size = "10")).placing(UNCONFIRMED_SALE, until = UNTIL)
+            val answer = createShares(size = "6")
+
+            // Act
+            val actual = held.applying(createSnapshot(null, answer), setOf(CONDITION))
+
+            // Assert
+            assertThat(actual).isEqualTo(createPositions(answer))
+        }
+
+        @Test
         fun `GIVEN a closing sale WHEN the answer still lists the old size THEN it stays removed`() {
             // Arrange
             val held = createPositions(createShares(size = "10")).placing(CLOSING_SALE, until = UNTIL)
@@ -374,6 +431,19 @@ internal class PolymarketHeldPositionsReconciliationTest {
         }
 
         @Test
+        fun `GIVEN an unconfirmed sale WHEN its deadline passes THEN it is no longer pending and stays held`() {
+            // Arrange
+            val shares = createShares(size = "10")
+            val held = createPositions(shares).placing(UNCONFIRMED_SALE, until = UNTIL)
+
+            // Act
+            val actual = held.expired(now = UNTIL)
+
+            // Assert
+            assertThat(actual).isEqualTo(createPositions(shares))
+        }
+
+        @Test
         fun `GIVEN a deadline ahead WHEN expired THEN nothing changes`() {
             // Arrange
             val held = PolymarketHeldPositions().placing(UNCONFIRMED_BUY, until = UNTIL)
@@ -472,6 +542,7 @@ internal class PolymarketHeldPositionsReconciliationTest {
         val UNCONFIRMED_BUY = createOrder(PredictionOrderSide.BUY, PolymarketPlacedOrder.Fill.Unconfirmed)
         val CLOSING_SALE = createOrder(PredictionOrderSide.SELL, PolymarketPlacedOrder.Fill.Confirmed(true))
         val PARTIAL_SALE = createOrder(PredictionOrderSide.SELL, PolymarketPlacedOrder.Fill.Confirmed(false))
+        val UNCONFIRMED_SALE = createOrder(PredictionOrderSide.SELL, PolymarketPlacedOrder.Fill.Unconfirmed)
 
         fun createOrder(side: PredictionOrderSide, fill: PolymarketPlacedOrder.Fill) = PolymarketPlacedOrder(
             conditionId = CONDITION,

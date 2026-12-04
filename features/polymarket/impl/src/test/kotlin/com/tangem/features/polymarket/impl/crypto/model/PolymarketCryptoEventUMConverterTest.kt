@@ -11,7 +11,9 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.polymarket.model.PolymarketCryptoPriceFeed
 import com.tangem.domain.polymarket.model.PolymarketCryptoPricePoint
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketHeldShares
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
+import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.ui.cryptochart.PolymarketCryptoChart
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
@@ -21,7 +23,6 @@ import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoOutco
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoPriceUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoResultUM
-import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Nested
@@ -546,7 +547,7 @@ internal class PolymarketCryptoEventUMConverterTest {
         fun `GIVEN a held outcome that cannot be bought WHEN convert THEN its button is on and offers to cash out`() {
             // Arrange
             val event = createCryptoEvent(index = 1, outcomes = listOf(createPolymarketOutcome(assetId = "up", title = "Up")))
-            val state = state(event).copy(positions = mapOf("up" to createPolymarketPosition(assetId = "up")))
+            val state = state(event).copy(positions = mapOf("up" to heldShares(size = BigDecimal("10"))))
 
             // Act
             val actual = converter.convert(state, isDescriptionExpanded = false, quickBetAssetId = "up").footer.outcomes
@@ -617,7 +618,7 @@ internal class PolymarketCryptoEventUMConverterTest {
             )
             val state = state(event).copy(
                 positions = listOfNotNull(model.heldShares)
-                    .associate { "up" to createPolymarketPosition(assetId = "up").copy(size = it) },
+                    .associate { "up" to heldShares(size = it) },
                 confirming = if (model.isConfirming) setOf("up") else emptySet(),
             )
 
@@ -727,4 +728,11 @@ internal class PolymarketCryptoEventUMConverterTest {
         fun quote(bestAsk: BigDecimal?, status: PolymarketLiveQuote.Status) =
             PolymarketLiveQuote(assetId = "up", bestAsk = bestAsk, status = status)
     }
+
+    private fun heldShares(size: BigDecimal) = PolymarketHeldShares(
+        id = PolymarketPositionId(conditionId = "condition", assetId = "up"),
+        size = size,
+        avgPrice = BigDecimal("0.4"),
+        curPrice = BigDecimal("0.5"),
+    )
 }

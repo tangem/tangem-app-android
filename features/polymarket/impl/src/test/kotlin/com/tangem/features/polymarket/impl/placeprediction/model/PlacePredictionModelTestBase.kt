@@ -23,7 +23,7 @@ import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionBalancePoller
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
-import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateEmitter
+import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
 import com.tangem.domain.polymarket.interactor.GetPolymarketBalanceInteractor
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
 import com.tangem.domain.polymarket.interactor.SignPredictionOrderInteractor
@@ -113,7 +113,7 @@ internal abstract class PlacePredictionModelTestBase {
     protected val featureToggles: PolymarketFeatureToggles = mockk()
     protected val positionsRepository: PolymarketPositionsRepository = mockk()
     protected val fundingWindow: PredictionFundingWindow = mockk(relaxed = true)
-    protected val positionsUpdateEmitter: PredictionPositionsUpdateEmitter = mockk(relaxed = true)
+    protected val reportOrderUseCase: ReportPolymarketOrderUseCase = mockk(relaxUnitFun = true)
     protected val statusSupplier: PredictionAccountStatusSupplier = mockk()
     protected val balancePoller: PredictionBalancePoller = mockk()
     protected val getUserWalletUseCase: GetUserWalletUseCase = mockk {
@@ -155,7 +155,7 @@ internal abstract class PlacePredictionModelTestBase {
             featureToggles,
             positionsRepository,
             fundingWindow,
-            positionsUpdateEmitter,
+            reportOrderUseCase,
             statusSupplier,
             balancePoller,
             refreshRequisites,
@@ -325,7 +325,7 @@ internal abstract class PlacePredictionModelTestBase {
             awaitDelayedPredictionOrderUseCase = awaitDelayedOrderUseCase,
             positionsRepository = positionsRepository,
             predictionFundingWindow = fundingWindow,
-            positionsUpdateEmitter = positionsUpdateEmitter,
+            reportPolymarketOrderUseCase = reportOrderUseCase,
         )
     }
 
