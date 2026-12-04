@@ -13,6 +13,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.tangempay.TangemPayCard
@@ -303,7 +304,7 @@ internal class TangemPayGroupConverterTest {
         AccountStatus.Payment(account = paymentAccount, value = value)
 
     private fun moneyStatus(value: MoneyAccountStatusValue) =
-        AccountStatus.Money(account = Account.Money(UserWalletId("0011")), value = value)
+        AccountStatus.Money(account = Account.Money(UserWalletId("0011"), MoneyAccountCurrency.USD), value = value)
 
     private fun loadedValue(balance: BigDecimal?) = PaymentAccountStatusValue.Loaded(
         source = StatusSource.ACTUAL,
