@@ -14,6 +14,7 @@ import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
@@ -92,7 +93,9 @@ internal class SignJointOperationUseCaseTest {
     )
 
     private val account = MockAccounts.createJointAccount(ownerKeyIndex = 3)
-    private val displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT)
+    private val displayed = JointOperationIntent.Transfer(
+        transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+    )
     private val signedOperation = operation(status = JointOperation.Status.PENDING)
 
     @BeforeEach
@@ -157,7 +160,7 @@ internal class SignJointOperationUseCaseTest {
             verifier.verify(
                 jointAccount = jointAccount(),
                 operation = operation(),
-                displayed = JointOperationIntent.Transfer(transfer = displayed),
+                displayed = displayed,
                 ownerAddress = ALICE,
                 refundBounds = JointOperationVerifier.RefundBounds(
                     refundReceiver = REFUND_RECEIVER,
@@ -607,11 +610,72 @@ internal class SignJointOperationUseCaseTest {
         coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
     }
 
+    @Test
+    fun `GIVEN a Yield Mode operation WHEN prepare THEN it is verified against the module read from the network`() =
+        runTest {
+            // Arrange
+            val yield = JointOperationIntent.Yield(
+                yield = JointYieldIntent.Disable(tokenContract = USDC, moduleAddress = YIELD_MODULE),
+            )
+            coEvery { networkReader.getYieldModuleAddress(MockAccounts.userWalletId, network) } returns
+                YIELD_MODULE.right()
+            coEvery { networkReader.getYieldFactoryAddress(MockAccounts.userWalletId, network) } returns
+                YIELD_FACTORY.right()
+            coEvery { verifier.verify(any(), any(), any(), any(), any(), any()) } returns Unit.right()
+
+            // Act
+            val actual = useCase.prepare(
+                account = account,
+                network = network,
+                operationId = OPERATION_ID,
+                displayed = yield,
+            )
+
+            // Assert
+            assertThat(actual.isRight()).isTrue()
+            coVerify(exactly = 1) {
+                verifier.verify(
+                    jointAccount = jointAccount(),
+                    operation = operation(),
+                    displayed = yield,
+                    ownerAddress = ALICE,
+                    refundBounds = any(),
+                    yieldBounds = JointOperationVerifier.YieldBounds(
+                        moduleAddress = YIELD_MODULE,
+                        factoryAddress = YIELD_FACTORY,
+                        maxNetworkFee = null,
+                    ),
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN the module cannot be read WHEN prepare a Yield Mode operation THEN Failed and nothing is verified`() =
+        runTest {
+            // Arrange
+            val error = IllegalStateException("rpc")
+            coEvery { networkReader.getYieldModuleAddress(MockAccounts.userWalletId, network) } returns error.left()
+
+            // Act
+            val actual = useCase.prepare(
+                account = account,
+                network = network,
+                operationId = OPERATION_ID,
+                displayed = JointOperationIntent.Yield(
+                    yield = JointYieldIntent.Disable(tokenContract = USDC, moduleAddress = YIELD_MODULE),
+                ),
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationSignError.Failed(cause = error).left())
+            coVerify(exactly = 0) { verifier.verify(any(), any(), any(), any(), any(), any()) }
+        }
+
     private suspend fun sign(
         account: Account.Joint,
         network: Network,
         operationId: String,
-        displayed: JointTransferIntent,
+        displayed: JointOperationIntent,
     ): Either<JointOperationSignError, JointOperation?> = useCase
         .prepare(account = account, network = network, operationId = operationId, displayed = displayed)
         .flatMap { prepared -> useCase.submit(prepared = prepared) }
@@ -691,6 +755,8 @@ internal class SignJointOperationUseCaseTest {
         const val OPERATION_ID = "3f1a2b4c-5d6e-7f80-91a2-b3c4d5e6f708"
         const val CHAIN_ID = 137L
         const val REFUND_RECEIVER = "0xfee0000000000000000000000000000000000001"
+        const val YIELD_MODULE = "0x2222222222222222222222222222222222222222"
+        const val YIELD_FACTORY = "0x3333333333333333333333333333333333333333"
         val AMOUNT: BigInteger = BigInteger("1000000000000000000")
         val GAS_PRICE: BigInteger = BigInteger("30000000000")
     }

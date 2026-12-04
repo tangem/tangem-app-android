@@ -6,6 +6,8 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency.EUR
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
@@ -37,15 +39,28 @@ internal class MoneyAccountCurrenciesFetcherTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(moneyAccountStatusSupplier, moneyAccountStatusFetcher)
-        coEvery { moneyAccountStatusFetcher(MoneyAccountStatusFetcher.Params(USER_WALLET_ID)) } returns Unit.right()
+        coEvery {
+            moneyAccountStatusFetcher(
+                MoneyAccountStatusFetcher.Params(USER_WALLET_ID),
+            )
+        } returns Unit.right()
     }
 
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN account status WHEN fetch THEN only its own network is refetched`(model: RefreshModel) = runTest {
         // Arrange
-        every { moneyAccountStatusSupplier(USER_WALLET_ID) } returns flowOf(
-            AccountStatus.Money(account = Account.Money(userWalletId = USER_WALLET_ID), value = model.value),
+        every { moneyAccountStatusSupplier(USER_WALLET_ID, USD) } returns flowOf(
+            AccountStatus.Money(
+                account = Account.Money(userWalletId = USER_WALLET_ID, currency = USD),
+                value = model.value,
+            ),
+        )
+        every { moneyAccountStatusSupplier(USER_WALLET_ID, EUR) } returns flowOf(
+            AccountStatus.Money(
+                account = Account.Money(userWalletId = USER_WALLET_ID, currency = EUR),
+                value = MoneyAccountStatusValue.Empty,
+            ),
         )
 
         // Act

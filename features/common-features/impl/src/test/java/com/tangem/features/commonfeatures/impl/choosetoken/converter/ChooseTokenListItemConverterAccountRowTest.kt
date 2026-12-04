@@ -147,7 +147,6 @@ internal class ChooseTokenListItemConverterAccountRowTest {
             networkAddress = NetworkAddress.Single(
                 defaultAddress = NetworkAddress.Address(type = NetworkAddress.Address.Type.Primary, value = ADDRESS),
             ),
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             sources = CryptoCurrencyStatus.Sources(),

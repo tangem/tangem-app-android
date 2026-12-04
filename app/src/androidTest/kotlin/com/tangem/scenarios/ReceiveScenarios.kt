@@ -99,3 +99,11 @@ fun BaseTestCase.assertQrCodeEncodesDisplayedAddress(): String {
     }
     return displayedAddress
 }
+
+fun BaseTestCase.assertDisplayedAddressEqualsIgnoringCase(expectedAddress: String) {
+    awaitSuccess {
+        onTokenReceiveQrCodeBottomSheet {
+            Assert.assertEquals(expectedAddress.lowercase(), address.extractText().lowercase())
+        }
+    }
+}

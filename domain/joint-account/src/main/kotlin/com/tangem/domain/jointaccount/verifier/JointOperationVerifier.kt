@@ -130,6 +130,8 @@ class JointOperationVerifier(
         val forbiddenForm = VerificationFailed(reason = VerificationFailed.Reason.FORBIDDEN_FORM)
 
         ensureNotNull(bounds) { forbiddenForm }
+        // A withdraw is only the tail of another operation
+        ensure(displayed !is JointYieldIntent.Withdraw) { forbiddenForm }
         checkYieldBounds(displayed = displayed, safeAddress = safeAddress, bounds = bounds)
 
         val carriedCalls = ensureNotNull(readCalls(safeTx)) { forbiddenForm }

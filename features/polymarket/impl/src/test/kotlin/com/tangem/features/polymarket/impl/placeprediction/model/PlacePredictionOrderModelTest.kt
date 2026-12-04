@@ -159,7 +159,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 verify(exactly = 0) { messageSender.send(any()) }
                 verify(exactly = 1) { router.replaceAll(any<PlacePredictionRoute.Status>(), onComplete = any()) }
                 verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
-                verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+                verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, any()) }
                 coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
             }
 

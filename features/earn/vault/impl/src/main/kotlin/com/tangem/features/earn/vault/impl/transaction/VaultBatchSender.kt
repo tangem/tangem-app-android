@@ -68,7 +68,7 @@ internal class DefaultVaultBatchSender @Inject constructor(
             .bind()
         ensure(signed.size == transactions.size) { VaultSendError.SignedCountMismatch }
 
-        val registration = EarnVaultRegistration(
+        val registration = EarnVaultRegistration.Signed(
             marketId = batch.market.id,
             address = batch.owner,
             batchId = batch.batchId,
@@ -88,7 +88,7 @@ internal class DefaultVaultBatchSender @Inject constructor(
     private suspend fun registerAndBroadcast(
         userWalletId: UserWalletId,
         network: Network,
-        registration: EarnVaultRegistration,
+        registration: EarnVaultRegistration.Signed,
     ): Either<VaultSendError, List<VaultSentTransaction>> = either {
         register(userWalletId, registration)
 
@@ -110,7 +110,7 @@ internal class DefaultVaultBatchSender @Inject constructor(
                 userWalletId = userWalletId,
                 networkId = networkId,
                 step = step,
-                result = EarnVaultSendResult.Sent,
+                result = EarnVaultSendResult.Sent(),
             )
             sent += VaultSentTransaction(type = step.type, txHash = step.txHash)
         }
@@ -157,7 +157,7 @@ internal class DefaultVaultBatchSender @Inject constructor(
             repository.reportSendResult(
                 userWalletId = userWalletId,
                 networkId = networkId,
-                txHash = step.txHash,
+                id = step.txHash,
                 result = result,
             ).onLeft { TangemLogger.e("Earn vault send result of ${step.txHash} not reported: $it") }
         }

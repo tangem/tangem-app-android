@@ -27,7 +27,6 @@ data class CustomerMeResponse(
         @SerialName("country") val country: String? = null,
         @SerialName("phone_mask") val phoneMask: String? = null,
         @SerialName("email") val email: String? = null,
-        @SerialName("emboss_name") val embossName: String? = null,
     )
 
     @Serializable
@@ -89,13 +88,13 @@ data class CustomerMeResponse(
         @SerialName("actual_card_limit") val actualCardLimit: CardLimit?,
         @SerialName("admin_card_limit") val adminCardLimit: CardLimit?,
         @SerialName("payment_account_type") val paymentAccountType: String? = null,
-        @SerialName("banking_account_currency") val bankingAccountCurrency: String? = null,
         /**
          * A type this build does not know falls back to [SpecificationDataType.UNKNOWN] since app version 6.5. Older
          * versions fail to parse the whole `customer/me` response on it.
          */
         @SerialName("product_specification_data_type") val specificationDataType: SpecificationDataType =
             SpecificationDataType.UNKNOWN,
+        @SerialName("banking_account_currency") val bankingAccountCurrency: String? = null,
     ) {
         @Serializable
         enum class SpecificationDataType {

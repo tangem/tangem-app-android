@@ -11,9 +11,11 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.features.onboarding.v2.design.OnboardingDesign
 import com.tangem.features.onboarding.v2.stepper.api.OnboardingStepperComponent
 import com.tangem.features.onboarding.v2.stepper.impl.ui.OnboardingStepper
 import dagger.assisted.Assisted
@@ -28,6 +30,7 @@ internal class DefaultOnboardingStepperComponent @AssistedInject constructor(
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
     private val analyticsHandler: AnalyticsEventHandler,
+    private val onboardingDesign: OnboardingDesign,
 ) : OnboardingStepperComponent, AppComponentContext by context {
 
     override val state = instanceKeeper.getOrCreateSimple { MutableStateFlow(params.initState) }
@@ -48,15 +51,19 @@ internal class DefaultOnboardingStepperComponent @AssistedInject constructor(
     }
 
     @Composable
-    override fun Content(modifier: Modifier) {
+    override fun Content(endButton: TopAppBarButtonUM?, modifier: Modifier) {
         val uiState by state.collectAsStateWithLifecycle()
 
-        OnboardingStepper(
-            state = uiState,
-            onBackClick = remember(this) { params.popBack },
-            onSupportButtonClick = remember(this) { ::openSupport },
-            modifier = modifier,
-        )
+        val stepperUM = remember(uiState, endButton) {
+            onboardingDesign.createStepperUM(
+                state = uiState,
+                onBackClick = params.popBack,
+                onSupportClick = ::openSupport,
+                endButton = endButton,
+            )
+        }
+
+        OnboardingStepper(state = stepperUM, modifier = modifier)
     }
 
     @AssistedFactory

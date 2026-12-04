@@ -2,6 +2,7 @@ package com.tangem.domain.polymarket.flow
 
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PredictionBalancePollingConfig
+import com.tangem.domain.polymarket.usecase.ReconcilePredictionDepositsUseCase
 import com.tangem.utils.coroutines.AppCoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 class PredictionBalancePoller(
     private val statusFetcher: PredictionAccountStatusFetcher,
     private val fundingWindow: PredictionFundingWindow,
+    private val reconcileDeposits: ReconcilePredictionDepositsUseCase,
     private val config: PredictionBalancePollingConfig,
     private val appScope: AppCoroutineScope,
 ) {
@@ -56,6 +58,7 @@ class PredictionBalancePoller(
 
     private suspend fun run(userWalletId: UserWalletId) = coroutineScope {
         launch { fundingWindow.watch(userWalletId = userWalletId) }
+        launch { reconcileDeposits.onLaunch(userWalletId = userWalletId) }
 
         fundingWindow.isOpen(userWalletId = userWalletId).collectLatest { isOpen ->
             val interval = if (isOpen) config.fundingInterval else config.baseInterval

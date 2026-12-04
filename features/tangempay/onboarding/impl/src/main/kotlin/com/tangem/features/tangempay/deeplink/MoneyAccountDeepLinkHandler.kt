@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.deeplink
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
@@ -51,7 +52,7 @@ internal class MoneyAccountDeepLinkHandler @Inject constructor(
 
     private suspend fun loadStatus(userWalletId: UserWalletId): MoneyAccountStatusValue? {
         moneyAccountStatusFetcher(userWalletId)
-        return moneyAccountStatusSupplier(userWalletId).firstOrNull()?.value
+        return moneyAccountStatusSupplier(userWalletId, MoneyAccountCurrency.USD).firstOrNull()?.value
     }
 
     companion object {

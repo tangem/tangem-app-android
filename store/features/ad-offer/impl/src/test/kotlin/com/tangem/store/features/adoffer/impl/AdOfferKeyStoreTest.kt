@@ -91,6 +91,30 @@ internal class AdOfferKeyStoreTest {
         assertThat(store.get()).isNull()
     }
 
+    @Test
+    fun `GIVEN nothing stored WHEN hasAppsFlyerResponded THEN returns false`() = runTest {
+        // Act
+        val actual = createStore().hasAppsFlyerResponded()
+
+        // Assert
+        assertThat(actual).isFalse()
+    }
+
+    @Test
+    fun `GIVEN AppsFlyer response marked and key saved WHEN clear THEN only the key is erased`() = runTest {
+        // Arrange
+        val store = createStore()
+        store.save(adOfferKey(FIRST_KEY))
+        store.markAppsFlyerResponded()
+
+        // Act
+        store.clear()
+
+        // Assert
+        assertThat(store.get()).isNull()
+        assertThat(store.hasAppsFlyerResponded()).isTrue()
+    }
+
     private fun createStore(
         dataStore: MockStateDataStore<Preferences> = MockStateDataStore(default = emptyPreferences()),
     ) = AdOfferKeyStore(

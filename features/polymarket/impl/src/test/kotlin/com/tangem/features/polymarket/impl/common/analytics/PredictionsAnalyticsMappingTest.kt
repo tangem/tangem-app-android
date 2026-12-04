@@ -1,6 +1,9 @@
 package com.tangem.features.polymarket.impl.common.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.PredictionAccountStatusValue
+import com.tangem.domain.models.account.PredictionPositionsValue
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.interactor.PredictionSubmitOrderError
 import com.tangem.domain.polymarket.model.PolymarketAuthError
@@ -19,8 +22,10 @@ import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionOrderValidationError
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.test.core.ProvideTestModels
+import io.mockk.mockk
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -527,6 +532,63 @@ internal class PredictionsAnalyticsMappingTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WithdrawMapping {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN account status and requisites WHEN toWithdrawAnalyticsEvent THEN maps to expected event or null`(
+            model: WithdrawMappingModel,
+        ) {
+            // Act
+            val actual = toWithdrawAnalyticsEvent(status = model.status, withdraw = model.withdraw)
+
+            // Assert
+            val expectedId = if (model.expectedParams != null) "[Predictions] Button - Withdraw" else null
+            assertThat(actual?.id).isEqualTo(expectedId)
+            assertThat(actual?.params).isEqualTo(model.expectedParams)
+        }
+
+        private fun provideTestModels(): List<WithdrawMappingModel> {
+            val activeWithFunds = PredictionAccountStatusValue.Active(
+                source = StatusSource.ACTUAL,
+                balance = BigDecimal.TEN,
+                fiatRate = BigDecimal.ONE,
+                depositCurrency = mockk(relaxed = true),
+                depositAddress = "0x1",
+                positions = PredictionPositionsValue.Unknown,
+            )
+            return listOf(
+                WithdrawMappingModel(
+                    status = activeWithFunds,
+                    withdraw = PredictionWithdrawAvailability.State.LOADING,
+                    expectedParams = null,
+                ),
+                WithdrawMappingModel(
+                    status = activeWithFunds,
+                    withdraw = PredictionWithdrawAvailability.State.UNAVAILABLE,
+                    expectedParams = mapOf("State" to "Unavailable", "Reason" to "Account Unavailable"),
+                ),
+                WithdrawMappingModel(
+                    status = null,
+                    withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
+                    expectedParams = mapOf("State" to "Unavailable", "Reason" to "Balance Unavailable"),
+                ),
+                WithdrawMappingModel(
+                    status = activeWithFunds.copy(balance = BigDecimal.ZERO),
+                    withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
+                    expectedParams = mapOf("State" to "Unavailable", "Reason" to "Empty Balance"),
+                ),
+                WithdrawMappingModel(
+                    status = activeWithFunds,
+                    withdraw = PredictionWithdrawAvailability.State.AVAILABLE,
+                    expectedParams = mapOf("State" to "Available"),
+                ),
+            )
+        }
+    }
+
     internal data class IconModel(val icon: PolymarketCategoryIcon, val expected: String)
 
     internal data class AllowanceModel(
@@ -555,6 +617,12 @@ internal class PredictionsAnalyticsMappingTest {
 
     internal data class SubmitOrderErrorModel(
         val error: PredictionSubmitOrderError,
+        val expectedParams: Map<String, String>?,
+    )
+
+    internal data class WithdrawMappingModel(
+        val status: PredictionAccountStatusValue.Active?,
+        val withdraw: PredictionWithdrawAvailability.State,
         val expectedParams: Map<String, String>?,
     )
 }

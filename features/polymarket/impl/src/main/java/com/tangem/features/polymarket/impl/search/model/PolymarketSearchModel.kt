@@ -15,6 +15,7 @@ import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedClock
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedWindowReload
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketWindowList
@@ -253,6 +254,7 @@ internal class PolymarketSearchModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 marketId = marketId,
                 assetId = assetId,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
             ),
         )
     }

@@ -13,7 +13,6 @@ import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.handlers.opentelemetry.OpenTelemetryMetricsHolder
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
-import com.tangem.core.analytics.models.event.TechAnalyticsEvent
 import com.tangem.core.ui.components.background.northernlights.NorthernLightsCrashGuard
 import com.tangem.core.ui.components.background.northernlights.NorthernLightsCrashGuardPreferences
 import com.tangem.core.configtoggle.FeatureToggles
@@ -25,6 +24,7 @@ import com.tangem.domain.apptheme.GetAppThemeModeUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.lib.auth.devicekey.DeviceKeyManager
 import com.tangem.lib.auth.session.DeviceRegistrar
+import com.tangem.tap.common.analytics.events.TechAnalyticsEvent
 import com.tangem.tap.common.analytics.toABTestsUser
 import com.tangem.tap.common.images.createCoilImageLoader
 import com.tangem.tap.common.log.TangemLoggingInitializer

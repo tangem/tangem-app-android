@@ -9,6 +9,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.YieldSupplyContribution
@@ -53,7 +54,7 @@ internal class MoneyAccountMainBlockConverterTest {
     ) {
         // Arrange
         val status = AccountStatus.Money(
-            account = Account.Money(UserWalletId("0011")),
+            account = Account.Money(UserWalletId("0011"), MoneyAccountCurrency.USD),
             value = MoneyAccountStatusValue.Onboarding.Activating(
                 source = StatusSource.ACTUAL,
                 customerId = "customer",
@@ -252,7 +253,7 @@ internal class MoneyAccountMainBlockConverterTest {
     )
 
     private fun moneyAccount(value: MoneyAccountStatusValue): AccountStatus.Money {
-        return AccountStatus.Money(account = Account.Money(USER_WALLET_ID), value = value)
+        return AccountStatus.Money(account = Account.Money(USER_WALLET_ID, MoneyAccountCurrency.USD), value = value)
     }
 
     private fun activeValue(

@@ -94,7 +94,7 @@ internal class AddressSyncModelTest {
 
         val state = testInnerNavigation.value
         Assertions.assertEquals(AddressSyncStep.ASK_BIOMETRY.pageNumber, state.stackSize)
-        Assertions.assertEquals(3, state.stackMaxSize)
+        Assertions.assertEquals(4, state.stackMaxSize)
     }
 
     @Test
@@ -255,7 +255,7 @@ internal class AddressSyncModelTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN success state WHEN Sync AND the card derives keys THEN state becomes Success with shouldExit`(
+    fun `GIVEN success state WHEN Sync AND the card derives keys THEN SUCCESS step is on top`(
         outcome: DerivationOutcome,
     ) = runTest {
         val currencies = listOf<CryptoCurrency>(
@@ -263,7 +263,6 @@ internal class AddressSyncModelTest {
             mockk { every { network } returns mockk() },
             mockk { every { network } returns mockk() },
         )
-        val expected = AddressSyncState.Success(currencies, isButtonLoading = true, shouldExit = true)
         every { multiAccountListSupplier() } returns flowOf(
             listOf(
                 AccountList.empty(
@@ -280,6 +279,7 @@ internal class AddressSyncModelTest {
         coEvery { multiStakingBalanceFetcher(any()) } returns Either.Right(Unit)
 
         val model = createModel(this)
+        val stack = model.stackNavigation.trackStack()
         advanceUntilIdle()
 
         model.onIntent(AddressSyncIntent.Sync)
@@ -289,7 +289,8 @@ internal class AddressSyncModelTest {
         coVerify { multiNetworkStatusFetcher.invoke(any()) }
         coVerify { multiStakingBalanceFetcher(any()) }
         verify(exactly = 0) { uiMessageSender.send(any()) }
-        Assertions.assertEquals(expected, model.state.value)
+        Assertions.assertEquals(listOf(AddressSyncStep.SUCCESS), stack)
+        Assertions.assertEquals(AddressSyncStep.SUCCESS.pageNumber, testInnerNavigation.value.stackSize)
     }
 
     @Test

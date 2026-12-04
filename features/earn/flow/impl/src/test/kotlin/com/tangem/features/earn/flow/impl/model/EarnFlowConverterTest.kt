@@ -205,7 +205,7 @@ internal class EarnFlowConverterTest {
             status = testStatus(),
             explorerUrl = explorerUrl,
             subtitle = null,
-            product = testFlowProduct,
+            provider = testFlowProduct.provider,
             callbacks = EarnResultCallbacks(
                 onInfoClick = {},
                 onExit = onExit,
@@ -423,7 +423,6 @@ internal class EarnFlowConverterTest {
             val noQuote = testStatus().copy(
                 value = CryptoCurrencyStatus.NoQuote(
                     amount = TEST_BALANCE,
-                    yieldSupplyStatus = null,
                     hasCurrentNetworkTransactions = false,
                     pendingTransactions = emptySet(),
                     networkAddress = mockk<NetworkAddress>(),
