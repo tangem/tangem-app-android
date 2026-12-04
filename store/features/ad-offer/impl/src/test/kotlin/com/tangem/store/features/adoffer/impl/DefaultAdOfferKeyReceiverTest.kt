@@ -103,6 +103,32 @@ internal class DefaultAdOfferKeyReceiverTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class OnResponded {
+
+        @Test
+        fun `GIVEN toggle on WHEN onResponded THEN the service learns AppsFlyer has responded`() {
+            // Act
+            receiver.onResponded()
+
+            // Assert
+            verify(exactly = 1) { service.onAppsFlyerResponded() }
+        }
+
+        @Test
+        fun `GIVEN toggle off WHEN onResponded THEN the service is not told`() {
+            // Arrange
+            every { featureToggles.isAdLinkOfferEnabled } returns false
+
+            // Act
+            receiver.onResponded()
+
+            // Assert
+            verify(exactly = 0) { service.onAppsFlyerResponded() }
+        }
+    }
+
     private fun link(
         scheme: String = MARKETING_LINK_SCHEME,
         host: String? = MARKETING_LINK_HOST,

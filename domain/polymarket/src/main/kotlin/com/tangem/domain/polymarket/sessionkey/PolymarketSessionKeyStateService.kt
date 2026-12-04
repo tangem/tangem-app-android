@@ -43,7 +43,7 @@ private typealias SessionKeyOverviewResult = Either<PolymarketWalletError, Polym
 class PolymarketSessionKeyStateService(
     private val reconcile: ReconcilePolymarketSessionKeysInteractor,
     private val scope: CoroutineScope,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     private val wallets = ConcurrentHashMap<UserWalletId, WalletState>()

@@ -2,6 +2,7 @@ package com.tangem.data.polymarket
 
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.domain.polymarket.PolymarketServerClock
+import com.tangem.grow.datasource.polymarket.PolymarketApiResponseObserver
 import com.tangem.utils.time.CurrentTimeProvider
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -20,14 +21,14 @@ import kotlin.math.abs
 @Singleton
 internal class DefaultPolymarketServerClock @Inject constructor(
     private val deviceClock: CurrentTimeProvider,
-) : PolymarketServerClock {
+) : PolymarketServerClock, PolymarketApiResponseObserver {
 
     private val offsetMillis = AtomicLong(0)
 
     override fun nowMillis(): Long = deviceClock.nowMillis() + offsetMillis.get()
 
     /** An answer without a readable date leaves the clock as it was; a failed answer counts like any other. */
-    fun record(response: ApiResponse<*>) {
+    override fun onResponse(response: ApiResponse<*>) {
         val serverMillis = response.headers[DATE_HEADER]?.firstOrNull()?.toEpochMillisOrNull() ?: return
         val measured = serverMillis - deviceClock.nowMillis()
 

@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.row.TangemRow
+import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
@@ -25,6 +26,7 @@ internal fun AllServicesEntryRow(
     subtitle: TextReference?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isSubtitleLoading: Boolean = false,
     icon: @Composable () -> Unit,
 ) {
     TangemRow(
@@ -33,7 +35,15 @@ internal fun AllServicesEntryRow(
         verticalAlignment = TangemRowVerticalAlignment.Center,
         startSlot = { icon() },
         titleSlot = { TangemRowText(text = title, role = TangemRowTextRole.Title) },
-        subtitleSlot = subtitle?.let { { TangemRowText(text = it, role = TangemRowTextRole.Subtitle) } },
+        subtitleSlot = when {
+            isSubtitleLoading -> {
+                { TangemShimmer(style = TangemTheme.typography3.caption.medium) }
+            }
+            subtitle != null -> {
+                { TangemRowText(text = subtitle, role = TangemRowTextRole.Subtitle) }
+            }
+            else -> null
+        },
         endSlot = {
             Icon(
                 imageVector = Icons.ic_chevron_right_24,

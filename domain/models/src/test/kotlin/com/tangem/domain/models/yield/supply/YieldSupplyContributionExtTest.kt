@@ -19,11 +19,11 @@ internal class YieldSupplyContributionExtTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN field and contributions WHEN yieldSupply THEN field first then an active yield contribution`(
+        fun `GIVEN contributions WHEN yieldSupply THEN an active yield contribution`(
             model: YieldSupplyModel,
         ) {
             // Act
-            val actual = value(contributions = model.contributions, field = model.field).yieldSupply
+            val actual = value(contributions = model.contributions).yieldSupply
 
             // Assert
             assertThat(actual).isEqualTo(model.expected)
@@ -31,39 +31,23 @@ internal class YieldSupplyContributionExtTest {
 
         private fun provideTestModels() = listOf(
             YieldSupplyModel(
-                name = "field only",
-                field = networkStatus,
-                contributions = emptyList(),
-                expected = networkStatus,
-            ),
-            YieldSupplyModel(
                 name = "contribution only",
-                field = null,
                 contributions = listOf(yieldSupply(positionStatus)),
                 expected = positionStatus,
             ),
-            YieldSupplyModel(
-                name = "field and contribution: field wins",
-                field = networkStatus,
-                contributions = listOf(yieldSupply(positionStatus)),
-                expected = networkStatus,
-            ),
-            YieldSupplyModel(name = "neither", field = null, contributions = emptyList(), expected = null),
+            YieldSupplyModel(name = "none", contributions = emptyList(), expected = null),
             YieldSupplyModel(
                 name = "inactive contribution, initialized",
-                field = null,
                 contributions = listOf(yieldSupply(inactiveStatus(isInitialized = true))),
                 expected = null,
             ),
             YieldSupplyModel(
                 name = "inactive contribution, no module",
-                field = null,
                 contributions = listOf(yieldSupply(inactiveStatus(isInitialized = false))),
                 expected = null,
             ),
             YieldSupplyModel(
                 name = "another contribution type only",
-                field = null,
                 contributions = listOf(OtherContribution),
                 expected = null,
             ),
@@ -200,7 +184,6 @@ internal class YieldSupplyContributionExtTest {
 
     data class YieldSupplyModel(
         val name: String,
-        val field: YieldSupplyStatus?,
         val contributions: List<BalanceContribution>,
         val expected: YieldSupplyStatus?,
     ) {
@@ -214,7 +197,6 @@ internal class YieldSupplyContributionExtTest {
 
     private fun value(
         contributions: List<BalanceContribution>,
-        field: YieldSupplyStatus? = null,
         networkSource: StatusSource = StatusSource.ACTUAL,
     ): CryptoCurrencyStatus.Value {
         return CryptoCurrencyStatus.Loaded(
@@ -222,7 +204,6 @@ internal class YieldSupplyContributionExtTest {
             fiatAmount = BigDecimal.TEN,
             fiatRate = BigDecimal.ONE,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = field,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(
@@ -239,13 +220,6 @@ internal class YieldSupplyContributionExtTest {
     }
 
     private companion object {
-
-        val networkStatus = YieldSupplyStatus(
-            isActive = true,
-            isInitialized = true,
-            isAllowedToSpend = true,
-            effectiveProtocolBalance = BigDecimal("4"),
-        )
 
         val positionStatus = YieldSupplyStatus(
             isActive = true,

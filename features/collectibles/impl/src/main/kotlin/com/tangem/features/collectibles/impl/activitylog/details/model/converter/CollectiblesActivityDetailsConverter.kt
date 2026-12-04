@@ -18,6 +18,7 @@ import com.tangem.features.collectibles.impl.activitylog.details.ui.state.Collec
 import com.tangem.features.collectibles.impl.activitylog.details.ui.state.CollectiblesActivityDetailsUM.StatusUM
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.common.formatter.formatUsdc
+import com.tangem.features.collectibles.impl.common.formatter.toBriefAddress
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
@@ -89,7 +90,7 @@ internal class CollectiblesActivityDetailsConverter(
 
     private fun addressRow(title: Int, address: String) = RowUM(
         title = resourceReference(title),
-        value = stringReference(address),
+        value = stringReference(address.toBriefAddress()),
         onCopyClick = { onCopyAddress(address) },
     )
 
@@ -105,7 +106,7 @@ internal class CollectiblesActivityDetailsConverter(
 
     private fun txIdRow(event: CollectibleActivityEvent) = RowUM(
         title = resourceReference(R.string.common_transaction_id),
-        value = stringReference(event.txHash),
+        value = stringReference(event.txHash.toBriefAddress()),
         onCopyClick = { onCopyTxId(event.txHash) },
         onExploreClick = { onExploreClick(event) },
     )

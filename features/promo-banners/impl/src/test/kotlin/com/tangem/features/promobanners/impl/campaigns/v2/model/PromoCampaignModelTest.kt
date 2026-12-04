@@ -727,7 +727,6 @@ internal class PromoCampaignModelTest {
         networkAddress = NetworkAddress.Single(
             NetworkAddress.Address(value = "0xUser", type = NetworkAddress.Address.Type.Primary),
         ),
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         sources = CryptoCurrencyStatus.Sources(),

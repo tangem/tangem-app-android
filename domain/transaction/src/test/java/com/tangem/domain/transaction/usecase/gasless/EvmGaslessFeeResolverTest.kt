@@ -25,6 +25,7 @@ import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.transaction.GaslessTransactionRepository
 import com.tangem.domain.transaction.GaslessYieldRepository
@@ -375,7 +376,9 @@ internal class EvmGaslessFeeResolverTest {
         fiatAmount = amount * fiatRate,
         fiatRate = fiatRate,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = yieldSupplyStatus,
+        contributions = listOfNotNull(
+            yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+        ),
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = NetworkAddress.Single(NetworkAddress.Address(EOA, NetworkAddress.Address.Type.Primary)),

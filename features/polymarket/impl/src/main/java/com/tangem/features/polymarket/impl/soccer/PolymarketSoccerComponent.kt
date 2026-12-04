@@ -42,7 +42,6 @@ internal class PolymarketSoccerComponent(
         navigation = model.quickOrderNavigation,
         hasLiveMarket = { false },
         onLiveMarketClick = {},
-        onPlaced = {},
     )
 
     init {

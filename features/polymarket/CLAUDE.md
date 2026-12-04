@@ -111,6 +111,8 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 ## Positions
 
 - The BFF has only ACTIVE and FINISHED endpoints; status filters are applied locally.
+- What an event screen holds comes from `/positions/shares` through the shared held-positions tracker, which every
+  order flow reports its placed orders to; no event screen tracks fills on its own.
 - A position held in a market's legacy token reports no orders while the market trades on under its new token,
   so Buy more reads `isAcceptingOrders` off the event's market and trades the outcome's current asset id.
 - A settled `result` (WON / LOST / SPLIT) wins over `resolutionStatus`. A resolved market can arrive without
