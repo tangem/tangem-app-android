@@ -44,14 +44,7 @@ internal object TangemPayMessagesFactory {
                 }
             }
             TangemPayDetailsErrorType.WithdrawInProgress -> bottomSheetMessage {
-                infoBlock {
-                    icon(R.drawable.ic_clock_24) {
-                        type = MessageBottomSheetUM.Icon.Type.Informative
-                        backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Informative
-                    }
-                    title = TextReference.Res(R.string.tangempay_card_details_withdraw_in_progress_title)
-                    body = TextReference.Res(R.string.tangempay_card_details_withdraw_in_progress_description)
-                }
+                withdrawInProgressInfoBlock()
                 secondaryButton {
                     text = resourceReference(R.string.common_got_it)
                     onClick { closeBs() }
@@ -69,6 +62,23 @@ internal object TangemPayMessagesFactory {
                     text = resourceReference(R.string.common_got_it)
                     onClick { closeBs() }
                 }
+            }
+        }
+    }
+
+    fun createActiveWithdrawalMessage(onCancelTransferClick: () -> Unit): BottomSheetMessage {
+        return bottomSheetMessage {
+            withdrawInProgressInfoBlock()
+            secondaryButton {
+                text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer)
+                onClick {
+                    onCancelTransferClick()
+                    closeBs()
+                }
+            }
+            primaryButton {
+                text = resourceReference(R.string.common_got_it)
+                onClick { closeBs() }
             }
         }
     }
@@ -296,6 +306,15 @@ internal object TangemPayMessagesFactory {
             }
         }
     }
+}
+
+private fun MessageBottomSheetUM.withdrawInProgressInfoBlock() = infoBlock {
+    icon(R.drawable.ic_clock_24) {
+        type = MessageBottomSheetUM.Icon.Type.Informative
+        backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Informative
+    }
+    title = TextReference.Res(R.string.tangempay_card_details_withdraw_in_progress_title)
+    body = TextReference.Res(R.string.tangempay_card_details_withdraw_in_progress_description)
 }
 
 private fun MessageBottomSheetUM.errorInfoBlock(init: MessageBottomSheetUM.InfoBlock.() -> Unit) = infoBlock {

@@ -371,6 +371,7 @@ private fun previewState(
             onRecentRecipientClick = {},
             onSeeAllClick = {},
             onRetryRecentsClick = {},
+            onUnavailableBankClick = {},
         ),
     ).create(WithdrawHubState())
 

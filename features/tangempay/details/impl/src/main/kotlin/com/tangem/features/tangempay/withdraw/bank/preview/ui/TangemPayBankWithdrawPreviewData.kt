@@ -12,6 +12,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromUM
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.AmountCardUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.CancelTransferUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.ConversionUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.DetailRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeeRowUM
@@ -216,6 +217,7 @@ internal object TangemPayBankWithdrawPreviewData {
 
     val failedGeneral = TangemPayBankWithdrawPreviewUM.Failed(
         title = resourceReference(R.string.tangempay_withdraw_bank_error_general_title),
+        description = resourceReference(R.string.common_try_again_later),
         icon = TangemStatusIcon.Kind.Warning,
         onCloseClick = {},
         onRetryClick = {},
@@ -223,8 +225,35 @@ internal object TangemPayBankWithdrawPreviewData {
 
     val failedUnavailable = TangemPayBankWithdrawPreviewUM.Failed(
         title = resourceReference(R.string.tangempay_withdraw_bank_error_recipient_region),
+        description = resourceReference(R.string.common_try_again_later),
         icon = TangemStatusIcon.Kind.HeartBroken,
         onCloseClick = {},
         onRetryClick = null,
+    )
+
+    val summarySepa = summaryMoneyAccount.copy(
+        sendText = stringReference("Send €501.03"),
+        cancelTransfer = CancelTransferUM(isInProgress = false, onClick = {}),
+    )
+
+    private val transferRows = persistentListOf(
+        DetailRowUM(label = resourceReference(R.string.send_recipient), value = "Saburo Arasaka"),
+        DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),
+        DetailRowUM(label = resourceReference(R.string.common_sending), value = "€501.03"),
+    )
+
+    val recipientCheck = TangemPayBankWithdrawPreviewUM.RecipientCheck(
+        rows = transferRows,
+        cancelTransfer = CancelTransferUM(isInProgress = false, onClick = {}),
+        onCheckLaterClick = {},
+    )
+
+    val recipientRejected = TangemPayBankWithdrawPreviewUM.Failed(
+        title = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_title),
+        description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description),
+        icon = TangemStatusIcon.Kind.Warning,
+        onCloseClick = {},
+        onRetryClick = null,
+        rows = transferRows,
     )
 }

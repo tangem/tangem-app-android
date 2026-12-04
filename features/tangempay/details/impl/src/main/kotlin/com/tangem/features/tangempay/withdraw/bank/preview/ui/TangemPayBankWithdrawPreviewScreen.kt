@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -59,13 +60,78 @@ import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM
 import com.tangem.features.tangempay.withdraw.bank.ui.BankFromRow
 import com.tangem.features.tangempay.withdraw.bank.ui.BankRouteRow
+import com.tangem.features.tangempay.withdraw.bank.ui.BankWithdrawStatusRow
 import kotlinx.collections.immutable.ImmutableList
 
 @Composable
 internal fun TangemPayBankWithdrawPreviewScreen(state: TangemPayBankWithdrawPreviewUM, modifier: Modifier = Modifier) {
     when (state) {
         is TangemPayBankWithdrawPreviewUM.Summary -> SummaryScreen(state = state, modifier = modifier)
+        is TangemPayBankWithdrawPreviewUM.RecipientCheck -> RecipientCheckScreen(state = state, modifier = modifier)
         is TangemPayBankWithdrawPreviewUM.Failed -> FailedScreen(state = state, modifier = modifier)
+    }
+}
+
+@Composable
+private fun RecipientCheckScreen(state: TangemPayBankWithdrawPreviewUM.RecipientCheck, modifier: Modifier = Modifier) {
+    TangemStatusScreen(
+        modifier = modifier,
+        variant = TangemStatusScreen.Variant.Info,
+        title = resourceReference(R.string.tangempay_withdraw_bank_recipient_check_title),
+        description = resourceReference(R.string.tangempay_withdraw_bank_recipient_check_description),
+        asset = {
+            TangemStatusIcon(
+                kind = TangemStatusIcon.Kind.Info,
+                modifier = Modifier.size(StatusIconSize),
+                tint = TangemTheme.colors3.icon.status.info,
+            )
+        },
+        details = statusRows(state.rows),
+        footer = {
+            TangemButtonGroup(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(FooterPadding),
+            ) {
+                CancelTransferButton(cancelTransfer = state.cancelTransfer)
+                TangemButton(
+                    variant = TangemButton.Variant.Primary,
+                    size = TangemButton.Size.X12,
+                    text = resourceReference(R.string.tangempay_withdraw_bank_recipient_check_later),
+                    isEnabled = !state.cancelTransfer.isInProgress,
+                    onClick = state.onCheckLaterClick,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun CancelTransferButton(
+    cancelTransfer: TangemPayBankWithdrawPreviewUM.CancelTransferUM,
+    modifier: Modifier = Modifier,
+    isEnabled: Boolean = true,
+) {
+    TangemButton(
+        modifier = modifier,
+        variant = TangemButton.Variant.Secondary,
+        size = TangemButton.Size.X12,
+        text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer),
+        isLoading = cancelTransfer.isInProgress,
+        isEnabled = isEnabled,
+        onClick = cancelTransfer.onClick,
+    )
+}
+
+private fun statusRows(
+    rows: ImmutableList<TangemPayBankWithdrawPreviewUM.DetailRowUM>,
+): (@Composable ColumnScope.() -> Unit)? = if (rows.isEmpty()) {
+    null
+} else {
+    {
+        rows.fastForEachIndexed { index, row ->
+            BankWithdrawStatusRow(label = row.label, value = row.value, divider = index < rows.lastIndex)
+        }
     }
 }
 
@@ -75,7 +141,7 @@ private fun FailedScreen(state: TangemPayBankWithdrawPreviewUM.Failed, modifier:
         modifier = modifier.testTag(TangemPayTestTags.BANK_WITHDRAW_ERROR_SCREEN),
         variant = TangemStatusScreen.Variant.Warning,
         title = state.title,
-        description = resourceReference(R.string.common_try_again_later),
+        description = state.description,
         asset = {
             TangemStatusIcon(
                 kind = state.icon,
@@ -83,6 +149,7 @@ private fun FailedScreen(state: TangemPayBankWithdrawPreviewUM.Failed, modifier:
                 tint = TangemTheme.colors3.icon.status.warning,
             )
         },
+        details = statusRows(state.rows),
         footer = {
             TangemButtonGroup(
                 modifier = Modifier
@@ -253,15 +320,24 @@ private fun SendFooter(state: TangemPayBankWithdrawPreviewUM.Summary, modifier: 
             }
         },
     ) {
-        TangemButton(
-            modifier = Modifier.fillMaxWidth(),
-            size = TangemButton.Size.X12,
-            text = state.sendText,
-            iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24).takeIf { state.isColdWallet },
-            isLoading = state.isSending,
-            isEnabled = state.isSendEnabled,
-            onClick = state.onSendClick,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TangemButton(
+                modifier = Modifier.fillMaxWidth(),
+                size = TangemButton.Size.X12,
+                text = state.sendText,
+                iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24).takeIf { state.isColdWallet },
+                isLoading = state.isSending,
+                isEnabled = state.isSendEnabled,
+                onClick = state.onSendClick,
+            )
+            state.cancelTransfer?.let { cancelTransfer ->
+                CancelTransferButton(
+                    cancelTransfer = cancelTransfer,
+                    modifier = Modifier.fillMaxWidth(),
+                    isEnabled = !state.isSending,
+                )
+            }
+        }
     }
 }
 
@@ -290,6 +366,9 @@ private class PreviewProvider : PreviewParameterProvider<TangemPayBankWithdrawPr
         TangemPayBankWithdrawPreviewData.sending,
         TangemPayBankWithdrawPreviewData.failedGeneral,
         TangemPayBankWithdrawPreviewData.failedUnavailable,
+        TangemPayBankWithdrawPreviewData.summarySepa,
+        TangemPayBankWithdrawPreviewData.recipientCheck,
+        TangemPayBankWithdrawPreviewData.recipientRejected,
     )
 }
 

@@ -88,6 +88,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
@@ -1060,6 +1061,21 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                     ),
                 )
             }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN EUR bank section unavailable WHEN tapped THEN service unavailable explained`() {
+            // Arrange
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Act
+            requireNotNull(model.bankContent().onUnavailableClick).invoke()
+
+            // Assert
+            assertThat(lastMessageTitle()).isEqualTo(
+                resourceReference(CoreUiR.string.tangempay_service_unavailable_title),
+            )
             model.onDestroy()
         }
 

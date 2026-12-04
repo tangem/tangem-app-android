@@ -6,6 +6,8 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.account.MoneyAccountCurrency
@@ -43,9 +45,11 @@ import com.tangem.features.tangempay.withdraw.bank.preview.completion.BankWithdr
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.BankWithdrawCompletionFactory
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.CompletionState
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.NewRecipientListener
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.CancelTransferUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.Failed
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RateLockUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCardUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCheck
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.Summary
 import com.tangem.features.tangempay.withdraw.bank.savedRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.speiDestination
@@ -79,6 +83,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() {
@@ -954,7 +959,20 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         }
 
         @Test
-        fun `GIVEN check outlasts the wait WHEN model created THEN the wizard closes without a failure`() {
+        fun `GIVEN new recipient being checked WHEN model created THEN the recipient check screen is shown`() {
+            // Arrange
+            preparationReports(CompletionState.CheckingRecipient)
+
+            // Act
+            val model = createModel(draft = newSepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Assert
+            assertThat(model.uiState.value).isInstanceOf(RecipientCheck::class.java)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN check outlasts the wait WHEN model created THEN the recipient check screen stays open`() {
             // Arrange
             preparationReports(CompletionState.CheckingRecipient, CompletionState.RecipientCheckContinues)
 
@@ -962,13 +980,13 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
 
             // Assert
-            verify(exactly = 1) { onCloseFlow() }
-            assertThat(model.uiState.value).isInstanceOf(Summary::class.java)
+            assertThat(model.uiState.value).isInstanceOf(RecipientCheck::class.java)
+            verify(exactly = 0) { onCloseFlow() }
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN check outlasts the wait after Send WHEN send THEN the wizard closes`() {
+        fun `GIVEN check outlasts the wait after Send WHEN send THEN the recipient check screen is shown`() {
             // Arrange
             completionReports(CompletionState.CheckingRecipient, CompletionState.RecipientCheckContinues)
             val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
@@ -977,7 +995,135 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             summary(model).onSendClick()
 
             // Assert
+            assertThat(model.uiState.value).isInstanceOf(RecipientCheck::class.java)
+            verify(exactly = 0) { onCloseFlow() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN recipient check WHEN check later THEN the wizard closes and the order is kept`() {
+            // Arrange
+            preparationReports(CompletionState.RecipientCheckContinues)
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            recipientCheck(model).onCheckLaterClick()
+
+            // Assert
             verify(exactly = 1) { onCloseFlow() }
+            coVerify(exactly = 0) { completion.cancelOrder() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN recipient check WHEN back THEN the wizard closes as for check later`() {
+            // Arrange
+            preparationReports(CompletionState.RecipientCheckContinues)
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            model.uiState.value.onBackClick()
+
+            // Assert
+            verify(exactly = 1) { onCloseFlow() }
+            verify(exactly = 0) { router.pop(any()) }
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN EUR transfer WHEN cancel transfer THEN order cancelled and wizard closes only on success`(
+            model: CancelTransferModel,
+        ) {
+            // Arrange
+            preparationReports(*model.preparation.toTypedArray())
+            coEvery { completion.cancelOrder() } returns model.isCancelled
+            val previewModel = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            model.cancelTransfer(previewModel).onClick()
+
+            // Assert
+            coVerify(exactly = 1) { completion.cancelOrder() }
+            verify(exactly = if (model.isCancelled) 1 else 0) { onCloseFlow() }
+            verify(exactly = if (model.isCancelled) 0 else 1) { uiMessageSender.send(any()) }
+            assertThat(model.cancelTransfer(previewModel).isInProgress).isFalse()
+            previewModel.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            CancelTransferModel(
+                name = "check screen, cancelled",
+                preparation = listOf(CompletionState.RecipientCheckContinues),
+                isCancelled = true,
+                cancelTransfer = { recipientCheck(it).cancelTransfer },
+            ),
+            CancelTransferModel(
+                name = "check screen, refused",
+                preparation = listOf(CompletionState.RecipientCheckContinues),
+                isCancelled = false,
+                cancelTransfer = { recipientCheck(it).cancelTransfer },
+            ),
+            CancelTransferModel(
+                name = "Confirm, cancelled",
+                preparation = listOf(CompletionState.Idle),
+                isCancelled = true,
+                cancelTransfer = { requireNotNull(summary(it).cancelTransfer) },
+            ),
+            CancelTransferModel(
+                name = "Confirm, refused",
+                preparation = listOf(CompletionState.Idle),
+                isCancelled = false,
+                cancelTransfer = { requireNotNull(summary(it).cancelTransfer) },
+            ),
+        )
+
+        @Test
+        fun `GIVEN check still running WHEN cancel transfer THEN the order is cancelled once the check ends`() {
+            // Arrange
+            val checkEnds = CompletableDeferred<Unit>()
+            var isCheckOverWhenCancelled = false
+            coEvery { completion.prepare(any(), any()) } coAnswers {
+                secondArg<(CompletionState) -> Unit>().invoke(CompletionState.CheckingRecipient)
+                checkEnds.await()
+                secondArg<(CompletionState) -> Unit>().invoke(CompletionState.RecipientCheckContinues)
+            }
+            coEvery { completion.cancelOrder() } coAnswers {
+                isCheckOverWhenCancelled = checkEnds.isCompleted
+                true
+            }
+            val model = createModel(draft = newSepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            recipientCheck(model).cancelTransfer.onClick()
+            checkEnds.complete(Unit)
+
+            // Assert
+            assertThat(isCheckOverWhenCancelled).isTrue()
+            coVerify(exactly = 1) { completion.cancelOrder() }
+            verify(exactly = 1) { onCloseFlow() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN cancel in flight WHEN check later or cancel again THEN both ignored until it ends`() {
+            // Arrange
+            val cancelEnds = CompletableDeferred<Boolean>()
+            preparationReports(CompletionState.RecipientCheckContinues)
+            coEvery { completion.cancelOrder() } coAnswers { cancelEnds.await() }
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+            recipientCheck(model).cancelTransfer.onClick()
+
+            // Act
+            recipientCheck(model).onCheckLaterClick()
+            recipientCheck(model).cancelTransfer.onClick()
+
+            // Assert
+            assertThat(recipientCheck(model).cancelTransfer.isInProgress).isTrue()
+            coVerify(exactly = 1) { completion.cancelOrder() }
+            verify(exactly = 0) { onCloseFlow() }
+            cancelEnds.complete(false)
+            assertThat(recipientCheck(model).cancelTransfer.isInProgress).isFalse()
             model.onDestroy()
         }
 
@@ -1015,7 +1161,39 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         }
 
         @Test
-        fun `GIVEN recipient rejected on open WHEN Retry THEN checked again without quote or send analytics`() {
+        fun `GIVEN active order found WHEN its sheet cancels the transfer THEN it is cancelled and checked again`() {
+            // Arrange
+            preparationReports(CompletionState.ActiveOrderFound(BLOCKING_ORDER))
+            coEvery { completion.cancelOrder() } returns true
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            tapLastMessageButton(text = resourceReference(CoreUiR.string.tangempay_withdraw_bank_cancel_transfer))
+
+            // Assert
+            coVerify(exactly = 1) { completion.cancelOrder() }
+            coVerify(exactly = 2) { completion.prepare(sepaDraft(), any()) }
+            verify(exactly = 0) { onCloseFlow() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN active order found WHEN Confirm cancels the transfer THEN wizard closes and that order kept`() {
+            // Arrange
+            preparationReports(CompletionState.ActiveOrderFound(BLOCKING_ORDER))
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            requireNotNull(summary(model).cancelTransfer).onClick()
+
+            // Assert
+            coVerify(exactly = 0) { completion.cancelOrder() }
+            verify(exactly = 1) { onCloseFlow() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN recipient rejected on open WHEN model created THEN rejection without Retry or send analytics`() {
             // Arrange
             preparationReports(
                 CompletionState.CheckingRecipient,
@@ -1023,14 +1201,14 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             )
             val sentEvents = mutableListOf<AnalyticsEvent>()
             every { analytics.send(capture(sentEvents)) } returns Unit
-            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
 
             // Act
-            requireNotNull((model.uiState.value as Failed).onRetryClick).invoke()
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
 
             // Assert
-            coVerify(exactly = 2) { completion.prepare(sepaDraft(), any()) }
-            coVerify(exactly = 0) { completion.complete(any(), any()) }
+            val failed = model.uiState.value as Failed
+            assertThat(failed.title).isEqualTo(resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_title))
+            assertThat(failed.onRetryClick).isNull()
             assertThat(sentEvents.filterIsInstance<MoneyAccountAnalyticsEvents.OfframpAmountErrorShown>()).isEmpty()
             assertThat(sentEvents.map { it.event }).containsNoneIn(MONEY_ACCOUNT_SEND_EVENTS)
             model.onDestroy()
@@ -1042,10 +1220,33 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             }
         }
 
+        private fun tapLastMessageButton(text: TextReference) {
+            val sheet = lastBottomSheet()
+            val button = sheet.elements.filterIsInstance<MessageBottomSheetUM.Button>().first { it.text == text }
+            requireNotNull(button.onClick).invoke(sheet.closeScope)
+        }
+
+        private fun recipientCheck(model: TangemPayBankWithdrawPreviewModel): RecipientCheck =
+            model.uiState.value as RecipientCheck
+
         private fun sepaDraft() = savedRecipientDraft().copy(
             destination = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
             networkFee = BigDecimal("0.03"),
         )
+
+        private fun newSepaDraft() = newRecipientDraft().copy(
+            destination = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
+            networkFee = BigDecimal("0.03"),
+        )
+    }
+
+    data class CancelTransferModel(
+        val name: String,
+        val preparation: List<CompletionState>,
+        val isCancelled: Boolean,
+        val cancelTransfer: (TangemPayBankWithdrawPreviewModel) -> CancelTransferUM,
+    ) {
+        override fun toString(): String = name
     }
 
     @Nested
@@ -1669,6 +1870,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             currency = MoneyAccountCurrency.EUR,
         )
         val QUOTE_FAILURE = CompletionState.Failed(PreviewFailure.General, isQuoteFailure = true)
+        val BLOCKING_ORDER = ActiveMoonpayOrder(orderId = "order-2", isAwaitingTransfer = true, draft = null)
         val MONEY_ACCOUNT_SEND_EVENTS = setOf(TRANSFER_CONFIRMED, SEND_CONFIRMED, SEND_FAILED)
     }
 }

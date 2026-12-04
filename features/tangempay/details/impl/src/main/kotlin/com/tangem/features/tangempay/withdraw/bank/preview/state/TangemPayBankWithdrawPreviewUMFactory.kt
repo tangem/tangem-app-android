@@ -27,6 +27,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.isNetworkFeeCharged
 import com.tangem.features.tangempay.withdraw.bank.amount.state.totalFeeText
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
+import com.tangem.features.tangempay.withdraw.bank.form.model.IbanFormat
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromFactory
@@ -41,6 +42,7 @@ import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewState
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.AmountCardUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.CancelTransferUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.ConversionUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.DetailRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeeRowUM
@@ -49,6 +51,7 @@ import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWi
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCardUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RouteUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.TransferUM
+import com.tangem.features.tangempay.withdraw.toFullName
 import com.tangem.utils.StringsSigns.TILDE_SIGN
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -77,10 +80,19 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
 
     private val isNetworkFeeCharged = sourceAccount.isNetworkFeeCharged
 
+    private val isTransferCancellable = sourceAccount.isEurAccount
+
     fun create(draft: BankWithdrawDraft, state: PreviewState): TangemPayBankWithdrawPreviewUM {
-        val failure = state.failure
-        if (failure != null) return createFailed(failure)
         val charge = draft.charge(quote = state.quote?.quote)
+        val failure = state.failure
+        if (failure != null) return createFailed(failure = failure, draft = draft, charge = charge)
+        if (state.isRecipientCheckShown(draft)) {
+            return TangemPayBankWithdrawPreviewUM.RecipientCheck(
+                rows = createTransferRows(draft = draft, charge = charge),
+                cancelTransfer = createCancelTransfer(state),
+                onCheckLaterClick = callbacks.onCheckLaterClick,
+            )
+        }
         return TangemPayBankWithdrawPreviewUM.Summary(
             header = BankWithdrawHeaderFactory.create(
                 draft = draft,
@@ -98,14 +110,36 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             isSending = state.isSending || state.isCheckingRecipient,
             isSendEnabled = draft.toOrderRequest() != null &&
                 !state.isCheckingRecipient &&
+                !state.isCancellingTransfer &&
                 (!draft.isConverting() || draft.isQuotedWithinBalance(charge)),
             sendText = createSendText(draft = draft, charge = charge),
             isColdWallet = state.isColdWallet,
             onBackClick = callbacks.onBackClick,
             onCloseClick = callbacks.onCloseClick,
             onSendClick = callbacks.onSendClick,
+            cancelTransfer = createCancelTransfer(state).takeIf { isTransferCancellable },
         )
     }
+
+    private fun PreviewState.isRecipientCheckShown(draft: BankWithdrawDraft): Boolean =
+        isRecipientCheckOutlasting || isCheckingRecipient && draft.recipient == null
+
+    private fun createCancelTransfer(state: PreviewState) = CancelTransferUM(
+        isInProgress = state.isCancellingTransfer,
+        onClick = callbacks.onCancelTransferClick,
+    )
+
+    private fun createTransferRows(draft: BankWithdrawDraft, charge: BankWithdrawCharge?): ImmutableList<DetailRowUM> {
+        val details = draft.recipientDetails()
+        return listOfNotNull(
+            details?.beneficiary?.toFullName()?.toDetailRow(resourceReference(R.string.send_recipient)),
+            details?.accountNumber?.let(IbanFormat::mask)?.toDetailRow(BankWithdrawFormField.Iban.label),
+            draft.totalText(charge)?.toDetailRow(resourceReference(R.string.common_sending)),
+        ).toImmutableList()
+    }
+
+    private fun String.toDetailRow(label: TextReference): DetailRowUM? =
+        trim().takeIf(String::isNotEmpty)?.let { value -> DetailRowUM(label = label, value = value) }
 
     private fun createTransfer(
         draft: BankWithdrawDraft,
@@ -320,18 +354,30 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         }
     }
 
-    private fun createFailed(failure: PreviewFailure): TangemPayBankWithdrawPreviewUM.Failed = when (failure) {
+    private fun createFailed(
+        failure: PreviewFailure,
+        draft: BankWithdrawDraft,
+        charge: BankWithdrawCharge?,
+    ): TangemPayBankWithdrawPreviewUM.Failed = when (failure) {
         PreviewFailure.RecipientRegion -> unavailable(R.string.tangempay_withdraw_bank_error_recipient_region)
         PreviewFailure.SenderRegion -> unavailable(R.string.tangempay_withdraw_bank_error_sender_region)
         PreviewFailure.Business -> unavailable(R.string.tangempay_withdraw_bank_error_business)
         PreviewFailure.UnsupportedConfiguration -> unavailable(R.string.tangempay_withdraw_bank_error_region_title)
         PreviewFailure.General -> general(onRetryClick = callbacks.onRetryClick)
         PreviewFailure.TransferOutcomeUnknown -> general(onRetryClick = null)
-        PreviewFailure.RecipientRejected -> general(onRetryClick = callbacks.onRetryClick)
+        PreviewFailure.RecipientRejected -> TangemPayBankWithdrawPreviewUM.Failed(
+            title = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_title),
+            description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description),
+            icon = TangemStatusIcon.Kind.Warning,
+            onCloseClick = callbacks.onCloseClick,
+            onRetryClick = null,
+            rows = createTransferRows(draft = draft, charge = charge),
+        )
     }
 
     private fun general(onRetryClick: (() -> Unit)?) = TangemPayBankWithdrawPreviewUM.Failed(
         title = resourceReference(R.string.tangempay_withdraw_bank_error_general_title),
+        description = resourceReference(R.string.common_try_again_later),
         icon = TangemStatusIcon.Kind.Warning,
         onCloseClick = callbacks.onCloseClick,
         onRetryClick = onRetryClick,
@@ -339,6 +385,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
 
     private fun unavailable(@StringRes titleRes: Int) = TangemPayBankWithdrawPreviewUM.Failed(
         title = resourceReference(titleRes),
+        description = resourceReference(R.string.common_try_again_later),
         icon = TangemStatusIcon.Kind.HeartBroken,
         onCloseClick = callbacks.onCloseClick,
         onRetryClick = null,
@@ -351,6 +398,8 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         val onRetryClick: () -> Unit,
         val onEditClick: (BankWithdrawEditTarget) -> Unit,
         val onRailClick: () -> Unit,
+        val onCheckLaterClick: () -> Unit,
+        val onCancelTransferClick: () -> Unit,
     )
 }
 

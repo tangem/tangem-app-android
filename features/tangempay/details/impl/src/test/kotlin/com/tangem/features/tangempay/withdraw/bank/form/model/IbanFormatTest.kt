@@ -97,7 +97,32 @@ internal class IbanFormatTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Mask {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN iban WHEN mask THEN country header and last four kept around an ellipsis`(model: MaskModel) {
+            // Act
+            val actual = IbanFormat.mask(model.iban)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            MaskModel(iban = "DE89370400440532013000", expected = "DE89 … 3000"),
+            MaskModel(iban = "de89 3704 0044 0532 0130 00", expected = "DE89 … 3000"),
+            MaskModel(iban = "ES9121000418450200051332", expected = "ES91 … 1332"),
+            MaskModel(iban = "DE891234", expected = "DE891234"),
+            MaskModel(iban = "DE89", expected = "DE89"),
+        )
+    }
+
     data class ValidateModel(val iban: String, val expected: BankWithdrawFieldError?)
 
     data class SanitizeModel(val input: String, val expected: String)
+
+    data class MaskModel(val iban: String, val expected: String)
 }
