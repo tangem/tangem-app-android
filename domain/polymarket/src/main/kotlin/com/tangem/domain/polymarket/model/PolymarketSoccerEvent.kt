@@ -52,3 +52,7 @@ data class PolymarketSoccerTab(val key: Key, val cards: List<PolymarketSoccerCar
         TEAM_TOTALS("team_totals"), EXACT_MARGIN("exact_margin"), GAME_PROPS("game_props"),
     }
 }
+
+fun PolymarketSoccerEvent.findChildMarket(marketId: String): PolymarketMarket? =
+    tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }
+        .firstOrNull { it.id == marketId && it.eventId != id }

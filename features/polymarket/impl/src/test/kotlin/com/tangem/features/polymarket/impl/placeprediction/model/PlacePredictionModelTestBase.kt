@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
 import arrow.core.right
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -23,7 +24,7 @@ import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionBalancePoller
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
-import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateEmitter
+import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
 import com.tangem.domain.polymarket.interactor.GetPolymarketBalanceInteractor
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
 import com.tangem.domain.polymarket.interactor.SignPredictionOrderInteractor
@@ -55,8 +56,11 @@ import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderMarketUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionTradingPermissionUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
@@ -95,6 +99,7 @@ internal abstract class PlacePredictionModelTestBase {
     protected val router: Router = mockk(relaxed = true)
     protected val messageSender: UiMessageSender = mockk(relaxed = true)
     protected val urlOpener: UrlOpener = mockk(relaxed = true)
+    protected val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     protected val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk(relaxed = true)
     protected val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
     protected val getEventUseCase: GetPolymarketEventUseCase = mockk()
@@ -111,7 +116,7 @@ internal abstract class PlacePredictionModelTestBase {
     protected val featureToggles: PolymarketFeatureToggles = mockk()
     protected val positionsRepository: PolymarketPositionsRepository = mockk()
     protected val fundingWindow: PredictionFundingWindow = mockk(relaxed = true)
-    protected val positionsUpdateEmitter: PredictionPositionsUpdateEmitter = mockk(relaxed = true)
+    protected val reportOrderUseCase: ReportPolymarketOrderUseCase = mockk(relaxUnitFun = true)
     protected val statusSupplier: PredictionAccountStatusSupplier = mockk()
     protected val balancePoller: PredictionBalancePoller = mockk()
     protected val getUserWalletUseCase: GetUserWalletUseCase = mockk {
@@ -137,6 +142,7 @@ internal abstract class PlacePredictionModelTestBase {
             router,
             urlOpener,
             messageSender,
+            analyticsEventHandler,
             getEventUseCase,
             getSoccerEventUseCase,
             deriveAddressesUseCase,
@@ -153,7 +159,7 @@ internal abstract class PlacePredictionModelTestBase {
             featureToggles,
             positionsRepository,
             fundingWindow,
-            positionsUpdateEmitter,
+            reportOrderUseCase,
             statusSupplier,
             balancePoller,
             refreshRequisites,
@@ -205,6 +211,7 @@ internal abstract class PlacePredictionModelTestBase {
             router = router,
             dispatchers = dispatchers,
             quoteEngineFactory = createQuoteEngineFactory(dispatchers = dispatchers, router = router),
+            analyticsEventHandler = analyticsEventHandler,
         ).also(models::add)
     }
 
@@ -221,14 +228,20 @@ internal abstract class PlacePredictionModelTestBase {
                 router = router,
                 messageSender = messageSender,
                 dispatchers = dispatchers,
-                getPolymarketEventUseCase = getEventUseCase,
-                getPolymarketSoccerEventUseCase = getSoccerEventUseCase,
+                getPredictionOrderMarketUseCase = GetPredictionOrderMarketUseCase(
+                    getEvent = getEventUseCase,
+                    getSoccerEvent = getSoccerEventUseCase,
+                ),
                 getPolymarketCollateralCurrencyUseCase = getCollateralCurrencyUseCase,
-                derivePolymarketAddressesUseCase = deriveAddressesUseCase,
                 getPredictionOrderQuoteUseCase = getQuoteUseCase,
                 getPredictionPriceUseCase = getPriceUseCase,
-                checkPolymarketGeoblockUseCase = checkGeoblockUseCase,
-                positionsRepository = positionsRepository,
+                getPredictionTradingPermissionUseCase = GetPredictionTradingPermissionUseCase(
+                    checkGeoblock = checkGeoblockUseCase,
+                ),
+                getPolymarketPositionUseCase = GetPolymarketPositionUseCase(
+                    deriveAddresses = deriveAddressesUseCase,
+                    repository = positionsRepository,
+                ),
                 predictionFundingWindow = fundingWindow,
                 predictionAccountStatusSupplier = statusSupplier,
                 predictionBalancePoller = balancePoller,
@@ -319,7 +332,8 @@ internal abstract class PlacePredictionModelTestBase {
             awaitDelayedPredictionOrderUseCase = awaitDelayedOrderUseCase,
             positionsRepository = positionsRepository,
             predictionFundingWindow = fundingWindow,
-            positionsUpdateEmitter = positionsUpdateEmitter,
+            reportPolymarketOrderUseCase = reportOrderUseCase,
+            analyticsEventHandler = analyticsEventHandler,
         )
     }
 
@@ -341,11 +355,13 @@ internal abstract class PlacePredictionModelTestBase {
         orderSubmitterFactory = orderSubmitterFactory,
         buttonStyleFactory = createButtonStyleFactory(dispatchers = dispatchers),
         quoteFreshness = createQuoteFreshness(),
+        analyticsEventHandler = analyticsEventHandler,
     ).also(models::add)
 
     protected fun createQuoteFreshness() = PlacePredictionQuoteFreshness(
         currentTimeProvider = currentTimeProvider,
         messageSender = messageSender,
+        analyticsEventHandler = analyticsEventHandler,
     )
 
     protected fun createButtonStyleFactory(dispatchers: CoroutineDispatcherProvider) =

@@ -12,6 +12,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.models.account.PredictionAccountStatusValue
@@ -34,6 +35,10 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresence
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsCategory
+import com.tangem.features.polymarket.impl.common.analytics.toWithdrawAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.funding.PredictionFundingRequisites
 import com.tangem.features.polymarket.impl.common.funding.RequisitesState
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
@@ -111,6 +116,7 @@ internal class PolymarketMainModel @Inject constructor(
     private val walletLinkGate: PolymarketWalletLinkGate,
     private val fastTradingBannerSource: PolymarketFastTradingBannerSource,
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     observePolymarketSportsStateUseCase: ObservePolymarketSportsStateUseCase,
     observePolymarketLiveQuotesUseCase: ObservePolymarketLiveQuotesUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
@@ -340,6 +346,9 @@ internal class PolymarketMainModel @Inject constructor(
         modelScope.launch {
             if (walletLinkGate.ensureLinked(params.userWalletId)) {
                 isWalletLinked = true
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.MainScreenOpened(source = params.entrySourceConsumer.consume()),
+                )
                 fastTradingBanner.subscribe()
                 loadCategories()
             } else {
@@ -508,6 +517,7 @@ internal class PolymarketMainModel @Inject constructor(
                 isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = (selectedSubcategory() ?: selectedFeedCategory())?.label,
+                analyticsCategory = selectedFeedCategory().toAnalyticsCategory(),
             ),
         )
     }
@@ -563,6 +573,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     private fun onAddFundsClick() {
+        analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds())
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 
         whenRequisitesReady(::openAddFunds)
@@ -592,6 +603,10 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     private fun onWithdrawClick() {
+        toWithdrawAnalyticsEvent(
+            status = activeStatus,
+            withdraw = withdrawAvailability.state.value,
+        )?.let(analyticsEventHandler::send)
         when (withdrawAvailability.state.value) {
             PredictionWithdrawAvailability.State.LOADING -> Unit
             PredictionWithdrawAvailability.State.UNAVAILABLE -> sendFundingError {
@@ -658,6 +673,7 @@ internal class PolymarketMainModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 marketId = marketId,
                 assetId = assetId,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.feed(selectedFeedCategory().toAnalyticsCategory()),
             ),
         )
     }

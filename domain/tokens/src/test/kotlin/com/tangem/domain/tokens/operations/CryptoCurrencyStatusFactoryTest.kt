@@ -402,7 +402,6 @@ class CryptoCurrencyStatusFactoryTest {
                     fiatAmount = null,
                     fiatRate = null,
                     priceChange = null,
-                    yieldSupplyStatus = null,
                     hasCurrentNetworkTransactions = false,
                     pendingTransactions = emptySet(),
                     networkAddress = networkAddress,
@@ -442,7 +441,6 @@ class CryptoCurrencyStatusFactoryTest {
             // Assert
             val expected = CryptoCurrencyStatus.NoQuote(
                 amount = BigDecimal.TEN,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = true,
                 pendingTransactions = pendingTransactions[currency.id]!!,
                 networkAddress = networkAddress,
@@ -479,7 +477,6 @@ class CryptoCurrencyStatusFactoryTest {
                 fiatAmount = BigDecimal.TEN * fullQuote.fiatRate,
                 fiatRate = fullQuote.fiatRate,
                 priceChange = fullQuote.priceChange,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = networkAddress,
@@ -753,7 +750,6 @@ class CryptoCurrencyStatusFactoryTest {
 
             // Assert
             Truth.assertThat(actual.value).isInstanceOf(model.expectedShape)
-            Truth.assertThat(actual.value.yieldSupplyStatus).isNull()
             Truth.assertThat(actual.value.yieldSupply).isEqualTo(model.expectedYieldSupply)
         }
 

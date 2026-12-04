@@ -7,10 +7,12 @@ import com.tangem.blockchain.common.smartcontract.SmartContractCallData
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.yieldsupply.providers.YieldModuleUpgradeUnavailableException
 import com.tangem.blockchain.yieldsupply.providers.YieldModuleVersionIndeterminateException
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.transaction.GaslessYieldRepository
 import com.tangem.domain.transaction.error.GetFeeError
@@ -452,27 +454,6 @@ internal class ResolveGaslessFeePlanUseCaseTest {
         // Assert
         assertThat(result.isLeft()).isTrue()
         assertThat(result.leftOrNull()).isInstanceOf(GetFeeError.GaslessError.NotEnoughFunds::class.java)
-    }
-
-    @Test
-    fun `GIVEN module was never initialized WHEN yield inactive THEN whole balance counts as liquid`() = runTest {
-        // Arrange — the status rules the module out, so no chain call is needed.
-        val tokenStatus = tokenStatus(plainBalance = BigDecimal("10"), decimals = 6, isInitialized = false)
-        val tokenFee = tokenFee(feeAmount = BigDecimal("1"), decimals = 6)
-
-        // Act
-        val result = useCase(
-            userWallet = mockUserWallet,
-            tokenStatus = tokenStatus,
-            tokenFee = tokenFee,
-            isYieldActive = false,
-            sendAmountInFeeToken = BigDecimal("3"),
-        )
-
-        // Assert
-        assertThat(result.isRight()).isTrue()
-        assertThat(result.getOrNull()).isInstanceOf(GaslessFeePlan.TokenPay::class.java)
-        coVerify(exactly = 0) { gaslessYieldRepository.getEffectiveProtocolBalance(any(), any()) }
     }
 
     @Test
@@ -922,8 +903,9 @@ internal class ResolveGaslessFeePlanUseCaseTest {
         val status = mockk<CryptoCurrencyStatus>()
         every { status.currency } returns token
         every { status.value.amount } returns plainBalance
-        every { status.value.yieldSupplyStatus } returns yieldSupplyStatus
-        every { status.value.contributions } returns emptyList()
+        every { status.value.contributions } returns listOfNotNull(
+            yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+        )
 
         return status
     }

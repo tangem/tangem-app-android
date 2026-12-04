@@ -44,3 +44,6 @@ data class TransactionFeeExtended(
 
 val TransactionFeeExtended.isGasless: Boolean
     get() = gaslessProtocolData != null
+
+fun TransactionFee.paidIn(currency: CryptoCurrency): TransactionFeeExtended =
+    TransactionFeeExtended(transactionFee = this, feeTokenId = currency.id, nativeFee = this)

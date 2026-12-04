@@ -16,6 +16,7 @@ import com.tangem.domain.models.earn.EarnToken
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.network.Network
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.staking.model.StakingBalance
 import com.tangem.domain.staking.model.StakingID
 import com.tangem.domain.models.wallet.UserWalletId
@@ -183,10 +184,20 @@ internal fun createEarnStatusValue(
     stakingBalance: StakingBalance? = if (isStakingActive) createP2PEthPoolBalance() else null,
 ): CryptoCurrencyStatus.Loaded = mockk {
     every { this@mockk.fiatAmount } returns fiatAmount
-    every { yieldSupplyStatus } returns yieldSupplyActive?.let { active ->
-        mockk<YieldSupplyStatus> { every { isActive } returns active }
-    }
-    every { contributions } returns listOfNotNull(stakingBalance)
+    every { contributions } returns listOfNotNull(
+        stakingBalance,
+        yieldSupplyActive?.let { active ->
+            YieldSupplyContribution(
+                status = YieldSupplyStatus(
+                    isActive = active,
+                    isInitialized = true,
+                    isAllowedToSpend = true,
+                    effectiveProtocolBalance = null,
+                ),
+                source = StatusSource.ACTUAL,
+            )
+        },
+    )
     every { isError } returns false
     every { sources } returns CryptoCurrencyStatus.Sources()
 }

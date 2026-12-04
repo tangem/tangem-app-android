@@ -7,7 +7,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.res.generated.assets.il_account_staking
@@ -29,13 +28,12 @@ internal class StakingEntry(
 
     @Composable
     override fun Content(modifier: Modifier) {
-        val bestApy by model.bestApy.collectAsStateWithLifecycle()
+        val subtitle by model.subtitle.collectAsStateWithLifecycle()
 
         AllServicesEntryRow(
             title = resourceReference(R.string.common_staking),
-            subtitle = bestApy?.let { apy ->
-                resourceReference(R.string.all_services_staking_subtitle, wrappedList(apy))
-            },
+            subtitle = subtitle,
+            isSubtitleLoading = subtitle == null,
             onClick = model::onClick,
             modifier = modifier,
             icon = {

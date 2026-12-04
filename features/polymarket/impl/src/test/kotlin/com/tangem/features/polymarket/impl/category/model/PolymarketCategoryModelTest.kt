@@ -22,6 +22,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
 import com.tangem.features.polymarket.impl.category.PolymarketCategoryComponent
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
@@ -189,12 +190,65 @@ internal class PolymarketCategoryModelTest {
                     "soccer",
                     walletId,
                     categoryLabel = "soccer",
+                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
                     kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
             )
-            router.push(PolymarketRoute.PlacePrediction(walletId, "soccer", market.id, market.outcomes.first().assetId))
+            router.push(
+                PolymarketRoute.PlacePrediction(
+                    walletId,
+                    "soccer",
+                    market.id,
+                    market.outcomes.first().assetId,
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category.Unknown),
+                ),
+            )
         }
     }
+
+    @Test
+    fun `GIVEN top level category with icon and selected subcategory WHEN event and outcome tapped THEN routes carry top level analytics category`() =
+        runTest {
+            // Arrange
+            val parent = category().copy(icon = PolymarketCategoryIcon.SPORTS)
+            val model = createModel(parent = parent)
+            runCurrent()
+            model.uiState.value.subcategories.single { it.id == 14 }.onClick()
+            runCurrent()
+            feeds.last().load("soccer")
+            runCurrent()
+            val card = model.cards().single()
+            val event = createPolymarketEvent(id = "soccer")
+            val market = event.markets.first()
+
+            // Act
+            card.onClick()
+            card.rows.first().outcomes.first().onClick()
+
+            // Assert
+            verify {
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = "soccer",
+                        userWalletId = walletId,
+                        categoryLabel = "soccer",
+                        analyticsCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+                        kind = PolymarketEventKind.Event,
+                    ),
+                )
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = walletId,
+                        eventId = "soccer",
+                        marketId = market.id,
+                        assetId = market.outcomes.first().assetId,
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(
+                            PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+                        ),
+                    ),
+                )
+            }
+        }
 
     @Test
     fun `GIVEN restricted region WHEN outcome tapped THEN warning replaces order navigation`() = runTest {

@@ -29,6 +29,7 @@ import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.tokens.repository.CurrencyChecksRepository
 import com.tangem.domain.transaction.GaslessTransactionRepository
@@ -205,15 +206,7 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
     fun `GIVEN Enter and the operation token liquid balance is below the fee WHEN invoke THEN native fee`() =
         runTest {
             // Arrange — the total is large, but almost all of it is still held by an inactive module.
-            val operationTokenStatus = usdcStatus(
-                balance = BigDecimal("100"),
-                yieldSupplyStatus = YieldSupplyStatus(
-                    isActive = false,
-                    isInitialized = true,
-                    isAllowedToSpend = true,
-                    effectiveProtocolBalance = BigDecimal("99.999999"),
-                ),
-            )
+            val operationTokenStatus = usdcStatusWithLiquid(liquid = BigDecimal("0.000001"))
             givenAccountStatusList(coinStatus(balance = BigDecimal.ZERO), operationTokenStatus)
 
             // Act
@@ -557,7 +550,111 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
         assertThat(result).isEqualTo(nativeFeeExtended(enterNativeFee()).right())
     }
 
+    @Test
+    fun `GIVEN coin operation and native short WHEN invoke THEN the largest token pays`() = runTest {
+        // Arrange
+        val coinStatus = coinStatus(balance = BigDecimal.ZERO)
+        val usdcStatus = usdcStatus(balance = BigDecimal("5"))
+        val usdtStatus = usdtStatus(balance = BigDecimal("50"), yieldSupplyStatus = null)
+        givenAccountStatusList(coinStatus, usdcStatus, usdtStatus)
+
+        // Act
+        val result = useCase(
+            userWallet = userWallet,
+            operationTokenStatus = coinStatus,
+            calls = exitCalls(),
+            sameTokenRule = YieldModuleSameTokenRule.Exit,
+        )
+
+        // Assert
+        val expected = coinOperationTokenFee(feeToken = usdt, tokenFee = result.tokenFee())
+        assertThat(result).isEqualTo(expected.right())
+    }
+
+    @Test
+    fun `GIVEN yield module fee not allowed and the largest token in a module WHEN invoke THEN a liquid token pays`() =
+        runTest {
+            // Arrange
+            val coinStatus = coinStatus(balance = BigDecimal.ZERO)
+            val usdcStatus = usdcStatus(balance = BigDecimal("5"))
+            val usdtStatus = usdtStatus(
+                balance = BigDecimal("50"),
+                yieldSupplyStatus = activeYieldStatus(effectiveProtocolBalance = BigDecimal("50")),
+            )
+            givenAccountStatusList(coinStatus, usdcStatus, usdtStatus)
+
+            // Act
+            val result = useCase(
+                userWallet = userWallet,
+                operationTokenStatus = coinStatus,
+                calls = exitCalls(),
+                sameTokenRule = YieldModuleSameTokenRule.Exit,
+                isYieldModuleFeeAllowed = false,
+            )
+
+            // Assert
+            val expected = coinOperationTokenFee(feeToken = usdc, tokenFee = result.tokenFee())
+            assertThat(result).isEqualTo(expected.right())
+        }
+
+    @Test
+    fun `GIVEN yield module fee not allowed and only a token in a module WHEN invoke THEN native fee`() = runTest {
+        // Arrange
+        val coinStatus = coinStatus(balance = BigDecimal.ZERO)
+        val usdtStatus = usdtStatus(
+            balance = BigDecimal("50"),
+            yieldSupplyStatus = activeYieldStatus(effectiveProtocolBalance = BigDecimal("50")),
+        )
+        givenAccountStatusList(coinStatus, usdtStatus)
+
+        // Act
+        val result = useCase(
+            userWallet = userWallet,
+            operationTokenStatus = coinStatus,
+            calls = exitCalls(),
+            sameTokenRule = YieldModuleSameTokenRule.Exit,
+            isYieldModuleFeeAllowed = false,
+        )
+
+        // Assert
+        assertThat(result).isEqualTo(nativeFeeExtended(exitNativeFee()).right())
+    }
+
+    @Test
+    fun `GIVEN yield module fee not allowed and a token in a module picked WHEN invoke THEN not enough funds`() =
+        runTest {
+            // Arrange
+            val coinStatus = coinStatus(balance = BigDecimal("1"))
+            val usdtStatus = usdtStatus(
+                balance = BigDecimal("50"),
+                yieldSupplyStatus = activeYieldStatus(effectiveProtocolBalance = BigDecimal("50")),
+            )
+            givenAccountStatusList(coinStatus, usdtStatus)
+
+            // Act
+            val result = useCase(
+                userWallet = userWallet,
+                operationTokenStatus = coinStatus,
+                calls = exitCalls(),
+                sameTokenRule = YieldModuleSameTokenRule.Exit,
+                feeCurrencyStatus = usdtStatus,
+                isYieldModuleFeeAllowed = false,
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(GetFeeError.GaslessError.NotEnoughFunds.left())
+        }
+
     // region fixtures
+
+    private fun coinOperationTokenFee(feeToken: CryptoCurrency.Token, tokenFee: Fee.Ethereum.TokenCurrency) =
+        tokenFeeExtended(
+            feeToken = feeToken,
+            tokenFee = tokenFee,
+            gaslessFeePlan = null,
+            callGasLimits = EXIT_CALL_GAS_LIMITS,
+            nativeFee = exitNativeFee(),
+        )
 
     private fun enterNativeFee() = TransactionFee.Single(
         normal = callFee(gasLimit = BigInteger("450000"), amount = BigDecimal("0.0000045")),
@@ -672,22 +769,20 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
         value = loadedValue(amount = balance, fiatRate = BigDecimal("3000"), yieldSupplyStatus = null),
     )
 
-    private fun usdcStatus(balance: BigDecimal, yieldSupplyStatus: YieldSupplyStatus? = notInitializedYield()) =
+    private fun usdcStatus(balance: BigDecimal, yieldSupplyStatus: YieldSupplyStatus? = null) =
         CryptoCurrencyStatus(
             currency = usdc,
             value = loadedValue(amount = balance, fiatRate = BigDecimal.ONE, yieldSupplyStatus = yieldSupplyStatus),
         )
 
-    /** Total of 100 with the rest held by an inactive module, so only [liquid] can pay. */
-    private fun usdcStatusWithLiquid(liquid: BigDecimal) = usdcStatus(
-        balance = TOTAL_BALANCE,
-        yieldSupplyStatus = YieldSupplyStatus(
-            isActive = false,
-            isInitialized = true,
-            isAllowedToSpend = true,
-            effectiveProtocolBalance = TOTAL_BALANCE - liquid,
-        ),
-    )
+    /**
+     * Total of 100 with the rest held by an inactive module, so only [liquid] can pay. An inactive position carries
+     * no yield status, so the module balance is read from the chain.
+     */
+    private fun usdcStatusWithLiquid(liquid: BigDecimal): CryptoCurrencyStatus {
+        coEvery { gaslessYieldRepository.getEffectiveProtocolBalance(any(), usdc) } returns TOTAL_BALANCE - liquid
+        return usdcStatus(balance = TOTAL_BALANCE)
+    }
 
     /** The token fee does not depend on the balance, so a run with plenty of liquid measures it. */
     private suspend fun enterTokenFeeAmount(): BigDecimal {
@@ -713,7 +808,9 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
             fiatAmount = amount * fiatRate,
             fiatRate = fiatRate,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = yieldSupplyStatus,
+            contributions = listOfNotNull(
+                yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+            ),
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(NetworkAddress.Address(EOA, NetworkAddress.Address.Type.Primary)),
@@ -723,13 +820,6 @@ internal class EstimateFeeForGaslessBatchUseCaseTest {
                 stakingBalanceSource = StatusSource.ACTUAL,
             ),
         )
-
-    private fun notInitializedYield() = YieldSupplyStatus(
-        isActive = false,
-        isInitialized = false,
-        isAllowedToSpend = false,
-        effectiveProtocolBalance = null,
-    )
 
     private fun activeYieldStatus(effectiveProtocolBalance: BigDecimal) = YieldSupplyStatus(
         isActive = true,
