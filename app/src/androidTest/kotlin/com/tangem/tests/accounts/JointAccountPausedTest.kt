@@ -2,7 +2,6 @@ package com.tangem.tests.accounts
 
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.SVS_SEED_PHRASE_12
-import com.tangem.core.configtoggle.FeatureToggles
 import com.tangem.core.res.R
 import com.tangem.scenarios.openMainScreenWithJointAccount
 import com.tangem.screens.onDialog
@@ -15,10 +14,6 @@ import org.junit.Test
 
 @HiltAndroidTest
 class JointAccountPausedTest : BaseTestCase() {
-
-    override val featureToggleOverrides = mapOf(
-        FeatureToggles.TWI_1611_JOINT_ACCOUNT_ENABLED.rawName to true,
-    )
 
     private val jointPausedState = "JointAccountPaused"
     private val jointAccountName = "Wallet 2 Joint"

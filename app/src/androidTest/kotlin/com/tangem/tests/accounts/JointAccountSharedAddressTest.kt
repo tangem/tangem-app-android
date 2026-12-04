@@ -3,7 +3,6 @@ package com.tangem.tests.accounts
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.SECOND_SVS_SEED_PHRASE_12
 import com.tangem.common.constants.TestConstants.SVS_SEED_PHRASE_12
-import com.tangem.core.configtoggle.FeatureToggles
 import com.tangem.scenarios.assertDisplayedAddressEqualsIgnoringCase
 import com.tangem.scenarios.expandAccountAndOpenToken
 import com.tangem.scenarios.goToQrCodeBottomSheet
@@ -18,10 +17,6 @@ import org.junit.Test
 
 @HiltAndroidTest
 class JointAccountSharedAddressTest : BaseTestCase() {
-
-    override val featureToggleOverrides = mapOf(
-        FeatureToggles.TWI_1611_JOINT_ACCOUNT_ENABLED.rawName to true,
-    )
 
     private val jointActiveState = "JointAccountActive"
     private val jointAccountName = "Wallet 2 Joint"
