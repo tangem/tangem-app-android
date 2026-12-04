@@ -69,6 +69,8 @@ import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawalStateUseCase
 import com.tangem.domain.polymarket.usecase.InvalidatePolymarketCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresenceUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
+import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingBannerUseCase
+import com.tangem.domain.polymarket.usecase.DismissPolymarketFastTradingBannerUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationStateUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
@@ -765,6 +767,28 @@ internal object PolymarketDomainModule {
     fun provideRefreshPolymarketFastTradingUseCase(
         stateService: PolymarketSessionKeyStateService,
     ): RefreshPolymarketFastTradingUseCase = RefreshPolymarketFastTradingUseCase(stateService = stateService)
+
+    @Provides
+    @Singleton
+    fun provideObservePolymarketFastTradingBannerUseCase(
+        observeFastTrading: ObservePolymarketFastTradingUseCase,
+        bannerStore: PolymarketFastTradingBannerStore,
+        serverClock: PolymarketServerClock,
+    ): ObservePolymarketFastTradingBannerUseCase = ObservePolymarketFastTradingBannerUseCase(
+        observeFastTrading = observeFastTrading,
+        bannerStore = bannerStore,
+        clock = serverClock.asClock(),
+    )
+
+    @Provides
+    @Singleton
+    fun provideDismissPolymarketFastTradingBannerUseCase(
+        bannerStore: PolymarketFastTradingBannerStore,
+        serverClock: PolymarketServerClock,
+    ): DismissPolymarketFastTradingBannerUseCase = DismissPolymarketFastTradingBannerUseCase(
+        bannerStore = bannerStore,
+        clock = serverClock.asClock(),
+    )
 
     @Provides
     @Singleton
