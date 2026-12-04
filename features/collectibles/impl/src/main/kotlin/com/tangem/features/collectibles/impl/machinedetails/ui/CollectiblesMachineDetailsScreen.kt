@@ -186,19 +186,37 @@ private fun LazyListScope.prizePool(state: CollectiblesMachineDetailsUM.Content)
                 PrizeRow(row = row)
             }
 
-            if (prizePool.isLoadingNextPage) {
-                item(key = PackDetailsKeys.PRIZE_POOL_NEXT_PAGE) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        TangemLoader()
-                    }
+            when (val nextPage = prizePool.nextPage) {
+                CollectiblesMachineDetailsUM.NextPageUM.Idle -> Unit
+                CollectiblesMachineDetailsUM.NextPageUM.Loading -> item(key = PackDetailsKeys.PRIZE_POOL_NEXT_PAGE) {
+                    NextPageLoader()
+                }
+                is CollectiblesMachineDetailsUM.NextPageUM.Error -> item(
+                    key = PackDetailsKeys.PRIZE_POOL_NEXT_PAGE_ERROR,
+                ) {
+                    CollectiblesStatus(
+                        message = nextPage.message,
+                        onReloadClick = nextPage.onRetryClick,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
                 }
             }
         }
+    }
+}
+
+/** As tall as the one-line retry status that replaces it on a failure, so the list does not jump. */
+@Composable
+private fun NextPageLoader(modifier: Modifier = Modifier) {
+    val messageHeight = with(LocalDensity.current) { TangemTheme.typography3.caption.medium.lineHeight.toDp() }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp)
+            .height(NEXT_PAGE_RETRY_BUTTON_HEIGHT + NEXT_PAGE_STATUS_SPACING + messageHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        TangemLoader()
     }
 }
 
@@ -279,6 +297,9 @@ private fun HeroPackImage(imageUrl: String?) {
 private const val CARDS_PER_ROW = 2
 private const val PRIZES_PER_ROW = 2
 
+private val NEXT_PAGE_RETRY_BUTTON_HEIGHT = 40.dp
+private val NEXT_PAGE_STATUS_SPACING = 12.dp
+
 private object PackDetailsKeys {
     const val HERO = "hero"
     const val TIERS = "tiers"
@@ -287,4 +308,5 @@ private object PackDetailsKeys {
     const val PRIZE_POOL_HEADING = "prizePoolHeading"
     const val PRIZE_POOL_STATUS = "prizePoolStatus"
     const val PRIZE_POOL_NEXT_PAGE = "prizePoolNextPage"
+    const val PRIZE_POOL_NEXT_PAGE_ERROR = "prizePoolNextPageError"
 }

@@ -647,6 +647,27 @@ internal class CollectiblesMachineDetailsModelTest {
     }
 
     @Test
+    fun `GIVEN the next page failed WHEN retry clicked THEN the next page is requested again`() = runModelTest {
+        // Arrange
+        val model = startModel()
+        batchListState.value = createNftsBatchListState(
+            status = PaginationStatus.Paginating(BatchFetchResult.Error(IllegalStateException("boom"))),
+        )
+        runCurrent()
+        val prizePool = (model.uiState.value as CollectiblesMachineDetailsUM.Content).prizePool
+        val nextPage = (prizePool as CollectiblesMachineDetailsUM.PrizePoolUM.Content).nextPage
+        val before = dispatchedActions.size
+
+        // Act
+        (nextPage as CollectiblesMachineDetailsUM.NextPageUM.Error).onRetryClick()
+        runCurrent()
+
+        // Assert
+        assertThat(dispatchedActions).hasSize(before + 1)
+        assertThat(dispatchedActions.last()).isInstanceOf(BatchAction.LoadMore::class.java)
+    }
+
+    @Test
     fun `GIVEN the last page WHEN onLoadMore THEN nothing is requested`() = runModelTest {
         // Arrange
         val model = startModel()
