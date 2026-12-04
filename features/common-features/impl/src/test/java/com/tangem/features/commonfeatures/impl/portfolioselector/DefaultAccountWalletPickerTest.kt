@@ -81,6 +81,32 @@ internal class DefaultAccountWalletPickerTest {
     }
 
     @Test
+    fun `GIVEN one unlocked wallet with room and a locked one WHEN resolve THEN choose`() = runTest {
+        // Arrange
+        every { getWalletsUseCase() } returns flowOf(listOf(hotWallet(WALLET_A), lockedHotWallet(WALLET_B)))
+        stubAccountLists(accountList(WALLET_A, activeAccounts = 1))
+
+        // Act
+        val resolution = createPicker().resolve(hasRoom = AccountList::canAddMoreCryptoAccounts)
+
+        // Assert
+        assertThat(resolution).isEqualTo(Resolution.Choose(fullWalletIds = emptySet()))
+    }
+
+    @Test
+    fun `GIVEN one unlocked wallet at the cap and a locked one WHEN resolve THEN choose with it full`() = runTest {
+        // Arrange
+        every { getWalletsUseCase() } returns flowOf(listOf(hotWallet(WALLET_A), lockedHotWallet(WALLET_B)))
+        stubAccountLists(accountList(WALLET_A, activeAccounts = 20))
+
+        // Act
+        val resolution = createPicker().resolve(hasRoom = AccountList::canAddMoreCryptoAccounts)
+
+        // Assert
+        assertThat(resolution).isEqualTo(Resolution.Choose(fullWalletIds = setOf(WALLET_A)))
+    }
+
+    @Test
     fun `GIVEN several wallets WHEN resolve THEN choose with the full ones`() = runTest {
         // Arrange
         stubAccountLists(accountList(WALLET_A, activeAccounts = 1), accountList(WALLET_B, activeAccounts = 20))
@@ -206,6 +232,8 @@ internal class DefaultAccountWalletPickerTest {
         wallets = emptyList(),
         isBackedUp = false,
     )
+
+    private fun lockedHotWallet(walletId: UserWalletId) = hotWallet(walletId).copy(wallets = null)
 
     private companion object {
         val WALLET_A = UserWalletId("011")
