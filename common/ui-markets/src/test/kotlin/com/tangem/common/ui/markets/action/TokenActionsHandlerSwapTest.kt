@@ -29,6 +29,7 @@ internal class TokenActionsHandlerSwapTest {
         uiMessageSender = mockk(relaxed = true),
         offrampLauncher = mockk(relaxed = true),
         analyticsEventHandler = mockk(relaxed = true),
+        jointAccountAnalyticsEvents = mockk(relaxed = true),
         currentAppCurrency = Provider { mockk(relaxed = true) },
         onHandleQuickAction = { _, _ -> },
         coroutineScope = CoroutineScope(UnconfinedTestDispatcher()),

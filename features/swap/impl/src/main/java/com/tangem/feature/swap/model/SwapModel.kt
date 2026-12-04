@@ -18,6 +18,9 @@ import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.fromNetworkId
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableAnalyticsEvent
 import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorAction
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorSource
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.features.onramp.deeplink.toContextualRoute
@@ -31,7 +34,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -205,6 +207,7 @@ internal class SwapModel @Inject constructor(
     private val router: Router,
     override val dispatchers: CoroutineDispatcherProvider,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val jointAccountAnalyticsEvents: ExternalJointAccountAnalyticsEvents,
     private val analyticsErrorEventHandler: AnalyticsErrorHandler,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
     private val updateDelayedCurrencyStatusUseCase: UpdateDelayedNetworkStatusUseCase,
@@ -3014,11 +3017,10 @@ internal class SwapModel @Inject constructor(
 
     private fun showJointAccountSwapSourceUnavailableAlert(currency: CryptoCurrency) {
         analyticsEventHandler.send(
-            JointAccountFakedoorAnalyticsEvent(
-                source = JointAccountFakedoorAnalyticsEvent.Source.MainScreenSwap,
-                action = JointAccountFakedoorAnalyticsEvent.Action.Swap,
-                blockchain = currency.network.name,
-                token = currency.symbol,
+            jointAccountAnalyticsEvents.fakedoorPopupDisplayed(
+                source = FakedoorSource.MainScreenSwap,
+                action = FakedoorAction.Swap,
+                currency = currency,
             ),
         )
         messageSender.send(

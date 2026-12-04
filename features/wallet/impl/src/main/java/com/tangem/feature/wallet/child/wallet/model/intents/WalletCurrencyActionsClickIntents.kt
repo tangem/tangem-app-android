@@ -12,7 +12,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic.ButtonSupport
-import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
 import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.navigation.Router
@@ -68,6 +67,9 @@ import com.tangem.feature.wallet.presentation.wallet.state.model.*
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.CloseBottomSheetTransformer
 import com.tangem.feature.wallet.presentation.wallet.state.utils.WalletEventSender
 import com.tangem.features.feed.entry.components.FeedFeatureEntry
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorAction
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorSource
 import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.send.api.SendFeatureEntry
@@ -141,6 +143,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
     private val getStoryContentUseCase: GetStoryContentUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val jointAccountAnalyticsEvents: ExternalJointAccountAnalyticsEvents,
     private val dispatchers: CoroutineDispatcherProvider,
     private val offrampLauncher: OfframpLauncher,
     private val vibratorHapticManager: VibratorHapticManager,
@@ -381,11 +384,10 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
         if (unavailabilityReason == ScenarioUnavailabilityReason.JointAccount) {
             analyticsEventHandler.send(
-                event = JointAccountFakedoorAnalyticsEvent(
-                    source = JointAccountFakedoorAnalyticsEvent.Source.MainScreenSwap,
-                    action = JointAccountFakedoorAnalyticsEvent.Action.Swap,
-                    blockchain = cryptoCurrencyStatus.currency.network.name,
-                    token = cryptoCurrencyStatus.currency.symbol,
+                event = jointAccountAnalyticsEvents.fakedoorPopupDisplayed(
+                    source = FakedoorSource.MainScreenSwap,
+                    action = FakedoorAction.Swap,
+                    currency = cryptoCurrencyStatus.currency,
                 ),
             )
         }
