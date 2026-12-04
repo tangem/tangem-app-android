@@ -3,7 +3,6 @@ package com.tangem.feature.tokendetails.presentation.tokendetails.state.factory.
 import com.tangem.common.ui.expressStatus.ExpressStatusBottomSheetConfig
 import com.tangem.common.ui.expressStatus.state.ExpressTransactionsBlockState
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.ExpressAnalyticsStatus
 import com.tangem.feature.tokendetails.store.SwapTransactionStatusStore
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.account.status.usecase.ManageCryptoCurrenciesUseCase
@@ -16,6 +15,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
+import com.tangem.domain.tokens.model.analytics.ExpressAnalyticsStatus
 import com.tangem.domain.tokens.model.analytics.TokenExchangeAnalyticsEvent
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.swap.domain.SwapTransactionRepository
@@ -165,7 +165,7 @@ internal class ExchangeStatusFactory @AssistedInject constructor(
 
         if (savedStatus != status) {
             analyticsEventsHandler.send(
-                TokenExchangeAnalyticsEvent.CexTxStatusChanged(cryptoCurrency.symbol, status.value, provider.name),
+                TokenExchangeAnalyticsEvent.CexTxStatusChanged(cryptoCurrency.symbol, status, provider.name),
             )
             swapTransactionStatusStore.setTransactionStatus(txId, status)
         }
