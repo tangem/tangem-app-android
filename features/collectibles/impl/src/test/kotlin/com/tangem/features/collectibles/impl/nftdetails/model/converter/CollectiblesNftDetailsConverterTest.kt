@@ -111,7 +111,7 @@ internal class CollectiblesNftDetailsConverterTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN a buyback state WHEN convert THEN buyback is shown unless there is no open offer`(model: BuybackModel) {
+    fun `GIVEN a buyback state WHEN convert THEN buyback is shown and disabled once expired`(model: BuybackModel) {
         // Act
         val actual = convertContent(nft = createInventoryNft(), buyback = model.state, isHotWallet = model.isHotWallet)
             .buyback
@@ -172,17 +172,28 @@ internal class CollectiblesNftDetailsConverterTest {
                 timeLeft = null,
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = false,
+                isEnabled = true,
                 isHotWallet = true,
             ),
             isHotWallet = true,
         ),
-        BuybackModel(state = BuybackState.Available(createOffer(expiresAt = NOW.minusSeconds(1))), expected = null),
+        BuybackModel(
+            state = BuybackState.Available(createOffer(expiresAt = NOW.minusSeconds(1))),
+            expected = CollectiblesNftDetailsUM.BuybackUM(
+                timeLeft = null,
+                buttonText = resourceReference(R.string.collectibles_open_pack_buyback_unavailable),
+                isLoading = false,
+                isEnabled = false,
+                isHotWallet = false,
+            ),
+        ),
         BuybackModel(
             state = BuybackState.InProgress(createOffer(expiresAt = NOW.minusSeconds(1))),
             expected = CollectiblesNftDetailsUM.BuybackUM(
                 timeLeft = null,
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = true,
+                isEnabled = true,
                 isHotWallet = false,
             ),
         ),
@@ -192,6 +203,7 @@ internal class CollectiblesNftDetailsConverterTest {
                 timeLeft = null,
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = false,
+                isEnabled = true,
                 isHotWallet = false,
             ),
         ),
@@ -201,6 +213,7 @@ internal class CollectiblesNftDetailsConverterTest {
                 timeLeft = null,
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = true,
+                isEnabled = true,
                 isHotWallet = false,
             ),
         ),
@@ -213,6 +226,7 @@ internal class CollectiblesNftDetailsConverterTest {
                 ),
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = false,
+                isEnabled = true,
                 isHotWallet = false,
             ),
         ),
@@ -227,6 +241,7 @@ internal class CollectiblesNftDetailsConverterTest {
                 ),
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = false,
+                isEnabled = true,
                 isHotWallet = false,
             ),
         ),

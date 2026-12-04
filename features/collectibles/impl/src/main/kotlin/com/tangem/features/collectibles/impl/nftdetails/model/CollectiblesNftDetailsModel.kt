@@ -132,9 +132,8 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
 
     fun onBuybackClick() {
         val offer = (buyback.value as? BuybackState.Available)?.offer ?: return
-        // The footer hides on the next clock tick only, so a tap may still land on an offer that just expired
-        if (offer.expiresAt?.isAfter(clock.now()) == false) {
-            buyback.value = BuybackState.Unavailable
+        if (offer.isExpired()) {
+            clock.tick()
             return
         }
 
@@ -199,7 +198,11 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     }
 
     private fun showCard(item: CollectibleInventoryItem) {
-        buyback.value = item.buybackOffer?.let(BuybackState::Available) ?: BuybackState.Unavailable
+        // An offer that expires on screen disables the button; one already expired when the card opens is not shown
+        buyback.value = item.buybackOffer
+            ?.takeUnless { it.isExpired() }
+            ?.let(BuybackState::Available)
+            ?: BuybackState.Unavailable
         nft.value = item.nft
         preloadCase(item.nft)
     }
@@ -238,6 +241,8 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     }
 
     private fun isBuybackRunning(): Boolean = buyback.value is BuybackState.InProgress
+
+    private fun CollectibleBuybackOffer.isExpired(): Boolean = expiresAt?.isAfter(clock.now()) == false
 
     private fun closeWithError() {
         showSnackbar(resourceReference(R.string.common_something_went_wrong))

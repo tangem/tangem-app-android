@@ -10,7 +10,7 @@ internal sealed interface CollectiblesNftDetailsUM {
     data object Loading : CollectiblesNftDetailsUM
 
     /**
-     * @property buyback the offer while its window is open; null for a card in the collection or once it expires
+     * @property buyback the buyback footer; null when the card has no offer
      * @property physicalDelivery the delivery button; null for a card that is not the user's
      * @property cardAspect the front face's height to width; null until the faces are preloaded, hiding the case
      */
@@ -29,6 +29,7 @@ internal sealed interface CollectiblesNftDetailsUM {
         val timeLeft: TextReference?,
         val buttonText: TextReference,
         val isLoading: Boolean,
+        val isEnabled: Boolean,
         val isHotWallet: Boolean,
     )
 
