@@ -10,4 +10,10 @@ interface AdOfferService {
      * process, since recreating the activity is not a new launch. The load itself goes on after a timeout.
      */
     suspend fun awaitStartOffer()
+
+    /** The offer the start screen opens with instead of its video: a ready one or the one shown in this process. */
+    fun startScreenOffer(): AdOfferUM?
+
+    /** Marks the ready offer shown; false when it is not ready, so the showing is reported once. */
+    fun claimStartScreenOffer(offerKey: String): Boolean
 }
