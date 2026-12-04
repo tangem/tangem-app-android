@@ -126,6 +126,7 @@ internal class FeedHomeComponent(
             contentPadding = contentPadding,
             onExpandSheet = onExpandSheet,
             collapseTopBlocksRequests = model.topBlocksCollapseRequests,
+            onTopBlocksSettledChange = topBlocksComponent::setRowSettled,
             modifier = modifier,
             topBlocks = { blockModifier -> topBlocksComponent.Content(modifier = blockModifier) },
             tabContent = { tabModifier, tabContentPadding ->

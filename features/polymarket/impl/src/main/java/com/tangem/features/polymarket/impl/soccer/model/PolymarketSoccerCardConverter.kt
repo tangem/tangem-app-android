@@ -10,7 +10,7 @@ import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
-import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.toOutcomeAccent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.common.ui.counter.PolymarketCounter
 import kotlinx.collections.immutable.ImmutableList
@@ -88,15 +88,7 @@ internal object PolymarketSoccerCardConverter {
                 buttonTitle(card.key, button, lineLabel)
             },
             price = stringReference(outcome.probability.formatPolymarketPrice()),
-            appearance = when (button.side) {
-                PolymarketSoccerCard.ButtonSide.LEFT, PolymarketSoccerCard.ButtonSide.YES,
-                PolymarketSoccerCard.ButtonSide.OVER,
-                -> PolymarketOutcomeAccent.Info
-                PolymarketSoccerCard.ButtonSide.RIGHT, PolymarketSoccerCard.ButtonSide.NO,
-                PolymarketSoccerCard.ButtonSide.UNDER,
-                -> PolymarketOutcomeAccent.Error
-                PolymarketSoccerCard.ButtonSide.MIDDLE -> PolymarketOutcomeAccent.Neutral
-            },
+            appearance = button.side.toOutcomeAccent(),
         )
     }
 

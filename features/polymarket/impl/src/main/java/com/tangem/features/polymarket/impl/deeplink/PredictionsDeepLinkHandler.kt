@@ -35,7 +35,11 @@ internal class PredictionsDeepLinkHandler @Inject constructor(
             }
             request.router.navigate(
                 transformer = { stack ->
-                    if (stack.any { it is PolymarketFeatureEntry }) stack else stack + PolymarketFeatureEntry()
+                    if (stack.any { it is PolymarketFeatureEntry }) {
+                        stack
+                    } else {
+                        stack + PolymarketFeatureEntry(isFromDeeplink = true)
+                    }
                 },
             )
         }

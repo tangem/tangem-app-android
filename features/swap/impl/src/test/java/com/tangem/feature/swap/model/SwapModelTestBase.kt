@@ -10,6 +10,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
@@ -73,7 +74,6 @@ import com.tangem.feature.swap.domain.transfer.SwapTransferInteractor
 import com.tangem.feature.swap.ui.transfer.SwapTransferStateBuilder
 import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.features.commonfeatures.api.choosetoken.ChooseTokenBridge
-import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorReloadTrigger
 import com.tangem.features.swap.SwapComponent
 import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
@@ -97,6 +97,7 @@ internal abstract class SwapModelTestBase {
 
     protected val router: Router = mockk(relaxed = true)
     protected val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    protected val jointAccountAnalyticsEvents: ExternalJointAccountAnalyticsEvents = mockk(relaxed = true)
     protected val analyticsErrorEventHandler: AnalyticsErrorHandler = mockk(relaxed = true)
     protected val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase = mockk(relaxed = true)
     protected val updateDelayedCurrencyStatusUseCase: UpdateDelayedNetworkStatusUseCase = mockk(relaxed = true)
@@ -138,7 +139,6 @@ internal abstract class SwapModelTestBase {
     protected val predictionWithdrawalTracker: PredictionWithdrawalTracker = mockk(relaxUnitFun = true)
     protected val predictionFundingWindow: PredictionFundingWindow = mockk(relaxUnitFun = true)
     protected val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase = mockk(relaxed = true)
-    protected val polymarketWalletRelinker: PolymarketWalletRelinker = mockk(relaxed = true)
     protected val allowPermissionsHandler: AllowPermissionsHandler = mockk(relaxed = true)
     protected val getSwapUiModeUseCase: GetSwapUiModeUseCase = mockk(relaxed = true)
     protected val setSwapUiModeUseCase: SetSwapUiModeUseCase = mockk(relaxed = true)
@@ -265,6 +265,7 @@ internal abstract class SwapModelTestBase {
         router = router,
         dispatchers = dispatchers,
         analyticsEventHandler = analyticsEventHandler,
+        jointAccountAnalyticsEvents = jointAccountAnalyticsEvents,
         analyticsErrorEventHandler = analyticsErrorEventHandler,
         getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,
         updateDelayedCurrencyStatusUseCase = updateDelayedCurrencyStatusUseCase,
@@ -315,7 +316,6 @@ internal abstract class SwapModelTestBase {
             getCurrencyUSDQuoteUseCase = getCurrencyUSDQuoteUseCase,
         ),
         getPredictionDepositCurrencyStatusesUseCase = getPredictionDepositCurrencyStatusesUseCase,
-        polymarketWalletRelinker = polymarketWalletRelinker,
         backupErrorWarningSender = backupErrorWarningSender,
         collectiblesAccountStatusFetcher = collectiblesAccountStatusFetcher,
         moneyAccountStatusFetcher = moneyAccountStatusFetcher,

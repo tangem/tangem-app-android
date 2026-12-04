@@ -51,7 +51,7 @@ class YieldSupplyEstimateEnterFeeUseCaseTest {
     }
     private val cryptoCurrencyStatus = mockk<CryptoCurrencyStatus>(relaxed = true) {
         every { currency } returns cryptoCurrency
-        every { value.yieldSupplyStatus } returns null
+        every { value.contributions } returns emptyList()
     }
 
     private fun ethLegacyFee(
