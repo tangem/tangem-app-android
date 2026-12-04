@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.onboarding.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -33,6 +34,9 @@ import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.toAccountSetupAnalyticsEvent
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
@@ -73,11 +77,14 @@ internal class PolymarketOnboardingModel @Inject constructor(
     private val featureToggles: PolymarketFeatureToggles,
     private val fastTradingHandover: PolymarketOnboardingFastTradingHandover,
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     videoFactory: LoopingVideoController.Factory,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
-    private val userWalletId: UserWalletId = paramsContainer.require<PolymarketOnboardingParams>().userWalletId
+    private val params = paramsContainer.require<PolymarketOnboardingParams>()
+    private val userWalletId: UserWalletId = params.userWalletId
+    private val entrySourceConsumer = params.entrySourceConsumer
 
     private val onPolymarketTermsClick: () -> Unit = {
         urlOpener.openUrl(PolymarketLegalUrls.polymarketTerms)
@@ -131,6 +138,9 @@ internal class PolymarketOnboardingModel @Inject constructor(
             result.fold(
                 ifLeft = {
                     uiState.value = welcome(isInProgress = false)
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                    )
                     reportFailure()
                 },
                 ifRight = { entry -> renderEntry(entry) },
@@ -145,13 +155,24 @@ internal class PolymarketOnboardingModel @Inject constructor(
                     isInProgress = false,
                     actionButtonText = startButtonText(status = entry.status),
                 )
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                )
                 prefetchStory()
             }
             PolymarketEntry.Undetermined -> {
                 uiState.value = welcome(isInProgress = false)
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                )
                 prefetchStory()
             }
-            PolymarketEntry.Reconnect -> uiState.value = reconnect()
+            PolymarketEntry.Reconnect -> {
+                uiState.value = reconnect()
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                )
+            }
             PolymarketEntry.Onboarded -> openFeed()
         }
     }
@@ -166,6 +187,8 @@ internal class PolymarketOnboardingModel @Inject constructor(
             val allowance = checkNewPolymarketAccountAllowed(userWalletId)
 
             ensureActive()
+
+            allowance.toAccountSetupAnalyticsEvent()?.let(analyticsEventHandler::send)
 
             when (allowance) {
                 PolymarketNewAccountAllowance.ALLOWED -> Unit
@@ -205,10 +228,26 @@ internal class PolymarketOnboardingModel @Inject constructor(
 
     private suspend fun CoroutineScope.runOnboarding() {
         val isFastTradingRequested = (uiState.value as? PolymarketOnboardingUM.Welcome)?.fastTrading?.isEnabled == true
+        var isResultReported = false
 
         runPolymarketOnboardingInteractor(userWalletId, isFastTradingRequested).collect { progress ->
             ensureActive()
+            if (!isResultReported) {
+                progress.toAccountSetupAnalyticsEvent()?.let { event ->
+                    isResultReported = true
+                    analyticsEventHandler.send(event)
+                }
+            }
             render(progress)
+        }
+
+        if (!isResultReported) {
+            ensureActive()
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.AccountSetupResult(
+                    result = PredictionsAnalytics.AccountSetupResult.Canceled,
+                ),
+            )
         }
     }
 

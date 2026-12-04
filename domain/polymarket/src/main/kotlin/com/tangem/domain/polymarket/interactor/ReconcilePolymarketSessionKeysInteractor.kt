@@ -38,7 +38,7 @@ class ReconcilePolymarketSessionKeysInteractor(
     private val tradingStore: PolymarketSessionKeyTradingStore,
     private val deriveAddresses: DerivePolymarketAddressesUseCase,
     private val getApiCredentials: GetPolymarketApiCredentialsUseCase,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     suspend operator fun invoke(

@@ -7,6 +7,7 @@ import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -132,11 +133,11 @@ internal class MoneyAccountDeepLinkHandlerTest {
 
     private fun givenStatus(value: MoneyAccountStatusValue) {
         val status = mockk<AccountStatus.Money> { every { this@mockk.value } returns value }
-        every { moneyAccountStatusSupplier(USER_WALLET_ID) } returns flowOf(status)
+        every { moneyAccountStatusSupplier(USER_WALLET_ID, USD) } returns flowOf(status)
     }
 
     private fun givenNoStatus() {
-        every { moneyAccountStatusSupplier(any<UserWalletId>()) } returns emptyFlow()
+        every { moneyAccountStatusSupplier(any<UserWalletId>(), any()) } returns emptyFlow()
     }
 
     @ParameterizedTest

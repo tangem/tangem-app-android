@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.discovery.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -15,6 +16,7 @@ import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachinesBatchFl
 import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.discovery.CollectiblesDiscoveryComponent
 import com.tangem.features.collectibles.impl.discovery.model.converter.CollectiblesDiscoveryPackConverter
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
 import com.tangem.features.collectibles.impl.discovery.model.converter.CollectiblesDiscoveryTabsConverter
 import com.tangem.features.collectibles.impl.discovery.model.transformer.CollectiblesDiscoveryContentTransformer
 import com.tangem.features.collectibles.impl.discovery.ui.state.CollectiblesDiscoveryUM
@@ -40,6 +42,7 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val getCategoriesUseCase: GetCollectibleGachaMachineCategoriesUseCase,
     private val clearMachinesCacheUseCase: ClearCollectibleGachaMachinesCacheUseCase,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     paramsContainer: ParamsContainer,
     getMachinesBatchFlowUseCase: GetCollectibleGachaMachinesBatchFlowUseCase,
 ) : Model() {
@@ -169,6 +172,7 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     private fun onCategoryClick(categoryId: String?) {
         if (categoryId == selectedCategoryId.value) return
         selectedCategoryId.value = categoryId
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.PacksCategoryChosen(categoryId))
         // Highlight the tapped tab immediately; the list catches up once its first page arrives.
         uiState.update { it.copy(tabs = buildTabs()) }
     }

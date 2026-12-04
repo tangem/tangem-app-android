@@ -39,6 +39,7 @@ internal class RegionUnavailableComponent(
                     products = TangemPayProduct.entries,
                     countryCode = params.countryCode,
                     regionCode = params.regionCode,
+                    onJoined = params.onWaitlistJoined,
                     onDismiss = waitlistNavigation::dismiss,
                 ),
             )
@@ -74,6 +75,7 @@ internal class RegionUnavailableComponent(
         val countryCode: String,
         val regionCode: String?,
         val onSelectAnotherRegionClick: () -> Unit,
+        val onWaitlistJoined: (() -> Unit)?,
         val onCloseClick: () -> Unit,
     )
 }

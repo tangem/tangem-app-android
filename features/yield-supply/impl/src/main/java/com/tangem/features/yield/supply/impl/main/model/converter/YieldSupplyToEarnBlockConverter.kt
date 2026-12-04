@@ -1,6 +1,7 @@
 package com.tangem.features.yield.supply.impl.main.model.converter
 
 import com.tangem.common.ui.earn.EarnBlockUM
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -13,7 +14,9 @@ import com.tangem.utils.converter.Converter
 import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
-internal class YieldSupplyToEarnBlockConverter : Converter<YieldSupplyUM, EarnBlockUM?> {
+internal class YieldSupplyToEarnBlockConverter(
+    private val availableButtonText: () -> TextReference,
+) : Converter<YieldSupplyUM, EarnBlockUM?> {
 
     override fun convert(value: YieldSupplyUM): EarnBlockUM? = when (value) {
         is YieldSupplyUM.Initial,
@@ -64,9 +67,7 @@ internal class YieldSupplyToEarnBlockConverter : Converter<YieldSupplyUM, EarnBl
                 style = EarnBlockUM.SubtitleUM.Style.Small,
                 tone = EarnBlockUM.SubtitleUM.Tone.Accent,
             ),
-            trailingUM = EarnBlockUM.TrailingUM.Button(
-                text = resourceReference(CoreResR.string.common_more),
-            ),
+            trailingUM = EarnBlockUM.TrailingUM.Button(text = availableButtonText()),
             onClick = value.onClick,
         )
     }

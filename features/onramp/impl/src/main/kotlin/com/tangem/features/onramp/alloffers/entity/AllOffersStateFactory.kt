@@ -51,7 +51,13 @@ internal class AllOffersStateFactory(
             providersCount = methodGroup.providerCount,
             isBestRate = methodGroup.isBestPaymentMethod,
             paymentMethodStatus = methodGroup.methodStatus,
+            processingTime = getProcessingTime(methodGroup.bestRateOffer),
         )
+    }
+
+    private fun getProcessingTime(offer: OnrampOffer?) = when (val quote = offer?.quote) {
+        is OnrampQuote.Data -> OnrampProcessingTime.fromMaxDuration(quote.maxDurationSeconds)
+        else -> null
     }
 
     private fun createMethodConfig(paymentMethod: OnrampPaymentMethod): OnrampPaymentMethodConfig {
@@ -179,6 +185,7 @@ internal class AllOffersStateFactory(
                 )
             },
             isBuyEnabled = isBuyEnabled(),
+            processingTime = OnrampProcessingTime.fromMaxDuration(quote.maxDurationSeconds),
         )
     }
 
@@ -216,6 +223,7 @@ internal class AllOffersStateFactory(
             rate = formatCryptoAmount(quote.toAmount),
             diff = null,
             onBuyClicked = {},
+            processingTime = OnrampProcessingTime.fromMaxDuration(quote.maxDurationSeconds),
         )
     }
 

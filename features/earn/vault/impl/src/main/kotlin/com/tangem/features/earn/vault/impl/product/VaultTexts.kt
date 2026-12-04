@@ -41,6 +41,10 @@ internal object VaultTexts {
 
     val withdrawalFailedTitle: TextReference = stringReference("Withdrawal failed")
 
+    val outcomeUnknownMessage: TextReference = stringReference(
+        "We couldn't confirm your transaction. Check your balance in a few minutes before trying again.",
+    )
+
     val depositFailedMessage: TextReference = stringReference("We couldn't deposit your assets. Please try again.")
 
     val withdrawalFailedMessage: TextReference = stringReference(

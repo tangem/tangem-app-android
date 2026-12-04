@@ -10,7 +10,9 @@ import com.tangem.data.jointaccount.safe.JointYieldFixtures.INITIALIZATION
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.INIT_CALL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.MAX_FEE
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.MODULE
+import com.tangem.data.jointaccount.safe.JointYieldFixtures.FEE_WITHDRAWAL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.OPERATIONS
+import com.tangem.data.jointaccount.safe.JointYieldFixtures.WITHDRAW_CALL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.RECIPIENT
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.SENDING
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.SEND_CALL
@@ -47,7 +49,7 @@ internal class DefaultJointYieldPayloadCodecTest {
             assertThat(actual).isEqualTo(operation.second)
         }
 
-        private fun provideTestModels() = OPERATIONS
+        private fun provideTestModels() = OPERATIONS + (FEE_WITHDRAWAL to listOf(WITHDRAW_CALL))
     }
 
     @Nested
@@ -79,6 +81,12 @@ internal class DefaultJointYieldPayloadCodecTest {
             SENDING.copy(amountWei = BigInteger.ZERO),
             SENDING.copy(amountWei = BigInteger.ONE.negate()),
             SENDING.copy(amountWei = BigInteger.ONE.shiftLeft(256)),
+            FEE_WITHDRAWAL.copy(moduleAddress = "0x1234"),
+            FEE_WITHDRAWAL.copy(moduleAddress = ZERO_ADDRESS),
+            FEE_WITHDRAWAL.copy(tokenContract = ZERO_ADDRESS),
+            FEE_WITHDRAWAL.copy(amountWei = BigInteger.ZERO),
+            FEE_WITHDRAWAL.copy(amountWei = BigInteger.ONE.negate()),
+            FEE_WITHDRAWAL.copy(amountWei = BigInteger.ONE.shiftLeft(256)),
         )
     }
 
@@ -115,7 +123,7 @@ internal class DefaultJointYieldPayloadCodecTest {
             assertThat(actual).isEqualTo(INITIALIZATION)
         }
 
-        private fun provideTestModels() = OPERATIONS
+        private fun provideTestModels() = OPERATIONS + (FEE_WITHDRAWAL to listOf(WITHDRAW_CALL))
     }
 
     @Nested
@@ -142,6 +150,12 @@ internal class DefaultJointYieldPayloadCodecTest {
             listOf(APPROVE_CALL, INIT_CALL),
             listOf(EXIT_CALL, APPROVE_CALL),
             listOf(SEND_CALL, SEND_CALL),
+            // A withdraw of nothing, of the zero token, from a target that is not an address, with a tail
+            listOf(JointYieldFixtures.withdrawCall(amountWei = BigInteger.ZERO)),
+            listOf(JointYieldFixtures.withdrawCall(amountWei = MAX_FEE, token = ZERO_ADDRESS)),
+            listOf(WITHDRAW_CALL.copy(to = "0x1234")),
+            listOf(WITHDRAW_CALL.copy(data = WITHDRAW_CALL.data + "00")),
+            listOf(WITHDRAW_CALL.copy(value = BigInteger.ONE)),
             // The approval of another token, to another spender, or a limited one
             listOf(INIT_CALL, APPROVE_CALL.copy(to = OTHER_ADDRESS)),
             listOf(INIT_CALL, approve(spender = OTHER_ADDRESS)),

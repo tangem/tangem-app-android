@@ -171,7 +171,10 @@ internal interface CollectiblesDataModule {
         @Provides
         @Singleton
         fun provideCollectiblesMachineNftStore(): CollectiblesMachineNftStore {
-            return CollectiblesMachineNftStore(store = RuntimeSharedStore())
+            return CollectiblesMachineNftStore(
+                prizePoolStore = RuntimeSharedStore(),
+                recentOpeningsStore = RuntimeSharedStore(),
+            )
         }
 
         @Provides

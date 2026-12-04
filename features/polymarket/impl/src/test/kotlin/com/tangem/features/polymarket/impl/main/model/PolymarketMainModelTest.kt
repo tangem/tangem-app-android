@@ -6,8 +6,8 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBanner
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
+import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBanner
+import com.tangem.features.polymarket.impl.fasttrading.banner.FakeFastTradingBanner
 import com.tangem.features.polymarket.impl.fasttrading.banner.ui.PolymarketFastTradingBannerUM
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
@@ -24,6 +24,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.core.error.DataError
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
@@ -118,7 +119,11 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import org.junit.jupiter.api.BeforeEach
@@ -137,6 +142,7 @@ internal class PolymarketMainModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val getCategoriesUseCase: GetPolymarketCategoriesUseCase = mockk()
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val getEventsBatchFlowUseCase: GetPolymarketEventsBatchFlowUseCase = mockk()
@@ -162,14 +168,9 @@ internal class PolymarketMainModelTest {
     }
 
 
-    private val fastTradingBanner = MutableStateFlow<PolymarketFastTradingBanner?>(value = null)
-    private val fastTradingRechecks = slot<Flow<Unit>>()
-    private val fastTradingBannerSource: PolymarketFastTradingBannerSource = mockk {
-        every { observe(any(), capture(fastTradingRechecks), any()) } returns fastTradingBanner
-        every { isHotWallet(any()) } returns false
-        coEvery { refresh(any()) } just Runs
-        coEvery { dismiss(any(), any()) } just Runs
-    }
+    private val fakeFastTradingBanner = FakeFastTradingBanner()
+    private val fastTradingBanner = fakeFastTradingBanner.banner
+    private val fastTradingRechecks = fakeFastTradingBanner.rechecks
 
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory = mockk()
 
@@ -204,6 +205,7 @@ internal class PolymarketMainModelTest {
         every { fundingWindow.isOpen(USER_WALLET_ID) } returns isFundingOpen
         clearMocks(walletLinkGate)
         coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns true
+        clearMocks(analyticsEventHandler)
         fastTradingBanner.value = null
         clearMocks(remoteOnboardingStory)
         coEvery { remoteOnboardingStory.load() } returns false
@@ -694,6 +696,7 @@ internal class PolymarketMainModelTest {
                     eventId = "event-1",
                     userWalletId = USER_WALLET_ID,
                     categoryLabel = "Trending",
+                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
                     kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
                 any(),
@@ -728,11 +731,59 @@ internal class PolymarketMainModelTest {
                     userWalletId = USER_WALLET_ID,
                     marketId = "market-1",
                     assetId = "asset-1",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category.Unknown),
                 ),
                 any(),
             )
         }
     }
+
+    @Test
+    fun `GIVEN category with icon WHEN event and outcome clicked THEN routes carry English analytics category`() =
+        runTest {
+            // Arrange
+            coEvery { getCategoriesUseCase(any()) } returns listOf(
+                PolymarketCategory(id = 1, label = "Крипто", icon = PolymarketCategoryIcon.CRYPTO),
+            ).right()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            batchState.value = BatchListState(
+                data = listOf(Batch(key = 0, data = batchOf(createEvent()))),
+                status = PaginationStatus.Paginating(lastResult = successResult(last = true)),
+            )
+            advanceUntilIdle()
+            val card = (model.uiState.value.content as PolymarketFeedContentUM.Content).events.single()
+
+            // Act
+            card.onClick()
+            card.rows.single().outcomes.single().onClick()
+
+            // Assert
+            val expectedCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+            verify {
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = "event-1",
+                        userWalletId = USER_WALLET_ID,
+                        categoryLabel = "Крипто",
+                        analyticsCategory = expectedCategory,
+                        kind = PolymarketEventKind.Event,
+                    ),
+                    any(),
+                )
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = USER_WALLET_ID,
+                        eventId = "event-1",
+                        marketId = "market-1",
+                        assetId = "asset-1",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(expectedCategory),
+                    ),
+                    any(),
+                )
+            }
+            model.onDestroy()
+        }
 
     @Test
     fun `WHEN back clicked THEN router pops`() = runTest {
@@ -916,7 +967,7 @@ internal class PolymarketMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { fastTradingBannerSource.dismiss(USER_WALLET_ID, banner) }
+            coVerify(exactly = 1) { fakeFastTradingBanner.dismiss(USER_WALLET_ID, banner) }
             model.onDestroy()
         }
 
@@ -938,7 +989,7 @@ internal class PolymarketMainModelTest {
     @Test
     fun `GIVEN a hot wallet WHEN activate and extend banners are shown THEN they carry the hot wallet`() = runTest {
         // Arrange
-        every { fastTradingBannerSource.isHotWallet(USER_WALLET_ID) } returns true
+        every { fakeFastTradingBanner.getUserWallet(USER_WALLET_ID) } returns mockk<UserWallet.Hot>().right()
         val model = createModel(testScope = this)
 
         // Act
@@ -1016,7 +1067,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(USER_WALLET_ID) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(USER_WALLET_ID) }
         model.onDestroy()
     }
 
@@ -1031,7 +1082,7 @@ internal class PolymarketMainModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(USER_WALLET_ID) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(USER_WALLET_ID) }
         model.onDestroy()
     }
 
@@ -1048,8 +1099,8 @@ internal class PolymarketMainModelTest {
         runCurrent()
 
         // Assert
-        verify(exactly = 0) { fastTradingBannerSource.observe(any(), any(), any()) }
-        coVerify(exactly = 0) { fastTradingBannerSource.refresh(any()) }
+        verify(exactly = 0) { fakeFastTradingBanner.observe(any(), any(), any()) }
+        coVerify(exactly = 0) { fakeFastTradingBanner.refresh(any()) }
         linkCheck.complete(true)
         model.onDestroy()
     }
@@ -1067,7 +1118,7 @@ internal class PolymarketMainModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 0) { fastTradingBannerSource.refresh(any()) }
+        coVerify(exactly = 0) { fakeFastTradingBanner.refresh(any()) }
         linkCheck.complete(true)
         model.onDestroy()
     }
@@ -1117,7 +1168,7 @@ internal class PolymarketMainModelTest {
         // Assert
         coVerifyOrder {
             walletLinkGate.ensureLinked(USER_WALLET_ID)
-            fastTradingBannerSource.observe(USER_WALLET_ID, any(), includesUnknownSigners = true)
+            fakeFastTradingBanner.observe(USER_WALLET_ID, any(), includesUnknownSigners = true)
         }
         model.onDestroy()
     }
@@ -1133,7 +1184,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { fastTradingBannerSource.observe(any(), any(), any()) }
+        verify(exactly = 0) { fakeFastTradingBanner.observe(any(), any(), any()) }
     }
 
     @Test
@@ -2689,7 +2740,10 @@ internal class PolymarketMainModelTest {
         verify {
             router.push(
                 PolymarketRoute.EventDetails(
-                    eventId = "question-event", userWalletId = USER_WALLET_ID, categoryLabel = "Sports",
+                    eventId = "question-event",
+                    userWalletId = USER_WALLET_ID,
+                    categoryLabel = "Sports",
+                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
                     kind = PolymarketEventKind.Event,
                 ),
             )
@@ -2999,6 +3053,7 @@ internal class PolymarketMainModelTest {
         isSportsEnabled: Boolean = isPhaseTwoEnabled,
         isFastOrdersEnabled: Boolean = false,
         isCryptoUpDownEnabled: Boolean = false,
+        entrySourceConsumer: PredictionsEntrySourceConsumer = PredictionsEntrySourceConsumer.None,
     ): PolymarketMainModel {
         val featureToggles = mockk<PolymarketFeatureToggles> {
             every { isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
@@ -3050,6 +3105,7 @@ internal class PolymarketMainModelTest {
             paramsContainer = MutableParamsContainer(
                 value = PolymarketMainParams(
                     userWalletId = USER_WALLET_ID,
+                    entrySourceConsumer = entrySourceConsumer,
                 ),
             ),
             router = router,
@@ -3075,8 +3131,9 @@ internal class PolymarketMainModelTest {
                 featureToggles = featureToggles,
                 collateralCurrencyFactory = mockk(relaxed = true),
             ),
-            fastTradingBannerSource = fastTradingBannerSource,
+            fastTradingBannerFactory = fakeFastTradingBanner.factory(testScope.createTestingCoroutineDispatcherProvider()),
             remoteOnboardingStory = remoteOnboardingStory,
+            analyticsEventHandler = analyticsEventHandler,
             polymarketFeatureToggles = featureToggles,
             walletLinkGate = walletLinkGate,
             serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },
@@ -3206,6 +3263,161 @@ internal class PolymarketMainModelTest {
         // Assert
         verify(exactly = 1) { router.replaceAll(PolymarketRoute.Onboarding(userWalletId = USER_WALLET_ID)) }
     }
+
+    @Test
+    fun `GIVEN normal entry WHEN main model created and resumed and refreshed THEN sends MainScreenOpened once without Source`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onResume()
+            runCurrent()
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(PredictionsAnalyticsEvent.MainScreenOpened(source = null))
+            }
+            verify(exactly = 1) {
+                analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.MainScreenOpened::class))
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN deeplink entry WHEN main model created THEN sends MainScreenOpened with Deeplink Source`() = runTest {
+        // Arrange
+        val consumer = object : PredictionsEntrySourceConsumer {
+            private var pending: PredictionsAnalytics.EntrySource? = PredictionsAnalytics.EntrySource.Deeplink
+            override fun consume(): PredictionsAnalytics.EntrySource? = pending.also { pending = null }
+        }
+
+        // Act
+        val model = createModel(testScope = this, entrySourceConsumer = consumer)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Deeplink),
+            )
+        }
+        assertThat(consumer.consume()).isNull()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN unlinked wallet WHEN main model created THEN does not send MainScreenOpened`() = runTest {
+        // Arrange
+        coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns false
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.MainScreenOpened::class))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN main screen WHEN add funds clicked THEN sends ButtonAddFunds`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.balance.addFunds.onClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN restricted region WHEN add funds clicked THEN sends ButtonAddFunds`() = runTest {
+        // Arrange
+        coEvery { checkGeoblock() } returns PolymarketGeoblock.BLOCKED.right()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.balance.addFunds.onClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN withdraw availability loading WHEN withdraw clicked THEN does not send ButtonWithdraw`() = runTest {
+        // Arrange
+        coEvery { checkWithdrawAvailability(any(), any()) } coAnswers { awaitCancellation() }
+        statusFlow.value = activeStatus(depositAddress = DEPOSIT_ADDRESS, balance = "10")
+        val model = createModel(testScope = this)
+        runCurrent()
+
+        // Act
+        model.uiState.value.balance.withdraw.onClick()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.ButtonWithdraw::class))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN active balance and ready requisites WHEN withdraw clicked THEN sends ButtonWithdraw Available`() =
+        runTest {
+            // Arrange
+            statusFlow.value = activeStatus(
+                depositAddress = DEPOSIT_ADDRESS,
+                balance = "10",
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.balance.withdraw.onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.ButtonWithdraw(state = PredictionsAnalytics.WithdrawState.Available),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN unavailable withdraw WHEN withdraw clicked THEN sends ButtonWithdraw Unavailable AccountUnavailable`() =
+        runTest {
+            // Arrange
+            coEvery { checkWithdrawAvailability(any(), any()) } returns false
+            statusFlow.value = activeStatus(depositAddress = DEPOSIT_ADDRESS, balance = "10")
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.balance.withdraw.onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.ButtonWithdraw(
+                        state = PredictionsAnalytics.WithdrawState.Unavailable,
+                        reason = PredictionsAnalytics.WithdrawReason.AccountUnavailable,
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
 
     private companion object {
 

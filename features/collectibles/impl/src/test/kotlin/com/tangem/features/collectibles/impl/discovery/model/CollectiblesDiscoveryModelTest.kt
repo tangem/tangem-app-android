@@ -1,9 +1,11 @@
 package com.tangem.features.collectibles.impl.discovery.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
 import com.tangem.features.collectibles.impl.discovery.CollectiblesDiscoveryComponent
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchAction
@@ -55,6 +57,8 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CollectiblesDiscoveryModelTest {
 
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+
     private val getCategoriesUseCase: GetCollectibleGachaMachineCategoriesUseCase = mockk()
     private val modelCallbacks: CollectiblesDiscoveryComponent.ModelCallbacks = mockk(relaxed = true)
     private val getMachinesBatchFlowUseCase: GetCollectibleGachaMachinesBatchFlowUseCase = mockk()
@@ -80,7 +84,7 @@ internal class CollectiblesDiscoveryModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(getCategoriesUseCase, getMachinesBatchFlowUseCase, clearMachinesCacheUseCase)
+        clearMocks(getCategoriesUseCase, getMachinesBatchFlowUseCase, clearMachinesCacheUseCase, analyticsEventHandler)
         batchListState.value = createBatchListState(batches = emptyList(), status = PaginationStatus.None)
         coEvery { getCategoriesUseCase() } returns createCategories().right()
         every {
@@ -205,6 +209,60 @@ internal class CollectiblesDiscoveryModelTest {
 
         // Assert
         assertThat(fixture.actions).containsExactly(reload())
+    }
+
+    @Test
+    fun `GIVEN a category tab WHEN it is clicked THEN the chosen category is reported by id`() = runTest {
+        // Arrange
+        val fixture = startModel()
+
+        // Act
+        fixture.model.clickTab(id = "sports")
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(CollectiblesAnalyticsEvent.PacksCategoryChosen(categoryId = "sports"))
+        }
+    }
+
+    @Test
+    fun `GIVEN a selected category WHEN the All tab is clicked THEN all packs are reported`() = runTest {
+        // Arrange
+        val fixture = startModel()
+        fixture.model.clickTab(id = "sports")
+
+        // Act
+        fixture.model.clickTab(id = "all")
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(CollectiblesAnalyticsEvent.PacksCategoryChosen(categoryId = null))
+        }
+    }
+
+    @Test
+    fun `GIVEN a selected category WHEN it is clicked again THEN the choice is not reported again`() = runTest {
+        // Arrange
+        val fixture = startModel()
+        fixture.model.clickTab(id = "sports")
+
+        // Act
+        fixture.model.clickTab(id = "sports")
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(ofType<CollectiblesAnalyticsEvent.PacksCategoryChosen>()) }
+    }
+
+    @Test
+    fun `GIVEN the All tab is selected WHEN it is clicked THEN nothing is reported`() = runTest {
+        // Arrange
+        val fixture = startModel()
+
+        // Act
+        fixture.model.clickTab(id = "all")
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<CollectiblesAnalyticsEvent.PacksCategoryChosen>()) }
     }
 
     @Test
@@ -736,6 +794,7 @@ internal class CollectiblesDiscoveryModelTest {
 
     private fun TestScope.startModel(): Fixture {
         val model = CollectiblesDiscoveryModel(
+            analyticsEventHandler = analyticsEventHandler,
             dispatchers = createTestingCoroutineDispatcherProvider(),
             getCategoriesUseCase = getCategoriesUseCase,
             clearMachinesCacheUseCase = clearMachinesCacheUseCase,

@@ -744,14 +744,14 @@ internal class DefaultEarnVaultRepositoryTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN a send result WHEN reportSendResult THEN it is patched by the transaction hash`(
+        fun `GIVEN a send result WHEN reportSendResult THEN it is patched by the given id`(
             model: SendResultModel,
         ) = runTest {
             // Arrange
             coEvery { api.updateTransaction(any(), any(), any()) } returns ApiResponse.Success(createTransactionDto())
 
             // Act
-            val result = createRepository().reportSendResult(walletId, NETWORK, txHash = "0x02", result = model.result)
+            val result = createRepository().reportSendResult(walletId, NETWORK, id = "0x02", result = model.result)
 
             // Assert
             assertThat(result).isEqualTo(Unit.right())
@@ -764,7 +764,7 @@ internal class DefaultEarnVaultRepositoryTest {
             coEvery { api.updateTransaction(any(), any(), any()) } returns networkError()
 
             // Act
-            val result = createRepository().reportSendResult(walletId, NETWORK, "0x02", EarnVaultSendResult.Sent)
+            val result = createRepository().reportSendResult(walletId, NETWORK, "0x02", EarnVaultSendResult.Sent())
 
             // Assert
             assertThat(result).isEqualTo(EarnVaultError.Network(networkFailure).left())
@@ -772,8 +772,24 @@ internal class DefaultEarnVaultRepositoryTest {
 
         private fun provideTestModels() = listOf(
             SendResultModel(
-                result = EarnVaultSendResult.Sent,
+                result = EarnVaultSendResult.Sent(),
                 expected = EarnVaultUpdateTransactionBody(network = NETWORK, sendResult = EarnVaultSendResultDto.SENT),
+            ),
+            SendResultModel(
+                result = EarnVaultSendResult.Sent(txHash = "0x03"),
+                expected = EarnVaultUpdateTransactionBody(
+                    network = NETWORK,
+                    sendResult = EarnVaultSendResultDto.SENT,
+                    txHash = "0x03",
+                ),
+            ),
+            SendResultModel(
+                result = EarnVaultSendResult.Failed(error = "e".repeat(1001)),
+                expected = EarnVaultUpdateTransactionBody(
+                    network = NETWORK,
+                    sendResult = EarnVaultSendResultDto.FAILED,
+                    error = "e".repeat(1000),
+                ),
             ),
             SendResultModel(
                 result = EarnVaultSendResult.Failed(error = "nonce too low"),
@@ -876,6 +892,19 @@ internal class DefaultEarnVaultRepositoryTest {
         }
 
         @Test
+        fun `GIVEN id with path segments WHEN getTransaction THEN UnknownTransaction and api not called`() = runTest {
+            // Arrange
+            val repository = createRepository()
+
+            // Act
+            val result = repository.getTransaction("../positions")
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.UnknownTransaction.left())
+            coVerify(exactly = 0) { api.getTransaction(any()) }
+        }
+
+        @Test
         fun `GIVEN api error WHEN getTransaction THEN mapped error`() = runTest {
             // Arrange
             coEvery { api.getTransaction(any()) } returns networkError()
@@ -895,12 +924,15 @@ internal class DefaultEarnVaultRepositoryTest {
             receivedAmount: BigDecimal? = null,
         ) = EarnVaultTransaction(
             id = id,
+            vaultId = "gteth",
             type = EarnVaultTransactionType.DEPOSIT,
             amount = amount,
             receivedAmount = receivedAmount,
             status = EarnVaultTransactionStatus.SUBMITTED,
             txHash = txHash,
+            settlementTxHash = null,
             expectedBy = null,
+            completedAt = null,
             errorCode = EarnVaultTransactionErrorCode.UNKNOWN,
         )
     }

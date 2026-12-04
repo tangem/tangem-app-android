@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -148,7 +149,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         coEvery { getRecentBankAccountsUseCase(userWalletId, any()) } returns recentBankAccounts().right()
         coEvery { getBankOfframpOptionsUseCase(userWalletId, any()) } returns offrampOptions().right()
         every { paymentAccountStatusSupplier(userWalletId) } returns statusFlow
-        every { moneyAccountStatusSupplier(userWalletId) } returns flowOf(moneyAccountStatus(userWalletId))
+        every { moneyAccountStatusSupplier(userWalletId, USD) } returns flowOf(moneyAccountStatus(userWalletId))
         coEvery { paymentAccountStatusFetcher(userWalletId) } returns Unit.right()
         coEvery { moneyAccountStatusFetcher(userWalletId) } returns Unit.right()
         every {
@@ -901,7 +902,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         @Test
         fun `GIVEN money account without bank off-ramp channel WHEN model created THEN bank section unavailable`() {
             // Arrange
-            every { moneyAccountStatusSupplier(userWalletId) } returns
+            every { moneyAccountStatusSupplier(userWalletId, USD) } returns
                 flowOf(moneyAccountStatus(userWalletId, activeMoneyAccount(isBankOfframpAvailable = false)))
 
             // Act

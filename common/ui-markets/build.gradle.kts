@@ -47,7 +47,6 @@ dependencies {
     api(projects.domain.appCurrency.models)
     api(projects.domain.demo)
     api(projects.domain.models)
-    api(projects.domain.offramp)
     api(projects.domain.tokens)
     implementation(projects.domain.onramp.models)
     implementation(projects.domain.staking)
@@ -55,6 +54,7 @@ dependencies {
     // endregion
 
     // region Project - Features
+    implementation(projects.features.jointAccount.api)
     implementation(projects.features.staking.api)
     implementation(projects.features.onramp.api)
     implementation(projects.features.send.api)

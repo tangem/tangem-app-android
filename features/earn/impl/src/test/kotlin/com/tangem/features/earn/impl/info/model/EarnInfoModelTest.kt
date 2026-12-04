@@ -1610,7 +1610,6 @@ internal class EarnInfoModelTest {
             fiatAmount = null,
             fiatRate = BigDecimal("2000"),
             priceChange = null,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(

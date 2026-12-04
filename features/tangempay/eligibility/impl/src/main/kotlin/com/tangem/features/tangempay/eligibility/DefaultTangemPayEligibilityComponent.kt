@@ -82,10 +82,11 @@ internal class DefaultTangemPayEligibilityComponent @AssistedInject constructor(
                 userWalletId = params.userWalletId,
                 countryCode = route.countryCode,
                 regionCode = route.regionCode,
+                onWaitlistJoined = if (params.shouldPreserveStackThroughKyc) ::closeEligibility else null,
                 onSelectAnotherRegionClick = {
                     stackNavigation.replaceAll(EligibilityInnerRoute.Countries())
                 },
-                onCloseClick = router::pop,
+                onCloseClick = ::closeEligibility,
             ),
             waitlistComponentFactory = waitlistComponentFactory,
             analytics = analytics,
@@ -100,9 +101,12 @@ internal class DefaultTangemPayEligibilityComponent @AssistedInject constructor(
         params = ResidencyListComponent.Params(
             userWalletId = params.userWalletId,
             step = step,
-            onCloseClick = router::pop,
+            shouldPreserveStackThroughKyc = params.shouldPreserveStackThroughKyc,
+            onCloseClick = ::closeEligibility,
         ),
     )
+
+    private fun closeEligibility() = router.pop()
 
     private fun onChildBack() {
         if (childStack.value.backStack.isEmpty()) {

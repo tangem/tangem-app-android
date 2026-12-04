@@ -40,7 +40,7 @@ internal class BuybackBlockaidDelegateTest {
         // Assert
         assertThat(continued).isEmpty()
         verify(exactly = 1) { analyticsEventHandler.send(any()) }
-        verify(exactly = 1) { analyticsEventHandler.send(issue(mapOf("result_type" to "malicious", "classification" to "untrusted_contract"))) }
+        verify(exactly = 1) { analyticsEventHandler.send(issue(mapOf("Type" to "Malicious", "Classification" to "untrusted_contract"))) }
     }
 
     @Test
@@ -54,7 +54,7 @@ internal class BuybackBlockaidDelegateTest {
         // Assert
         assertThat(continued).containsExactly(pending)
         verify(exactly = 1) { analyticsEventHandler.send(any()) }
-        verify(exactly = 1) { analyticsEventHandler.send(issue(mapOf("result_type" to "warning", "classification" to "untrusted_contract"))) }
+        verify(exactly = 1) { analyticsEventHandler.send(issue(mapOf("Type" to "Warning", "Classification" to "untrusted_contract"))) }
     }
 
     @Test
@@ -66,7 +66,7 @@ internal class BuybackBlockaidDelegateTest {
         delegate.handle(pending)
 
         // Assert
-        verify(exactly = 1) { analyticsEventHandler.send(issue(mapOf("result_type" to "warning"))) }
+        verify(exactly = 1) { analyticsEventHandler.send(issue(mapOf("Type" to "Warning"))) }
     }
 
     @ParameterizedTest
@@ -87,7 +87,7 @@ internal class BuybackBlockaidDelegateTest {
 
     private fun MockKMatcherScope.issue(params: Map<String, String>) = match<AnalyticsEvent> { event ->
         event.category == "Collectibles Errors" &&
-            event.event == "Warning - Buyback Blockaid Issue" &&
+            event.event == "Blockaid Issue" &&
             event.params == params
     }
 

@@ -49,7 +49,6 @@ internal class CustomerMePlasticCardParsingTest {
                 country = "US",
                 phoneMask = "+1 ###-###-####",
                 email = "j.silverhand@gmail.com",
-                embossName = "JOHNNY SILVERHAND",
             ),
         )
     }

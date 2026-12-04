@@ -5,12 +5,14 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import com.tangem.common.BaseTestCase
+import com.tangem.common.constants.MoneyAccountBankOfframpRoute
 import com.tangem.common.constants.TangemPayBankRecipient
 import com.tangem.common.constants.TestConstants.SVS_SEED_PHRASE_12
 import com.tangem.common.constants.TestConstants.TANGEM_PAY_ELIGIBILITY_CHANNELS_SCENARIO
 import com.tangem.common.constants.TestConstants.TANGEM_PAY_ELIGIBILITY_SCENARIO
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
+import com.tangem.common.utils.findWireMockRequestBodies
 import com.tangem.common.utils.findWireMockRequestBodiesByPathPattern
 import com.tangem.common.utils.findWireMockRequestBodiesNewestFirst
 import com.tangem.common.utils.findWireMockRequestHeaderValuesNewestFirst
@@ -211,6 +213,32 @@ fun findLatestMoneyAccountBankingOrder(): MoneyAccountBankingOrder {
 }
 
 fun countMoneyAccountBankWithdrawRoutes(): Int = getWireMockRequestCount("POST", BANK_OFFRAMP_ROUTE_ENDPOINT)
+
+fun countMoneyAccountBankWithdrawRoutes(route: MoneyAccountBankOfframpRoute): Int =
+    findWireMockRequestBodies(method = "POST", urlPath = BANK_OFFRAMP_ROUTE_ENDPOINT)
+        .count { body -> body.toMoneyAccountBankOfframpRoute() == route }
+
+fun BaseTestCase.assertMoneyAccountBankWithdrawRouteSent(route: MoneyAccountBankOfframpRoute, countBefore: Int) {
+    awaitSuccess {
+        if (countMoneyAccountBankWithdrawRoutes(route) <= countBefore) {
+            throw AssertionError("The bank-offramp route $route should be sent")
+        }
+    }
+}
+
+private fun String.toMoneyAccountBankOfframpRoute(): MoneyAccountBankOfframpRoute? = runCatching {
+    val body = JSONObject(this)
+    val details = body.getJSONObject("bank_account").getJSONObject("details")
+    MoneyAccountBankOfframpRoute(
+        productInstanceId = body.getString("product_instance_id"),
+        rail = details.getString("rail"),
+        bankAccountType = details.getString("bank_account_type"),
+        beneficiaryType = details.getJSONObject("beneficiary").getString("type"),
+        isThirdParty = details.getBoolean("third_party"),
+        accountNumber = details.getString("account_number"),
+        routingNumber = details.getString("routing_number"),
+    )
+}.getOrNull()
 
 fun countMoneyAccountTransferSignRequests(): Int = getWireMockRequestCount("POST", GASLESS_SIGN_ENDPOINT_PATTERN)
 

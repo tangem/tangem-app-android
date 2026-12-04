@@ -117,7 +117,7 @@ internal class JointCosignRequestConverterTest {
     }
 
     @Test
-    fun `GIVEN a token sent through its module WHEN converted THEN a sending row that opens nothing`() {
+    fun `GIVEN a token sent through its module WHEN converted THEN a sending row that opens the operation`() {
         // Arrange
         val send = JointYieldIntent.Send(
             tokenContract = TOKEN_CONTRACT,
@@ -138,7 +138,7 @@ internal class JointCosignRequestConverterTest {
             "${StringsSigns.MINUS}1.00",
             ContentSubtitle.ExternalAddress(direction = ContentSubtitle.Direction.TO, rawAddress = RECIPIENT),
         ).inOrder()
-        assertThat(openedOperations).isEmpty()
+        assertThat(openedOperations).containsExactly(request.operation.operationId)
     }
 
     internal data class YieldModeModel(

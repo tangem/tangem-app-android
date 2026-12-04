@@ -6,10 +6,12 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
+import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
+import com.tangem.test.core.getEmittedValues
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -18,8 +20,11 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -303,7 +308,7 @@ internal class DefaultAdOfferServiceTest {
             runCurrent()
 
             // Assert
-            assertThat(service.state.value).isEqualTo(AdOfferState.Shown(FIRST_KEY))
+            assertThat(service.state.value).isEqualTo(AdOfferState.Shown(offer(FIRST_KEY)))
             assertThat(keyStore.get()).isEqualTo(SECOND_KEY)
             coVerify(exactly = 0) { loader.load(SECOND_KEY) }
         }
@@ -398,7 +403,7 @@ internal class DefaultAdOfferServiceTest {
 
             // Assert
             assertThat(actual).isTrue()
-            assertThat(service.state.value).isEqualTo(AdOfferState.Shown(FIRST_KEY))
+            assertThat(service.state.value).isEqualTo(AdOfferState.Shown(offer(FIRST_KEY)))
             assertThat(keyStore.get()).isNull()
         }
 
@@ -439,10 +444,133 @@ internal class DefaultAdOfferServiceTest {
                 runCurrent()
 
                 // Assert
-                assertThat(service.state.value).isEqualTo(AdOfferState.Shown(FIRST_KEY))
+                assertThat(service.state.value).isEqualTo(AdOfferState.Shown(offer(FIRST_KEY)))
                 assertThat(keyStore.get()).isEqualTo(SECOND_KEY)
                 coVerify(exactly = 0) { loader.load(SECOND_KEY) }
             }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class StartScreenOffer {
+
+        @Test
+        fun `GIVEN ready offer WHEN startScreenOffer THEN it comes without being taken`() = runTest {
+            // Arrange
+            val service = readyService()
+
+            // Act
+            val actual = service.startScreenOffer()
+
+            // Assert
+            assertThat(actual).isEqualTo(offer(FIRST_KEY).toUM())
+            assertThat(service.state.value).isEqualTo(AdOfferState.Ready(offer(FIRST_KEY)))
+            assertThat(keyStore.get()).isEqualTo(FIRST_KEY)
+        }
+
+        @Test
+        fun `GIVEN offer shown WHEN startScreenOffer THEN the shown offer comes back`() = runTest {
+            // Arrange
+            val service = shownService()
+
+            // Act
+            val actual = service.startScreenOffer()
+
+            // Assert
+            assertThat(actual).isEqualTo(offer(FIRST_KEY).toUM())
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no ready offer WHEN startScreenOffer THEN there is none`(model: NoStartScreenOfferModel) = runTest {
+            // Arrange
+            val service = model.createService(this)
+
+            // Act
+            val actual = service.startScreenOffer()
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        private fun provideTestModels() = listOf(
+            NoStartScreenOfferModel(
+                name = "toggle off with a stored key",
+                createService = {
+                    every { featureToggles.isAdLinkOfferEnabled } returns false
+                    keyStore.save(FIRST_KEY)
+                    startService()
+                },
+            ),
+            NoStartScreenOfferModel(name = "no key", createService = { startService() }),
+            NoStartScreenOfferModel(
+                name = "loading",
+                createService = {
+                    coEvery { loader.load(FIRST_KEY) } coAnswers { awaitCancellation() }
+                    readyService()
+                },
+            ),
+        )
+
+        @Test
+        fun `GIVEN ready offer WHEN claimStartScreenOffer twice THEN only the first takes it and erases its key`() =
+            runTest {
+                // Arrange
+                val service = readyService()
+
+                // Act
+                val actual = listOf(
+                    service.claimStartScreenOffer(FIRST_KEY.value),
+                    service.claimStartScreenOffer(FIRST_KEY.value),
+                )
+                runCurrent()
+
+                // Assert
+                assertThat(actual).containsExactly(true, false).inOrder()
+                assertThat(service.state.value).isEqualTo(AdOfferState.Shown(offer(FIRST_KEY)))
+                assertThat(keyStore.get()).isNull()
+            }
+    }
+
+    @Nested
+    inner class ReadyOffer {
+
+        @Test
+        fun `GIVEN an offer loaded and then shown WHEN readyOffer collected THEN it comes only while ready`() =
+            runTest {
+                // Arrange
+                val service = startService()
+                val emitted = getEmittedValues(service.readyOffer)
+
+                // Act
+                service.receive(FIRST_KEY)
+                runCurrent()
+                service.claim(FIRST_KEY)
+                runCurrent()
+
+                // Assert
+                assertThat(emitted).containsExactly(null, offer(FIRST_KEY).toUM(), null).inOrder()
+            }
+
+        @Test
+        fun `GIVEN ready offer WHEN another key received THEN it is dropped before the new one comes`() = runTest {
+            // Arrange
+            val secondLoad = CompletableDeferred<AdOfferLoadResult>()
+            coEvery { loader.load(SECOND_KEY) } coAnswers { secondLoad.await() }
+            val service = readyService()
+            val emitted = getEmittedValues(service.readyOffer)
+
+            // Act
+            service.receive(SECOND_KEY)
+            runCurrent()
+            val emittedWhileLoading = emitted.toList()
+            secondLoad.complete(AdOfferLoadResult.Loaded(offer(SECOND_KEY)))
+            runCurrent()
+
+            // Assert
+            assertThat(emittedWhileLoading).containsExactly(offer(FIRST_KEY).toUM(), null).inOrder()
+            assertThat(emitted).containsExactly(offer(FIRST_KEY).toUM(), null, offer(SECOND_KEY).toUM()).inOrder()
+        }
     }
 
     @Nested
@@ -507,6 +635,156 @@ internal class DefaultAdOfferServiceTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AwaitStartOffer {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN start situation WHEN awaitStartOffer THEN it returns once the offer is settled or time is up`(
+            model: AwaitStartOfferModel,
+        ) = runTest {
+            // Arrange
+            val service = createService()
+            model.arrange(this, service)
+            service.start()
+
+            // Act
+            service.awaitStartOffer()
+
+            // Assert
+            assertThat(currentTime).isEqualTo(model.expectedTime)
+            assertThat(service.state.value).isEqualTo(model.expectedState)
+        }
+
+        private fun provideTestModels() = listOf(
+            AwaitStartOfferModel(
+                name = "toggle off",
+                arrange = { every { featureToggles.isAdLinkOfferEnabled } returns false },
+                expectedTime = 0,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "no key, AppsFlyer responds at 300 ms",
+                arrange = { service ->
+                    backgroundScope.launch {
+                        delay(300)
+                        service.onAppsFlyerResponded()
+                    }
+                },
+                expectedTime = 300,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "no key, AppsFlyer silent",
+                arrange = {},
+                expectedTime = 1_000,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "no key, AppsFlyer responded on an earlier launch",
+                arrange = { keyStore.markAppsFlyerResponded() },
+                expectedTime = 0,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "no key, AppsFlyer responded before start",
+                arrange = { service -> service.onAppsFlyerResponded() },
+                expectedTime = 0,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "wallets load in 500 ms, AppsFlyer responded on an earlier launch",
+                arrange = {
+                    userWallets.value = null
+                    keyStore.markAppsFlyerResponded()
+                    backgroundScope.launch {
+                        delay(500)
+                        userWallets.value = emptyList()
+                    }
+                },
+                expectedTime = 500,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "stored key loads in 500 ms",
+                arrange = {
+                    keyStore.save(FIRST_KEY)
+                    loadFirstKeyIn(timeMillis = 500)
+                },
+                expectedTime = 500,
+                expectedState = AdOfferState.Ready(offer(FIRST_KEY)),
+            ),
+            AwaitStartOfferModel(
+                name = "stored key keeps loading",
+                arrange = {
+                    keyStore.save(FIRST_KEY)
+                    coEvery { loader.load(FIRST_KEY) } coAnswers { awaitCancellation() }
+                },
+                expectedTime = 2_000,
+                expectedState = AdOfferState.Loading(FIRST_KEY),
+            ),
+            AwaitStartOfferModel(
+                name = "AppsFlyer brings a key at 800 ms that loads in 700 ms",
+                arrange = { service ->
+                    loadFirstKeyIn(timeMillis = 700)
+                    backgroundScope.launch {
+                        delay(800)
+                        service.receive(FIRST_KEY)
+                        service.onAppsFlyerResponded()
+                    }
+                },
+                expectedTime = 1_500,
+                expectedState = AdOfferState.Ready(offer(FIRST_KEY)),
+            ),
+            AwaitStartOfferModel(
+                name = "link key received before start loads in 500 ms",
+                arrange = { service ->
+                    loadFirstKeyIn(timeMillis = 500)
+                    service.receive(FIRST_KEY)
+                    service.onAppsFlyerResponded()
+                },
+                expectedTime = 500,
+                expectedState = AdOfferState.Ready(offer(FIRST_KEY)),
+            ),
+        )
+
+        @Test
+        fun `GIVEN the wait has ended WHEN awaitStartOffer again THEN it returns at once`() = runTest {
+            // Arrange
+            val service = createService()
+            service.start()
+            service.awaitStartOffer()
+            val secondWaitStart = currentTime
+
+            // Act
+            service.awaitStartOffer()
+
+            // Assert
+            assertThat(currentTime).isEqualTo(secondWaitStart)
+        }
+
+        @Test
+        fun `GIVEN started service WHEN AppsFlyer responds THEN it is remembered for the next launches`() = runTest {
+            // Arrange
+            val service = startService()
+
+            // Act
+            service.onAppsFlyerResponded()
+            runCurrent()
+
+            // Assert
+            assertThat(keyStore.hasAppsFlyerResponded()).isTrue()
+        }
+
+        private fun loadFirstKeyIn(timeMillis: Long) {
+            coEvery { loader.load(FIRST_KEY) } coAnswers {
+                delay(timeMillis)
+                AdOfferLoadResult.Loaded(offer(FIRST_KEY))
+            }
+        }
+    }
+
     private fun TestScope.createService() = DefaultAdOfferService(
         featureToggles = featureToggles,
         keyStore = keyStore,
@@ -565,6 +843,22 @@ internal class DefaultAdOfferServiceTest {
         val result: AdOfferLoadResult,
         val expectedState: AdOfferState,
         val expectedStoredKey: AdOfferKey?,
+    ) {
+        override fun toString(): String = name
+    }
+
+    data class AwaitStartOfferModel(
+        val name: String,
+        val arrange: suspend TestScope.(DefaultAdOfferService) -> Unit,
+        val expectedTime: Long,
+        val expectedState: AdOfferState,
+    ) {
+        override fun toString(): String = name
+    }
+
+    data class NoStartScreenOfferModel(
+        val name: String,
+        val createService: suspend TestScope.() -> DefaultAdOfferService,
     ) {
         override fun toString(): String = name
     }

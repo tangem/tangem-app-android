@@ -2,10 +2,12 @@
 
 package com.tangem.features.tangempay.model
 
+import kotlinx.coroutines.CompletableDeferred
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -18,6 +20,7 @@ import com.tangem.domain.models.kyc.KycCase
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
+import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
@@ -27,6 +30,7 @@ import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
+import com.tangem.features.tangempay.components.TangemPayAllServicesItem
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
@@ -73,6 +77,7 @@ internal class TangemPayOnboardingModelTest {
     private val videoFactory: LoopingVideoController.Factory = mockk()
     private val selectWalletUseCase: SelectWalletUseCase = mockk()
     private val walletDeepLinkActionTrigger: WalletDeepLinkActionTrigger = mockk(relaxed = true)
+    private val issueMoneyAccount: IssueMoneyAccountUseCase = mockk()
 
     private val deeplink = "tangem://onboard-visa"
 
@@ -91,6 +96,7 @@ internal class TangemPayOnboardingModelTest {
             videoFactory,
             selectWalletUseCase,
             walletDeepLinkActionTrigger,
+            issueMoneyAccount,
         )
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns video
         coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet>(relaxed = true))
@@ -407,7 +413,7 @@ internal class TangemPayOnboardingModelTest {
                 emptyList()
             coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false) } returns
                 emptyList()
-            val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+            val model = createModel(PAYMENT_CARD_FROM_ALL_SERVICES)
             val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
             model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
             advanceUntilIdle()
@@ -432,7 +438,7 @@ internal class TangemPayOnboardingModelTest {
             coEvery { produceInitialDataUseCase(OFFER_WALLET_ID) } returns Unit.right()
             coEvery { repository.getCustomerInfo(OFFER_WALLET_ID) } returns
                 buildCustomerInfo(kycStatus = KycStatus.PENDING).right()
-            val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+            val model = createModel(PAYMENT_CARD_FROM_ALL_SERVICES)
             val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
             model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
             advanceUntilIdle()
@@ -464,7 +470,7 @@ internal class TangemPayOnboardingModelTest {
             coEvery { selectWalletUseCase(ADDED_WALLET_ID) } returns mockk<UserWallet>().right()
             val onPopped = slot<(Boolean) -> Unit>()
             every { router.popTo(route = WalletFeatureEntry, onComplete = capture(onPopped)) } returns Unit
-            val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+            val model = createModel(PAYMENT_CARD_FROM_ALL_SERVICES)
             val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
             model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
             advanceUntilIdle()
@@ -493,7 +499,7 @@ internal class TangemPayOnboardingModelTest {
                 listOf(offerWalletId)
             coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false) } returns
                 listOf(offerWalletId, customerWalletId)
-            val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+            val model = createModel(PAYMENT_CARD_FROM_ALL_SERVICES)
             val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
             model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
             advanceUntilIdle()
@@ -548,6 +554,37 @@ internal class TangemPayOnboardingModelTest {
                     entryPoint = model.expectedEntryPoint,
                 ),
             )
+        }
+        onboardingModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN USD account row in All Services WHEN model created THEN USD account onboarding event sent`() = runTest {
+        // Act
+        val model = createModel(USD_ACCOUNT_FROM_ALL_SERVICES)
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(
+                TangemPayAnalyticsEvents.UsdAccountOnboardingScreenOpened(
+                    source = AnalyticsParam.ScreensSources.AllServices,
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideEntriesOtherThanUsdAccount")
+    fun `GIVEN entry other than USD account row WHEN model created THEN USD account onboarding event not sent`(
+        model: EntryChannelModel,
+    ) = runTest {
+        // Act
+        val onboardingModel = createModel(model.params)
+
+        // Assert
+        verify(exactly = 0) {
+            analytics.send(ofType<TangemPayAnalyticsEvents.UsdAccountOnboardingScreenOpened>())
         }
         onboardingModel.onDestroy()
     }
@@ -659,7 +696,7 @@ internal class TangemPayOnboardingModelTest {
         coEvery { selectWalletUseCase(ADDED_WALLET_ID) } returns mockk<UserWallet>().right()
         val onPopped = slot<(Boolean) -> Unit>()
         every { router.popTo(route = WalletFeatureEntry, onComplete = capture(onPopped)) } returns Unit
-        val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+        val model = createModel(PAYMENT_CARD_FROM_ALL_SERVICES)
         advanceUntilIdle()
 
         // Act
@@ -679,7 +716,7 @@ internal class TangemPayOnboardingModelTest {
     fun `GIVEN added wallet with unfinished KYC WHEN selected THEN KYC opened`(kycStatus: KycStatus) = runTest {
         // Arrange
         coEvery { repository.getCustomerInfo(ADDED_WALLET_ID) } returns buildCustomerInfo(kycStatus).right()
-        val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+        val model = createModel(PAYMENT_CARD_FROM_ALL_SERVICES)
         advanceUntilIdle()
 
         // Act
@@ -705,7 +742,7 @@ internal class TangemPayOnboardingModelTest {
     fun `GIVEN customer info fails WHEN added wallet selected THEN error shown AND nothing opened`() = runTest {
         // Arrange
         coEvery { repository.getCustomerInfo(ADDED_WALLET_ID) } returns TangemPayApiError.Unspecified.left()
-        val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+        val model = createModel(PAYMENT_CARD_FROM_ALL_SERVICES)
         advanceUntilIdle()
 
         // Act
@@ -744,6 +781,9 @@ internal class TangemPayOnboardingModelTest {
         tariffPlan = null,
     )
 
+    private fun provideEntriesOtherThanUsdAccount() =
+        provideEntryChannelModels().filterNot { it.params == USD_ACCOUNT_FROM_ALL_SERVICES }
+
     private fun provideEntryChannelModels() = listOf(
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.FromBannerOnMain,
@@ -756,7 +796,12 @@ internal class TangemPayOnboardingModelTest {
             expectedEntryPoint = TangemPayEntryPoint.DETAILS,
         ),
         EntryChannelModel(
-            params = TangemPayOnboardingComponent.Params.FromAllServices,
+            params = PAYMENT_CARD_FROM_ALL_SERVICES,
+            expectedChannel = TangemPayAnalyticsEvents.EntryChannel.ALL_SERVICES,
+            expectedEntryPoint = TangemPayEntryPoint.ALL_SERVICES,
+        ),
+        EntryChannelModel(
+            params = USD_ACCOUNT_FROM_ALL_SERVICES,
             expectedChannel = TangemPayAnalyticsEvents.EntryChannel.ALL_SERVICES,
             expectedEntryPoint = TangemPayEntryPoint.ALL_SERVICES,
         ),
@@ -791,8 +836,46 @@ internal class TangemPayOnboardingModelTest {
         val expectedEntryPoint: TangemPayEntryPoint?,
     )
 
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `GIVEN approved Sell customer WHEN onboarding starts THEN issues USD account and replaces only Pay`(
+        isResidencyApproved: Boolean,
+    ) = runTest {
+        // Arrange
+        coEvery { produceInitialDataUseCase(OFFER_WALLET_ID) } returns Unit.right()
+        coEvery { repository.getCustomerInfo(OFFER_WALLET_ID) } returns
+            buildCustomerInfo(kycStatus = KycStatus.APPROVED).right()
+        val issuance = CompletableDeferred<Unit>()
+        coEvery { issueMoneyAccount(OFFER_WALLET_ID) } coAnswers { issuance.await().right() }
+
+        // Act
+        val model = createModel(
+            TangemPayOnboardingComponent.Params.FromUsdAccountSell(OFFER_WALLET_ID, isResidencyApproved),
+        )
+        advanceUntilIdle()
+        model.uiState.value.onBack()
+        verify(exactly = 0) { router.pop(any()) }
+        issuance.complete(Unit)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { analytics.send(ofType<TangemPayAnalyticsEvents.ActivationScreenOpened>()) }
+        coVerify(exactly = 1) { issueMoneyAccount(OFFER_WALLET_ID) }
+        verify(exactly = 1) {
+            router.replaceCurrent(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
+                    product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                ),
+                onComplete = any(),
+            )
+        }
+        verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
+        model.onDestroy()
+    }
+
     private fun TestScope.createModel(params: TangemPayOnboardingComponent.Params): TangemPayOnboardingModel {
         return TangemPayOnboardingModel(
+            issueMoneyAccount = issueMoneyAccount,
             paramsContainer = MutableParamsContainer(params),
             dispatchers = createTestingCoroutineDispatcherProvider(),
             analytics = analytics,
@@ -855,6 +938,12 @@ internal class TangemPayOnboardingModelTest {
         val OFFER_WALLET_ID = UserWalletId("011")
         val HOT_WALLET_ID = UserWalletId("033")
         val ADDED_WALLET_ID = UserWalletId("022")
+        val PAYMENT_CARD_FROM_ALL_SERVICES = TangemPayOnboardingComponent.Params.FromAllServices(
+            item = TangemPayAllServicesItem.PAYMENT_CARD,
+        )
+        val USD_ACCOUNT_FROM_ALL_SERVICES = TangemPayOnboardingComponent.Params.FromAllServices(
+            item = TangemPayAllServicesItem.USD_ACCOUNT,
+        )
         val DEEPLINK_ERROR = object : UniversalError {
             override val errorCode: Int = 0
         }

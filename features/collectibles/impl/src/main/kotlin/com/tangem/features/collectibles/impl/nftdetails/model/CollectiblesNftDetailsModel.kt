@@ -9,6 +9,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
@@ -20,6 +21,7 @@ import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.usecase.BuybackCollectibleUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleBuybackOfferUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleNftDetailsUseCase
@@ -64,6 +66,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val router: Router,
+    private val urlOpener: UrlOpener,
     private val messageSender: UiMessageSender,
     private val imagePreloader: ImagePreloader,
     private val clock: CollectiblesClock,
@@ -75,6 +78,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
 
     private val converter = CollectiblesNftDetailsConverter(
         isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+        isOwned = params.ownership == CollectibleNftOwnership.Owned,
     )
     private val nft = MutableStateFlow<CollectibleNft?>(null)
     private val buyback = MutableStateFlow<BuybackState>(BuybackState.Unavailable)
@@ -116,11 +120,20 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         bottomSheetNavigation.dismiss()
     }
 
+    fun onPhysicalDeliveryClick() {
+        if (isBuybackRunning()) return
+
+        bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.PhysicalDeliveryComingSoon)
+    }
+
+    fun onPhysicalDeliveryPartnerClick() {
+        urlOpener.openUrl(COLLECTOR_CRYPT_URL)
+    }
+
     fun onBuybackClick() {
         val offer = (buyback.value as? BuybackState.Available)?.offer ?: return
-        // The footer hides on the next clock tick only, so a tap may still land on an offer that just expired
-        if (offer.expiresAt?.isAfter(clock.now()) == false) {
-            buyback.value = BuybackState.Unavailable
+        if (offer.isExpired()) {
+            clock.tick()
             return
         }
 
@@ -185,7 +198,11 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     }
 
     private fun showCard(item: CollectibleInventoryItem) {
-        buyback.value = item.buybackOffer?.let(BuybackState::Available) ?: BuybackState.Unavailable
+        // An offer that expires on screen disables the button; one already expired when the card opens is not shown
+        buyback.value = item.buybackOffer
+            ?.takeUnless { it.isExpired() }
+            ?.let(BuybackState::Available)
+            ?: BuybackState.Unavailable
         nft.value = item.nft
         preloadCase(item.nft)
     }
@@ -225,6 +242,8 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
 
     private fun isBuybackRunning(): Boolean = buyback.value is BuybackState.InProgress
 
+    private fun CollectibleBuybackOffer.isExpired(): Boolean = expiresAt?.isAfter(clock.now()) == false
+
     private fun closeWithError() {
         showSnackbar(resourceReference(R.string.common_something_went_wrong))
         router.pop()
@@ -247,5 +266,9 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
                 ?.let { it.intrinsicHeight.toFloat() / it.intrinsicWidth }
                 ?: DEFAULT_CARD_ASPECT
         }
+    }
+
+    private companion object {
+        const val COLLECTOR_CRYPT_URL = "https://collectorcrypt.com"
     }
 }

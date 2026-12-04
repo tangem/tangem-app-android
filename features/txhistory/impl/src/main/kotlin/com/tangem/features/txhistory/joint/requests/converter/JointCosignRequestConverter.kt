@@ -39,13 +39,13 @@ internal class JointCosignRequestConverter(
         onClick = { onClick(request.operation.operationId) },
     )
 
-    // The sheet of a Yield Mode operation is not there yet, so its row opens nothing
+    // The sheet of switching Yield Mode is not there yet, so such a row opens nothing
     private fun yield(request: JointCosignRequest.Yield): TransactionItemUM = when (val intent = request.yield.intent) {
         is JointYieldIntent.Send -> sending(
             request = request,
             amountWei = intent.amountWei,
             recipient = request.recipient,
-            onClick = {},
+            onClick = { onClick(request.operation.operationId) },
         )
         is JointYieldIntent.Enable -> yieldMode(
             request = request,
@@ -61,6 +61,12 @@ internal class JointCosignRequestConverter(
             request = request.copy(balance = null),
             title = resourceReference(R.string.common_approving),
             direction = ContentSubtitle.Direction.TO,
+        )
+        // Never listed on its own: it only closes an operation whose fee is paid with a token in Yield Mode
+        is JointYieldIntent.Withdraw -> yieldMode(
+            request = request.copy(balance = null),
+            title = resourceReference(R.string.common_withdrawing),
+            direction = ContentSubtitle.Direction.FROM,
         )
     }
 

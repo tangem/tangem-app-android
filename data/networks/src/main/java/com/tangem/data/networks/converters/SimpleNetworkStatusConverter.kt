@@ -32,11 +32,6 @@ internal object SimpleNetworkStatusConverter : Converter<NetworkStatusDM, Simple
             derivationPath = derivationPath,
         )
 
-        val yieldSupplyStatusConverter = NetworkYieldSupplyStatusConverter(
-            blockchainId = blockchainId,
-            derivationPath = derivationPath,
-        )
-
         val status = when (value) {
             is NetworkStatusDM.Verified -> {
                 NetworkStatus.Verified(
@@ -44,7 +39,6 @@ internal object SimpleNetworkStatusConverter : Converter<NetworkStatusDM, Simple
                     amounts = amountsConverter.convert(value = value.amounts),
                     pendingTransactions = emptyMap(),
                     source = StatusSource.CACHE,
-                    yieldSupplyStatuses = yieldSupplyStatusConverter.convert(value = value.yieldSupplyStatuses),
                 )
             }
             is NetworkStatusDM.NoAccount -> {

@@ -5,8 +5,10 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.domain.core.lce.Lce
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.express.ExpressServiceFetcher
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.offramp.repository.OfframpRepository
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
@@ -102,7 +104,9 @@ internal class DefaultRampManagerTest {
         ): CryptoCurrencyStatus {
             val value: CryptoCurrencyStatus.Value = mockk(relaxed = true) {
                 every { this@mockk.amount } returns amount
-                every { this@mockk.yieldSupplyStatus } returns yieldSupplyStatus
+                every { this@mockk.contributions } returns listOfNotNull(
+                    yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+                )
             }
             return mockk {
                 every { currency } returns cryptoCurrencyFactory.ethereum

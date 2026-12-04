@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.TextShimmer
 import com.tangem.core.ui.components.marketprice.PriceChangeState
 import com.tangem.core.ui.components.text.applyBladeBrush
-import com.tangem.core.ui.ds.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds.placeholder.TextPlaceholder
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.extensions.resolveAnnotatedReference
@@ -55,7 +55,7 @@ private fun SubtitleContent(subtitleUM: TangemTokenRowUM.SubtitleUM.Content, mod
             visible = subtitleUM.badge != null,
         ) {
             val wrappedBadge = remember(this) { requireNotNull(subtitleUM.badge) }
-            TangemBadge(wrappedBadge)
+            TangemBadge(badgeUM = wrappedBadge)
         }
 
         Text(

@@ -19,13 +19,14 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
-import com.tangem.core.ui.components.*
+import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.res.TangemThemeRedesign
 import com.tangem.core.ui.test.OnrampOffersBlockTestTags
 import com.tangem.domain.onramp.model.OnrampPaymentMethod
+import com.tangem.domain.onramp.model.OnrampProcessingTime
 import com.tangem.domain.onramp.model.PaymentMethodType
 import com.tangem.features.marketing.api.MarketingBannerComponent
 import com.tangem.features.onramp.impl.R
@@ -220,9 +221,41 @@ internal fun RateBlock(rate: String, diff: TextReference?, isOfferUnavailable: B
     }
 }
 
+/**
+ * Express `maxDuration` wins over the hard-coded [PaymentMethodType.getProcessingSpeed] table. [processingTime] is null
+ * when the quote has no `maxDuration` or it is above the scale, and then [speed] decides the label.
+ */
 @Composable
-internal fun TimingBlock(speed: PaymentMethodType.PaymentSpeed) {
-    val timingText = when (speed) {
+internal fun TimingBlock(speed: PaymentMethodType.PaymentSpeed, processingTime: OnrampProcessingTime? = null) {
+    val timingText = if (processingTime != null) {
+        processingTimeText(processingTime)
+    } else {
+        paymentSpeedText(speed)
+    }
+
+    Text(
+        text = timingText,
+        style = TangemTheme.typography.caption2,
+        color = TangemTheme.colors3.text.secondary,
+        modifier = Modifier.testTag(OnrampOffersBlockTestTags.TIMING_TEXT),
+    )
+}
+
+@Suppress("MagicNumber")
+@Composable
+private fun processingTimeText(processingTime: OnrampProcessingTime): String = when (processingTime) {
+    OnrampProcessingTime.INSTANT -> stringResourceSafe(id = R.string.onramp_instant_status)
+    OnrampProcessingTime.FROM_3_TO_5_MIN -> stringResourceSafe(R.string.onramp_timing_minutes_range, 3, 5)
+    OnrampProcessingTime.FROM_5_TO_10_MIN -> stringResourceSafe(R.string.onramp_timing_minutes_range, 5, 10)
+    OnrampProcessingTime.FROM_10_TO_30_MIN -> stringResourceSafe(R.string.onramp_timing_minutes_range, 10, 30)
+    OnrampProcessingTime.UP_TO_1_HOUR -> pluralStringResourceSafe(id = R.plurals.onramp_timing_hours, count = 1, 1)
+    OnrampProcessingTime.UP_TO_1_DAY -> pluralStringResourceSafe(id = R.plurals.onramp_timing_days, count = 1, 1)
+    OnrampProcessingTime.UP_TO_3_DAYS -> pluralStringResourceSafe(id = R.plurals.onramp_timing_days, count = 3, 3)
+}
+
+@Composable
+private fun paymentSpeedText(speed: PaymentMethodType.PaymentSpeed): String {
+    return when (speed) {
         PaymentMethodType.PaymentSpeed.Instant -> {
             stringResourceSafe(id = R.string.onramp_instant_status)
         }
@@ -248,13 +281,6 @@ internal fun TimingBlock(speed: PaymentMethodType.PaymentSpeed) {
         }
         PaymentMethodType.PaymentSpeed.Unknown -> ""
     }
-
-    Text(
-        text = timingText,
-        style = TangemTheme.typography.caption2,
-        color = TangemTheme.colors3.text.secondary,
-        modifier = Modifier.testTag(OnrampOffersBlockTestTags.TIMING_TEXT),
-    )
 }
 
 @Composable
@@ -322,6 +348,7 @@ private fun OnrampOffersContentPreview() {
             rate = "0,00045334 BTC",
             diff = stringReference("–27%"),
             onBuyClicked = {},
+            processingTime = OnrampProcessingTime.FROM_5_TO_10_MIN,
         ),
         recommended = persistentListOf(
             OnrampOfferUM(
@@ -346,7 +373,7 @@ private fun OnrampOffersContentPreview() {
                     id = "card",
                     name = "Card",
                     imageUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/express/PaymentMethods/visa-mc.png",
-                    type = PaymentMethodType.CARD,
+                    type = PaymentMethodType.SEPA,
                 ),
                 providerId = "simplex",
                 providerName = "Simplex",

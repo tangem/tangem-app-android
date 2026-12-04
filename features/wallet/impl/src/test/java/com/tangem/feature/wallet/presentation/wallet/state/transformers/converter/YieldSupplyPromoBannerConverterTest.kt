@@ -12,6 +12,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -176,15 +177,20 @@ class YieldSupplyPromoBannerConverterTest {
             fiatAmount = BigDecimal.ZERO,
             fiatRate = BigDecimal.ONE,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = if (isYieldActive) {
-                YieldSupplyStatus(
-                    isActive = true,
-                    isInitialized = true,
-                    isAllowedToSpend = true,
-                    effectiveProtocolBalance = null,
+            contributions = if (isYieldActive) {
+                listOf(
+                    YieldSupplyContribution(
+                        status = YieldSupplyStatus(
+                            isActive = true,
+                            isInitialized = true,
+                            isAllowedToSpend = true,
+                            effectiveProtocolBalance = null,
+                        ),
+                        source = StatusSource.ACTUAL,
+                    ),
                 )
             } else {
-                null
+                emptyList()
             },
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
@@ -213,15 +219,20 @@ class YieldSupplyPromoBannerConverterTest {
             fiatAmount = null,
             fiatRate = null,
             priceChange = null,
-            yieldSupplyStatus = if (isYieldActive) {
-                YieldSupplyStatus(
-                    isActive = true,
-                    isInitialized = true,
-                    isAllowedToSpend = true,
-                    effectiveProtocolBalance = null,
+            contributions = if (isYieldActive) {
+                listOf(
+                    YieldSupplyContribution(
+                        status = YieldSupplyStatus(
+                            isActive = true,
+                            isInitialized = true,
+                            isAllowedToSpend = true,
+                            effectiveProtocolBalance = null,
+                        ),
+                        source = StatusSource.ACTUAL,
+                    ),
                 )
             } else {
-                null
+                emptyList()
             },
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),

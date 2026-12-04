@@ -54,7 +54,7 @@ internal class MoneyAccountMainBlockConverterTest {
     ) {
         // Arrange
         val status = AccountStatus.Money(
-            account = Account.Money(UserWalletId("0011")),
+            account = Account.Money(UserWalletId("0011"), MoneyAccountCurrency.USD),
             value = MoneyAccountStatusValue.Onboarding.Activating(
                 source = StatusSource.ACTUAL,
                 customerId = "customer",

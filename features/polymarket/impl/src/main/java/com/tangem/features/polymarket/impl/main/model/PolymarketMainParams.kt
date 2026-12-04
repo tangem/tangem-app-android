@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.main.model
 
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
 
 /**
  * Input of the Discovery feed.
@@ -10,4 +11,5 @@ import com.tangem.domain.models.wallet.UserWalletId
  */
 internal data class PolymarketMainParams(
     val userWalletId: UserWalletId,
+    val entrySourceConsumer: PredictionsEntrySourceConsumer = PredictionsEntrySourceConsumer.None,
 )

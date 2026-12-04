@@ -31,10 +31,16 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUnavailableMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
+import com.tangem.grow.datasource.gasless.models.Eip7702AuthorizationDTO
+import com.tangem.grow.datasource.gasless.models.FeeData
+import com.tangem.grow.datasource.gasless.models.GaslessTransactionData
+import com.tangem.grow.datasource.gasless.models.GaslessTransactionRequest
+import com.tangem.grow.datasource.gasless.models.TransactionData
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -541,6 +547,75 @@ internal class EarnVaultDtoTest {
                     """{"stepType":"requestRedeem","txHash":"0x02","rawTransaction":"0x02f9","nonce":13,""" +
                     """"replacesTxHash":"0x00"}]}""",
             )
+        }
+
+        @Test
+        fun `GIVEN gasless single call WHEN serialized THEN the payload is the gasless service request`() {
+            // Arrange
+            val body = EarnVaultRegisterTransactionsBody(
+                vaultId = "eth-enhanced-yield",
+                network = "ethereum",
+                address = "0xabc",
+                batchId = "b1",
+                feeMode = EarnVaultFeeModeDto.GASLESS,
+                gaslessPayload = json.encodeToJsonElement(
+                    GaslessTransactionRequest(
+                        gaslessTransaction = GaslessTransactionData(
+                            transaction = TransactionData(to = "0xv", value = "0", gasLimit = "230000", data = "0xba"),
+                            fee = FeeData(
+                                feeToken = "0xusdc",
+                                maxTokenFee = "500000",
+                                coinPriceInToken = "3000",
+                                feeTransferGasLimit = "60000",
+                                baseGas = "21000",
+                                feeReceiver = "0xfee",
+                            ),
+                            nonce = "7",
+                        ),
+                        signature = "0xsig",
+                        userAddress = "0xabc",
+                        chainId = 1,
+                        eip7702Auth = Eip7702AuthorizationDTO(
+                            chainId = 1,
+                            address = "0xexec",
+                            nonce = "3",
+                            yParity = 1,
+                            r = "0xr",
+                            s = "0xs",
+                        ),
+                    ),
+                ),
+            )
+
+            // Act
+            val actual = json.encodeToString(body)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                """{"vaultId":"eth-enhanced-yield","network":"ethereum","address":"0xabc","batchId":"b1",""" +
+                    """"feeMode":"gasless","gaslessPayload":{"gaslessTransaction":{""" +
+                    """"transaction":{"to":"0xv","value":"0","gasLimit":"230000","data":"0xba"},""" +
+                    """"fee":{"feeToken":"0xusdc","maxTokenFee":"500000","coinPriceInToken":"3000",""" +
+                    """"feeTransferGasLimit":"60000","baseGas":"21000","feeReceiver":"0xfee"},"nonce":"7"},""" +
+                    """"signature":"0xsig","userAddress":"0xabc","chainId":1,""" +
+                    """"eip7702auth":{"chainId":1,"address":"0xexec","nonce":"3","yParity":1,"r":"0xr","s":"0xs"}}}""",
+            )
+        }
+
+        @Test
+        fun `GIVEN gasless batch sent WHEN serialized THEN its hash is reported`() {
+            // Arrange
+            val body = EarnVaultUpdateTransactionBody(
+                network = "ethereum",
+                sendResult = EarnVaultSendResultDto.SENT,
+                txHash = "0x05",
+            )
+
+            // Act
+            val actual = json.encodeToString(body)
+
+            // Assert
+            assertThat(actual).isEqualTo("""{"network":"ethereum","sendResult":"sent","txHash":"0x05"}""")
         }
 
         @Test

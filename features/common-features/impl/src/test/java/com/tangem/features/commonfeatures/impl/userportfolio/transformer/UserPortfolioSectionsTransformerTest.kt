@@ -93,7 +93,6 @@ internal class UserPortfolioSectionsTransformerTest {
             networkAddress = NetworkAddress.Single(
                 defaultAddress = NetworkAddress.Address(type = NetworkAddress.Address.Type.Primary, value = SAFE),
             ),
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             sources = CryptoCurrencyStatus.Sources(),

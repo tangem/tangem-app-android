@@ -15,11 +15,13 @@ import com.tangem.blockchain.yieldsupply.providers.ethereum.factory.EthereumYiel
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyEnterCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyInitTokenCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyUpgradeToAndCallCallData
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.yield.supply.YieldSupplyTransactionRepository
 import io.mockk.clearMocks
@@ -261,23 +263,6 @@ internal class YieldSupplyApplyEnterAmountUseCaseTest {
     }
 
     @Test
-    fun `GIVEN uninitialized module without balance WHEN invoke THEN treats module as empty`() = runTest {
-        // Arrange
-        val enter = createTransaction(EthereumYieldSupplyEnterCallData(TOKEN_ADDRESS))
-        val status = createTokenStatus(
-            total = BigDecimal("3"),
-            yieldSupplyStatus = createYieldStatus(effectiveProtocolBalance = null, isInitialized = false),
-        )
-
-        // Act
-        val result = invokeUseCase(status = status, calls = listOf(enter), feeAmount = BigDecimal("1"))
-
-        // Assert
-        assertCalls(result, expected = listOf(enter.withEnterAmount(BigInteger("2000000"))))
-        coVerify(exactly = 0) { repository.getEffectiveProtocolBalance(any(), any()) }
-    }
-
-    @Test
     fun `GIVEN module balance read fails WHEN invoke THEN returns left`() = runTest {
         // Arrange
         val enter = createTransaction(EthereumYieldSupplyEnterCallData(TOKEN_ADDRESS))
@@ -426,7 +411,9 @@ internal class YieldSupplyApplyEnterAmountUseCaseTest {
                 fiatAmount = null,
                 fiatRate = null,
                 priceChange = null,
-                yieldSupplyStatus = yieldSupplyStatus,
+                contributions = listOfNotNull(
+                    yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+                ),
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(

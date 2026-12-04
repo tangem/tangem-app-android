@@ -19,15 +19,19 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.card.ScanCardProcessor
 import com.tangem.domain.card.models.ScanConfig
+import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.SaveWalletError
+import com.tangem.domain.common.wallets.error.UnlockWalletError
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.details.impl.R
 import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -40,6 +44,7 @@ import kotlin.coroutines.resume
 internal class UserWalletSaver @Inject constructor(
     private val scanCardProcessor: ScanCardProcessor,
     private val saveWalletUseCase: SaveWalletUseCase,
+    private val userWalletsListRepository: UserWalletsListRepository,
     private val coldUserWalletBuilderFactory: ColdUserWalletBuilder.Factory,
     private val messageSender: UiMessageSender,
     private val router: Router,
@@ -85,9 +90,7 @@ internal class UserWalletSaver @Inject constructor(
             },
             recover = { error ->
                 when (error) {
-                    is SaveWalletError.WalletAlreadySaved -> {
-                        selectUserWallet()
-                    }
+                    is SaveWalletError.WalletAlreadySaved -> openSavedWallet(userWallet.walletId, scanResponse)
                     is SaveWalletError.DataError,
                     is SaveWalletError.HotWalletsLimitReached,
                     -> {
@@ -117,7 +120,28 @@ internal class UserWalletSaver @Inject constructor(
         )
     }
 
-    private fun selectUserWallet() {
+    private suspend fun openSavedWallet(userWalletId: UserWalletId, scanResponse: ScanResponse) {
+        userWalletsListRepository.unlock(
+            userWalletId = userWalletId,
+            unlockMethod = UserWalletsListRepository.UnlockMethod.Scan(
+                scanResponse = scanResponse,
+                source = AnalyticsParam.ScreensSources.Settings,
+            ),
+        ).fold(
+            ifLeft = { error ->
+                if (error != UnlockWalletError.AlreadyUnlocked) {
+                    TangemLogger.e("Unable to unlock the already saved wallet: $error")
+                }
+                showWalletAlreadySavedDialog()
+            },
+            ifRight = {
+                userWalletsListRepository.select(userWalletId)
+                router.popTo<WalletFeatureEntry>()
+            },
+        )
+    }
+
+    private fun showWalletAlreadySavedDialog() {
         messageSender.send(
             message = DialogMessage(
                 message = resourceReference(R.string.user_wallet_list_error_wallet_already_saved),
