@@ -92,7 +92,9 @@ internal class JointOperationBannerConverter(
                 ),
                 subtitle = resourceReference(CoreUiR.string.joint_operation_banner_subtitle_yield_disable),
             )
-            is JointYieldIntent.Approve -> null
+            is JointYieldIntent.Approve,
+            is JointYieldIntent.Withdraw,
+            -> null
         }
     }
 

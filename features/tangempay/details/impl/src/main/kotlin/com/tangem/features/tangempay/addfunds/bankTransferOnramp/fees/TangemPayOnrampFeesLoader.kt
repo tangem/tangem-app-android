@@ -18,11 +18,12 @@ internal class TangemPayOnrampFeesLoader(
     val fees: StateFlow<TangemPayOnrampFeesUM>
         field = MutableStateFlow<TangemPayOnrampFeesUM>(TangemPayOnrampFeesUM.Loading)
 
-    private val converter = TangemPayOnrampFeesUMConverter(onRetryClick = ::retry)
-
     fun load() {
         scope.launch {
-            fees.value = converter.convert(getOnrampFeesUseCase(userWalletId = userWalletId, product = product))
+            fees.value = getOnrampFeesUseCase(userWalletId = userWalletId, product = product).fold(
+                ifLeft = { TangemPayOnrampFeesUM.Error(onRetryClick = ::retry) },
+                ifRight = TangemPayOnrampFeesUMConverter::convert,
+            )
         }
     }
 

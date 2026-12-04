@@ -221,6 +221,11 @@ sealed class SwapEvents(
         params = mapOf("Provider" to provider.name),
     )
 
+    class FilterProvider(filterType: String) : SwapEvents(
+        event = "Filter Provider",
+        params = mapOf(AnalyticsParam.Key.TYPE to filterType),
+    )
+
     /** [errorCode] is `-1` when the request got no response */
     class ProviderHidden(val provider: SwapProvider, val errorCode: Int) : SwapEvents(
         event = "Provider Hidden",

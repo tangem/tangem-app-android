@@ -31,6 +31,9 @@ data class SafeTx(
     val nonce: BigInteger,
 ) {
 
+    /** The most the Safe refunds the executor, in the smallest units of [gasToken] */
+    val maxRefund: BigInteger get() = gasPrice * (safeTxGas + baseGas)
+
     companion object {
         const val OPERATION_CALL = 0
 

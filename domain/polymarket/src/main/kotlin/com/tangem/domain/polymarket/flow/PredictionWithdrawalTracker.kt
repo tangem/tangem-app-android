@@ -1,5 +1,6 @@
 package com.tangem.domain.polymarket.flow
 
+import arrow.core.Either
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
 import com.tangem.domain.polymarket.interactor.PredictionWithdrawalFailure
@@ -49,7 +50,7 @@ class PredictionWithdrawalTracker(
             val record = readRecord(userWalletId) ?: return null
             record.transactionId?.let { return Step.Poll(batch = record.batch, transactionId = it) }
             val resent = submitInteractor.resend(userWalletId = userWalletId, walletId = userWalletId.stringValue)
-            if (resent.leftOrNull() !is PredictionWithdrawalFailure.WalletBusy) {
+            if (!resent.isRetryable()) {
                 return resent.fold(
                     ifLeft = { failure ->
                         TangemLogger.e("The recorded withdrawal could not be resent: $failure")
@@ -64,10 +65,17 @@ class PredictionWithdrawalTracker(
                     },
                 )
             }
-            TangemLogger.i("The recorded withdrawal waits for the deposit wallet to be released")
+            TangemLogger.i("The recorded withdrawal is not settled yet, retrying: ${resent.leftOrNull()}")
         }
-        TangemLogger.e("The recorded withdrawal was not resent: the wallet stayed busy")
+        TangemLogger.e("The recorded withdrawal was not resent: the wallet stayed busy or the resend unconfirmed")
         return null
+    }
+
+    private fun Either<PredictionWithdrawalFailure, *>.isRetryable(): Boolean = when (leftOrNull()) {
+        is PredictionWithdrawalFailure.WalletBusy,
+        PredictionWithdrawalFailure.Unconfirmed,
+        -> true
+        else -> false
     }
 
     private suspend fun readRecord(userWalletId: UserWalletId): PredictionWithdrawalRecord? =
@@ -117,6 +125,7 @@ class PredictionWithdrawalTracker(
             -> true
             PredictionWithdrawError.RelayerUnavailable,
             PredictionWithdrawError.Network,
+            PredictionWithdrawError.NoConnection,
             PredictionWithdrawError.Unauthorized,
             PredictionWithdrawError.WalletNotAuthorized,
             is PredictionWithdrawError.Unexpected,

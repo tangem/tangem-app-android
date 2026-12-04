@@ -10,7 +10,9 @@ import com.tangem.data.jointaccount.safe.JointYieldFixtures.INITIALIZATION
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.INIT_CALL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.MAX_FEE
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.MODULE
+import com.tangem.data.jointaccount.safe.JointYieldFixtures.FEE_WITHDRAWAL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.OPERATIONS
+import com.tangem.data.jointaccount.safe.JointYieldFixtures.WITHDRAW_CALL
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.RECIPIENT
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.SENDING
 import com.tangem.data.jointaccount.safe.JointYieldFixtures.SEND_CALL
@@ -47,7 +49,7 @@ internal class DefaultJointYieldPayloadCodecTest {
             assertThat(actual).isEqualTo(operation.second)
         }
 
-        private fun provideTestModels() = OPERATIONS
+        private fun provideTestModels() = OPERATIONS + (FEE_WITHDRAWAL to listOf(WITHDRAW_CALL))
     }
 
     @Nested
@@ -115,7 +117,7 @@ internal class DefaultJointYieldPayloadCodecTest {
             assertThat(actual).isEqualTo(INITIALIZATION)
         }
 
-        private fun provideTestModels() = OPERATIONS
+        private fun provideTestModels() = OPERATIONS + (FEE_WITHDRAWAL to listOf(WITHDRAW_CALL))
     }
 
     @Nested

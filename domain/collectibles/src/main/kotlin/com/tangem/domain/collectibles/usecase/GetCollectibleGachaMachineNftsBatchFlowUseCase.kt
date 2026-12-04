@@ -18,6 +18,6 @@ class GetCollectibleGachaMachineNftsBatchFlowUseCase @Inject constructor(
     )
 
     private companion object {
-        const val DEFAULT_BATCH_SIZE = 50
+        const val DEFAULT_BATCH_SIZE = 100
     }
 }

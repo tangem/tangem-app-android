@@ -69,6 +69,7 @@ internal class MoneyAccountStatusValueDMConverterTest {
         val failed = MoneyAccountStatusValue.Onboarding.Failed(
             source = StatusSource.ACTUAL,
             customerId = "customer-1",
+            reason = MoneyAccountStatusValue.Onboarding.Failed.Reason.REJECTED,
         )
 
         // Act
@@ -76,8 +77,55 @@ internal class MoneyAccountStatusValueDMConverterTest {
         val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
 
         // Assert
-        assertThat(cached).isEqualTo(MoneyAccountStatusValueDM.Failed(customerId = "customer-1"))
+        assertThat(cached).isEqualTo(
+            MoneyAccountStatusValueDM.Failed(
+                customerId = "customer-1",
+                reason = MoneyAccountStatusValueDM.Failed.ReasonDM.REJECTED,
+            ),
+        )
         assertThat(restored).isEqualTo(failed.copy(source = StatusSource.CACHE))
+    }
+
+    @Test
+    fun `GIVEN failed onboarding cached without reason WHEN restored THEN reason is unknown`() {
+        // Arrange
+        val cached = MoneyAccountStatusValueDM.Failed(customerId = "customer-1", reason = null)
+
+        // Act
+        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+
+        // Assert
+        val expected = MoneyAccountStatusValue.Onboarding.Failed(
+            source = StatusSource.CACHE,
+            customerId = "customer-1",
+            reason = MoneyAccountStatusValue.Onboarding.Failed.Reason.UNKNOWN,
+        )
+        assertThat(restored).isEqualTo(expected)
+    }
+
+    @Test
+    fun `GIVEN action required onboarding WHEN cached and restored THEN action required from cache`() {
+        // Arrange
+        val actionRequired = MoneyAccountStatusValue.Onboarding.ActionRequired(
+            source = StatusSource.ACTUAL,
+            customerId = "customer-1",
+            orderId = "order-1",
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE,
+        )
+
+        // Act
+        val cached = converter.convert(actionRequired)
+        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+
+        // Assert
+        assertThat(cached).isEqualTo(
+            MoneyAccountStatusValueDM.ActionRequired(
+                customerId = "customer-1",
+                orderId = "order-1",
+                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.SIGN_WALLET_MESSAGE,
+            ),
+        )
+        assertThat(restored).isEqualTo(actionRequired.copy(source = StatusSource.CACHE))
     }
 
     @Test

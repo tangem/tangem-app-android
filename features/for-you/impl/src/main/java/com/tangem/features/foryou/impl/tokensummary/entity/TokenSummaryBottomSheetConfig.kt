@@ -25,6 +25,9 @@ internal sealed interface TokenSummaryBottomSheetConfig {
      */
     data object AddToPortfolio : TokenSummaryBottomSheetConfig
 
+    /** Informational sheet explaining how the overall outlook is built from the indicators. */
+    data object OutlookInfo : TokenSummaryBottomSheetConfig
+
     /**
      * Informational sheet describing the tapped [indicatorType].
      *

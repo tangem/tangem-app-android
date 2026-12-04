@@ -1,24 +1,34 @@
 package com.tangem.data.tangempay.util
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.model.CustomerSummary
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountEur
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.CustomerStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.KycStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.spend.datasource.tangempay.models.response.CustomerSummaryResponse
 import com.tangem.test.core.ProvideTestModels
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CustomerSummaryConverterTest {
 
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
+    private val converter = CustomerSummaryConverter(moneyAccountFeatureToggles = moneyAccountFeatureToggles)
+
     @ParameterizedTest
     @ProvideTestModels
     fun convert(model: ConvertModel) {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns model.isEurEnabled
+
         // Act
-        val actual = CustomerSummaryConverter.convert(model.response)
+        val actual = converter.convert(model.response)
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
@@ -101,6 +111,81 @@ internal class CustomerSummaryConverterTest {
             ),
         ),
         ConvertModel(
+            name = "eur toggle off -> eur account skipped",
+            isEurEnabled = false,
+            response = createResponse(
+                bankingAccountEur = bankingAccountEur(
+                    activation = activation(status = "PROCESSING", step = "AWAITING_TERMS_ACCEPTANCE"),
+                ),
+            ),
+            expected = createExpected(moneyAccountEur = null),
+        ),
+        ConvertModel(
+            name = "eur toggle on and no eur account -> null",
+            response = createResponse(bankingAccountEur = null),
+            expected = createExpected(moneyAccountEur = null),
+        ),
+        ConvertModel(
+            name = "eur awaiting wallet signature -> mapped with order id",
+            response = createResponse(
+                bankingAccountEur = bankingAccountEur(
+                    id = EUR_ACCOUNT_ID,
+                    orderId = EUR_ORDER_ID,
+                    activation = activation(status = "PROCESSING", step = "AWAITING_WALLET_SIGNATURE"),
+                ),
+            ),
+            expected = createExpected(
+                moneyAccountEur = MoneyAccountEur(
+                    id = EUR_ACCOUNT_ID,
+                    orderId = EUR_ORDER_ID,
+                    activation = MoneyAccountEur.Activation(
+                        status = MoneyAccountEur.Activation.Status.PROCESSING,
+                        step = MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE,
+                        failureReason = null,
+                    ),
+                ),
+            ),
+        ),
+        ConvertModel(
+            name = "eur failed by expiry -> mapped",
+            response = createResponse(
+                bankingAccountEur = bankingAccountEur(
+                    orderId = EUR_ORDER_ID,
+                    activation = activation(status = "FAILED", step = "AWAITING_TERMS_ACCEPTANCE", failureReason = "EXPIRED"),
+                ),
+            ),
+            expected = createExpected(
+                moneyAccountEur = MoneyAccountEur(
+                    id = null,
+                    orderId = EUR_ORDER_ID,
+                    activation = MoneyAccountEur.Activation(
+                        status = MoneyAccountEur.Activation.Status.FAILED,
+                        step = MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE,
+                        failureReason = MoneyAccountEur.Activation.FailureReason.EXPIRED,
+                    ),
+                ),
+            ),
+        ),
+        ConvertModel(
+            name = "eur unrecognised values -> UNKNOWN",
+            response = createResponse(
+                bankingAccountEur = bankingAccountEur(
+                    activation = activation(status = "PAUSED", step = "AWAITING_KYC", failureReason = "RAIN_REJECTED"),
+                ),
+            ),
+            expected = createExpected(
+                moneyAccountEur = MoneyAccountEur(
+                    id = null,
+                    orderId = null,
+                    activation = MoneyAccountEur.Activation(
+                        status = MoneyAccountEur.Activation.Status.UNKNOWN,
+                        step = MoneyAccountEur.Activation.Step.UNKNOWN,
+                        failureReason = MoneyAccountEur.Activation.FailureReason.UNKNOWN,
+                    ),
+                ),
+            ),
+        ),
+        ConvertModel(
             name = "no account ids and no step -> nulls kept",
             response = createResponse(
                 paymentAccountId = null,
@@ -129,6 +214,7 @@ internal class CustomerSummaryConverterTest {
         val name: String,
         val response: CustomerSummaryResponse.Result,
         val expected: CustomerSummary,
+        val isEurEnabled: Boolean = true,
     ) {
         override fun toString(): String = name
     }
@@ -143,6 +229,7 @@ internal class CustomerSummaryConverterTest {
         bankingAccountId: String? = BANKING_ACCOUNT_ID,
         paymentActivation: CustomerSummaryResponse.Activation = activation(status = "COMPLETED"),
         bankingActivation: CustomerSummaryResponse.Activation = activation(status = "PROCESSING", step = "ISSUING"),
+        bankingAccountEur: CustomerSummaryResponse.BankingAccountEur? = bankingAccountEur(),
     ) = CustomerSummaryResponse.Result(
         customerId = CUSTOMER_ID,
         customerStatus = customerStatus,
@@ -157,12 +244,14 @@ internal class CustomerSummaryConverterTest {
             id = bankingAccountId,
             activation = bankingActivation,
         ),
-        bankingAccountEur = CustomerSummaryResponse.BankingAccountEur(
-            id = null,
-            orderId = null,
-            activation = activation(status = "NOT_STARTED"),
-        ),
+        bankingAccountEur = bankingAccountEur,
     )
+
+    private fun bankingAccountEur(
+        id: String? = null,
+        orderId: String? = null,
+        activation: CustomerSummaryResponse.Activation = activation(status = "NOT_STARTED"),
+    ) = CustomerSummaryResponse.BankingAccountEur(id = id, orderId = orderId, activation = activation)
 
     private fun createExpected(
         customerStatus: CustomerStatus = CustomerStatus.ACTIVE,
@@ -179,6 +268,15 @@ internal class CustomerSummaryConverterTest {
             step = MoneyAccountUsd.Activation.Step.ISSUING,
             failureReason = null,
         ),
+        moneyAccountEur: MoneyAccountEur? = MoneyAccountEur(
+            id = null,
+            orderId = null,
+            activation = MoneyAccountEur.Activation(
+                status = MoneyAccountEur.Activation.Status.NOT_STARTED,
+                step = null,
+                failureReason = null,
+            ),
+        ),
     ) = CustomerSummary(
         customerId = CUSTOMER_ID,
         customerStatus = customerStatus,
@@ -193,20 +291,14 @@ internal class CustomerSummaryConverterTest {
             id = bankingAccountId,
             activation = bankingActivation,
         ),
-        moneyAccountEur = CustomerSummary.MoneyAccountEur(
-            id = null,
-            orderId = null,
-            activation = CustomerSummary.MoneyAccountEur.Activation(
-                status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
-                step = null,
-                failureReason = null,
-            ),
-        ),
+        moneyAccountEur = moneyAccountEur,
     )
 
     private companion object {
         const val CUSTOMER_ID = "e363b338-6a30-4dff-95b7-ebd6188eb57b"
         const val PAYMENT_ACCOUNT_ID = "payment-account-id"
         const val BANKING_ACCOUNT_ID = "banking-account-id"
+        const val EUR_ACCOUNT_ID = "eur-account-id"
+        const val EUR_ORDER_ID = "eur-order-id"
     }
 }
