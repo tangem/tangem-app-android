@@ -359,7 +359,6 @@ internal class YieldSupplyWithdrawalClaimPreparerTest {
                     type = NetworkAddress.Address.Type.Primary,
                 ),
             ),
-            yieldSupplyStatus = null,
             sources = CryptoCurrencyStatus.Sources(),
         ),
     )

@@ -7,6 +7,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.NetworkAddress
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.staking.model.BalanceItem
 import com.tangem.domain.staking.model.BalanceType
 import com.tangem.domain.staking.model.StakingBalance
@@ -196,7 +197,7 @@ internal class CryptoCurrencyStatusExtTest {
         }
 
         @Test
-        fun `GIVEN yield supply status but no contributions WHEN getExtraBalanceOrNull THEN null`() {
+        fun `GIVEN only a yield contribution WHEN getExtraBalanceOrNull THEN zero`() {
             // Arrange
             val status = loaded(
                 amount = BigDecimal.TEN,
@@ -210,7 +211,7 @@ internal class CryptoCurrencyStatusExtTest {
             val actual = status.getExtraBalanceOrNull()
 
             // Assert
-            assertThat(actual).isNull()
+            assertThat(actual).isEqualTo(BigDecimal.ZERO)
         }
     }
 
@@ -229,12 +230,11 @@ internal class CryptoCurrencyStatusExtTest {
                 fiatAmount = fiatAmount,
                 fiatRate = fiatRate,
                 priceChange = BigDecimal.ZERO,
-                yieldSupplyStatus = yieldSupplyStatus,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = networkAddress(),
                 sources = CryptoCurrencyStatus.Sources(),
-                contributions = listOfNotNull(staking),
+                contributions = listOfNotNull(staking, yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) }),
             ),
         )
     }
@@ -252,7 +252,6 @@ internal class CryptoCurrencyStatusExtTest {
                 fiatAmount = fiatAmount,
                 fiatRate = fiatRate,
                 priceChange = null,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = networkAddress(),

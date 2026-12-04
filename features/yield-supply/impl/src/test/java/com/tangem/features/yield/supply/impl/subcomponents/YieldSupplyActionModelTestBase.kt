@@ -12,12 +12,14 @@ import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.account.status.usecase.GetFeePaidCryptoCurrencyStatusSyncUseCase
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.transaction.usecase.GetFeeUseCase
 import com.tangem.domain.transaction.models.AvailableFeeTokens
@@ -117,11 +119,16 @@ internal abstract class YieldSupplyActionModelTestBase {
             fiatAmount = BigDecimal.TEN,
             fiatRate = BigDecimal.ONE,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = YieldSupplyStatus(
-                isActive = true,
-                isInitialized = true,
-                isAllowedToSpend = true,
-                effectiveProtocolBalance = BigDecimal.ONE,
+            contributions = listOf(
+                YieldSupplyContribution(
+                    status = YieldSupplyStatus(
+                        isActive = true,
+                        isInitialized = true,
+                        isAllowedToSpend = true,
+                        effectiveProtocolBalance = BigDecimal.ONE,
+                    ),
+                    source = StatusSource.ACTUAL,
+                ),
             ),
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),

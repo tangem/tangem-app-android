@@ -6,7 +6,6 @@ import com.tangem.domain.models.getResultStatusSource
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.serialization.SerializedBigDecimal
-import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -56,9 +55,6 @@ data class CryptoCurrencyStatus(
 
         /** The network address */
         val networkAddress: NetworkAddress? get() = null
-
-        /** Yield supply status */
-        val yieldSupplyStatus: YieldSupplyStatus? get() = null
 
         /**
          * Extra balances folded into this currency's total, on top of [amount].
@@ -181,7 +177,6 @@ data class CryptoCurrencyStatus(
         override val fiatAmount: SerializedBigDecimal,
         override val fiatRate: SerializedBigDecimal,
         override val priceChange: SerializedBigDecimal,
-        override val yieldSupplyStatus: YieldSupplyStatus?,
         override val hasCurrentNetworkTransactions: Boolean,
         override val pendingTransactions: Set<TxInfo>,
         override val networkAddress: NetworkAddress,
@@ -209,7 +204,6 @@ data class CryptoCurrencyStatus(
         override val fiatAmount: SerializedBigDecimal?,
         override val fiatRate: SerializedBigDecimal?,
         override val priceChange: SerializedBigDecimal?,
-        override val yieldSupplyStatus: YieldSupplyStatus?,
         override val hasCurrentNetworkTransactions: Boolean,
         override val pendingTransactions: Set<TxInfo>,
         override val networkAddress: NetworkAddress,
@@ -231,7 +225,6 @@ data class CryptoCurrencyStatus(
     @Serializable
     data class NoQuote(
         override val amount: SerializedBigDecimal,
-        override val yieldSupplyStatus: YieldSupplyStatus?,
         override val hasCurrentNetworkTransactions: Boolean,
         override val pendingTransactions: Set<TxInfo>,
         override val networkAddress: NetworkAddress,
