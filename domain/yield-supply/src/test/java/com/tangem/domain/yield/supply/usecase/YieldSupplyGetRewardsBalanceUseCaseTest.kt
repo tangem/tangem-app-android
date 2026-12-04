@@ -61,7 +61,6 @@ class YieldSupplyGetRewardsBalanceUseCaseTest {
                 fiatAmount = null,
                 fiatRate = BigDecimal.ONE,
                 priceChange = null,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(
@@ -92,7 +91,6 @@ class YieldSupplyGetRewardsBalanceUseCaseTest {
                 fiatAmount = null,
                 fiatRate = BigDecimal.ONE,
                 priceChange = null,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(
@@ -122,7 +120,6 @@ class YieldSupplyGetRewardsBalanceUseCaseTest {
                 fiatAmount = null,
                 fiatRate = BigDecimal.ONE,
                 priceChange = null,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(
@@ -166,7 +163,6 @@ class YieldSupplyGetRewardsBalanceUseCaseTest {
                 fiatAmount = null,
                 fiatRate = BigDecimal.ONE,
                 priceChange = null,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(
@@ -271,7 +267,6 @@ class YieldSupplyGetRewardsBalanceUseCaseTest {
                 fiatAmount = amount.multiply(fiatRate),
                 fiatRate = fiatRate,
                 priceChange = BigDecimal("-0.000058200000000008245"),
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(
@@ -483,7 +478,6 @@ class YieldSupplyGetRewardsBalanceUseCaseTest {
                 fiatAmount = null,
                 fiatRate = BigDecimal.ONE,
                 priceChange = null,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(
@@ -536,7 +530,6 @@ class YieldSupplyGetRewardsBalanceUseCaseTest {
                 fiatAmount = null,
                 fiatRate = BigDecimal.ONE,
                 priceChange = null,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(

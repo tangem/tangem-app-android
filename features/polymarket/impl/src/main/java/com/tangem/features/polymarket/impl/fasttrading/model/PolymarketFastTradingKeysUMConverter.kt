@@ -32,7 +32,7 @@ import java.util.Locale
 
 internal class PolymarketFastTradingKeysUMConverter(
     private val thisDeviceName: String,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     locale: Locale = Locale.getDefault(),
 ) {
 

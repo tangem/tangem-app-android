@@ -61,6 +61,7 @@ import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTran
 import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTransformer.Section.EarnOpportunities
 import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTransformer.Section.PortfolioReview
 import com.tangem.features.foryou.impl.model.transformer.SetPortfolioReviewTransformer
+import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.staking.api.StakingFeatureEntry
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
@@ -102,6 +103,7 @@ internal class ForYouModel @Inject constructor(
     private val walletHeaderConverter: ForYouWalletHeaderConverter,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val earnOverviewSupplier: EarnOverviewSupplier,
+    private val forYouFeatureToggles: ForYouFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<ForYouComponent.Params>()
@@ -262,6 +264,7 @@ internal class ForYouModel @Inject constructor(
                 coinIndicators = indicators,
                 timeframe = selectedPeriod.timeframe,
                 isBalanceHidden = isBalanceHidden,
+                isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
             ).convert(selectedPortfolio)
 
             val earnOpportunitiesUM = ForYouEarnOpportunitiesConverter(

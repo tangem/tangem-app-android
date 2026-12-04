@@ -3,7 +3,9 @@ package com.tangem.domain.tangempay.usecase
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Activating.Step as ActivatingStep
+import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Failed.Reason as FailedReason
 import com.tangem.domain.tangempay.model.CustomerSummary
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd.Activation.FailureReason as MoneyAccountUsdFailureReason
 import com.tangem.domain.tangempay.model.MoneyAccountActivationState
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState
 import com.tangem.domain.tangempay.model.TangemPayCustomerState
@@ -73,6 +75,7 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
                 MoneyAccountStatusValue.Onboarding.Failed(
                     source = StatusSource.ACTUAL,
                     customerId = summary.customerId,
+                    reason = moneyAccount.reason.toFailedReason(),
                 )
             }
 
@@ -89,5 +92,11 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
             MoneyAccountActivationState.Completed,
             -> null
         }
+    }
+
+    private fun MoneyAccountUsdFailureReason.toFailedReason(): FailedReason = when (this) {
+        MoneyAccountUsdFailureReason.RAIN_REJECTED -> FailedReason.REJECTED
+        MoneyAccountUsdFailureReason.TECHNICAL -> FailedReason.TECHNICAL
+        MoneyAccountUsdFailureReason.UNKNOWN -> FailedReason.UNKNOWN
     }
 }

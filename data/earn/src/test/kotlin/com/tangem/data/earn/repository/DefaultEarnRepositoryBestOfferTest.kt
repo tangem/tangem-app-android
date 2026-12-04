@@ -24,6 +24,7 @@ import com.tangem.test.core.assertEither
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -37,7 +38,9 @@ internal class DefaultEarnRepositoryBestOfferTest {
 
     private val tangemTechApi: TangemTechApi = mockk()
 
-    private val repository = DefaultEarnRepository(
+    private var repository = createRepository()
+
+    private fun createRepository() = DefaultEarnRepository(
         tangemTechApi = tangemTechApi,
         dispatchers = TestingCoroutineDispatcherProvider(),
         userWalletsListRepository = mockk<UserWalletsListRepository>(),
@@ -52,6 +55,7 @@ internal class DefaultEarnRepositoryBestOfferTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(tangemTechApi)
+        repository = createRepository()
     }
 
     @ParameterizedTest
@@ -113,6 +117,72 @@ internal class DefaultEarnRepositoryBestOfferTest {
 
         // Assert
         assertThat(actual).isEqualTo(Either.Left(error))
+    }
+
+    @Test
+    fun `GIVEN a loaded best offer WHEN getBestOffer called again THEN returns it without a new request`() = runTest {
+        // Arrange
+        val earnResponse = createEarnResponse(apy = "0.24", type = "staking", tokenId = "eth", tokenName = "ETH")
+        stubFirstRow(type = "staking", response = response(items = listOf(earnResponse)))
+        val first = repository.getBestOffer(EarnType.STAKING)
+
+        // Act
+        val second = repository.getBestOffer(EarnType.STAKING)
+
+        // Assert
+        assertThat(second).isEqualTo(first)
+        coVerify(exactly = 1) { tangemTechApi.getEarnTokens(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN no offers loaded WHEN getBestOffer called again THEN returns null without a new request`() = runTest {
+        // Arrange
+        stubFirstRow(type = "yield", response = response(items = emptyList()))
+        repository.getBestOffer(EarnType.YIELD)
+
+        // Act
+        val actual = repository.getBestOffer(EarnType.YIELD)
+
+        // Assert
+        assertEither(actual, Either.Right(null))
+        coVerify(exactly = 1) { tangemTechApi.getEarnTokens(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the api failed WHEN getBestOffer called again THEN requests again`() = runTest {
+        // Arrange
+        val error = ApiResponseError.HttpException(
+            code = ApiResponseError.HttpException.Code.INTERNAL_SERVER_ERROR,
+            message = "boom",
+            errorBody = null,
+        )
+        @Suppress("UNCHECKED_CAST")
+        stubFirstRow(type = "yield", response = ApiResponse.Error(cause = error) as ApiResponse<EarnListResponse>)
+        repository.getBestOffer(EarnType.YIELD)
+        stubFirstRow(type = "yield", response = response(items = emptyList()))
+
+        // Act
+        val actual = repository.getBestOffer(EarnType.YIELD)
+
+        // Assert
+        assertEither(actual, Either.Right(null))
+        coVerify(exactly = 2) { tangemTechApi.getEarnTokens(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN a loaded staking offer WHEN getBestOffer for yield THEN requests yield`() = runTest {
+        // Arrange
+        val staking = createEarnResponse(apy = "0.24", type = "staking", tokenId = "eth", tokenName = "ETH")
+        stubFirstRow(type = "staking", response = response(items = listOf(staking)))
+        stubFirstRow(type = "yield", response = response(items = emptyList()))
+        repository.getBestOffer(EarnType.STAKING)
+
+        // Act
+        val actual = repository.getBestOffer(EarnType.YIELD)
+
+        // Assert
+        assertEither(actual, Either.Right(null))
+        coVerify(exactly = 2) { tangemTechApi.getEarnTokens(any(), any(), any(), any(), any(), any()) }
     }
 
     internal data class TypeModel(val type: EarnType, val apiType: String)

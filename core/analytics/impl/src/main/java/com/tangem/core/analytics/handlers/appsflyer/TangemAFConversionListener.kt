@@ -4,6 +4,7 @@ import com.appsflyer.AppsFlyerConversionListener
 import com.tangem.core.analytics.api.AppsFlyerConversionDataHandler
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.domain.appsflyer.AppsFlyerDeeplink
 import com.tangem.domain.wallets.models.ReferralParamValidator
 import com.tangem.utils.logging.TangemLogger
@@ -15,30 +16,33 @@ internal class TangemAFConversionListener @Inject constructor(
     private val googleAdsConversionDataReporter: GoogleAdsConversionDataReporter,
     private val conversionDataHandlers: Set<@JvmSuppressWildcards AppsFlyerConversionDataHandler>,
     private val linkParamsHandlers: Set<@JvmSuppressWildcards AppsFlyerLinkParamsHandler>,
+    private val responseHandlers: Set<@JvmSuppressWildcards AppsFlyerResponseHandler>,
 ) : AppsFlyerConversionListener {
 
     override fun onConversionDataSuccess(p0: Map<String?, Any?>?) {
         TangemLogger.i("AppsFlyer conversion data success: ${p0.orEmpty()}")
 
-        if (p0 == null) return
+        if (p0 != null) {
+            googleAdsConversionDataReporter.handle(conversionData = p0)
 
-        googleAdsConversionDataReporter.handle(conversionData = p0)
+            val conversionData = p0.withTangemPayCampaignDeepLink()
+            conversionDataHandlers.forEach { it.handle(conversionData = conversionData) }
 
-        val conversionData = p0.withTangemPayCampaignDeepLink()
-        conversionDataHandlers.forEach { it.handle(conversionData = conversionData) }
-
-        // The SDK replays the cached install payload on every app open; only the first launch carries a new click
-        if (conversionData[IS_FIRST_LAUNCH]?.toString() == "true") {
-            val deepLink = conversionData.toDeferredDeepLink()
-            linkParamsHandlers.forEach { handler ->
-                runCatching { handler.handle(deepLink = deepLink) }
-                    .onFailure { TangemLogger.e("AppsFlyer link params handler failed", it) }
+            // The SDK replays the cached install payload on every app open; only the first launch carries a new click
+            if (conversionData[IS_FIRST_LAUNCH]?.toString() == "true") {
+                val deepLink = conversionData.toDeferredDeepLink()
+                linkParamsHandlers.forEach { handler ->
+                    runCatching { handler.handle(deepLink = deepLink) }
+                        .onFailure { TangemLogger.e("AppsFlyer link params handler failed", it) }
+                }
             }
         }
+        responseHandlers.forEach(AppsFlyerResponseHandler::onResponded)
     }
 
     override fun onConversionDataFail(p0: String?) {
         TangemLogger.e("AppsFlyer conversion data failure: ${p0.orEmpty()}")
+        responseHandlers.forEach(AppsFlyerResponseHandler::onResponded)
     }
 
     override fun onAppOpenAttribution(p0: Map<String?, String?>?) {

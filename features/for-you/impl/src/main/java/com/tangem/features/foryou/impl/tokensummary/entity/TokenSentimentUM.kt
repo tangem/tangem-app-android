@@ -23,6 +23,8 @@ internal sealed class TokenSentimentUM {
         val scaleMax: Int,
         val lastUpdate: TextReference,
         override val indicators: ImmutableList<TokenIndicatorUM>,
+        /** Whether the (i) next to the header, explaining how the outlook is built, is shown. */
+        val isOutlookInfoVisible: Boolean = false,
     ) : TokenSentimentUM()
 
     /** No sentiment to show. The subtype carries the reason, which drives the message shown to the user. */
@@ -30,6 +32,9 @@ internal sealed class TokenSentimentUM {
 
         /** Explains to the user why the sentiment is missing. */
         abstract val message: TextReference
+
+        /** Whether the empty scale bar is drawn under the [message]. */
+        open val hasScale: Boolean = true
 
         /**
          * Indicators never arrived from the backend — nothing about the token could be loaded, not even the
@@ -48,6 +53,25 @@ internal sealed class TokenSentimentUM {
             override val indicators: ImmutableList<TokenIndicatorUM>,
         ) : Empty() {
             override val message: TextReference = resourceReference(R.string.token_summary_outlook_is_not_available)
+        }
+
+        /**
+         * Fewer than the minimum of indicators loaded, so no outlook is calculated. Rows keep the loaded
+         * indicators and show "None" for the rest.
+         */
+        data class NotEnoughIndicators(
+            override val indicators: ImmutableList<TokenIndicatorUM>,
+        ) : Empty() {
+            override val message: TextReference = resourceReference(R.string.token_summary_not_enough_indicators)
+            override val hasScale: Boolean = false
+        }
+
+        /** The request failed or the token is missing in the response; every row shows "None". */
+        data class CantLoadData(
+            override val indicators: ImmutableList<TokenIndicatorUM>,
+        ) : Empty() {
+            override val message: TextReference = resourceReference(R.string.token_summary_can_not_load_token)
+            override val hasScale: Boolean = false
         }
     }
 

@@ -265,7 +265,6 @@ internal class DefaultCurrencyChecksRepositoryTest {
         fiatAmount = BigDecimal(amount),
         fiatRate = BigDecimal.ONE,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = mockk(relaxed = true),

@@ -52,7 +52,7 @@ class ManagePolymarketSessionKeyInteractor(
     private val depositWalletLock: PolymarketDepositWalletLock,
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
     private val walletRelinker: PolymarketWalletRelinker,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     private val relay = PolymarketSessionKeyRelay(sessionKeyRepository, polymarketRepository, clock)

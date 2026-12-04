@@ -1,14 +1,18 @@
 package com.tangem.domain.polymarket.flow
 
 import app.cash.turbine.test
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PredictionBalancePollingConfig
+import com.tangem.domain.polymarket.usecase.ReconcilePredictionDepositsUseCase
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +23,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import kotlin.time.Duration.Companion.minutes
@@ -27,16 +32,18 @@ import kotlin.time.Duration.Companion.seconds
 internal class DefaultPredictionFundingWindowTest {
 
     private val statusSupplier: PredictionAccountStatusSupplier = mockk()
+    private val reconcileDeposits: ReconcilePredictionDepositsUseCase = mockk()
 
     private val status = MutableStateFlow<PredictionAccountStatusValue>(createActive(BigDecimal("1.00")))
     private var now = 1_000_000L
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(statusSupplier)
+        clearMocks(statusSupplier, reconcileDeposits)
         status.value = createActive(BigDecimal("1.00"))
         now = 1_000_000L
         every { statusSupplier(WALLET_ID) } returns status
+        coEvery { reconcileDeposits(any()) } returns Unit.right()
     }
 
     @Test
@@ -324,8 +331,144 @@ internal class DefaultPredictionFundingWindowTest {
         watching.cancel()
     }
 
+    @Nested
+    inner class DepositScan {
+
+        @Test
+        fun `GIVEN a window opened by an order WHEN the balance changes THEN no deposits scan is requested`() =
+            runTest {
+                // Arrange
+                val window = createWindow()
+                val watching = launch { window.watch(WALLET_ID) }
+                window.open(WALLET_ID)
+                runCurrent()
+
+                // Act
+                status.value = createActive(BigDecimal("3.00"))
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 0) { reconcileDeposits(any()) }
+                watching.cancel()
+            }
+
+        @Test
+        fun `GIVEN a deposit window WHEN the balance changes THEN a deposits scan is requested`() = runTest {
+            // Arrange
+            val window = createWindow()
+            val watching = launch { window.watch(WALLET_ID) }
+            window.openForDeposit(WALLET_ID)
+            runCurrent()
+
+            // Act
+            status.value = createActive(BigDecimal("3.00"))
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
+            watching.cancel()
+        }
+
+        @Test
+        fun `GIVEN a deposit window WHEN the balance never changes THEN a deposits scan is requested on the deadline`() =
+            runTest {
+                // Arrange
+                val window = createWindow()
+                val watching = launch { window.watch(WALLET_ID) }
+                window.openForDeposit(WALLET_ID)
+                runCurrent()
+
+                // Act
+                advanceTimeBy(2.minutes.inWholeMilliseconds + 1)
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
+                watching.cancel()
+            }
+
+        @Test
+        fun `GIVEN a deposit window counting WHEN watching resumes after the deadline THEN a deposits scan is requested`() =
+            runTest {
+                // Arrange
+                val window = createWindow()
+                window.openForDeposit(WALLET_ID)
+                val firstWatch = launch { window.watch(WALLET_ID) }
+                runCurrent()
+                firstWatch.cancel()
+                now += 3.minutes.inWholeMilliseconds
+
+                // Act
+                val secondWatch = launch { window.watch(WALLET_ID) }
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
+                secondWatch.cancel()
+            }
+
+        @Test
+        fun `GIVEN a deposit sent longer ago than the max age WHEN watching starts THEN a deposits scan is requested`() =
+            runTest {
+                // Arrange
+                val window = createWindow()
+                window.openForDeposit(WALLET_ID)
+                now += 10.minutes.inWholeMilliseconds + 1
+
+                // Act
+                val watching = launch { window.watch(WALLET_ID) }
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
+                watching.cancel()
+            }
+
+        @Test
+        fun `GIVEN a deposit window WHEN an order opens the window too THEN one deposits scan is requested`() =
+            runTest {
+                // Arrange
+                val window = createWindow()
+                val watching = launch { window.watch(WALLET_ID) }
+                window.openForDeposit(WALLET_ID)
+                runCurrent()
+                advanceTimeBy(30.seconds.inWholeMilliseconds)
+
+                // Act
+                window.open(WALLET_ID)
+                runCurrent()
+                status.value = createActive(BigDecimal("3.00"))
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
+                watching.cancel()
+            }
+
+        @Test
+        fun `GIVEN a deposit window counting WHEN it is opened again THEN one deposits scan is requested`() = runTest {
+            // Arrange
+            val window = createWindow()
+            val watching = launch { window.watch(WALLET_ID) }
+            window.openForDeposit(WALLET_ID)
+            runCurrent()
+            advanceTimeBy(30.seconds.inWholeMilliseconds)
+
+            // Act
+            window.openForDeposit(WALLET_ID)
+            runCurrent()
+            status.value = createActive(BigDecimal("3.00"))
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
+            watching.cancel()
+        }
+    }
+
     private fun TestScope.createWindow() = DefaultPredictionFundingWindow(
         predictionAccountStatusSupplier = statusSupplier,
+        reconcileDeposits = reconcileDeposits,
         config = PredictionBalancePollingConfig(fundingWindow = 2.minutes, fundingWindowMaxAge = 10.minutes),
         appScope = TestAppCoroutineScope(coroutineContext = StandardTestDispatcher(testScheduler)),
         currentTimeMillis = { now },
