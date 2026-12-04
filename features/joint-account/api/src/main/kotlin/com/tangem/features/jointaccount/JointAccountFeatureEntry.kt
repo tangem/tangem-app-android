@@ -15,6 +15,7 @@ sealed interface JointAccountFeatureEntry : FeatureEntry {
             AddAccount,
             MainScreen,
             AllServices,
+            Deeplink,
         }
     }
 
