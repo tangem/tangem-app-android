@@ -120,7 +120,7 @@ internal class ProductActivationTrackerTest {
                     reason = CustomerSummary.PaymentAccount.Activation.FailureReason.RAIN_REJECTED,
                 ),
                 moneyAccount = MoneyAccountActivationState.Failed(
-                    reason = CustomerSummary.MoneyAccount.Activation.FailureReason.TECHNICAL,
+                    reason = CustomerSummary.MoneyAccountUsd.Activation.FailureReason.TECHNICAL,
                 ),
             ),
             orderedProducts = BOTH,
@@ -134,7 +134,7 @@ internal class ProductActivationTrackerTest {
             state = accounts(
                 paymentAccount = PaymentAccountActivationState.Unavailable,
                 moneyAccount = MoneyAccountActivationState.Failed(
-                    reason = CustomerSummary.MoneyAccount.Activation.FailureReason.RAIN_REJECTED,
+                    reason = CustomerSummary.MoneyAccountUsd.Activation.FailureReason.RAIN_REJECTED,
                 ),
             ),
             orderedProducts = BOTH,
@@ -170,6 +170,22 @@ internal class ProductActivationTrackerTest {
             state = BOTH_ACTIVE,
             orderedProducts = setOf(TangemPayProduct.PAYMENT_ACCOUNT),
             expectedOnState = listOf(event(Product.CARD, ActivationResult.ACTIVE)),
+        ),
+        StateModel(
+            name = "eur account ordered",
+            state = BOTH_ACTIVE,
+            orderedProducts = BOTH + TangemPayProduct.BANKING_ACCOUNT_EUR,
+            expectedOnState = listOf(
+                event(Product.CARD, ActivationResult.ACTIVE),
+                event(Product.ACCOUNT, ActivationResult.ACTIVE),
+            ),
+        ),
+        StateModel(
+            name = "only eur account ordered",
+            state = TangemPayCustomerState.KycRequired,
+            orderedProducts = setOf(TangemPayProduct.BANKING_ACCOUNT_EUR),
+            expectedOnState = emptyList(),
+            expectedOnStop = emptyList(),
         ),
         StateModel(
             name = "verification declined",

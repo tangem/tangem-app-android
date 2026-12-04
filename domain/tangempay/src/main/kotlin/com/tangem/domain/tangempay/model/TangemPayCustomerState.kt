@@ -56,7 +56,7 @@ sealed interface MoneyAccountActivationState {
     }
 
     data class Failed(
-        val reason: CustomerSummary.MoneyAccount.Activation.FailureReason,
+        val reason: CustomerSummary.MoneyAccountUsd.Activation.FailureReason,
     ) : MoneyAccountActivationState
 
     data object Completed : MoneyAccountActivationState

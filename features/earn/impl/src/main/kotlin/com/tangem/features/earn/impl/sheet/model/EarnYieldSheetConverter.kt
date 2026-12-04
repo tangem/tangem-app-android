@@ -1,9 +1,7 @@
 package com.tangem.features.earn.impl.sheet.model
 
-import androidx.annotation.StringRes
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
-import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -15,8 +13,8 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
 import com.tangem.features.earn.impl.sheet.ui.state.EarnYieldRowUM
 import com.tangem.features.earn.impl.sheet.ui.state.EarnYieldSheetUM
+import com.tangem.features.earn.impl.ui.toBadge
 import com.tangem.features.earn.product.api.product.EarnProductSummary
-import com.tangem.features.earn.product.api.product.EarnRisk
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
@@ -93,20 +91,8 @@ internal class EarnYieldSheetConverter @Inject constructor(
                 null
             },
             caption = resourceReference(R.string.eth_yield_start_earning).takeIf { position == null },
-            risk = summary.risk?.toBadge(),
+            risk = summary.risk?.toBadge(lowStatus = TangemBadge.Status.Success),
             onClick = { intents.onActionClick(summary.productId, summary.onClickAction) },
         )
     }
-
-    private fun EarnRisk.toBadge() = when (this) {
-        EarnRisk.Low -> riskBadge(R.string.earn_risk_low, TangemBadge.Status.Success)
-        EarnRisk.Medium -> riskBadge(R.string.earn_risk_medium, TangemBadge.Status.Warning)
-        EarnRisk.High -> riskBadge(R.string.earn_risk_high, TangemBadge.Status.Error)
-    }
-
-    private fun riskBadge(@StringRes title: Int, status: TangemBadge.Status) = TangemBadgeUM(
-        text = resourceReference(title),
-        status = status,
-        size = TangemBadge.Size.X4,
-    )
 }

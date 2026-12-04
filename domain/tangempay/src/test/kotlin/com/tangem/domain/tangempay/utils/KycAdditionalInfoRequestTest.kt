@@ -6,7 +6,7 @@ import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.tangempay.model.CustomerInfo
 import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.model.CustomerSummary.CustomerStatus
-import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
@@ -95,10 +95,19 @@ internal class KycAdditionalInfoRequestTest {
             ),
             cards = CustomerSummary.Cards(active = 0, frozen = 0, pending = 0),
         ),
-        moneyAccount = MoneyAccount(
+        moneyAccountUsd = MoneyAccountUsd(
             id = null,
-            activation = MoneyAccount.Activation(
-                status = MoneyAccount.Activation.Status.NOT_STARTED,
+            activation = MoneyAccountUsd.Activation(
+                status = MoneyAccountUsd.Activation.Status.NOT_STARTED,
+                step = null,
+                failureReason = null,
+            ),
+        ),
+        moneyAccountEur = CustomerSummary.MoneyAccountEur(
+            id = null,
+            orderId = null,
+            activation = CustomerSummary.MoneyAccountEur.Activation(
+                status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
                 step = null,
                 failureReason = null,
             ),

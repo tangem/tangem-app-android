@@ -10,7 +10,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.haptic.VibratorHapticManager
 import com.tangem.domain.account.status.model.AccountCryptoCurrencyStatus
@@ -35,7 +34,6 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.offramp.GetOfframpUrlUseCase
 import com.tangem.domain.onramp.CheckOnrampAvailabilityUseCase
 import com.tangem.domain.onramp.OnrampGetDefaultCurrencyUseCase
 import com.tangem.domain.staking.FetchStakingOptionsUseCase
@@ -68,6 +66,7 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.state.component
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.factory.QuickTopUpBlockFactory
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
+import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.tokendetails.ExpressTransactionsEventListener
 import com.tangem.features.tokendetails.TokenDetailsComponent
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
@@ -140,8 +139,7 @@ internal abstract class TokenDetailsModelTestBase {
     protected val associateAssetUseCase: AssociateAssetUseCase = mockk(relaxed = true)
     protected val retryIncompleteTransactionUseCase: RetryIncompleteTransactionUseCase = mockk(relaxed = true)
     protected val openTrustlineUseCase: OpenTrustlineUseCase = mockk(relaxed = true)
-    private val getOfframpUrlUseCase: GetOfframpUrlUseCase = mockk(relaxed = true)
-    private val urlOpener: UrlOpener = mockk(relaxed = true)
+    private val offrampLauncher: OfframpLauncher = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val vibratorHapticManager: VibratorHapticManager = mockk(relaxed = true)
     protected val clipboardManager: ClipboardManager = mockk(relaxed = true)
@@ -243,8 +241,7 @@ internal abstract class TokenDetailsModelTestBase {
             retryIncompleteTransactionUseCase = retryIncompleteTransactionUseCase,
             openTrustlineUseCase = openTrustlineUseCase,
             dismissIncompleteTransactionUseCase = dismissIncompleteTransactionUseCase,
-            getOfframpUrlUseCase = getOfframpUrlUseCase,
-            urlOpener = urlOpener,
+            offrampLauncher = offrampLauncher,
             analyticsEventsHandler = analyticsEventHandler,
             vibratorHapticManager = vibratorHapticManager,
             clipboardManager = clipboardManager,
@@ -310,7 +307,6 @@ internal abstract class TokenDetailsModelTestBase {
                 fiatAmount = amount,
                 fiatRate = BigDecimal.ONE,
                 priceChange = BigDecimal.ZERO,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(

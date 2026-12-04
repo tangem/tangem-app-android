@@ -16,13 +16,13 @@ object PolymarketRelayerDeadline {
     /**
      * @return the unix-seconds deadline the relayer accepts for a batch built at [nowMillis]
      */
-    fun fromNow(nowMillis: Long = System.currentTimeMillis(), windowSeconds: Long = WINDOW_SECONDS): String =
+    fun fromNow(nowMillis: Long, windowSeconds: Long = WINDOW_SECONDS): String =
         (nowMillis / MILLIS_IN_SECOND + windowSeconds).toString()
 
     /**
      * @return true when [deadline] is not a unix-seconds value or is not strictly later than [nowMillis]
      */
-    fun isExpired(deadline: String, nowMillis: Long = System.currentTimeMillis()): Boolean {
+    fun isExpired(deadline: String, nowMillis: Long): Boolean {
         val deadlineSeconds = deadline.toLongOrNull() ?: return true
         return deadlineSeconds <= nowMillis / MILLIS_IN_SECOND
     }

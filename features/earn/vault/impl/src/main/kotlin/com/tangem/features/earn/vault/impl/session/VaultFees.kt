@@ -11,6 +11,7 @@ import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.usecase.GetEthSpecificFeeUseCase
 import com.tangem.features.earn.vault.impl.transaction.VaultStepTransaction
 import com.tangem.lib.crypto.ethGasLimit
+import java.math.BigDecimal
 import java.math.BigInteger
 import javax.inject.Inject
 
@@ -35,4 +36,16 @@ internal class VaultFees @Inject constructor(
             gasPrice = null,
         ).bind()
     }
+
+    /** `null` when the unwrap cannot be priced now */
+    suspend fun cheapestUnwrapFee(
+        userWallet: UserWallet,
+        currency: CryptoCurrency,
+        gasLimit: BigInteger,
+    ): BigDecimal? = getEthSpecificFee(
+        userWallet = userWallet,
+        cryptoCurrency = currency,
+        gasLimit = gasLimit,
+        gasPrice = null,
+    ).getOrNull()?.minimum?.amount?.value
 }

@@ -25,25 +25,21 @@ internal class GetCollectibleGachaMachineNftsBatchFlowUseCaseTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(repository)
-        every { repository.getMachineNftsBatchFlow(any(), any(), any()) } returns batchFlow
+        every { repository.getMachineNftsBatchFlow(any(), any()) } returns batchFlow
     }
 
     @Test
-    fun `GIVEN no batch size WHEN invoke THEN the repository is asked for the default page of fifty`() = runTest {
+    fun `GIVEN no batch size WHEN invoke THEN the repository is asked for the default page of one hundred`() = runTest {
         // Arrange
         val context = batchingContext()
 
         // Act
-        val actual = useCase(context = context, userWalletId = mockk())
+        val actual = useCase(context = context)
 
         // Assert
         assertThat(actual).isSameInstanceAs(batchFlow)
         verify(exactly = 1) {
-            repository.getMachineNftsBatchFlow(
-                context = context,
-                batchSize = 50,
-                userWalletId = any()
-            )
+            repository.getMachineNftsBatchFlow(context = context, batchSize = 100)
         }
     }
 
@@ -53,15 +49,11 @@ internal class GetCollectibleGachaMachineNftsBatchFlowUseCaseTest {
         val context = batchingContext()
 
         // Act
-        useCase(context = context, batchSize = 7, userWalletId = mockk())
+        useCase(context = context, batchSize = 7)
 
         // Assert
         verify(exactly = 1) {
-            repository.getMachineNftsBatchFlow(
-                context = context,
-                batchSize = 7,
-                userWalletId = any()
-            )
+            repository.getMachineNftsBatchFlow(context = context, batchSize = 7)
         }
     }
 

@@ -159,7 +159,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 verify(exactly = 0) { messageSender.send(any()) }
                 verify(exactly = 1) { router.replaceAll(any<PlacePredictionRoute.Status>(), onComplete = any()) }
                 verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
-                verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+                verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, any()) }
                 coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
             }
 
@@ -1229,8 +1229,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                         shares = HELD,
                         fee = BigDecimal("0.4"),
                         total = BigDecimal("10.61"),
+                        executionPrice = BigDecimal("0.2148939796836772"),
                     ),
-                    market = model.uiState.value.market,
+                    market = model.uiState.value.market.copy(outcomePrice = "21.5¢"),
                     side = PredictionOrderSide.SELL,
                     userWalletId = USER_WALLET_ID,
                     positionId = null,

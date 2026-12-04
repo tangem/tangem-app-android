@@ -2,15 +2,22 @@ package com.tangem.features.polymarket.impl.positiondetails.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.messagebubble.TangemMessageBubble
 import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
+import com.tangem.features.polymarket.impl.createPolymarketEvent
+import com.tangem.features.polymarket.impl.createPolymarketMarket
+import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Notice
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
+import com.tangem.features.polymarket.impl.soccer.model.soccerEvent
+import com.tangem.features.polymarket.impl.soccer.model.soccerPickerCard
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -130,6 +137,104 @@ internal class PolymarketPositionDetailsConverterTest {
             TangemPriceChange.State(stringReference("$0.00"), TangemPriceChange.Direction.Neutral),
         )
         assertThat(actual.metrics.realizedPnl).isEqualTo(stringReference("<$0.01"))
+    }
+
+    @Test
+    fun `GIVEN a child market position and its match WHEN converted THEN event card and empty header icon use the match`() {
+        // Arrange
+        val position = createPolymarketPosition().copy(
+            parentEventId = "main",
+            eventTitle = "Hull City AFC vs. Nottingham Forest FC - More Markets",
+            iconUrl = "",
+        )
+        val match = soccerEvent(cards = emptyList()).copy(
+            title = "Hull City AFC vs. Nottingham Forest FC",
+            iconUrl = "",
+            imageUrl = null,
+            league = soccerEvent(cards = emptyList()).league.copy(imageUrl = "https://example.com/epl.png"),
+        )
+
+        // Act
+        val actual = converter.convert(PolymarketPositionDetailsConverter.Input(position = position, match = match))
+
+        // Assert
+        assertThat(actual.summary.iconUrl).isEqualTo("https://example.com/epl.png")
+        assertThat(actual.event?.title).isEqualTo(stringReference("Hull City AFC vs. Nottingham Forest FC"))
+        assertThat(actual.event?.iconUrl).isEqualTo("https://example.com/epl.png")
+    }
+
+    @Test
+    fun `GIVEN a child market position before match loads WHEN converted THEN event card falls back to position icon`() {
+        // Arrange
+        val position = createPolymarketPosition().copy(
+            parentEventId = "main",
+            eventTitle = "Hull City AFC vs. Nottingham Forest FC - More Markets",
+            iconUrl = "https://example.com/epl.png",
+        )
+
+        // Act
+        val actual = converter.convert(PolymarketPositionDetailsConverter.Input(position = position))
+
+        // Assert
+        assertThat(actual.event?.iconUrl).isEqualTo("https://example.com/epl.png")
+    }
+
+    @Test
+    fun `GIVEN a spreads child position with match loaded WHEN converted THEN chip matches card color and line`() {
+        // Arrange
+        val rawCard = soccerPickerCard()
+        val spreadsCard = rawCard.copy(
+            markets = rawCard.markets.map { market ->
+                market.copy(
+                    outcomes = listOf(
+                        createPolymarketOutcome(assetId = "${market.id}-right", title = "Nottingham Forest FC"),
+                        createPolymarketOutcome(assetId = "${market.id}-left", title = "Hull City AFC"),
+                    ),
+                )
+            },
+        )
+        val match = soccerEvent(cards = listOf(spreadsCard))
+        val position = createPolymarketPosition().copy(
+            id = PolymarketPositionId(conditionId = "cond", assetId = "p1-left"),
+            marketId = "p1",
+            parentEventId = "main",
+            outcome = "Hull City AFC",
+            outcomeIndex = 1,
+        )
+
+        // Act
+        val actual = converter.convert(PolymarketPositionDetailsConverter.Input(position = position, match = match))
+
+        // Assert
+        assertThat(actual.summary.outcomeLabel).isEqualTo(stringReference("Hull City AFC +1.5"))
+        assertThat(actual.summary.outcomeVariant).isEqualTo(TangemMessageBubble.Variant.Info)
+    }
+
+    @Test
+    fun `GIVEN a spreads position with event loaded WHEN converted THEN appends signed spread line`() {
+        // Arrange
+        val favorite = createPolymarketOutcome(assetId = "fav", title = "Nottingham Forest FC")
+        val underdog = createPolymarketOutcome(assetId = "dog", title = "Hull City AFC")
+        val market = createPolymarketMarket(
+            id = "spread-market",
+            eventId = "event",
+            sportsMarketType = "spreads",
+            outcomes = listOf(favorite, underdog),
+        ).copy(line = BigDecimal("-1.5"))
+        val event = createPolymarketEvent(id = "event", markets = listOf(market))
+        val position = createPolymarketPosition().copy(
+            id = PolymarketPositionId(conditionId = "cond", assetId = "dog"),
+            eventId = "event",
+            marketId = "spread-market",
+            outcome = "Hull City AFC",
+            outcomeIndex = 1,
+        )
+
+        // Act
+        val actual = converter.convert(PolymarketPositionDetailsConverter.Input(position = position, event = event))
+
+        // Assert
+        assertThat(actual.summary.outcomeLabel).isEqualTo(stringReference("Hull City AFC +1.5"))
     }
 
     private fun provideTestModels() = listOf(

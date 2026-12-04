@@ -1,17 +1,16 @@
 package com.tangem.features.onramp.selecttoken.model
 
 import arrow.core.getOrElse
+import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
-import com.tangem.core.analytics.models.event.OfframpAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
@@ -20,7 +19,6 @@ import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.domain.offramp.GetOfframpUrlUseCase
 import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
@@ -43,8 +41,7 @@ internal class OnrampOperationModel @Inject constructor(
     private val router: Router,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
-    private val getOfframpUrlUseCase: GetOfframpUrlUseCase,
-    private val urlOpener: UrlOpener,
+    private val offrampLauncher: OfframpLauncher,
     private val isDemoCardUseCase: IsDemoCardUseCase,
     private val messageSender: UiMessageSender,
     private val rampStateManager: RampStateManager,
@@ -120,14 +117,11 @@ internal class OnrampOperationModel @Inject constructor(
                     val appCurrencyCode = getSelectedAppCurrencyUseCase.invokeSync()
                         .getOrElse { AppCurrency.Default }.code
 
-                    getOfframpUrlUseCase(
+                    offrampLauncher.launch(
                         userWalletId = selectedUserWallet.walletId,
                         cryptoCurrencyStatus = status,
                         appCurrencyCode = appCurrencyCode,
-                    ).onRight { url ->
-                        urlOpener.openUrl(url)
-                        analyticsEventHandler.send(OfframpAnalyticsEvent.ScreenOpened)
-                    }
+                    )
                 }
             }
         }

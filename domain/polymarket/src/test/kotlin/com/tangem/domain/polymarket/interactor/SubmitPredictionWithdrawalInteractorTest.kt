@@ -2,12 +2,14 @@ package com.tangem.domain.polymarket.interactor
 
 import com.tangem.domain.polymarket.sessionkey.FakePolymarketPendingAuthorizationStore
 import com.tangem.domain.polymarket.sessionkey.createPendingAuthorization
+import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketBridgeRepository
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketWithdrawRepository
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
@@ -32,10 +34,12 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.Clock
@@ -51,9 +55,9 @@ internal class SubmitPredictionWithdrawalInteractorTest {
     private val signer: PolymarketTypedDataSigner = mockk()
     private val store: PredictionWithdrawalStore = mockk(relaxUnitFun = true)
     private val codec: PredictionTransferCallCodec = mockk()
-    private val depositWalletLock = PolymarketDepositWalletLock(pendingAuthorizations)
+    private val depositWalletLock = lockAt(epochSeconds = BATCH_DEADLINE - 60)
 
-    private val interactor = interactorAt(epochSeconds = BATCH_DEADLINE - 60)
+    private val interactor = interactorAt(epochSeconds = BATCH_DEADLINE - 60, lock = depositWalletLock)
 
     @BeforeEach
     fun resetMocks() {
@@ -103,6 +107,36 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         }
 
     @Test
+    fun `GIVEN the server time differs from the phone WHEN prepared THEN the deadline is ten minutes past the server time`() =
+        runTest {
+            // Arrange
+            val interactor = interactorAt(epochSeconds = SERVER_SECONDS)
+
+            // Act
+            val prepared = interactor.prepare(params()).getOrElse { fail("prepare failed: $it") }
+
+            // Assert
+            assertThat(prepared.deadline).isEqualTo((SERVER_SECONDS + 600).toString())
+        }
+
+    @Test
+    fun `GIVEN the deadline passed by the server time only WHEN confirmed THEN nothing is signed and Expired is raised`() =
+        runTest {
+            // Arrange
+            val interactor = interactorAt(epochSeconds = SERVER_SECONDS)
+            val prepared = interactor.prepare(params())
+                .getOrElse { fail("prepare failed: $it") }
+                .copy(deadline = (SERVER_SECONDS - 1).toString())
+
+            // Act
+            val result = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(result).isEqualTo(PredictionWithdrawalFailure.Expired.left())
+            coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
+        }
+
+    @Test
     fun `GIVEN the store cannot be read WHEN prepared THEN PersistenceFailed and no address is requested`() = runTest {
         // Arrange
         val cause = IllegalStateException("unreadable")
@@ -148,6 +182,22 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
         coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
     }
+
+    @Test
+    fun `GIVEN the deposit wallet belongs to another account WHEN confirmed THEN the record is cleared and Rejected is returned`() =
+        runTest {
+            // Arrange
+            val prepared = interactor.prepare(params()).getOrNull()!!
+            val error = PredictionWithdrawError.ForeignDepositWallet(detail = "another account")
+            coEvery { withdrawRepository.submit(any(), any()) } returns error.left()
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+        }
 
     @Test
     fun `GIVEN the relayer rejects the batch and the clear throws WHEN confirmed THEN Rejected is still returned`() =
@@ -253,19 +303,252 @@ internal class SubmitPredictionWithdrawalInteractorTest {
     }
 
     @Test
-    fun `GIVEN the relayer rejects the resend WHEN resent THEN the record is cleared`() = runTest {
+    fun `GIVEN the relayer rejects the resend WHEN resent THEN the record is kept and it is Unconfirmed`() = runTest {
         // Arrange
         coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
-        val error = PredictionWithdrawError.RelayerRejected(detail = null)
-        coEvery { withdrawRepository.submit(any(), any()) } returns error.left()
+        coEvery { withdrawRepository.submit(any(), any()) } returns
+            PredictionWithdrawError.RelayerRejected(detail = null).left()
 
         // Act
         val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
 
         // Assert
-        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN the relayer is unavailable WHEN resent THEN the record is kept and it is Unconfirmed`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+        coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.RelayerUnavailable.left()
+
+        // Act
+        val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN the resend refuses an unlinked wallet WHEN resent THEN it is rejected and the record is kept`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+            coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.WalletNotAuthorized.left()
+
+            // Act
+            val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+            // Assert
+            assertThat(actual)
+                .isEqualTo(PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left())
+            coVerify(exactly = 0) { store.clear(any()) }
+        }
+
+    @Test
+    fun `GIVEN the connection is lost WHEN resent THEN the same batch is sent once more`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+        coEvery { withdrawRepository.submit(any(), any()) } returnsMany listOf(
+            PredictionWithdrawError.Network.left(),
+            receipt().right(),
+        )
+
+        // Act
+        val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(receipt().right())
+        coVerify(exactly = 2) { withdrawRepository.submit(WALLET_ID, batch()) }
+    }
+
+    @Test
+    fun `GIVEN the connection fails twice WHEN confirmed THEN the record is kept and it is Unconfirmed`() = runTest {
+        // Arrange
+        val prepared = interactor.prepare(params()).getOrNull()!!
+        coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.Network.left()
+
+        // Act
+        val actual = interactor.confirm(prepared)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+        coVerify(exactly = 2) { withdrawRepository.submit(WALLET_ID, any()) }
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN the connection is lost WHEN confirmed THEN the second attempt settles it and the record is saved`() =
+        runTest {
+            // Arrange
+            val prepared = interactor.prepare(params()).getOrNull()!!
+            coEvery { withdrawRepository.submit(any(), any()) } returnsMany listOf(
+                PredictionWithdrawError.Network.left(),
+                receipt().right(),
+            )
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(receipt().right())
+            coVerify(exactly = 2) { withdrawRepository.submit(WALLET_ID, any()) }
+            coVerify(exactly = 1) { store.save(USER_WALLET_ID, match { it.isSignedRecord(transactionId = TX_ID) }) }
+        }
+
+    @Test
+    fun `GIVEN the connection is lost and the retry conflicts WHEN confirmed THEN the record is cleared and Rejected is returned`() =
+        runTest {
+            // Arrange
+            val prepared = interactor.prepare(params()).getOrNull()!!
+            val error = PredictionWithdrawError.Conflict(detail = "The deposit wallet is DEPLOYMENT_IN_PROGRESS")
+            coEvery { withdrawRepository.submit(any(), any()) } returnsMany listOf(
+                PredictionWithdrawError.Network.left(),
+                error.left(),
+            )
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN the device is offline WHEN confirmed THEN the record is cleared and it is submitted once`() = runTest {
+        // Arrange
+        val prepared = interactor.prepare(params()).getOrNull()!!
+        coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.NoConnection.left()
+
+        // Act
+        val actual = interactor.confirm(prepared)
+
+        // Assert
+        assertThat(actual)
+            .isEqualTo(PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.NoConnection).left())
+        coVerify(exactly = 1) { withdrawRepository.submit(WALLET_ID, any()) }
         coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
     }
+
+    @Test
+    fun `GIVEN the connection is lost and the retry refuses an unlinked wallet WHEN confirmed THEN it is Unconfirmed`() =
+        runTest {
+            // Arrange
+            val prepared = interactor.prepare(params()).getOrNull()!!
+            coEvery { withdrawRepository.submit(any(), any()) } returnsMany listOf(
+                PredictionWithdrawError.Network.left(),
+                PredictionWithdrawError.WalletNotAuthorized.left(),
+            )
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+            coVerify(exactly = 0) { store.clear(any()) }
+        }
+
+    @Test
+    fun `GIVEN the connection is lost and the retry is offline WHEN confirmed THEN it is Unconfirmed and kept`() =
+        runTest {
+            // Arrange
+            val prepared = interactor.prepare(params()).getOrNull()!!
+            coEvery { withdrawRepository.submit(any(), any()) } returnsMany listOf(
+                PredictionWithdrawError.Network.left(),
+                PredictionWithdrawError.NoConnection.left(),
+            )
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+            coVerify(exactly = 0) { store.clear(any()) }
+        }
+
+    @Test
+    fun `GIVEN the device is offline WHEN resent THEN the record is kept and it is Unconfirmed`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+        coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.NoConnection.left()
+
+        // Act
+        val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN a resend follows a refusal WHEN the relayer rejects it THEN the record is cleared and Rejected`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+            val error = PredictionWithdrawError.RelayerRejected(detail = "signature mismatch")
+            coEvery { withdrawRepository.submit(any(), any()) } returns error.left()
+
+            // Act
+            val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID, followsRefusal = true)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN a resend follows a refusal WHEN the connection is lost and the retry is rejected THEN Unconfirmed`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+            coEvery { withdrawRepository.submit(any(), any()) } returnsMany listOf(
+                PredictionWithdrawError.Network.left(),
+                PredictionWithdrawError.RelayerRejected(detail = null).left(),
+            )
+
+            // Act
+            val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID, followsRefusal = true)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+            coVerify(exactly = 0) { store.clear(any()) }
+        }
+
+    @Test
+    fun `GIVEN a resend follows a refusal WHEN the wallet is not authorized THEN Rejected and the record is kept`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+            coEvery { withdrawRepository.submit(any(), any()) } returns
+                PredictionWithdrawError.WalletNotAuthorized.left()
+
+            // Act
+            val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID, followsRefusal = true)
+
+            // Assert
+            assertThat(actual)
+                .isEqualTo(PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left())
+            coVerify(exactly = 0) { store.clear(any()) }
+        }
+
+    @Test
+    fun `GIVEN a resend follows a refusal WHEN the device is offline THEN Rejected and the record is cleared`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+            coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.NoConnection.left()
+
+            // Act
+            val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID, followsRefusal = true)
+
+            // Assert
+            assertThat(actual)
+                .isEqualTo(PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.NoConnection).left())
+            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+        }
 
     @Test
     fun `GIVEN an unsent withdrawal past its deadline WHEN resent THEN Expired and nothing is submitted`() = runTest {
@@ -294,6 +577,61 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         // Assert
         assertThat(actual).isEqualTo(receipt().right())
         coVerify(exactly = 1) { withdrawRepository.submit(WALLET_ID, batch()) }
+    }
+
+    @Test
+    fun `GIVEN an unsent withdrawal WHEN resent as unacknowledged THEN the same batch goes out`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+
+        // Act
+        val actual = interactor.resendUnacknowledged(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(receipt().right())
+        coVerify(exactly = 1) { withdrawRepository.submit(WALLET_ID, batch()) }
+    }
+
+    @Test
+    fun `GIVEN an accepted withdrawal WHEN resent as unacknowledged THEN NothingToResend and nothing is submitted`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = TX_ID)
+
+            // Act
+            val actual = interactor.resendUnacknowledged(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.NothingToResend.left())
+            coVerify(exactly = 0) { withdrawRepository.submit(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN no recorded withdrawal WHEN resent as unacknowledged THEN NothingToResend and nothing is submitted`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns null
+
+            // Act
+            val actual = interactor.resendUnacknowledged(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.NothingToResend.left())
+            coVerify(exactly = 0) { withdrawRepository.submit(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN an unsent withdrawal past its deadline WHEN resent as unacknowledged THEN Expired`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+        val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 1)
+
+        // Act
+        val actual = interactor.resendUnacknowledged(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Expired.left())
+        coVerify(exactly = 0) { withdrawRepository.submit(any(), any()) }
     }
 
     @Test
@@ -346,16 +684,16 @@ internal class SubmitPredictionWithdrawalInteractorTest {
     fun `GIVEN a session key operation holds the wallet WHEN discarded THEN WalletBusy and the record is kept`() =
         runTest {
             // Arrange
-            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
             val operating = CompletableDeferred<Unit>()
             launch { depositWalletLock.withSessionKeyOperation(USER_WALLET_ID) { operating.await() } }
             runCurrent()
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
 
             // Act
             val actual = interactor.discardUnsent(preparedFor(batch()))
 
             // Assert
-            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy.left())
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
             coVerify(exactly = 0) { store.clearBatch(any(), any()) }
             operating.complete(Unit)
         }
@@ -402,7 +740,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
             val actual = interactor.confirm(prepared)
 
             // Assert
-            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy.left())
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
             coVerify(exactly = 0) { polymarketRepository.getRelayerNonce(any()) }
             coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
             coVerify(exactly = 0) { store.save(any(), any()) }
@@ -413,16 +751,16 @@ internal class SubmitPredictionWithdrawalInteractorTest {
     fun `GIVEN a session key operation holds the wallet WHEN resent THEN WalletBusy and nothing is submitted`() =
         runTest {
             // Arrange
-            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
             val operating = CompletableDeferred<Unit>()
             launch { depositWalletLock.withSessionKeyOperation(USER_WALLET_ID) { operating.await() } }
             runCurrent()
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
 
             // Act
             val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
 
             // Assert
-            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy.left())
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
             coVerify(exactly = 0) { withdrawRepository.submit(any(), any()) }
             operating.complete(Unit)
         }
@@ -438,7 +776,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
             val actual = interactor.confirm(prepared)
 
             // Assert
-            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy.left())
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
             coVerify(exactly = 0) { polymarketRepository.getRelayerNonce(any()) }
             coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
             coVerify(exactly = 0) { store.save(any(), any()) }
@@ -454,7 +792,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
 
         // Assert
-        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy.left())
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
         coVerify(exactly = 0) { withdrawRepository.submit(any(), any()) }
     }
 
@@ -541,7 +879,8 @@ internal class SubmitPredictionWithdrawalInteractorTest {
     fun `GIVEN an unacknowledged withdrawal past its deadline and grace WHEN confirmed THEN it is cleared and sent`() =
         runTest {
             // Arrange
-            coEvery { store.get(USER_WALLET_ID) } returns null andThen record(transactionId = null) andThen null
+            coEvery { store.get(USER_WALLET_ID) } returns null andThen record(transactionId = null) andThen
+                record(transactionId = null) andThen null
             val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 301)
             val prepared = interactor.prepare(params()).getOrNull()!!
 
@@ -570,10 +909,24 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         }
 
     @Test
-    fun `GIVEN an accepted withdrawal past its deadline WHEN prepared THEN it is refused and kept`() = runTest {
+    fun `GIVEN an accepted withdrawal past its deadline and grace WHEN prepared THEN it is allowed but kept`() = runTest {
         // Arrange
         coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = TX_ID)
-        val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 3_600)
+        val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 301)
+
+        // Act
+        val actual = interactor.prepare(params())
+
+        // Assert
+        assertThat(actual.isRight()).isTrue()
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN an accepted withdrawal within the settlement grace WHEN prepared THEN it is refused and kept`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = TX_ID)
+        val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 299)
 
         // Act
         val actual = interactor.prepare(params())
@@ -582,6 +935,24 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         assertThat(actual).isEqualTo(PredictionWithdrawalFailure.AlreadyInFlight.left())
         coVerify(exactly = 0) { store.clear(any()) }
     }
+
+    @Test
+    fun `GIVEN an accepted withdrawal past its deadline and grace WHEN confirmed THEN it is cleared and sent`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns null andThen record(transactionId = TX_ID) andThen
+                record(transactionId = TX_ID) andThen null
+            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 301)
+            val prepared = interactor.prepare(params()).getOrNull()!!
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(receipt().right())
+            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+            coVerify(exactly = 1) { withdrawRepository.submit(WALLET_ID, any()) }
+        }
 
     @Test
     fun `GIVEN an unacknowledged withdrawal past its deadline and grace WHEN resent THEN nothing is submitted`() =
@@ -676,14 +1047,25 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         coVerify(exactly = 1) { withdrawRepository.submit(WALLET_ID, any()) }
     }
 
-    private fun interactorAt(epochSeconds: Long) = SubmitPredictionWithdrawalInteractor(
+    private fun lockAt(epochSeconds: Long) = PolymarketDepositWalletLock(
+        pendingAuthorizations = pendingAuthorizations,
+        withdrawals = store,
+        appScope = TestScope(),
+        clock = Clock.fixed(Instant.ofEpochSecond(epochSeconds), ZoneOffset.UTC),
+    )
+
+    private fun interactorAt(
+        epochSeconds: Long,
+        lock: PolymarketDepositWalletLock = lockAt(epochSeconds),
+    ) = SubmitPredictionWithdrawalInteractor(
         bridgeRepository = bridgeRepository,
         withdrawRepository = withdrawRepository,
         polymarketRepository = polymarketRepository,
         signer = signer,
         store = store,
         codec = codec,
-        depositWalletLock = depositWalletLock,
+        depositWalletLock = lock,
+        walletRelinker = mockk(),
         clock = Clock.fixed(Instant.ofEpochSecond(epochSeconds), ZoneOffset.UTC),
     )
 
@@ -735,6 +1117,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         val USER_WALLET_ID = UserWalletId("011")
         const val WALLET_ID = "a1b2"
         const val BATCH_DEADLINE = 1_787_346_200L
+        const val SERVER_SECONDS = 4_000_000_000L
         const val TX_ID = "0x4f2c"
         const val OWNER = "0xabc0000000000000000000000000000000000001"
         const val DEPOSIT_WALLET = "0xdef0000000000000000000000000000000000002"

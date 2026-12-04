@@ -124,6 +124,9 @@ internal class SwapAmountModel @Inject constructor(
     private var hiddenProvidersSubscriberJob: Job? = null
     private var quotesLoadingJob: Job? = null
 
+    /** False while an edit screen covers Confirm; a quote loaded then would land on the edited state. */
+    private var isStarted = false
+
     val uiState: StateFlow<SwapAmountUM>
         field = MutableStateFlow(params.amountUM)
 
@@ -142,11 +145,13 @@ internal class SwapAmountModel @Inject constructor(
         subscribeOnAmountReduceToTriggerUpdates()
         subscribeOnAmountReduceByTriggerUpdates()
         subscribeOnAmountIgnoreReduceTriggerUpdates()
+        subscribeOnFeeAdjustedQuoteTriggerUpdates()
         subscribeOnReloadQuotesTriggerUpdates()
         subscribeOnBalanceHiddenUpdates()
     }
 
     fun onStart() {
+        isStarted = true
         val initialDelay = if (params is SwapAmountComponentParams.AmountBlockParams) {
             BLOCK_INITIAL_QUOTE_DELAY
         } else {
@@ -161,6 +166,7 @@ internal class SwapAmountModel @Inject constructor(
     }
 
     fun onStop() {
+        isStarted = false
         cancelQuotesLoading()
         autoUpdateSubscriberJob?.cancel()
         hiddenProvidersSubscriberJob?.cancel()
@@ -172,6 +178,8 @@ internal class SwapAmountModel @Inject constructor(
     }
 
     fun updateState(amountUM: SwapAmountUM) {
+        // A load still in flight was asked for the replaced state
+        quotesLoadingJob?.cancel()
         uiState.update { amountUM }
     }
 
@@ -532,6 +540,27 @@ internal class SwapAmountModel @Inject constructor(
             .launchIn(modelScope)
     }
 
+    /** Only the Confirm block knows the fee that cuts the amount. */
+    private fun subscribeOnFeeAdjustedQuoteTriggerUpdates() {
+        if (params !is SwapAmountComponentParams.AmountBlockParams) return
+        swapAmountReduceListener.feeAdjustedQuoteTriggerFlow
+            .onEach { amount ->
+                uiState.update { state ->
+                    val content = state as? SwapAmountUM.Content
+                    val key = content?.feeAdjustedQuoteKey
+                    if (content == null || key == null) {
+                        state
+                    } else {
+                        content.copy(feeAdjustedQuote = amount?.let { SwapAmountUM.FeeAdjustedQuote(key, it) })
+                    }
+                }
+                // As swap's CEX re-quote: a fee reload would move the cut and re-quote endlessly (gas moves on every
+                // estimate), and Loading would drop a gasless fee token. A stopped block quotes it on its onStart tick
+                if (isStarted) startLoadingQuotesTask(isSilentReload = true, isFeeReloaded = false)
+            }
+            .launchIn(modelScope)
+    }
+
     private fun subscribeOnAmountIgnoreReduceTriggerUpdates() {
         swapAmountReduceListener.ignoreReduceTriggerFlow
             .onEach { uiState.update(SwapAmountIgnoreReduceTransformer) }
@@ -750,7 +779,8 @@ internal class SwapAmountModel @Inject constructor(
     }
 
     @Suppress("LongMethod")
-    private fun loadQuotes(isSilentReload: Boolean) {
+    private fun loadQuotes(isSilentReload: Boolean, isFeeReloaded: Boolean = true) {
+        dropStaleFeeAdjustedQuote()
         val state = uiState.value as? SwapAmountUM.Content ?: return
         if (state.secondaryCryptoCurrencyStatus == null) return
 
@@ -776,8 +806,8 @@ internal class SwapAmountModel @Inject constructor(
             },
         ) as? AmountState.Data
 
-        val amountValue = amountField?.amountTextField?.cryptoAmount?.value.orZero()
         val isAmountScreen = params is SwapAmountComponentParams.AmountParams
+        val amountValue = requestAmount(state, amountField?.amountTextField?.cryptoAmount?.value.orZero())
         val isAmountError = amountField?.amountTextField?.isError == true || amountValue.isNullOrZero()
         if (isAmountScreen && isAmountError) {
             uiState.transformerUpdate(SwapQuoteEmptyStateTransformer)
@@ -858,7 +888,20 @@ internal class SwapAmountModel @Inject constructor(
             if (params is SwapAmountComponentParams.AmountParams) {
                 sendAmountErrorAnalyticsIfNeeded(quotes)
             }
-            feeSelectorReloadTrigger.triggerUpdate()
+            if (isFeeReloaded) feeSelectorReloadTrigger.triggerUpdate()
+        }
+    }
+
+    private fun requestAmount(state: SwapAmountUM.Content, enteredAmount: BigDecimal): BigDecimal {
+        if (params is SwapAmountComponentParams.AmountParams) return enteredAmount
+        return state.feeAdjustedQuoteAmount ?: enteredAmount
+    }
+
+    /** Dropped, not just ignored, so it can't come back with its pair and amount. */
+    private fun dropStaleFeeAdjustedQuote() {
+        uiState.update { state ->
+            if (state !is SwapAmountUM.Content || state.feeAdjustedQuote == null) return@update state
+            if (state.feeAdjustedQuoteAmount != null) state else state.copy(feeAdjustedQuote = null)
         }
     }
 
@@ -901,9 +944,9 @@ internal class SwapAmountModel @Inject constructor(
         quotesLoadingJob?.cancel()
     }
 
-    private fun startLoadingQuotesTask(isSilentReload: Boolean) {
+    private fun startLoadingQuotesTask(isSilentReload: Boolean, isFeeReloaded: Boolean = true) {
         quoteTaskScheduler.cancelTask()
-        loadQuotes(isSilentReload = isSilentReload)
+        loadQuotes(isSilentReload = isSilentReload, isFeeReloaded = isFeeReloaded)
         quoteTaskScheduler.scheduleTask(
             scope = modelScope,
             task = loadQuotesTask(),

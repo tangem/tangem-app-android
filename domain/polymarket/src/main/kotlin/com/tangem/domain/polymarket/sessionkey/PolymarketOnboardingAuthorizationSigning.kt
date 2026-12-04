@@ -15,6 +15,7 @@ import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigInteger
+import java.time.Clock
 
 /**
  * The session key authorization an onboarding run signs in its own session, so fast trading costs no second tap.
@@ -24,7 +25,7 @@ class PolymarketOnboardingAuthorizationSigning(
     private val sessionKeyStore: PolymarketSessionKeyStore,
     private val deviceIdProvider: PolymarketDeviceIdProvider,
     private val getRelayerNonce: GetPolymarketRelayerNonceUseCase,
-    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val clock: Clock,
 ) {
 
     /** @return `null` when this device has no key to offer, or does not answer in time to keep the run waiting */
@@ -84,7 +85,7 @@ class PolymarketOnboardingAuthorizationSigning(
         !isOnNextNonce(signed) -> PolymarketOnboardingFastTrading.NotEnabled
         PolymarketRelayerDeadline.isExpired(
             deadline = signed.authorization.deadline,
-            nowMillis = nowMillis() + PolymarketRelayerDeadline.SEND_MARGIN_MILLIS,
+            nowMillis = clock.millis() + PolymarketRelayerDeadline.SEND_MARGIN_MILLIS,
         ) -> {
             TangemLogger.e("Onboarding fast trading: the wallet got ready after the authorization's deadline")
             PolymarketOnboardingFastTrading.NotEnabled
@@ -120,7 +121,7 @@ class PolymarketOnboardingAuthorizationSigning(
             approvalsNonce: BigInteger?,
         ): Draft? {
             val nonce = approvalsNonce?.plus(BigInteger.ONE) ?: walletNonce(addresses, entry) ?: return null
-            val now = nowMillis()
+            val now = clock.millis()
             val validUntil = PolymarketSessionKeyCalls.validUntil(now)
             val call = PolymarketSessionKeyCalls.authorize(
                 sessionKeyAddress = sessionKeyAddress,
@@ -172,12 +173,6 @@ class PolymarketOnboardingAuthorizationSigning(
         const val HANDOVER_NONCE_TIMEOUT_MILLIS = 10_000L
         const val DEVICE_TIMEOUT_MILLIS = 5_000L
         const val WINDOW_SECONDS = PolymarketRelayerDeadline.WINDOW_SECONDS
-
-        /**
-         * The BFF refuses a deadline more than 20 minutes ahead of its own clock, and this one is set by the device's.
-         * The minute off keeps a phone running fast from signing an authorization that is refused the moment the
-         * approvals settle.
-         */
-        const val FOLLOW_UP_WINDOW_SECONDS = PolymarketRelayerDeadline.FOLLOW_UP_WINDOW_SECONDS - 60L
+        const val FOLLOW_UP_WINDOW_SECONDS = PolymarketRelayerDeadline.FOLLOW_UP_WINDOW_SECONDS
     }
 }

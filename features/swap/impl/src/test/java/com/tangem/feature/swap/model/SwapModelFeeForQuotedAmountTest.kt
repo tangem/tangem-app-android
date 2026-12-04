@@ -9,7 +9,9 @@ import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.domain.express.models.ExpressError
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.feature.swap.createHotWallet
@@ -230,9 +232,12 @@ internal class SwapModelFeeForQuotedAmountTest : SwapModelTestBase() {
         currency = createToken(),
         wallet = wallet,
         value = mockk<CryptoCurrencyStatus.Loaded>(relaxed = true) {
-            every { yieldSupplyStatus } returns mockk<YieldSupplyStatus>(relaxed = true) {
-                every { isActive } returns true
-            }
+            every { contributions } returns listOf(
+                YieldSupplyContribution(
+                    status = mockk<YieldSupplyStatus>(relaxed = true) { every { isActive } returns true },
+                    source = StatusSource.ACTUAL,
+                ),
+            )
         },
     )
 

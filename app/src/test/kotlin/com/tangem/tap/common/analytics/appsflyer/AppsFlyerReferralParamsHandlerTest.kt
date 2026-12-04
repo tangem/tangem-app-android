@@ -1017,6 +1017,8 @@ class AppsFlyerReferralParamsHandlerTest {
         deepLinkSub1 = refcode,
         deepLinkSub2 = campaign,
         deepLinkSub3 = uid,
+        deepLinkSub4 = null,
+        deepLinkSub5 = null,
         isDeferred = isDeferred,
     )
 

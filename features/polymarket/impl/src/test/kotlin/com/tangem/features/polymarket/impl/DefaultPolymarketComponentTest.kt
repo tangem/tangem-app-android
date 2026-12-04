@@ -53,6 +53,7 @@ internal class DefaultPolymarketComponentTest {
             portfolioSelectorComponentFactory = mockk(relaxed = true),
             tokenReceiveComponentFactory = mockk(relaxed = true),
             polymarketFeatureToggles = mockk(relaxed = true),
+            onboardingStoryComponentFactory = mockk(relaxed = true),
         )
 
         // Assert
@@ -72,6 +73,7 @@ internal class DefaultPolymarketComponentTest {
         every { entryPoint.models() } returns mapOf(
             PolymarketModel::class.java to Provider<Model> {
                 PolymarketModel(
+                    paramsContainer = paramsContainers.last(),
                     featureToggles = mockk(relaxed = true),
                     observeSessionKeyOutcome = mockk(relaxed = true),
                     observeSessionKeyOperation = mockk(relaxed = true),
@@ -79,6 +81,7 @@ internal class DefaultPolymarketComponentTest {
                     observeFastTrading = mockk(relaxed = true),
                     onboardingFastTrading = mockk(relaxed = true),
                     presentedWallets = mockk(relaxed = true),
+                    analyticsWalletContext = mockk(relaxed = true),
                     router = routers.last(),
                     messageSender = mockk(relaxed = true),
                     dispatchers = TestingCoroutineDispatcherProvider(),

@@ -40,6 +40,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.TangemPayBankWithdrawMo
 import com.tangem.features.tangempay.withdraw.bank.preview.model.TangemPayBankWithdrawPreviewModel
 import com.tangem.features.tangempay.withdraw.bank.recipients.model.TangemPayBankWithdrawRecipientsModel
 import com.tangem.features.tangempay.withdraw.hub.model.TangemPayWithdrawHubModel
+import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -94,6 +95,7 @@ internal interface TangemPayModelModule {
     @Binds
     @IntoMap
     @ClassKey(TangemPayBankingDetailsErrorModel::class)
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun bindTangemPayBankingDetailsErrorModel(model: TangemPayBankingDetailsErrorModel): Model
 
     @Binds

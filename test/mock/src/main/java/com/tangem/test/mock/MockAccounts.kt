@@ -148,7 +148,6 @@ object MockAccounts {
                                 value = depositAddress,
                             ),
                         ),
-                        yieldSupplyStatus = null,
                         hasCurrentNetworkTransactions = false,
                         pendingTransactions = emptySet(),
                         sources = CryptoCurrencyStatus.Sources(),

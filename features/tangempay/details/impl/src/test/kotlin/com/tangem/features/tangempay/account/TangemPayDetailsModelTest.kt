@@ -8,11 +8,13 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig.ShowRefreshState
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.message.BottomSheetMessage
+import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.core.ui.extensions.TextReference
@@ -25,6 +27,8 @@ import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.PaymentNetworkStatus
 import com.tangem.domain.models.account.TangemPayTariffPlanState
 import com.tangem.domain.models.account.VirtualAccountOnramp
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.tangempay.TangemPayDetailsInitialRoute
 import com.tangem.domain.models.wallet.UserWalletId
@@ -73,8 +77,8 @@ import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry
-import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.TangemPayFeatureToggles
+import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.account.cashback.TangemPayCashbackController
 import com.tangem.features.tangempay.components.TangemPayDetailsContainerComponent
 import com.tangem.features.tangempay.customerTariffPlan
@@ -1309,7 +1313,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
                     ProvideInformationClicked(AccountType.PAYMENT, Source.ACCOUNT_BLOCK, EntryPoint.ACCOUNT_BLOCK),
                 )
             }
-            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId, ADDITIONAL_INFO_ORIGIN), any()) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
             model.onDestroy()
         }
@@ -1325,7 +1329,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             popup.buttons.single { it.variant == TangemButton.Variant.Primary }.onClick(TangemModalActionScope {})
 
             // Assert
-            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId, ADDITIONAL_INFO_ORIGIN), any()) }
             model.onDestroy()
         }
 
@@ -1439,6 +1443,53 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         model.onDestroy()
     }
 
+    @Nested
+    inner class RemoveAccount {
+
+        @Test
+        fun `GIVEN remove account dialog WHEN confirmed THEN canceled sent with remove account source`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val dialog = showRemoveAccountDialog(model)
+
+            // Act
+            dialog.firstAction.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analytics.send(
+                    TangemPayAnalyticsEvents.KycCancelled(source = KycSource.REMOVE_ACCOUNT, kycCase = null),
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN remove account dialog WHEN not confirmed THEN canceled not sent`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            showRemoveAccountDialog(model)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analytics.send(ofType<TangemPayAnalyticsEvents.KycCancelled>()) }
+            model.onDestroy()
+        }
+
+        private fun showRemoveAccountDialog(model: TangemPayDetailsModel): DialogMessage {
+            clearMocks(uiMessageSender)
+            model.onRemoveAccount()
+            val message = slot<UiMessage>()
+            verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+            return message.captured as DialogMessage
+        }
+    }
+
     private fun createModel(
         testScope: TestScope,
         statusSource: StatusSource = StatusSource.ACTUAL,
@@ -1454,6 +1505,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         isBalanceHidden: Boolean = false,
         isOpenedFromKycPush: Boolean = false,
         isPlasticOnItsWayEnabled: Boolean = false,
+        isBankDetailsScreenLoadingEnabled: Boolean = false,
     ): TangemPayDetailsModel {
         val initialStatus = paymentStatus(
             value = statusValue ?: loadedStatus(
@@ -1498,14 +1550,21 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
                 every { this@mockk(any()) } returns GetUserWalletError.UserWalletNotFound.left()
             },
             tangemPayCurrencyFactory = mockk(relaxed = true),
-            tangemPayFeatureToggles = featureToggles(isPlasticOnItsWayEnabled = isPlasticOnItsWayEnabled),
+            tangemPayFeatureToggles = featureToggles(
+                isPlasticOnItsWayEnabled = isPlasticOnItsWayEnabled,
+                isBankDetailsScreenLoadingEnabled = isBankDetailsScreenLoadingEnabled,
+            ),
             kycAdditionalInfoPopupStore = kycAdditionalInfoPopupStore,
         ).destroyAfterTest()
     }
 
-    private fun featureToggles(isPlasticOnItsWayEnabled: Boolean = false): TangemPayFeatureToggles = mockk {
+    private fun featureToggles(
+        isPlasticOnItsWayEnabled: Boolean,
+        isBankDetailsScreenLoadingEnabled: Boolean,
+    ): TangemPayFeatureToggles = mockk {
         every { isCardActionsEnabled } returns false
         every { this@mockk.isPlasticOnItsWayEnabled } returns isPlasticOnItsWayEnabled
+        every { this@mockk.isBankDetailsScreenLoadingEnabled } returns isBankDetailsScreenLoadingEnabled
     }
 
     private fun bankOfframpOrder(id: String = "order-1"): Order = Order(
@@ -1641,6 +1700,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
     private companion object {
         const val PRODUCT_INSTANCE_ID = "pi_account"
+        val ADDITIONAL_INFO_ORIGIN = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null)
 
         val DEEPLINK_PLAN_STATE: TangemPayTariffPlanState = tariffPlanState()
 
@@ -1755,6 +1815,32 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             }
             assertThat(openedSheets.filterNotNull()).isEmpty()
             coVerify(exactly = 1) { getBankCredentialsUseCase(userWalletId, PRODUCT_INSTANCE_ID) }
+            payModel.onDestroy()
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = TangemPayDetailsInitialRoute::class, names = ["VA_ONRAMP", "VA_ONRAMP_DETAILS"])
+        fun `GIVEN screen loading toggle WHEN va onramp deeplink handled THEN details screen opens to load them`(
+            initialRoute: TangemPayDetailsInitialRoute,
+        ) = runTest {
+            // Arrange
+            val payModel = createModel(
+                testScope = this,
+                initialRoute = initialRoute,
+                virtualAccount = VirtualAccountOnramp.Available(productInstanceId = PRODUCT_INSTANCE_ID),
+                isBankDetailsScreenLoadingEnabled = true,
+            )
+            val openedSheets = payModel.bottomSheetNavigation.trackSlot()
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(route = TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails(), onComplete = any())
+            }
+            assertThat(openedSheets.filterNotNull()).isEmpty()
+            coVerify(exactly = 0) { getBankCredentialsUseCase(any(), any()) }
             payModel.onDestroy()
         }
 

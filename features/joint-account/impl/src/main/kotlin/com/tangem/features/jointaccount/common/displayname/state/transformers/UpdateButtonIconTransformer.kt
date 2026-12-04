@@ -1,6 +1,6 @@
 package com.tangem.features.jointaccount.common.displayname.state.transformers
 
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.features.jointaccount.common.displayname.ui.state.JointAccountDisplayNameUM
 import com.tangem.utils.transformer.Transformer
 

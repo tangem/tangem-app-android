@@ -5,11 +5,15 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.domain.earn.usecase.GetBestEarnOfferUseCase
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.earn.PreselectedEarnType
+import com.tangem.features.allservices.impl.R
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.tangem.features.feed.entry.components.FeedFeatureEntry
@@ -19,11 +23,12 @@ import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import javax.inject.Inject
 
 /**
- * Best APY Earn offers for one [EarnType], formatted for an entry's subtitle; `null` until loaded and when
- * there is no offer or the request fails — the entry then shows no rate rather than a wrong one.
+ * Subtitle of an Earn entry for one [EarnType]: the best APY across its offers, or a generic description of the
+ * type when there is no positive rate or the request fails, so the entry never shows a wrong rate.
  */
 @ModelScoped
 internal class EarnOfferEntryModel @Inject constructor(
@@ -36,20 +41,37 @@ internal class EarnOfferEntryModel @Inject constructor(
 
     private val type = paramsContainer.require<EarnType>()
 
-    val bestApy: StateFlow<String?>
+    /** `null` while the best offer is loading. */
+    val subtitle: StateFlow<TextReference?>
         field = MutableStateFlow(null)
 
     init {
         modelScope.launch {
-            getBestEarnOfferUseCase(type)
+            val bestApy = getBestEarnOfferUseCase(type)
                 .onLeft { TangemLogger.e("All Services: failed to load the best $type offer", it) }
-                .onRight { offer ->
-                    // The Earn list reports a fraction (`0.0384` is 3.84%)
-                    bestApy.value = offer?.apy?.toBigDecimalOrNull()
-                        ?.format { percent(withPercentSign = false) }
-                        ?.plus(PERCENT)
-                }
+                .getOrNull()
+                ?.apy
+                ?.toBigDecimalOrNull()
+                ?.takeIf { it > BigDecimal.ZERO }
+
+            subtitle.value = bestApy?.let(::rateSubtitle) ?: fallbackSubtitle()
         }
+    }
+
+    private fun rateSubtitle(apy: BigDecimal): TextReference? {
+        // The Earn list reports a fraction (`0.0384` is 3.84%)
+        val rate = wrappedList<Any>(apy.format { percent(withPercentSign = false) } + PERCENT)
+        return when (type) {
+            EarnType.STAKING -> resourceReference(R.string.all_services_staking_subtitle, rate)
+            EarnType.YIELD -> resourceReference(R.string.all_services_yield_mode_subtitle, rate)
+            EarnType.VAULT -> null
+        }
+    }
+
+    private fun fallbackSubtitle(): TextReference? = when (type) {
+        EarnType.STAKING -> resourceReference(R.string.earn_filter_staking_type_text)
+        EarnType.YIELD -> resourceReference(R.string.earn_filter_yield_type_text)
+        EarnType.VAULT -> null
     }
 
     fun onClick() {

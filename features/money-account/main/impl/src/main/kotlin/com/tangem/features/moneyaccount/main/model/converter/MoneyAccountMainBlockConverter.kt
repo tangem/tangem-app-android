@@ -23,13 +23,17 @@ internal class MoneyAccountMainBlockConverter(
         val userWalletId = value.account.userWalletId
         return when (val statusValue = value.value) {
             is MoneyAccountStatusValue.Empty,
-            is MoneyAccountStatusValue.Error.ExposedDevice,
+            is MoneyAccountStatusValue.Error,
             -> MoneyAccountMainUM.Empty
             is MoneyAccountStatusValue.Onboarding.NotStarted -> MoneyAccountMainUM.NotStarted(
                 onDetailsClick = { moneyAccountIntents.onMoneyAccountNotStartedClicked(userWalletId = userWalletId) },
             )
             is MoneyAccountStatusValue.Onboarding.Activating -> MoneyAccountMainUM.Onboarding(
                 subtitle = resourceReference(statusValue.step.subtitleRes()),
+                onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
+            )
+            is MoneyAccountStatusValue.Onboarding.ActionRequired -> MoneyAccountMainUM.Onboarding(
+                subtitle = resourceReference(R.string.money_account_main_status_activating),
                 onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
             )
             is MoneyAccountStatusValue.Onboarding.Failed -> MoneyAccountMainUM.Failed(
@@ -42,9 +46,6 @@ internal class MoneyAccountMainBlockConverter(
                 },
             )
             is MoneyAccountStatusValue.Account.Active -> statusValue.toUM(userWalletId)
-            is MoneyAccountStatusValue.Error.Unavailable,
-            is MoneyAccountStatusValue.Error.NotSynced,
-            -> MoneyAccountMainUM.Unavailable
         }
     }
 

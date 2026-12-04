@@ -119,5 +119,6 @@ data class PolymarketPriceMessageDto(
 
     companion object {
         const val OP_ERROR = "error"
+        const val CODE_CHAINLINK_KEY_REQUIRED = "chainlink_key_required"
     }
 }

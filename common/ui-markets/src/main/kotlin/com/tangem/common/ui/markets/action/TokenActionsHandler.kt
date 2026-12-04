@@ -8,10 +8,8 @@ import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
-import com.tangem.core.analytics.models.event.OfframpAnalyticsEvent
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
@@ -20,10 +18,10 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.domain.offramp.GetOfframpUrlUseCase
 import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
+import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.staking.api.StakingFeatureEntry
@@ -42,8 +40,7 @@ class TokenActionsHandler @AssistedInject constructor(
     private val router: Router,
     private val clipboardManager: ClipboardManager,
     private val uiMessageSender: UiMessageSender,
-    private val getOfframpUrlUseCase: GetOfframpUrlUseCase,
-    private val urlOpener: UrlOpener,
+    private val offrampLauncher: OfframpLauncher,
     private val analyticsEventHandler: AnalyticsEventHandler,
     @Assisted private val currentAppCurrency: Provider<AppCurrency>,
     @Assisted private val onHandleQuickAction: (action: HandledQuickAction, shouldDismiss: Boolean) -> Unit,
@@ -222,14 +219,11 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onSellClick(cryptoCurrencyData: CryptoCurrencyData) {
         coroutineScope.launch {
-            getOfframpUrlUseCase(
+            offrampLauncher.launch(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 cryptoCurrencyStatus = cryptoCurrencyData.status,
                 appCurrencyCode = currentAppCurrency().code,
-            ).onRight { url ->
-                urlOpener.openUrl(url)
-                analyticsEventHandler.send(OfframpAnalyticsEvent.ScreenOpened)
-            }
+            )
         }
     }
 

@@ -44,7 +44,6 @@ internal fun currencyStatus(
             fiatAmount = amount * fiatRate,
             fiatRate = fiatRate,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = networkAddress,
@@ -53,7 +52,6 @@ internal fun currencyStatus(
         )
         else -> CryptoCurrencyStatus.NoQuote(
             amount = amount,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = networkAddress,

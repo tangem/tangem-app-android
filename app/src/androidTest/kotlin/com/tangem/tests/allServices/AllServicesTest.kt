@@ -348,7 +348,6 @@ class AllServicesTest : BaseTestCase() {
         }
     }
 
-    @Ignore("[REDACTED_JIRA]")
     @Test
     @AllureId("14760")
     @DisplayName("All Services: KYC flow opens for wallet without Payment account")
@@ -381,7 +380,6 @@ class AllServicesTest : BaseTestCase() {
         }
     }
 
-    @Ignore("[REDACTED_JIRA], [REDACTED_JIRA]")
     @Test
     @AllureId("14761")
     @DisplayName("All Services: Main screen opens for wallet with active Payment account")

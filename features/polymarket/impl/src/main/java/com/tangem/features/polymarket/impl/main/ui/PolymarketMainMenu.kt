@@ -20,8 +20,8 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeEffectTangem
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenu
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenuItem
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -31,9 +31,11 @@ import com.tangem.core.ui.res.generated.icons.ic_clock_24
 import com.tangem.core.ui.res.generated.icons.ic_dots_vertical_20
 import com.tangem.core.ui.res.generated.icons.ic_gear_24
 import com.tangem.core.ui.res.generated.icons.ic_headphones_support_24
+import com.tangem.core.ui.res.generated.icons.ic_info_24
 
 @Composable
 internal fun PolymarketMainMenu(
+    onHowItWorksClick: (() -> Unit)?,
     onHistoryClick: () -> Unit,
     onSupportChatClick: () -> Unit,
     onFastTradingSettingsClick: (() -> Unit)?,
@@ -56,6 +58,12 @@ internal fun PolymarketMainMenu(
             modifier = Modifier.hazeEffectTangem { blurRadius = 10.dp },
             offset = menuOffset,
         ) {
+            if (onHowItWorksClick != null) {
+                HowItWorksMenuItem(onClick = {
+                    isExpanded = false
+                    onHowItWorksClick()
+                })
+            }
             HistoryMenuItem(onClick = {
                 isExpanded = false
                 onHistoryClick()
@@ -72,6 +80,15 @@ internal fun PolymarketMainMenu(
             }
         }
     }
+}
+
+@Composable
+private fun HowItWorksMenuItem(onClick: () -> Unit) {
+    TangemContextMenuItem(
+        title = resourceReference(R.string.prediction_main_menu_how_it_works),
+        icon = Icons.ic_info_24,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -109,6 +126,7 @@ private fun PolymarketMainMenuPreview() {
     TangemThemePreviewRedesign {
         Box(modifier = Modifier.background(TangemTheme.colors3.bg.primary)) {
             Column {
+                HowItWorksMenuItem(onClick = {})
                 HistoryMenuItem(onClick = {})
                 SupportChatMenuItem(onClick = {})
                 FastTradingSettingsMenuItem(onClick = {})

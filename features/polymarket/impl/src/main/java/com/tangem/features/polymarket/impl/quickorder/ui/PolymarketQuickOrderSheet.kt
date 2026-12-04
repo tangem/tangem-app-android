@@ -21,12 +21,12 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
@@ -282,6 +282,7 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
 
     private val order = PlacePredictionOrderPreviewProvider().values.first()
     private val expired = order.copy(isMarketAcceptingOrders = false)
+    private val sell = PlacePredictionOrderPreviewProvider().values.elementAt(2)
 
     private val live = PolymarketQuickOrderUM(
         eventTitle = "BTC Up or Down 5 min",
@@ -297,6 +298,7 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
         live,
         live.copy(order = expired, countdown = null, canGoToLiveMarket = true),
         live.copy(order = expired, countdown = null),
+        live.copy(order = sell),
         live.copy(countdown = null, isStillProcessing = true),
         live.copy(eventTitle = "Arsenal vs Chelsea", countdown = null, hasWindow = false),
         live.copy(eventTitle = "Arsenal vs Chelsea", order = expired, countdown = null, hasWindow = false),

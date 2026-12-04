@@ -18,8 +18,11 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -507,6 +510,156 @@ internal class DefaultAdOfferServiceTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AwaitStartOffer {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN start situation WHEN awaitStartOffer THEN it returns once the offer is settled or time is up`(
+            model: AwaitStartOfferModel,
+        ) = runTest {
+            // Arrange
+            val service = createService()
+            model.arrange(this, service)
+            service.start()
+
+            // Act
+            service.awaitStartOffer()
+
+            // Assert
+            assertThat(currentTime).isEqualTo(model.expectedTime)
+            assertThat(service.state.value).isEqualTo(model.expectedState)
+        }
+
+        private fun provideTestModels() = listOf(
+            AwaitStartOfferModel(
+                name = "toggle off",
+                arrange = { every { featureToggles.isAdLinkOfferEnabled } returns false },
+                expectedTime = 0,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "no key, AppsFlyer responds at 300 ms",
+                arrange = { service ->
+                    backgroundScope.launch {
+                        delay(300)
+                        service.onAppsFlyerResponded()
+                    }
+                },
+                expectedTime = 300,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "no key, AppsFlyer silent",
+                arrange = {},
+                expectedTime = 1_000,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "no key, AppsFlyer responded on an earlier launch",
+                arrange = { keyStore.markAppsFlyerResponded() },
+                expectedTime = 0,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "no key, AppsFlyer responded before start",
+                arrange = { service -> service.onAppsFlyerResponded() },
+                expectedTime = 0,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "wallets load in 500 ms, AppsFlyer responded on an earlier launch",
+                arrange = {
+                    userWallets.value = null
+                    keyStore.markAppsFlyerResponded()
+                    backgroundScope.launch {
+                        delay(500)
+                        userWallets.value = emptyList()
+                    }
+                },
+                expectedTime = 500,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
+                name = "stored key loads in 500 ms",
+                arrange = {
+                    keyStore.save(FIRST_KEY)
+                    loadFirstKeyIn(timeMillis = 500)
+                },
+                expectedTime = 500,
+                expectedState = AdOfferState.Ready(offer(FIRST_KEY)),
+            ),
+            AwaitStartOfferModel(
+                name = "stored key keeps loading",
+                arrange = {
+                    keyStore.save(FIRST_KEY)
+                    coEvery { loader.load(FIRST_KEY) } coAnswers { awaitCancellation() }
+                },
+                expectedTime = 2_000,
+                expectedState = AdOfferState.Loading(FIRST_KEY),
+            ),
+            AwaitStartOfferModel(
+                name = "AppsFlyer brings a key at 800 ms that loads in 700 ms",
+                arrange = { service ->
+                    loadFirstKeyIn(timeMillis = 700)
+                    backgroundScope.launch {
+                        delay(800)
+                        service.receive(FIRST_KEY)
+                        service.onAppsFlyerResponded()
+                    }
+                },
+                expectedTime = 1_500,
+                expectedState = AdOfferState.Ready(offer(FIRST_KEY)),
+            ),
+            AwaitStartOfferModel(
+                name = "link key received before start loads in 500 ms",
+                arrange = { service ->
+                    loadFirstKeyIn(timeMillis = 500)
+                    service.receive(FIRST_KEY)
+                    service.onAppsFlyerResponded()
+                },
+                expectedTime = 500,
+                expectedState = AdOfferState.Ready(offer(FIRST_KEY)),
+            ),
+        )
+
+        @Test
+        fun `GIVEN the wait has ended WHEN awaitStartOffer again THEN it returns at once`() = runTest {
+            // Arrange
+            val service = createService()
+            service.start()
+            service.awaitStartOffer()
+            val secondWaitStart = currentTime
+
+            // Act
+            service.awaitStartOffer()
+
+            // Assert
+            assertThat(currentTime).isEqualTo(secondWaitStart)
+        }
+
+        @Test
+        fun `GIVEN started service WHEN AppsFlyer responds THEN it is remembered for the next launches`() = runTest {
+            // Arrange
+            val service = startService()
+
+            // Act
+            service.onAppsFlyerResponded()
+            runCurrent()
+
+            // Assert
+            assertThat(keyStore.hasAppsFlyerResponded()).isTrue()
+        }
+
+        private fun loadFirstKeyIn(timeMillis: Long) {
+            coEvery { loader.load(FIRST_KEY) } coAnswers {
+                delay(timeMillis)
+                AdOfferLoadResult.Loaded(offer(FIRST_KEY))
+            }
+        }
+    }
+
     private fun TestScope.createService() = DefaultAdOfferService(
         featureToggles = featureToggles,
         keyStore = keyStore,
@@ -565,6 +718,15 @@ internal class DefaultAdOfferServiceTest {
         val result: AdOfferLoadResult,
         val expectedState: AdOfferState,
         val expectedStoredKey: AdOfferKey?,
+    ) {
+        override fun toString(): String = name
+    }
+
+    data class AwaitStartOfferModel(
+        val name: String,
+        val arrange: suspend TestScope.(DefaultAdOfferService) -> Unit,
+        val expectedTime: Long,
+        val expectedState: AdOfferState,
     ) {
         override fun toString(): String = name
     }

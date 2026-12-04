@@ -16,6 +16,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
@@ -25,6 +26,7 @@ import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.txhistory.component.TxHistoryComponent
 import com.tangem.features.yield.supply.api.YieldSupplyComponent
+import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -35,11 +37,11 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
     @Assisted private val params: MoneyAccountDetailsComponent.Params,
     private val txHistoryComponentFactory: TxHistoryComponent.Factory,
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val bankingDetailsErrorComponentFactory: TangemPayBankingDetailsErrorComponent.Factory,
     private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
     private val bankTransferOnrampDetailsComponentFactory: TangemPayBankTransferOnrampDetailsComponent.Factory,
     private val withdrawHubComponentFactory: TangemPayWithdrawHubComponent.Factory,
-    private val bankDetailsAnalytics: MoneyAccountBankDetailsAnalytics,
     private val yieldSupplyComponentFactory: YieldSupplyComponent.Factory,
 ) : MoneyAccountDetailsComponent, AppComponentContext by appComponentContext {
 
@@ -85,9 +87,8 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
             context = childByContext(componentContext = componentContext, router = innerRouter),
             params = TangemPayBankTransferOnrampDetailsComponent.Params(
                 userWalletId = params.userWalletId,
-                bankCredentials = config.bankCredentials,
-                feeSource = TangemPayBankTransferOnrampDetailsComponent.FeeSource.Route,
-                analytics = bankDetailsAnalytics,
+                product = TangemPayProduct.BANKING_ACCOUNT,
+                preloadedCredentials = config.bankCredentials,
             ),
         )
         is MoneyAccountDetailsRoute.WithdrawHub -> withdrawHubComponentFactory.create(

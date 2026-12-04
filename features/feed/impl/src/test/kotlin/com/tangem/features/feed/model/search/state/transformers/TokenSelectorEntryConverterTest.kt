@@ -323,7 +323,6 @@ class TokenSelectorEntryConverterTest {
             fiatAmount = fiatAmount,
             fiatRate = fiatRate,
             priceChange = priceChange,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = mockk(relaxed = true),

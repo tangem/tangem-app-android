@@ -15,6 +15,7 @@ import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.express.models.ExpressRateType
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -22,6 +23,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
 import com.tangem.domain.quotes.QuotesRepository
@@ -269,7 +271,9 @@ internal fun buildSwapCurrencyStatus(
         every { this@mockk.amount } returns amount
         every { this@mockk.networkAddress } returns networkAddress
         every { this@mockk.pendingTransactions } returns emptySet()
-        every { this@mockk.yieldSupplyStatus } returns maybeYield
+        every { this@mockk.contributions } returns listOfNotNull(
+            maybeYield?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+        )
         every { this@mockk.fiatRate } returns fiatRate
     }
 

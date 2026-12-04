@@ -26,6 +26,8 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.analytics.models)
+    implementation(projects.core.error)
+    implementation(projects.core.local)
     implementation(projects.core.ui)
 
     /** Compose libraries */
@@ -47,4 +49,7 @@ dependencies {
     /** DI */
     implementation(deps.hilt.android)
     kapt(deps.hilt.kapt)
+
+    /** Test libraries */
+    testImplementation(projects.test.core)
 }

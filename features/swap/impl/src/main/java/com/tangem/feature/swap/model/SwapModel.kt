@@ -16,6 +16,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.fromNetworkId
+import com.tangem.common.ui.notifications.NetworkFeeUnavailableAnalyticsEvent
 import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
@@ -31,7 +32,6 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
-import com.tangem.core.analytics.models.event.NetworkFeeUnavailableAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -87,24 +87,23 @@ import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
 import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.collectibles.usecase.WithdrawFromCollectiblesVaultUseCase
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.flow.PredictionWithdrawalTracker
 import com.tangem.domain.polymarket.interactor.PredictionWithdrawalFailure
+import com.tangem.domain.polymarket.interactor.PredictionWithdrawalOutcome
 import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInteractor
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionWithdrawDestination
 import com.tangem.domain.polymarket.model.PredictionWithdrawError
-import com.tangem.domain.polymarket.model.PredictionWithdrawalReceipt
-import com.tangem.domain.polymarket.model.PreparedPredictionWithdrawal
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
-import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.quotes.GetCurrencyUSDQuoteUseCase
 import com.tangem.domain.quotes.IsHighNetworkFeeUseCase
 import com.tangem.domain.settings.usercountry.GetUserCountryUseCase
@@ -258,7 +257,6 @@ internal class SwapModel @Inject constructor(
     private val recordTokenTransferFromSwapUseCase: RecordTokenTransferFromSwapUseCase,
     private val predictionTopUpLimitsResolver: PredictionTopUpLimitsResolver,
     private val getPredictionDepositCurrencyStatusesUseCase: GetPredictionDepositCurrencyStatusesUseCase,
-    private val polymarketWalletRelinker: PolymarketWalletRelinker,
     performanceTracer: PerformanceTracer,
 ) : Model() {
 
@@ -982,6 +980,7 @@ internal class SwapModel @Inject constructor(
                     )
                 },
             )
+            subscribeToCoinBalanceUpdatesIfNeeded()
             filterTokensFromSelector()
             uiState = stateBuilder.updateCurrenciesState(
                 uiStateHolder = uiState,
@@ -1272,6 +1271,8 @@ internal class SwapModel @Inject constructor(
                 swapCurrencyStatus = fromSwapCurrencyStatus,
                 isFromCurrency = true,
             )
+        } else {
+            fromTokenBalanceJobHolder.cancel()
         }
 
         if (toSwapCurrencyStatus != null) {
@@ -1279,6 +1280,8 @@ internal class SwapModel @Inject constructor(
                 swapCurrencyStatus = toSwapCurrencyStatus,
                 isFromCurrency = false,
             )
+        } else {
+            toTokenBalanceJobHolder.cancel()
         }
     }
 
@@ -2285,43 +2288,24 @@ internal class SwapModel @Inject constructor(
             showAlert()
             return
         }
-        submitPredictionWithdrawalInteractor.prepare(withdrawalParams)
-            .flatMap { prepared -> confirmPredictionWithdrawal(prepared) }
-            .fold(
-                ifLeft = ::handlePredictionWithdrawalFailure,
-                ifRight = { showPredictionWithdrawalSent() },
-            )
+        submitPredictionWithdrawalInteractor.withdraw(withdrawalParams).fold(
+            ifLeft = { failure -> handlePredictionWithdrawalFailure(failure) },
+            ifRight = { outcome ->
+                predictionWithdrawalTracker.track(params.userWalletId)
+                when (outcome) {
+                    PredictionWithdrawalOutcome.SENT -> showPredictionWithdrawalSent()
+                    PredictionWithdrawalOutcome.IN_FLIGHT -> showPredictionWithdrawalInProgress()
+                }
+            },
+        )
     }
 
-    private suspend fun confirmPredictionWithdrawal(
-        prepared: PreparedPredictionWithdrawal,
-    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
-        val confirmed = submitPredictionWithdrawalInteractor.confirm(prepared)
-        if (!confirmed.isRefusedAsUnlinked()) return confirmed
-
-        val userWalletId = prepared.userWalletId
-
-        val result = if (polymarketWalletRelinker.relink(userWalletId)) {
-            submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = prepared.walletId)
-                .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
-        } else {
-            confirmed
-        }
-        if (result.isRefusedAsUnlinked()) {
-            submitPredictionWithdrawalInteractor.discardUnsent(prepared)
-                .onLeft { TangemLogger.e("onTransferClick: the unlinked withdrawal was not discarded: $it") }
-        }
-        return result
+    private fun showPredictionWithdrawalInProgress() {
+        startLoadingQuotesFromLastState()
+        showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
     }
-
-    private fun Either<PredictionWithdrawalFailure, *>.isRefusedAsUnlinked(): Boolean =
-        leftOrNull() == PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized)
-
-    private fun PredictionWithdrawalFailure.isAnotherWithdrawalInFlight(): Boolean =
-        (this as? PredictionWithdrawalFailure.Rejected)?.error is PredictionWithdrawError.NonceTaken
 
     private fun showPredictionWithdrawalSent() {
-        predictionWithdrawalTracker.track(params.userWalletId)
         uiState = swapTransferStateBuilder.createPredictionWithdrawalSentState(uiState = uiState, dataState = dataState)
         router.replaceAll(SwapRoute.Success)
     }
@@ -2349,22 +2333,25 @@ internal class SwapModel @Inject constructor(
     }
 
     private fun handlePredictionWithdrawalFailure(failure: PredictionWithdrawalFailure) {
-        if (failure.isAnotherWithdrawalInFlight()) {
+        if ((failure as? PredictionWithdrawalFailure.Rejected)?.error is PredictionWithdrawError.NonceTaken) {
             TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
-            startLoadingQuotesFromLastState()
-            showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+            showPredictionWithdrawalInProgress()
             return
         }
         when (failure) {
-            PredictionWithdrawalFailure.AlreadyInFlight -> {
-                TangemLogger.i("onTransferClick: a prediction withdrawal is already in flight, tracking it")
-                predictionWithdrawalTracker.track(params.userWalletId)
+            is PredictionWithdrawalFailure.WalletBusy -> {
                 startLoadingQuotesFromLastState()
-                showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+                val message = if (failure.by == PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE) {
+                    R.string.prediction_session_key_wallet_busy
+                } else {
+                    R.string.prediction_session_key_toast_busy
+                }
+                showAlert(resourceReference(message))
             }
-            PredictionWithdrawalFailure.WalletBusy -> {
+            is PredictionWithdrawalFailure.Rejected -> {
+                TangemLogger.e("onTransferClick: prediction withdrawal refused: ${failure.error}")
                 startLoadingQuotesFromLastState()
-                showAlert(resourceReference(R.string.prediction_session_key_wallet_busy))
+                showAlert(failure.error.toRefusalMessage())
             }
             is PredictionWithdrawalFailure.SigningFailed -> {
                 if (failure.error == PolymarketSigningError.UserCancelled) {
@@ -2375,13 +2362,14 @@ internal class SwapModel @Inject constructor(
                 startLoadingQuotesFromLastState()
                 if (failure.error != PolymarketSigningError.UserCancelled) showAlert()
             }
+            PredictionWithdrawalFailure.AlreadyInFlight,
+            PredictionWithdrawalFailure.Unconfirmed,
             PredictionWithdrawalFailure.NothingToResend,
             PredictionWithdrawalFailure.AmountRejected,
             PredictionWithdrawalFailure.CalldataMismatch,
             PredictionWithdrawalFailure.AddressUnavailable,
             PredictionWithdrawalFailure.NonceUnavailable,
             PredictionWithdrawalFailure.Expired,
-            is PredictionWithdrawalFailure.Rejected,
             is PredictionWithdrawalFailure.PersistenceFailed,
             -> {
                 TangemLogger.e("onTransferClick: prediction withdrawal failed: $failure")
@@ -2518,7 +2506,7 @@ internal class SwapModel @Inject constructor(
     }
 
     private fun openPredictionFundingWindow() {
-        if (isPredictionTopUpFlow) predictionFundingWindow.open(params.userWalletId)
+        if (isPredictionTopUpFlow) predictionFundingWindow.openForDeposit(params.userWalletId)
     }
 
     private fun sendTransferInProgressEvent(isTangemPay: Boolean) {
