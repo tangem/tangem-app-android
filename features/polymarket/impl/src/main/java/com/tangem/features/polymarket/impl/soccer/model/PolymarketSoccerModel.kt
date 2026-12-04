@@ -214,8 +214,7 @@ internal class PolymarketSoccerModel @Inject constructor(
 
     fun onCashOutClick(bet: PolymarketBetUM) {
         val loaded = event ?: return
-        val market = loaded.tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }
-            .firstOrNull { it.id == bet.marketId } ?: return
+        val market = loaded.findMarket(bet.marketId) ?: return
         orders.cashOut(
             eventTitle = loaded.title,
             held = positions.state.value,
@@ -326,7 +325,7 @@ internal class PolymarketSoccerModel @Inject constructor(
         val loaded = event ?: return
         isStaleReported = false
         positions.follow(loaded.outcomeConditionIds())
-        prices.update(loaded.withGamePhase())
+        prices.update(loaded.withGamePhase(sportsGame))
         prices.onResume()
         updateChart(isRestUpdate = isRestUpdate)
         if (!isChartResumed) {
@@ -357,7 +356,7 @@ internal class PolymarketSoccerModel @Inject constructor(
         } else {
             if (game?.isEnded == false && previous?.isEnded == true) isAwaitingFinalSnapshot = false
             prices.update(
-                loaded.withGamePhase(),
+                loaded.withGamePhase(sportsGame),
                 hasReopened = previous?.isEnded == true && game?.isEnded == false,
             )
         }
@@ -370,14 +369,10 @@ internal class PolymarketSoccerModel @Inject constructor(
         if (shouldRefresh) load()
     }
 
-    private fun PolymarketSoccerEvent.withGamePhase(): PolymarketSoccerEvent =
-        sportsGame?.takeIf { it.gameId == gameId }?.let { copy(isLive = it.isLive) } ?: this
-
     private fun updateChart(isRestUpdate: Boolean = false) {
         val loaded = event ?: return
-        val game = sportsGame?.takeIf { it.gameId == loaded.gameId }
         chart.updateSoccer(
-            event = loaded.copy(isLive = game?.isLive ?: loaded.isLive, isEnded = game?.isEnded ?: loaded.isEnded),
+            event = loaded.withChartGamePhase(sportsGame),
             quotes = prices.liveQuotes.value,
             isRestUpdate = isRestUpdate,
         )
@@ -386,15 +381,24 @@ internal class PolymarketSoccerModel @Inject constructor(
     private fun showStaleMessage() {
         messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
     }
+}
 
-    private fun PolymarketSoccerEvent.outcomeConditionIds(): Map<String, String> = buildMap {
-        tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }.forEach { market ->
-            val conditionId = market.conditionId ?: return@forEach
-            market.outcomes.forEach { outcome -> put(outcome.assetId, conditionId) }
-        }
-    }
+private val POLL_INTERVAL = 10.seconds
 
-    private companion object {
-        val POLL_INTERVAL = 10.seconds
+private fun PolymarketSoccerEvent.findMarket(marketId: String) =
+    tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }.firstOrNull { it.id == marketId }
+
+private fun PolymarketSoccerEvent.withGamePhase(game: PolymarketSportsState.Game?): PolymarketSoccerEvent =
+    game?.takeIf { it.gameId == gameId }?.let { copy(isLive = it.isLive) } ?: this
+
+private fun PolymarketSoccerEvent.withChartGamePhase(game: PolymarketSportsState.Game?): PolymarketSoccerEvent {
+    val matched = game?.takeIf { it.gameId == gameId }
+    return copy(isLive = matched?.isLive ?: isLive, isEnded = matched?.isEnded ?: isEnded)
+}
+
+private fun PolymarketSoccerEvent.outcomeConditionIds(): Map<String, String> = buildMap {
+    tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }.forEach { market ->
+        val conditionId = market.conditionId ?: return@forEach
+        market.outcomes.forEach { outcome -> put(outcome.assetId, conditionId) }
     }
 }
