@@ -29,7 +29,7 @@ data class BankCredentials(
         get() = rail.equals(SPEI_RAIL, ignoreCase = true)
 
     val isSepa: Boolean
-        get() = rail.equals(SEPA_RAIL, ignoreCase = true)
+        get() = rail.equals(SEPA_RAIL, ignoreCase = true) || type.equals(SEPA_TYPE, ignoreCase = true)
 
     val depositCurrencyCode: String
         get() = when {
@@ -95,6 +95,7 @@ data class BankCredentials(
     private companion object {
         const val SPEI_RAIL = "SPEI"
         const val SEPA_RAIL = "SEPA"
+        const val SEPA_TYPE = "sepa"
         const val MXN_CURRENCY_CODE = "MXN"
         const val EUR_CURRENCY_CODE = "EUR"
         const val USD_CURRENCY_CODE = "USD"
