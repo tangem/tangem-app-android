@@ -3,6 +3,8 @@ package com.tangem.tests.accounts
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.SECOND_SVS_SEED_PHRASE_12
 import com.tangem.common.constants.TestConstants.SVS_SEED_PHRASE_12
+import com.tangem.common.extensions.getQuantityString
+import com.tangem.core.res.R
 import com.tangem.scenarios.assertDisplayedAddressEqualsIgnoringCase
 import com.tangem.scenarios.expandAccountAndOpenToken
 import com.tangem.scenarios.goToQrCodeBottomSheet
@@ -20,7 +22,7 @@ class JointAccountSharedAddressTest : BaseTestCase() {
 
     private val jointActiveState = "JointAccountActive"
     private val jointAccountName = "Wallet 2 Joint"
-    private val jointAccountMembers = "2 members"
+    private val jointAccountMembers = getQuantityString(R.plurals.joint_account_members_count, 2, 2)
     private val jointAccountToken = "Ethereum"
     private val safeAddress = "0x53FaFa1CFD0E5Bb97ddf05C554E463075A1878eD"
 
