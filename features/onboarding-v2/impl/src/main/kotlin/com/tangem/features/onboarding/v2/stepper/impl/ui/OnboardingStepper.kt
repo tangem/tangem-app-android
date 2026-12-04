@@ -13,30 +13,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.components.progressbar.TangemLinearProgressIndicator
+import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemAnimations
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.onboarding.v2.impl.R
-import com.tangem.features.onboarding.v2.stepper.api.OnboardingStepperComponent
-import com.tangem.features.onboarding.v2.title.OnboardingTitle
+import com.tangem.features.onboarding.v2.stepper.impl.ui.state.OnboardingStepperUM
 
 @Composable
-internal fun OnboardingStepper(
-    state: OnboardingStepperComponent.StepperState,
-    onBackClick: () -> Unit,
-    onSupportButtonClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val fraction = state.currentStep.toFloat() / state.steps.coerceAtLeast(1)
-    val animatedIndicatorFraction by TangemAnimations.horizontalIndicatorAsState(targetFraction = fraction)
+internal fun OnboardingStepper(state: OnboardingStepperUM, modifier: Modifier = Modifier) {
+    val progressFraction = state.currentStep.toFloat() / state.totalSteps.coerceAtLeast(1)
+    val animatedIndicatorFraction by TangemAnimations.horizontalIndicatorAsState(targetFraction = progressFraction)
 
     val progressAlpha by animateFloatAsState(
-        targetValue = if (state.shouldShowProgress) 1f else 0f,
+        targetValue = if (state.isProgressVisible) 1f else 0f,
         animationSpec = tween(
             durationMillis = 300,
             easing = LinearEasing,
@@ -49,14 +46,9 @@ internal fun OnboardingStepper(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         TangemTopAppBar(
-            startButton = TopAppBarButtonUM.Back(onBackClick),
-            endButton = TopAppBarButtonUM.Icon(iconRes = R.drawable.ic_chat_24, onClicked = onSupportButtonClick)
-                .takeIf { state.steps != state.currentStep },
-            title = if (state.steps == state.currentStep && !state.title.shouldForceTitle) {
-                resourceReference(R.string.common_done)
-            } else {
-                state.title.text
-            },
+            title = state.title?.resolveReference(),
+            startButton = state.startButton,
+            endButton = state.endButton,
             containerColor = TangemTheme.colors3.bg.primary,
         )
 
@@ -77,7 +69,9 @@ internal fun OnboardingStepper(
 @Preview
 @Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun OnboardingStepper_Preview() {
+private fun OnboardingStepper_Preview(
+    @PreviewParameter(OnboardingStepperPreviewProvider::class) state: OnboardingStepperUM,
+) {
     TangemThemePreview {
         Box(
             Modifier
@@ -86,15 +80,29 @@ private fun OnboardingStepper_Preview() {
         ) {
             OnboardingStepper(
                 modifier = Modifier.align(Alignment.TopCenter),
-                state = OnboardingStepperComponent.StepperState(
-                    currentStep = 2,
-                    steps = 3,
-                    title = OnboardingTitle(text = resourceReference(R.string.common_done)),
-                    shouldShowProgress = true,
-                ),
-                onBackClick = {},
-                onSupportButtonClick = {},
+                state = state,
             )
         }
     }
+}
+
+private class OnboardingStepperPreviewProvider : PreviewParameterProvider<OnboardingStepperUM> {
+    override val values = sequenceOf(
+        OnboardingStepperUM(
+            title = resourceReference(R.string.common_done),
+            startButton = TopAppBarButtonUM.Back {},
+            endButton = TopAppBarButtonUM.Icon(iconRes = R.drawable.ic_chat_24, onClicked = {}),
+            currentStep = 2,
+            totalSteps = 3,
+            isProgressVisible = true,
+        ),
+        OnboardingStepperUM(
+            title = null,
+            startButton = null,
+            endButton = TopAppBarButtonUM.Text(text = resourceReference(R.string.common_skip), onTextClicked = {}),
+            currentStep = 1,
+            totalSteps = 3,
+            isProgressVisible = true,
+        ),
+    )
 }
