@@ -81,6 +81,7 @@ internal class PolymarketSoccerModel @Inject constructor(
 ) : Model() {
     private val params = paramsContainer.require<PolymarketSoccerComponent.Params>()
     private val loadingJob = JobHolder()
+    private val myBetsDismissJob = JobHolder()
     private val converter = PolymarketSoccerConverter(::onTabClick)
     private var event: PolymarketSoccerEvent? = null
     private var selection = PolymarketSoccerSelection()
@@ -169,6 +170,8 @@ internal class PolymarketSoccerModel @Inject constructor(
     fun onPause() {
         isResumed.value = false
         loadingJob.cancel()
+        myBetsDismissJob.cancel()
+        myBetsSheet.clearPendingCashOut()
         prices.onPause()
         positions.pause()
         chart.onPause()
@@ -189,6 +192,7 @@ internal class PolymarketSoccerModel @Inject constructor(
     }
 
     fun onMyBetsClick() {
+        myBetsDismissJob.cancel()
         myBetsSheet.open()
         showContent()
     }
@@ -225,15 +229,21 @@ internal class PolymarketSoccerModel @Inject constructor(
     }
 
     fun onCashOutClick(bet: PolymarketBetUM) {
-        if (!myBetsSheet.closeForCashOut(bet)) return cashOut(bet)
-        showContent()
-        modelScope.launch {
-            delay(MY_BETS_DISMISS_TIMEOUT)
-            runPendingCashOut()
+        when (myBetsSheet.requestCashOut(bet)) {
+            PolymarketSoccerMyBetsSheet.CashOutAction.RUN_NOW -> cashOut(bet)
+            PolymarketSoccerMyBetsSheet.CashOutAction.IGNORE -> return
+            PolymarketSoccerMyBetsSheet.CashOutAction.WAIT_FOR_DISMISS -> {
+                showContent()
+                modelScope.launch {
+                    delay(MY_BETS_DISMISS_TIMEOUT)
+                    runPendingCashOut()
+                }.saveIn(myBetsDismissJob)
+            }
         }
     }
 
     private fun runPendingCashOut() {
+        myBetsDismissJob.cancel()
         myBetsSheet.takePendingCashOut()?.let(::cashOut)
     }
 

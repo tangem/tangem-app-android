@@ -4,6 +4,12 @@ import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
 
 internal class PolymarketSoccerMyBetsSheet {
 
+    enum class CashOutAction {
+        RUN_NOW,
+        WAIT_FOR_DISMISS,
+        IGNORE,
+    }
+
     var isShown: Boolean = false
         private set
 
@@ -18,11 +24,18 @@ internal class PolymarketSoccerMyBetsSheet {
         isShown = false
     }
 
-    fun closeForCashOut(bet: PolymarketBetUM): Boolean {
-        if (!isShown) return false
-        pendingCashOut = bet
-        isShown = false
-        return true
+    fun clearPendingCashOut() {
+        pendingCashOut = null
+    }
+
+    fun requestCashOut(bet: PolymarketBetUM): CashOutAction = when {
+        isShown -> {
+            pendingCashOut = bet
+            isShown = false
+            CashOutAction.WAIT_FOR_DISMISS
+        }
+        pendingCashOut != null -> CashOutAction.IGNORE
+        else -> CashOutAction.RUN_NOW
     }
 
     fun takePendingCashOut(): PolymarketBetUM? = pendingCashOut.also { pendingCashOut = null }

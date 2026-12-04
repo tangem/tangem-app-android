@@ -21,7 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -162,6 +165,11 @@ private fun MyBetsSheet(
             )
         },
     ) {
+        val isShown by rememberUpdatedState(state.isSheetShown)
+        val currentOnDismiss by rememberUpdatedState(onDismiss)
+        DisposableEffect(Unit) {
+            onDispose { if (!isShown) currentOnDismiss() }
+        }
         PolymarketSoccerMyBetsGroups(groups = state.groups, onCashOutClick = onCashOutClick)
     }
 }

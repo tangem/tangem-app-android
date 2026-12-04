@@ -20,15 +20,15 @@ internal class PolymarketSoccerMyBetsSheetTest {
     )
 
     @Test
-    fun `GIVEN a closed sheet WHEN cashed out THEN nothing is pending`() {
+    fun `GIVEN a closed sheet WHEN cashed out THEN it runs immediately and nothing is pending`() {
         // Arrange
         val sheet = PolymarketSoccerMyBetsSheet()
 
         // Act
-        val isClosedForCashOut = sheet.closeForCashOut(bet)
+        val action = sheet.requestCashOut(bet)
 
         // Assert
-        assertThat(isClosedForCashOut).isFalse()
+        assertThat(action).isEqualTo(PolymarketSoccerMyBetsSheet.CashOutAction.RUN_NOW)
         assertThat(sheet.takePendingCashOut()).isNull()
     }
 
@@ -38,13 +38,30 @@ internal class PolymarketSoccerMyBetsSheetTest {
         val sheet = PolymarketSoccerMyBetsSheet().apply { open() }
 
         // Act
-        val isClosedForCashOut = sheet.closeForCashOut(bet)
+        val action = sheet.requestCashOut(bet)
 
         // Assert
-        assertThat(isClosedForCashOut).isTrue()
+        assertThat(action).isEqualTo(PolymarketSoccerMyBetsSheet.CashOutAction.WAIT_FOR_DISMISS)
         assertThat(sheet.isShown).isFalse()
         assertThat(sheet.takePendingCashOut()).isEqualTo(bet)
         assertThat(sheet.takePendingCashOut()).isNull()
+    }
+
+    @Test
+    fun `GIVEN a sheet closing for cash out WHEN tapped again THEN the second tap is ignored`() {
+        // Arrange
+        val sheet = PolymarketSoccerMyBetsSheet().apply {
+            open()
+            requestCashOut(bet)
+        }
+        val otherBet = bet.copy(assetId = "other")
+
+        // Act
+        val action = sheet.requestCashOut(otherBet)
+
+        // Assert
+        assertThat(action).isEqualTo(PolymarketSoccerMyBetsSheet.CashOutAction.IGNORE)
+        assertThat(sheet.takePendingCashOut()).isEqualTo(bet)
     }
 
     @Test
@@ -52,7 +69,7 @@ internal class PolymarketSoccerMyBetsSheetTest {
         // Arrange
         val sheet = PolymarketSoccerMyBetsSheet().apply {
             open()
-            closeForCashOut(bet)
+            requestCashOut(bet)
         }
 
         // Act

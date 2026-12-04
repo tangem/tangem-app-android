@@ -593,13 +593,78 @@ internal class PolymarketSoccerModelTest {
         // Assert
         if (fastOrders) {
             assertThat(quickOrders?.configuration?.order).isEqualTo(
-                PlacePredictionComponent.Params.Sell(userWalletId = wallet, positionId = HOME_POSITION, marketId = "left"),
+                PlacePredictionComponent.Params.Sell(
+                    userWalletId = wallet,
+                    positionId = HOME_POSITION,
+                    marketId = "left",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                ),
             )
         } else {
-            verify(exactly = 1) { router.push(PolymarketRoute.ClosePosition(wallet, HOME_POSITION, "left")) }
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = HOME_POSITION,
+                        marketId = "left",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    ),
+                )
+            }
         }
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN a cash out closing the my bets sheet WHEN tapped again before dismissal THEN sale opens once`() =
+        runTest {
+            // Arrange
+            heldOnHome()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+            model.onMyBetsClick()
+            val bet = content().myBets!!.groups.single().bets.single()
+
+            // Act
+            model.onCashOutClick(bet)
+            model.onCashOutClick(bet)
+            model.onMyBetsDismiss()
+            advanceTimeBy(1_001)
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = HOME_POSITION,
+                        marketId = "left",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN a cash out closing the my bets sheet WHEN screen pauses before dismissal THEN sale does not open`() =
+        runTest {
+            // Arrange
+            heldOnHome()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+            model.onMyBetsClick()
+            model.onCashOutClick(content().myBets!!.groups.single().bets.single())
+
+            // Act
+            model.onPause()
+            advanceTimeBy(1_001)
+
+            // Assert
+            verify(exactly = 0) { router.push(ofType<PolymarketRoute.ClosePosition>()) }
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN a held spread outcome WHEN cashed out THEN the sale screen gets the card presentation`() = runTest {
@@ -673,7 +738,16 @@ internal class PolymarketSoccerModelTest {
             advanceTimeBy(1_001)
 
             // Assert
-            verify(exactly = 1) { router.push(PolymarketRoute.ClosePosition(wallet, HOME_POSITION, "left")) }
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = HOME_POSITION,
+                        marketId = "left",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    ),
+                )
+            }
             model.onDestroy()
         }
 
@@ -693,7 +767,16 @@ internal class PolymarketSoccerModelTest {
             model.onMyBetsDismiss()
 
             // Assert
-            verify(exactly = 1) { router.push(PolymarketRoute.ClosePosition(wallet, HOME_POSITION, "left")) }
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = HOME_POSITION,
+                        marketId = "left",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    ),
+                )
+            }
             model.onDestroy()
         }
 
