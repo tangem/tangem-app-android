@@ -96,6 +96,25 @@ internal class JointOperationTransferResolverTest {
     }
 
     @Test
+    fun `GIVEN the gas token spelled without the hex prefix WHEN resolved THEN the withdraw of the fee is still read`() {
+        // Arrange
+        val transfer = SafeInnerCall(to = RECIPIENT, value = AMOUNT, data = "0x")
+        val batch = requireNotNull(batchCodec.encode(listOf(transfer, JointYieldFixtures.WITHDRAW_CALL)))
+
+        // Act
+        val actual = resolver.resolve(
+            safeTx = safeTx(to = batch.to, value = batch.value, data = batch.data, operation = 1)
+                .copy(gasToken = TOKEN.removePrefix("0x").uppercase()),
+            currencies = listOf(token, coin),
+            network = network,
+            safeAddress = SAFE,
+        )
+
+        // Assert
+        assertThat(actual?.feeWithdraw).isEqualTo(JointYieldFixtures.FEE_WITHDRAWAL)
+    }
+
+    @Test
     fun `GIVEN a transfer followed by a withdraw of a token the refund is not paid in WHEN resolved THEN nothing`() {
         // Arrange
         val transfer = SafeInnerCall(to = RECIPIENT, value = AMOUNT, data = "0x")

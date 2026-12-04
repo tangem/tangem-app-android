@@ -50,7 +50,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 @Module
 @InstallIn(SingletonComponent::class)
 internal object JointAccountDomainModule {
@@ -175,6 +175,7 @@ internal object JointAccountDomainModule {
         payloadCodec: JointTransferPayloadCodec,
         batchCodec: JointBatchPayloadCodec,
         yieldCodec: JointYieldPayloadCodec,
+        callsReader: JointOperationCallsReader,
         blockaidGate: JointOperationBlockaidGate,
         ownerAddressResolver: JointOwnerAddressResolver,
         supportedNetworksRepository: JointAccountSupportedNetworksRepository,
@@ -190,6 +191,7 @@ internal object JointAccountDomainModule {
             payloadCodec = payloadCodec,
             batchCodec = batchCodec,
             yieldCodec = yieldCodec,
+            callsReader = callsReader,
             blockaidGate = blockaidGate,
             ownerAddressResolver = ownerAddressResolver,
             supportedNetworksRepository = supportedNetworksRepository,
