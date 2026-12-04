@@ -3,10 +3,14 @@ package com.tangem.domain.jointaccount.gas
 import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
+import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import java.math.BigInteger
@@ -20,6 +24,8 @@ class SafeTxGasBuilder(
     private val networkReader: JointNetworkReader,
     private val refundReceiverProvider: JointRefundReceiverProvider,
     private val batchGasEstimator: JointBatchGasEstimator,
+    private val batchCodec: JointBatchPayloadCodec,
+    private val yieldCodec: JointYieldPayloadCodec,
 ) {
 
     suspend fun build(
@@ -54,6 +60,55 @@ class SafeTxGasBuilder(
             estimateBatch(userWalletId = userWalletId, network = network, calls = innerCalls)
         },
     )
+
+    /**
+     * [gasToken] is held by the Yield Module at [moduleAddress], so the batch ends with a withdraw of the whole
+     * refund: the Safe has it by the time it pays the executor. The refund is known only once the gas is, so the
+     * gas is estimated over a withdraw of a token amount and the real one is written in afterwards.
+     *
+     * @param calls the calls of the operation itself, in order
+     */
+    suspend fun buildWithFeeWithdraw(
+        userWalletId: UserWalletId,
+        network: Network,
+        calls: List<SafeInnerCall>,
+        gasToken: SafeGasToken.Token,
+        moduleAddress: String,
+    ): Either<Throwable, SafeTx> = either {
+        val draftCalls = calls + feeWithdrawCall(gasToken, moduleAddress, amountWei = ESTIMATED_WITHDRAW_AMOUNT).bind()
+        val safeTx = buildBatch(
+            userWalletId = userWalletId,
+            network = network,
+            multiSendCall = pack(draftCalls).bind(),
+            innerCalls = draftCalls,
+            gasToken = gasToken,
+        ).bind()
+
+        val finalCalls = calls + feeWithdrawCall(gasToken, moduleAddress, amountWei = safeTx.maxRefund).bind()
+        safeTx.copy(data = pack(finalCalls).bind().data)
+    }
+
+    private fun feeWithdrawCall(
+        gasToken: SafeGasToken.Token,
+        moduleAddress: String,
+        amountWei: BigInteger,
+    ): Either<Throwable, SafeInnerCall> = either {
+        val feeWithdraw = JointYieldIntent.Withdraw(
+            tokenContract = gasToken.address,
+            moduleAddress = moduleAddress,
+            amountWei = amountWei,
+        )
+
+        ensureNotNull(yieldCodec.encode(feeWithdraw)?.singleOrNull()) {
+            IllegalStateException("The withdraw of the fee cannot be encoded")
+        }
+    }
+
+    private fun pack(calls: List<SafeInnerCall>): Either<Throwable, SafeInnerCall> = either {
+        ensureNotNull(batchCodec.encode(calls)) {
+            IllegalStateException("The batch with the withdraw of the fee cannot be encoded")
+        }
+    }
 
     private suspend fun assemble(
         userWalletId: UserWalletId,
@@ -171,6 +226,9 @@ class SafeTxGasBuilder(
          */
         private val GAS_PRICE_MARGIN_NUMERATOR = BigInteger.valueOf(2)
         private val GAS_PRICE_MARGIN_DENOMINATOR = BigInteger.ONE
+
+        /** The amount the gas of the withdraw is estimated with: the one the personal Smart Gas flow uses */
+        private val ESTIMATED_WITHDRAW_AMOUNT = BigInteger.valueOf(10_000)
 
         private const val EMPTY_CODE = "0x"
         private val EVM_ADDRESS = Regex(pattern = "^0x[0-9a-f]{40}$")
