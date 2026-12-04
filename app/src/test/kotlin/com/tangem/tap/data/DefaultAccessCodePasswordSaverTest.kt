@@ -1,6 +1,8 @@
 package com.tangem.tap.data
 
 import androidx.appcompat.app.AppCompatActivity
+import com.tangem.common.core.CardIdDisplayFormat
+import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
 import com.tangem.core.decompose.utils.ForegroundActivityProvider
 import com.tangem.test.core.ProvideTestModels
@@ -21,12 +23,18 @@ import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver as CardSdkAccessCo
 internal class DefaultAccessCodePasswordSaverTest {
 
     private val cardSdkSaver: CardSdkAccessCodePasswordSaver = mockk(relaxUnitFun = true)
+    private val sdkConfig = Config()
+    private val cardSdkProvider: DefaultCardSdkProvider = mockk {
+        every { accessCodePasswordSaver } returns cardSdkSaver
+        every { sdk.config } returns sdkConfig
+    }
     private val foregroundActivityProvider: ForegroundActivityProvider = mockk()
     private val activity: AppCompatActivity = mockk()
 
     @BeforeEach
     fun resetMocks() {
         clearMocks(cardSdkSaver, foregroundActivityProvider)
+        sdkConfig.cardIdDisplayFormat = CardIdDisplayFormat.Full
     }
 
     @ParameterizedTest
@@ -47,9 +55,32 @@ internal class DefaultAccessCodePasswordSaverTest {
                 cardId = CARD_ID,
                 productType = model.productType,
                 accessCode = ACCESS_CODE,
+                cardIdDisplayFormat = CardIdDisplayFormat.Full,
             )
         }
     }
+
+    @Test
+    fun `GIVEN a card number shown with a check digit WHEN offerToSave THEN the entry is named by the shown number`() =
+        runTest {
+            // Arrange
+            every { foregroundActivityProvider.foregroundActivity } returns activity
+            sdkConfig.cardIdDisplayFormat = CardIdDisplayFormat.LastLuhn(numbers = 4)
+
+            // Act
+            createSaver().offerToSave(cardId = CARD_ID, isRing = false, accessCode = ACCESS_CODE)
+
+            // Assert
+            coVerify {
+                cardSdkSaver.offerToSave(
+                    activity = activity,
+                    cardId = CARD_ID,
+                    productType = ProductType.CARD,
+                    accessCode = ACCESS_CODE,
+                    cardIdDisplayFormat = CardIdDisplayFormat.LastLuhn(numbers = 4),
+                )
+            }
+        }
 
     @Test
     fun `GIVEN no foreground activity WHEN offerToSave THEN nothing is offered`() = runTest {
@@ -60,11 +91,11 @@ internal class DefaultAccessCodePasswordSaverTest {
         createSaver().offerToSave(cardId = CARD_ID, isRing = false, accessCode = ACCESS_CODE)
 
         // Assert
-        coVerify(exactly = 0) { cardSdkSaver.offerToSave(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { cardSdkSaver.offerToSave(any(), any(), any(), any(), any()) }
     }
 
     private fun TestScope.createSaver() = DefaultAccessCodePasswordSaver(
-        cardSdkSaver = cardSdkSaver,
+        cardSdkProvider = cardSdkProvider,
         foregroundActivityProvider = foregroundActivityProvider,
         dispatchers = createTestingCoroutineDispatcherProvider(),
     )
