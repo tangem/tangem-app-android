@@ -13,19 +13,15 @@ fun PolymarketHeldPositions.placing(order: PolymarketPlacedOrder, until: Instant
     val id = PolymarketPositionId(conditionId = order.conditionId ?: return this, assetId = order.assetId)
     val held = shares[id]?.size
     val sizeBefore = held ?: BigDecimal.ZERO
-    val placed = when {
-        order.side == PredictionOrderSide.SELL && order.fill == PolymarketPlacedOrder.Fill.Confirmed(true) -> {
-            val soldSize = held ?: order.shares ?: return this
-            copy(shares = shares - id, pendingIds = pendingIds - id, staleSizes = staleSizes.adding(id, soldSize))
-        }
-        order.side == PredictionOrderSide.SELL -> copy(staleSizes = staleSizes.adding(id, sizeBefore, BigDecimal.ZERO))
-        else -> copy(
+    val isClosingSale = order.side == PredictionOrderSide.SELL &&
+        order.fill == PolymarketPlacedOrder.Fill.Confirmed(isPositionClosed = true)
+    val placed = if (isClosingSale) {
+        val soldSize = held ?: order.shares ?: return this
+        copy(shares = shares - id, pendingIds = pendingIds - id, staleSizes = staleSizes.adding(id, soldSize))
+    } else {
+        copy(
             staleSizes = staleSizes.adding(id, sizeBefore, BigDecimal.ZERO),
-            pendingIds = if (order.fill != PolymarketPlacedOrder.Fill.Unconfirmed || held == null) {
-                pendingIds + id
-            } else {
-                pendingIds
-            },
+            pendingIds = if (order.awaitsConfirmation(isHeld = held != null)) pendingIds + id else pendingIds,
         )
     }
     val deadline = awaitedUntil[id]?.let { maxOf(it, until) } ?: until
@@ -66,6 +62,11 @@ private fun PolymarketHeldPositions.answered(
         staleSizes = staleSizes - id,
         awaitedUntil = awaitedUntil - id,
     )
+}
+
+private fun PolymarketPlacedOrder.awaitsConfirmation(isHeld: Boolean): Boolean = when (side) {
+    PredictionOrderSide.BUY -> fill != PolymarketPlacedOrder.Fill.Unconfirmed || !isHeld
+    PredictionOrderSide.SELL -> fill == PolymarketPlacedOrder.Fill.Unconfirmed && isHeld
 }
 
 private fun Instant?.isOlderThan(applied: Instant?): Boolean = this != null && applied != null && this < applied
