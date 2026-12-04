@@ -84,7 +84,17 @@ internal class CollectiblesNftDetailsConverterTest {
     }
 
     @Test
-    fun `GIVEN a card with a rarity WHEN convert THEN rarity follows the grading rows`() {
+    fun `GIVEN a whole insured value WHEN convert THEN subtitle and insured value row keep the cents`() {
+        // Act
+        val actual = convertContent(nft = createInventoryNft(insuredValue = BigDecimal("3500")))
+
+        // Assert
+        assertThat(actual.subtitle).isEqualTo("CGC 9 • $3,500.00")
+        assertThat(actual.details.last().value).isEqualTo(stringReference("$3,500.00"))
+    }
+
+    @Test
+    fun `GIVEN a card with a rarity WHEN convert THEN rarity goes between grade and grading id`() {
         // Act
         val actual = convertContent(nft = createInventoryNft(rarity = CollectibleRarity.UNCOMMON))
 
@@ -92,11 +102,11 @@ internal class CollectiblesNftDetailsConverterTest {
         assertThat(actual.details.map { it.label }).containsExactly(
             resourceReference(R.string.collectibles_card_details_grading_company),
             resourceReference(R.string.collectibles_card_details_grade),
-            resourceReference(R.string.collectibles_card_details_grading_id),
             resourceReference(R.string.collectibles_card_details_rarity),
+            resourceReference(R.string.collectibles_card_details_grading_id),
             resourceReference(R.string.collectibles_card_details_insured_value),
         ).inOrder()
-        assertThat(actual.details[3].value).isEqualTo(resourceReference(R.string.collectibles_machine_tier_uncommon))
+        assertThat(actual.details[2].value).isEqualTo(resourceReference(R.string.collectibles_machine_tier_uncommon))
     }
 
     @ParameterizedTest

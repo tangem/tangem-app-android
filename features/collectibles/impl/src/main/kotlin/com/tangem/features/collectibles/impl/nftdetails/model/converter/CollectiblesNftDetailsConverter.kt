@@ -44,7 +44,7 @@ internal class CollectiblesNftDetailsConverter(
         cardAspect: Float?,
         now: Instant,
     ): CollectiblesNftDetailsUM.Content {
-        val price = nft.insuredValue.formatUsd()
+        val price = nft.insuredValue.formatUsd(isDecimalsOptional = false)
 
         return CollectiblesNftDetailsUM.Content(
             frontImageUrl = nft.images.front,
@@ -81,16 +81,16 @@ internal class CollectiblesNftDetailsConverter(
                 value = stringReference(grade),
             )
         },
-        nft.grade?.id?.let { id ->
-            DetailRowUM(
-                label = resourceReference(R.string.collectibles_card_details_grading_id),
-                value = stringReference("$NUMBER_SIGN$id"),
-            )
-        },
         nft.rarity?.let { rarity ->
             DetailRowUM(
                 label = resourceReference(R.string.collectibles_card_details_rarity),
                 value = resourceReference(rarity.labelRes()),
+            )
+        },
+        nft.grade?.id?.let { id ->
+            DetailRowUM(
+                label = resourceReference(R.string.collectibles_card_details_grading_id),
+                value = stringReference("$NUMBER_SIGN$id"),
             )
         },
         nft.insuredValue?.let {
