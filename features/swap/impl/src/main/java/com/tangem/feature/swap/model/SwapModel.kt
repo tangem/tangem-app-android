@@ -984,6 +984,7 @@ internal class SwapModel @Inject constructor(
                     )
                 },
             )
+            subscribeToCoinBalanceUpdatesIfNeeded()
             filterTokensFromSelector()
             uiState = stateBuilder.updateCurrenciesState(
                 uiStateHolder = uiState,
@@ -1274,6 +1275,8 @@ internal class SwapModel @Inject constructor(
                 swapCurrencyStatus = fromSwapCurrencyStatus,
                 isFromCurrency = true,
             )
+        } else {
+            fromTokenBalanceJobHolder.cancel()
         }
 
         if (toSwapCurrencyStatus != null) {
@@ -1281,6 +1284,8 @@ internal class SwapModel @Inject constructor(
                 swapCurrencyStatus = toSwapCurrencyStatus,
                 isFromCurrency = false,
             )
+        } else {
+            toTokenBalanceJobHolder.cancel()
         }
     }
 
