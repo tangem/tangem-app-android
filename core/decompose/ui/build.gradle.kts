@@ -21,6 +21,7 @@ dependencies {
     // endregion
 
     // region Other libraries
+    implementation(deps.androidx.navigationEvent.compose)
     api(deps.decompose)
     api(deps.decompose.ext.compose)
     // endregion
