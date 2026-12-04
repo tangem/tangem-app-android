@@ -48,4 +48,7 @@ data class OnrampQuoteResponse(
 
     @property:Json(name = "isRestricted")
     val isRestricted: Boolean = false,
+
+    @Json(name = "maxDuration")
+    val maxDuration: Long? = null,
 )

@@ -39,6 +39,8 @@ internal fun unitsLockedError(lockedUntil: Instant?): EarnSessionError = EarnSes
 /** A refusal on the card keeps its own error: the flow goes back to the confirmation without a dialog */
 internal fun VaultSendError.toSendTransactionError(): SendTransactionError = when (this) {
     is VaultSendError.Signing -> error
+    is VaultSendError.NotSent -> error
+    is VaultSendError.OutcomeUnknown -> error
     VaultSendError.SignedCountMismatch -> loggedUnknownError("Vault batch came back signed with another step count")
     is VaultSendError.StepFailed -> loggedUnknownError(
         "Vault $failedStep step failed after ${sent.size} sent: ${error.getDescription()}",

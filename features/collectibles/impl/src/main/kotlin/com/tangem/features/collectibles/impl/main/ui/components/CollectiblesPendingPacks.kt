@@ -18,7 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.tangem.core.ui.components.SpacerH8
-import com.tangem.core.ui.ds.TangemPagerIndicator
+import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.CloseButton
@@ -51,7 +51,7 @@ private fun PendingPacksCarousel(packs: ImmutableList<PendingPackUM>, modifier: 
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SmoothHeightPager(packs = packs, pagerState = pagerState, modifier = Modifier.fillMaxWidth())
         SpacerH8()
-        TangemPagerIndicator(pagerState = pagerState)
+        TangemPagination(pagerState = pagerState)
     }
 }
 

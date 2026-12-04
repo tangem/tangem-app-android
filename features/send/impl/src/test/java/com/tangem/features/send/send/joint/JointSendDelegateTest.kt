@@ -24,6 +24,12 @@ import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointYieldIntentFactory
+import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
+import com.tangem.domain.jointaccount.model.JointYieldIntent
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
+import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.CreateJointOperationUseCase
 import com.tangem.domain.models.account.Account
@@ -55,6 +61,9 @@ internal class JointSendDelegateTest {
         every { encode(any()) } returns SafeInnerCall(to = FIXTURE_RECIPIENT, value = BigInteger.ONE, data = "0x")
     }
 
+    private val yieldIntentFactory: JointYieldIntentFactory = mockk()
+    private val yieldCodec: JointYieldPayloadCodec = mockk()
+
     private val delegate = JointSendDelegate(
         jointAccountListSupplier = jointAccountListSupplier,
         getAccountCurrencyStatusUseCase = getAccountCurrencyStatusUseCase,
@@ -63,6 +72,8 @@ internal class JointSendDelegateTest {
         payloadCodec = payloadCodec,
         networkReader = networkReader,
         gasTokenResolver = gasTokenResolver,
+        yieldIntentFactory = yieldIntentFactory,
+        yieldCodec = yieldCodec,
     )
 
     private val userWalletId = UserWalletId("0011223344556677")
@@ -75,13 +86,15 @@ internal class JointSendDelegateTest {
             gasBuilder,
             createJointOperationUseCase,
             gasTokenResolver,
+            yieldIntentFactory,
+            yieldCodec,
         )
     }
 
     @Test
     fun `GIVEN a complete form WHEN the operation is created THEN the intent goes to the use case`() = runTest {
         // Arrange
-        val account: Account.Joint = mockk()
+        val account = jointAccount()
         val expectedIntent = JointTransferIntent.Native(
             recipient = FIXTURE_RECIPIENT,
             amountWei = BigInteger("1000000000000000000"),
@@ -94,7 +107,7 @@ internal class JointSendDelegateTest {
         // Act
         val actual = delegate.prepareOperation(
             account = account,
-            currency = fixtureCoin,
+            currencyStatus = coinStatus(BigDecimal.TEN),
             amount = BigDecimal.ONE,
             destinationUM = createDestinationContent(),
             feeToken = null,
@@ -127,8 +140,8 @@ internal class JointSendDelegateTest {
         runTest {
             // Act
             val actual = delegate.prepareOperation(
-                account = mockk(),
-                currency = fixtureCoin,
+                account = jointAccount(),
+                currencyStatus = coinStatus(BigDecimal.TEN),
                 amount = BigDecimal.ONE,
                 destinationUM = DestinationUM.Empty(),
                 feeToken = null,
@@ -148,7 +161,7 @@ internal class JointSendDelegateTest {
         // Act
         val actual = delegate.loadFee(
             userWalletId = userWalletId,
-            currency = fixtureCoin,
+            currencyStatus = coinStatus(BigDecimal.TEN),
             amountUM = createAmountData(crypto = BigDecimal.ONE),
             destinationUM = createDestinationContent(),
         )
@@ -162,7 +175,7 @@ internal class JointSendDelegateTest {
         // Act
         val actual = delegate.loadFee(
             userWalletId = userWalletId,
-            currency = fixtureCoin,
+            currencyStatus = coinStatus(BigDecimal.TEN),
             amountUM = AmountState.Empty,
             destinationUM = createDestinationContent(),
         )
@@ -180,7 +193,7 @@ internal class JointSendDelegateTest {
         // Act
         val actual = delegate.loadFee(
             userWalletId = userWalletId,
-            currency = fixtureCoin,
+            currencyStatus = coinStatus(BigDecimal.TEN),
             amountUM = createAmountData(crypto = BigDecimal.ONE),
             destinationUM = createDestinationContent(),
         )
@@ -362,7 +375,7 @@ internal class JointSendDelegateTest {
     ) = delegate.loadFeeExtended(
         userWalletId = userWalletId,
         account = account,
-        currency = fixtureUsdc,
+        currencyStatus = usdcStatus(BigDecimal.TEN),
         feeCoinStatus = coinStatus(coinBalance),
         feeCurrencyStatus = feeCurrencyStatus,
         amountUM = createAmountData(crypto = BigDecimal.ONE),
@@ -395,25 +408,35 @@ internal class JointSendDelegateTest {
             decimals = 6,
         )
 
-    private fun tokenStatus(token: CryptoCurrency.Token, balance: BigDecimal): CryptoCurrencyStatus = mockk {
-        every { currency } returns token
-        every { value } returns mockk<CryptoCurrencyStatus.Loaded> { every { amount } returns balance }
-    }
+    private fun tokenStatus(
+        token: CryptoCurrency.Token,
+        balance: BigDecimal,
+        yieldSupply: YieldSupplyStatus? = null,
+    ): CryptoCurrencyStatus = status(currency = token, balance = balance, yieldSupply = yieldSupply)
 
-    private fun coinStatus(balance: BigDecimal): CryptoCurrencyStatus = mockk {
-        every { currency } returns fixtureCoin
-        every { value } returns mockk<CryptoCurrencyStatus.Loaded> { every { amount } returns balance }
-    }
+    private fun coinStatus(balance: BigDecimal): CryptoCurrencyStatus = status(currency = fixtureCoin, balance = balance)
 
-    private fun usdcStatus(balance: BigDecimal): CryptoCurrencyStatus = mockk {
-        every { currency } returns fixtureUsdc
-        every { value } returns mockk<CryptoCurrencyStatus.Loaded> { every { amount } returns balance }
+    private fun usdcStatus(balance: BigDecimal, yieldSupply: YieldSupplyStatus? = null): CryptoCurrencyStatus =
+        status(currency = fixtureUsdc, balance = balance, yieldSupply = yieldSupply)
+
+    private fun status(
+        currency: CryptoCurrency,
+        balance: BigDecimal,
+        yieldSupply: YieldSupplyStatus? = null,
+    ): CryptoCurrencyStatus = mockk {
+        every { this@mockk.currency } returns currency
+        every { value } returns mockk<CryptoCurrencyStatus.Loaded> {
+            every { amount } returns balance
+            every { contributions } returns listOfNotNull(
+                yieldSupply?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+            )
+        }
     }
 
     @Test
     fun `GIVEN a smart gas token picked WHEN the operation is created THEN the use case gets it`() = runTest {
         // Arrange
-        val account: Account.Joint = mockk()
+        val account = jointAccount()
         val gasToken = USDC_GAS_TOKEN
         coEvery {
             gasTokenResolver.resolve(fixtureUsdc.network, fixtureUsdc.contractAddress, fixtureUsdc.id.rawCurrencyId)
@@ -425,7 +448,7 @@ internal class JointSendDelegateTest {
         // Act
         val actual = delegate.prepareOperation(
             account = account,
-            currency = fixtureUsdc,
+            currencyStatus = usdcStatus(BigDecimal.TEN),
             amount = BigDecimal.ONE,
             destinationUM = createDestinationContent(),
             feeToken = fixtureUsdc,
@@ -454,11 +477,124 @@ internal class JointSendDelegateTest {
         assertThat(actual).isSameInstanceAs(stored)
     }
 
+    @Test
+    fun `GIVEN a token in Yield Mode WHEN the operation is created THEN it is sent through the module`() = runTest {
+        // Arrange
+        val account = jointAccount()
+        val intent = stubYieldSend()
+        val prepared = prepared(verdict = JointOperationBlockaidGate.Verdict.Safe)
+        coEvery {
+            createJointOperationUseCase.prepareYield(account, fixtureUsdc.network, intent, SafeGasToken.Coin)
+        } returns prepared.right()
+
+        // Act
+        val actual = delegate.prepareOperation(
+            account = account,
+            currencyStatus = usdcStatus(balance = BigDecimal.TEN, yieldSupply = ACTIVE_YIELD_SUPPLY),
+            amount = BigDecimal.ONE,
+            destinationUM = createDestinationContent(),
+            feeToken = null,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(prepared.right())
+        coVerify(exactly = 1) {
+            createJointOperationUseCase.prepareYield(account, fixtureUsdc.network, intent, SafeGasToken.Coin)
+        }
+        coVerify(exactly = 0) { createJointOperationUseCase.prepare(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the module address is not read WHEN the operation is created THEN the error is returned`() = runTest {
+        // Arrange
+        val error = JointOperationCreateError.Failed(cause = IllegalStateException())
+        coEvery { yieldIntentFactory.send(any(), any(), any(), any()) } returns error.left()
+
+        // Act
+        val actual = delegate.prepareOperation(
+            account = jointAccount(),
+            currencyStatus = usdcStatus(balance = BigDecimal.TEN, yieldSupply = ACTIVE_YIELD_SUPPLY),
+            amount = BigDecimal.ONE,
+            destinationUM = createDestinationContent(),
+            feeToken = null,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(error.left())
+        coVerify(exactly = 0) { createJointOperationUseCase.prepareYield(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN a token in Yield Mode WHEN the fee is loaded THEN the module call is estimated`() = runTest {
+        // Arrange
+        val intent = stubYieldSend()
+        val moduleCall = SafeInnerCall(to = FIXTURE_MODULE, value = BigInteger.ZERO, data = "0x01")
+        every { yieldCodec.encode(intent) } returns listOf(moduleCall)
+        val safeTx = createSafeTx()
+        coEvery { gasBuilder.build(userWalletId, fixtureUsdc.network, moduleCall, SafeGasToken.Coin) } returns
+            safeTx.right()
+
+        // Act
+        val actual = delegate.loadFee(
+            userWalletId = userWalletId,
+            currencyStatus = usdcStatus(balance = BigDecimal.TEN, yieldSupply = ACTIVE_YIELD_SUPPLY),
+            amountUM = createAmountData(crypto = BigDecimal.ONE),
+            destinationUM = createDestinationContent(),
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(JointSendFeeConverter(network = fixtureUsdc.network).convert(safeTx).right())
+        coVerify(exactly = 1) { gasBuilder.build(userWalletId, fixtureUsdc.network, moduleCall, SafeGasToken.Coin) }
+    }
+
+    @Test
+    fun `GIVEN the module address is not read WHEN the fee is loaded THEN a data error without a build`() = runTest {
+        // Arrange
+        coEvery { yieldIntentFactory.send(any(), any(), any(), any()) } returns
+            JointOperationCreateError.Failed(cause = IllegalStateException()).left()
+
+        // Act
+        val actual = delegate.loadFee(
+            userWalletId = userWalletId,
+            currencyStatus = usdcStatus(balance = BigDecimal.TEN, yieldSupply = ACTIVE_YIELD_SUPPLY),
+            amountUM = createAmountData(crypto = BigDecimal.ONE),
+            destinationUM = createDestinationContent(),
+        )
+
+        // Assert
+        assertThat(actual.leftOrNull()).isInstanceOf(GetFeeError.DataError::class.java)
+        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+    }
+
+    private fun stubYieldSend(): JointYieldIntent.Send {
+        val intent = JointYieldIntent.Send(
+            tokenContract = fixtureUsdc.contractAddress,
+            moduleAddress = FIXTURE_MODULE,
+            recipient = FIXTURE_RECIPIENT,
+            amountWei = BigInteger("1000000"),
+        )
+        coEvery {
+            yieldIntentFactory.send(userWalletId, fixtureUsdc, FIXTURE_RECIPIENT, BigInteger("1000000"))
+        } returns intent.right()
+        return intent
+    }
+
+    private fun jointAccount(): Account.Joint = mockk {
+        every { accountId } returns mockk { every { userWalletId } returns this@JointSendDelegateTest.userWalletId }
+    }
+
     private fun prepared(verdict: JointOperationBlockaidGate.Verdict): PreparedJointOperation.Creation = mockk {
         every { this@mockk.verdict } returns verdict
     }
 
     private companion object {
+        const val FIXTURE_MODULE = "0x00000000000000000000000000000000000000aa"
+        val ACTIVE_YIELD_SUPPLY = YieldSupplyStatus(
+            isActive = true,
+            isInitialized = true,
+            isAllowedToSpend = true,
+            effectiveProtocolBalance = null,
+        )
         val USDC_GAS_TOKEN = SafeGasToken.Token(
             address = fixtureUsdc.contractAddress,
             decimals = fixtureUsdc.decimals,

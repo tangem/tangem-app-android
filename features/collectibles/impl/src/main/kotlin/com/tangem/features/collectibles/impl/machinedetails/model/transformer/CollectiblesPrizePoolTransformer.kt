@@ -6,6 +6,7 @@ import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.features.collectibles.impl.machinedetails.model.converter.CollectiblesPrizeConverter
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
+import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.transformer.Transformer
 import kotlinx.collections.immutable.toImmutableList
@@ -14,15 +15,18 @@ import kotlinx.collections.immutable.toImmutableList
  * Applies the pagination state of the prize pool; every other part of the screen stays as it is, and a state
  * that is not yet [CollectiblesMachineDetailsUM.Content] is left untouched — the machine has to arrive first.
  *
- * Pages accumulate: every loaded page stays on screen and only the footer loader says another is on its way.
+ * Pages accumulate: every loaded page stays on screen and only the footer says whether another is on its way or
+ * failed to arrive.
  *
  * @property batchListState pagination state to render
  * @property onReloadClick retries the pool from its first page
+ * @property onNextPageRetryClick retries the page that failed to load
  * @property onPrizeClick opens a collectible's details by its mint address
  */
 internal class CollectiblesPrizePoolTransformer(
     private val batchListState: CollectibleGachaMachineNftsBatchListState,
     private val onReloadClick: () -> Unit,
+    private val onNextPageRetryClick: () -> Unit,
     private val onPrizeClick: (nftAddress: String) -> Unit,
 ) : Transformer<CollectiblesMachineDetailsUM> {
 
@@ -35,7 +39,7 @@ internal class CollectiblesPrizePoolTransformer(
     private fun transformPrizePool(
         prevPrizePool: CollectiblesMachineDetailsUM.PrizePoolUM,
     ): CollectiblesMachineDetailsUM.PrizePoolUM {
-        return when (batchListState.status) {
+        return when (val status = batchListState.status) {
             is PaginationStatus.None,
             is PaginationStatus.InitialLoading,
             -> if (prevPrizePool is CollectiblesMachineDetailsUM.PrizePoolUM.Error) {
@@ -47,14 +51,25 @@ internal class CollectiblesPrizePoolTransformer(
                 message = resourceReference(R.string.collectibles_machine_prize_pool_load_error),
                 onReloadClick = onReloadClick,
             )
-            is PaginationStatus.NextBatchLoading -> toContent(isLoadingNextPage = true)
-            is PaginationStatus.Paginating,
-            is PaginationStatus.EndOfPagination,
-            -> toContent(isLoadingNextPage = false)
+            is PaginationStatus.NextBatchLoading -> toContent(
+                nextPage = CollectiblesMachineDetailsUM.NextPageUM.Loading,
+            )
+            is PaginationStatus.Paginating -> toContent(nextPage = status.toNextPage())
+            is PaginationStatus.EndOfPagination -> toContent(nextPage = CollectiblesMachineDetailsUM.NextPageUM.Idle)
         }
     }
 
-    private fun toContent(isLoadingNextPage: Boolean): CollectiblesMachineDetailsUM.PrizePoolUM {
+    private fun PaginationStatus.Paginating<*>.toNextPage(): CollectiblesMachineDetailsUM.NextPageUM {
+        return when (lastResult) {
+            is BatchFetchResult.Error -> CollectiblesMachineDetailsUM.NextPageUM.Error(
+                message = resourceReference(R.string.common_unable_to_load),
+                onRetryClick = onNextPageRetryClick,
+            )
+            is BatchFetchResult.Success -> CollectiblesMachineDetailsUM.NextPageUM.Idle
+        }
+    }
+
+    private fun toContent(nextPage: CollectiblesMachineDetailsUM.NextPageUM): CollectiblesMachineDetailsUM.PrizePoolUM {
         // The pool shifts as packs are opened, so a collectible that moved between two page requests arrives
         // twice; the copies would collide as lazy-list keys and crash the list.
         val nfts = batchListState.data
@@ -76,7 +91,7 @@ internal class CollectiblesPrizePoolTransformer(
             }
             .toImmutableList()
 
-        return CollectiblesMachineDetailsUM.PrizePoolUM.Content(rows = rows, isLoadingNextPage = isLoadingNextPage)
+        return CollectiblesMachineDetailsUM.PrizePoolUM.Content(rows = rows, nextPage = nextPage)
     }
 
     private companion object {

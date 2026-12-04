@@ -224,7 +224,7 @@ dependencyAnalysis {
                 // so the bundle misses it.
                 exclude("androidx.datastore:datastore-preferences-core")
                 // core:ui exports haze as `api` and puts HazeState in the signatures of public DS
-                // components (TangemPagerIndicator, Fade, TangemModalHost). Every module that renders
+                // components (Fade, TangemModalHost). Every module that renders
                 // one of those ends up referencing haze in bytecode without importing it, so the advice
                 // would reappear for each new screen that uses a bottom sheet.
                 exclude("dev.chrisbanes.haze:haze")

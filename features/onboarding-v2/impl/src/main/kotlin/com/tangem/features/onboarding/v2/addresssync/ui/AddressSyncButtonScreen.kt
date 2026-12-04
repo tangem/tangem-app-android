@@ -1,109 +1,77 @@
 package com.tangem.features.onboarding.v2.addresssync.ui
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.components.PrimaryButtonIconEnd
-import com.tangem.core.ui.components.SpacerHHalf
-import com.tangem.core.ui.components.SpacerHMax
-import com.tangem.core.ui.extensions.pluralStringResourceSafe
-import com.tangem.core.ui.extensions.stringResourceSafe
+import com.tangem.common.ui.onboarding.OnboardingShowcase
+import com.tangem.common.ui.onboarding.OnboardingShowcaseItem
+import com.tangem.core.ui.ds2.avatar.TangemAvatar
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.core.ui.res.TangemThemePreview
+import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_28
+import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_20
+import com.tangem.core.ui.res.generated.icons.ic_success_20
+import com.tangem.core.ui.res.generated.icons.ic_wallet_checkmark_20
 import com.tangem.features.onboarding.v2.addresssync.model.AddressSyncState
 import com.tangem.features.onboarding.v2.impl.R
+import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 internal fun AddressSyncButtonScreen(
-    state: AddressSyncState.Success,
+    state: AddressSyncState.Ready,
     onSyncClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(top = 56.dp),
-    ) {
-        SpacerHHalf()
-        Icon(
-            painter = painterResource(id = R.drawable.ic_sync_56),
-            contentDescription = null,
-            tint = TangemTheme.colors3.icon.accent.blue,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .size(56.dp),
-        )
-        Text(
-            text = stringResourceSafe(R.string.onboarding_address_sync_title),
-            style = TangemTheme.typography.h2,
-            color = TangemTheme.colors3.text.primary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(
-                    start = 34.dp,
-                    end = 34.dp,
-                    top = 28.dp,
-                ),
-        )
-        AddressSyncDescription(state.currenciesCount)
-        SpacerHMax()
-        PrimaryButtonIconEnd(
-            text = stringResourceSafe(R.string.common_generate_addresses),
-            onClick = onSyncClick,
-            iconResId = R.drawable.ic_tangem_24,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 154.dp,
-                    bottom = 16.dp,
-                ),
-            showProgress = state.isButtonLoading,
-        )
-    }
-}
-
-@Composable
-private fun ColumnScope.AddressSyncDescription(currenciesCount: Int) {
-    Text(
-        text = pluralStringResourceSafe(
-            id = R.plurals.onboarding_address_sync_description,
-            count = currenciesCount,
-            currenciesCount,
-        ),
-        style = TangemTheme.typography.body2,
-        color = TangemTheme.colors3.text.secondary,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .align(Alignment.CenterHorizontally)
-            .padding(
-                start = 34.dp,
-                end = 34.dp,
-                top = 28.dp,
+    OnboardingShowcase(
+        title = resourceReference(R.string.onboarding_sync_wallet_title),
+        items = persistentListOf(
+            OnboardingShowcaseItem(
+                icon = Icons.ic_success_20,
+                title = resourceReference(R.string.onboarding_sync_wallet_assets_title),
+                subTitle = resourceReference(R.string.onboarding_sync_wallet_assets_description),
             ),
+            OnboardingShowcaseItem(
+                icon = Icons.ic_wallet_checkmark_20,
+                title = resourceReference(R.string.onboarding_sync_wallet_authorization_title),
+                subTitle = resourceReference(R.string.onboarding_sync_wallet_authorization_description),
+            ),
+        ),
+        button = TangemButtonUM(
+            text = resourceReference(R.string.onboarding_sync_wallet_button),
+            size = TangemButton.Size.X12,
+            iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_20),
+            isLoading = state.isSyncing,
+            onClick = onSyncClick,
+        ),
+        modifier = modifier,
+        hero = {
+            TangemAvatar(
+                state = TangemAvatar.UiState.Icon(
+                    imageVector = Icons.ic_arrow_refresh_28,
+                    appearance = TangemAvatar.Appearance.Info,
+                ),
+                size = TangemAvatar.Size.X72,
+            )
+        },
     )
 }
 
-@Preview(showBackground = true, widthDp = 360)
-@Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, widthDp = 360, heightDp = 720)
+@Preview(showBackground = true, widthDp = 360, heightDp = 720, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun AddressSyncButtonScreenPreview() {
-    TangemThemePreview {
+    TangemThemePreviewRedesign {
         AddressSyncButtonScreen(
-            state = AddressSyncState.Success(
-                currencies = emptyList(),
-            ),
+            state = AddressSyncState.Ready(),
             onSyncClick = {},
+            modifier = Modifier.background(TangemTheme.colors3.bg.primary),
         )
     }
 }

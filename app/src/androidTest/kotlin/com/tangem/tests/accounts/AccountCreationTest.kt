@@ -146,6 +146,9 @@ class AccountCreationTest : BaseTestCase() {
             step("Click on 'Add account' button") {
                 onWalletSettingsScreen { addAccountButton.clickWithAssertion() }
             }
+            step("Click on 'Crypto account' option") {
+                onAddAccountTypeBottomSheet { cryptoAccountButton.clickWithAssertion() }
+            }
             step("Assert 'Edit account details' dialog screen appears") {
                 onAccountInfoEditorScreen { screenContainer.assertIsDisplayed() }
             }
@@ -267,6 +270,9 @@ class AccountCreationTest : BaseTestCase() {
             step("Click on 'Add account' button") {
                 onWalletSettingsScreen { addAccountButton.clickWithAssertion() }
             }
+            step("Click on 'Crypto account' option") {
+                onAddAccountTypeBottomSheet { cryptoAccountButton.clickWithAssertion() }
+            }
             step("Assert edit account details dialog screen appears") {
                 onAccountInfoEditorScreen { screenContainer.assertIsDisplayed() }
             }
@@ -377,6 +383,9 @@ class AccountCreationTest : BaseTestCase() {
                 onDetailsScreen { topAppBarBackButton.clickWithAssertion() }
             }
 
+            step("Scroll to account '$createdAccountName' once the main screen has loaded") {
+                scrollToAccountOnLoadedMainScreen(createdAccountName)
+            }
             step("Assert accounts mode is on main: account '$createdAccountName' section is visible") {
                 onMainScreen { findAccountSectionByName(createdAccountName).assertIsDisplayed() }
             }
@@ -447,9 +456,11 @@ class AccountCreationTest : BaseTestCase() {
             step("Navigate back to main screen") {
                 onDetailsScreen { topAppBarBackButton.clickWithAssertion() }
             }
+            step("Scroll to account '$createdAccountName' once the main screen has loaded") {
+                scrollToAccountOnLoadedMainScreen(createdAccountName)
+            }
             step("Expand empty account '$createdAccountName' section") {
                 onMainScreen {
-                    scrollToAccountSection(createdAccountName)
                     findAccountSectionByName(createdAccountName).clickAndWaitFor(
                         rule = composeTestRule,
                         expectedCondition = {

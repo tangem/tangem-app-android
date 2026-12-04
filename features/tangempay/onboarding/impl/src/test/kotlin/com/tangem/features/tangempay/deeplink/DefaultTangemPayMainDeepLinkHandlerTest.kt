@@ -12,6 +12,7 @@ import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.tangempay.TangemPayDetailsInitialRoute
@@ -104,7 +105,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
         every { getUserWalletUseCase(any()) } returns unlockedWallet.right()
         coEvery { selectWalletUseCase(any()) } returns unlockedWallet.right()
         every { paymentAccountStatusSupplier(any<UserWalletId>()) } returns flowOf(ACTIVE_PAYMENT)
-        every { moneyAccountStatusSupplier(any<UserWalletId>()) } returns emptyFlow()
+        every { moneyAccountStatusSupplier(any<UserWalletId>(), any()) } returns emptyFlow()
     }
 
     @ParameterizedTest
@@ -114,7 +115,11 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
         val pushedRoutes = mutableListOf<Route>()
         every { router.push(capture(pushedRoutes), any()) } just Runs
         every { paymentAccountStatusSupplier(any<UserWalletId>()) } returns flowOf(model.payment)
-        every { moneyAccountStatusSupplier(any<UserWalletId>()) } returns (model.money?.let(::flowOf) ?: emptyFlow())
+        every {
+            moneyAccountStatusSupplier(
+                any<UserWalletId>(), any(),
+            )
+        } returns (model.money?.let(::flowOf) ?: emptyFlow())
 
         // Act
         handle(scope = this, queryParams = kycPushParams())
@@ -137,7 +142,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
 
         // Assert
         coVerify(exactly = 0) { moneyAccountStatusFetcher(any<MoneyAccountStatusFetcher.Params>()) }
-        verify(exactly = 0) { moneyAccountStatusSupplier(any<UserWalletId>()) }
+        verify(exactly = 0) { moneyAccountStatusSupplier(any<UserWalletId>(), any()) }
     }
 
     @Test
@@ -153,7 +158,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
             // Assert
             coVerifyOrder {
                 moneyAccountStatusFetcher(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
-                moneyAccountStatusSupplier(USER_WALLET_ID)
+                moneyAccountStatusSupplier(USER_WALLET_ID, USD)
             }
         }
 
@@ -348,7 +353,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
         )
 
         val ACTIVE_MONEY = AccountStatus.Money(
-            account = Account.Money(USER_WALLET_ID),
+            account = Account.Money(USER_WALLET_ID, USD),
             value = MoneyAccountStatusValue.Account.Active(
                 source = StatusSource.ACTUAL,
                 cryptoCurrency = MockAccounts.createPaymentAccountToken(),
@@ -361,7 +366,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
         )
 
         val EMPTY_MONEY = AccountStatus.Money(
-            account = Account.Money(USER_WALLET_ID),
+            account = Account.Money(USER_WALLET_ID, USD),
             value = MoneyAccountStatusValue.Empty,
         )
 

@@ -3,9 +3,11 @@ package com.tangem.store.features.adoffer.impl
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.tangem.datasource.local.preferences.AppPreferencesStore
+import com.tangem.datasource.local.preferences.utils.get
 import com.tangem.datasource.local.preferences.utils.getSyncOrDefault
 import com.tangem.datasource.local.preferences.utils.getSyncOrNull
 import com.tangem.datasource.local.preferences.utils.store
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 internal class AdOfferKeyStore @Inject constructor(
@@ -13,6 +15,8 @@ internal class AdOfferKeyStore @Inject constructor(
 ) {
 
     suspend fun get(): AdOfferKey? = AdOfferKey.from(appPreferencesStore.getSyncOrNull(AD_OFFER_KEY))
+
+    fun observe(): Flow<String?> = appPreferencesStore.get(AD_OFFER_KEY)
 
     suspend fun save(key: AdOfferKey) {
         appPreferencesStore.store(AD_OFFER_KEY, key.value)

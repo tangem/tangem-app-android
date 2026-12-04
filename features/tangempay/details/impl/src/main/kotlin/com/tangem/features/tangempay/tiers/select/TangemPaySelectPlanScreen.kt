@@ -28,7 +28,7 @@ import androidx.compose.ui.util.fastForEach
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tangem.core.ui.components.UnableToLoadData
-import com.tangem.core.ui.ds.TangemPagerIndicator
+import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds.topbar.TangemTopBar
 import com.tangem.core.ui.ds2.button.Back
 import com.tangem.core.ui.ds2.button.Close
@@ -171,7 +171,7 @@ private fun ColumnScope.SelectContent(state: TangemPaySelectPlanUM) {
     Spacer(modifier = Modifier.size(12.dp))
 
     if (plans.size > 1) {
-        TangemPagerIndicator(
+        TangemPagination(
             pagerState = pagerState,
             modifier = Modifier
                 .align(Alignment.Start)

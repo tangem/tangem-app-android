@@ -7,6 +7,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.features.earn.product.api.session.EarnAmount
 import com.tangem.features.earn.product.api.session.EarnFlowAction
 import com.tangem.features.earn.product.api.session.EarnResult
@@ -40,6 +41,7 @@ internal fun vaultWithdrawalPlan(
     fee: Fee.Ethereum,
     feeType: AnalyticsParam.FeeType,
     state: VaultMarketState,
+    gaslessFee: TransactionFeeExtended?,
 ): VaultPlan {
     val withdrawal = preparation.batch.preparation
     val mode = withdrawal.batch.mode
@@ -65,6 +67,7 @@ internal fun vaultWithdrawalPlan(
         transactions = steps,
         preparedAt = preparation.preparedAt,
         withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = confirmation.period),
+        gaslessFee = gaslessFee,
     )
 }
 

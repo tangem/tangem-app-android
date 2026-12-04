@@ -28,17 +28,36 @@ class DeriveCurrencyAndOwnerKeysUseCase(
         currencies: List<CryptoCurrency>,
     ): Either<Throwable, DerivationOutcome> {
         return Either.catch {
-            val currencyDerivations = derivationsRepository.findMissingDerivations(userWalletId, currencies)
-            val jointDerivations = jointOwnerKeysRepository.findMissingOwnerKeyDerivations(userWalletId)
-            val collectiblesDerivation = collectiblesOwnerKeysRepository.findMissingOwnerKeyDerivation(userWalletId)
-            val derivations = currencyDerivations.merge(jointDerivations).merge(collectiblesDerivation)
+            val derivations = findMissingDerivations(userWalletId, currencies)
 
-            if (derivations.values.all(List<DerivationPath>::isEmpty)) return@catch DerivationOutcome.NOTHING_MISSING
+            if (!derivations.hasPaths()) return@catch DerivationOutcome.NOTHING_MISSING
 
             val derivedKeys = derivationsRepository.derivePublicKeys(userWalletId, derivations)
 
             if (derivedKeys.derivedNothing()) DerivationOutcome.NOTHING_DERIVED else DerivationOutcome.DERIVED
         }
+    }
+
+    suspend fun hasMissingKeys(
+        userWalletId: UserWalletId,
+        currencies: List<CryptoCurrency>,
+    ): Either<Throwable, Boolean> {
+        return Either.catch { findMissingDerivations(userWalletId, currencies).hasPaths() }
+    }
+
+    private suspend fun findMissingDerivations(
+        userWalletId: UserWalletId,
+        currencies: List<CryptoCurrency>,
+    ): Map<ByteArrayKey, List<DerivationPath>> {
+        val currencyDerivations = derivationsRepository.findMissingDerivations(userWalletId, currencies)
+        val jointDerivations = jointOwnerKeysRepository.findMissingOwnerKeyDerivations(userWalletId)
+        val collectiblesDerivation = collectiblesOwnerKeysRepository.findMissingOwnerKeyDerivation(userWalletId)
+
+        return currencyDerivations.merge(jointDerivations).merge(collectiblesDerivation)
+    }
+
+    private fun Map<ByteArrayKey, List<DerivationPath>>.hasPaths(): Boolean {
+        return values.any(List<DerivationPath>::isNotEmpty)
     }
 
     /**

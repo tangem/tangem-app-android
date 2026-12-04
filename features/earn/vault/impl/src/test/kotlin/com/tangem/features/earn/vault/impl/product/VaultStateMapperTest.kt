@@ -232,7 +232,7 @@ internal class VaultStateMapperTest {
             assertThat(actual).isEqualTo(
                 expectedReady(
                     primary = addFunds(block = PENDING_BLOCK),
-                    secondary = listOf(EarnActionItem(Withdraw(), PENDING_BLOCK)),
+                    secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true), PENDING_BLOCK)),
                     position = expectedPosition(position),
                 ),
             )
@@ -254,7 +254,7 @@ internal class VaultStateMapperTest {
                     primary = addFunds(),
                     secondary = listOf(
                         EarnActionItem(
-                            action = Withdraw(),
+                            action = Withdraw(isGaslessAllowed = true),
                             block = EarnBlock(WITHDRAWALS_PAUSED),
                         ),
                     ),
@@ -280,7 +280,7 @@ internal class VaultStateMapperTest {
                     primary = addFunds(),
                     secondary = listOf(
                         EarnActionItem(
-                            action = Withdraw(),
+                            action = Withdraw(isGaslessAllowed = true),
                             block = EarnBlock(
                                 reason = UNITS_LOCKED,
                                 until = lockedUntil,
@@ -307,7 +307,7 @@ internal class VaultStateMapperTest {
             assertThat(actual).isEqualTo(
                 expectedReady(
                     primary = addFunds(),
-                    secondary = listOf(EarnActionItem(Withdraw())),
+                    secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true))),
                     position = expectedPosition(position),
                 ),
             )
@@ -331,7 +331,7 @@ internal class VaultStateMapperTest {
             assertThat(actual).isEqualTo(
                 expectedReady(
                     primary = addFunds(),
-                    secondary = listOf(EarnActionItem(Withdraw())),
+                    secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true))),
                     position = expectedPosition(
                         position = position,
                         totalBalance = BigDecimal("0.1"),
@@ -354,7 +354,7 @@ internal class VaultStateMapperTest {
             assertThat(actual).isEqualTo(
                 expectedReady(
                     primary = addFunds(),
-                    secondary = listOf(EarnActionItem(Withdraw())),
+                    secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true))),
                     position = expectedPosition(
                         position = position,
                         totalBalance = BigDecimal("1.6"),
@@ -391,7 +391,7 @@ internal class VaultStateMapperTest {
             assertThat(actual).isEqualTo(
                 expectedReady(
                     primary = addFunds(),
-                    secondary = listOf(EarnActionItem(Withdraw())),
+                    secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true))),
                     position = expectedPosition(position, earned = BigDecimal("-0.003")),
                 ),
             )
@@ -411,7 +411,7 @@ internal class VaultStateMapperTest {
             assertThat(actual).isEqualTo(
                 expectedReady(
                     primary = addFunds(),
-                    secondary = listOf(EarnActionItem(Withdraw())),
+                    secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true))),
                     position = expectedPosition(position, earned = null),
                 ),
             )
@@ -433,7 +433,7 @@ internal class VaultStateMapperTest {
             assertThat(actual).isEqualTo(
                 expectedReady(
                     primary = addFunds(),
-                    secondary = listOf(EarnActionItem(Withdraw())),
+                    secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true))),
                     freshness = freshness,
                     position = expectedPosition(position, earned = BigDecimal("0.2"), freshness = freshness),
                 ),
