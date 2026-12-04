@@ -12,6 +12,7 @@ import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent
 import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent.IntentType
 import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent.Reason
 import com.tangem.domain.mcp.repository.McpRepository
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.swap.models.ExchangeIntent
 import com.tangem.domain.swap.models.ExchangeIntentError
@@ -21,6 +22,7 @@ import com.tangem.feature.swap.mcp.holdings.ExchangeIntentHoldings
 import com.tangem.feature.swap.mcp.holdings.ExchangeIntentHoldingsResolver
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.mcp.ExchangeIntentComponent
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Job
@@ -142,16 +144,20 @@ internal class ExchangeIntentModel @Inject constructor(
 
     private suspend fun showProcessed(walletId: UserWalletId, intent: ExchangeIntent) {
         TangemLogger.i("Exchange intent ${params.intentId} has already been carried out")
-        val holdings = holdingsResolver.resolve(
-            userWalletId = walletId,
-            intent = intent,
-        ) as? ExchangeIntentHoldings.Both
+        val holdings = holdingsResolver.resolve(userWalletId = walletId, intent = intent)
+        val both = holdings as? ExchangeIntentHoldings.Both
+        val heldFrom = when (holdings) {
+            is ExchangeIntentHoldings.Both -> holdings.from
+            is ExchangeIntentHoldings.MissingTo -> holdings.from
+            else -> null
+        }
         val status = processedConverter.convert(
             ExchangeIntentProcessedConverter.Input(
                 intent = intent,
-                from = holdings?.from,
-                to = holdings?.to,
+                from = both?.from,
+                to = both?.to,
                 onClose = ::onClose,
+                onToTransactions = heldFrom?.let { from -> { onToTransactions(walletId = walletId, currency = from) } },
             ),
         )
 
@@ -222,6 +228,34 @@ internal class ExchangeIntentModel @Inject constructor(
         openSwap(route)
         router.pop()
     }
+
+    private fun onToTransactions(walletId: UserWalletId, currency: CryptoCurrency) {
+        if (!finish()) return
+        val route = TokenDetailsFeatureEntry(userWalletId = walletId, currency = currency)
+
+        // The sheet lives in its own slot: the root stack is changed as it is, then the sheet is dismissed. A token
+        // screen in the stack is matched by wallet and currency, as it may carry a navigation action
+        router.navigate(
+            transformer = { stack ->
+                val index = stack.indexOfLast { it is TokenDetailsFeatureEntry && it.isScreenOf(walletId, currency) }
+                if (index == -1) stack + route else stack.take(index + 1)
+            },
+            onComplete = { isSuccess ->
+                // A custom completion replaces the router's own, which reports the failure to the user. The finished
+                // sheet is closed either way: its buttons no longer act
+                if (!isSuccess) {
+                    router.defaultCompletionHandler(
+                        isSuccess = false,
+                        errorMessage = "Unable to open the token of exchange intent ${params.intentId}",
+                    )
+                }
+                router.pop()
+            },
+        )
+    }
+
+    private fun TokenDetailsFeatureEntry.isScreenOf(walletId: UserWalletId, currency: CryptoCurrency): Boolean =
+        userWalletId == walletId && this.currency.id == currency.id
 
     /** Opens Swap in place of an open one, unless that one is an account flow: it is a different one using Swap. */
     private fun openSwap(route: SwapFeatureEntry) {
