@@ -171,16 +171,46 @@ internal class SendIntentModel @Inject constructor(
             intent = intent,
             currency = source?.currency,
             failure = SendIntentLoadFailure(Reason.AlreadyProcessed),
+            walletId = walletId,
         )
     }
 
-    private fun showProcessed(intent: SendIntent?, currency: CryptoCurrency?, failure: SendIntentLoadFailure) {
+    private fun showProcessed(
+        intent: SendIntent?,
+        currency: CryptoCurrency?,
+        failure: SendIntentLoadFailure,
+        walletId: UserWalletId? = null,
+    ) {
         if (isFinished) return
         TangemLogger.i("Send intent ${params.intentId} has already been carried out")
         sheet.value = processedConverter.convert(
-            SendIntentProcessedConverter.Input(intent = intent, currency = currency, onClose = ::onClose),
+            SendIntentProcessedConverter.Input(
+                intent = intent,
+                currency = currency,
+                onClose = ::onClose,
+                onToTransactions = if (walletId != null && currency != null) {
+                    { onToTransactions(walletId = walletId, currency = currency) }
+                } else {
+                    null
+                },
+            ),
         )
         sendLoadFailed(failure)
+    }
+
+    private fun onToTransactions(walletId: UserWalletId, currency: CryptoCurrency) {
+        if (!finish()) return
+        val route = AppRoute.CurrencyDetails(userWalletId = walletId, currency = currency)
+
+        router.navigate(
+            transformer = { stack ->
+                val withoutSheet = stack.dropLast(1)
+                when {
+                    route in withoutSheet -> withoutSheet.take(withoutSheet.lastIndexOf(route) + 1)
+                    else -> withoutSheet + route
+                }
+            },
+        )
     }
 
     /** Not knowing the agent must not hold the offer back, so a slow or failed lookup gives the unknown agent. */

@@ -282,32 +282,88 @@ internal class ExchangeIntentModelTest {
         }
 
     @Test
-    fun `GIVEN intent already carried out WHEN model created THEN processed sheet names the swap and closes once`() =
+    fun `GIVEN intent already carried out WHEN model created THEN processed sheet names the swap`() = runTest {
+        // Arrange
+        val processedIntent = intent.copy(isHandled = true)
+        coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns processedIntent.right()
+        val model = createModel(testScope = this)
+
+        // Act
+        advanceUntilIdle()
+        val status = model.shownStatus()
+
+        // Assert
+        val expected = processedConverter.convert(
+            ExchangeIntentProcessedConverter.Input(
+                intent = processedIntent,
+                from = usdt,
+                to = pol,
+                onClose = {},
+                onToTransactions = {},
+            ),
+        )
+        assertThat(status.copy(primaryButton = expected.primaryButton)).isEqualTo(expected)
+        assertThat(status.primaryButton.text).isEqualTo(resourceReference(R.string.mcp_intent_to_transactions))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN intent already carried out WHEN To transactions THEN the sold token screen replaces the sheet once`() =
         runTest {
             // Arrange
-            val processedIntent = intent.copy(isHandled = true)
-            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns processedIntent.right()
+            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
             val model = createModel(testScope = this)
-            val expected = processedConverter.convert(
-                ExchangeIntentProcessedConverter.Input(
-                    intent = processedIntent,
-                    from = usdt,
-                    to = pol,
-                    onClose = model::onClose,
-                ),
-            )
+            advanceUntilIdle()
+            val sheetRoute = AppRoute.Swap(userWalletId = walletId, screenSource = "Main")
+            rootStack = listOf(sheetRoute, sheetRoute.copy(screenSource = "Intent"))
 
             // Act
-            advanceUntilIdle()
             val status = model.shownStatus()
             status.primaryButton.onClick()
             status.primaryButton.onClick()
 
             // Assert
-            assertThat(status).isEqualTo(expected)
-            verify(exactly = 1) { router.pop(any()) }
+            assertThat(rootStack).containsExactly(
+                sheetRoute,
+                AppRoute.CurrencyDetails(userWalletId = walletId, currency = usdt),
+            ).inOrder()
+            verify(exactly = 1) { router.navigate(any(), any()) }
             model.onDestroy()
         }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ProcessedButton {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN intent already carried out WHEN model created THEN the button depends on the sold token`(
+            model: ProcessedButtonModel,
+        ) = runTest {
+            // Arrange
+            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
+            coEvery { holdingsResolver.resolve(walletId, any()) } returns model.holdings
+
+            // Act
+            val sut = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sut.shownStatus().primaryButton.text).isEqualTo(resourceReference(model.expectedText))
+            sut.onDestroy()
+        }
+
+        @Suppress("unused")
+        private fun provideTestModels() = listOf(
+            ProcessedButtonModel(ExchangeIntentHoldings.Both(usdt, pol), R.string.mcp_intent_to_transactions),
+            ProcessedButtonModel(ExchangeIntentHoldings.MissingTo(usdt), R.string.mcp_intent_to_transactions),
+            ProcessedButtonModel(ExchangeIntentHoldings.MissingFrom(pol), R.string.common_got_it),
+            ProcessedButtonModel(ExchangeIntentHoldings.MissingBoth, R.string.common_got_it),
+            ProcessedButtonModel(null, R.string.common_got_it),
+        )
+    }
+
+    data class ProcessedButtonModel(val holdings: ExchangeIntentHoldings?, val expectedText: Int)
 
     @Test
     fun `GIVEN intent already carried out and tokens not held WHEN model created THEN processed sheet has no subtitle`() =
