@@ -81,6 +81,7 @@ dependencies {
 
     /** Core modules */
     api(projects.core.configToggles)
+    implementation(projects.core.analytics)
     implementation(projects.core.local)
     implementation(projects.core.remote)
     implementation(projects.core.decompose)
