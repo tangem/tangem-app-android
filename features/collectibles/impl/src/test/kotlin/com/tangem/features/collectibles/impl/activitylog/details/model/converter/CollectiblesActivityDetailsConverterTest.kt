@@ -114,7 +114,7 @@ internal class CollectiblesActivityDetailsConverterTest {
                 icon = Icons.ic_arrow_down_28,
                 headline = stringReference("+$500.00"),
                 description = stringReference("+500.00${NBSP}USDC"),
-                rows = listOf(row(R.string.common_from, ADDRESS)),
+                rows = listOf(row(R.string.common_from, BRIEF_ADDRESS)),
             ),
         ),
         DetailsModel(
@@ -131,7 +131,7 @@ internal class CollectiblesActivityDetailsConverterTest {
                 icon = Icons.ic_arrow_up_28,
                 headline = stringReference("−$250.00"),
                 description = stringReference("−250.00${NBSP}USDC"),
-                rows = listOf(row(R.string.common_to, ADDRESS)),
+                rows = listOf(row(R.string.common_to, BRIEF_ADDRESS)),
             ),
         ),
         DetailsModel(
@@ -242,7 +242,7 @@ internal class CollectiblesActivityDetailsConverterTest {
         headline = headline,
         description = description,
         status = status,
-        rows = (rows + row(R.string.common_transaction_id, TX_HASH)).toImmutableList(),
+        rows = (rows + row(R.string.common_transaction_id, BRIEF_TX_HASH)).toImmutableList(),
         isBalanceHidden = false,
         onGetAssistanceClick = NO_ACTION,
     )
@@ -275,8 +275,10 @@ internal class CollectiblesActivityDetailsConverterTest {
     private companion object {
         val OCCURRED_AT: Instant = Instant.parse("2026-09-24T12:00:00Z")
         const val ADDRESS = "5QwXk9vJ3yHbZr7NmT2pLcE8dFgA4sU6hR1oWiBn32b8"
+        const val BRIEF_ADDRESS = "5Qw...32b8"
         const val TX_ID = "tx"
-        const val TX_HASH = "hash"
+        const val TX_HASH = "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi1Q3t7p8sUoAZJm2dNJXuE5fyCo6QpZ3s6BYYgDxStRzYr"
+        const val BRIEF_TX_HASH = "4vJ...RzYr"
         const val MACHINE = "Pokemon 150"
         val CARD = CollectibleActivityEvent.Card(year = "2000", serialNumber = "236", cardName = "Tom Brady")
         const val CARD_TITLE = "2000 #236 Tom Brady"

@@ -16,6 +16,9 @@ internal object JointYieldFixtures {
     val MAX_FEE: BigInteger = BigInteger("1000000")
     val AMOUNT: BigInteger = BigInteger("2500000")
 
+    /** The refund of the test operations paid in [TOKEN]: 120 units per gas over 260 000 gas */
+    val FEE: BigInteger = BigInteger("31200000")
+
     private const val UNLIMITED = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 
     val DEPLOY_CALL = call(to = FACTORY, data = "0xcbeda14c" + word(SAFE) + word(TOKEN) + word(MAX_FEE))
@@ -24,6 +27,7 @@ internal object JointYieldFixtures {
     val EXIT_CALL = call(to = MODULE, data = "0xc65e6dcf" + word(TOKEN))
     val SEND_CALL = call(to = MODULE, data = "0x0779afe6" + word(TOKEN) + word(RECIPIENT) + word(AMOUNT))
     val APPROVE_CALL = call(to = TOKEN, data = "0x095ea7b3" + word(MODULE) + UNLIMITED)
+    val WITHDRAW_CALL = withdrawCall(amountWei = FEE)
 
     val DEPLOYMENT = enable(activation = Activation.Deploy(factoryAddress = FACTORY, ownerAddress = SAFE))
     val INITIALIZATION = enable(activation = Activation.Init)
@@ -35,6 +39,9 @@ internal object JointYieldFixtures {
         recipient = RECIPIENT,
         amountWei = AMOUNT,
     )
+
+    /** Closes an operation whose fee is paid with [TOKEN]; never an operation of its own */
+    val FEE_WITHDRAWAL = JointYieldIntent.Withdraw(tokenContract = TOKEN, moduleAddress = MODULE, amountWei = FEE)
 
     /** Every operation next to the exact calls it is made of */
     val OPERATIONS: List<Pair<JointYieldIntent, List<SafeInnerCall>>> = listOf(
@@ -56,6 +63,9 @@ internal object JointYieldFixtures {
 
     fun reactivation(isApprovalIncluded: Boolean) =
         enable(activation = Activation.Reactivate(isApprovalIncluded = isApprovalIncluded))
+
+    fun withdrawCall(amountWei: BigInteger, token: String = TOKEN, module: String = MODULE) =
+        call(to = module, data = "0xf3fef3a3" + word(token) + word(amountWei))
 
     fun word(address: String): String = address.removePrefix("0x").padStart(length = 64, padChar = '0')
 

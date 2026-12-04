@@ -2,11 +2,15 @@ package com.tangem.data.moneyaccount.converter
 
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.MoneyAccountStatusValue
+import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.Action as RequiredAction
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Activating.Step as ActivatingStep
+import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Failed.Reason as FailureReason
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM
+import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM.ActionRequired.ActionDM as RequiredActionDM
 import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM.Activating.StepDM as ActivatingStepDM
+import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM.Failed.ReasonDM as FailureReasonDM
 import com.tangem.utils.converter.Converter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,8 +29,14 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
                 customerId = value.customerId,
                 step = value.step.toDM(),
             )
+            is MoneyAccountStatusValue.Onboarding.ActionRequired -> MoneyAccountStatusValueDM.ActionRequired(
+                customerId = value.customerId,
+                orderId = value.orderId,
+                action = value.action.toDM(),
+            )
             is MoneyAccountStatusValue.Onboarding.Failed -> MoneyAccountStatusValueDM.Failed(
                 customerId = value.customerId,
+                reason = value.reason.toDM(),
             )
             is MoneyAccountStatusValue.Account.Active -> MoneyAccountStatusValueDM.ActiveAccount(
                 customerId = value.customerId,
@@ -49,9 +59,16 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
                 customerId = value.customerId,
                 step = value.step.toDomain(),
             )
+            is MoneyAccountStatusValueDM.ActionRequired -> MoneyAccountStatusValue.Onboarding.ActionRequired(
+                source = StatusSource.CACHE,
+                customerId = value.customerId,
+                orderId = value.orderId,
+                action = value.action.toDomain(),
+            )
             is MoneyAccountStatusValueDM.Failed -> MoneyAccountStatusValue.Onboarding.Failed(
                 source = StatusSource.CACHE,
                 customerId = value.customerId,
+                reason = value.reason?.toDomain() ?: FailureReason.UNKNOWN,
             )
             is MoneyAccountStatusValueDM.ActiveAccount -> value.productInstanceId?.let { productInstanceId ->
                 MoneyAccountStatusValue.Account.Active(
@@ -79,6 +96,40 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
         return when (this) {
             ActivatingStepDM.ISSUING -> ActivatingStep.ISSUING
             ActivatingStepDM.AWAITING_DEPOSIT -> ActivatingStep.AWAITING_DEPOSIT
+        }
+    }
+
+    private fun RequiredAction.toDM(): RequiredActionDM {
+        return when (this) {
+            RequiredAction.ACCEPT_TERMS -> RequiredActionDM.ACCEPT_TERMS
+            RequiredAction.COMPLETE_VERIFICATION -> RequiredActionDM.COMPLETE_VERIFICATION
+            RequiredAction.SIGN_WALLET_MESSAGE -> RequiredActionDM.SIGN_WALLET_MESSAGE
+        }
+    }
+
+    private fun RequiredActionDM.toDomain(): RequiredAction {
+        return when (this) {
+            RequiredActionDM.ACCEPT_TERMS -> RequiredAction.ACCEPT_TERMS
+            RequiredActionDM.COMPLETE_VERIFICATION -> RequiredAction.COMPLETE_VERIFICATION
+            RequiredActionDM.SIGN_WALLET_MESSAGE -> RequiredAction.SIGN_WALLET_MESSAGE
+        }
+    }
+
+    private fun FailureReason.toDM(): FailureReasonDM {
+        return when (this) {
+            FailureReason.REJECTED -> FailureReasonDM.REJECTED
+            FailureReason.EXPIRED -> FailureReasonDM.EXPIRED
+            FailureReason.TECHNICAL -> FailureReasonDM.TECHNICAL
+            FailureReason.UNKNOWN -> FailureReasonDM.UNKNOWN
+        }
+    }
+
+    private fun FailureReasonDM.toDomain(): FailureReason {
+        return when (this) {
+            FailureReasonDM.REJECTED -> FailureReason.REJECTED
+            FailureReasonDM.EXPIRED -> FailureReason.EXPIRED
+            FailureReasonDM.TECHNICAL -> FailureReason.TECHNICAL
+            FailureReasonDM.UNKNOWN -> FailureReason.UNKNOWN
         }
     }
 

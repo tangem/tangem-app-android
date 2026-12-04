@@ -28,7 +28,9 @@ import com.tangem.grow.datasource.gasless.SolanaGaslessApi
 import com.tangem.grow.datasource.gasless.TronGaslessApi
 import com.tangem.grow.datasource.moonpay.MoonPayApi
 import com.tangem.grow.datasource.onramp.OnrampApi
+import com.tangem.grow.datasource.polymarket.ObservedPolymarketApi
 import com.tangem.grow.datasource.polymarket.PolymarketApi
+import com.tangem.grow.datasource.polymarket.PolymarketApiResponseObserver
 import com.tangem.grow.datasource.polymarket.bridge.PolymarketBridgeApi
 import com.tangem.grow.datasource.polymarket.clob.PolymarketClobApi
 import com.tangem.grow.datasource.polymarket.data.PolymarketDataApi
@@ -384,9 +386,13 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun providePolymarketApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): PolymarketApi {
+    fun providePolymarketApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+        responseObserver: PolymarketApiResponseObserver,
+    ): PolymarketApi {
         // Polymarket BFF Discovery lives on the main Tangem gateway — reuse the TangemTech config.
-        return factory.build(
+        val api: PolymarketApi = factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
@@ -394,6 +400,7 @@ internal object GrowDatasourceModule {
                 serialization = networkFeatureToggles.serialization,
             ),
         )
+        return ObservedPolymarketApi(delegate = api, observer = responseObserver)
     }
 
     @Provides

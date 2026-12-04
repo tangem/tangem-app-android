@@ -62,6 +62,12 @@ internal class JointCosignRequestConverter(
             title = resourceReference(R.string.common_approving),
             direction = ContentSubtitle.Direction.TO,
         )
+        // Never listed on its own: it only closes an operation whose fee is paid with a token in Yield Mode
+        is JointYieldIntent.Withdraw -> yieldMode(
+            request = request.copy(balance = null),
+            title = resourceReference(R.string.common_withdrawing),
+            direction = ContentSubtitle.Direction.FROM,
+        )
     }
 
     private fun sending(

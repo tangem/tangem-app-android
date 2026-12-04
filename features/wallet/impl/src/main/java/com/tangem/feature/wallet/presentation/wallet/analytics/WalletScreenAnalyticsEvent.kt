@@ -171,4 +171,9 @@ sealed class WalletScreenAnalyticsEvent {
     }
 
     class MarketsScreenAutoOpen : AnalyticsEvent(category = "Markets", event = "Markets Screen Auto Open")
+
+    class CollectiblesSyncAddressesClicked : AnalyticsEvent(
+        category = "Collectibles Main Tangem Screen",
+        event = "Button - Synchronize Addresses",
+    )
 }

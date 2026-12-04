@@ -18,6 +18,8 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
@@ -137,7 +139,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
                         .onLeft { back() }
                 }
                 is TangemPayOnboardingComponent.Params.ContinueOnboarding -> {
-                    onboardingStarter.openKyc(userWalletId = params.userWalletId)
+                    onboardingStarter.openKyc(userWalletId = params.userWalletId, origin = params.kycOrigin)
                 }
                 is TangemPayOnboardingComponent.Params.HotWalletOnboarding -> {
                     onboardingStarter.startOnboarding(
@@ -215,9 +217,8 @@ internal class TangemPayOnboardingModel @Inject constructor(
             val walletsIds =
                 eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = isPermanentEntry)
             when {
-                // All Services always lets the user pick: wallets that can't take a card are listed disabled
                 params is TangemPayOnboardingComponent.Params.FromAllServices ->
-                    openAllServicesWalletSelector(offerWalletsIds = walletsIds)
+                    proceedFromAllServices(offerWalletsIds = walletsIds)
                 walletsIds.isEmpty() -> showError()
                 else -> proceedWithWallets(walletsIds)
             }
@@ -247,13 +248,19 @@ internal class TangemPayOnboardingModel @Inject constructor(
         bottomSheetNavigation.activate(TangemPayOnboardingNavigation.WalletSelector(walletsIds, addedWalletsIds))
     }
 
-    /** A compatible wallet left out of the offer already has Tangem Pay, so it is shown as added. */
-    private suspend fun openAllServicesWalletSelector(offerWalletsIds: List<UserWalletId>) {
+    private suspend fun proceedFromAllServices(offerWalletsIds: List<UserWalletId>) {
         val compatibleWalletsIds = eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false)
-        openWalletSelector(
-            walletsIds = offerWalletsIds,
-            addedWalletsIds = compatibleWalletsIds.toSet() - offerWalletsIds.toSet(),
-        )
+        val addedWalletsIds = compatibleWalletsIds.toSet() - offerWalletsIds.toSet()
+        val singleWalletId = compatibleWalletsIds.singleOrNull()
+        when {
+            compatibleWalletsIds.isEmpty() -> showError()
+            singleWalletId == null -> openWalletSelector(
+                walletsIds = offerWalletsIds,
+                addedWalletsIds = addedWalletsIds,
+            )
+            singleWalletId in addedWalletsIds -> openAddedWallet(singleWalletId)
+            else -> checkCustomerInfo(singleWalletId)
+        }
     }
 
     private fun back() {
@@ -295,7 +302,12 @@ internal class TangemPayOnboardingModel @Inject constructor(
         if (customerInfo.kycStatus == KycStatus.APPROVED) {
             openWalletMain(userWalletId)
         } else {
-            router.replaceCurrent(KycFeatureEntry(userWalletId = userWalletId))
+            router.replaceCurrent(
+                KycFeatureEntry(
+                    userWalletId = userWalletId,
+                    origin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                ),
+            )
         }
     }
 

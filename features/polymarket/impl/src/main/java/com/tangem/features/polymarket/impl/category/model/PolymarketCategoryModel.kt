@@ -19,6 +19,8 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
 import com.tangem.features.polymarket.impl.category.PolymarketCategoryComponent
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsCategory
 import com.tangem.features.polymarket.impl.category.ui.state.PolymarketCategoryUM
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
@@ -216,6 +218,7 @@ internal class PolymarketCategoryModel @Inject constructor(
                 isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = selectedCategory().label,
+                analyticsCategory = params.category.toAnalyticsCategory(),
             ),
         )
     }
@@ -228,6 +231,7 @@ internal class PolymarketCategoryModel @Inject constructor(
                 eventId = eventId,
                 marketId = marketId,
                 assetId = assetId,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.feed(params.category.toAnalyticsCategory()),
             ),
         )
     }

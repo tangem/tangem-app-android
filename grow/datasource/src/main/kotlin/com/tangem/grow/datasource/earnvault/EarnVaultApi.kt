@@ -74,7 +74,12 @@ interface EarnVaultApi {
         @Body body: EarnVaultUpdateTransactionBody,
     ): ApiResponse<EarnVaultTransactionDto>
 
-    /** Deposits, withdrawals and standalone unwraps, newest first */
+    /**
+     * Deposits, withdrawals and standalone unwraps, newest first.
+     *
+     * @param updatedSince an ISO 8601 instant with an offset (a bare local time is a 400): only the operations changed
+     * after it are returned, `replaced` ones included
+     */
     @GET("api/v1/earn/vaults/transactions")
     suspend fun getTransactions(
         @Query("address") address: String,
@@ -82,6 +87,7 @@ interface EarnVaultApi {
         @Query("vaultId") vaultId: String? = null,
         @Query("limit") limit: Int? = null,
         @Query("cursor") cursor: String? = null,
+        @Query("updatedSince") updatedSince: String? = null,
     ): ApiResponse<EarnVaultTransactionsResponse>
 
     /** @param id the Tangem transaction id from a registration or a push */

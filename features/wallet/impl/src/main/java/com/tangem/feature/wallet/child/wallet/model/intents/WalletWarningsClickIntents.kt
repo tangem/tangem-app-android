@@ -6,7 +6,6 @@ import com.tangem.common.ui.userwallet.handle
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic.ButtonSupport
-import com.tangem.core.analytics.models.event.AssetsDiscoveryAnalyticsEvent
 import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent.ButtonUpdateApp
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.navigation.Router
@@ -16,6 +15,7 @@ import com.tangem.core.navigation.url.AppStoreOpener
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
+import com.tangem.domain.assetsdiscovery.analytics.AssetsDiscoveryAnalyticsEvent
 import com.tangem.domain.assetsdiscovery.usecase.AcknowledgeAssetsDiscoveryCompletionUseCase
 import com.tangem.domain.card.SetCardWasScannedUseCase
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher

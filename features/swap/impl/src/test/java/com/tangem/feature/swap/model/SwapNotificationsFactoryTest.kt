@@ -12,12 +12,14 @@ import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.swap.models.SwapCurrencyStatus
@@ -874,9 +876,12 @@ internal class SwapNotificationsFactoryTest {
             every { pendingTransactions } returns emptySet()
             if (fiatRate != null) every { this@mockk.fiatRate } returns fiatRate
             if (isYieldSupplyActive) {
-                every { yieldSupplyStatus } returns mockk<YieldSupplyStatus>(relaxed = true) {
-                    every { isActive } returns true
-                }
+                every { contributions } returns listOf(
+                    YieldSupplyContribution(
+                        status = mockk<YieldSupplyStatus>(relaxed = true) { every { isActive } returns true },
+                        source = StatusSource.ACTUAL,
+                    ),
+                )
             }
         }
         return SwapCurrencyStatus(

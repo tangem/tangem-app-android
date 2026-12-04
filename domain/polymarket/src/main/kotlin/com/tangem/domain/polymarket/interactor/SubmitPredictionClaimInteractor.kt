@@ -57,10 +57,11 @@ sealed interface PredictionClaimFailure {
     data class Failed(val receipt: PredictionClaimReceipt) : PredictionClaimFailure
 
     /**
-     * The claim was accepted but did not settle within the screen's waiting window, or the backend stopped
-     * answering for it. It may still land — refresh the positions before telling the user anything.
+     * The claim was accepted but did not settle within the screen's waiting window, the backend stopped answering
+     * for it, or it was sent with no usable answer (no [receipt]). It may still land — refresh the positions before
+     * telling the user anything.
      */
-    data class Unconfirmed(val receipt: PredictionClaimReceipt) : PredictionClaimFailure
+    data class Unconfirmed(val receipt: PredictionClaimReceipt?) : PredictionClaimFailure
 }
 
 class SubmitPredictionClaimInteractor(
@@ -69,20 +70,18 @@ class SubmitPredictionClaimInteractor(
     private val positionsRepository: PolymarketPositionsRepository,
     private val signer: PolymarketTypedDataSigner,
     private val depositWalletLock: PolymarketDepositWalletLock,
-    private val currentTimeMillis: () -> Long = System::currentTimeMillis,
+    private val currentTimeMillis: () -> Long,
 ) {
 
     /**
-     * @return the settled receipt of the claim; [PredictionClaimFailure.WalletBusy] while an earlier claim or other
-     *  batch of the wallet may still execute
+     * @return the settled receipt of the claim; [PredictionClaimFailure.Unconfirmed] while an earlier claim of the
+     *  wallet sent with no usable answer may still execute, [PredictionClaimFailure.WalletBusy] while another batch
+     *  may
      */
     suspend fun claim(params: Params): Either<PredictionClaimFailure, PredictionClaimReceipt> = either {
         val submitted = depositWalletLock
             .withBatchOrBusy(params.userWalletId) { submit(section = this, params = params) }
-            .getOrElse { by ->
-                TangemLogger.i("Polymarket claim refused: the deposit wallet is held by $by")
-                raise(PredictionClaimFailure.WalletBusy(by))
-            }
+            .getOrElse { by -> raise(refusal(by)) }
         settle(params, submitted)
     }
 
@@ -95,11 +94,17 @@ class SubmitPredictionClaimInteractor(
                 PredictionClaimFailure.Expired
             }
             send(section = this, params = params, batch = batch)
-        }.getOrElse { by ->
-            TangemLogger.i("Polymarket claim resend refused: the deposit wallet is held by $by")
-            raise(PredictionClaimFailure.WalletBusy(by))
-        }
+        }.getOrElse { by -> raise(refusal(by)) }
         settle(params, submitted)
+    }
+
+    private fun refusal(by: PolymarketDepositWalletLock.Busy): PredictionClaimFailure {
+        TangemLogger.i("Polymarket claim refused: the deposit wallet is held by $by")
+        return if (by == PolymarketDepositWalletLock.Busy.UNCONFIRMED_CLAIM) {
+            PredictionClaimFailure.Unconfirmed(receipt = null)
+        } else {
+            PredictionClaimFailure.WalletBusy(by)
+        }
     }
 
     private suspend fun Raise<PredictionClaimFailure>.submit(
@@ -177,6 +182,12 @@ class SubmitPredictionClaimInteractor(
             if (isUnlinkedWallet) {
                 raise(PredictionClaimFailure.SignedNotAuthorized(batch))
             }
+            if (wasUnanswered) {
+                TangemLogger.e("The resent claim got no usable answer, it may still go through: $error")
+                hold.release()
+                section.hold(by = PolymarketDepositWalletLock.Busy.UNCONFIRMED_CLAIM, deadline = batch.deadline)
+                raise(PredictionClaimFailure.Unconfirmed(receipt = null))
+            }
             raise(PredictionClaimFailure.Rejected(error))
         }
         return Submitted(receipt = receipt, hold = hold)
@@ -189,6 +200,7 @@ class SubmitPredictionClaimInteractor(
         is PolymarketRedeemError.RelayerRejected,
         is PolymarketRedeemError.NothingToRedeem,
         PolymarketRedeemError.NotFound,
+        PolymarketRedeemError.NoConnection,
         -> true
         PolymarketRedeemError.RelayerUnavailable,
         PolymarketRedeemError.Network,

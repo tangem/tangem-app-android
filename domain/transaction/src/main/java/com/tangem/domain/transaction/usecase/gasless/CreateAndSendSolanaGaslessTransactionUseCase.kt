@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.raise.either
+import arrow.core.right
 import com.tangem.blockchain.blockchains.solana.gasless.SolanaGaslessSignedTransaction
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.extensions.Result
@@ -45,22 +46,9 @@ class CreateAndSendSolanaGaslessTransactionUseCase(
         val sponsorship = fee.gaslessProtocolData as? GaslessProtocolData.Solana
             ?: raise(SendTransactionError.DataError("Solana gasless send called without a fee payer"))
         val network = sponsorship.network
-        val signed = when (
-            val result = solanaGaslessTransactionRepository.sign(
-                userWalletId = userWallet.walletId,
-                network = network,
-                transactionData = transactionData,
-                feePayer = sponsorship.feePayer,
-                signer = signerProvider(userWallet),
-                sponsorsRent = sponsorship.isRentSponsored,
-            )
-        ) {
-            is Result.Success -> result.data
-            is Result.Failure -> raise(SendTransactionUseCase.handleError(result))
-            null -> raise(SendTransactionError.UnknownError())
-        }
+        val signTransaction = suspend { sign(userWallet, transactionData, sponsorship) }
 
-        val signature = submit(userWallet, signed)
+        val signature = submit(userWallet, signTransaction().bind(), signTransaction)
             .onLeft { error ->
                 if ((error as? SendTransactionError.SolanaGasless)?.error is SolanaGaslessError.MaybeSent) {
                     refreshNetworkStatus(userWalletId = userWallet.walletId, network = network)
@@ -72,9 +60,29 @@ class CreateAndSendSolanaGaslessTransactionUseCase(
         signature
     }
 
+    private suspend fun sign(
+        userWallet: UserWallet,
+        transactionData: TransactionData,
+        sponsorship: GaslessProtocolData.Solana,
+    ): Either<SendTransactionError, SolanaGaslessSignedTransaction> = when (
+        val result = solanaGaslessTransactionRepository.sign(
+            userWalletId = userWallet.walletId,
+            network = sponsorship.network,
+            transactionData = transactionData,
+            feePayer = sponsorship.feePayer,
+            signer = signerProvider(userWallet),
+            sponsorsRent = sponsorship.isRentSponsored,
+        )
+    ) {
+        is Result.Success -> result.data.right()
+        is Result.Failure -> SendTransactionUseCase.handleError(result).left()
+        null -> SendTransactionError.UnknownError().left()
+    }
+
     private suspend fun submit(
         userWallet: UserWallet,
         signed: SolanaGaslessSignedTransaction,
+        signTransaction: suspend () -> Either<SendTransactionError, SolanaGaslessSignedTransaction>,
     ): Either<SendTransactionError, String> {
         val result = submitOnce(userWallet.walletId, signed)
         val isNotLinked = (result.leftOrNull() as? SendTransactionError.SolanaGasless)?.error ==
@@ -83,11 +91,30 @@ class CreateAndSendSolanaGaslessTransactionUseCase(
 
         return when (relink(userWallet)) {
             // The service refuses a wallet before broadcasting anything, so the same bytes are safe to resubmit
-            EnsureWalletLinkedUseCase.Result.Linked -> submitOnce(userWallet.walletId, signed)
+            EnsureWalletLinkedUseCase.Result.Linked -> resubmitAfterLink(userWallet.walletId, signed, signTransaction)
             // The user closed the link sheet: a cancellation, not an unavailable sponsor
             EnsureWalletLinkedUseCase.Result.Dismissed -> SendTransactionError.UserCancelledError.left()
             else -> result
         }
+    }
+
+    /**
+     * The blockhash was fetched before the link sheet opened, and the service rejects it as expired after about half a
+     * minute, so a slow confirmation is signed again: signing takes a fresh blockhash. A 410 means nothing was
+     * broadcast, so a new signature cannot double spend.
+     */
+    private suspend fun resubmitAfterLink(
+        userWalletId: UserWalletId,
+        signed: SolanaGaslessSignedTransaction,
+        signTransaction: suspend () -> Either<SendTransactionError, SolanaGaslessSignedTransaction>,
+    ): Either<SendTransactionError, String> {
+        val result = submitOnce(userWalletId, signed)
+        val isExpired = (result.leftOrNull() as? SendTransactionError.SolanaGasless)?.error ==
+            SolanaGaslessError.BlockhashExpired
+        if (!isExpired) return result
+
+        TangemLogger.i("Solana gasless submit: blockhash expired while linking the wallet, signing again")
+        return either { submitOnce(userWalletId, signTransaction().bind()).bind() }
     }
 
     private suspend fun submitOnce(

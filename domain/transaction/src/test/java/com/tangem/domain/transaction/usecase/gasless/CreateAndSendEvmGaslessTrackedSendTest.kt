@@ -66,37 +66,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.math.BigInteger
 
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal class CreateAndSendEvmGaslessTrackedSendTest {
+internal class CreateAndSendEvmGaslessTrackedSendTest : EvmGaslessSendTestBase() {
 
-    private val walletManagersFacade: WalletManagersFacade = mockk()
-    private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
-    private val nonPortfolioCurrenciesProvider: NonPortfolioCurrenciesProvider = mockk()
-    private val gaslessTransactionRepository: GaslessTransactionRepository = mockk()
-    private val signerProvider: TransactionSignerProvider = mockk()
-    private val signer: TransactionSigner = mockk()
-    private val walletManager: WalletManager = mockk(
-        moreInterfaces = arrayOf(EthereumGaslessDataProvider::class, PendingTransactionHandler::class),
-    )
-    private val gaslessDataProvider = walletManager as EthereumGaslessDataProvider
-    private val pendingTransactionHandler = walletManager as PendingTransactionHandler
-
-    private val sut = CreateAndSendEvmGaslessTransactionUseCase(
-        walletManagersFacade = walletManagersFacade,
-        singleAccountListSupplier = singleAccountListSupplier,
-        nonPortfolioCurrenciesProvider = nonPortfolioCurrenciesProvider,
-        gaslessTransactionRepository = gaslessTransactionRepository,
-        signerProvider = signerProvider,
-    )
-
-    private val userWalletId = UserWalletId(stringValue = "0123456789")
-    private val userWallet: UserWallet = mockk { every { walletId } returns userWalletId }
-    private val usdc = MockCryptoCurrencyFactory().createToken(
-        blockchain = Blockchain.Ethereum,
-        contractAddress = USDC_CONTRACT,
-        symbol = "USDC",
-        decimals = 6,
-    )
     private val usdcAmount = Amount(
         token = Token(symbol = "USDC", contractAddress = USDC_CONTRACT, decimals = 6),
         value = BigDecimal("10"),
@@ -130,48 +101,13 @@ internal class CreateAndSendEvmGaslessTrackedSendTest {
     private val requestedDeliveries = mutableListOf<Boolean>()
     private val signedMessages = mutableListOf<GaslessSignedMessage>()
 
-    @BeforeAll
-    fun initCrypto() {
-        CryptoUtils.initCrypto()
-    }
-
     @BeforeEach
-    fun resetMocks() {
-        clearMocks(
-            walletManagersFacade,
-            singleAccountListSupplier,
-            nonPortfolioCurrenciesProvider,
-            gaslessTransactionRepository,
-            signerProvider,
-            signer,
-            walletManager,
-        )
+    fun resetTracked() {
         events.clear()
         signedHashes.clear()
         requestedTransactions.clear()
         requestedDeliveries.clear()
         signedMessages.clear()
-        every { walletManager.wallet.blockchain } returns Blockchain.Ethereum
-        every { walletManager.wallet.publicKey } returns Wallet.PublicKey(
-            seedKey = CryptoUtils.generatePublicKey(PRIVATE_KEY, EllipticCurve.Secp256k1),
-            derivationType = null,
-        )
-        coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns null
-        coEvery { nonPortfolioCurrenciesProvider.findCurrency(userWalletId, usdc.id) } returns usdc
-        coEvery { walletManagersFacade.getOrCreateWalletManager(userWalletId, usdc.network) } returns walletManager
-        coEvery { gaslessDataProvider.getGaslessContractNonce(SOURCE_ADDRESS) } returns Result.Success(CHAIN_NONCE)
-        coEvery { gaslessDataProvider.prepareEIP7702AuthorizationData(isV2 = true) } returns Result.Success(
-            EIP7702AuthorizationData(
-                chainId = 1,
-                nonce = BigInteger.ZERO,
-                data = ByteArray(size = 32) { 2 },
-                executorAddress = EXECUTOR,
-            ),
-        )
-        coEvery { pendingTransactionHandler.addPendingGaslessTransaction(any(), any()) } returns Unit
-        coEvery { gaslessTransactionRepository.getTokenFeeReceiverAddress() } returns FEE_RECEIVER
-        every { gaslessTransactionRepository.getChainIdForNetwork(usdc.network) } returns 1
-        every { signerProvider(userWallet) } returns signer
         coEvery { signer.sign(any<List<ByteArray>>(), any()) } coAnswers {
             val hashes = firstArg<List<ByteArray>>()
             signedHashes += hashes
@@ -534,17 +470,10 @@ internal class CreateAndSendEvmGaslessTrackedSendTest {
     data class RequestFailureModel(val throwable: Throwable, val expected: GaslessSendFailure)
 
     private companion object {
-        const val USDC_CONTRACT = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-        const val SOURCE_ADDRESS = "0x7f56aab66955bc02cc6b2870d4cddc12b0221c55"
         const val RECIPIENT = "0xfc9013965447f804042a03ae4b98130a8c300a2f"
-        const val EXECUTOR = "0x5b38da6a701c568545dcfcb03fcb875f56beddc4"
         const val MODULE = "0x1111111111111111111111111111111111111111"
-        const val FEE_RECEIVER = "0x3a1f7e2c9b4d5e6f80912a3b4c5d6e7f8091a2b3"
-        const val TX_HASH = "0xhash"
         const val SIGNED = "signed"
         const val REQUESTED = "requested"
-        val PRIVATE_KEY = ByteArray(size = 32) { 1 }
-        val CHAIN_NONCE: BigInteger = BigInteger.valueOf(41)
         val PINNED_NONCE: BigInteger = BigInteger.valueOf(40)
     }
 }

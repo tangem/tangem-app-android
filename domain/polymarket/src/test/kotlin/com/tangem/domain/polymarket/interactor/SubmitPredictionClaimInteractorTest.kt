@@ -49,6 +49,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigInteger
+import java.time.Clock
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 
@@ -64,6 +65,7 @@ internal class SubmitPredictionClaimInteractorTest {
         pendingAuthorizations = pendingAuthorizations,
         withdrawals = FakePredictionWithdrawalStore(),
         appScope = TestScope(),
+        clock = Clock.systemUTC(),
     )
 
     private val interactor = SubmitPredictionClaimInteractor(
@@ -486,7 +488,7 @@ internal class SubmitPredictionClaimInteractorTest {
         }
 
     @Test
-    fun `GIVEN the connection fails twice WHEN claimed THEN it is not sent a third time`() = runTest {
+    fun `GIVEN the connection fails twice WHEN claimed THEN it is Unconfirmed and not sent a third time`() = runTest {
         // Arrange
         coEvery { redeemRepository.submit(any(), any()) } returns PolymarketRedeemError.Network.left()
 
@@ -494,8 +496,54 @@ internal class SubmitPredictionClaimInteractorTest {
         val actual = interactor.claim(params())
 
         // Assert
-        assertThat(actual).isEqualTo(PredictionClaimFailure.Rejected(PolymarketRedeemError.Network).left())
+        assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
         coVerify(exactly = 2) { redeemRepository.submit(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the connection is lost and the retry is rejected WHEN claimed THEN it is Unconfirmed`() = runTest {
+        // Arrange
+        coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+            PolymarketRedeemError.Network.left(),
+            PolymarketRedeemError.RelayerRejected(detail = "nonce already used").left(),
+        )
+
+        // Act
+        val actual = interactor.claim(params())
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+        coVerify(exactly = 2) { redeemRepository.submit(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the connection is lost and the retry refuses an unlinked wallet WHEN claimed THEN the signed batch is returned`() =
+        runTest {
+            // Arrange
+            val submitted = slot<PredictionClaimBatch>()
+            coEvery { redeemRepository.submit(any(), capture(submitted)) } returnsMany listOf(
+                PolymarketRedeemError.Network.left(),
+                PolymarketRedeemError.WalletNotAuthorized.left(),
+            )
+
+            // Act
+            val actual = interactor.claim(params())
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.SignedNotAuthorized(submitted.captured).left())
+        }
+
+    @Test
+    fun `GIVEN the device is offline WHEN claimed THEN it is rejected and not sent again`() = runTest {
+        // Arrange
+        coEvery { redeemRepository.submit(any(), any()) } returns PolymarketRedeemError.NoConnection.left()
+
+        // Act
+        val actual = interactor.claim(params())
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionClaimFailure.Rejected(PolymarketRedeemError.NoConnection).left())
+        coVerify(exactly = 1) { redeemRepository.submit(any(), any()) }
     }
 
     @Test
@@ -620,7 +668,7 @@ internal class SubmitPredictionClaimInteractorTest {
         }
 
         @Test
-        fun `GIVEN the connection fails twice WHEN claimed THEN the wallet is held until the deadline`() = runTest {
+        fun `GIVEN the connection fails twice WHEN claimed THEN it is Unconfirmed and the wallet is held until the deadline`() = runTest {
             // Arrange
             val lock = lock()
             val interactor = interactorOn(lock)
@@ -634,8 +682,8 @@ internal class SubmitPredictionClaimInteractorTest {
             runCurrent()
 
             // Assert
-            assertThat(actual).isEqualTo(PredictionClaimFailure.Rejected(PolymarketRedeemError.Network).left())
-            assertThat(heldBeforeDeadline).isEqualTo(Busy.CLAIM)
+            assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+            assertThat(heldBeforeDeadline).isEqualTo(Busy.UNCONFIRMED_CLAIM)
             assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
         }
 
@@ -723,6 +771,146 @@ internal class SubmitPredictionClaimInteractorTest {
                 // Assert
                 assertThat(actual).isEqualTo(Busy.CLAIM.left())
                 claim.await()
+            }
+
+        @Test
+        fun `GIVEN an accepted claim is settling WHEN another position is claimed THEN it is WalletBusy and not signed`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returns
+                    receipt(PredictionClaimState.IN_PROGRESS).right()
+                coEvery { redeemRepository.getState(any(), any()) } returns
+                    receipt(PredictionClaimState.IN_PROGRESS).right()
+                val earlier = async { interactor.claim(params()) }
+                advanceTimeBy(10_000)
+
+                // Act
+                val actual = interactor.claim(params())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.CLAIM).left())
+                coVerify(exactly = 1) { signer.signRelayedBatch(any(), any()) }
+                coVerify(exactly = 1) { redeemRepository.submit(any(), any()) }
+                earlier.await()
+            }
+
+        @Test
+        fun `GIVEN an accepted claim is settling WHEN another batch is resubmitted THEN it is WalletBusy and not sent`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returns
+                    receipt(PredictionClaimState.IN_PROGRESS).right()
+                coEvery { redeemRepository.getState(any(), any()) } returns
+                    receipt(PredictionClaimState.IN_PROGRESS).right()
+                val earlier = async { interactor.claim(params()) }
+                advanceTimeBy(10_000)
+
+                // Act
+                val actual = interactor.resubmit(params(), signedBatch())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.CLAIM).left())
+                coVerify(exactly = 1) { redeemRepository.submit(any(), any()) }
+                earlier.await()
+            }
+
+        @Test
+        fun `GIVEN an unanswered resend is rejected WHEN claimed THEN the wallet is held as UNCONFIRMED_CLAIM`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+                    PolymarketRedeemError.Network.left(),
+                    PolymarketRedeemError.RelayerRejected(detail = "nonce already used").left(),
+                )
+
+                // Act
+                val actual = interactor.claim(params())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.UNCONFIRMED_CLAIM)
+            }
+
+        @Test
+        fun `GIVEN an unanswered resend is offline WHEN claimed THEN the wallet is held as UNCONFIRMED_CLAIM`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+                    PolymarketRedeemError.Network.left(),
+                    PolymarketRedeemError.NoConnection.left(),
+                )
+
+                // Act
+                val actual = interactor.claim(params())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.UNCONFIRMED_CLAIM)
+            }
+
+        @Test
+        fun `GIVEN an unanswered resend was rejected WHEN claimed again THEN it is Unconfirmed and not signed`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+                    PolymarketRedeemError.Network.left(),
+                    PolymarketRedeemError.RelayerRejected(detail = "nonce already used").left(),
+                )
+                interactor.claim(params())
+
+                // Act
+                val actual = interactor.claim(params())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                coVerify(exactly = 1) { signer.signRelayedBatch(any(), any()) }
+                coVerify(exactly = 2) { redeemRepository.submit(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN an unanswered resend was rejected WHEN resubmitted THEN it is Unconfirmed and not sent`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+                    PolymarketRedeemError.Network.left(),
+                    PolymarketRedeemError.RelayerRejected(detail = "nonce already used").left(),
+                )
+                interactor.claim(params())
+
+                // Act
+                val actual = interactor.resubmit(params(), signedBatch())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                coVerify(exactly = 2) { redeemRepository.submit(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN the device is offline WHEN claimed THEN the wallet is released at once and submitted once`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returns PolymarketRedeemError.NoConnection.left()
+
+                // Act
+                interactor.claim(params())
+
+                // Assert
+                assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+                coVerify(exactly = 1) { redeemRepository.submit(any(), any()) }
             }
 
         @Test
@@ -868,14 +1056,14 @@ internal class SubmitPredictionClaimInteractorTest {
             private fun provideTestModels() = listOf(
                 SubmitErrorModel(
                     error = PolymarketRedeemError.InvalidRequest(detail = "bad"),
-                    expectedHeldBy = Busy.CLAIM,
+                    expectedHeldBy = Busy.UNCONFIRMED_CLAIM,
                 ),
-                SubmitErrorModel(error = PolymarketRedeemError.Unauthorized, expectedHeldBy = Busy.CLAIM),
+                SubmitErrorModel(error = PolymarketRedeemError.Unauthorized, expectedHeldBy = Busy.UNCONFIRMED_CLAIM),
                 SubmitErrorModel(error = PolymarketRedeemError.WalletNotAuthorized, expectedHeldBy = null),
-                SubmitErrorModel(error = PolymarketRedeemError.NotFound, expectedHeldBy = Busy.CLAIM),
+                SubmitErrorModel(error = PolymarketRedeemError.NotFound, expectedHeldBy = Busy.UNCONFIRMED_CLAIM),
                 SubmitErrorModel(
                     error = PolymarketRedeemError.RelayerRejected(detail = "nonce already used"),
-                    expectedHeldBy = Busy.CLAIM,
+                    expectedHeldBy = Busy.UNCONFIRMED_CLAIM,
                 ),
             )
         }

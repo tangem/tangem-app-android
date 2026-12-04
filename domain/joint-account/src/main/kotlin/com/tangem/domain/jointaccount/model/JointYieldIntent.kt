@@ -50,4 +50,14 @@ sealed interface JointYieldIntent {
         val recipient: String,
         val amountWei: BigInteger,
     ) : JointYieldIntent
+
+    /**
+     * Takes [amountWei] back from the provider and leaves it on the account. It never travels alone: it closes an
+     * operation whose fee is paid with a token in Yield Mode, so the Safe holds the refund by the time it pays
+     */
+    data class Withdraw(
+        override val tokenContract: String,
+        override val moduleAddress: String,
+        val amountWei: BigInteger,
+    ) : JointYieldIntent
 }

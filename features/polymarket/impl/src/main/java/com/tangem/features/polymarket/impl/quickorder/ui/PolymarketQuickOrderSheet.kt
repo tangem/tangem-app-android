@@ -282,6 +282,7 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
 
     private val order = PlacePredictionOrderPreviewProvider().values.first()
     private val expired = order.copy(isMarketAcceptingOrders = false)
+    private val sell = PlacePredictionOrderPreviewProvider().values.elementAt(2)
 
     private val live = PolymarketQuickOrderUM(
         eventTitle = "BTC Up or Down 5 min",
@@ -297,6 +298,7 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
         live,
         live.copy(order = expired, countdown = null, canGoToLiveMarket = true),
         live.copy(order = expired, countdown = null),
+        live.copy(order = sell),
         live.copy(countdown = null, isStillProcessing = true),
         live.copy(eventTitle = "Arsenal vs Chelsea", countdown = null, hasWindow = false),
         live.copy(eventTitle = "Arsenal vs Chelsea", order = expired, countdown = null, hasWindow = false),

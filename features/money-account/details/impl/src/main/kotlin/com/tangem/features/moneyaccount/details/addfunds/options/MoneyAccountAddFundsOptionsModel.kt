@@ -7,11 +7,14 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBankCredentialsUseCase
-import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
+import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.domain.tangempay.model.BankDetails
 import com.tangem.features.moneyaccount.details.addfunds.options.MoneyAccountAddFundsOptionsUMConverter.Input
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -26,7 +29,8 @@ internal class MoneyAccountAddFundsOptionsModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
     private val analytics: AnalyticsEventHandler,
-    private val getMoneyAccountBankCredentialsUseCase: GetMoneyAccountBankCredentialsUseCase,
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
+    private val getBankDetailsUseCase: GetBankDetailsUseCase,
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model() {
 
@@ -39,10 +43,17 @@ internal class MoneyAccountAddFundsOptionsModel @Inject constructor(
         onBankTransferClick = ::onBankTransferClick,
     )
 
-    private var input = Input()
+    private val isBankDetailsScreenLoadingEnabled = moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled
 
+    private var input = Input(hasSpei = isBankDetailsScreenLoadingEnabled && moneyAccountFeatureToggles.isMxnEnabled)
+
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val prefetchedBankCredentials: Deferred<Either<TangemPayApiError, List<BankCredentials>>>? =
-        if (moneyAccountFeatureToggles.isMxnEnabled) modelScope.async { loadBankCredentials() } else null
+        if (moneyAccountFeatureToggles.isMxnEnabled && !isBankDetailsScreenLoadingEnabled) {
+            modelScope.async { loadBankCredentials() }
+        } else {
+            null
+        }
 
     val uiState: StateFlow<MoneyAccountAddFundsOptionsUM>
         field = MutableStateFlow(converter.convert(input))
@@ -67,6 +78,16 @@ internal class MoneyAccountAddFundsOptionsModel @Inject constructor(
     }
 
     private fun onBankTransferClick() {
+        if (isBankDetailsScreenLoadingEnabled) {
+            sendMethodSelected(MoneyAccountAnalyticsEvents.AddFundsMethod.BANK_TRANSFER)
+            params.listener.onBankDetailsClick()
+        } else {
+            loadBankDetailsBeforeOpening()
+        }
+    }
+
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
+    private fun loadBankDetailsBeforeOpening() {
         if (input.isBankTransferLoading) return
         val prefetch = prefetchedBankCredentials
         if (prefetch == null) sendMethodSelected(MoneyAccountAnalyticsEvents.AddFundsMethod.BANK_TRANSFER)
@@ -88,6 +109,7 @@ internal class MoneyAccountAddFundsOptionsModel @Inject constructor(
         }
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private fun showRailsWhenLoaded(request: Deferred<Either<TangemPayApiError, List<BankCredentials>>>) {
         modelScope.launch {
             request.await().onRight { credentials ->
@@ -96,11 +118,10 @@ internal class MoneyAccountAddFundsOptionsModel @Inject constructor(
         }
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private suspend fun loadBankCredentials(): Either<TangemPayApiError, List<BankCredentials>> {
-        return getMoneyAccountBankCredentialsUseCase(
-            userWalletId = params.userWalletId,
-            includeAllRails = moneyAccountFeatureToggles.isMxnEnabled,
-        )
+        return getBankDetailsUseCase(userWalletId = params.userWalletId, product = TangemPayProduct.BANKING_ACCOUNT)
+            .map(BankDetails::credentials)
     }
 
     private fun sendMethodSelected(

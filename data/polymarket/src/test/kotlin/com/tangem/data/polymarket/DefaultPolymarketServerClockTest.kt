@@ -31,7 +31,7 @@ internal class DefaultPolymarketServerClockTest {
         val clock = DefaultPolymarketServerClock(deviceClock = { DEVICE_NOW })
 
         // Act
-        clock.record(model.response)
+        clock.onResponse(model.response)
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(model.expected)
@@ -63,7 +63,7 @@ internal class DefaultPolymarketServerClockTest {
         // Arrange
         var deviceNow = DEVICE_NOW
         val clock = DefaultPolymarketServerClock(deviceClock = { deviceNow })
-        clock.record(success(date = SERVER_DATE))
+        clock.onResponse(success(date = SERVER_DATE))
 
         // Act
         deviceNow += ELAPSED
@@ -76,10 +76,10 @@ internal class DefaultPolymarketServerClockTest {
     fun `GIVEN two answers WHEN recorded THEN the later one sets the time`() {
         // Arrange
         val clock = DefaultPolymarketServerClock(deviceClock = { DEVICE_NOW })
-        clock.record(success(date = "Thu, 17 Sep 2026 12:00:00 GMT"))
+        clock.onResponse(success(date = "Thu, 17 Sep 2026 12:00:00 GMT"))
 
         // Act
-        clock.record(success(date = SERVER_DATE))
+        clock.onResponse(success(date = SERVER_DATE))
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW)
@@ -92,7 +92,7 @@ internal class DefaultPolymarketServerClockTest {
         val clock = DefaultPolymarketServerClock(deviceClock = { SERVER_NOW + shiftMillis })
 
         // Act
-        clock.record(success(date = SERVER_DATE))
+        clock.onResponse(success(date = SERVER_DATE))
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW + shiftMillis)
@@ -105,7 +105,7 @@ internal class DefaultPolymarketServerClockTest {
         val clock = DefaultPolymarketServerClock(deviceClock = { SERVER_NOW + shiftMillis })
 
         // Act
-        clock.record(success(date = SERVER_DATE))
+        clock.onResponse(success(date = SERVER_DATE))
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW)
@@ -115,10 +115,10 @@ internal class DefaultPolymarketServerClockTest {
     fun `GIVEN recorded answer WHEN an unreadable one follows THEN the time is kept`() {
         // Arrange
         val clock = DefaultPolymarketServerClock(deviceClock = { DEVICE_NOW })
-        clock.record(success(date = SERVER_DATE))
+        clock.onResponse(success(date = SERVER_DATE))
 
         // Act
-        clock.record(success(date = null))
+        clock.onResponse(success(date = null))
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW)

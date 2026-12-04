@@ -148,12 +148,15 @@ internal class VaultTxTrackingTest {
         type: EarnVaultTransactionType = EarnVaultTransactionType.DEPOSIT,
     ) = EarnVaultTransaction(
         id = "id",
+        vaultId = "gteth",
         type = type,
         amount = BigDecimal("1.5"),
         receivedAmount = null,
         status = status,
         txHash = "0xhash",
+        settlementTxHash = null,
         expectedBy = Instant.fromEpochSeconds(1_800_000_000),
+        completedAt = null,
         errorCode = EarnVaultTransactionErrorCode.UNKNOWN,
     )
 }

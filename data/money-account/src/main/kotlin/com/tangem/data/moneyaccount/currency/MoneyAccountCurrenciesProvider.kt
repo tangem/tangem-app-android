@@ -2,6 +2,7 @@ package com.tangem.data.moneyaccount.currency
 
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesProvider
 import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -19,6 +20,7 @@ import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import java.math.BigDecimal
 import javax.inject.Inject
 
@@ -35,7 +37,10 @@ internal class MoneyAccountCurrenciesProvider @Inject constructor(
         userWalletId: UserWalletId,
         currency: CryptoCurrency,
     ): Flow<Pair<Account, CryptoCurrencyStatus>> {
-        return moneyAccountStatusSupplier(userWalletId).mapNotNull { accountStatus ->
+        val statusFlows = MoneyAccountCurrency.entries.map { moneyCurrency ->
+            moneyAccountStatusSupplier(userWalletId = userWalletId, currency = moneyCurrency)
+        }
+        return merge(*statusFlows.toTypedArray()).mapNotNull { accountStatus ->
             accountStatus.getCryptoCurrencyStatus(currency)
                 .map { status -> accountStatus.account to status }
                 .getOrNull()
@@ -43,7 +48,7 @@ internal class MoneyAccountCurrenciesProvider @Inject constructor(
     }
 
     override suspend fun getStatuses(userWalletId: UserWalletId, network: Network): List<CryptoCurrencyStatus> {
-        val account = getAccount(userWalletId)?.takeIf { it.cryptoCurrency.network.id == network.id }
+        val account = getAccounts(userWalletId).firstOrNull { it.cryptoCurrency.network.id == network.id }
             ?: return emptyList()
         val tokenStatus = account.cryptoCurrencyStatus ?: return emptyList()
 
@@ -63,11 +68,16 @@ internal class MoneyAccountCurrenciesProvider @Inject constructor(
     }
 
     override suspend fun findCurrency(userWalletId: UserWalletId, currencyId: CryptoCurrency.ID): CryptoCurrency? {
-        return getAccount(userWalletId)?.cryptoCurrency?.takeIf { it.id == currencyId }
+        return getAccounts(userWalletId).firstNotNullOfOrNull { account ->
+            account.cryptoCurrency.takeIf { it.id == currencyId }
+        }
     }
 
-    private suspend fun getAccount(userWalletId: UserWalletId): MoneyAccountStatusValue.Account? {
-        return moneyAccountStatusSupplier(userWalletId).firstOrNull()?.value as? MoneyAccountStatusValue.Account
+    private suspend fun getAccounts(userWalletId: UserWalletId): List<MoneyAccountStatusValue.Account> {
+        return MoneyAccountCurrency.entries.mapNotNull { moneyCurrency ->
+            moneyAccountStatusSupplier(userWalletId = userWalletId, currency = moneyCurrency)
+                .firstOrNull()?.value as? MoneyAccountStatusValue.Account
+        }
     }
 
     private suspend fun getFiatRate(currency: CryptoCurrency): BigDecimal? {

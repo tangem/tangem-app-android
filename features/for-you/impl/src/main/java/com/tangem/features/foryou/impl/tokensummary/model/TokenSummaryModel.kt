@@ -35,6 +35,7 @@ import com.tangem.features.foryou.impl.tokensummary.model.converter.AddToPortfol
 import com.tangem.features.foryou.impl.tokensummary.model.converter.BottomButtonUMConverter
 import com.tangem.features.foryou.impl.tokensummary.model.transformer.SetTokenSentimentTransformer
 import com.tangem.features.foryou.impl.tokensummary.swapchooser.SwapTokenChooserComponent
+import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -56,6 +57,7 @@ internal class TokenSummaryModel @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     getCoinIndicatorsUpdatesUseCase: GetCoinIndicatorsUpdatesUseCase,
     swapHoldingsDelegateFactory: SwapHoldingsDelegate.Factory,
+    private val forYouFeatureToggles: ForYouFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<TokenSummaryComponent.Params>()
@@ -108,16 +110,24 @@ internal class TokenSummaryModel @Inject constructor(
         val (token, network) = params.token.toAnalyticsTokenAndNetwork()
         analyticsEventHandler.send(ForYouAnalyticsEvent.TokenSummary(token = token, blockchain = network))
 
+        val isIndicatorsRequestPending = MutableStateFlow(true)
         modelScope.launch {
             fetchCoinIndicatorsUseCase(symbols = listOf(tokenSymbol))
+            isIndicatorsRequestPending.value = false
         }
 
         combine(
             getCoinIndicatorsUpdatesUseCase().map { it[tokenSymbol.uppercase()] }.distinctUntilChanged(),
             selectedTokenPeriodId,
-        ) { coinIndicators, periodId ->
+            isIndicatorsRequestPending,
+        ) { coinIndicators, periodId, isRequestPending ->
             uiState.update(
-                SetTokenSentimentTransformer(coinIndicators, periodId),
+                SetTokenSentimentTransformer(
+                    coinIndicators = coinIndicators,
+                    periodId = periodId,
+                    isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
+                    isRequestPending = isRequestPending,
+                ),
             )
         }
             .flowOn(dispatchers.default)
@@ -144,6 +154,7 @@ internal class TokenSummaryModel @Inject constructor(
             aiInsight = AiInsightUM.Hide,
             bottomButton = BottomButtonUM.Loading,
             onInfoClick = ::onInfoClick,
+            onOutlookInfoClick = ::onOutlookInfoClick,
             onCloseClick = params.callbacks::onDismiss,
         )
     }
@@ -276,6 +287,10 @@ internal class TokenSummaryModel @Inject constructor(
                 screenSource = AnalyticsParam.ScreensSources.ForYou.value,
             ),
         )
+    }
+
+    private fun onOutlookInfoClick() {
+        bottomSheetNavigation.activate(TokenSummaryBottomSheetConfig.OutlookInfo)
     }
 
     private fun onInfoClick(indicator: TokenIndicatorUM.Loaded) {
