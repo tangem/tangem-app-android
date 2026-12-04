@@ -893,6 +893,28 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     }
 
     @Test
+    fun `GIVEN MXN off and a SEPA route with a daily limit WHEN shown THEN only the static EUR limit line`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
+        val credentials = SEPA_CREDENTIALS.copy(
+            depositLimit = BankCredentials.DepositLimit(
+                amount = BigDecimal("10000"),
+                period = BankCredentials.DepositLimit.Period.DAY,
+            ),
+        )
+
+        // Act
+        val model = createEurModel(credentials)
+        advanceUntilIdle()
+
+        // Assert
+        val state = model.uiState.value
+        assertThat(state.dailyDepositLimit to state.limitNotice).isEqualTo(
+            null to resourceReference(R.string.tangempay_bank_transfer_details_eur_limit_notice),
+        )
+    }
+
+    @Test
     fun `GIVEN EUR details with a payment reference WHEN shown THEN reference row and its warning shown`() = runTest {
         // Act
         val model = createEurModel(MockBankCredentials.sepaBankCredentials(paymentReference = "TNG7K2Q9"))

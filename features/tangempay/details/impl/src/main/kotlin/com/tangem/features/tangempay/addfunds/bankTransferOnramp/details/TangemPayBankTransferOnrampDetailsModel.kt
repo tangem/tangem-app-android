@@ -182,7 +182,8 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
         }
         return selected.copy(
             fees = TangemPayRouteFeeUMConverter.convert(credentials),
-            dailyDepositLimit = dailyDepositLimitConverter.convert(credentials)?.takeUnless { isMxnEnabled },
+            dailyDepositLimit = dailyDepositLimitConverter.convert(credentials)
+                ?.takeUnless { isMxnEnabled || credentials.isSepa },
         )
     }
 
