@@ -26,7 +26,6 @@ internal class PolymarketCryptoEventComponent(
         navigation = model.quickOrderNavigation,
         hasLiveMarket = model::hasLiveMarket,
         onLiveMarketClick = model::onGoToLiveClick,
-        onPlaced = model::onQuickOrderPlaced,
     )
 
     init {
