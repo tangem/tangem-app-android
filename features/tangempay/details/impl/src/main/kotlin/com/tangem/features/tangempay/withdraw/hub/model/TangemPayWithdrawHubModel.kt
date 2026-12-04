@@ -30,7 +30,6 @@ import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourcesObserver
-import com.tangem.features.tangempay.withdraw.bank.model.analyticsCurrency
 import com.tangem.features.tangempay.withdraw.bank.model.recipientsRail
 import com.tangem.features.tangempay.withdraw.buildWithdrawSwapRoute
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM
@@ -274,7 +273,6 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
                 is BankWithdrawSourceAccount.Payment -> paymentAccountEvent
                 is BankWithdrawSourceAccount.Money -> MoneyAccountAnalyticsEvents.WithdrawOptionSelected(
                     method = MoneyAccountAnalyticsEvents.WithdrawMethod.BANK_TRANSFER,
-                    currency = params.sourceAccount.analyticsCurrency,
                 )
             },
         )

@@ -10,7 +10,6 @@ import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.Depo
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositRail
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientType
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.SendMethod
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.WithdrawMethod
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -319,39 +318,17 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("rail" to "spei"),
             ),
             EventModel(
-                event = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(
-                    rail = BankRail.SEPA,
-                    currency = DepositCurrency.EUR,
-                ),
+                event = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.SEPA),
                 expectedId = "[VA Transfer] VA Offramp Amount Screen Opened",
-                expectedParams = mapOf("rail" to "sepa", "currency" to "eur"),
+                expectedParams = mapOf("rail" to "sepa"),
             ),
             EventModel(
                 event = MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(
                     rail = BankRail.SEPA,
                     reason = AmountErrorReason.BELOW_MINIMUM,
-                    currency = DepositCurrency.EUR,
                 ),
                 expectedId = "[VA Transfer] VA Offramp Amount Error Shown",
-                expectedParams = mapOf("rail" to "sepa", "reason" to "below_minimum", "currency" to "eur"),
-            ),
-            EventModel(
-                event = MoneyAccountAnalyticsEvents.WithdrawOptionSelected(method = WithdrawMethod.BANK_TRANSFER),
-                expectedId = "[VA Transfer] VA Withdraw Option Selected",
-                expectedParams = mapOf("method" to "bank_transfer"),
-            ),
-            EventModel(
-                event = MoneyAccountAnalyticsEvents.WithdrawOptionSelected(
-                    method = WithdrawMethod.BANK_TRANSFER,
-                    currency = DepositCurrency.EUR,
-                ),
-                expectedId = "[VA Transfer] VA Withdraw Option Selected",
-                expectedParams = mapOf("method" to "bank_transfer", "currency" to "eur"),
-            ),
-            EventModel(
-                event = MoneyAccountAnalyticsEvents.WithdrawOptionSelected(method = WithdrawMethod.ON_CHAIN),
-                expectedId = "[VA Transfer] VA Withdraw Option Selected",
-                expectedParams = mapOf("method" to "on_chain"),
+                expectedParams = mapOf("rail" to "sepa", "reason" to "below_minimum"),
             ),
             EventModel(
                 event = MoneyAccountAnalyticsEvents.OfframpConfirmationScreenOpened(rail = BankRail.WIRE),

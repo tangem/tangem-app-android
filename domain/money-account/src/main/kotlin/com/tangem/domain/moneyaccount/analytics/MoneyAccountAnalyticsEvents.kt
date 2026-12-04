@@ -119,13 +119,10 @@ sealed class MoneyAccountAnalyticsEvents(
         event = "Details Error Support Tapped",
     )
 
-    data class WithdrawOptionSelected(
-        val method: WithdrawMethod,
-        val currency: DepositCurrency? = null,
-    ) : MoneyAccountAnalyticsEvents(
+    data class WithdrawOptionSelected(val method: WithdrawMethod) : MoneyAccountAnalyticsEvents(
         categoryName = TRANSFER_CATEGORY,
         event = "VA Withdraw Option Selected",
-        params = mapOf("method" to method.value) + currencyParams(currency),
+        params = mapOf("method" to method.value),
     )
 
     class OfframpRecipientListOpened : MoneyAccountAnalyticsEvents(
@@ -139,13 +136,10 @@ sealed class MoneyAccountAnalyticsEvents(
         params = railParams(rail),
     )
 
-    data class OfframpAmountScreenOpened(
-        val rail: BankRail?,
-        val currency: DepositCurrency? = null,
-    ) : MoneyAccountAnalyticsEvents(
+    data class OfframpAmountScreenOpened(val rail: BankRail?) : MoneyAccountAnalyticsEvents(
         categoryName = TRANSFER_CATEGORY,
         event = "VA Offramp Amount Screen Opened",
-        params = railParams(rail) + currencyParams(currency),
+        params = railParams(rail),
     )
 
     data class OfframpConfirmationScreenOpened(val rail: BankRail?) : MoneyAccountAnalyticsEvents(
@@ -193,11 +187,10 @@ sealed class MoneyAccountAnalyticsEvents(
     data class OfframpAmountErrorShown(
         val rail: BankRail,
         val reason: AmountErrorReason,
-        val currency: DepositCurrency? = null,
     ) : MoneyAccountAnalyticsEvents(
         categoryName = TRANSFER_CATEGORY,
         event = "VA Offramp Amount Error Shown",
-        params = railParams(rail) + ("reason" to reason.value) + currencyParams(currency),
+        params = railParams(rail) + ("reason" to reason.value),
     )
 
     data class SendConfirmed(val amountBand: AmountBand, val method: SendMethod) : MoneyAccountAnalyticsEvents(

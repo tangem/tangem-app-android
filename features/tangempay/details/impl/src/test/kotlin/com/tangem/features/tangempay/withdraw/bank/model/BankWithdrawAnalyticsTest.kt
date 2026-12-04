@@ -433,7 +433,7 @@ internal class BankWithdrawAnalyticsTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN EUR money account WHEN amount step reported THEN events carry the EUR currency`(
+        fun `GIVEN EUR money account WHEN SEPA withdrawal step reported THEN event carries the SEPA rail or method`(
             model: MoneyAccountModel,
         ) {
             // Act
@@ -446,20 +446,20 @@ internal class BankWithdrawAnalyticsTest {
 
         private fun provideTestModels() = listOf(
             MoneyAccountModel(
-                step = "amount screen opened",
-                report = { onAmountScreenOpened(rail = BankRail.SEPA) },
+                step = "recipient form opened",
+                report = { onRecipientFormOpened(newRecipientDraft(rail = BankRail.SEPA)) },
                 expectedEvents = listOf(
                     transferEvent(
-                        event = "VA Offramp Amount Screen Opened",
-                        params = mapOf("rail" to "sepa", "currency" to "eur"),
+                        event = "VA Offramp Recipient Form Opened",
+                        params = mapOf("rail" to "sepa", "recipient_type" to "own"),
                     ),
                 ),
             ),
             MoneyAccountModel(
-                step = "amount screen opened before the rail is known",
-                report = { onAmountScreenOpened(rail = null) },
+                step = "amount screen opened",
+                report = { onAmountScreenOpened(rail = BankRail.SEPA) },
                 expectedEvents = listOf(
-                    transferEvent(event = "VA Offramp Amount Screen Opened", params = mapOf("currency" to "eur")),
+                    transferEvent(event = "VA Offramp Amount Screen Opened", params = mapOf("rail" to "sepa")),
                 ),
             ),
             MoneyAccountModel(
@@ -468,11 +468,57 @@ internal class BankWithdrawAnalyticsTest {
                 expectedEvents = listOf(
                     transferEvent(
                         event = "VA Offramp Amount Error Shown",
-                        params = mapOf("rail" to "sepa", "reason" to "below_minimum", "currency" to "eur"),
+                        params = mapOf("rail" to "sepa", "reason" to "below_minimum"),
+                    ),
+                ),
+            ),
+            MoneyAccountModel(
+                step = "quote shown",
+                report = { onQuoteShown(rail = BankRail.SEPA, amount = BigDecimal("50")) },
+                expectedEvents = listOf(
+                    transferEvent(
+                        event = "VA Offramp Quote Shown",
+                        params = mapOf("rail" to "sepa", "amount_band" to "10-100"),
+                    ),
+                ),
+            ),
+            MoneyAccountModel(
+                step = "confirmation screen opened",
+                report = { onConfirmationScreenOpened(sepaDraft()) },
+                expectedEvents = listOf(
+                    transferEvent(event = "VA Offramp Confirmation Screen Opened", params = mapOf("rail" to "sepa")),
+                ),
+            ),
+            MoneyAccountModel(
+                step = "send attempted",
+                report = { onSendAttempted(sepaDraft()) },
+                expectedEvents = listOf(
+                    transferEvent(
+                        event = "VA Send Confirmed",
+                        params = mapOf("amount_band" to "100-1k", "method" to "bank_transfer_sepa"),
+                    ),
+                ),
+            ),
+            MoneyAccountModel(
+                step = "send succeeded",
+                report = { onSendSucceeded(rail = BankRail.SEPA) },
+                expectedEvents = listOf(
+                    transferEvent(event = "VA Send succesfull", params = mapOf("method" to "bank_transfer_sepa")),
+                ),
+            ),
+            MoneyAccountModel(
+                step = "send failed",
+                report = { onSendFailed(errorCode = FORBIDDEN_ERROR_CODE, rail = BankRail.SEPA) },
+                expectedEvents = listOf(
+                    transferEvent(
+                        event = "VA Send failed",
+                        params = mapOf("error_code" to "104120100", "method" to "bank_transfer_sepa"),
                     ),
                 ),
             ),
         )
+
+        private fun sepaDraft() = savedRecipientDraft().copy(destination = offrampDestination(rail = BankRail.SEPA))
 
         private fun transferEvent(event: String, params: Map<String, String>) =
             SentEvent(category = "VA Transfer", event = event, params = params)

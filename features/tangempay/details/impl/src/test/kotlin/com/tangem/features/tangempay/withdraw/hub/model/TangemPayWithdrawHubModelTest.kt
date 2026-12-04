@@ -1025,7 +1025,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         }
 
         @Test
-        fun `GIVEN EUR account WHEN to personal account clicked THEN withdraw option selected sent with EUR currency`() {
+        fun `GIVEN EUR account WHEN to personal account clicked THEN bank transfer option selected sent`() {
             // Arrange
             val model = createModel(sourceAccount = eurSourceAccount)
 
@@ -1037,7 +1037,6 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 analytics.send(
                     MoneyAccountAnalyticsEvents.WithdrawOptionSelected(
                         method = MoneyAccountAnalyticsEvents.WithdrawMethod.BANK_TRANSFER,
-                        currency = MoneyAccountAnalyticsEvents.DepositCurrency.EUR,
                     ),
                 )
             }
