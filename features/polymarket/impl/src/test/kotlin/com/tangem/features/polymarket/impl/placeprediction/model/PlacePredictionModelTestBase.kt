@@ -57,6 +57,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCa
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionTradingPermissionUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
@@ -227,7 +228,9 @@ internal abstract class PlacePredictionModelTestBase {
                 derivePolymarketAddressesUseCase = deriveAddressesUseCase,
                 getPredictionOrderQuoteUseCase = getQuoteUseCase,
                 getPredictionPriceUseCase = getPriceUseCase,
-                checkPolymarketGeoblockUseCase = checkGeoblockUseCase,
+                getPredictionTradingPermissionUseCase = GetPredictionTradingPermissionUseCase(
+                    checkGeoblock = checkGeoblockUseCase,
+                ),
                 positionsRepository = positionsRepository,
                 predictionFundingWindow = fundingWindow,
                 predictionAccountStatusSupplier = statusSupplier,
