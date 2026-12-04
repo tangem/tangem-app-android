@@ -39,7 +39,7 @@ internal class DefaultTangemPayOnboardingComponentFactory @Inject constructor(
                     deeplink = mode.deeplink,
                 )
                 is OnboardingMode.FromBannerInSettings -> OnboardingParams.FromBannerInSettings
-                is OnboardingMode.FromAllServices -> OnboardingParams.FromAllServices
+                is OnboardingMode.FromAllServices -> OnboardingParams.FromAllServices(item = mode.item)
                 is OnboardingMode.FromBannerOnMain -> OnboardingParams.FromBannerOnMain
                 is OnboardingMode.MobileOnboardingDeeplink -> OnboardingParams.MobileOnboardingDeeplink
             },
