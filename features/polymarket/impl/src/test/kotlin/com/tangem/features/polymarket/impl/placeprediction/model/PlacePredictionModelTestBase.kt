@@ -52,6 +52,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketOrderSigningRouter
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
+import com.tangem.domain.polymarket.usecase.AwaitPredictionOrderWindowEndUseCase
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
@@ -227,6 +228,9 @@ internal abstract class PlacePredictionModelTestBase {
                 getPredictionOrderMarketUseCase = GetPredictionOrderMarketUseCase(
                     getEvent = getEventUseCase,
                     getSoccerEvent = getSoccerEventUseCase,
+                ),
+                awaitPredictionOrderWindowEndUseCase = AwaitPredictionOrderWindowEndUseCase(
+                    clock = { serverNowMillis() },
                 ),
                 getPolymarketCollateralCurrencyUseCase = getCollateralCurrencyUseCase,
                 getPredictionOrderQuoteUseCase = getQuoteUseCase,
