@@ -15,4 +15,7 @@ internal class DefaultCollectiblesFeatureToggles(
         get() = featureTogglesManager.isFeatureEnabled(
             FeatureToggles.AND_20222_COLLECTIBLES_BUYBACK_BLOCKAID_VALIDATION_ENABLED,
         )
+
+    override val isRecentOpeningsEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20314_COLLECTIBLES_RECENT_OPENINGS_ENABLED)
 }

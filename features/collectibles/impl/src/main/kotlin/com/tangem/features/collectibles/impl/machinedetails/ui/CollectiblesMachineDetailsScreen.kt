@@ -143,6 +143,15 @@ private fun MachineDetailsInfoList(
             }
         }
 
+        if (state.recentOpenings !is CollectiblesMachineDetailsUM.RecentOpeningsUM.Hidden) {
+            item(key = PackDetailsKeys.RECENT_OPENINGS) {
+                Column {
+                    SpacerH(24.dp)
+                    CollectiblesRecentOpenings(state = state.recentOpenings)
+                }
+            }
+        }
+
         prizePool(state = state)
     }
 }
@@ -272,6 +281,7 @@ private object PackDetailsKeys {
     const val HERO = "hero"
     const val TIERS = "tiers"
     const val DETAILS = "details"
+    const val RECENT_OPENINGS = "recentOpenings"
     const val PRIZE_POOL_HEADING = "prizePoolHeading"
     const val PRIZE_POOL_STATUS = "prizePoolStatus"
     const val PRIZE_POOL_NEXT_PAGE = "prizePoolNextPage"

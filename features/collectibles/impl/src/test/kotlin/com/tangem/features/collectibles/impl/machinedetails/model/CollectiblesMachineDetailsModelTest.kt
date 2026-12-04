@@ -22,14 +22,17 @@ import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleNftOwnership
+import com.tangem.domain.collectibles.models.CollectibleRecentOpening
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineNftsBatchFlowUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineUseCase
+import com.tangem.domain.collectibles.usecase.GetCollectibleRecentOpeningsUseCase
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.createMachine
 import com.tangem.features.collectibles.impl.createNft
@@ -45,6 +48,7 @@ import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -58,6 +62,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
+import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CollectiblesMachineDetailsModelTest {
@@ -67,6 +72,8 @@ internal class CollectiblesMachineDetailsModelTest {
     private val router: Router = mockk(relaxed = true)
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase = mockk()
     private val accountStatusSupplier: CollectiblesAccountStatusSupplier = mockk()
+    private val getRecentOpeningsUseCase: GetCollectibleRecentOpeningsUseCase = mockk()
+    private val collectiblesFeatureToggles: CollectiblesFeatureToggles = mockk()
 
     private val statusFlow = MutableStateFlow<CollectiblesAccountStatusValue>(ONBOARDED)
 
@@ -94,7 +101,11 @@ internal class CollectiblesMachineDetailsModelTest {
             router,
             getRegionStatusUseCase,
             accountStatusSupplier,
+            getRecentOpeningsUseCase,
+            collectiblesFeatureToggles,
         )
+        coEvery { getRecentOpeningsUseCase(EXTERNAL_ID) } returns listOf(createRecentOpening()).right()
+        every { collectiblesFeatureToggles.isRecentOpeningsEnabled } returns true
         statusFlow.value = ONBOARDED
         every { accountStatusSupplier(USER_WALLET_ID) } returns statusFlow
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
@@ -125,6 +136,99 @@ internal class CollectiblesMachineDetailsModelTest {
         assertThat(state).isInstanceOf(CollectiblesMachineDetailsUM.Content::class.java)
         assertThat((state as CollectiblesMachineDetailsUM.Content).tiers).hasSize(4)
         coVerify(exactly = 1) { getMachineUseCase(externalId = EXTERNAL_ID, skipCache = false) }
+    }
+
+    @Test
+    fun `GIVEN recent openings load WHEN model created THEN they are shown`() = runModelTest {
+        // Arrange & Act
+        val model = startModel()
+
+        // Assert
+        val state = model.uiState.value as CollectiblesMachineDetailsUM.Content
+        val recentOpenings = state.recentOpenings as CollectiblesMachineDetailsUM.RecentOpeningsUM.Content
+        assertThat(recentOpenings.items.map { it.id }).containsExactly(RECENT_OPENING_NFT_ADDRESS)
+    }
+
+    @Test
+    fun `GIVEN recent openings in flight WHEN the machine is shown THEN they are loading`() = runModelTest {
+        // Arrange
+        coEvery { getRecentOpeningsUseCase(EXTERNAL_ID) } coAnswers { awaitCancellation() }
+
+        // Act
+        val model = startModel()
+
+        // Assert
+        val state = model.uiState.value as CollectiblesMachineDetailsUM.Content
+        assertThat(state.recentOpenings).isEqualTo(CollectiblesMachineDetailsUM.RecentOpeningsUM.Loading)
+    }
+
+    @Test
+    fun `GIVEN no recent openings WHEN model created THEN an error is shown`() = runModelTest {
+        // Arrange
+        coEvery { getRecentOpeningsUseCase(EXTERNAL_ID) } returns emptyList<CollectibleRecentOpening>().right()
+
+        // Act
+        val model = startModel()
+
+        // Assert
+        val state = model.uiState.value as CollectiblesMachineDetailsUM.Content
+        assertThat(state.recentOpenings).isInstanceOf(CollectiblesMachineDetailsUM.RecentOpeningsUM.Error::class.java)
+    }
+
+    @Test
+    fun `GIVEN recent openings fail WHEN reload clicked THEN they are shown`() = runModelTest {
+        // Arrange
+        coEvery { getRecentOpeningsUseCase(EXTERNAL_ID) } returnsMany listOf(
+            CollectiblesError.Api(IllegalStateException()).left(),
+            listOf(createRecentOpening()).right(),
+        )
+        val model = startModel()
+        val error = (model.uiState.value as CollectiblesMachineDetailsUM.Content).recentOpenings
+            as CollectiblesMachineDetailsUM.RecentOpeningsUM.Error
+
+        // Act
+        error.onReloadClick()
+        runCurrent()
+
+        // Assert
+        val state = model.uiState.value as CollectiblesMachineDetailsUM.Content
+        assertThat(state.recentOpenings).isInstanceOf(CollectiblesMachineDetailsUM.RecentOpeningsUM.Content::class.java)
+        coVerify(exactly = 2) { getRecentOpeningsUseCase(EXTERNAL_ID) }
+    }
+
+    @Test
+    fun `GIVEN recent openings toggled off WHEN model created THEN they are not requested`() = runModelTest {
+        // Arrange
+        every { collectiblesFeatureToggles.isRecentOpeningsEnabled } returns false
+
+        // Act
+        val model = startModel()
+
+        // Assert
+        val state = model.uiState.value as CollectiblesMachineDetailsUM.Content
+        assertThat(state.recentOpenings).isEqualTo(CollectiblesMachineDetailsUM.RecentOpeningsUM.Hidden)
+        coVerify(exactly = 0) { getRecentOpeningsUseCase(any()) }
+    }
+
+    @Test
+    fun `GIVEN recent openings shown WHEN an opening is clicked THEN its details open`() = runModelTest {
+        // Arrange
+        val model = startModel()
+        val recentOpenings = (model.uiState.value as CollectiblesMachineDetailsUM.Content).recentOpenings
+        val opening = (recentOpenings as CollectiblesMachineDetailsUM.RecentOpeningsUM.Content).items.first()
+
+        // Act
+        opening.onClick()
+
+        // Assert
+        verify(exactly = 1) {
+            router.push(
+                CollectiblesRoute.NftDetails(
+                    nftAddress = RECENT_OPENING_NFT_ADDRESS,
+                    ownership = CollectibleNftOwnership.NotOwned,
+                ),
+            )
+        }
     }
 
     @Test
@@ -682,6 +786,8 @@ internal class CollectiblesMachineDetailsModelTest {
             router = router,
             getRegionStatusUseCase = getRegionStatusUseCase,
             accountStatusSupplier = accountStatusSupplier,
+            getRecentOpeningsUseCase = getRecentOpeningsUseCase,
+            collectiblesFeatureToggles = collectiblesFeatureToggles,
             paramsContainer = MutableParamsContainer(
                 CollectiblesMachineDetailsComponent.Params(userWalletId = USER_WALLET_ID, externalId = EXTERNAL_ID),
             ),
@@ -699,9 +805,16 @@ internal class CollectiblesMachineDetailsModelTest {
         return model
     }
 
+    private fun createRecentOpening() = CollectibleRecentOpening(
+        nft = createNft(nftAddress = RECENT_OPENING_NFT_ADDRESS),
+        ownerAddress = "DcKw9xK2pQ7vLmN4rT8sYbW3hJ6fGaF90",
+        openedAt = Instant.parse("2026-12-03T12:00:00Z"),
+    )
+
     private companion object {
 
         const val EXTERNAL_ID = "pokemon_50"
+        const val RECENT_OPENING_NFT_ADDRESS = "3xYi4gjZ8HKp8N2yEHiYKjVrTKX3K9KcC33qYxWzbDFZ"
         val USER_WALLET_ID = UserWalletId("aa")
         const val POLLING_DELAY_MS = 10_000L
         val ONBOARDED = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.ACTUAL)
