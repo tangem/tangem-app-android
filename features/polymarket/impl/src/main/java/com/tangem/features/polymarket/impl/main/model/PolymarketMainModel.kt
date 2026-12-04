@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.main.model
 
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -116,6 +117,7 @@ internal class PolymarketMainModel @Inject constructor(
     fastTradingBannerFactory: PolymarketFastTradingBannerController.Factory,
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     observePolymarketSportsStateUseCase: ObservePolymarketSportsStateUseCase,
     observePolymarketLiveQuotesUseCase: ObservePolymarketLiveQuotesUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
@@ -168,6 +170,7 @@ internal class PolymarketMainModel @Inject constructor(
                         mode = PredictionBalanceMode.AVAILABLE,
                     ),
                 ),
+                isBalanceHidden = false,
                 categories = persistentListOf(),
                 content = PolymarketFeedContentUM.Loading,
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = { onRefresh() }),
@@ -214,6 +217,10 @@ internal class PolymarketMainModel @Inject constructor(
         )
             .onEach { balance -> uiState.update { it.copy(balance = balance) } }
             .flowOn(dispatchers.default)
+            .launchIn(modelScope)
+
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
             .launchIn(modelScope)
 
         regionAccess.status

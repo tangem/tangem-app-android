@@ -74,6 +74,27 @@ import kotlinx.coroutines.test.runCurrent
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() {
 
+    @Test
+    fun `GIVEN balances shown on summary WHEN the user hides them THEN the summary is marked hidden`() = runTest {
+        // Arrange
+        val amountModel = createAmountModel(testScope = this)
+        advanceUntilIdle()
+        amountModel.onResume()
+        amountModel.onAmountChange(value = "10")
+        advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+        val model = createSummaryModel(testScope = this, amountModel = amountModel)
+        advanceUntilIdle()
+        val wasHidden = model.uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.isBalanceHidden).isTrue()
+    }
+
     @Nested
     inner class Submission {
 

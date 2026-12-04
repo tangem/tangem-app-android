@@ -903,6 +903,22 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         assertThat(model.uiState.value.presets).isEmpty()
     }
 
+    @Test
+    fun `GIVEN an open sale sheet WHEN balances get hidden THEN its order is marked hidden`() = runSheetTest {
+        // Arrange
+        coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns createSellQuote(shares = HELD).right()
+        val model = openSheet(order = SELL_ORDER)
+        val wasHidden = model.uiState.value.order.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.order.isBalanceHidden).isTrue()
+    }
+
     private fun TestScope.openSheet(
         order: PlacePredictionComponent.Params = BUY_ORDER,
         windowEndMillis: Long? = WINDOW_END_MILLIS,

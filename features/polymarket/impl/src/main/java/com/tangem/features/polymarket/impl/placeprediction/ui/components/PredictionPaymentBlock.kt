@@ -15,6 +15,7 @@ import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.PredictionAccountResIcon
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.surface.TangemSurface
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -36,6 +37,7 @@ internal fun PredictionPaymentBlock(
     amountValue: String,
     payout: BigDecimal?,
     order: OrderSideUM,
+    isBalanceHidden: Boolean,
     modifier: Modifier = Modifier,
 ) {
     TangemSurface(modifier = modifier, color = TangemTheme.colors3.bg.secondary, shape = PolymarketCardShape) {
@@ -43,7 +45,7 @@ internal fun PredictionPaymentBlock(
             modifier = Modifier.padding(all = 16.dp),
             verticalArrangement = Arrangement.spacedBy(space = 24.dp),
         ) {
-            SourceHeader(order = order)
+            SourceHeader(order = order, isBalanceHidden = isBalanceHidden)
             when (order) {
                 is OrderSideUM.Buy -> BuyAmountRow(amountValue = amountValue, payout = payout)
                 is OrderSideUM.Sell -> SellAmountRow(
@@ -56,7 +58,7 @@ internal fun PredictionPaymentBlock(
 }
 
 @Composable
-private fun SourceHeader(order: OrderSideUM) {
+private fun SourceHeader(order: OrderSideUM, isBalanceHidden: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(space = 2.dp)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(space = 4.dp),
@@ -76,7 +78,7 @@ private fun SourceHeader(order: OrderSideUM) {
         HeaderText(
             text = stringResourceSafe(
                 R.string.common_balance,
-                order.balance.formatPolymarketMoney(),
+                order.balance.formatPolymarketMoney().orMaskWithStars(isBalanceHidden),
             ),
         )
     }
