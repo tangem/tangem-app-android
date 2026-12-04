@@ -766,6 +766,38 @@ internal class PolymarketSearchModelTest {
     }
 
     @Test
+    fun `GIVEN live games followed WHEN a new query loads or fails THEN previous query games are no longer followed`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isSportsEnabled = true)
+            model.uiState.value.onQueryChange("warriors")
+            advanceUntilIdle()
+            batchState.value = resultsOf(liveMatch())
+            model.onResume()
+            runCurrent()
+            val followedGames = mutableListOf<List<PolymarketEvent>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                sportsEvents.single().collect { followedGames += it }
+            }
+
+            // Act
+            batchState.value = BatchListState(data = emptyList(), status = PaginationStatus.InitialLoading)
+            runCurrent()
+            val whileLoading = followedGames.last()
+            batchState.value = BatchListState(
+                data = emptyList(),
+                status = PaginationStatus.InitialLoadingError(RuntimeException("network")),
+            )
+            runCurrent()
+
+            // Assert
+            assertThat(followedGames.first()).isNotEmpty()
+            assertThat(whileLoading).isEmpty()
+            assertThat(followedGames.last()).isEmpty()
+            model.onPause()
+        }
+
+    @Test
     fun `GIVEN sports and crypto Up Down off WHEN results are shown THEN neither scores nor quotes are observed`() =
         runTest {
             // Arrange
@@ -849,7 +881,13 @@ internal class PolymarketSearchModelTest {
         // Assert
         assertThat(quickOrders.configuration).isEqualTo(
             PolymarketQuickOrderConfig(
-                order = PlacePredictionComponent.Params.Buy(userWalletId, MATCH_ID, "market-1", "home"),
+                order = PlacePredictionComponent.Params.Buy(
+                    userWalletId = userWalletId,
+                    eventId = MATCH_ID,
+                    marketId = "market-1",
+                    assetId = "home",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                ),
                 eventTitle = "Warriors vs Lions",
                 windowEndMillis = null,
             ),
@@ -876,7 +914,18 @@ internal class PolymarketSearchModelTest {
             // Assert
             assertThat(card.sports).isNotNull()
             assertThat(quickOrders.configuration).isNull()
-            verify { router.push(PolymarketRoute.PlacePrediction(userWalletId, MATCH_ID, "market-1", "home"), any()) }
+            verify {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = userWalletId,
+                        eventId = MATCH_ID,
+                        marketId = "market-1",
+                        assetId = "home",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                    ),
+                    any(),
+                )
+            }
         }
 
     @Test
@@ -896,7 +945,18 @@ internal class PolymarketSearchModelTest {
 
         // Assert
         assertThat(quickOrders.configuration).isNull()
-        verify { router.push(PolymarketRoute.PlacePrediction(userWalletId, MATCH_ID, "market-1", "home"), any()) }
+        verify {
+            router.push(
+                PolymarketRoute.PlacePrediction(
+                    userWalletId = userWalletId,
+                    eventId = MATCH_ID,
+                    marketId = "market-1",
+                    assetId = "home",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                ),
+                any(),
+            )
+        }
     }
 
     @Test
@@ -924,6 +984,7 @@ internal class PolymarketSearchModelTest {
         title = "Warriors vs Lions",
         markets = listOf(
             createPolymarketMarket(
+                title = "Warriors vs Lions",
                 outcomes = listOf(
                     createPolymarketOutcome(assetId = "away", title = "Lions", probability = BigDecimal("0.4")),
                     createPolymarketOutcome(assetId = "home", title = "Warriors", probability = BigDecimal("0.6")),

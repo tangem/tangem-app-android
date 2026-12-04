@@ -50,9 +50,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedQuotes
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedSports
-import com.tangem.features.polymarket.impl.common.feed.model.hasLoadedPages
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -137,10 +135,7 @@ internal class PolymarketSearchModel @Inject constructor(
         override val events: Flow<List<PolymarketEvent>> = searchBatchFlow.state
             .map { state -> state.data.flatMap { it.data }.distinctBy(PolymarketEvent::id) }
 
-        override val loadedEvents: Flow<List<PolymarketEvent>> = searchBatchFlow.state
-            .filter { state -> state.status.hasLoadedPages() || state.status is PaginationStatus.None }
-            .map { state -> state.data.flatMap { it.data }.distinctBy(PolymarketEvent::id) }
-            .distinctUntilChanged()
+        override val loadedEvents: Flow<List<PolymarketEvent>> = events.distinctUntilChanged()
 
         override val visibleEventIds: StateFlow<Set<String>> = this@PolymarketSearchModel.visibleEventIds
 
@@ -223,8 +218,10 @@ internal class PolymarketSearchModel @Inject constructor(
             events.nearScreen(visibleIds)
         }
         val now = PolymarketFeedClock(cryptoWindowClock).observeEvents(eventsNearScreen, isResumed)
+            .flowOn(dispatchers.default)
             .stateIn(modelScope, SharingStarted.Eagerly, initialValue = cryptoWindowClock?.nowMillis() ?: 0L)
         val games = sports.observe(flowOf(results), isResumed)
+            .flowOn(dispatchers.default)
             .stateIn(modelScope, SharingStarted.Eagerly, initialValue = PolymarketSportsState(emptyMap()))
         combine(
             flow = searchBatchFlow.state,
