@@ -115,6 +115,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
         status = CustomerInfo.ProductInstance.Status.ACTIVE,
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.CARD,
         paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_CARD,
+        bankingAccountCurrency = null,
     )
 
     private val accountProductInstance = CustomerInfo.ProductInstance(
@@ -127,6 +128,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
         status = CustomerInfo.ProductInstance.Status.ACTIVE,
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.ACCOUNT,
         paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_VIRTUAL_ACCOUNT,
+        bankingAccountCurrency = null,
     )
 
     private val cardInfo = createCardInfo()
