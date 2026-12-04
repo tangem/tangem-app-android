@@ -236,6 +236,7 @@ private fun NftBuybackFooter(
             isHotWallet = buyback.isHotWallet,
             text = buyback.buttonText,
             isLoading = buyback.isLoading,
+            isEnabled = buyback.isEnabled,
             onClick = onBuybackClick,
         )
     }
@@ -293,6 +294,7 @@ private fun CollectiblesNftDetailsScreenPreview() {
                     timeLeft = stringReference("Buyback is available for 25h 24m"),
                     buttonText = stringReference("Accept buyback for $55.80"),
                     isLoading = false,
+                    isEnabled = true,
                     isHotWallet = false,
                 ),
                 cardAspect = DEFAULT_CARD_ASPECT,
