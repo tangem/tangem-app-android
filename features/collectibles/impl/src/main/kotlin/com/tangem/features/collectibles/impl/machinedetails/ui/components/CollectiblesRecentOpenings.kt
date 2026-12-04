@@ -1,7 +1,13 @@
 package com.tangem.features.collectibles.impl.machinedetails.ui.components
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -66,12 +72,7 @@ internal fun CollectiblesRecentOpenings(
                     }
                     BottomFade()
                 }
-                is CollectiblesMachineDetailsUM.RecentOpeningsUM.Content -> {
-                    Column {
-                        state.items.forEach { opening -> RecentOpeningRow(state = opening) }
-                    }
-                    BottomFade()
-                }
+                is CollectiblesMachineDetailsUM.RecentOpeningsUM.Content -> RecentOpeningsList(items = state.items)
                 is CollectiblesMachineDetailsUM.RecentOpeningsUM.Error -> Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -83,6 +84,30 @@ internal fun CollectiblesRecentOpenings(
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.RecentOpeningsList(items: List<CollectiblesMachineDetailsUM.RecentOpeningUM>) {
+    AnimatedContent(
+        targetState = items,
+        contentKey = { openings -> openings.map(CollectiblesMachineDetailsUM.RecentOpeningUM::id) },
+        transitionSpec = {
+            val addedOnTop = targetState.indexOfFirst { it.id == initialState.firstOrNull()?.id }
+            if (addedOnTop > 0) {
+                val rowsCount = targetState.size
+                slideInVertically { fullHeight -> -fullHeight * addedOnTop / rowsCount } togetherWith
+                    slideOutVertically { fullHeight -> fullHeight * addedOnTop / rowsCount }
+            } else {
+                fadeIn() togetherWith fadeOut()
+            }
+        },
+        label = "RecentOpeningsList",
+    ) { openings ->
+        Column {
+            openings.forEach { opening -> RecentOpeningRow(state = opening) }
+        }
+    }
+    BottomFade()
 }
 
 @Composable
@@ -98,8 +123,9 @@ private fun BoxScope.BottomFade() {
 }
 
 @Composable
-private fun RecentOpeningRow(state: CollectiblesMachineDetailsUM.RecentOpeningUM) {
+private fun RecentOpeningRow(state: CollectiblesMachineDetailsUM.RecentOpeningUM, modifier: Modifier = Modifier) {
     TangemRow(
+        modifier = modifier,
         contentLead = TangemRowContentLead.Start,
         onClick = state.onClick,
         startSlot = { RecentOpeningThumbnail(imageUrl = state.imageUrl) },
@@ -179,6 +205,9 @@ private const val SKELETON_ROWS_COUNT = 5
 
 /** A [TangemRow] with a [THUMBNAIL_HEIGHT] start slot and the default 16dp paddings. */
 private val ROW_HEIGHT = 72.dp
+
+// /** Only bounds the nested lazy list inside the scrollable screen; the list itself wraps its rows. */
+// private val LIST_MAX_HEIGHT = 1000.dp
 private val THUMBNAIL_WIDTH = 24.dp
 private val THUMBNAIL_HEIGHT = 40.dp
 private val IMAGE_RADIUS = 4.dp
