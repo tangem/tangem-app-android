@@ -1,6 +1,7 @@
 package com.tangem.data.moneyaccount.currency
 
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesFetcher
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
@@ -16,8 +17,12 @@ internal class MoneyAccountCurrenciesFetcher @Inject constructor(
 ) : NonPortfolioCurrenciesFetcher {
 
     override suspend fun fetch(userWalletId: UserWalletId, network: Network) {
-        val account = moneyAccountStatusSupplier(userWalletId).firstOrNull()?.value as? MoneyAccountStatusValue.Account
-        if (account?.cryptoCurrency?.network?.id != network.id) return
+        val hasAccountInNetwork = MoneyAccountCurrency.entries.any { moneyCurrency ->
+            val status = moneyAccountStatusSupplier(userWalletId = userWalletId, currency = moneyCurrency).firstOrNull()
+            val account = status?.value as? MoneyAccountStatusValue.Account
+            account?.cryptoCurrency?.network?.id == network.id
+        }
+        if (!hasAccountInNetwork) return
 
         moneyAccountStatusFetcher(MoneyAccountStatusFetcher.Params(userWalletId))
             .onLeft { TangemLogger.e("Unable to refresh the Money account status", it) }
