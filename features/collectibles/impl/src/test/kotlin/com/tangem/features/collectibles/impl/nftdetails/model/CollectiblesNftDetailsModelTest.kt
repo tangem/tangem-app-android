@@ -18,10 +18,12 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.collectibles.models.BuybackBlockaidVerdict
 import com.tangem.domain.collectibles.models.CollectibleBuybackTx
 import com.tangem.domain.collectibles.models.PreparedBuyback
@@ -306,7 +308,7 @@ internal class CollectiblesNftDetailsModelTest {
                 // Assert
                 coVerifyOrder {
                     removeFromInventoryUseCase(USER_WALLET_ID, NFT_ADDRESS)
-                    messageSender.send(SnackbarMessage(message = SALE_SUCCESS_MESSAGE))
+                    messageSender.send(SALE_SUCCESS_TOAST)
                     router.pop()
                 }
             }
@@ -325,7 +327,7 @@ internal class CollectiblesNftDetailsModelTest {
 
             // Assert
             verify(exactly = 1) {
-                messageSender.send(SnackbarMessage(message = SALE_SUCCESS_MESSAGE))
+                messageSender.send(SALE_SUCCESS_TOAST)
                 router.pop()
             }
         }
@@ -920,9 +922,13 @@ internal class CollectiblesNftDetailsModelTest {
             buttonText = resourceReference(R.string.collectibles_open_pack_buyback_unavailable),
             isEnabled = false,
         )
-        val SALE_SUCCESS_MESSAGE = resourceReference(
-            id = R.string.collectibles_open_pack_sell_back_success,
-            formatArgs = wrappedList("$42.50"),
+        val SALE_SUCCESS_TOAST = TangemToastMessage(
+            label = resourceReference(
+                id = R.string.collectibles_open_pack_sell_back_success,
+                formatArgs = wrappedList("$42.50"),
+            ),
+            appearance = TangemToast.Appearance.Success,
+            isClosable = false,
         )
     }
 }
