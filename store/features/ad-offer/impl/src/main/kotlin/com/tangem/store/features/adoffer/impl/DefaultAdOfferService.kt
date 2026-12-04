@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -49,6 +50,11 @@ internal class DefaultAdOfferService @Inject constructor(
 
     val state: StateFlow<AdOfferState>
         field = MutableStateFlow<AdOfferState>(AdOfferState.Idle)
+
+    override val readyOffer: Flow<AdOfferUM?> = state
+        .map { current -> (current as? AdOfferState.Ready)?.offer }
+        .distinctUntilChanged()
+        .map { offer -> offer?.toUM() }
 
     private val isStarted = AtomicBoolean(false)
     private val isStartOfferAwaited = AtomicBoolean(false)

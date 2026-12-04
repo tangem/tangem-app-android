@@ -69,7 +69,9 @@ import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -104,6 +106,7 @@ internal class IntroductionModelTest {
     private val tangemShopOpener: TangemShopOpener = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val adOfferService: AdOfferService = mockk()
+    private var readyOffers = MutableStateFlow<AdOfferUM?>(null)
 
     private val sentEvents = mutableListOf<AnalyticsEvent>()
 
@@ -138,6 +141,8 @@ internal class IntroductionModelTest {
         }
         every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns true
         every { adOfferService.startScreenOffer() } returns null
+        readyOffers = MutableStateFlow(null)
+        every { adOfferService.readyOffer } returns readyOffers
         sentEvents.clear()
         onVideoFailed = null
         every { videoFactory.create(any(), any(), any(), any(), any()) } answers {
@@ -427,6 +432,144 @@ internal class IntroductionModelTest {
                 .containsExactly(SCREEN_OPENED, IntroductionProcess.OfferShown(offerKey = AD_OFFER.key))
                 .inOrder()
         }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AdOfferSwap {
+
+        @BeforeEach
+        fun setUp() {
+            every { adOfferService.claimStartScreenOffer(AD_OFFER.key) } returns true
+        }
+
+        @Test
+        fun `GIVEN a free screen WHEN an offer gets ready THEN it takes the place of the video for good`() {
+            // Arrange
+            val model = resumedModel()
+            clearMocks(video, answers = false)
+
+            // Act
+            readyOffers.value = AD_OFFER
+            model.setVideoRunning(isRunning = false)
+            model.setVideoRunning(isRunning = true)
+
+            // Assert
+            assertThat(model.uiState.value.adOffer).isEqualTo(AD_OFFER)
+            verifyOrder {
+                video.setRunning(isRunning = false)
+                video.release()
+            }
+            verify(exactly = 0) { video.setRunning(isRunning = true) }
+            assertThat(sentEvents)
+                .containsExactly(SCREEN_OPENED, IntroductionProcess.OfferShown(offerKey = AD_OFFER.key))
+                .inOrder()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN the screen busy WHEN an offer gets ready THEN the video stays`(model: BusyScreenModel) {
+            // Arrange
+            val introductionModel = model.arrange()
+
+            // Act
+            readyOffers.value = AD_OFFER
+
+            // Assert
+            assertThat(introductionModel.uiState.value.adOffer).isNull()
+            verify(exactly = 0) { adOfferService.claimStartScreenOffer(any()) }
+            assertThat(sentEvents.filterIsInstance<IntroductionProcess.OfferShown>()).isEmpty()
+        }
+
+        private fun provideTestModels() = listOf(
+            BusyScreenModel(name = "screen paused") { createModel() },
+            BusyScreenModel(name = "create wallet sheet open") {
+                resumedModel().apply { uiState.value.onCreateWalletClick() }
+            },
+            BusyScreenModel(name = "have wallet sheet open") {
+                resumedModel().apply { uiState.value.onIHaveWalletClick() }
+            },
+            BusyScreenModel(name = "story opening") {
+                resumedModel().apply {
+                    uiState.value.onCreateWalletClick()
+                    cardOrRingRow().onClick()
+                }
+            },
+            BusyScreenModel(name = "story shown") {
+                resumedModel().apply {
+                    uiState.value.onCreateWalletClick()
+                    cardOrRingRow().onClick()
+                    uiState.value.onCreateWalletSheetCollapsed()
+                }
+            },
+            BusyScreenModel(name = "card being scanned") {
+                coEvery { cardScanner.scanAndOpenWallet(any(), any(), any()) } coAnswers { awaitCancellation() }
+                resumedModel().apply { scanCardFromStory() }
+            },
+            BusyScreenModel(name = "signing in socially") {
+                resumedModel().apply {
+                    uiState.value.onCreateWalletClick()
+                    requireNotNull((uiState.value.bottomSheetConfig?.content as CreateWalletUM).socialLogin).onClick()
+                }
+            },
+            BusyScreenModel(name = "mobile wallet being created") {
+                coEvery { mobileWalletCreator.createAndOpen(any(), any(), any()) } coAnswers { awaitCancellation() }
+                resumedModel().apply {
+                    uiState.value.onCreateWalletClick()
+                    seedPhraseRow().onClick()
+                    closeCreateWalletSheet()
+                }
+            },
+        )
+
+        @Test
+        fun `GIVEN the offer ready under a sheet WHEN the sheet closes THEN the offer swaps in`() {
+            // Arrange
+            val model = resumedModel().apply { uiState.value.onCreateWalletClick() }
+            readyOffers.value = AD_OFFER
+
+            // Act
+            model.closeCreateWalletSheet()
+
+            // Assert
+            assertThat(model.uiState.value.adOffer).isEqualTo(AD_OFFER)
+        }
+
+        @Test
+        fun `GIVEN the offer ready under a sheet WHEN one tap closes it to open the story THEN the offer waits`() =
+            runTest {
+                // Arrange
+                val model = createModel(
+                    dispatchers = TestingCoroutineDispatcherProvider(main = StandardTestDispatcher(testScheduler)),
+                )
+                model.setVideoRunning(isRunning = true)
+                model.uiState.value.onCreateWalletClick()
+                readyOffers.value = AD_OFFER
+                runCurrent()
+
+                // Act
+                model.cardOrRingRow().onClick()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.adOffer).isNull()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the offer swapped in WHEN the video fails THEN WelcomeMediaError is not sent`() {
+            // Arrange
+            resumedModel()
+            readyOffers.value = AD_OFFER
+
+            // Act
+            failVideo(hasRenderedFrame = true)
+
+            // Assert
+            assertThat(sentEvents.filterIsInstance<WelcomeMediaError>()).isEmpty()
+        }
+
+        private fun resumedModel() = createModel().apply { setVideoRunning(isRunning = true) }
     }
 
     @Nested

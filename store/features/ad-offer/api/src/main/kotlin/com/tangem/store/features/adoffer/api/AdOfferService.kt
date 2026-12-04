@@ -1,6 +1,11 @@
 package com.tangem.store.features.adoffer.api
 
+import kotlinx.coroutines.flow.Flow
+
 interface AdOfferService {
+
+    /** The offer while it is ready and not yet shown: an opened start screen swaps its video for it. */
+    val readyOffer: Flow<AdOfferUM?>
 
     fun start()
 
