@@ -423,7 +423,6 @@ internal class EarnFlowConverterTest {
             val noQuote = testStatus().copy(
                 value = CryptoCurrencyStatus.NoQuote(
                     amount = TEST_BALANCE,
-                    yieldSupplyStatus = null,
                     hasCurrentNetworkTransactions = false,
                     pendingTransactions = emptySet(),
                     networkAddress = mockk<NetworkAddress>(),

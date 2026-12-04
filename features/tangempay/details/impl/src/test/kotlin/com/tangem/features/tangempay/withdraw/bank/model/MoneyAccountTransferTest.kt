@@ -381,7 +381,6 @@ internal class MoneyAccountTransferTest {
                     val value: CryptoCurrencyStatus.Value = mockk {
                         every { amount } returns null
                         every { networkAddress } returns null
-                        every { yieldSupplyStatus } returns null
                         every { contributions } returns emptyList()
                     }
                     val accountValue: MoneyAccountStatusValue.Account.Active = mockk {

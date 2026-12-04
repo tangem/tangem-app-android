@@ -57,7 +57,6 @@ class YieldSupplyMinAmountUseCaseTest {
                 fiatAmount = BigDecimal.ZERO,
                 fiatRate = tokenFiatRate,
                 priceChange = BigDecimal.ZERO,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(
@@ -108,7 +107,6 @@ class YieldSupplyMinAmountUseCaseTest {
                 fiatAmount = null,
                 fiatRate = null,
                 priceChange = null,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(
@@ -135,7 +133,6 @@ class YieldSupplyMinAmountUseCaseTest {
                 fiatAmount = BigDecimal.ZERO,
                 fiatRate = BigDecimal.ONE,
                 priceChange = BigDecimal.ZERO,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 networkAddress = NetworkAddress.Single(
