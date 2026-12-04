@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.model
 
+import com.tangem.features.tangempay.model.TangemPayOnboardingStarter.BackStack
 import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
@@ -126,13 +127,13 @@ internal class TangemPayOnboardingModel @Inject constructor(
         onLoadingChange = ::setButtonLoading,
         onExit = ::back,
         onWalletSelectorRequested = ::openWalletSelector,
-        shouldKeepBackStack = isPermanentEntry,
+        backStack = if (isPermanentEntry) BackStack.KeepUntilKyc else BackStack.Wallet,
     )
 
     init {
-        analytics.send(
-            TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel, entryPoint = entryPoint),
-        )
+        if (params !is TangemPayOnboardingComponent.Params.FromUsdAccountSell) {
+            analytics.send(TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel, entryPoint))
+        }
         init()
     }
 
@@ -140,14 +141,17 @@ internal class TangemPayOnboardingModel @Inject constructor(
         modelScope.launch {
             when (params) {
                 is TangemPayOnboardingComponent.Params.FromUsdAccountSell -> {
+                    if (params.isResidencyApproved) {
+                        activateUsdAccount(params.userWalletId)
+                        return@launch
+                    }
                     onboardingStarter.startOnboarding(
                         userWalletId = params.userWalletId,
                         campaignKey = null,
                         callbacks = TangemPayOnboardingStarter.Callbacks(
                             onLoadingChange = {},
                             onExit = ::back,
-                            shouldKeepBackStack = true,
-                            shouldPreserveStackThroughKyc = true,
+                            backStack = BackStack.KeepCaller,
                             onCustomerAlreadyApproved = ::activateUsdAccount,
                             onRetryableError = ::back,
                         ),
@@ -178,6 +182,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
     }
 
     private suspend fun activateUsdAccount(userWalletId: UserWalletId) {
+        uiState.update { TangemPayOnboardingScreenState.IssuingUsdAccount }
         issueMoneyAccount(userWalletId).fold(
             ifLeft = { error ->
                 back()

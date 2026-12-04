@@ -2,6 +2,7 @@
 
 package com.tangem.features.tangempay.model
 
+import kotlinx.coroutines.CompletableDeferred
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -736,19 +737,30 @@ internal class TangemPayOnboardingModelTest {
         val expectedEntryPoint: TangemPayEntryPoint?,
     )
 
-    @Test
-    fun `GIVEN approved Sell customer WHEN onboarding starts THEN issues USD account and replaces only Pay`() = runTest {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `GIVEN approved Sell customer WHEN onboarding starts THEN issues USD account and replaces only Pay`(
+        isResidencyApproved: Boolean,
+    ) = runTest {
         // Arrange
         coEvery { produceInitialDataUseCase(OFFER_WALLET_ID) } returns Unit.right()
         coEvery { repository.getCustomerInfo(OFFER_WALLET_ID) } returns
             buildCustomerInfo(kycStatus = KycStatus.APPROVED).right()
-        coEvery { issueMoneyAccount(OFFER_WALLET_ID) } returns Unit.right()
+        val issuance = CompletableDeferred<Unit>()
+        coEvery { issueMoneyAccount(OFFER_WALLET_ID) } coAnswers { issuance.await().right() }
 
         // Act
-        val model = createModel(TangemPayOnboardingComponent.Params.FromUsdAccountSell(OFFER_WALLET_ID))
+        val model = createModel(
+            TangemPayOnboardingComponent.Params.FromUsdAccountSell(OFFER_WALLET_ID, isResidencyApproved),
+        )
+        advanceUntilIdle()
+        model.uiState.value.onBack()
+        verify(exactly = 0) { router.pop(any()) }
+        issuance.complete(Unit)
         advanceUntilIdle()
 
         // Assert
+        verify(exactly = 0) { analytics.send(ofType<TangemPayAnalyticsEvents.ActivationScreenOpened>()) }
         coVerify(exactly = 1) { issueMoneyAccount(OFFER_WALLET_ID) }
         verify(exactly = 1) {
             router.replaceCurrent(

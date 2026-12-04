@@ -28,7 +28,10 @@ internal class DefaultTangemPayOnboardingComponentFactory @Inject constructor(
         is TangemPayOnboardingFeatureEntry.TangemPayOnboarding -> tangemPayOnboardingComponentFactory.create(
             context = context,
             params = when (val mode = entry.mode) {
-                is OnboardingMode.FromUsdAccountSell -> OnboardingParams.FromUsdAccountSell(mode.userWalletId)
+                is OnboardingMode.FromUsdAccountSell -> OnboardingParams.FromUsdAccountSell(
+                    userWalletId = mode.userWalletId,
+                    isResidencyApproved = mode.isResidencyApproved,
+                )
                 is OnboardingMode.ContinueOnboarding -> OnboardingParams.ContinueOnboarding(
                     userWalletId = mode.userWalletId,
                     kycOrigin = mode.kycOrigin,

@@ -7,6 +7,10 @@ internal sealed class TangemPayOnboardingScreenState {
 
     abstract val onBack: () -> Unit
 
+    data object IssuingUsdAccount : TangemPayOnboardingScreenState() {
+        override val onBack: () -> Unit = {}
+    }
+
     data class Loading(override val onBack: () -> Unit) : TangemPayOnboardingScreenState()
 
     data class Content(
