@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tangem.core.analytics.api.AppsFlyerDeepLink
+import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
 import com.tangem.core.navigation.finisher.AppFinisher
 import com.tangem.data.common.account.WalletAccountsSaver
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -29,6 +31,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
+@Suppress("LongParameterList")
 @HiltViewModel
 internal class TesterActionsViewModel @Inject constructor(
     private val feedbackRepository: FeedbackRepository,
@@ -37,6 +40,7 @@ internal class TesterActionsViewModel @Inject constructor(
     private val usedeskTokenTtlManager: UsedeskTokenTtlManager,
     private val setHotWalletBalanceThresholdReachedUseCase: SetHotWalletBalanceThresholdReachedUseCase,
     private val adOfferTesterTools: AdOfferTesterTools,
+    private val appsFlyerDeepLinkHandler: AppsFlyerDeepLinkHandler,
 ) : ViewModel() {
 
     private val initialState: TesterActionsContentState
@@ -55,7 +59,7 @@ internal class TesterActionsViewModel @Inject constructor(
             ),
             adOfferToolsUM = AdOfferToolsUM(
                 storedKey = null,
-                onSendClick = this::sendAdOfferDeepLink,
+                onSendClick = this::sendAppsFlyerDeepLink,
                 onClearKeyClick = this::clearAdOfferKey,
                 onRestartClick = { /* no-op */ },
             ),
@@ -119,11 +123,18 @@ internal class TesterActionsViewModel @Inject constructor(
         usedeskTokenTtlManager.setTokenTtlMillis(millis)
     }
 
-    private fun sendAdOfferDeepLink(deepLinkValue: String, deepLinkSub1: String, deepLinkSub2: String) {
-        adOfferTesterTools.sendAppsFlyerDeepLink(
-            deepLinkValue = deepLinkValue.trim().ifEmpty { null },
-            deepLinkSub1 = deepLinkSub1.trim().ifEmpty { null },
-            deepLinkSub2 = deepLinkSub2.trim().ifEmpty { null },
+    private fun sendAppsFlyerDeepLink(deepLinkValue: String, deepLinkSub1: String, deepLinkSub2: String) {
+        appsFlyerDeepLinkHandler.handle(
+            AppsFlyerDeepLink(
+                deepLinkValue = deepLinkValue.trim().ifEmpty { null },
+                afDp = null,
+                deepLinkSub1 = deepLinkSub1.trim().ifEmpty { null },
+                deepLinkSub2 = deepLinkSub2.trim().ifEmpty { null },
+                deepLinkSub3 = null,
+                deepLinkSub4 = null,
+                deepLinkSub5 = null,
+                isDeferred = true,
+            ),
         )
     }
 
