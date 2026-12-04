@@ -6,7 +6,6 @@ import com.tangem.common.constants.TestConstants.ETHEREUM_RECIPIENT_ADDRESS
 import com.tangem.common.constants.TestConstants.HOLD_DURATION_MS
 import com.tangem.common.constants.TestConstants.SVS_SEED_PHRASE_12
 import com.tangem.common.extensions.clickWhenEnabled
-import com.tangem.core.configtoggle.FeatureToggles
 import com.tangem.core.res.R
 import com.tangem.scenarios.expandAccountAndOpenToken
 import com.tangem.scenarios.openMainScreenWithJointAccount
@@ -25,10 +24,6 @@ import org.junit.Test
 
 @HiltAndroidTest
 class JointAccountSendTest : BaseTestCase() {
-
-    override val featureToggleOverrides = mapOf(
-        FeatureToggles.TWI_1611_JOINT_ACCOUNT_ENABLED.rawName to true,
-    )
 
     private val jointSendBlockedState = "JointAccountSendBlocked"
     private val jointAccountName = "Wallet 2 Joint"
