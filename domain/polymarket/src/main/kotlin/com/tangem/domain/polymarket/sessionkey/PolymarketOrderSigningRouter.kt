@@ -18,7 +18,7 @@ class PolymarketOrderSigningRouter(
     private val tradingStore: PolymarketSessionKeyTradingStore,
     private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
     private val operationsInFlight: PolymarketSessionKeyOperationsInFlight,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     suspend fun route(addresses: PolymarketAddresses): PredictionOrderSigningRoute {

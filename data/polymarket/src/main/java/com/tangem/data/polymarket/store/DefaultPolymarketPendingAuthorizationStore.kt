@@ -28,7 +28,7 @@ internal class DefaultPolymarketPendingAuthorizationStore(
     private val inFlightUntil: DataStore<Map<String, String>>,
     private val json: Json,
     private val dispatchers: CoroutineDispatcherProvider,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) : PolymarketPendingAuthorizationStore {
 
     override suspend fun get(
