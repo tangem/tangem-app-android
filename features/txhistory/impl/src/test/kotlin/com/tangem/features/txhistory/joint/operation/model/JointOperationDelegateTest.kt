@@ -19,13 +19,18 @@ import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationSignerState
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
+import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
+import com.tangem.domain.jointaccount.safe.JointOperationSubjectResolver
+import com.tangem.domain.jointaccount.safe.JointOperationYieldResolver
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.RejectJointOperationUseCase
@@ -43,6 +48,7 @@ import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.features.txhistory.joint.operation.signers.FinishedJointOperationSigners
 import com.tangem.features.txhistory.joint.operation.signers.ui.state.JointOperationSignersUM
 import com.tangem.features.txhistory.model.TxHistoryOwnerLookupProducer
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.getEmittedValues
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
@@ -88,6 +94,8 @@ internal class JointOperationDelegateTest {
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier = mockk()
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase = mockk()
     private val displayGate: JointOperationDisplayGate = mockk()
+    private val yieldResolver: JointOperationYieldResolver = mockk()
+    private var isYieldModeEnabled = false
     private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
 
     @BeforeEach
@@ -116,6 +124,8 @@ internal class JointOperationDelegateTest {
             ensureWalletLinkedUseCase,
         )
 
+        clearMocks(yieldResolver)
+        isYieldModeEnabled = false
         every { accountListSupplier(USER_WALLET_ID) } returns flowOf(accountListWithJointAccount)
         coEvery { displayGate.isShown(any(), any(), any(), any(), any()) } returns true
         every {
@@ -262,6 +272,48 @@ internal class JointOperationDelegateTest {
             // Assert
             assertThat(values.last()).isEqualTo(JointOperationSnapshot.Unreadable)
         }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun yieldOperation(model: YieldModel) = runTest {
+        // Arrange
+        isYieldModeEnabled = true
+        every { jointAccountListSupplier(USER_WALLET_ID) } returns flowOf(listOf(createJointAccount()))
+        every {
+            transferResolver.resolve(safeTx = any(), currencies = any(), network = any(), safeAddress = any())
+        } returns null
+        every {
+            yieldResolver.resolve(safeTx = any(), currencies = any(), network = any(), safeAddress = any())
+        } returns JointOperationYield(currency = jointUsdc, intent = model.intent)
+        coEvery { displayGate.isYieldShown(any(), any(), any(), any(), any()) } returns true
+
+        // Act
+        val values = getEmittedValues(flow = createDelegate().observe(USER_WALLET_ID, jointCurrency, OPERATION_ID))
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(values.last()).isEqualTo(model.expected)
+    }
+
+    // Only a token sent through its module has a sheet so far: it reads as a transfer
+    private fun provideTestModels() = listOf(
+        YieldModel(
+            intent = YIELD_SENDING,
+            expected = JointOperationSnapshot.InFlight(
+                state = expectedState.copy(displayed = JointOperationIntent.Yield(yield = YIELD_SENDING)),
+            ),
+        ),
+        YieldModel(
+            intent = JointYieldIntent.Disable(tokenContract = USDC_ADDRESS, moduleAddress = YIELD_MODULE),
+            expected = JointOperationSnapshot.Unreadable,
+        ),
+        YieldModel(
+            intent = JointYieldIntent.Approve(tokenContract = USDC_ADDRESS, moduleAddress = YIELD_MODULE),
+            expected = JointOperationSnapshot.Unreadable,
+        ),
+    )
+
+    data class YieldModel(val intent: JointYieldIntent, val expected: JointOperationSnapshot)
 
     @Test
     fun `GIVEN the operation does not pass the display gate WHEN observe THEN it is unreadable`() = runTest {
@@ -435,7 +487,7 @@ internal class JointOperationDelegateTest {
         val state = signState()
         val prepared = prepared(verdict = JointOperationBlockaidGate.Verdict.Warning)
         coEvery {
-            signJointOperationUseCase.prepare(state.account, jointCurrency.network, OPERATION_ID, TRANSFER_INTENT)
+            signJointOperationUseCase.prepare(state.account, jointCurrency.network, OPERATION_ID, DISPLAYED)
         } returns prepared.right()
 
         // Act
@@ -499,7 +551,7 @@ internal class JointOperationDelegateTest {
         val account: Account.Joint = mockk()
         return mockk {
             every { this@mockk.account } returns account
-            every { displayed } returns TRANSFER_INTENT
+            every { displayed } returns DISPLAYED
         }
     }
 
@@ -527,7 +579,12 @@ internal class JointOperationDelegateTest {
         userWalletsListRepository = userWalletsListRepository,
         singleAccountStatusListSupplier = singleAccountStatusListSupplier,
         getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,
-        displayGate = displayGate,
+        subjectResolver = JointOperationSubjectResolver(
+            transferResolver = transferResolver,
+            yieldResolver = yieldResolver,
+            displayGate = displayGate,
+            isYieldModeEnabled = { isYieldModeEnabled },
+        ),
         ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
     )
 
@@ -613,6 +670,14 @@ internal class JointOperationDelegateTest {
             recipient = RECIPIENT,
             amountWei = BigInteger.TEN,
         )
+        val DISPLAYED = JointOperationIntent.Transfer(transfer = TRANSFER_INTENT)
+        const val YIELD_MODULE = "0x2222222222222222222222222222222222222222"
+        val YIELD_SENDING = JointYieldIntent.Send(
+            tokenContract = USDC_ADDRESS,
+            moduleAddress = YIELD_MODULE,
+            recipient = RECIPIENT,
+            amountWei = BigInteger.TEN,
+        )
 
         val MEMBER = JointAccount.Member(
             name = "Owner",
@@ -687,7 +752,7 @@ internal class JointOperationDelegateTest {
 
         val expectedState = JointOperationState(
             account = portfolioAccount,
-            displayed = TRANSFER_INTENT,
+            displayed = DISPLAYED,
             feeAmount = GAS_PRICE * (SAFE_TX_GAS + BASE_GAS),
             feeCurrency = jointCurrency,
             threshold = THRESHOLD,

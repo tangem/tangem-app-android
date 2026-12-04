@@ -24,6 +24,7 @@ import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.kyc.KycCase
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
@@ -88,7 +89,8 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
                 .map { accountList ->
                     val statuses = accountList.accountStatuses
                     statuses.filterIsInstance<AccountStatus.Payment>().firstOrNull() to
-                        statuses.filterIsInstance<AccountStatus.Money>().firstOrNull()
+                        statuses.filterIsInstance<AccountStatus.Money>()
+                            .firstOrNull { it.account.currency == MoneyAccountCurrency.USD }
                 }
                 .distinctUntilChanged(),
             flow2 = expandedAccountsHolder.expandedAccounts(userWalletId),

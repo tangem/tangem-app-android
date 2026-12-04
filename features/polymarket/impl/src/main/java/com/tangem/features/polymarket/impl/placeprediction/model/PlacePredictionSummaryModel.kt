@@ -67,7 +67,10 @@ internal class PlacePredictionSummaryModel @Inject constructor(
     }
 
     override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) {
-        if (uiState.value.submit is SubmitUM.Idle && quoteFreshness.refuseIfStale(quote = order.quote)) {
+        if (
+            uiState.value.submit is SubmitUM.Idle &&
+            quoteFreshness.refuseIfStale(quote = order.quote, order = params.analyticsOrder)
+        ) {
             router.pop()
             return
         }

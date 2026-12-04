@@ -5,6 +5,7 @@ import arrow.core.right
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.review.ReviewManager
@@ -31,6 +32,7 @@ import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
 import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvider
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
+import com.tangem.features.forceupdate.ExternalForceUpdateAnalyticsEvents
 import com.tangem.features.hotwallet.HardwareUpgradeLauncher
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
@@ -80,6 +82,7 @@ internal class WalletWarningsClickIntentsTest {
     private val neverToSuggestRateAppUseCase: NeverToSuggestRateAppUseCase = mockk(relaxUnitFun = true)
     private val reviewManager: ReviewManager = mockk()
     private val appStoreOpener: AppStoreOpener = mockk(relaxUnitFun = true)
+    private val forceUpdateAnalyticsEvents: ExternalForceUpdateAnalyticsEvents = mockk()
 
     private val userWalletId = UserWalletId(stringValue = "0123456789ABCDEF")
     private val currencies = listOf<CryptoCurrency>(mockk(relaxed = true))
@@ -101,8 +104,10 @@ internal class WalletWarningsClickIntentsTest {
             neverToSuggestRateAppUseCase,
             reviewManager,
             appStoreOpener,
+            forceUpdateAnalyticsEvents,
         )
         screenLifecycleProvider.onResume()
+        every { forceUpdateAnalyticsEvents.softUpdateButtonClicked() } returns SOFT_UPDATE_CLICKED
         every { collectiblesFeatureToggles.isCollectiblesEnabled } returns true
         coEvery { collectiblesAccountStatusFetcher(params = any()) } returns Either.Right(Unit)
         coEvery { hardwareUpgradeLauncher.launch(any(), any()) } just runs
@@ -186,6 +191,16 @@ internal class WalletWarningsClickIntentsTest {
         coVerify(exactly = 0) { multiNetworkStatusFetcher(params = any()) }
         coVerify(exactly = 0) { multiQuoteStatusFetcher(params = any()) }
         coVerify(exactly = 0) { multiStakingBalanceFetcher(params = any()) }
+    }
+
+    @Test
+    fun `GIVEN soft update WHEN update clicked THEN event is sent and store opened`() = runTest {
+        // Act
+        createImplementor(scope = this).onSoftUpdateClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(SOFT_UPDATE_CLICKED) }
+        verify(exactly = 1) { appStoreOpener.openStorePage() }
     }
 
     @Test
@@ -438,6 +453,7 @@ internal class WalletWarningsClickIntentsTest {
             getUserWalletUseCase = mockk(relaxed = true),
             nonBiometricUnlockWalletUseCase = mockk(relaxed = true),
             analyticsEventHandler = analyticsEventHandler,
+            forceUpdateAnalyticsEvents = forceUpdateAnalyticsEvents,
             dispatchers = scope.createTestingCoroutineDispatcherProvider(),
             getWalletMetaInfoUseCase = mockk(relaxed = true),
             sendFeedbackEmailUseCase = mockk(relaxed = true),
@@ -469,5 +485,6 @@ internal class WalletWarningsClickIntentsTest {
 
     private companion object {
         val LINK_FAILED = WalletLinkError.Failed(stage = Stage.Register, reason = "api")
+        val SOFT_UPDATE_CLICKED = AnalyticsEvent(category = "Main Screen", event = "Button - Update App")
     }
 }

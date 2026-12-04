@@ -10,6 +10,8 @@ enum class NotificationType(val type: String) {
     JointTx("joint_tx"),
     JointTxSent("joint_tx_sent"),
     JointTokens("joint_tokens"),
+    VaultWithdrawalCompleted("vault_withdrawal_completed"),
+    VaultWithdrawalReturned("vault_withdrawal_returned"),
     SupportMessage("support_message"),
     Unknown("unknown"),
     ;

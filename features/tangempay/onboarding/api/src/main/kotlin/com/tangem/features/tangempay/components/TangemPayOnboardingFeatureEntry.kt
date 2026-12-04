@@ -27,7 +27,9 @@ sealed interface TangemPayOnboardingFeatureEntry : FeatureEntry {
             ) : Mode()
             data object FromBannerOnMain : Mode()
             data object FromBannerInSettings : Mode()
-            data object FromAllServices : Mode()
+            data class FromAllServices(
+                val item: TangemPayAllServicesItem,
+            ) : Mode()
             data object MobileOnboardingDeeplink : Mode()
         }
     }

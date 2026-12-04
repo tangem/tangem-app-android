@@ -2,7 +2,7 @@ package com.tangem.feature.swap.model
 
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.core.lce.Lce
 import com.tangem.domain.express.models.ExpressError
@@ -17,8 +17,11 @@ import com.tangem.domain.models.quote.PriceChange
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.features.commonfeatures.api.choosetoken.ChooseTokenResult
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorAction
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorSource
 import com.tangem.test.mock.MockAccounts
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +41,7 @@ internal class SwapModelJointAccountSourceTest : SwapModelTestBase() {
     @BeforeEach
     fun setUp() {
         setUpBase()
+        every { jointAccountAnalyticsEvents.fakedoorPopupDisplayed(any(), any(), any()) } returns FAKEDOOR_EVENT
         coEvery {
             getFeePaidCryptoCurrencyStatusSyncUseCase(userWalletId = any(), cryptoCurrencyStatus = any())
         } returns Either.Right(null)
@@ -61,17 +65,14 @@ internal class SwapModelJointAccountSourceTest : SwapModelTestBase() {
             assertThat(model.dataState.fromSwapCurrencyStatus).isNull()
             verify(exactly = 1) { messageSender.send(match { it is DialogMessage }) }
             verify(exactly = 0) { router.pop() }
-            val currency = result.currency.currency
             verify(exactly = 1) {
-                analyticsEventHandler.send(
-                    JointAccountFakedoorAnalyticsEvent(
-                        source = JointAccountFakedoorAnalyticsEvent.Source.MainScreenSwap,
-                        action = JointAccountFakedoorAnalyticsEvent.Action.Swap,
-                        blockchain = currency.network.name,
-                        token = currency.symbol,
-                    ),
+                jointAccountAnalyticsEvents.fakedoorPopupDisplayed(
+                    source = FakedoorSource.MainScreenSwap,
+                    action = FakedoorAction.Swap,
+                    currency = result.currency.currency,
                 )
             }
+            verify(exactly = 1) { analyticsEventHandler.send(FAKEDOOR_EVENT) }
         }
 
     @Test
@@ -87,7 +88,7 @@ internal class SwapModelJointAccountSourceTest : SwapModelTestBase() {
         // Assert
         assertThat(model.dataState.toSwapCurrencyStatus?.account).isInstanceOf(Account.Joint::class.java)
         verify(exactly = 1) { router.pop() }
-        verify(exactly = 0) { analyticsEventHandler.send(ofType<JointAccountFakedoorAnalyticsEvent>()) }
+        verify(exactly = 0) { jointAccountAnalyticsEvents.fakedoorPopupDisplayed(any(), any(), any()) }
     }
 
     private fun jointChooseTokenResult(): ChooseTokenResult {
@@ -111,5 +112,9 @@ internal class SwapModelJointAccountSourceTest : SwapModelTestBase() {
             account = accountStatus,
             wallet = mockk<UserWallet>(relaxed = true),
         )
+    }
+
+    private companion object {
+        val FAKEDOOR_EVENT = AnalyticsEvent(category = "Joint Account", event = "Fakedoor Popup Displayed")
     }
 }

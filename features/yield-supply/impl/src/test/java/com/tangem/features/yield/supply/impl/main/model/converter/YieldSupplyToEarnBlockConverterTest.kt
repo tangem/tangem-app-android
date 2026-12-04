@@ -2,21 +2,27 @@ package com.tangem.features.yield.supply.impl.main.model.converter
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.earn.EarnBlockUM
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.yield.supply.impl.main.entity.YieldSupplyUM
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.util.Locale
 import com.tangem.core.res.R as CoreResR
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class YieldSupplyToEarnBlockConverterTest {
 
-    private val converter = YieldSupplyToEarnBlockConverter()
+    private val buttonText: TextReference = stringReference("Enable")
+    private val converter = YieldSupplyToEarnBlockConverter(availableButtonText = { buttonText })
     private var originalLocale: Locale = Locale.getDefault()
 
     @BeforeEach
@@ -287,5 +293,73 @@ internal class YieldSupplyToEarnBlockConverterTest {
 
         promo.onPrimaryClick()
         assertThat(activateClicked).isTrue()
+    }
+
+    @Test
+    fun `GIVEN Available without boost WHEN convert THEN button shows the provided text`() {
+        // Arrange
+        val available = available(isBoostAvailable = false)
+
+        // Act
+        val result = converter.convert(available) as EarnBlockUM.Content
+
+        // Assert
+        val button = result.trailingUM as EarnBlockUM.TrailingUM.Button
+        assertThat(button.text).isEqualTo(buttonText)
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN a state without the Yield Mode button WHEN convert THEN button text is not requested`(
+        model: NoButtonModel,
+    ) {
+        // Arrange
+        var requests = 0
+        val converter = YieldSupplyToEarnBlockConverter(
+            availableButtonText = {
+                requests++
+                buttonText
+            },
+        )
+
+        // Act
+        converter.convert(model.state)
+
+        // Assert
+        assertThat(requests).isEqualTo(0)
+    }
+
+    private fun provideTestModels() = listOf(
+        NoButtonModel(name = "Initial", state = YieldSupplyUM.Initial),
+        NoButtonModel(name = "Unavailable", state = YieldSupplyUM.Unavailable),
+        NoButtonModel(name = "Loading", state = YieldSupplyUM.Loading),
+        NoButtonModel(name = "Processing Enter", state = YieldSupplyUM.Processing.Enter),
+        NoButtonModel(name = "Processing Exit", state = YieldSupplyUM.Processing.Exit),
+        NoButtonModel(
+            name = "Content",
+            state = YieldSupplyUM.Content(
+                apy = "5.1",
+                title = stringReference("Yield Mode"),
+                subtitle = stringReference("Interest accrues automatically"),
+                rewardsApy = stringReference("APY 5.1%"),
+                onClick = {},
+                shouldShowWarningIcon = false,
+                shouldShowInfoIcon = false,
+            ),
+        ),
+        NoButtonModel(name = "Available with boost", state = available(isBoostAvailable = true)),
+    )
+
+    private fun available(isBoostAvailable: Boolean) = YieldSupplyUM.Available(
+        apy = "5.1",
+        apyText = stringReference("5.1 % APY"),
+        title = stringReference("Yield Mode"),
+        onClick = {},
+        onLearnMoreClick = {},
+        isBoostAvailable = isBoostAvailable,
+    )
+
+    data class NoButtonModel(val name: String, val state: YieldSupplyUM) {
+        override fun toString(): String = name
     }
 }
