@@ -384,6 +384,30 @@ internal class PredictionWithdrawalTrackerTest {
     }
 
     @Test
+    fun `GIVEN the refused record cannot be cleared WHEN polled THEN the clear is retried on the next poll`() =
+        runTest {
+            // Arrange
+            stored = record(transactionId = TX_ID)
+            coEvery { getState(any(), any()) } returns PredictionWithdrawError.ForeignDepositWallet(detail = null).left()
+            var clearAttempts = 0
+            coEvery { store.clearBatch(WALLET_ID, BATCH) } answers {
+                if (clearAttempts++ == 0) throw IllegalStateException("disk full")
+                stored = null
+            }
+            val tracker = createTracker()
+
+            // Act
+            tracker.track(WALLET_ID)
+            advanceTimeBy(20.seconds)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { getState(any(), any()) }
+            coVerify(exactly = 2) { store.clearBatch(WALLET_ID, BATCH) }
+            assertThat(stored).isNull()
+        }
+
+    @Test
     fun `GIVEN the network drops WHEN polled THEN polling continues up to the attempt cap`() = runTest {
         // Arrange
         stored = record(transactionId = TX_ID)
