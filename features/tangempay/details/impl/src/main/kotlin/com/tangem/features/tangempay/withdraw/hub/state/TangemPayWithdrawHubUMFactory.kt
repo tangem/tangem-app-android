@@ -48,6 +48,7 @@ internal class TangemPayWithdrawHubUMFactory(
                     R.string.tangempay_withdraw_hub_bank_section_subtitle_unavailable,
                 ),
             ),
+            bankSectionSubtitle = resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle),
             onBackClick = callbacks.onBackClick,
         )
         is BankWithdrawSourceAccount.Money -> TangemPayWithdrawHubUM(
@@ -58,6 +59,8 @@ internal class TangemPayWithdrawHubUMFactory(
                 state = state,
                 unavailableSubtitle = resourceReference(R.string.money_account_send_bank_transfer_unavailable),
             ),
+            bankSectionSubtitle = resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle)
+                .takeUnless { sourceAccount.isEurAccount },
             onBackClick = callbacks.onBackClick,
         )
     }

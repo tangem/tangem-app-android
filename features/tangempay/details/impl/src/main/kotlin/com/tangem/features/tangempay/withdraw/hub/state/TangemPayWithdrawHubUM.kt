@@ -10,6 +10,7 @@ internal data class TangemPayWithdrawHubUM(
     val title: TextReference,
     val swapSection: SwapSectionUM?,
     val bankSection: BankSectionUM?,
+    val bankSectionSubtitle: TextReference?,
     val onBackClick: () -> Unit,
 ) {
 

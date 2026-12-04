@@ -11,6 +11,8 @@ import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
@@ -42,6 +44,7 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.TangemPayModelTestBase
+import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.activeMoneyAccount
@@ -996,6 +999,19 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             model.onDestroy()
         }
 
+        @ParameterizedTest
+        @MethodSource("provideBankSubtitleModels")
+        fun `GIVEN source account WHEN model created THEN the bank section names US rails only outside the EUR account`(
+            testModel: BankSubtitleModel,
+        ) {
+            // Act
+            val model = createModel(sourceAccount = testModel.sourceAccount)
+
+            // Assert
+            assertThat(model.uiState.value.bankSectionSubtitle).isEqualTo(testModel.expectedSubtitle)
+            model.onDestroy()
+        }
+
         @Test
         fun `GIVEN EUR account without an active status WHEN model created THEN bank section unavailable`() {
             // Act
@@ -1041,6 +1057,15 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             coVerify(exactly = 0) { getBankOfframpOptionsUseCase(any(), any()) }
             coVerify(exactly = 0) { getRecentBankAccountsUseCase(any(), any(), any()) }
             model.onDestroy()
+        }
+
+        private fun provideBankSubtitleModels(): List<BankSubtitleModel> {
+            val usRailsSubtitle = resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle)
+            return listOf(
+                BankSubtitleModel(BankWithdrawSourceAccount.Payment(userWalletId), expectedSubtitle = usRailsSubtitle),
+                BankSubtitleModel(moneySourceAccount, expectedSubtitle = usRailsSubtitle),
+                BankSubtitleModel(eurSourceAccount, expectedSubtitle = null),
+            )
         }
     }
 
@@ -1137,6 +1162,11 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         val expectedPaymentRefreshes: Int,
         val expectedMoneyRefreshes: Int,
         val expectedHistoryReloads: Int,
+    )
+
+    internal data class BankSubtitleModel(
+        val sourceAccount: BankWithdrawSourceAccount,
+        val expectedSubtitle: TextReference?,
     )
 
     internal data class MoneyBankOptionModel(
