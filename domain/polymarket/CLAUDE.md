@@ -130,6 +130,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 
 - Held shares live in memory only, one store per wallet for every screen. A placed order shows as confirming until
   the server shows it or its deadline passes; a closing sale hides the position at once.
+- A sale whose fill is unknown keeps the position confirming, so it cannot be cashed out again until the server
+  answers or the deadline passes.
 - Shares are read and confirming positions polled only while a screen observes them. A failed read keeps what is
   shown; without stored addresses nothing is read.
 
