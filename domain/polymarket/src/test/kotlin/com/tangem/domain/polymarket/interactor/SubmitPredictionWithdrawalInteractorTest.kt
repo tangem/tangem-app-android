@@ -2,6 +2,7 @@ package com.tangem.domain.polymarket.interactor
 
 import com.tangem.domain.polymarket.sessionkey.FakePolymarketPendingAuthorizationStore
 import com.tangem.domain.polymarket.sessionkey.createPendingAuthorization
+import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -38,6 +39,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.Clock
@@ -102,6 +104,36 @@ internal class SubmitPredictionWithdrawalInteractorTest {
             assertThat(result).isEqualTo(PredictionWithdrawalFailure.Expired.left())
             coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
             coVerify(exactly = 0) { store.save(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the server time differs from the phone WHEN prepared THEN the deadline is ten minutes past the server time`() =
+        runTest {
+            // Arrange
+            val interactor = interactorAt(epochSeconds = SERVER_SECONDS)
+
+            // Act
+            val prepared = interactor.prepare(params()).getOrElse { fail("prepare failed: $it") }
+
+            // Assert
+            assertThat(prepared.deadline).isEqualTo((SERVER_SECONDS + 600).toString())
+        }
+
+    @Test
+    fun `GIVEN the deadline passed by the server time only WHEN confirmed THEN nothing is signed and Expired is raised`() =
+        runTest {
+            // Arrange
+            val interactor = interactorAt(epochSeconds = SERVER_SECONDS)
+            val prepared = interactor.prepare(params())
+                .getOrElse { fail("prepare failed: $it") }
+                .copy(deadline = (SERVER_SECONDS - 1).toString())
+
+            // Act
+            val result = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(result).isEqualTo(PredictionWithdrawalFailure.Expired.left())
+            coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
         }
 
     @Test
@@ -1085,6 +1117,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         val USER_WALLET_ID = UserWalletId("011")
         const val WALLET_ID = "a1b2"
         const val BATCH_DEADLINE = 1_787_346_200L
+        const val SERVER_SECONDS = 4_000_000_000L
         const val TX_ID = "0x4f2c"
         const val OWNER = "0xabc0000000000000000000000000000000000001"
         const val DEPOSIT_WALLET = "0xdef0000000000000000000000000000000000002"
