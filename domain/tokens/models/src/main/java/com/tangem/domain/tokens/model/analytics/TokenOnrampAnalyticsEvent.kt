@@ -19,12 +19,17 @@ sealed class TokenOnrampAnalyticsEvent(
         ),
     )
 
-    class OnrampStatusChanged(tokenSymbol: String, status: String, provider: String, fiatCurrency: String) :
+    class OnrampStatusChanged(
+        tokenSymbol: String,
+        status: ExpressAnalyticsStatus,
+        provider: String,
+        fiatCurrency: String,
+    ) :
         TokenOnrampAnalyticsEvent(
             event = "Onramp Status",
             params = mapOf(
                 TOKEN_PARAM to tokenSymbol,
-                STATUS to status,
+                STATUS to status.value,
                 PROVIDER to provider,
                 "Currency Type" to fiatCurrency,
             ),

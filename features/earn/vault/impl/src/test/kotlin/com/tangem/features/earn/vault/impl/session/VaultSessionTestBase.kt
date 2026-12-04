@@ -31,6 +31,7 @@ import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchSender
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory.createStepTransaction
+import com.tangem.features.earn.vault.impl.transaction.VaultGaslessSender
 import com.tangem.features.earn.vault.impl.transaction.VaultTransactions
 import com.tangem.features.earn.vault.impl.transaction.VerifiedVaultBatch
 import com.tangem.utils.time.CurrentTimeProvider
@@ -63,7 +64,9 @@ internal abstract class VaultSessionTestBase {
     protected val vaultFetcher: VaultFetcher = mockk()
     protected val transactions: VaultTransactions = mockk()
     protected val sender: VaultBatchSender = mockk()
+    protected val gaslessSender: VaultGaslessSender = mockk()
     protected val fees: VaultFees = mockk()
+    protected val gaslessFees: VaultGaslessFees = mockk()
     protected val minDeposit: VaultMinDeposit = mockk()
     protected val txTracking: VaultTxTracking = mockk()
     protected val getUserWalletUseCase: GetUserWalletUseCase = mockk()
@@ -98,7 +101,9 @@ internal abstract class VaultSessionTestBase {
             vaultFetcher,
             transactions,
             sender,
+            gaslessSender,
             fees,
+            gaslessFees,
             minDeposit,
             txTracking,
             getUserWalletUseCase,
@@ -121,8 +126,9 @@ internal abstract class VaultSessionTestBase {
         vaultSupplier = vaultSupplier,
         vaultFetcher = vaultFetcher,
         transactions = transactions,
-        sender = sender,
+        sender = VaultTxSender(sender, gaslessSender),
         fees = fees,
+        gaslessFees = gaslessFees,
         minDeposit = minDeposit,
         txTracking = txTracking,
         getUserWalletUseCase = getUserWalletUseCase,

@@ -156,7 +156,6 @@ internal class CommonNetworkStatusFetcherTest {
                 ),
                 amounts = mapOf(coin.id to NetworkStatus.Amount.Loaded(java.math.BigDecimal.ONE)),
                 pendingTransactions = emptyMap(),
-                yieldSupplyStatuses = mapOf(coin.id to null),
                 source = com.tangem.domain.models.StatusSource.ACTUAL,
             ),
         )
@@ -266,11 +265,6 @@ internal class CommonNetworkStatusFetcherTest {
                     ),
                     pendingTransactions = mapOf(
                         CryptoCurrency.ID.fromValue(value = "token⟨ethereum⟩NEVER-MIND⚓NEVER-MIND") to emptySet(),
-                    ),
-                    yieldSupplyStatuses = mapOf(
-                        CryptoCurrency.ID.fromValue(
-                            value = "token⟨ethereum⟩NEVER-MIND⚓NEVER-MIND",
-                        ) to null,
                     ),
                 )
             },

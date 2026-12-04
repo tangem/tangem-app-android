@@ -10,11 +10,13 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchain.extensions.Result
 import com.tangem.domain.demo.models.DemoConfig
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.blockchain.common.smartcontract.SmartContractCallData
@@ -1109,7 +1111,6 @@ class TokenFeeCalculatorTest {
         every { status.currency } returns token
         every { status.value.amount } returns balance
         every { status.value.fiatRate } returns fiatRate
-        every { status.value.yieldSupplyStatus } returns null
         every { status.value.contributions } returns emptyList()
 
         return status
@@ -1126,8 +1127,9 @@ class TokenFeeCalculatorTest {
         every { newStatus.currency } returns original.currency
         every { newStatus.value.amount } returns original.value.amount
         every { newStatus.value.fiatRate } returns original.value.fiatRate
-        every { newStatus.value.yieldSupplyStatus } returns yieldSupplyStatus
-        every { newStatus.value.contributions } returns emptyList()
+        every { newStatus.value.contributions } returns listOfNotNull(
+            yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+        )
         return newStatus
     }
 
@@ -1143,7 +1145,6 @@ class TokenFeeCalculatorTest {
         val status = mockk<CryptoCurrencyStatus>()
         every { status.currency } returns coin
         every { status.value.fiatRate } returns fiatRate
-        every { status.value.yieldSupplyStatus } returns null
         every { status.value.contributions } returns emptyList()
 
         return status

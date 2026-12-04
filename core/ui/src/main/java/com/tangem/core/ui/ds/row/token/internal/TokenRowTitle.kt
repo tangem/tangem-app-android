@@ -20,7 +20,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.TextShimmer
-import com.tangem.core.ui.ds.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds.placeholder.TextPlaceholder
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.extensions.rememberLastNonNull
@@ -86,7 +86,7 @@ private fun ContentTitle(titleUM: TangemTokenRowUM.TitleUM.Content, modifier: Mo
             visible = titleUM.badge != null,
         ) {
             if (badge != null) {
-                TangemBadge(badge, modifier = Modifier.testTag(TokenElementsTestTags.TOKEN_EARN_APY_BADGE))
+                TangemBadge(badgeUM = badge, modifier = Modifier.testTag(TokenElementsTestTags.TOKEN_EARN_APY_BADGE))
             }
         }
     }

@@ -5,6 +5,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.features.earn.product.api.session.EarnAmount
 import com.tangem.features.earn.product.api.session.EarnFlowAction
 import com.tangem.features.earn.product.api.session.EarnResult
@@ -28,12 +29,14 @@ internal fun EarnAmount?.toWithdrawalAmount(position: BigDecimal): BigDecimal? =
     EarnAmount.Entire, null -> null
 }
 
+@Suppress("LongParameterList")
 internal fun vaultWithdrawalPlan(
     action: EarnFlowAction,
     preparation: VaultPreparation.Withdrawal,
     steps: List<VaultStepTransaction>,
     fee: Fee.Ethereum,
     feeType: AnalyticsParam.FeeType,
+    gaslessFee: TransactionFeeExtended?,
 ): VaultPlan {
     val withdrawal = preparation.batch.preparation
     val mode = withdrawal.batch.mode
@@ -54,6 +57,7 @@ internal fun vaultWithdrawalPlan(
         batch = preparation.batch,
         transactions = steps,
         preparedAt = preparation.preparedAt,
+        gaslessFee = gaslessFee,
     )
 }
 

@@ -13,6 +13,7 @@ import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
@@ -84,6 +85,7 @@ internal class CollectiblesNftDetailsModelTest {
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val router: Router = mockk(relaxed = true)
+    private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val imagePreloader: ImagePreloader = mockk()
     private val ticks = MutableStateFlow(NOW)
@@ -102,6 +104,7 @@ internal class CollectiblesNftDetailsModelTest {
             getRegionStatusUseCase,
             userWalletsListRepository,
             router,
+            urlOpener,
             messageSender,
             imagePreloader,
             clock,
@@ -109,6 +112,7 @@ internal class CollectiblesNftDetailsModelTest {
         ticks.value = NOW
         every { clock.ticks() } returns ticks
         every { clock.now() } returns NOW
+        every { clock.tick() } answers { ticks.value = clock.now() }
         coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns ITEM_WITH_OFFER.right()
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         coEvery { removeFromInventoryUseCase(any(), any()) } returns Unit.right()
@@ -190,7 +194,7 @@ internal class CollectiblesNftDetailsModelTest {
         }
 
         @Test
-        fun `GIVEN an offer with a deadline WHEN the clock passes it THEN the buyback is hidden`() = runTest {
+        fun `GIVEN an offer with a deadline WHEN the clock passes it THEN the buyback is disabled`() = runTest {
             // Arrange
             val offer = OFFER.copy(expiresAt = NOW.plusSeconds(60))
             coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
@@ -200,6 +204,19 @@ internal class CollectiblesNftDetailsModelTest {
             // Act
             ticks.value = NOW.plusSeconds(61)
             advanceUntilIdle()
+
+            // Assert
+            assertThat(model.buyback()).isEqualTo(EXPIRED_BUYBACK)
+        }
+
+        @Test
+        fun `GIVEN an offer already expired WHEN model created THEN no buyback is shown`() = runTest {
+            // Arrange
+            coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
+                createInventoryItem(buybackOffer = OFFER.copy(expiresAt = NOW)).right()
+
+            // Act
+            val model = startModel()
 
             // Assert
             assertThat(model.buyback()).isNull()
@@ -340,7 +357,7 @@ internal class CollectiblesNftDetailsModelTest {
         }
 
         @Test
-        fun `GIVEN an offer expired before the next tick WHEN buyback tapped THEN no sale starts and it is hidden`() =
+        fun `GIVEN an offer expired before the next tick WHEN buyback tapped THEN no sale starts and it is disabled`() =
             runTest {
                 // Arrange
                 coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
@@ -353,7 +370,7 @@ internal class CollectiblesNftDetailsModelTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(model.buyback()).isNull()
+                assertThat(model.buyback()).isEqualTo(EXPIRED_BUYBACK)
                 coVerify(exactly = 0) {
                     getRegionStatusUseCase(any(), any())
                     buybackCollectibleUseCase.prepare(any(), any())
@@ -523,6 +540,53 @@ internal class CollectiblesNftDetailsModelTest {
             }
     }
 
+    @Nested
+    inner class PhysicalDelivery {
+
+        @Test
+        fun `GIVEN an owned card WHEN physical delivery tapped THEN the coming soon sheet is shown`() = runTest {
+            // Arrange
+            val model = startModel()
+            var shownSheet: CollectiblesNftDetailsBottomSheetConfig? = null
+            model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
+
+            // Act
+            model.onPhysicalDeliveryClick()
+
+            // Assert
+            assertThat(shownSheet).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.PhysicalDeliveryComingSoon)
+        }
+
+        @Test
+        fun `GIVEN a sale in progress WHEN physical delivery tapped THEN no sheet is shown`() = runTest {
+            // Arrange
+            coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
+            val model = startModel()
+            var shownSheet: CollectiblesNftDetailsBottomSheetConfig? = null
+            model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
+            model.onBuybackClick()
+            runCurrent()
+
+            // Act
+            model.onPhysicalDeliveryClick()
+
+            // Assert
+            assertThat(shownSheet).isNull()
+        }
+
+        @Test
+        fun `GIVEN the coming soon sheet WHEN partner tapped THEN the partner site is opened`() = runTest {
+            // Arrange
+            val model = startModel()
+
+            // Act
+            model.onPhysicalDeliveryPartnerClick()
+
+            // Assert
+            verify(exactly = 1) { urlOpener.openUrl(any()) }
+        }
+    }
+
     data class FailedSaleModel(val failure: BuybackError, val snackbar: TextReference?)
 
     @Nested
@@ -668,6 +732,7 @@ internal class CollectiblesNftDetailsModelTest {
             getRegionStatusUseCase = getRegionStatusUseCase,
             userWalletsListRepository = userWalletsListRepository,
             router = router,
+            urlOpener = urlOpener,
             messageSender = messageSender,
             imagePreloader = imagePreloader,
             clock = clock,
@@ -707,7 +772,12 @@ internal class CollectiblesNftDetailsModelTest {
                 formatArgs = wrappedList("$42.50"),
             ),
             isLoading = false,
+            isEnabled = true,
             isHotWallet = false,
+        )
+        val EXPIRED_BUYBACK = AVAILABLE_BUYBACK.copy(
+            buttonText = resourceReference(R.string.collectibles_open_pack_buyback_unavailable),
+            isEnabled = false,
         )
         val SALE_SUCCESS_MESSAGE = resourceReference(
             id = R.string.collectibles_open_pack_sell_back_success,

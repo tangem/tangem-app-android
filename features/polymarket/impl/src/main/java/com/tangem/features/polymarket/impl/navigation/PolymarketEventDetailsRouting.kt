@@ -44,11 +44,23 @@ internal fun PolymarketRoute.EventDetails.createEventDetailsComponent(
     return when {
         toggles.isPolymarketCryptoUpDownEnabled && isCryptoUpDown -> PolymarketCryptoEventComponent(
             context,
-            PolymarketCryptoEventComponent.Params(eventId, userWalletId, categoryLabel),
+            PolymarketCryptoEventComponent.Params(
+                eventId = eventId,
+                userWalletId = userWalletId,
+                categoryLabel = categoryLabel,
+                analyticsCategory = analyticsCategory,
+                isAnalyticsOpenedReported = isAnalyticsOpenedReported,
+            ),
         )
         match != null && toggles.isMatchScreenEnabled(match.sport) -> PolymarketSoccerComponent(
             context,
-            PolymarketSoccerComponent.Params(eventId, userWalletId, match.sport),
+            PolymarketSoccerComponent.Params(
+                eventId = eventId,
+                userWalletId = userWalletId,
+                sport = match.sport,
+                analyticsCategory = analyticsCategory,
+                isAnalyticsOpenedReported = isAnalyticsOpenedReported,
+            ),
         )
         else -> PolymarketEventDetailsComponent(
             context,
@@ -59,6 +71,8 @@ internal fun PolymarketRoute.EventDetails.createEventDetailsComponent(
                 assetId = assetId,
                 categoryLabel = categoryLabel,
                 kind = kind,
+                analyticsCategory = analyticsCategory,
+                isAnalyticsOpenedReported = isAnalyticsOpenedReported,
             ),
         )
     }

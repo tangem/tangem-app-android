@@ -19,4 +19,6 @@ data class EarnFlowRoute(
     val opener: EarnFlowOpener? = null,
 ) : EarnRoute
 
+data class EarnFinishedTxRoute(val transactionId: String) : EarnRoute
+
 enum class EarnFlowOpener { YieldPicker, InfoScreen }

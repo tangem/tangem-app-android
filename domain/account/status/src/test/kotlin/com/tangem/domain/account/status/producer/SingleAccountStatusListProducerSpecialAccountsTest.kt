@@ -276,7 +276,6 @@ internal class SingleAccountStatusListProducerSpecialAccountsTest {
             ),
             amounts = mapOf(currency.id to NetworkStatus.Amount.Loaded(value = BigDecimal.TEN)),
             pendingTransactions = emptyMap(),
-            yieldSupplyStatuses = emptyMap(),
             source = StatusSource.ACTUAL,
         ),
     )

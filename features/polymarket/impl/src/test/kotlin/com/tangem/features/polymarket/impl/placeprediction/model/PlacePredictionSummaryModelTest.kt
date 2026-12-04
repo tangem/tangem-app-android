@@ -11,6 +11,7 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.interactor.PredictionSignRequest
+import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PolymarketPositionsError
 import com.tangem.domain.polymarket.model.PolymarketAuthError
@@ -197,7 +198,14 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
-            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+            val order = PolymarketPlacedOrder(
+                conditionId = null,
+                assetId = ASSET_ID,
+                side = PredictionOrderSide.BUY,
+                shares = BigDecimal("23.2"),
+                fill = PolymarketPlacedOrder.Fill.Confirmed(isPositionClosed = false),
+            )
+            verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, order) }
 
             model.onDestroy()
         }
@@ -220,7 +228,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             verify(exactly = 0) { fundingWindow.open(userWalletId = any()) }
-            verify(exactly = 0) { positionsUpdateEmitter.triggerUpdate(any()) }
+            verify(exactly = 0) { reportOrderUseCase(any(), any()) }
 
             model.onDestroy()
         }
@@ -245,7 +253,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
-            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+            verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, any()) }
 
             model.onDestroy()
         }
@@ -269,7 +277,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             verify(exactly = 0) { fundingWindow.open(userWalletId = any()) }
-            verify(exactly = 0) { positionsUpdateEmitter.triggerUpdate(any()) }
+            verify(exactly = 0) { reportOrderUseCase(any(), any()) }
 
             model.onDestroy()
         }
@@ -1100,7 +1108,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 coVerify(exactly = 0) { getBalanceInteractor(addresses = any()) }
                 assertThat(request.captured.quoteRequest.side).isEqualTo(PredictionOrderSide.SELL)
                 assertThat(request.captured.quote).isEqualTo(createSellQuote())
-                verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+                verify(exactly = 1) { reportOrderUseCase(USER_WALLET_ID, any()) }
 
                 model.onDestroy()
             }

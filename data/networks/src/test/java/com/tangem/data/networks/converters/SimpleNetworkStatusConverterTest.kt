@@ -63,15 +63,6 @@ internal class SimpleNetworkStatusConverterTest {
                     CurrencyAmount(CurrencyId.createCoinId("ethereum"), BigDecimal.ZERO),
                     CurrencyAmount(CurrencyId.createTokenId("usdt", "0x1"), BigDecimal.ZERO),
                 ),
-                yieldSupplyStatuses = listOf(
-                    YieldSupplyStatus(
-                        id = CurrencyId.createCoinId("ethereum"),
-                        isActive = false,
-                        isInitialized = false,
-                        isAllowedToSpend = false,
-                        effectiveProtocolBalance = BigDecimal.ONE,
-                    ),
-                ),
             ),
             expected = SimpleNetworkStatus(
                 id = Network.ID(
@@ -100,14 +91,6 @@ internal class SimpleNetworkStatusConverterTest {
                         ID.fromValue("token⟨ethereum→3046160⟩usdt⚓0x1") to Amount.Loaded(value = BigDecimal.ZERO),
                     ),
                     pendingTransactions = emptyMap(),
-                    yieldSupplyStatuses = mapOf(
-                        ID.fromValue("coin⟨ethereum→3046160⟩ethereum") to YieldSupplyStatus(
-                            isActive = false,
-                            isInitialized = false,
-                            isAllowedToSpend = false,
-                            effectiveProtocolBalance = BigDecimal.ONE,
-                        ),
-                    ),
                     source = StatusSource.CACHE,
                 ),
             ).let(Result.Companion::success),
@@ -182,7 +165,6 @@ internal class SimpleNetworkStatusConverterTest {
                     ),
                 ),
                 amounts = emptyList(),
-                yieldSupplyStatuses = emptyList(),
             ),
             expected = Result.failure(
                 exception = IllegalArgumentException("Selected address must not be null"),
@@ -198,7 +180,6 @@ internal class SimpleNetworkStatusConverterTest {
                 selectedAddress = "0x1",
                 availableAddresses = setOf(),
                 amounts = emptyList(),
-                yieldSupplyStatuses = emptyList(),
             ),
             expected = Result.failure(
                 exception = IllegalArgumentException("Selected address must not be null"),
@@ -223,7 +204,6 @@ internal class SimpleNetworkStatusConverterTest {
                     ),
                 ),
                 amounts = emptyList(),
-                yieldSupplyStatuses = emptyList(),
             ),
             expected = Result.failure(
                 exception = IllegalArgumentException("Selected address must not be null"),

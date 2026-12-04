@@ -13,6 +13,11 @@ interface TangemPayOnboardingComponent : ComposableContentComponent {
             val deeplink: String,
         ) : Params()
 
+        data class FromUsdAccountSell(
+            val userWalletId: UserWalletId,
+            val isResidencyApproved: Boolean = false,
+        ) : Params()
+
         data class ContinueOnboarding(
             val userWalletId: UserWalletId,
             val kycOrigin: KycOrigin,
@@ -26,7 +31,9 @@ interface TangemPayOnboardingComponent : ComposableContentComponent {
 
         data object FromBannerInSettings : Params()
 
-        data object FromAllServices : Params()
+        data class FromAllServices(
+            val item: TangemPayAllServicesItem,
+        ) : Params()
 
         /** Like [Deeplink] but for the `tpay_mobileonboard` AppsFlyer link: skips backend deeplink validation. */
         data object MobileOnboardingDeeplink : Params()

@@ -94,7 +94,9 @@ class PredictionWithdrawalTracker(
                 return true
             }
             getState(walletId = userWalletId.stringValue, transactionId = transactionId).fold(
-                ifLeft = { error -> if (error.stopsTracking(transactionId)) return false },
+                ifLeft = { error ->
+                    if (error.stopsTracking(transactionId) && forget(userWalletId, tracked.batch)) return false
+                },
                 ifRight = { receipt -> if (release(userWalletId, tracked.batch, receipt)) return true },
             )
         }
@@ -115,12 +117,18 @@ class PredictionWithdrawalTracker(
             .isSuccess
     }
 
+    private suspend fun forget(userWalletId: UserWalletId, batch: PredictionWithdrawalBatch): Boolean =
+        runSuspendCatching { store.clearBatch(userWalletId, batch) }
+            .onFailure { TangemLogger.e("The withdrawal the backend refused to report on could not be cleared", it) }
+            .isSuccess
+
     private fun PredictionWithdrawError.stopsTracking(transactionId: String): Boolean {
         val shouldStop = when (this) {
             is PredictionWithdrawError.NonceTaken,
             is PredictionWithdrawError.Conflict,
             is PredictionWithdrawError.RelayerRejected,
             is PredictionWithdrawError.InvalidRequest,
+            is PredictionWithdrawError.ForeignDepositWallet,
             PredictionWithdrawError.NotFound,
             -> true
             PredictionWithdrawError.RelayerUnavailable,
@@ -132,7 +140,7 @@ class PredictionWithdrawalTracker(
             -> false
         }
         if (shouldStop) {
-            TangemLogger.e("Polling withdrawal $transactionId failed: $this, giving up")
+            TangemLogger.e("Polling withdrawal $transactionId was refused: $this")
         } else {
             TangemLogger.d("Polling withdrawal $transactionId failed: $this, retrying")
         }

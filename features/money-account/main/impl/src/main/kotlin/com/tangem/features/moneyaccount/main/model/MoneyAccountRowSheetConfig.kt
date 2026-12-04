@@ -19,4 +19,11 @@ internal sealed interface MoneyAccountRowSheetConfig {
         @SerialName("order_id") val orderId: String,
         @SerialName("terms_documents") val termsDocuments: List<TermsDocument>,
     ) : MoneyAccountRowSheetConfig
+
+    @Serializable
+    data class PaySupportAddress(
+        @SerialName("address") val address: String,
+        @SerialName("source_id") val sourceId: String,
+        @SerialName("logs_path") val logsPath: String?,
+    ) : MoneyAccountRowSheetConfig
 }

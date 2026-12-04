@@ -155,7 +155,6 @@ internal object MockTokensStates {
                     value = MockNetworks.verifiedNetworksStatuses.first { it.network == status.currency.network }.value as? NetworkStatus.Verified,
                 ).address,
                 sources = CryptoCurrencyStatus.Sources(),
-                yieldSupplyStatus = null,
             )
             is QuoteStatus.Data -> CryptoCurrencyStatus.Loaded(
                 amount = amount,
@@ -166,7 +165,6 @@ internal object MockTokensStates {
                 hasCurrentNetworkTransactions = false,
                 networkAddress = requireNotNull(networkStatus.value as? NetworkStatus.Verified).address,
                 sources = CryptoCurrencyStatus.Sources(),
-                yieldSupplyStatus = null,
             )
         }
         status.copy(value = value)
@@ -184,7 +182,6 @@ internal object MockTokensStates {
                         .value as? NetworkStatus.Verified,
                 ).address,
                 sources = CryptoCurrencyStatus.Sources(),
-                yieldSupplyStatus = null,
             ),
         )
     }

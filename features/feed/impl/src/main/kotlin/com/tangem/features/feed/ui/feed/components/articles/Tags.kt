@@ -10,8 +10,8 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.label.entity.LabelLeadingContentUM
 import com.tangem.core.ui.components.label.entity.LabelUM
-import com.tangem.core.ui.ds.badge.*
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.ImmutableList
@@ -36,21 +36,16 @@ internal fun Tags(tags: ImmutableList<LabelUM>, modifier: Modifier = Modifier) {
             tags.forEach { tag ->
                 TangemBadge(
                     text = tag.text,
-                    tangemIconUM = when (val content = tag.leadingContent) {
+                    iconStart = when (val content = tag.leadingContent) {
                         LabelLeadingContentUM.None -> null
                         is LabelLeadingContentUM.Token -> TangemIconUM.Url(
                             url = content.iconUrl,
                             fallbackRes = R.drawable.ic_alert_24,
                         )
                     },
-                    shape = TangemBadgeShape.Rounded,
-                    size = TangemBadgeSize.X6,
-                    type = TangemBadgeType.Tinted,
-                    color = TangemBadgeColor.Gray,
-                    iconPosition = when (tag.leadingContent) {
-                        LabelLeadingContentUM.None -> TangemBadgeIconPosition.None
-                        is LabelLeadingContentUM.Token -> TangemBadgeIconPosition.Start
-                    },
+                    size = TangemBadge.Size.X6,
+                    variant = TangemBadge.Variant.Tinted,
+                    status = TangemBadge.Status.Neutral,
                 )
             }
         }.map { it.measure(constraints) }
@@ -130,10 +125,9 @@ private fun SubcomposeMeasureScope.calculateLayoutInfo(
 private fun OverflowLabel(count: Int) {
     TangemBadge(
         text = TextReference.Str("${StringsSigns.PLUS}$count"),
-        shape = TangemBadgeShape.Rounded,
-        size = TangemBadgeSize.X6,
-        type = TangemBadgeType.Tinted,
-        color = TangemBadgeColor.Gray,
+        size = TangemBadge.Size.X6,
+        variant = TangemBadge.Variant.Tinted,
+        status = TangemBadge.Status.Neutral,
     )
 }
 
