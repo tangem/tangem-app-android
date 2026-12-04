@@ -173,8 +173,11 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         isSuccessShown.value = true
     }
 
-    private fun eurAccountDestination(): OfframpDestination? =
-        params.options.value.destinations.singleOrNull()?.takeIf { params.sourceAccount.isEurAccount }
+    private fun eurAccountDestination(): OfframpDestination? {
+        if (!params.sourceAccount.isEurAccount) return null
+        val options = params.options.value
+        return options.destinations.singleOrNull()
+    }
 
     /** The wizard's address steps open two pickers; warming them here keeps the first tap instant. */
     private fun prefetchResidency() {
