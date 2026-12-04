@@ -546,7 +546,7 @@ internal class CollectiblesNftDetailsModelTest {
         @Test
         fun `GIVEN a sale in progress WHEN physical delivery tapped THEN no sheet is shown`() = runTest {
             // Arrange
-            coEvery { buybackCollectibleUseCase(userWallet, NFT_ADDRESS) } coAnswers { awaitCancellation() }
+            coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
             val model = startModel()
             var shownSheet: CollectiblesNftDetailsBottomSheetConfig? = null
             model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
