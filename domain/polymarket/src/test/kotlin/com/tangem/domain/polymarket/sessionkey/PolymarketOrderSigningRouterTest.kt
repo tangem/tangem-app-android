@@ -20,6 +20,7 @@ import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -44,6 +45,7 @@ internal class PolymarketOrderSigningRouterTest {
     private val sessionKeyStore: PolymarketSessionKeyStore = mockk()
     private val tradingStore: PolymarketSessionKeyTradingStore = mockk(relaxUnitFun = true)
     private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider = mockk()
+    private val operationRunner: PolymarketSessionKeyOperationRunner = mockk()
     private var isOperationInFlight = false
 
     private val router = PolymarketOrderSigningRouter(
@@ -51,7 +53,7 @@ internal class PolymarketOrderSigningRouterTest {
         sessionKeyStore = sessionKeyStore,
         tradingStore = tradingStore,
         sessionCredentialsProvider = sessionCredentialsProvider,
-        operationsInFlight = { isOperationInFlight },
+        operationRunner = operationRunner,
         clock = Clock.fixed(NOW, ZoneOffset.UTC),
     )
 
@@ -62,8 +64,10 @@ internal class PolymarketOrderSigningRouterTest {
             sessionKeyStore,
             tradingStore,
             sessionCredentialsProvider,
+            operationRunner,
         )
         isOperationInFlight = false
+        coEvery { operationRunner.isInFlight(any()) } answers { isOperationInFlight }
     }
 
     @Nested

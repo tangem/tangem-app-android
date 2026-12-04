@@ -19,6 +19,7 @@ dependencies {
     implementation(projects.features.storiesV2.api)
     implementation(projects.features.usedesk.api)
     implementation(projects.features.wallet.api)
+    implementation(projects.store.features.adOffer.api)
 
     /** Core */
     implementation(projects.core.analytics)

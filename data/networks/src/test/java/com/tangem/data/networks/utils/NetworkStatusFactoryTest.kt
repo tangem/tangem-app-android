@@ -12,7 +12,6 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.network.NetworkStatus
 import com.tangem.domain.models.network.NetworkStatus.Amount
-import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.params.ParameterizedTest
@@ -226,10 +225,6 @@ internal class NetworkStatusFactoryTest {
                         currencies.last().id to setOf(),
                     ),
                     source = StatusSource.ACTUAL,
-                    yieldSupplyStatuses = mapOf(
-                        currencies.first().id to null,
-                        currencies.last().id to null,
-                    ),
                 ),
             ),
             createSuccess(
@@ -251,40 +246,6 @@ internal class NetworkStatusFactoryTest {
                         currencies.last().id to setOf(),
                     ),
                     source = StatusSource.ACTUAL,
-                    yieldSupplyStatuses = mapOf(
-                        currencies.first().id to null,
-                        currencies.last().id to null,
-                    ),
-                ),
-            ),
-            createSuccess(
-                result = updateWalletManagerResultFactory.createVerifiedWithSuppliedToken(),
-                currencies = currencies,
-                status = NetworkStatus.Verified(
-                    address = NetworkAddress.Single(
-                        defaultAddress = NetworkAddress.Address(
-                            value = "0x1",
-                            type = NetworkAddress.Address.Type.Primary,
-                        ),
-                    ),
-                    amounts = mapOf(
-                        currencies.first().id to Amount.NotFound,
-                        currencies.last().id to Amount.Loaded(BigDecimal.ONE),
-                    ),
-                    pendingTransactions = mapOf(
-                        currencies.first().id to setOf(txInfo),
-                        currencies.last().id to setOf(),
-                    ),
-                    source = StatusSource.ACTUAL,
-                    yieldSupplyStatuses = mapOf(
-                        currencies.first().id to null,
-                        currencies.last().id to YieldSupplyStatus(
-                            isActive = true,
-                            isInitialized = true,
-                            isAllowedToSpend = false,
-                            effectiveProtocolBalance = BigDecimal.ONE,
-                        ),
-                    ),
                 ),
             ),
             // endregion

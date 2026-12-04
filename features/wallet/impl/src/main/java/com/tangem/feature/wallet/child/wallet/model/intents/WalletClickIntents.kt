@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.child.wallet.model.intents
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.exchange.RampStateManager
@@ -107,7 +106,9 @@ internal class WalletClickIntents @Inject constructor(
     }
 
     fun onAddFundsClick(userWalletId: UserWalletId) {
-        analyticsEventHandler.send(MainScreenAnalyticsEvent.ButtonAddFunds(status = AnalyticsParam.Status.Success))
+        analyticsEventHandler.send(
+            WalletScreenAnalyticsEvent.MainScreen.ButtonAddFunds(status = AnalyticsParam.Status.Success),
+        )
         router.openAddFunds(userWalletId)
     }
 
@@ -116,7 +117,7 @@ internal class WalletClickIntents @Inject constructor(
         val areActionsAvailable = selectedWallet?.areActionsAvailable != false
 
         analyticsEventHandler.send(
-            MainScreenAnalyticsEvent.ButtonTransfer(
+            WalletScreenAnalyticsEvent.MainScreen.ButtonTransfer(
                 status = if (areActionsAvailable) AnalyticsParam.Status.Success else AnalyticsParam.Status.Error,
             ),
         )

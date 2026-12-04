@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.res.TangemTheme
 import kotlinx.collections.immutable.ImmutableList
@@ -23,6 +24,7 @@ internal sealed interface CollectiblesMachineDetailsUM {
         val details: ImmutableList<DetailUM>,
         val prizePool: PrizePoolUM,
         val footer: FooterUM,
+        val recentOpenings: RecentOpeningsUM = RecentOpeningsUM.Hidden,
     ) : CollectiblesMachineDetailsUM
 
     /** @property isReloading a retry is in flight; the error stays with a spinner in its button */
@@ -60,6 +62,36 @@ internal sealed interface CollectiblesMachineDetailsUM {
         }
     }
 
+    @Immutable
+    sealed interface RecentOpeningsUM {
+
+        /** The block is toggled off, or its load has not started yet */
+        data object Hidden : RecentOpeningsUM
+
+        data object Loading : RecentOpeningsUM
+
+        data class Content(val items: ImmutableList<RecentOpeningUM>) : RecentOpeningsUM
+
+        data class Error(val message: TextReference, val onReloadClick: () -> Unit) : RecentOpeningsUM
+    }
+
+    /**
+     * A collectible someone has just pulled from this pack.
+     *
+     * @property owner who opened the pack, e.g. `by DcKw9...aF90`
+     * @property value the collectible's value, tinted by its tier
+     * @property openedAgo how long ago the pack was opened, e.g. `24s ago`
+     */
+    data class RecentOpeningUM(
+        val id: String,
+        val imageUrl: String?,
+        val title: TextReference,
+        val owner: TextReference,
+        val value: TangemBadgeUM,
+        val openedAgo: TextReference,
+        val onClick: () -> Unit,
+    )
+
     data class DetailUM(val id: String, val label: TextReference, val value: TextReference)
 
     @Immutable
@@ -69,11 +101,11 @@ internal sealed interface CollectiblesMachineDetailsUM {
 
         /**
          * @property rows collectibles laid out two per row; a row is one item of the screen's lazy list
-         * @property isLoadingNextPage whether the footer loader of the next page is shown
+         * @property nextPage footer of the list: nothing, a loader or a retry for the page that failed
          */
         data class Content(
             val rows: ImmutableList<PrizeRowUM>,
-            val isLoadingNextPage: Boolean,
+            val nextPage: NextPageUM,
         ) : PrizePoolUM
 
         /** @property isReloading a retry is in flight; the error stays with a spinner in its button */
@@ -82,6 +114,16 @@ internal sealed interface CollectiblesMachineDetailsUM {
             val onReloadClick: () -> Unit,
             val isReloading: Boolean = false,
         ) : PrizePoolUM
+    }
+
+    @Immutable
+    sealed interface NextPageUM {
+
+        data object Idle : NextPageUM
+
+        data object Loading : NextPageUM
+
+        data class Error(val message: TextReference, val onRetryClick: () -> Unit) : NextPageUM
     }
 
     /** @property id id of the first collectible in the row — the row's stable identity as a list item */

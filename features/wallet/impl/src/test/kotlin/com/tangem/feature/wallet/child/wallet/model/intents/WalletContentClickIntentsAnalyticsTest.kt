@@ -1,10 +1,13 @@
 package com.tangem.feature.wallet.child.wallet.model.intents
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.wallet.presentation.router.InnerWalletRouter
+import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import io.mockk.every
 import io.mockk.mockk
@@ -64,4 +67,62 @@ internal class WalletContentClickIntentsAnalyticsTest {
             verify(exactly = 1) { router.openAddAndManageBottomSheet(userWalletId = userWalletId) }
             verify(exactly = 0) { router.openOrganizeTokensScreen(any()) }
         }
+
+    @Test
+    fun `GIVEN an account WHEN expand clicked THEN account show tokens is sent`() {
+        // Arrange
+        val implementor = createImplementor()
+
+        // Act
+        implementor.onAccountExpandClick(account = mockk(relaxed = true))
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(WalletScreenAnalyticsEvent.MainScreen.AccountShowTokens()) }
+    }
+
+    @Test
+    fun `GIVEN an account WHEN collapse clicked THEN account hide tokens is sent`() {
+        // Arrange
+        val implementor = createImplementor()
+
+        // Act
+        implementor.onAccountCollapseClick(account = mockk(relaxed = true))
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(WalletScreenAnalyticsEvent.MainScreen.AccountHideTokens()) }
+    }
+
+    @Test
+    fun `GIVEN main screen WHEN scan QR clicked THEN QR scan event is sent and scanner opened`() {
+        // Arrange
+        val implementor = createImplementor()
+
+        // Act
+        implementor.onScanQrClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(WalletScreenAnalyticsEvent.MainScreen.ButtonQrScan()) }
+        verify(exactly = 1) { router.openQrScanner() }
+    }
+
+    @Test
+    fun `GIVEN a yield promo WHEN clicked THEN yield promo clicked with token and blockchain is sent`() {
+        // Arrange
+        val implementor = createImplementor()
+        val currency = MockCryptoCurrencyFactory().ethereum
+        val status = mockk<CryptoCurrencyStatus> { every { this@mockk.currency } returns currency }
+
+        // Act
+        implementor.onYieldPromoClicked(accountId = mockk(relaxed = true), cryptoCurrencyStatus = status, apy = "4.5")
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                WalletScreenAnalyticsEvent.MainScreen.YieldPromoClicked(
+                    token = currency.symbol,
+                    blockchain = currency.network.name,
+                ),
+            )
+        }
+    }
 }

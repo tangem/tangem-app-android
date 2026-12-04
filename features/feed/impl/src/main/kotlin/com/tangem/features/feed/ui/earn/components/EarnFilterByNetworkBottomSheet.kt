@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
-import com.tangem.core.ui.ds.checkbox.TangemCheckbox
+import com.tangem.core.ui.ds2.checkbox.TangemCheckmark
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
 import com.tangem.core.ui.extensions.TextReference
@@ -111,12 +111,12 @@ private fun NetworksTypesBlock(
                 )
 
                 if (item.isSelected) {
-                    TangemCheckbox(
+                    TangemCheckmark(
                         modifier = Modifier
                             .padding(start = 8.dp)
                             .layoutId(layoutId = TangemRowLayoutId.TAIL),
-                        isChecked = true,
-                        onCheckedChange = { onOptionClick(item) },
+                        checked = true,
+                        onCheckedChange = null,
                     )
                 }
             }
@@ -171,12 +171,12 @@ private fun SpecificNetworksBlock(
                     )
 
                     if (item.isSelected) {
-                        TangemCheckbox(
+                        TangemCheckmark(
                             modifier = Modifier
                                 .padding(start = 8.dp)
                                 .layoutId(layoutId = TangemRowLayoutId.TAIL),
-                            isChecked = true,
-                            onCheckedChange = { onOptionClick(item) },
+                            checked = true,
+                            onCheckedChange = null,
                         )
                     }
                 }

@@ -5,8 +5,10 @@ import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
 import com.tangem.domain.tangempay.model.CustomerInfo
 import com.tangem.spend.datasource.tangempay.models.response.BalanceResponse
 import com.tangem.spend.datasource.tangempay.models.response.CustomerMeResponse
+import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
 /**
  * Covers what proves an account exists: `payment_account`, the product instances and the `cards[]` payload
@@ -93,11 +95,45 @@ internal class CustomerInfoConverterAccountTest {
                 status = CustomerInfo.ProductInstance.Status.UNKNOWN,
                 specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.UNKNOWN,
                 paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.UNKNOWN,
+                bankingAccountCurrency = null,
             ),
         )
         assertThat(info.cardProductInstances).isEmpty()
         assertThat(info.moneyAccountProductInstance).isNull()
     }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN banking account currency WHEN convert THEN mapped to domain currency`(model: BankingCurrencyModel) {
+        // Arrange
+        val result = result(
+            paymentAccount = null,
+            productInstances = listOf(
+                productInstance(
+                    status = CustomerMeResponse.ProductInstance.Status.ACTIVE,
+                    bankingAccountCurrency = model.raw,
+                ),
+            ),
+        )
+
+        // Act
+        val info = CustomerInfoConverter.convert(result)
+
+        // Assert
+        assertThat(info.productInstances.single().bankingAccountCurrency).isEqualTo(model.expected)
+    }
+
+    internal data class BankingCurrencyModel(
+        val raw: String?,
+        val expected: CustomerInfo.ProductInstance.BankingAccountCurrency?,
+    )
+
+    private fun provideTestModels() = listOf(
+        BankingCurrencyModel(raw = "USD", expected = CustomerInfo.ProductInstance.BankingAccountCurrency.USD),
+        BankingCurrencyModel(raw = "eur", expected = CustomerInfo.ProductInstance.BankingAccountCurrency.EUR),
+        BankingCurrencyModel(raw = "GBP", expected = CustomerInfo.ProductInstance.BankingAccountCurrency.UNKNOWN),
+        BankingCurrencyModel(raw = null, expected = null),
+    )
 
     private fun result(
         paymentAccount: CustomerMeResponse.PaymentAccount?,
@@ -120,6 +156,7 @@ internal class CustomerInfoConverterAccountTest {
         status: CustomerMeResponse.ProductInstance.Status,
         specificationDataType: CustomerMeResponse.ProductInstance.SpecificationDataType =
             CustomerMeResponse.ProductInstance.SpecificationDataType.CARD,
+        bankingAccountCurrency: String? = null,
     ) =
         CustomerMeResponse.ProductInstance(
             id = "pi_1",
@@ -132,6 +169,7 @@ internal class CustomerInfoConverterAccountTest {
             adminCardLimit = null,
             paymentAccountType = null,
             specificationDataType = specificationDataType,
+            bankingAccountCurrency = bankingAccountCurrency,
         )
 
     private fun card(id: String) = CustomerMeResponse.Card(

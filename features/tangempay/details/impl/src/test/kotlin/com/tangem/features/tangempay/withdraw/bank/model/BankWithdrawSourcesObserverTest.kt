@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.PaymentNetworkStatus
@@ -361,7 +362,11 @@ internal class BankWithdrawSourcesObserverTest {
         )
 
         private fun emitMoneyStatus(value: MoneyAccountStatusValue) {
-            every { moneyAccountStatusSupplier(userWalletId) } returns flowOf(moneyAccountStatus(userWalletId, value))
+            every {
+                moneyAccountStatusSupplier(
+                    userWalletId, USD,
+                )
+            } returns flowOf(moneyAccountStatus(userWalletId, value))
         }
     }
 

@@ -13,8 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.UnableToLoadData
-import com.tangem.core.ui.ds.TangemPagerIndicator
-import com.tangem.core.ui.ds.TangemPagerIndicatorColors
+import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.extensions.dropWhenNoRoom
 import com.tangem.core.ui.res.*
 import com.tangem.features.feed.ui.news.details.components.ArticleDetail
@@ -23,8 +22,6 @@ import com.tangem.features.feed.ui.news.details.state.ArticlesStateUM
 import com.tangem.features.feed.ui.news.details.state.MockArticlesFactory
 import com.tangem.features.feed.ui.news.details.state.NewsDetailsUM
 import dev.chrisbanes.haze.rememberHazeState
-
-private const val PAGER_BG_ALPHA = .1f
 
 private val PagerIndicatorMinRoom = 8.dp
 
@@ -112,17 +109,16 @@ private fun Content(contentPadding: PaddingValues, state: NewsDetailsUM, backgro
                             .fillMaxSize()
                             .padding(top = contentPadding.calculateTopPadding()),
                     ) {
-                        TangemPagerIndicator(
-                            pagerState = pagerState,
-                            modifier = Modifier
-                                .dropWhenNoRoom(minRoom = PagerIndicatorMinRoom)
-                                .align(Alignment.BottomCenter)
-                                .windowInsetsPadding(WindowInsets.navigationBars),
-                            colors = TangemPagerIndicatorColors.copy(
-                                overlay = TangemTheme.colors3.bg.transparent.secondary.copy(PAGER_BG_ALPHA),
-                            ),
-                            hazeState = localHaze,
-                        )
+                        CompositionLocalProvider(LocalHazeState provides localHaze) {
+                            TangemPagination(
+                                pagerState = pagerState,
+                                modifier = Modifier
+                                    .dropWhenNoRoom(minRoom = PagerIndicatorMinRoom)
+                                    .align(Alignment.BottomCenter)
+                                    .windowInsetsPadding(WindowInsets.navigationBars),
+                                background = TangemPagination.Background.Material,
+                            )
+                        }
                     }
                 }
             }

@@ -1337,6 +1337,7 @@ internal class TangemPayOrderCardDataModelTest : TangemPayModelTestBase() {
         status = CustomerInfo.ProductInstance.Status.ACTIVE,
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.CARD,
         paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_CARD,
+        bankingAccountCurrency = null,
     )
 
     private fun sourceCard(embossName: String?) = CustomerInfo.CardInfo(

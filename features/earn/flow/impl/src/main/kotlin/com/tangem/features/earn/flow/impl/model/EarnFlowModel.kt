@@ -660,7 +660,7 @@ internal class EarnFlowModel @Inject constructor(
     }
 
     private fun explorerUrlOf(result: EarnResult, ref: EarnTxRef): String? =
-        if (result.isExplorerShown) links.explorerUrl(ref, params.product.currency) else null
+        if (result.isExplorerShown) links.explorerUrl(txHash = ref.id, currency = params.product.currency) else null
 
     private fun onSigningFailed(error: SendTransactionError) {
         state.update { it.copy(signing = EarnSigningState.Idle) }

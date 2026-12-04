@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.res.TangemTheme
 
@@ -118,11 +120,12 @@ private fun PaginationItem(slot: Int, scale: Float, alpha: Float, isActive: Bool
         animationSpec = ColorTransition,
         label = "paginationItemColor",
     )
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
 
     Box(
         modifier = Modifier
             .size(ITEM_SIZE_DP.dp)
-            .graphicsLayer { translationX = translation.dp.toPx() }
+            .graphicsLayer { translationX = direction * translation.dp.toPx() }
             .drawBehind {
                 drawCircle(
                     color = color,

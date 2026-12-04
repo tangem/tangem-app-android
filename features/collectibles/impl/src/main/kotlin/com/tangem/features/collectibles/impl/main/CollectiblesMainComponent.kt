@@ -8,6 +8,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.essenty.backhandler.BackCallback
+import com.arkivanov.essenty.lifecycle.doOnResume
 import com.arkivanov.essenty.lifecycle.subscribe
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,6 +19,7 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesRegionRestrictionsSheetComponent
 import com.tangem.features.collectibles.impl.addfunds.CollectiblesAddFundsComponent
 import com.tangem.features.collectibles.impl.discovery.CollectiblesDiscoveryComponent
@@ -52,6 +54,8 @@ internal class CollectiblesMainComponent @AssistedInject constructor(
     )
 
     init {
+        // Onboarding installs Main under Stories, so the screen is seen only on its first resume
+        lifecycle.doOnResume(isOneTime = true, block = model::onScreenShown)
         lifecycle.subscribe(onResume = model::onScreenResumed, onPause = model::onScreenPaused)
         backHandler.register(BackCallback(onBack = ::onBack))
     }
@@ -144,7 +148,7 @@ internal class CollectiblesMainComponent @AssistedInject constructor(
         discoveryComponent.onRefresh()
     }
 
-    data class Params(val userWalletId: UserWalletId)
+    data class Params(val userWalletId: UserWalletId, val entrySource: CollectiblesEntrySource)
 
     @AssistedFactory
     interface Factory {
