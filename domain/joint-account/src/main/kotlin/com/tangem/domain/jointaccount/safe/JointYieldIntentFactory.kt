@@ -63,6 +63,21 @@ class JointYieldIntentFactory(
         )
     }
 
+    /** A transfer of a token in Yield Mode: only its module can take the supplied part back from the provider */
+    suspend fun send(
+        userWalletId: UserWalletId,
+        token: CryptoCurrency.Token,
+        recipient: String,
+        amountWei: BigInteger,
+    ): Either<JointOperationCreateError, JointYieldIntent.Send> = either {
+        JointYieldIntent.Send(
+            tokenContract = token.contractAddress,
+            moduleAddress = readModuleAddress(userWalletId = userWalletId, token = token).bind(),
+            recipient = recipient,
+            amountWei = amountWei,
+        )
+    }
+
     private suspend fun readState(
         userWalletId: UserWalletId,
         token: CryptoCurrency.Token,
