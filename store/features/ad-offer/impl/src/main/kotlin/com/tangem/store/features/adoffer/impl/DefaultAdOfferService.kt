@@ -3,6 +3,7 @@ package com.tangem.store.features.adoffer.impl
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.store.features.adoffer.api.AdOfferService
+import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +35,7 @@ internal sealed interface AdOfferState {
     data object Resolving : AdOfferState
     data class Loading(val key: AdOfferKey) : AdOfferState
     data class Ready(val offer: AdOffer) : AdOfferState
-    data class Shown(val key: AdOfferKey) : AdOfferState
+    data class Shown(val offer: AdOffer) : AdOfferState
 }
 
 @Singleton
@@ -86,6 +87,14 @@ internal class DefaultAdOfferService @Inject constructor(
         isStartOfferAwaited.set(true)
     }
 
+    override fun startScreenOffer(): AdOfferUM? = when (val current = state.value) {
+        is AdOfferState.Ready -> current.offer.toUM()
+        is AdOfferState.Shown -> current.offer.toUM()
+        else -> null
+    }
+
+    override fun claimStartScreenOffer(offerKey: String): Boolean = AdOfferKey.from(offerKey)?.let(::claim) == true
+
     fun receive(key: AdOfferKey) {
         events.trySend(Event.KeyReceived(key))
     }
@@ -96,7 +105,11 @@ internal class DefaultAdOfferService @Inject constructor(
 
     fun claim(key: AdOfferKey): Boolean {
         val previous = state.getAndUpdate { current ->
-            if (current is AdOfferState.Ready && current.offer.key == key) AdOfferState.Shown(key) else current
+            if (current is AdOfferState.Ready && current.offer.key == key) {
+                AdOfferState.Shown(current.offer)
+            } else {
+                current
+            }
         }
         val isClaimed = previous is AdOfferState.Ready && previous.offer.key == key
         if (isClaimed) events.trySend(Event.OfferShown(key))
