@@ -383,6 +383,7 @@ class AccountCreationTest : BaseTestCase() {
                 onDetailsScreen { topAppBarBackButton.clickWithAssertion() }
             }
 
+            step("Pull to refresh 'Main' screen") { pullToRefreshMainScreen() }
             step("Scroll to account '$createdAccountName' once the main screen has loaded") {
                 scrollToAccountOnLoadedMainScreen(createdAccountName)
             }
