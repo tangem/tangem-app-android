@@ -205,9 +205,6 @@ private const val SKELETON_ROWS_COUNT = 5
 
 /** A [TangemRow] with a [THUMBNAIL_HEIGHT] start slot and the default 16dp paddings. */
 private val ROW_HEIGHT = 72.dp
-
-// /** Only bounds the nested lazy list inside the scrollable screen; the list itself wraps its rows. */
-// private val LIST_MAX_HEIGHT = 1000.dp
 private val THUMBNAIL_WIDTH = 24.dp
 private val THUMBNAIL_HEIGHT = 40.dp
 private val IMAGE_RADIUS = 4.dp
