@@ -22,6 +22,7 @@ import com.tangem.feature.swap.mcp.holdings.ExchangeIntentHoldings
 import com.tangem.feature.swap.mcp.holdings.ExchangeIntentHoldingsResolver
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.mcp.ExchangeIntentComponent
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Job
@@ -230,18 +231,21 @@ internal class ExchangeIntentModel @Inject constructor(
 
     private fun onToTransactions(walletId: UserWalletId, currency: CryptoCurrency) {
         if (!finish()) return
-        val route = AppRoute.CurrencyDetails(userWalletId = walletId, currency = currency)
+        val route = TokenDetailsFeatureEntry(userWalletId = walletId, currency = currency)
 
+        // The sheet lives in its own slot: the root stack is changed as it is, then the sheet is dismissed. A token
+        // screen in the stack is matched by wallet and currency, as it may carry a navigation action
         router.navigate(
             transformer = { stack ->
-                val withoutSheet = stack.dropLast(1)
-                when {
-                    route in withoutSheet -> withoutSheet.take(withoutSheet.lastIndexOf(route) + 1)
-                    else -> withoutSheet + route
-                }
+                val index = stack.indexOfLast { it is TokenDetailsFeatureEntry && it.isScreenOf(walletId, currency) }
+                if (index == -1) stack + route else stack.take(index + 1)
             },
         )
+        router.pop()
     }
+
+    private fun TokenDetailsFeatureEntry.isScreenOf(walletId: UserWalletId, currency: CryptoCurrency): Boolean =
+        userWalletId == walletId && this.currency.id == currency.id
 
     /** Opens Swap in place of an open one, unless that one is an account flow: it is a different one using Swap. */
     private fun openSwap(route: SwapFeatureEntry) {
