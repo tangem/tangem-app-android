@@ -62,7 +62,7 @@ internal class PredictionsBlockComponentTest {
     @BeforeEach
     fun setUp() {
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns bannerVideo
-        every { bannerVideo.state } returns MutableStateFlow(mockk())
+        every { bannerVideo.state } returns MutableStateFlow(mockk(relaxed = true))
         lifecycle.doOnDestroy(instanceKeeper::destroy)
     }
 

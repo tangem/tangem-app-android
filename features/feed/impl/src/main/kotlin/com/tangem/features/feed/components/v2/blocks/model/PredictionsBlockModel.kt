@@ -4,10 +4,14 @@ import androidx.compose.runtime.Stable
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.media.LoopingVideoController
-import com.tangem.core.media.LoopingVideoState
-import com.tangem.core.media.VideoFrameSize
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.pushZooming
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.polymarket.usecase.ObservePredictionsFeedAvailabilityUseCase
+import com.tangem.features.feed.components.v2.blocks.PredictionsBlockComponent
 import com.tangem.features.feed.impl.R
+import com.tangem.features.feed.ui.v2.state.FeedVideoBannerUM
+import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.api.PredictionsAvailability
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -17,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -26,10 +29,11 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PredictionsBlockModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
+    private val router: Router,
     private val predictionsAvailability: PredictionsAvailability,
     private val observePredictionsFeedAvailability: ObservePredictionsFeedAvailabilityUseCase,
     featureToggles: PolymarketFeatureToggles,
-    private val videoFactory: LoopingVideoController.Factory,
+    videoFactory: LoopingVideoController.Factory,
 ) : Model() {
 
     val isVisible: StateFlow<Boolean>
@@ -37,15 +41,22 @@ internal class PredictionsBlockModel @Inject constructor(
 
     val isVideoBannerEnabled: Boolean = featureToggles.isPolymarketPhaseTwoEnabled
 
-    val bannerVideoState: StateFlow<LoopingVideoState?>
-        field = MutableStateFlow(null)
+    private val banner = FeedVideoBannerController(
+        videoFactory = videoFactory,
+        scope = modelScope,
+        spec = FeedVideoBannerSpec(
+            caption = resourceReference(R.string.prediction_feed_banner_caption),
+            message = resourceReference(R.string.prediction_feed_banner_message),
+            poster = R.drawable.ill_polymarket_feed_banner_poster,
+            video = R.raw.polymarket_feed_banner,
+            diagnosticsSubject = "Polymarket feed banner video",
+        ),
+        onClick = ::onClick,
+    )
 
-    val isBannerVideoShown: StateFlow<Boolean>
-        field = MutableStateFlow(false)
+    val bannerState: StateFlow<FeedVideoBannerUM> = banner.state
 
     private val isExperimentOn = MutableStateFlow(false)
-
-    private var bannerVideo: LoopingVideoController? = null
 
     init {
         isExperimentOn
@@ -62,36 +73,20 @@ internal class PredictionsBlockModel @Inject constructor(
     }
 
     fun onBannerVideoConditionsChange(conditions: BannerVideoConditions) {
-        if (!isVideoBannerEnabled || !modelScope.isActive) return
-        if (conditions.isShown) createBannerVideoIfAbsent()
-        isBannerVideoShown.value = conditions.isShown
-        bannerVideo?.setRunning(isRunning = conditions.isRunning)
+        if (!isVideoBannerEnabled) return
+        banner.onConditionsChange(conditions)
     }
 
-    fun hideBannerVideo() {
-        isBannerVideoShown.value = false
-        bannerVideo?.setRunning(isRunning = false)
+    fun onClick() {
+        banner.hide()
+        router.pushZooming(
+            route = PolymarketFeatureEntry(),
+            sourceKey = PredictionsBlockComponent.SHARED_TRANSITION_KEY,
+        )
     }
 
     override fun onDestroy() {
-        bannerVideo?.release()
+        banner.release()
         super.onDestroy()
-    }
-
-    private fun createBannerVideoIfAbsent() {
-        if (bannerVideo != null) return
-        val video = videoFactory.create(
-            scope = modelScope,
-            videoRes = R.raw.polymarket_feed_banner,
-            frameSize = BANNER_VIDEO_SIZE,
-            diagnosticsSubject = BANNER_VIDEO_DIAGNOSTICS_SUBJECT,
-        )
-        bannerVideo = video
-        video.state.onEach { bannerVideoState.value = it }.launchIn(modelScope)
-    }
-
-    private companion object {
-        val BANNER_VIDEO_SIZE = VideoFrameSize(width = 840, height = 840)
-        const val BANNER_VIDEO_DIAGNOSTICS_SUBJECT = "Polymarket feed banner video"
     }
 }

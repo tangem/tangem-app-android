@@ -6,8 +6,10 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
+import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.pushZooming
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
@@ -25,6 +27,8 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.CollectiblesBlockComponent
+import com.tangem.features.feed.impl.R
+import com.tangem.features.feed.ui.v2.state.FeedVideoBannerUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -53,7 +57,23 @@ internal class CollectiblesBlockModel @Inject constructor(
     val portfolioSelectorController: PortfolioSelectorController,
     portfolioFetcherFactory: PortfolioFetcher.Factory,
     featureToggles: CollectiblesFeatureToggles,
+    videoFactory: LoopingVideoController.Factory,
 ) : Model() {
+
+    private val banner = FeedVideoBannerController(
+        videoFactory = videoFactory,
+        scope = modelScope,
+        spec = FeedVideoBannerSpec(
+            caption = resourceReference(R.string.collectibles_entrance_card_title),
+            message = resourceReference(R.string.collectibles_entrance_card_subtitle),
+            poster = R.drawable.ill_collectibles_feed_banner_poster,
+            video = R.raw.collectibles_feed_banner,
+            diagnosticsSubject = "Collectibles feed banner video",
+        ),
+        onClick = ::onClick,
+    )
+
+    val bannerState: StateFlow<FeedVideoBannerUM> = banner.state
 
     val isVisible: StateFlow<Boolean> = if (featureToggles.isCollectiblesEnabled) {
         observeEnterableWallet()
@@ -89,6 +109,15 @@ internal class CollectiblesBlockModel @Inject constructor(
 
     fun onClick() {
         modelScope.launch { enter(getCollectiblesEntryUseCase()) }
+    }
+
+    fun onBannerVideoConditionsChange(conditions: BannerVideoConditions) {
+        banner.onConditionsChange(conditions)
+    }
+
+    override fun onDestroy() {
+        banner.release()
+        super.onDestroy()
     }
 
     private fun enter(entry: Entry) {
@@ -154,6 +183,7 @@ internal class CollectiblesBlockModel @Inject constructor(
             CollectiblesStartRoute.Main
         }
 
+        banner.hide()
         router.pushZooming(
             route = CollectiblesFeatureEntry(
                 userWalletId = userWalletId,
