@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.withdraw.bank.preview.completion
 
 import arrow.core.getOrElse
+import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
@@ -79,6 +80,11 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         val order = readyOrderFor(request)
         if (order == null) {
             checkRecipient(request = request, onState = onState)
+            return
+        }
+        if (!order.isPayableWith(request.token)) {
+            logger.e("MoonPay payout order ${order.id} gave ${order.depositAddress}, not an address of its network")
+            onState(CompletionState.Failed(PreviewFailure.General))
             return
         }
         onState(CompletionState.Sending)
@@ -292,6 +298,9 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         null,
         -> CheckOutcome.Lost
     }
+
+    private fun ReadyOrder.isPayableWith(token: CryptoCurrency.Token): Boolean =
+        runCatching { token.network.toBlockchain().validateAddress(depositAddress) }.getOrDefault(false)
 
     private fun BankWithdrawDraft.toPayoutRequest(): PayoutRequest? {
         val charge = scheduledCharge() ?: return null

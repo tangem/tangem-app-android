@@ -33,7 +33,9 @@ import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransfer
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransferError
 import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.model.toNewBankAccountDetails
+import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
+import com.tangem.features.tangempay.withdraw.bank.paymentToken
 import com.tangem.features.tangempay.withdraw.bank.personalFormValues
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.savedRecipientDraft
@@ -79,7 +81,19 @@ internal class MoonpayBankWithdrawCompletionTest {
     private val launches = mutableListOf<OrderLaunch>()
     private val draft = savedRecipientDraft(
         recipient = bankAccount(id = BANK_ACCOUNT_ID, accountNumber = IBAN, rail = BankRail.SEPA),
-    ).copy(destination = sepaDestination(), networkFee = NETWORK_FEE)
+    ).copy(
+        source = bankWithdrawSource(
+            token = paymentToken(
+                networkId = "base",
+                networkName = "Base",
+                contractAddress = EURC_BASE,
+                symbol = "EURC",
+            ),
+            chainId = BASE_CHAIN_ID,
+        ),
+        destination = sepaDestination(),
+        networkFee = NETWORK_FEE,
+    )
     private val token = requireNotNull(draft.source).token
     private val newRecipientDraft = draft.copy(
         entry = BankWithdrawEntry.NewPersonal,
@@ -610,6 +624,25 @@ internal class MoonpayBankWithdrawCompletionTest {
         }
 
         @Test
+        fun `GIVEN deposit address is not an EVM address WHEN complete THEN nothing signed or reported`() = runTest {
+            // Arrange
+            stubStartOrder(runningOrder(OrderPollingState.Loaded(order(depositAddress = SANDBOX_DEPOSIT_ADDRESS))))
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+            states.clear()
+
+            // Act
+            completion.complete(draft, states::add)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(states).containsExactly(CompletionState.Failed(PreviewFailure.General))
+            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { orderRepository.reportBankOfframpTransferSent(any(), any(), any()) }
+            assertThat(attemptStore.attempts).isEmpty()
+        }
+
+        @Test
         fun `GIVEN no ready order WHEN complete THEN the recipient is checked and nothing is sent`() = runTest {
             // Act
             createCompletion().complete(draft, states::add)
@@ -827,6 +860,9 @@ internal class MoonpayBankWithdrawCompletionTest {
         const val SECOND_ORDER_ID = "order-2"
         const val IBAN = "DE89 3704 0044 0532 0130 00"
         const val DEPOSIT_ADDRESS = "0x000000000000000000000000000000000000000a"
+        const val SANDBOX_DEPOSIT_ADDRESS = "0xSANDBOX280000000DoNotSend0000000000"
+        const val EURC_BASE = "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42"
+        const val BASE_CHAIN_ID = 8453L
         const val ACCOUNT_ADDRESS = "0x0000000000000000000000000000000000000001"
         const val TX_HASH = "0xhash"
         const val EIP712_HASH = "0xaaaa"
