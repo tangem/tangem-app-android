@@ -7,7 +7,6 @@ import com.tangem.blockchainsdk.utils.amountToCreateAccount
 import com.tangem.data.walletmanager.utils.SdkAddressToAddressConverter
 import com.tangem.data.walletmanager.utils.TransactionDataToTxHistoryItemConverter
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.utils.logging.TangemLogger
 import java.math.BigDecimal
 
@@ -110,25 +109,19 @@ internal class UpdateWalletManagerResultFactory {
                     value = value,
                 )
             }
+            is AmountType.TokenYieldSupply -> {
+                val value = getCurrencyAmountValue(amount) ?: return null
+
+                UpdateWalletManagerResult.CryptoCurrencyAmount.Token.BasicToken(
+                    currencyRawId = type.token.id?.let(CryptoCurrency::RawID),
+                    contractAddress = type.token.contractAddress,
+                    value = value,
+                )
+            }
             is AmountType.Coin -> {
                 val value = getCurrencyAmountValue(amount) ?: return null
 
                 UpdateWalletManagerResult.CryptoCurrencyAmount.Coin(value = value)
-            }
-            is AmountType.TokenYieldSupply -> {
-                val value = getCurrencyAmountValue(amount) ?: return null
-
-                UpdateWalletManagerResult.CryptoCurrencyAmount.Token.YieldSupplyToken(
-                    value = value,
-                    currencyRawId = type.token.id?.let(CryptoCurrency::RawID),
-                    contractAddress = type.token.contractAddress,
-                    yieldSupplyStatus = YieldSupplyStatus(
-                        isActive = type.isActive,
-                        isInitialized = type.isInitialized,
-                        isAllowedToSpend = type.isAllowedToSpend,
-                        effectiveProtocolBalance = type.effectiveProtocolBalance,
-                    ),
-                )
             }
             is AmountType.FeeResource,
             is AmountType.Reserve,

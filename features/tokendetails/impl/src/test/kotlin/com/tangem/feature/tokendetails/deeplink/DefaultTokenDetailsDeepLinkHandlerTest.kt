@@ -19,6 +19,7 @@ import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.tokens.model.details.NavigationAction
 import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.TRANSACTION_ID_KEY
@@ -193,7 +194,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["swap_status_update", "onramp_status_update"])
+    @ValueSource(strings = ["swap_status_update", "onramp_status_update", "vault_withdrawal_returned"])
     fun `GIVEN type WHEN handle deeplink THEN token details deeplink triggered`(type: String) = runTest {
         val queryParams = mapOf(
             "user_wallet_id" to "011",
@@ -259,6 +260,63 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             // Assert
             assertThat(stack.last()).isEqualTo(expectedRoute)
             coVerify(exactly = 0) { tokenDetailsDeepLinkActionTrigger.trigger(any()) }
+        }
+
+    @Test
+    fun `GIVEN completed vault withdrawal push WHEN handle deeplink THEN its result opens over token details`() =
+        runTest {
+            // Arrange
+            val queryParams = defaultQueryParams() +
+                (TRANSACTION_ID_KEY to "tx-1") +
+                (TYPE_KEY to "vault_withdrawal_completed")
+            val userWalletId = UserWalletId("011")
+            val expectedCryptoCurrency = mockCryptoCurrency()
+            mockMultiCurrencyWallet(userWalletId)
+            coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns AccountList.empty(
+                userWalletId = userWalletId,
+                cryptoCurrencies = listOf(expectedCryptoCurrency),
+            )
+            val expectedResult = EarnFeatureEntry(
+                userWalletId = userWalletId,
+                cryptoCurrency = expectedCryptoCurrency,
+                source = EarnFeatureEntry.Source.Deeplink,
+                start = EarnFeatureEntry.Start.FinishedTx(transactionId = "tx-1"),
+            )
+
+            // Act
+            createHandler(scope = this, queryParams)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(stack).containsExactly(
+                WalletFeatureEntry,
+                TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = expectedCryptoCurrency),
+                expectedResult,
+            ).inOrder()
+            verify(exactly = 1) { walletDeepLinkActionTrigger.selectWallet(userWalletId) }
+        }
+
+    @Test
+    fun `GIVEN completed vault withdrawal push without its id WHEN handle deeplink THEN only token details open`() =
+        runTest {
+            // Arrange
+            val userWalletId = UserWalletId("011")
+            val expectedCryptoCurrency = mockCryptoCurrency()
+            mockMultiCurrencyWallet(userWalletId)
+            coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns AccountList.empty(
+                userWalletId = userWalletId,
+                cryptoCurrencies = listOf(expectedCryptoCurrency),
+            )
+
+            // Act
+            createHandler(scope = this, defaultQueryParams() + (TYPE_KEY to "vault_withdrawal_completed"))
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(stack).containsExactly(
+                WalletFeatureEntry,
+                TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = expectedCryptoCurrency),
+            ).inOrder()
         }
 
     @Test
@@ -359,7 +417,16 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         }
 
     @ParameterizedTest
-    @ValueSource(strings = ["income_transaction", "promo", "unknown", "joint_tx_sent", "support_message"])
+    @ValueSource(
+        strings = [
+            "income_transaction",
+            "promo",
+            "unknown",
+            "joint_tx_sent",
+            "support_message",
+            "vault_withdrawal_completed",
+        ],
+    )
     fun `GIVEN type WHEN handle deeplink THEN token details deeplink not triggered`(type: String) = runTest {
         val queryParams = mapOf(
             "user_wallet_id" to "011",

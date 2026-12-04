@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.ui.components.haze.hazeSourceTangem
-import com.tangem.core.ui.ds.TangemPagerIndicator
+import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds2.button.Back
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
@@ -410,7 +410,7 @@ private fun TangemPayCardSwipePager(
                     CardDetailsPage(controller = controllers[page])
                 }
 
-                TangemPagerIndicator(
+                TangemPagination(
                     pagerState = pagerState,
                     modifier = Modifier.padding(top = 12.dp),
                 )

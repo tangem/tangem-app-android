@@ -434,7 +434,6 @@ internal class StakingContributionProviderTest {
                 ),
                 amounts = emptyMap(),
                 pendingTransactions = emptyMap(),
-                yieldSupplyStatuses = emptyMap(),
                 source = StatusSource.ACTUAL,
             ),
         )

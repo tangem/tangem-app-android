@@ -158,7 +158,7 @@ internal class TesterActivity : ComposeActivity() {
 
             composable(route = TesterScreen.TESTER_ACTIONS.name) {
                 val viewModel = hiltViewModel<TesterActionsViewModel>().apply {
-                    setupNavigation(innerTesterRouter)
+                    setupNavigation(innerTesterRouter, appFinisher)
                 }
 
                 TesterActionsScreen(state = viewModel.uiState)

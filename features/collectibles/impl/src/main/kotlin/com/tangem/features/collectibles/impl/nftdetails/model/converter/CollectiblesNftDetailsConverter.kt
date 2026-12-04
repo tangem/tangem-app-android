@@ -22,7 +22,10 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
-internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean) {
+internal class CollectiblesNftDetailsConverter(
+    private val isHotWallet: Boolean,
+    private val isOwned: Boolean,
+) {
 
     fun convert(
         nft: CollectibleNft?,
@@ -60,6 +63,7 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
             ),
             details = convertDetails(nft = nft, price = price),
             buyback = convertBuyback(state = buyback, now = now),
+            physicalDelivery = convertPhysicalDelivery(buyback),
             cardAspect = cardAspect,
         )
     }
@@ -102,6 +106,12 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
         CollectibleRarity.UNCOMMON -> R.string.collectibles_machine_tier_uncommon
         CollectibleRarity.RARE -> R.string.collectibles_machine_tier_rare
         CollectibleRarity.EPIC -> R.string.collectibles_machine_tier_epic
+    }
+
+    private fun convertPhysicalDelivery(buyback: BuybackState): CollectiblesNftDetailsUM.PhysicalDeliveryUM? {
+        if (!isOwned) return null
+
+        return CollectiblesNftDetailsUM.PhysicalDeliveryUM(isEnabled = buyback !is BuybackState.InProgress)
     }
 
     private fun convertBuyback(state: BuybackState, now: Instant): BuybackUM? = when (state) {

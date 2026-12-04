@@ -25,6 +25,7 @@ import com.tangem.features.onboarding.v2.addresssync.model.AddressSyncState
 import com.tangem.features.onboarding.v2.addresssync.navigation.AddressSyncStep
 import com.tangem.features.onboarding.v2.addresssync.ui.AddressSyncButtonScreen
 import com.tangem.features.onboarding.v2.addresssync.ui.AddressSyncContent
+import com.tangem.features.onboarding.v2.addresssync.ui.AddressSyncSuccessScreen
 import com.tangem.features.onboarding.v2.addresssync.ui.loading.AddressSyncLoading
 import com.tangem.features.onboarding.v2.design.OnboardingDesign
 import com.tangem.features.onboarding.v2.design.OnboardingStep
@@ -72,21 +73,14 @@ internal class DefaultAddressSyncComponent(
 
     @Composable
     override fun Content(modifier: Modifier) {
-        BackHandler(enabled = true) {
-            onBack()
+        BackHandler {
+            if (childStack.value.active.configuration == AddressSyncStep.SUCCESS) handleExit() else onBack()
         }
 
         val state by model.state.collectAsStateWithLifecycle()
 
         LaunchedEffect(state) {
-            when (state) {
-                AddressSyncState.Exit -> handleExit()
-                is AddressSyncState.Success -> {
-                    val shouldExit = (state as AddressSyncState.Success).shouldExit
-                    if (shouldExit) handleExit()
-                }
-                AddressSyncState.Loading -> Unit
-            }
+            if (state == AddressSyncState.Exit) handleExit()
         }
 
         AddressSyncContent(
@@ -129,6 +123,9 @@ internal class DefaultAddressSyncComponent(
                     )
                     AddressSyncState.Exit -> AddressSyncLoading()
                 }
+            }
+            AddressSyncStep.SUCCESS -> ComposableContentComponent {
+                AddressSyncSuccessScreen(onFinishClick = ::handleExit)
             }
         }
     }

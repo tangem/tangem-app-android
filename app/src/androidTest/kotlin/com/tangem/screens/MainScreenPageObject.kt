@@ -149,6 +149,15 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
             )
     }
 
+    /** Like [scrollToAccount], but matches the row by a substring of its merged text, so a row that also carries a subtitle (token count, members) is found. */
+    @OptIn(ExperimentalTestApi::class)
+    fun scrollToAccountWithSubtitle(accountName: String) {
+        semanticsProvider.onNode(withTestTag(MainScreenTestTags.SCREEN_CONTAINER))
+            .performScrollToNode(
+                withTestTag(MainScreenTestTags.ACCOUNT_LIST_ITEM) and withText(accountName, substring = true),
+            )
+    }
+
     /** Brings the 'Synchronize addresses' button up into the clear: collapsing the header first lifts it above the Markets sheet's bottom overlap, so its tap isn't swallowed by the sheet. */
     @OptIn(ExperimentalTestApi::class)
     fun scrollToSynchronizeAddressesButton() {

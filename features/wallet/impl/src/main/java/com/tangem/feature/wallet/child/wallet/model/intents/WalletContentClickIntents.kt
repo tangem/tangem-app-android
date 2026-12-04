@@ -2,12 +2,12 @@ package com.tangem.feature.wallet.child.wallet.model.intents
 
 import androidx.compose.ui.geometry.Offset
 import arrow.core.getOrElse
+import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.common.ui.expressStatus.ExpressStatusBottomSheetConfig
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
@@ -281,7 +281,7 @@ internal class WalletContentClickIntentsImplementor @Inject constructor(
 
     override fun onYieldPromoClicked(accountId: AccountId, cryptoCurrencyStatus: CryptoCurrencyStatus, apy: String) {
         analyticsEventHandler.send(
-            MainScreenAnalyticsEvent.YieldPromoClicked(
+            WalletScreenAnalyticsEvent.MainScreen.YieldPromoClicked(
                 token = cryptoCurrencyStatus.currency.symbol,
                 blockchain = cryptoCurrencyStatus.currency.network.name,
             ),
@@ -294,13 +294,13 @@ internal class WalletContentClickIntentsImplementor @Inject constructor(
     }
 
     override fun onAccountExpandClick(account: Account) {
-        analyticsEventHandler.send(MainScreenAnalyticsEvent.AccountShowTokens())
+        analyticsEventHandler.send(WalletScreenAnalyticsEvent.MainScreen.AccountShowTokens())
         accountDependencies.expandedAccountsHolder.expandAccount(account.accountId)
         walletEventSender.send(WalletEvent.CollapseBalance)
     }
 
     override fun onAccountCollapseClick(account: Account) {
-        analyticsEventHandler.send(MainScreenAnalyticsEvent.AccountHideTokens())
+        analyticsEventHandler.send(WalletScreenAnalyticsEvent.MainScreen.AccountHideTokens())
         accountDependencies.expandedAccountsHolder.collapseAccount(account.accountId)
     }
 
@@ -447,7 +447,7 @@ internal class WalletContentClickIntentsImplementor @Inject constructor(
     }
 
     override fun onScanQrClick() {
-        analyticsEventHandler.send(MainScreenAnalyticsEvent.ButtonQrScan())
+        analyticsEventHandler.send(WalletScreenAnalyticsEvent.MainScreen.ButtonQrScan())
         router.openQrScanner()
     }
 }

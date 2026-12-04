@@ -155,6 +155,7 @@ dependencies {
     api(projects.features.yieldSupply.api)
     implementation(projects.features.staking.api)
     implementation(projects.features.details.api)
+    implementation(projects.features.forceUpdate.api)
     implementation(projects.features.onramp.api)
     implementation(projects.features.manageTokens.api)
     implementation(projects.features.moneyAccount.details.api)
