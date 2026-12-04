@@ -84,6 +84,7 @@ internal class DexSwapFeeCalculatorTest {
     private val createApprovalTransactionUseCase: CreateApprovalTransactionUseCase = mockk(relaxed = true)
 
     private val dexBump = PatchEthGasLimitForSwap(percentage = PatchEthGasLimitForSwap.DEX_PERCENTAGE)
+    private val yieldBump = PatchEthGasLimitForSwap(percentage = 140)
 
     private val sut: DexSwapFeeCalculator by lazy {
         DexSwapFeeCalculator(
@@ -93,6 +94,7 @@ internal class DexSwapFeeCalculatorTest {
             createTransactionExtrasUseCase = createTransactionExtrasUseCase,
             walletManagersFacade = walletManagersFacade,
             patchEthGasLimitForSwap = dexBump,
+            patchEthGasLimitForYieldSwap = yieldBump,
             wrapYieldSwapCallDataWithUpgradeUseCase = wrapYieldSwapCallDataWithUpgradeUseCase,
             getTronGaslessFeeUseCase = getTronGaslessFeeUseCase,
             isTronGaslessSupportedUseCase = isTronGaslessSupportedUseCase,
@@ -1034,6 +1036,15 @@ internal class DexSwapFeeCalculatorTest {
         gasPrice = BigInteger.valueOf(20_000_000_000),
     )
 
+    private fun ethSpecificChoosableFee() = TransactionFee.Choosable(
+        minimum = ethLegacyFee(),
+        normal = ethLegacyFee(),
+        priority = ethLegacyFee(),
+    )
+
+    private fun Either<GetFeeError, DexFeeResult>.nativeFee(): TransactionFee? =
+        (getOrNull()?.transactionFee as? TransactionFeeResult.Loaded)?.fee
+
     // -------------------------------------------------------------------------
     // TRON
     // -------------------------------------------------------------------------
@@ -1267,17 +1278,13 @@ internal class DexSwapFeeCalculatorTest {
                 gasLimit = any(),
                 gasPrice = any(),
             )
-        } returns TransactionFee.Choosable(
-            minimum = ethLegacyFee(),
-            normal = ethLegacyFee(),
-            priority = ethLegacyFee(),
-        ).right()
+        } returns ethSpecificChoosableFee().right()
 
         // Act
         val result = sut.calculateYield(fromStatus, transaction, yieldModuleAddress = "0xYieldModule")
 
         // Assert
-        assertThat(result.isRight()).isTrue()
+        assertThat(result.nativeFee()).isEqualTo(yieldBump(ethSpecificChoosableFee()))
         coVerify(exactly = 1) {
             getEthSpecificFeeUseCase.invoke(
                 userWallet = any(),
@@ -1322,17 +1329,13 @@ internal class DexSwapFeeCalculatorTest {
                     gasLimit = any(),
                     gasPrice = any(),
                 )
-            } returns TransactionFee.Choosable(
-                minimum = ethLegacyFee(),
-                normal = ethLegacyFee(),
-                priority = ethLegacyFee(),
-            ).right()
+            } returns ethSpecificChoosableFee().right()
 
             // Act
             val result = sut.calculateYield(fromStatus, transaction, yieldModuleAddress = "0xYieldModule")
 
             // Assert
-            assertThat(result.isRight()).isTrue()
+            assertThat(result.nativeFee()).isEqualTo(yieldBump(ethSpecificChoosableFee()))
             coVerify(exactly = 1) {
                 getEthSpecificFeeUseCase.invoke(
                     userWallet = any(),
@@ -1342,6 +1345,27 @@ internal class DexSwapFeeCalculatorTest {
                 )
             }
         }
+
+    @Test
+    fun `GIVEN estimate succeeds WHEN calculateYield THEN fee gets the 40 percent yield gas margin`() = runTest {
+        // Arrange
+        val fromStatus = buildSwapCurrencyStatus(networkRawId = ethNetwork, isCoin = false, yieldSupplyActive = true)
+        val transaction = buildDex(txData = "0xa9059cbb", allowanceContract = "0xSpender")
+        every {
+            createTransactionExtrasUseCase.invoke(callData = any(), network = any(), gasLimit = any(), nonce = any())
+        } returns mockk<TransactionExtras>(relaxed = true).right()
+        coEvery {
+            getFeeUseCase.invoke(userWallet = any(), network = any(), transactionData = any())
+        } returns TransactionFee.Single(normal = ethLegacyFee()).right()
+
+        // Act
+        val result = sut.calculateYield(fromStatus, transaction, yieldModuleAddress = "0xYieldModule")
+
+        // Assert
+        val fee = result.nativeFee() as TransactionFee.Single
+        assertThat(fee).isEqualTo(yieldBump(TransactionFee.Single(normal = ethLegacyFee())))
+        assertThat((fee.normal as Fee.Ethereum.Legacy).gasLimit).isEqualTo(BigInteger.valueOf(140_000))
+    }
 
     @Test
     fun `GIVEN txFrom is the module WHEN calculateYield THEN the fee is estimated from the user's own address`() =
@@ -1836,6 +1860,34 @@ internal class DexSwapFeeCalculatorTest {
                 )
             }
         }
+
+        @Test
+        fun `GIVEN fee resolves to native coin WHEN calculateYieldGasless THEN fee gets the 40 percent yield gas margin`() =
+            runTest {
+                // Arrange
+                val nativeFee = TransactionFee.Single(normal = ethLegacyFee())
+                val nativeFeeExtended = TransactionFeeExtended(
+                    transactionFee = nativeFee,
+                    feeTokenId = mockk(relaxed = true),
+                    nativeFee = nativeFee,
+                )
+                coEvery {
+                    getFeeForGaslessUseCase.invoke(any(), any(), any(), any(), any(), any(), any())
+                } returns nativeFeeExtended.right()
+
+                // Act
+                val result = sut.calculateYieldGasless(
+                    fromSwapCurrencyStatus = fromYieldToken,
+                    transaction = yieldSwap,
+                    yieldModuleAddress = YIELD_MODULE,
+                    selectedToken = null,
+                )
+
+                // Assert
+                val patchedFee = yieldBump(nativeFee)
+                assertThat(result.loadedFee())
+                    .isEqualTo(nativeFeeExtended.copy(transactionFee = patchedFee, nativeFee = patchedFee))
+            }
 
         @ParameterizedTest
         @MethodSource("provideModuleErrorModels")
