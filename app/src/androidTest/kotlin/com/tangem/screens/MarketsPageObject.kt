@@ -1,8 +1,11 @@
 package com.tangem.screens
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.swipeDown
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.MARKETS_MAIN_NETWORK_SUFFIX
 import com.tangem.core.ui.test.BaseButtonTestTags
@@ -22,7 +25,11 @@ import com.tangem.core.res.R as CoreResR
 private val tangemPayBannerMatcher = withClickAction() and
     withAnyDescendant(withText(getResourceString(CoreResR.string.feed_promo_tangem_pay_title)))
 
-class MarketsPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
+private val forYouBlockMatcher = withText(getResourceString(CoreResR.string.for_you_title)) and withClickAction()
+
+private val marketPulseHeaderMatcher = withText(getResourceString(CoreResR.string.markets_pulse_common_title))
+
+class MarketsPageObject(private val semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<MarketsPageObject>(semanticsProvider = semanticsProvider) {
 
     val addAccountBanner: KNode = child {
@@ -105,6 +112,14 @@ class MarketsPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
         useUnmergedTree = true
     }
 
+    val forYouBlock: KNode = child {
+        addSemanticsMatcher(forYouBlockMatcher)
+    }
+
+    fun isForYouBlockDisplayed(): Boolean = isDisplayedIfComposed(forYouBlockMatcher)
+
+    fun isMarketPulseHeaderDisplayed(): Boolean = isDisplayedIfComposed(marketPulseHeaderMatcher)
+
     fun tokenWithTitle(title: String): KNode {
         return child {
             hasTestTag(MarketsTestTags.TOKENS_LIST_ITEM)
@@ -127,6 +142,21 @@ class MarketsPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
         tokenDetailsContent {
             performScrollToNode(hasTestTag(MarketsTestTags.LISTED_ON_BLOCK))
         }
+    }
+
+    fun collapseFeedBySwipeDown() {
+        forYouBlock.performTouchInput {
+            swipeDown(startY = centerY, endY = centerY + visibleSize.height * FEED_COLLAPSE_SWIPE_HEIGHTS)
+        }
+    }
+
+    // Raw Compose on purpose: a Kakao check here waits out Kaspresso's 10 s flaky-safety retry.
+    private fun isDisplayedIfComposed(matcher: SemanticsMatcher): Boolean =
+        semanticsProvider.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() &&
+            semanticsProvider.onNode(matcher).isDisplayed()
+
+    private companion object {
+        const val FEED_COLLAPSE_SWIPE_HEIGHTS = 4f
     }
 }
 
