@@ -7,6 +7,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.currency.balance.BalanceContribution
 import com.tangem.domain.models.network.NetworkAddress
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import java.math.BigDecimal
 
@@ -43,14 +44,13 @@ internal fun currencyStatus(
         fiatAmount = BigDecimal("20"),
         fiatRate = BigDecimal("2"),
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = yieldSupplyStatus,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = NetworkAddress.Single(
             NetworkAddress.Address("address", NetworkAddress.Address.Type.Primary),
         ),
         sources = CryptoCurrencyStatus.Sources(networkSource = networkSource),
-        contributions = contributions,
+        contributions = contributions + listOfNotNull(yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) }),
     )
     return CryptoCurrencyStatus(currency = currency, value = value)
 }

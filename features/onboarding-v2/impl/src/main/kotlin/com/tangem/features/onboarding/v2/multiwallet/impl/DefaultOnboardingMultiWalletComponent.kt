@@ -23,13 +23,15 @@ import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.core.decompose.navigation.inner.InnerNavigation
-import com.tangem.core.decompose.navigation.inner.InnerNavigationState
+import com.tangem.features.onboarding.v2.common.navigation.InnerNavigation
+import com.tangem.features.onboarding.v2.common.navigation.InnerNavigationState
 import com.tangem.core.ui.decompose.ComposableContentComponent
-import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.onboarding.v2.addresssync.AddressSyncComponent
 import com.tangem.features.onboarding.v2.addresssync.DefaultAddressSyncComponent
+import com.tangem.features.onboarding.v2.design.OnboardingDesign
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
+import com.tangem.features.onboarding.v2.stepper.api.OnboardingStepperContributor
+import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.MultiWalletAccessCodeComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.backup.MultiWalletBackupComponent
@@ -45,7 +47,6 @@ import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiW
 import com.tangem.features.onboarding.v2.multiwallet.impl.ui.OnboardingMultiWallet
 import com.tangem.features.onboarding.v2.multiwallet.impl.ui.WalletArtworksState
 import com.tangem.features.onboarding.v2.util.ResetCardsComponent
-import com.tangem.features.pushnotifications.api.PushNotificationsComponent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -57,9 +58,8 @@ internal class DefaultOnboardingMultiWalletComponent @AssistedInject constructor
     @Assisted private val params: OnboardingMultiWalletComponent.Params,
     private val analyticsHandler: AnalyticsEventHandler,
     private val resetCardsComponentFactory: ResetCardsComponent.Factory,
-    private val askBiometryComponentFactory: AskBiometryComponent.Factory,
-    private val pushNotificationsComponentFactory: PushNotificationsComponent.Factory,
-) : OnboardingMultiWalletComponent, AppComponentContext by context {
+    private val onboardingDesign: OnboardingDesign,
+) : OnboardingMultiWalletComponent, OnboardingStepperContributor, AppComponentContext by context {
 
     private val model: OnboardingMultiWalletModel = getOrCreateModel(params)
     private val stackNavigation = StackNavigation<OnboardingMultiWalletState.Step>()
@@ -202,8 +202,7 @@ internal class DefaultOnboardingMultiWalletComponent @AssistedInject constructor
                         isWalletStarted = mode.isWalletStarted,
                     ),
                     onBack = { model.onBack() },
-                    askBiometryComponentFactory = askBiometryComponentFactory,
-                    pushNotificationsComponentFactory = pushNotificationsComponentFactory,
+                    onboardingDesign = onboardingDesign,
                 )
             }
             Done -> error("Unexpected Done state")
@@ -280,6 +279,12 @@ internal class DefaultOnboardingMultiWalletComponent @AssistedInject constructor
     }
 
     private fun openAccessCodeBottomSheet() { bottomSheetNavigation.navigate { } }
+
+    @Composable
+    override fun stepperEndButton(): TopAppBarButtonUM? {
+        val stackState by childStack.subscribeAsState()
+        return (stackState.active.instance as? OnboardingStepperContributor)?.stepperEndButton()
+    }
 
     @OptIn(FaultyDecomposeApi::class)
     @Composable

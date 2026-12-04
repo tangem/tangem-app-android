@@ -10,8 +10,8 @@ import com.tangem.common.ui.tokens.TokenRowStateConverter
 import com.tangem.common.ui.tokens.toTokenIconState
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.token.state.TokenItemState
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.row.header.TangemHeaderRowUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.pluralReference

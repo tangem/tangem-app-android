@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.yield.models.incentives
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class YieldClaimHistoryResponse(
     @Json(name = "chainId") val chainId: Int? = null,
@@ -11,6 +13,7 @@ data class YieldClaimHistoryResponse(
     @Json(name = "claims") val claims: List<YieldClaimHistoryEntryDto>? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class YieldClaimHistoryEntryDto(
     @Json(name = "tokenAddress") val tokenAddress: String? = null,

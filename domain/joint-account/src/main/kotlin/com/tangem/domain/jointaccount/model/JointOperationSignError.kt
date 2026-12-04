@@ -19,8 +19,17 @@ sealed interface JointOperationSignError {
             /** The decoded `SafeTx` differs from what the UI shows the user */
             PAYLOAD_MISMATCH,
 
-            /** The payload is not one of the two allowed transfer shapes, or targets the Safe itself */
+            /** The payload is not one of the shapes allowed for the operation's mode, or targets the Safe itself */
             FORBIDDEN_FORM,
+
+            /** A Yield Mode operation names a module other than the one that belongs to this Safe */
+            YIELD_MODULE_MISMATCH,
+
+            /** A Yield Module deployment goes through a foreign factory or is made for an owner other than this Safe */
+            YIELD_DEPLOYMENT_MISMATCH,
+
+            /** The fee a Yield Mode operation lets the module charge is not positive or is above the ceiling */
+            YIELD_FEE_OUT_OF_RANGE,
 
             /** The wallet's owner key for the account is not derived — nothing to check membership with */
             OWNER_KEY_NOT_DERIVED,

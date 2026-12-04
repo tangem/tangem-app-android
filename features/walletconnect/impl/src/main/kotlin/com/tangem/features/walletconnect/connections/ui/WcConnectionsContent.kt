@@ -32,11 +32,11 @@ import coil.compose.AsyncImage
 import com.tangem.common.ui.account.AccountTitle
 import com.tangem.core.ui.components.dropdownmenu.TangemDropdownItem
 import com.tangem.core.ui.components.dropdownmenu.TangemDropdownMenu
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.GroupEntry
 import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.row.*
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
@@ -74,7 +74,7 @@ internal fun WcConnectionsContent(state: WcConnectionsState, modifier: Modifier 
         topBar = {
             ConnectionsTopBar(
                 config = state.topAppBarConfig,
-                showEndButton = connections !is WcConnections.Empty,
+                showEndButton = connections.hasConnections(),
             )
         },
         overlay = {
@@ -106,8 +106,19 @@ private fun Connections(connections: WcConnections.Content, contentPadding: Padd
         if (connections.wallets.size > 1) {
             WalletTabs(connections = connections)
         }
-        ConnectionsList(wallet = connections.selectedWallet, bottomPadding = footerHeight)
+        val wallet = connections.selectedWallet
+        if (wallet.isEmpty) {
+            EmptyConnections(modifier = Modifier.padding(bottom = footerHeight))
+        } else {
+            ConnectionsList(wallet = wallet, bottomPadding = footerHeight)
+        }
     }
+}
+
+private fun WcConnections.hasConnections(): Boolean = when (this) {
+    is WcConnections.Empty -> false
+    is WcConnections.Loading -> true
+    is WcConnections.Content -> wallets.any { !it.isEmpty }
 }
 
 @Composable
@@ -135,7 +146,7 @@ private fun ConnectionsList(wallet: WcWalletConnectionsUM, bottomPadding: Dp) {
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        agentsSection(agents = wallet.agents)
+        agentsSection(agents = wallet.agents, hasDApps = wallet.dAppGroups.isNotEmpty())
         if (wallet.dAppGroups.isNotEmpty()) {
             item(key = "dapps_title") { SectionTitle(stringResourceSafe(R.string.wc_connections_dapps_title)) }
             items(items = wallet.dAppGroups, key = { it.id }) { group ->
@@ -145,10 +156,15 @@ private fun ConnectionsList(wallet: WcWalletConnectionsUM, bottomPadding: Dp) {
     }
 }
 
-private fun LazyListScope.agentsSection(agents: WcAgentsUM) {
+private fun LazyListScope.agentsSection(agents: WcAgentsUM, hasDApps: Boolean) {
     if (agents is WcAgentsUM.Content && agents.agents.isEmpty()) return
 
-    item(key = "agents_title") { SectionTitle(stringResourceSafe(R.string.wc_connections_agents_title)) }
+    // Without dApps it is not known yet that the wallet has any connections, so the heading is not promised either.
+    if (agents is WcAgentsUM.Loading && !hasDApps) {
+        item(key = "agents_title") { SectionTitleShimmer() }
+    } else {
+        item(key = "agents_title") { SectionTitle(stringResourceSafe(R.string.wc_connections_agents_title)) }
+    }
 
     when (agents) {
         is WcAgentsUM.Loading -> item(key = "agents_skeleton") { Card { AgentsSkeleton() } }
@@ -166,6 +182,14 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         text = text,
         color = TangemTheme.colors3.text.secondary,
         style = TangemTheme.typography3.caption.medium,
+    )
+}
+
+@Composable
+private fun SectionTitleShimmer(modifier: Modifier = Modifier) {
+    TangemShimmer(
+        style = TangemTheme.typography3.caption.medium,
+        modifier = modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp),
     )
 }
 
@@ -266,10 +290,7 @@ private fun ConnectionsSkeleton(modifier: Modifier = Modifier) {
         modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TangemShimmer(
-            style = TangemTheme.typography3.caption.medium,
-            modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp),
-        )
+        SectionTitleShimmer()
         Card { AgentsSkeleton() }
     }
 }
@@ -445,6 +466,7 @@ private class WcConnectionsStateProvider : CollectionPreviewParameterProvider<Wc
         WcConnectionsPreviewData.emptyState,
         WcConnectionsPreviewData.singleWalletState,
         WcConnectionsPreviewData.multiWalletState,
+        WcConnectionsPreviewData.emptyTabState,
         WcConnectionsPreviewData.loadingAgentsState,
         WcConnectionsPreviewData.failedAgentsState,
         WcConnectionsPreviewData.reloadingAgentsState,

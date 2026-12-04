@@ -43,9 +43,21 @@ private val LOADED_SIGNALS = setOf(
  * with [totalSentimentScore], which also looks only at the signal.
  */
 fun CoinIndicators.sentimentScaleMax(timeframe: CoinIndicators.Reading.Timeframe): Int =
-    CoinIndicators.Reading.Type.entries
-        .count { type -> findReading(type, timeframe)?.signal in LOADED_SIGNALS }
-        .coerceAtLeast(1)
+    loadedIndicatorCount(timeframe).coerceAtLeast(1)
+
+/**
+ * Number of **loaded** indicators for the selected [timeframe]: a reading exists AND its signal is
+ * POSITIVE / NEGATIVE / NEUTRAL. Judged by the signal alone, like [totalSentimentScore].
+ */
+fun CoinIndicators.loadedIndicatorCount(timeframe: CoinIndicators.Reading.Timeframe): Int =
+    CoinIndicators.Reading.Type.entries.count { type -> findReading(type, timeframe)?.signal in LOADED_SIGNALS }
+
+/** Fewer loaded indicators than this is not enough to derive an outlook. */
+const val MIN_LOADED_INDICATORS_FOR_OUTLOOK = 3
+
+/** Whether enough indicators are loaded for the selected [timeframe] to calculate the outlook. */
+fun CoinIndicators.hasEnoughIndicatorsForOutlook(timeframe: CoinIndicators.Reading.Timeframe): Boolean =
+    loadedIndicatorCount(timeframe) >= MIN_LOADED_INDICATORS_FOR_OUTLOOK
 
 /**
  * Aggregate outlook of the coin for the selected [timeframe]: the sign of [totalSentimentScore], but only

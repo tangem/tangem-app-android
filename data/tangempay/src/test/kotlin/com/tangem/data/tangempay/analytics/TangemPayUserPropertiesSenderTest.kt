@@ -99,11 +99,20 @@ internal class TangemPayUserPropertiesSenderTest {
                 ),
                 cards = CustomerSummary.Cards(active = 1, frozen = 0, pending = 0),
             ),
-            moneyAccount = CustomerSummary.MoneyAccount(
+            moneyAccountUsd = CustomerSummary.MoneyAccountUsd(
                 id = null,
-                activation = CustomerSummary.MoneyAccount.Activation(
-                    status = CustomerSummary.MoneyAccount.Activation.Status.PROCESSING,
-                    step = CustomerSummary.MoneyAccount.Activation.Step.ISSUING,
+                activation = CustomerSummary.MoneyAccountUsd.Activation(
+                    status = CustomerSummary.MoneyAccountUsd.Activation.Status.PROCESSING,
+                    step = CustomerSummary.MoneyAccountUsd.Activation.Step.ISSUING,
+                    failureReason = null,
+                ),
+            ),
+            moneyAccountEur = CustomerSummary.MoneyAccountEur(
+                id = null,
+                orderId = null,
+                activation = CustomerSummary.MoneyAccountEur.Activation(
+                    status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
+                    step = null,
                     failureReason = null,
                 ),
             ),

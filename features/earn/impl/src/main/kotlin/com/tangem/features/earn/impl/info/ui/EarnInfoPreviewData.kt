@@ -14,7 +14,7 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.ImageReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -97,6 +97,26 @@ internal object EarnInfoPreviewData {
         ),
     )
 
+    fun strategyLocked(): EarnInfoUM = full().copy(
+        title = stringReference("Enhanced Yield Vault"),
+        subtitle = stringReference("Ethereum in Ethereum"),
+        tabs = persistentListOf(),
+        strategyDescription = stringReference(
+            "Earn variable yield on ETH through a self-custodial, on-chain vault curated by Gauntlet.",
+        ),
+        details = persistentListOf(
+            row(label = "Risk", value = "Medium", hasInfo = true),
+            row(label = "Curator", value = "Gauntlet", isLink = true),
+            row(label = "Withdrawals", value = "Expected within 72 hours", hasInfo = true),
+        ),
+        secondary = persistentListOf(
+            button(text = "Withdraw", variant = TangemButton.Variant.Secondary, isDimmed = true),
+        ),
+        footerNotice = stringReference(
+            "Withdrawals are locked for 1 hour after each deposit.\nApproximate time: 56 min.",
+        ),
+    )
+
     private fun row(label: String, value: String, hasInfo: Boolean = false, isLink: Boolean = false): EarnRowUM {
         val noop: () -> Unit = {}
 
@@ -169,4 +189,11 @@ private fun EarnInfoContentStalePreview() {
 @Composable
 private fun EarnInfoContentRewardsPreview() {
     PreviewContent(state = EarnInfoPreviewData.withRewards())
+}
+
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EarnInfoContentStrategyLockedPreview() {
+    PreviewContent(state = EarnInfoPreviewData.strategyLocked())
 }

@@ -53,7 +53,13 @@ internal sealed interface PolymarketOnboardingUM {
         override fun copyInProgress(isInProgress: Boolean): Action = copy(isInProgress = isInProgress)
     }
 
-    data class FastTrading(val isEnabled: Boolean, val onToggle: (Boolean) -> Unit)
+    data class FastTrading(
+        val isEnabled: Boolean,
+        val onToggle: (Boolean) -> Unit,
+        val isFaqShown: Boolean,
+        val onInfoClick: () -> Unit,
+        val onFaqDismiss: () -> Unit,
+    )
 
     /**
      * The account exists and only this device is unlinked. No region check and no consent belong here: the run

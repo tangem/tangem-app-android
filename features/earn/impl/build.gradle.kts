@@ -14,6 +14,7 @@ dependencies {
     /** Feature */
     api(projects.features.earn.api)
     api(projects.features.earn.product.api)
+    implementation(projects.features.commonFeatures.api)
     implementation(projects.features.earn.flow.api)
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.txhistory.api)
@@ -24,7 +25,6 @@ dependencies {
 
     /** Common */
     implementation(projects.common)
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Core */
@@ -47,6 +47,7 @@ dependencies {
     implementation(projects.domain.appCurrency.models)
     implementation(projects.domain.balanceHiding)
     implementation(projects.domain.common)
+    api(projects.domain.core)
     implementation(projects.domain.models)
     implementation(projects.domain.onramp.models)
     implementation(projects.domain.quotes)
@@ -88,9 +89,10 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.common.test)
-    testImplementation(projects.domain.core)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(deps.androidx.datastore.core)
     testImplementation(deps.kotlin.immutable.collections)
+    testImplementation(tangemDeps.card.core)
+    testImplementation(tangemDeps.hot.core)
 }

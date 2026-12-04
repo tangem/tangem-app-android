@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -101,7 +102,7 @@ internal class MoneyAccountStatusOperationsTest {
     )
 
     private fun moneyAccountStatus(value: MoneyAccountStatusValue) = AccountStatus.Money(
-        account = Account.Money(userWalletId = USER_WALLET_ID),
+        account = Account.Money(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.USD),
         value = value,
     )
 

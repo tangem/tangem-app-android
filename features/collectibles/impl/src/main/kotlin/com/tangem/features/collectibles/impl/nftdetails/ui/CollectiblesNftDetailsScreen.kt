@@ -1,6 +1,7 @@
 package com.tangem.features.collectibles.impl.nftdetails.ui
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,10 +34,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeSourceTangem
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
-import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
@@ -49,7 +50,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_16
-import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
+import com.tangem.features.collectibles.impl.common.ui.CollectiblesSignButton
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.RewardCardTiming
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.RewardCase
@@ -155,7 +156,9 @@ private fun NftCase(state: CollectiblesNftDetailsUM.Content) {
             .aspectRatio(CASE_ASPECT_RATIO),
         contentAlignment = Alignment.Center,
     ) {
-        val cardAspect = state.cardAspect ?: return@BoxWithConstraints
+        var loadedAspect by remember(state.frontImageUrl) { mutableStateOf<Float?>(null) }
+        val targetAspect = loadedAspect ?: state.cardAspect ?: return@BoxWithConstraints
+        val cardAspect by animateFloatAsState(targetValue = targetAspect, label = "cardAspect")
         val caseSize = rewardCaseSize(maxWidth = maxWidth, maxHeight = maxHeight, cardAspect = cardAspect)
         val cameraDistance = rewardCaseCameraDistance(widthPx = constraints.maxWidth)
 
@@ -166,6 +169,7 @@ private fun NftCase(state: CollectiblesNftDetailsUM.Content) {
                 timing = RewardCardTiming.Default,
                 progress = RewardCardProgress.Settled,
                 cameraDistance = cameraDistance,
+                onFrontAspectLoaded = { loadedAspect = it },
             )
         }
     }
@@ -227,12 +231,10 @@ private fun NftBuybackFooter(
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
     ) {
-        TangemButton(
+        CollectiblesSignButton(
             modifier = Modifier.fillMaxWidth(),
-            variant = TangemButton.Variant.Primary,
-            size = TangemButton.Size.X12,
+            isHotWallet = buyback.isHotWallet,
             text = buyback.buttonText,
-            iconEnd = TangemIconUM.Icon(Icons.ic_logo_tangem_24),
             isLoading = buyback.isLoading,
             onClick = onBuybackClick,
         )
@@ -291,6 +293,7 @@ private fun CollectiblesNftDetailsScreenPreview() {
                     timeLeft = stringReference("Buyback is available for 25h 24m"),
                     buttonText = stringReference("Accept buyback for $55.80"),
                     isLoading = false,
+                    isHotWallet = false,
                 ),
                 cardAspect = DEFAULT_CARD_ASPECT,
             ),

@@ -21,6 +21,10 @@ dependencies {
     implementation(deps.kotlin.coroutines)
     // endregion
 
+    // region Other libraries
+    implementation(deps.decompose)
+    // endregion
+
     // region AndroidX
     implementation(deps.androidx.appCompat)
     implementation(deps.androidx.core)

@@ -14,7 +14,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.core.decompose.navigation.inner.InnerNavigationHolder
+import com.tangem.features.onboarding.v2.common.navigation.InnerNavigationHolder
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.onboarding.v2.entry.OnboardingEntryComponent
 import com.tangem.features.onboarding.v2.entry.impl.model.OnboardingEntryModel
@@ -23,6 +23,7 @@ import com.tangem.features.onboarding.v2.entry.impl.routing.OnboardingRoute
 import com.tangem.features.onboarding.v2.entry.impl.ui.OnboardingEntry
 import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.stepper.api.OnboardingStepperComponent
+import com.tangem.features.onboarding.v2.stepper.api.OnboardingStepperContributor
 import com.tangem.features.onboarding.v2.title.OnboardingTitle
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -156,7 +157,8 @@ internal class DefaultOnboardingEntryComponent @AssistedInject constructor(
         OnboardingEntry(
             modifier = modifier,
             stepperContent = { modifierParam ->
-                stepperComponent.Content(modifierParam)
+                val endButton = (innerStackState.active.instance as? OnboardingStepperContributor)?.stepperEndButton()
+                stepperComponent.Content(endButton = endButton, modifier = modifierParam)
             },
             childStack = innerStackState,
         )

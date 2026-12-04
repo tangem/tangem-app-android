@@ -41,7 +41,6 @@ dependencies {
 
     /** Common */
     implementation(projects.common.ui)
-    implementation(projects.common.routing)
 
     /** AndroidX libraries */
     implementation(deps.androidx.annotation)

@@ -6,6 +6,7 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -14,9 +15,8 @@ import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.ds2.menu.tangemMenuUi
 import com.tangem.core.ui.extensions.TextReference
@@ -107,6 +107,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.tangem.core.ui.R as CoreUiR
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.utils.annotations.RemoveWithToggle
 
 @Suppress("LongParameterList", "LargeClass", "TooManyFunctions")
 @Stable
@@ -127,6 +128,7 @@ internal class TangemPayCardPageModel @Inject constructor(
     private val cardDetailsControllerFactory: TangemPayCardDetailsController.Factory,
     private val cardAuthenticator: TangemPayCardAuthenticator,
     private val onboardingRepository: OnboardingRepository,
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase,
     private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     private val closeCoordinator: TangemPayCardCloseCoordinator,
@@ -159,7 +161,7 @@ internal class TangemPayCardPageModel @Inject constructor(
 
     private var isCloseUnavailableShownSent = false
 
-    private var removedSelectedCardId: String? = null
+    private var closingCardIds: Set<String> = emptySet()
 
     private var isPendingActivationOpen = params.shouldOpenActivation &&
         params.initialStatus.ifLoadedOrNull { it.findCardWithId(params.cardId) } == null
@@ -311,6 +313,12 @@ internal class TangemPayCardPageModel @Inject constructor(
         val cards = status.cards
         val newIds = cards.mapTo(mutableSetOf()) { it.id }
 
+        if (isSelectedCardClosed(newIds)) {
+            router.popTo(TangemPayAccountDetailsInnerRoute.AccountDetails)
+            return
+        }
+        closingCardIds = cards.filter { it.state == TangemPayCardState.Closing }.mapTo(mutableSetOf()) { it.id }
+
         cardControllers.keys.filterNot { it in newIds }.toList().forEach { removedId ->
             cardControllers.remove(removedId)?.let { controller ->
                 controller.dispose()
@@ -337,9 +345,14 @@ internal class TangemPayCardPageModel @Inject constructor(
         cardControllersState.update { ordered.values.toPersistentList() }
 
         if (selectedCardId.value !in newIds) {
-            removedSelectedCardId = selectedCardId.value
             ordered.keys.firstOrNull()?.let { selectedCardId.value = it }
         }
+    }
+
+    private fun isSelectedCardClosed(cardIds: Set<String>): Boolean {
+        val selectedId = selectedCardId.value
+        if (!tangemPayFeatureToggles.isCardActionsEnabled || selectedId in cardIds) return false
+        return selectedId in closingCardIds || closeCoordinator.isClosingOrClosed(selectedId)
     }
 
     private fun updateSelectedCardUi(
@@ -801,7 +814,7 @@ internal class TangemPayCardPageModel @Inject constructor(
     }
 
     private fun onCardClosed(cardId: String) {
-        if (selectedCardId.value == cardId || removedSelectedCardId == cardId) {
+        if (selectedCardId.value == cardId) {
             router.popTo(TangemPayAccountDetailsInnerRoute.AccountDetails)
         }
     }
@@ -860,10 +873,12 @@ internal class TangemPayCardPageModel @Inject constructor(
         )
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     override fun onBankingDetailsLoadFailed(productInstanceId: String) {
         showVaBankingDetailsError(productInstanceId)
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun showVaBankingDetailsError(productInstanceId: String) {
         analytics.send(TangemPayAnalyticsEvents.VaDetailsErrorShowed())
         bottomSheetNavigation.dismiss()
@@ -872,10 +887,12 @@ internal class TangemPayCardPageModel @Inject constructor(
         )
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     suspend fun retryBankCredentials(productInstanceId: String): Either<TangemPayApiError, Unit> =
         getBankCredentialsUseCase(userWalletId = userWalletId, productInstanceId = productInstanceId)
             .map(::onVaBankingDetailsResolved)
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private fun onVaBankingDetailsResolved(bankCredentials: BankCredentials) {
         // Bank credentials just loaded on retry — show the requisites straight away ([REDACTED_TASK_KEY]),
         // instead of the intro deposit sheet that would need another "Show details" tap.
@@ -890,6 +907,7 @@ internal class TangemPayCardPageModel @Inject constructor(
         sendSupportEmail(source = PaySupportSource.CARD_SCREEN_MENU)
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onBankingDetailsSupportClicked() {
         sendSupportEmail(source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR)
     }
@@ -926,6 +944,7 @@ internal class TangemPayCardPageModel @Inject constructor(
         )
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onShowVirtualAccountRequisites(bankCredentials: BankCredentials) {
         bottomSheetNavigation.dismiss()
         router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails(bankCredentials))

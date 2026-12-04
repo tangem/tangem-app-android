@@ -279,6 +279,18 @@ internal class EarnYieldSheetConverterTest {
             assertThat(actual.icon).isEqualTo(lending.provider.icon)
             assertThat(actual.rate).isEqualTo(summary.rateText)
         }
+
+        @Test
+        fun `GIVEN summary with own title WHEN built THEN row uses the summary title`() {
+            // Arrange
+            val summary = lendingSummary.copy(title = stringReference("Offer title"))
+
+            // Act
+            val actual = convert(listOf(summary)).inactive.single()
+
+            // Assert
+            assertThat(actual.title).isEqualTo(stringReference("Offer title"))
+        }
     }
 
     @Nested

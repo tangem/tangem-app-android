@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.nftdetails.model
 
+import org.junit.jupiter.params.provider.MethodSource
 import arrow.core.left
 import android.graphics.drawable.Drawable
 import coil.request.Disposable
@@ -10,8 +11,8 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
@@ -19,6 +20,9 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.domain.collectibles.models.BuybackBlockaidVerdict
+import com.tangem.domain.collectibles.models.CollectibleBuybackTx
+import com.tangem.domain.collectibles.models.PreparedBuyback
 import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleNftOwnership
@@ -32,7 +36,9 @@ import com.tangem.domain.collectibles.usecase.RemoveCollectibleFromInventoryUseC
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.buyback.BuybackBlockaidDelegate
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
+import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.createImages
 import com.tangem.features.collectibles.impl.createInventoryItem
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBottomSheetConfig
@@ -106,6 +112,7 @@ internal class CollectiblesNftDetailsModelTest {
         coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns ITEM_WITH_OFFER.right()
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         coEvery { removeFromInventoryUseCase(any(), any()) } returns Unit.right()
+        coEvery { buybackCollectibleUseCase.prepare(userWallet, NFT_ADDRESS) } returns PREPARED.right()
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet))
         stubFailedImageLoads()
     }
@@ -127,8 +134,7 @@ internal class CollectiblesNftDetailsModelTest {
     inner class Load {
 
         @Test
-        fun `GIVEN an owned card with an offer WHEN model created THEN the card is shown with the buyback`() =
-            runTest {
+        fun `GIVEN an owned card with an offer WHEN model created THEN the card is shown with the buyback`() = runTest {
                 // Act
                 val model = startModel()
 
@@ -200,27 +206,43 @@ internal class CollectiblesNftDetailsModelTest {
         }
 
         @Test
-        fun `GIVEN the back misses the timeout WHEN model created THEN the case takes the loaded front aspect`() =
+        fun `GIVEN the thumbnail loads in time WHEN model created THEN the case takes its aspect and both faces preload`() =
             runTest {
                 // Arrange
-                val front = mockk<Drawable> {
-                    every { intrinsicWidth } returns 1024
-                    every { intrinsicHeight } returns 1729
+                val thumbnail = mockk<Drawable> {
+                    every { intrinsicWidth } returns 512
+                    every { intrinsicHeight } returns 864
                 }
-                val frontLoad = mockk<Disposable> {
+                val thumbnailLoad = mockk<Disposable> {
                     every { job } returns CompletableDeferred<ImageResult>(mockk<SuccessResult> {
-                        every { drawable } returns front
+                        every { drawable } returns thumbnail
                     })
                 }
-                val backLoad = mockk<Disposable> { every { job } returns CompletableDeferred() }
-                every { imagePreloader.preload(createImages().front) } returns frontLoad
-                every { imagePreloader.preload(createImages().back) } returns backLoad
+                every { imagePreloader.preload(createImages().thumbnail) } returns thumbnailLoad
 
                 // Act
                 val model = startModel()
 
                 // Assert
-                assertThat(model.content().cardAspect).isEqualTo(1729f / 1024f)
+                assertThat(model.content().cardAspect).isEqualTo(864f / 512f)
+                verify(exactly = 1) {
+                    imagePreloader.preload(createImages().front)
+                    imagePreloader.preload(createImages().back)
+                }
+            }
+
+        @Test
+        fun `GIVEN the thumbnail misses the timeout WHEN model created THEN the case takes the default aspect`() =
+            runTest {
+                // Arrange
+                val thumbnailLoad = mockk<Disposable> { every { job } returns CompletableDeferred() }
+                every { imagePreloader.preload(createImages().thumbnail) } returns thumbnailLoad
+
+                // Act
+                val model = startModel()
+
+                // Assert
+                assertThat(model.content().cardAspect).isEqualTo(DEFAULT_CARD_ASPECT)
             }
 
         @Test
@@ -235,7 +257,9 @@ internal class CollectiblesNftDetailsModelTest {
 
                 // Assert
                 verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                    messageSender.send(
+                        SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)),
+                    )
                     router.pop()
                 }
             }
@@ -249,7 +273,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN the sale completes WHEN buyback tapped THEN the card leaves the inventory and the screen closes`() =
             runTest {
                 // Arrange
-                coEvery { buybackCollectibleUseCase(userWallet, NFT_ADDRESS) } returns Unit.right()
+                coEvery { buybackCollectibleUseCase.confirm(userWallet, PREPARED) } returns Unit.right()
                 val model = startModel()
 
                 // Act
@@ -267,7 +291,7 @@ internal class CollectiblesNftDetailsModelTest {
         @Test
         fun `GIVEN the sold card cannot be removed WHEN the sale completes THEN the screen still closes`() = runTest {
             // Arrange
-            coEvery { buybackCollectibleUseCase(userWallet, NFT_ADDRESS) } returns Unit.right()
+            coEvery { buybackCollectibleUseCase.confirm(userWallet, PREPARED) } returns Unit.right()
             coEvery { removeFromInventoryUseCase(any(), any()) } returns
                 CollectiblesError.Unknown(IllegalStateException()).left()
             val model = startModel()
@@ -286,7 +310,7 @@ internal class CollectiblesNftDetailsModelTest {
         @Test
         fun `GIVEN a sale in progress WHEN back or close tapped THEN the screen stays`() = runTest {
             // Arrange
-            coEvery { buybackCollectibleUseCase(any(), any()) } coAnswers { awaitCancellation() }
+            coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
             val model = startModel()
 
             // Act
@@ -332,14 +356,14 @@ internal class CollectiblesNftDetailsModelTest {
                 assertThat(model.buyback()).isNull()
                 coVerify(exactly = 0) {
                     getRegionStatusUseCase(any(), any())
-                    buybackCollectibleUseCase(any(), any())
+                    buybackCollectibleUseCase.prepare(any(), any())
                 }
             }
 
         @Test
         fun `GIVEN a sale in progress WHEN buyback tapped again THEN no second sale starts`() = runTest {
             // Arrange
-            coEvery { buybackCollectibleUseCase(any(), any()) } coAnswers { awaitCancellation() }
+            coEvery { buybackCollectibleUseCase.prepare(any(), any()) } coAnswers { awaitCancellation() }
             val model = startModel()
 
             // Act
@@ -349,8 +373,29 @@ internal class CollectiblesNftDetailsModelTest {
             runCurrent()
 
             // Assert
-            coVerify(exactly = 1) { buybackCollectibleUseCase(any(), any()) }
+            coVerify(exactly = 1) { buybackCollectibleUseCase.prepare(any(), any()) }
         }
+
+        @Test
+        fun `GIVEN the transaction cannot be prepared WHEN buyback tapped THEN the offer is back and nothing is signed`() =
+            runTest {
+                // Arrange
+                coEvery { buybackCollectibleUseCase.prepare(any(), any()) } returns BuybackError.Unexpected.left()
+                val model = startModel()
+
+                // Act
+                model.onBuybackClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
+                verify(exactly = 1) {
+                    messageSender.send(
+                        SnackbarMessage(message = resourceReference(R.string.unexpected_error_description)),
+                    )
+                }
+                coVerify(exactly = 0) { buybackCollectibleUseCase.confirm(any(), any()) }
+            }
 
         @Test
         fun `GIVEN a restricted region WHEN buyback tapped THEN the restriction is shown and no sale starts`() =
@@ -367,16 +412,18 @@ internal class CollectiblesNftDetailsModelTest {
 
                 // Assert
                 assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
-                assertThat(shownSheet).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode = "US"))
+                assertThat(
+                    shownSheet,
+                ).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
-                coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
+                coVerify(exactly = 0) { buybackCollectibleUseCase.prepare(any(), any()) }
             }
 
         @Test
         fun `GIVEN the region check fails WHEN buyback tapped THEN the sale starts`() = runTest {
             // Arrange
             coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
-            coEvery { buybackCollectibleUseCase(userWallet, NFT_ADDRESS) } returns Unit.right()
+            coEvery { buybackCollectibleUseCase.confirm(userWallet, PREPARED) } returns Unit.right()
             val model = startModel()
 
             // Act
@@ -384,7 +431,7 @@ internal class CollectiblesNftDetailsModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { buybackCollectibleUseCase(userWallet, NFT_ADDRESS) }
+            coVerify(exactly = 1) { buybackCollectibleUseCase.confirm(userWallet, PREPARED) }
         }
 
         @ParameterizedTest
@@ -392,7 +439,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN a failed sale WHEN buyback tapped THEN the offer is back on the card`(model: FailedSaleModel) =
             runTest {
                 // Arrange
-                coEvery { buybackCollectibleUseCase(any(), any()) } returns model.failure.left()
+                coEvery { buybackCollectibleUseCase.confirm(any(), any()) } returns model.failure.left()
                 val details = startModel()
 
                 // Act
@@ -423,7 +470,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN the sale is not confirmed and the offer stays WHEN buyback tapped THEN the offer is shown again`() =
             runTest {
                 // Arrange
-                coEvery { buybackCollectibleUseCase(any(), any()) } returns BuybackError.NotConfirmed.left()
+                coEvery { buybackCollectibleUseCase.confirm(any(), any()) } returns BuybackError.NotConfirmed.left()
                 coEvery { getBuybackOfferUseCase(USER_WALLET_ID, NFT_ADDRESS) } returns OFFER.right()
                 val model = startModel()
 
@@ -434,7 +481,9 @@ internal class CollectiblesNftDetailsModelTest {
                 // Assert
                 assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
                 verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                    messageSender.send(
+                        SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)),
+                    )
                 }
                 verify(exactly = 0) { router.pop() }
             }
@@ -443,7 +492,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN the sale is not confirmed and the offer is gone WHEN buyback tapped THEN the buyback is hidden`() =
             runTest {
                 // Arrange
-                coEvery { buybackCollectibleUseCase(any(), any()) } returns BuybackError.NotConfirmed.left()
+                coEvery { buybackCollectibleUseCase.confirm(any(), any()) } returns BuybackError.NotConfirmed.left()
                 coEvery { getBuybackOfferUseCase(USER_WALLET_ID, NFT_ADDRESS) } returns null.right()
                 val model = startModel()
 
@@ -460,7 +509,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN the sale is not confirmed and the recheck fails WHEN buyback tapped THEN the offer is shown again`() =
             runTest {
                 // Arrange
-                coEvery { buybackCollectibleUseCase(any(), any()) } returns BuybackError.NotConfirmed.left()
+                coEvery { buybackCollectibleUseCase.confirm(any(), any()) } returns BuybackError.NotConfirmed.left()
                 coEvery { getBuybackOfferUseCase(USER_WALLET_ID, NFT_ADDRESS) } returns
                     CollectiblesError.Api(IOException("offline")).left()
                 val model = startModel()
@@ -475,6 +524,131 @@ internal class CollectiblesNftDetailsModelTest {
     }
 
     data class FailedSaleModel(val failure: BuybackError, val snackbar: TextReference?)
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class BuybackBlockaid {
+
+        @ParameterizedTest
+        @MethodSource("flaggedVerdicts")
+        fun `GIVEN a flagged transaction WHEN buyback tapped THEN the warning is shown and nothing is signed`(
+            verdict: BuybackBlockaidVerdict,
+        ) = runTest {
+            // Arrange
+            stubPrepared(verdict)
+            val model = startModel()
+            val isSheetShown = model.observeBuybackBlockaidSheet()
+
+            // Act
+            model.onBuybackClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(isSheetShown()).isTrue()
+            coVerify(exactly = 0) { buybackCollectibleUseCase.confirm(any(), any()) }
+        }
+
+        @ParameterizedTest
+        @MethodSource("unflaggedVerdicts")
+        fun `GIVEN an unflagged transaction WHEN buyback tapped THEN it is signed without the warning`(
+            verdict: BuybackBlockaidVerdict,
+        ) = runTest {
+            // Arrange
+            val prepared = stubPrepared(verdict)
+            coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
+            val model = startModel()
+            val isSheetShown = model.observeBuybackBlockaidSheet()
+
+            // Act
+            model.onBuybackClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(isSheetShown()).isFalse()
+            coVerify(exactly = 1) { buybackCollectibleUseCase.confirm(userWallet, prepared) }
+        }
+
+        @Test
+        fun `GIVEN the warning WHEN cancel tapped THEN the sale stops and the offer is back`() = runTest {
+            // Arrange
+            stubPrepared(BuybackBlockaidVerdict.Malicious(classification = null))
+            val model = startModel()
+            val isSheetShown = model.observeBuybackBlockaidSheet()
+            model.onBuybackClick()
+            advanceUntilIdle()
+
+            // Act
+            model.buybackBlockaidSheetUM.secondaryButton!!.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(isSheetShown()).isFalse()
+            assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
+            coVerify(exactly = 0) { buybackCollectibleUseCase.confirm(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN the warning WHEN continue anyway tapped THEN the flagged transaction is signed`() = runTest {
+            // Arrange
+            val prepared = stubPrepared(BuybackBlockaidVerdict.Malicious(classification = null))
+            coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
+            val model = startModel()
+            val isSheetShown = model.observeBuybackBlockaidSheet()
+            model.onBuybackClick()
+            advanceUntilIdle()
+
+            // Act
+            model.buybackBlockaidSheetUM.primaryButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(isSheetShown()).isFalse()
+            coVerify(exactly = 1) { buybackCollectibleUseCase.confirm(userWallet, prepared) }
+        }
+
+        @Test
+        fun `GIVEN continue anyway tapped WHEN the sheet reports its dismissal late THEN the sale goes on`() =
+            runTest {
+                // Arrange
+                stubPrepared(BuybackBlockaidVerdict.Malicious(classification = null))
+                coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
+                val model = startModel()
+                model.onBuybackClick()
+                advanceUntilIdle()
+                val sheet = model.buybackBlockaidSheetUM
+
+                // Act
+                sheet.primaryButton.onClick()
+                sheet.onClose()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK.copy(isLoading = true))
+                coVerify(exactly = 1) { buybackCollectibleUseCase.confirm(any(), any()) }
+            }
+
+
+
+        private fun stubPrepared(verdict: BuybackBlockaidVerdict): PreparedBuyback {
+            val prepared = PREPARED.copy(verdict = verdict)
+            coEvery { buybackCollectibleUseCase.prepare(any(), any()) } returns prepared.right()
+            return prepared
+        }
+
+        private fun CollectiblesNftDetailsModel.observeBuybackBlockaidSheet(): () -> Boolean {
+            var shown: Unit? = null
+            buybackBlockaidNavigation.subscribe { event -> shown = event.transformer(shown) }
+            return { shown != null }
+        }
+
+        private fun flaggedVerdicts() = listOf(BuybackBlockaidVerdict.Malicious(classification = null))
+
+        private fun unflaggedVerdicts() = listOf(
+            BuybackBlockaidVerdict.Safe,
+            BuybackBlockaidVerdict.Warning(classification = null),
+            BuybackBlockaidVerdict.Unchecked,
+        )
+    }
 
     private fun TestScope.startModel(
         ownership: CollectibleNftOwnership = CollectibleNftOwnership.Owned,
@@ -498,6 +672,7 @@ internal class CollectiblesNftDetailsModelTest {
             imagePreloader = imagePreloader,
             clock = clock,
             dispatchers = createTestingCoroutineDispatcherProvider(),
+            blockaid = BuybackBlockaidDelegate(analyticsEventHandler = mockk(relaxed = true)),
         ).also { this@CollectiblesNftDetailsModelTest.model = it }
 
         backgroundScope.launch { model.uiState.collect() }
@@ -516,6 +691,15 @@ internal class CollectiblesNftDetailsModelTest {
         const val NFT_ADDRESS = "nft_1"
         val OFFER = CollectibleBuybackOffer(amount = BigDecimal("42.5"), expiresAt = null)
         val ITEM_WITH_OFFER = createInventoryItem(buybackOffer = OFFER)
+        val PREPARED = PreparedBuyback(
+            tx = CollectibleBuybackTx(
+                buybackId = "buyback-id",
+                memo = "memo",
+                amount = BigDecimal("42.5"),
+                transaction = "AQID",
+            ),
+            verdict = BuybackBlockaidVerdict.Safe,
+        )
         val AVAILABLE_BUYBACK = CollectiblesNftDetailsUM.BuybackUM(
             timeLeft = null,
             buttonText = resourceReference(
@@ -523,6 +707,7 @@ internal class CollectiblesNftDetailsModelTest {
                 formatArgs = wrappedList("$42.50"),
             ),
             isLoading = false,
+            isHotWallet = false,
         )
         val SALE_SUCCESS_MESSAGE = resourceReference(
             id = R.string.collectibles_open_pack_sell_back_success,

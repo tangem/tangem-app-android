@@ -68,7 +68,7 @@ history row.
 2. **`yieldSupplyKey` matching is case-sensitive string equality** (`"${backendId}_$tokenAddress"` vs
    `"${network.rawId}_$contractAddress"`). All addresses in mocks must be **lowercase** — every existing
    mock is. A checksummed address yields `yieldSupplyApy size=0` and no available block.
-3. **Active vs available is driven by `CryptoCurrencyStatus.value.yieldSupplyStatus.isActive`** (on-chain
+3. **Active vs available is driven by `CryptoCurrencyStatus.value.yieldSupply?.isActive` (the `YieldSupplyContribution` from the Yield Module position)** (on-chain
    eth_call `0xf8e8be9c`), not the API `isActive`. Flip the `yield_supply_status` scenario + pull-to-refresh.
 4. **Infra fix (production, already applied):** `YieldSupply` ApiConfig MOCK base URL was `yield.tests-d.com`
    (NOT redirected by `WireMockRedirectInterceptor`) → fixed to `wiremock.tests-d.com`. And

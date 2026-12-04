@@ -2,6 +2,8 @@ package com.tangem.features.onboarding.v2.di
 
 import com.tangem.features.onboarding.v2.DefaultOnboardingV2FeatureToggles
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
+import com.tangem.features.onboarding.v2.addresssync.DefaultAddressSyncAvailability
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -15,4 +17,8 @@ internal interface FeatureModule {
     @Singleton
     @Binds
     fun provideFeatureToggles(featureToggles: DefaultOnboardingV2FeatureToggles): OnboardingV2FeatureToggles
+
+    @Singleton
+    @Binds
+    fun bindAddressSyncAvailability(availability: DefaultAddressSyncAvailability): AddressSyncAvailability
 }

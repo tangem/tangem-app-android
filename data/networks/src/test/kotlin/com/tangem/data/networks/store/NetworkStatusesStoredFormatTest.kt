@@ -1,56 +1,21 @@
 package com.tangem.data.networks.store
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.adapter
 import com.tangem.data.networks.entity.NetworkStatusDM
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
 import com.tangem.test.core.datastore.readStoredJson
 import com.tangem.test.core.datastore.writeStoredJson
-import dev.onenowy.moshipolymorphicadapter.NamePolymorphicAdapterFactory
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 /**
- * Guards the stored format of the network statuses: files written by the Moshi serializer must read back unchanged
- * after the store moved to kotlinx, and new writes keep that format, so the Moshi serializer that is still used while
- * the kotlinx DataStore toggle is off reads them too.
+ * Guards the stored format of the network statuses: files written by the Moshi serializer before the store moved to
+ * kotlinx must read back unchanged, and new writes keep that format.
  */
-@OptIn(ExperimentalStdlibApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class NetworkStatusesStoredFormatTest {
-
-    /** The production Moshi picks the subtype by key, as registered in `NetworkStatusMoshiModule`. */
-    private val moshi: Moshi = legacyDataStoreMoshi.newBuilder()
-        .add(
-            NamePolymorphicAdapterFactory.of(NetworkStatusDM::class.java)
-                .withSubtype(NetworkStatusDM.Verified::class.java, "amounts")
-                .withSubtype(NetworkStatusDM.NoAccount::class.java, "amount_to_create_account"),
-        )
-        .build()
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN statuses WHEN encoded by Moshi THEN matches the stored format`(model: FormatModel) {
-        // Act
-        val actual = moshi.adapter<Map<String, Set<NetworkStatusDM>>>().toJson(model.value)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.json)
-    }
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN stored format WHEN decoded by Moshi THEN statuses are kept`(model: FormatModel) {
-        // Act
-        val actual = moshi.adapter<Map<String, Set<NetworkStatusDM>>>().fromJson(model.json)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.value)
-    }
 
     @ParameterizedTest
     @ProvideTestModels

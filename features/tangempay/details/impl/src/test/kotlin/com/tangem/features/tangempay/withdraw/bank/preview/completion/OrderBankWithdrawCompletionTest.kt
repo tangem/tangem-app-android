@@ -14,10 +14,12 @@ import com.tangem.domain.tangempay.usecase.bankofframp.SignBankOfframpOrderUseCa
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.features.tangempay.withdraw.bank.savedRecipientDraft
+import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
@@ -28,6 +30,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class OrderBankWithdrawCompletionTest {
@@ -109,6 +113,23 @@ internal class OrderBankWithdrawCompletionTest {
             CompletionState.Sending,
             CompletionState.Failed(PreviewFailure.General),
         ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN outcome unknown WHEN complete with another recipient THEN a new idempotency key is used`() = runTest {
+        // Arrange
+        coEvery { createBankOfframpOrderUseCase(userWalletId, any(), any()) }
+            .returns(BankOfframpError.Unknown(cause = null, isOutcomeUnknown = true).left())
+        val completion = createCompletion()
+        completion.complete(savedRecipientDraft(), states::add)
+
+        // Act
+        completion.complete(savedRecipientDraft(recipient = bankAccount(id = OTHER_BANK_ACCOUNT_ID)), states::add)
+
+        // Assert
+        val keys = mutableListOf<String>()
+        coVerify(exactly = 2) { createBankOfframpOrderUseCase(userWalletId, any(), capture(keys)) }
+        assertThat(keys.toSet()).hasSize(2)
     }
 
     @Test
@@ -197,6 +218,69 @@ internal class OrderBankWithdrawCompletionTest {
     }
 
     @Test
+    fun `GIVEN order placed for another bank account WHEN complete THEN it is cancelled before any signature`() =
+        runTest {
+            // Arrange
+            coEvery { createBankOfframpOrderUseCase(userWalletId, any(), any()) } returns
+                BankOfframpOrderResult(orderId = ORDER_ID, bankAccountId = OTHER_BANK_ACCOUNT_ID).right()
+            val completion = createCompletion()
+
+            // Act
+            backgroundScope.launch { completion.complete(savedRecipientDraft(), states::add) }
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { cancelBankOfframpOrderUseCase(userWalletId, ORDER_ID) }
+            coVerify(exactly = 0) { awaitBankOfframpSignatureUseCase(any(), any(), any(), any()) }
+            assertThat(created).isEmpty()
+            assertThat(states).containsExactly(
+                CompletionState.Sending,
+                CompletionState.Failed(PreviewFailure.General),
+            ).inOrder()
+        }
+
+    @Test
+    fun `GIVEN order placed for another bank account WHEN complete again THEN a new idempotency key is used`() =
+        runTest {
+            // Arrange
+            coEvery { createBankOfframpOrderUseCase(userWalletId, any(), any()) } returns
+                BankOfframpOrderResult(orderId = ORDER_ID, bankAccountId = OTHER_BANK_ACCOUNT_ID).right()
+            val completion = createCompletion()
+            backgroundScope.launch { completion.complete(savedRecipientDraft(), states::add) }
+            runCurrent()
+
+            // Act
+            backgroundScope.launch { completion.complete(savedRecipientDraft(), states::add) }
+            runCurrent()
+
+            // Assert
+            val keys = mutableListOf<String>()
+            coVerify(exactly = 2) { createBankOfframpOrderUseCase(userWalletId, request, capture(keys)) }
+            assertThat(keys.toSet()).hasSize(2)
+        }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = ["acc-1", "ACC-1"])
+    fun `GIVEN order placed for the saved account or without an id WHEN complete THEN signature awaited`(
+        bankAccountId: String?,
+    ) = runTest {
+        // Arrange
+        val result = BankOfframpOrderResult(orderId = ORDER_ID, bankAccountId = bankAccountId)
+        coEvery { createBankOfframpOrderUseCase(userWalletId, any(), any()) } returns result.right()
+        val completion = createCompletion()
+
+        // Act
+        backgroundScope.launch { completion.complete(savedRecipientDraft(), states::add) }
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { awaitBankOfframpSignatureUseCase(userWalletId, ORDER_ID, request, any()) }
+        coVerify(exactly = 0) { cancelBankOfframpOrderUseCase(any(), any()) }
+        assertThat(created).containsExactly(result)
+    }
+
+    @Test
     fun `GIVEN order created WHEN signature submitted THEN the same idempotency key used`() = runTest {
         // Arrange
         orderCreated()
@@ -251,14 +335,52 @@ internal class OrderBankWithdrawCompletionTest {
             completion.complete(savedRecipientDraft(), states::add)
 
             // Assert
-            coVerify(exactly = 1) { createBankOfframpOrderUseCase(userWalletId, any(), any()) }
+            val keys = mutableListOf<String>()
+            coVerify(exactly = 1) { createBankOfframpOrderUseCase(userWalletId, any(), capture(keys)) }
+            coVerify(exactly = 1) {
+                signBankOfframpOrderUseCase(userWalletId, ORDER_ID, PAYLOAD_HASH, capture(keys))
+            }
+            assertThat(keys).hasSize(2)
+            assertThat(keys.toSet()).hasSize(1)
             coVerify(exactly = 2) { awaitBankOfframpSignatureUseCase(userWalletId, ORDER_ID, request, any()) }
+            coVerify(exactly = 0) { cancelBankOfframpOrderUseCase(any(), any()) }
             assertThat(states).containsExactly(
                 CompletionState.Sending,
                 CompletionState.Failed(PreviewFailure.General),
                 CompletionState.Sending,
                 CompletionState.Completed,
             ).inOrder()
+        }
+
+    @Test
+    fun `GIVEN polling timed out WHEN another recipient sent THEN old order cancelled and new one created`() =
+        runTest {
+            // Arrange
+            val otherRecipientDraft = savedRecipientDraft(recipient = bankAccount(id = OTHER_BANK_ACCOUNT_ID))
+            val otherRequest = requireNotNull(otherRecipientDraft.toOrderRequest())
+            orderCreated()
+            coEvery { createBankOfframpOrderUseCase(userWalletId, otherRequest, any()) } returns
+                BankOfframpOrderResult(orderId = OTHER_ORDER_ID, bankAccountId = OTHER_BANK_ACCOUNT_ID).right()
+            coEvery { awaitBankOfframpSignatureUseCase(userWalletId, ORDER_ID, any(), any()) } returns
+                BankOfframpError.PollingTimeout.left()
+            val completion = createCompletion()
+            completion.complete(savedRecipientDraft(), states::add)
+
+            // Act
+            backgroundScope.launch { completion.complete(otherRecipientDraft, states::add) }
+            runCurrent()
+
+            // Assert
+            val keys = mutableListOf<String>()
+            coVerify(exactly = 1) { cancelBankOfframpOrderUseCase(userWalletId, ORDER_ID) }
+            coVerify(exactly = 0) { cancelBankOfframpOrderUseCase(userWalletId, OTHER_ORDER_ID) }
+            coVerifyOrder {
+                cancelBankOfframpOrderUseCase(userWalletId, ORDER_ID)
+                createBankOfframpOrderUseCase(userWalletId, otherRequest, any())
+            }
+            coVerify(exactly = 1) { createBankOfframpOrderUseCase(userWalletId, request, capture(keys)) }
+            coVerify(exactly = 1) { createBankOfframpOrderUseCase(userWalletId, otherRequest, capture(keys)) }
+            assertThat(keys.toSet()).hasSize(2)
         }
 
     @Test
@@ -344,5 +466,7 @@ internal class OrderBankWithdrawCompletionTest {
     private companion object {
         const val ORDER_ID = "order-1"
         const val PAYLOAD_HASH = "0xpayload"
+        const val OTHER_BANK_ACCOUNT_ID = "acc-2"
+        const val OTHER_ORDER_ID = "order-2"
     }
 }

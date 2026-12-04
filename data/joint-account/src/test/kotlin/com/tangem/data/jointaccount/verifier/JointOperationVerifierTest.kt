@@ -1,5 +1,6 @@
 package com.tangem.data.jointaccount.verifier
 
+import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -9,16 +10,23 @@ import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSignError.VerificationFailed
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.data.jointaccount.safe.DefaultJointBatchPayloadCodec
 import com.tangem.data.jointaccount.safe.DefaultJointTransferPayloadCodec
+import com.tangem.data.jointaccount.safe.DefaultJointYieldPayloadCodec
+import com.tangem.data.jointaccount.safe.JointYieldFixtures
 import com.tangem.data.jointaccount.safe.DefaultSafeAddressCalculator
 import com.tangem.data.jointaccount.safe.SafeTxTypedDataBuilder
 import com.tangem.data.jointaccount.signing.DefaultJointSignatureRecoverer
+import com.tangem.domain.jointaccount.model.JointYieldIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent.Activation
 import com.tangem.domain.jointaccount.model.SafeGasToken
+import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.verifier.JointOperationVerifier
 import com.tangem.domain.models.StatusSource
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -32,6 +40,8 @@ internal class JointOperationVerifierTest {
 
     private val verifier = JointOperationVerifier(
         payloadCodec = DefaultJointTransferPayloadCodec(),
+        batchCodec = DefaultJointBatchPayloadCodec(),
+        yieldCodec = DefaultJointYieldPayloadCodec(),
         safeAddressCalculator = DefaultSafeAddressCalculator(),
         signatureRecoverer = DefaultJointSignatureRecoverer(),
     )
@@ -378,6 +388,167 @@ internal class JointOperationVerifierTest {
         ),
     )
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class YieldMode {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a Yield Mode operation WHEN verify THEN only the one this Safe may sign is allowed`(
+            model: YieldModel,
+        ) = runTest {
+            // Act
+            val actual = verifier.verify(
+                jointAccount = jointAccount(),
+                operation = operation(safeTx = model.safeTx),
+                displayed = JointOperationIntent.Yield(yield = model.displayed),
+                ownerAddress = ALICE,
+                refundBounds = refundBounds(),
+                yieldBounds = model.bounds,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels(): List<YieldModel> = allowedModels() + boundsModels() + formModels()
+
+        private fun allowedModels() = OWN_YIELD_OPERATIONS.map { (displayed, calls) ->
+            YieldModel(name = "allowed: $displayed", displayed = displayed, safeTx = yieldSafeTx(calls))
+        } + YieldModel(
+            name = "allowed: a fee of any size while the ceiling is unknown",
+            displayed = JointYieldFixtures.INITIALIZATION,
+            safeTx = yieldSafeTx(listOf(JointYieldFixtures.INIT_CALL, JointYieldFixtures.APPROVE_CALL)),
+            bounds = yieldBounds(maxNetworkFee = null),
+        )
+
+        private fun boundsModels() = listOf(
+            YieldModel(
+                name = "no bounds to compare the operation against",
+                displayed = JointYieldFixtures.DISABLING,
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.EXIT_CALL)),
+                bounds = null,
+                expected = refused(VerificationFailed.Reason.FORBIDDEN_FORM),
+            ),
+            YieldModel(
+                name = "the approval would go to a module of someone else",
+                displayed = JointYieldFixtures.APPROVAL,
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.APPROVE_CALL)),
+                bounds = yieldBounds(moduleAddress = MALLORY),
+                expected = refused(VerificationFailed.Reason.YIELD_MODULE_MISMATCH),
+            ),
+            YieldModel(
+                name = "the module would be deployed by a foreign factory",
+                displayed = OWN_DEPLOYMENT,
+                safeTx = yieldSafeTx(listOf(OWN_DEPLOY_CALL, JointYieldFixtures.APPROVE_CALL)),
+                bounds = yieldBounds(factoryAddress = RECIPIENT),
+                expected = refused(VerificationFailed.Reason.YIELD_DEPLOYMENT_MISMATCH),
+            ),
+            YieldModel(
+                name = "the module would be deployed for another owner",
+                displayed = JointYieldFixtures.DEPLOYMENT,
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.DEPLOY_CALL, JointYieldFixtures.APPROVE_CALL)),
+                expected = refused(VerificationFailed.Reason.YIELD_DEPLOYMENT_MISMATCH),
+            ),
+            YieldModel(
+                name = "the fee is one unit above the ceiling",
+                displayed = JointYieldFixtures.INITIALIZATION,
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.INIT_CALL, JointYieldFixtures.APPROVE_CALL)),
+                bounds = yieldBounds(maxNetworkFee = JointYieldFixtures.MAX_FEE - BigInteger.ONE),
+                expected = refused(VerificationFailed.Reason.YIELD_FEE_OUT_OF_RANGE),
+            ),
+            YieldModel(
+                name = "the fee is zero",
+                displayed = JointYieldFixtures.enable(activation = Activation.Init, maxNetworkFee = BigInteger.ZERO),
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.INIT_CALL, JointYieldFixtures.APPROVE_CALL)),
+                expected = refused(VerificationFailed.Reason.YIELD_FEE_OUT_OF_RANGE),
+            ),
+        )
+
+        private fun formModels() = listOf(
+            YieldModel(
+                name = "the batch is run by a contract other than MultiSendCallOnly",
+                displayed = JointYieldFixtures.INITIALIZATION,
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.INIT_CALL, JointYieldFixtures.APPROVE_CALL))
+                    .copy(to = MALLORY),
+                expected = refused(VerificationFailed.Reason.FORBIDDEN_FORM),
+            ),
+            YieldModel(
+                name = "the batch carries a value",
+                displayed = JointYieldFixtures.INITIALIZATION,
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.INIT_CALL, JointYieldFixtures.APPROVE_CALL))
+                    .copy(value = BigInteger.ONE),
+                expected = refused(VerificationFailed.Reason.FORBIDDEN_FORM),
+            ),
+            YieldModel(
+                name = "a single call is run as a delegate call of the module",
+                displayed = JointYieldFixtures.DISABLING,
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.EXIT_CALL))
+                    .copy(operation = SafeTx.OPERATION_DELEGATE_CALL),
+                expected = refused(VerificationFailed.Reason.FORBIDDEN_FORM),
+            ),
+            YieldModel(
+                name = "the token is the Safe itself",
+                displayed = JointYieldIntent.Approve(
+                    tokenContract = COMPUTED_SAFE,
+                    moduleAddress = JointYieldFixtures.MODULE,
+                ),
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.APPROVE_CALL.copy(to = COMPUTED_SAFE))),
+                expected = refused(VerificationFailed.Reason.FORBIDDEN_FORM),
+            ),
+            YieldModel(
+                name = "a single call is wrapped into a batch",
+                displayed = JointYieldFixtures.DISABLING,
+                safeTx = batchSafeTx(listOf(JointYieldFixtures.EXIT_CALL)),
+                expected = refused(VerificationFailed.Reason.PAYLOAD_MISMATCH),
+            ),
+            YieldModel(
+                name = "the batch carries an approval the screen does not show",
+                displayed = JointYieldFixtures.reactivation(isApprovalIncluded = false),
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.REACTIVATE_CALL, JointYieldFixtures.APPROVE_CALL)),
+                expected = refused(VerificationFailed.Reason.PAYLOAD_MISMATCH),
+            ),
+            YieldModel(
+                name = "the batch carries a third call, which no Yield Mode operation is long enough for",
+                displayed = JointYieldFixtures.INITIALIZATION,
+                safeTx = yieldSafeTx(
+                    listOf(JointYieldFixtures.INIT_CALL, JointYieldFixtures.APPROVE_CALL, JointYieldFixtures.EXIT_CALL),
+                ),
+                expected = refused(VerificationFailed.Reason.FORBIDDEN_FORM),
+            ),
+            YieldModel(
+                name = "the sent amount differs from what the user sees",
+                displayed = JointYieldFixtures.SENDING.copy(amountWei = JointYieldFixtures.AMOUNT + BigInteger.ONE),
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.SEND_CALL)),
+                expected = refused(VerificationFailed.Reason.PAYLOAD_MISMATCH),
+            ),
+            YieldModel(
+                name = "a withdraw is not an operation of its own",
+                displayed = JointYieldFixtures.FEE_WITHDRAWAL,
+                safeTx = yieldSafeTx(listOf(JointYieldFixtures.WITHDRAW_CALL)),
+                expected = refused(VerificationFailed.Reason.FORBIDDEN_FORM),
+            ),
+            YieldModel(
+                name = "the calldata is longer than any Yield Mode operation",
+                displayed = OWN_DEPLOYMENT,
+                safeTx = yieldSafeTx(listOf(OWN_DEPLOY_CALL, JointYieldFixtures.APPROVE_CALL))
+                    .let { safeTx -> safeTx.copy(data = safeTx.data + "00") },
+                bounds = null,
+                expected = refused(VerificationFailed.Reason.FORBIDDEN_FORM),
+            ),
+        )
+    }
+
+    internal data class YieldModel(
+        val name: String,
+        val displayed: JointYieldIntent,
+        val safeTx: SafeTx,
+        val bounds: JointOperationVerifier.YieldBounds? = yieldBounds(),
+        val expected: Either<JointOperationSignError, Unit> = Unit.right(),
+    ) {
+        override fun toString(): String = name
+    }
+
     private companion object {
         const val ALICE = "0x7e5f4552091a69125d5DfCb7b8C2659029395Bdf"
         const val BOB = "0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF"
@@ -477,6 +648,60 @@ internal class JointOperationVerifierTest {
             refundReceiver = FEE_RECIPIENT,
             nonce = BigInteger.ZERO,
         )
+
+        val OWN_DEPLOYMENT = JointYieldFixtures.enable(
+            activation = Activation.Deploy(factoryAddress = JointYieldFixtures.FACTORY, ownerAddress = COMPUTED_SAFE),
+        )
+
+        /** `deployYieldModule(owner, token, maxNetworkFee)` for the Safe of this test, written out by hand */
+        val OWN_DEPLOY_CALL = JointYieldFixtures.call(
+            to = JointYieldFixtures.FACTORY,
+            data = "0xcbeda14c" +
+                JointYieldFixtures.word(COMPUTED_SAFE.lowercase()) +
+                JointYieldFixtures.word(JointYieldFixtures.TOKEN) +
+                JointYieldFixtures.word(JointYieldFixtures.MAX_FEE),
+        )
+
+        /** The fixture operations with the deployment made for the Safe of this test */
+        val OWN_YIELD_OPERATIONS: List<Pair<JointYieldIntent, List<SafeInnerCall>>> =
+            JointYieldFixtures.OPERATIONS.map { (displayed, calls) ->
+                if (displayed == JointYieldFixtures.DEPLOYMENT) {
+                    OWN_DEPLOYMENT to listOf(OWN_DEPLOY_CALL, JointYieldFixtures.APPROVE_CALL)
+                } else {
+                    displayed to calls
+                }
+            }
+
+        fun yieldBounds(
+            moduleAddress: String = JointYieldFixtures.MODULE,
+            factoryAddress: String = JointYieldFixtures.FACTORY,
+            maxNetworkFee: BigInteger? = JointYieldFixtures.MAX_FEE,
+        ) = JointOperationVerifier.YieldBounds(
+            moduleAddress = moduleAddress,
+            factoryAddress = factoryAddress,
+            maxNetworkFee = maxNetworkFee,
+        )
+
+        fun refused(reason: VerificationFailed.Reason): Either<JointOperationSignError, Unit> =
+            VerificationFailed(reason = reason).left()
+
+        /** One call travels as itself, several as one batch */
+        fun yieldSafeTx(calls: List<SafeInnerCall>): SafeTx {
+            val singleCall = calls.singleOrNull() ?: return batchSafeTx(calls)
+
+            return nativeSafeTx(to = singleCall.to, value = singleCall.value, data = singleCall.data)
+        }
+
+        fun batchSafeTx(calls: List<SafeInnerCall>): SafeTx {
+            val batch = requireNotNull(DefaultJointBatchPayloadCodec().encode(calls))
+
+            return nativeSafeTx(
+                to = batch.to,
+                value = batch.value,
+                data = batch.data,
+                operation = SafeTx.OPERATION_DELEGATE_CALL,
+            )
+        }
 
         fun transferCalldata(recipient: String, amount: BigInteger): String = requireNotNull(
             DefaultJointTransferPayloadCodec().encode(

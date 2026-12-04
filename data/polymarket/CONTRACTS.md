@@ -6,6 +6,7 @@ when the code last matched it: compare it with the page's last edit and move it 
 - [BFF onboarding](https://app.notion.com/p/39e5d34eb6788042b112e10747b02827) — `/wallet*`, approvals, `walletId` · 10.09.2026
 - [BFF discovery](https://app.notion.com/p/3965d34eb6788015af10eed189d2f6e8) — `/categories`, `/events`, `/search` · 30.10.2026 (page updated 16.10.2026; categories and `filter` checked live on PROD)
 - [Soccer match](https://app.notion.com/p/4095d34eb6788145b4a0dc1efdfb561a) — `/sports/soccer/events/{id}` · 11.11.2026 (page revised 05.11.2026; dev responses checked)
+- American football match (MB-799) — `/sports/american_football/events/{id}`, a delta to the soccer contract (`two_way` template, six tabs) · 20.11.2026 (NFL and NCAAF dev responses checked)
 - [Order flow](https://app.notion.com/p/3ab5d34eb678803e8462c1b95681bdb6) — `/orders/quote`, CLOB order, positions · 26.08.2026
 - [Mobile order placement](https://app.notion.com/p/3c35d34eb6788044b0eed0781c44ef18) — order screen rules · 01.09.2026
 - [Deposit & withdraw guide](https://app.notion.com/p/3cd5d34eb6788087b7f2c748c6b24a46) — bridge, `/withdraw`, minimums · 17.09.2026
@@ -16,6 +17,7 @@ when the code last matched it: compare it with the page's last edit and move it 
 - [Close position](https://app.notion.com/p/3dd5d34eb6788087a944c0d8a60af953) — sell rules · 17.09.2026 (cases 5/7/8 not implemented)
 - [Session keys](https://app.notion.com/p/3ea5d34eb67880bcbbf9c4fc82ae4260) — `/wallet/session-keys*`, `sessionKeys`, `reason`, CLOB `session-signers` · 21.10.2026 (checked against the service OpenAPI of the same day)
 - [Live data on Predictions feed](https://app.notion.com/p/3fb5d34eb67881a9b682d77162585dfd) — live quotes, sports state · 19.10.2026 (page edited 16.10.2026)
+- [Crypto Up/Down (MB-847 / MB-987)](https://app.notion.com/p/4145d34eb67881c38219cea86d531316) — `cryptoUpDown`, required `priceFeed.filter.provider`, `GET /v1/configuration` `chainlinkApiKey`, PolyBolt `auth.chainlink_api_key` · 01.12.2026
 
 No page:
 

@@ -81,6 +81,25 @@ internal fun DetailsSection(details: ImmutableList<EarnRowUM>, modifier: Modifie
 }
 
 @Composable
+internal fun StrategySection(
+    description: TextReference,
+    details: ImmutableList<EarnRowUM>,
+    modifier: Modifier = Modifier,
+) {
+    Section(title = EarnInfoTexts.strategyTitle, modifier = modifier) {
+        Text(
+            text = description.resolveReference(),
+            style = TangemTheme.typography3.subheading.medium,
+            color = TangemTheme.colors3.text.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_MARGIN, vertical = 12.dp),
+        )
+        DetailRows(rows = details)
+    }
+}
+
+@Composable
 private fun DetailRows(rows: ImmutableList<EarnRowUM>, modifier: Modifier = Modifier) {
     if (rows.isEmpty()) return
 

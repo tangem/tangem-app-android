@@ -3,7 +3,7 @@ package com.tangem.feature.wallet.presentation.wallet.state.model
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.notifications.MessageBannerUM
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.res.generated.icons.*
 import com.tangem.core.ui.extensions.TextReference

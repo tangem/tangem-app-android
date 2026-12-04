@@ -3,7 +3,7 @@ package com.tangem.features.details.model
 import arrow.core.left
 import arrow.core.right
 import com.tangem.core.analytics.models.Basic
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.details.entity.SelectContactSupportTypeBS
 import io.mockk.coEvery
@@ -81,18 +81,14 @@ internal class DetailsModelNavigationTest : DetailsModelTestBase() {
     }
 
     @Test
-    fun `GIVEN buy link WHEN buy clicked THEN opens url and sends analytics`() = runTest {
-        coEvery {
-            generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Settings)
-        } returns buyUrl
-
+    fun `GIVEN buy option WHEN buy clicked THEN opens shop and sends analytics`() = runTest {
         val model = createModel(this)
         advanceUntilIdle()
         onBuySlot.captured.invoke()
         advanceUntilIdle()
 
         verify { analyticsEventHandler.send(any<Basic.ButtonBuy>()) }
-        verify { urlOpener.openUrl(buyUrl) }
+        coVerify { tangemShopOpener.open(TangemShopOpener.Source.Settings) }
         model.onDestroy()
     }
 }

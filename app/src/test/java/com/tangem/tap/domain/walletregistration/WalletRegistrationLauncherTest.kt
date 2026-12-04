@@ -3,8 +3,15 @@ package com.tangem.tap.domain.walletregistration
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.CompletionResult
 import com.tangem.common.card.Card
+import com.tangem.common.card.CardWallet
+import com.tangem.common.card.EllipticCurve
+import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.core.CardSession
+import com.tangem.common.core.TangemSdkError
+import com.tangem.operations.read.ReadWalletsListCommand
+import com.tangem.operations.read.ReadWalletsListResponse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.scan.ProductType
@@ -37,6 +44,7 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.slot
@@ -301,6 +309,63 @@ internal class WalletRegistrationLauncherTest {
         // Assert
         coVerify(exactly = 0) { walletRegistrar.forgetRegistration(any()) }
         coVerify(exactly = 0) { walletRegistrar.prepare(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN keyless wallet WHEN registerColdInSession THEN registers the key read from the wallets list`() =
+        runTest {
+            // Arrange
+            val nonce = mockk<WalletNonce>()
+            stubWalletsListRead(CompletionResult.Success(walletsListResponse(WALLET_PUBLIC_KEY)))
+            every { coldSigner.signerFor(any(), any<CardDTO>()) } returns mockk()
+            coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns null.right()
+
+            // Act
+            launcher.registerColdInSession(mockk(), v8Card(walletPublicKey = null), nonce, SOURCE)
+
+            // Assert
+            val expectedWalletId = UserWalletIdBuilder.walletPublicKey(WALLET_PUBLIC_KEY).value
+            val expectedWalletIdBase64 = java.util.Base64.getEncoder().encodeToString(expectedWalletId)
+            coVerify(exactly = 1) { walletRegistrar.prepare(expectedWalletIdBase64, nonce, any(), false) }
+        }
+
+    @Test
+    fun `GIVEN wallets list without the key WHEN registerColdInSession THEN registration is skipped`() = runTest {
+        // Arrange
+        stubWalletsListRead(CompletionResult.Success(walletsListResponse(walletPublicKey = null)))
+
+        // Act
+        launcher.registerColdInSession(mockk(), v8Card(walletPublicKey = null), mockk<WalletNonce>(), SOURCE)
+
+        // Assert
+        coVerify(exactly = 0) { walletRegistrar.prepare(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN wallets list read fails WHEN registerColdInSession THEN registration is skipped`() = runTest {
+        // Arrange
+        stubWalletsListRead(CompletionResult.Failure(TangemSdkError.TagLost()))
+
+        // Act
+        launcher.registerColdInSession(mockk(), v8Card(walletPublicKey = null), mockk<WalletNonce>(), SOURCE)
+
+        // Assert
+        coVerify(exactly = 0) { walletRegistrar.prepare(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN wallet with a key WHEN registerColdInSession THEN wallets list is not read`() = runTest {
+        // Arrange
+        stubWalletsListRead(CompletionResult.Success(mockk()))
+        every { coldSigner.signerFor(any(), any<CardDTO>()) } returns mockk()
+        coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns null.right()
+
+        // Act
+        launcher.registerColdInSession(mockk(), v8Card(WALLET_PUBLIC_KEY), mockk<WalletNonce>(), SOURCE)
+
+        // Assert
+        verify(exactly = 0) { anyConstructed<ReadWalletsListCommand>().run(any(), any()) }
+        coVerify(exactly = 1) { walletRegistrar.prepare(any(), any(), any(), any()) }
     }
 
     @Test
@@ -642,8 +707,35 @@ internal class WalletRegistrationLauncherTest {
         every { coldSigner.signerFor(any(), any<CardDTO>()) } returns mockk()
     }
 
+    private fun v8Card(walletPublicKey: ByteArray?): Card = v8Card(listOf(cardWallet(walletPublicKey)))
+
+    private fun v8Card(cardWallets: List<CardWallet>): Card = mockk(relaxed = true) {
+        every { cardId } returns V8_CARD_ID
+        every { firmwareVersion } returns FirmwareVersion.v8
+        every { wallets } returns cardWallets
+        every { setWallets(any()) } answers { v8Card(firstArg<List<CardWallet>>()) }
+    }
+
+    private fun cardWallet(walletPublicKey: ByteArray?): CardWallet = mockk(relaxed = true) {
+        every { publicKey } returns walletPublicKey
+        every { curve } returns EllipticCurve.Secp256k1
+    }
+
+    private fun walletsListResponse(walletPublicKey: ByteArray?): ReadWalletsListResponse = mockk {
+        every { wallets } returns listOf(cardWallet(walletPublicKey))
+    }
+
+    private fun stubWalletsListRead(result: CompletionResult<ReadWalletsListResponse>) {
+        mockkConstructor(ReadWalletsListCommand::class)
+        every { anyConstructed<ReadWalletsListCommand>().run(any(), any()) } answers {
+            secondArg<(CompletionResult<ReadWalletsListResponse>) -> Unit>().invoke(result)
+        }
+    }
+
     private companion object {
         val COLD_WALLET_ID = ByteArray(32) { 3 }
+        val WALLET_PUBLIC_KEY = ByteArray(33) { 2 }
+        const val V8_CARD_ID = "DD00000000000019"
         val COLD_WALLET_ID_BASE64: String = java.util.Base64.getEncoder().encodeToString(COLD_WALLET_ID)
         const val TWIN_CARD_ID = "CB61000000000001"
         val SOURCE = Source.Scan

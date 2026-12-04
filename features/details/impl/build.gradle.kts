@@ -34,7 +34,6 @@ dependencies {
     implementation(projects.core.ui)
 
     /* Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /* Project - Domain */

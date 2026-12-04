@@ -1,7 +1,8 @@
 package com.tangem.features.moneyaccount.details
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -11,7 +12,13 @@ internal sealed class MoneyAccountDetailsRoute : Route {
     data object Details : MoneyAccountDetailsRoute()
 
     @Serializable
-    data class BankDetails(val bankCredentials: List<BankCredentials>) : MoneyAccountDetailsRoute()
+    data class BankDetails(
+        @RemoveWithToggle(
+            toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED",
+            description = "Turn BankDetails into a data object",
+        )
+        val bankCredentials: List<BankCredentials>? = null,
+    ) : MoneyAccountDetailsRoute()
 
     @Serializable
     data class WithdrawHub(val productInstanceId: String?) : MoneyAccountDetailsRoute()

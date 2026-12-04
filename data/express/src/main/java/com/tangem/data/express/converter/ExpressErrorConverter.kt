@@ -1,19 +1,21 @@
 package com.tangem.data.express.converter
 
-import com.squareup.moshi.JsonAdapter
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decode
 import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
 import com.tangem.domain.express.models.ExpressError
 import com.tangem.utils.converter.Converter
 import com.tangem.grow.datasource.express.models.response.ExpressError as ExpressErrorDTO
 
 class ExpressErrorConverter(
-    private val jsonAdapter: JsonAdapter<ExpressErrorResponse>,
+    private val errorBodyDecoder: NetworkJsonCodec,
 ) : Converter<String, ExpressError> {
 
     @Suppress("MagicNumber", "CyclomaticComplexMethod")
     override fun convert(value: String): ExpressError {
         try {
-            val error: ExpressErrorDTO = jsonAdapter.fromJson(value)?.error ?: return ExpressError.UnknownError()
+            val error: ExpressErrorDTO = errorBodyDecoder.decode<ExpressErrorResponse>(value)?.error
+                ?: return ExpressError.UnknownError()
 
             return when (error.code) {
                 2010 -> ExpressError.BadRequest(code = error.code)

@@ -34,7 +34,6 @@ dependencies {
     implementation(projects.core.utils)
 
     /* Common */
-    implementation(projects.common.routing)
 
     /* DI */
     implementation(deps.hilt.android)

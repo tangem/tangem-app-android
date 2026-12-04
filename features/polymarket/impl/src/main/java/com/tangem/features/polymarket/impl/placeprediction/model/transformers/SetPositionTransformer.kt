@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model.transformers
 
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.outcomeAccent
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
@@ -12,7 +13,10 @@ import com.tangem.features.polymarket.impl.placeprediction.model.recomputeGate
 import com.tangem.utils.transformer.Transformer
 import java.math.BigDecimal
 
-internal class SetPositionTransformer(private val position: PolymarketPosition.Open) : Transformer<PlacePredictionUM> {
+internal class SetPositionTransformer(
+    private val position: PolymarketPosition.Open,
+    private val outcomePresentation: PolymarketOutcomePresentation? = null,
+) : Transformer<PlacePredictionUM> {
 
     override fun transform(prevState: PlacePredictionUM): PlacePredictionUM {
         val order = prevState.order as? OrderSideUM.Sell ?: return prevState
@@ -23,8 +27,8 @@ internal class SetPositionTransformer(private val position: PolymarketPosition.O
             market = prevState.market.copy(
                 title = position.title,
                 imageUrl = position.iconUrl,
-                outcomeTitle = position.outcome,
-                outcomeAccent = position.outcomeAccent,
+                outcomeTitle = outcomePresentation?.title ?: position.outcome,
+                outcomeAccent = outcomePresentation?.accent ?: position.outcomeAccent,
                 outcomePrice = prevState.market.outcomePrice
                     ?: position.curPrice.formatPolymarketPrice(isResolved = isResolved),
                 entryPrice = position.avgPrice.formatPolymarketPrice(isResolved = isResolved),

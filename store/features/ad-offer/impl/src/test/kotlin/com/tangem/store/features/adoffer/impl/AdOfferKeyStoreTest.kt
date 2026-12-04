@@ -52,6 +52,69 @@ internal class AdOfferKeyStoreTest {
         assertThat(dataStore.data.first()[AD_OFFER_KEY]).isEqualTo(FIRST_KEY)
     }
 
+    @Test
+    fun `GIVEN saved key WHEN remove the same key THEN nothing is kept`() = runTest {
+        // Arrange
+        val store = createStore()
+        store.save(adOfferKey(FIRST_KEY))
+
+        // Act
+        store.remove(adOfferKey(FIRST_KEY))
+
+        // Assert
+        assertThat(store.get()).isNull()
+    }
+
+    @Test
+    fun `GIVEN newer key saved WHEN remove the older key THEN newer key is kept`() = runTest {
+        // Arrange
+        val store = createStore()
+        store.save(adOfferKey(SECOND_KEY))
+
+        // Act
+        store.remove(adOfferKey(FIRST_KEY))
+
+        // Assert
+        assertThat(store.get()).isEqualTo(adOfferKey(SECOND_KEY))
+    }
+
+    @Test
+    fun `GIVEN saved key WHEN clear THEN nothing is kept`() = runTest {
+        // Arrange
+        val store = createStore()
+        store.save(adOfferKey(FIRST_KEY))
+
+        // Act
+        store.clear()
+
+        // Assert
+        assertThat(store.get()).isNull()
+    }
+
+    @Test
+    fun `GIVEN nothing stored WHEN hasAppsFlyerResponded THEN returns false`() = runTest {
+        // Act
+        val actual = createStore().hasAppsFlyerResponded()
+
+        // Assert
+        assertThat(actual).isFalse()
+    }
+
+    @Test
+    fun `GIVEN AppsFlyer response marked and key saved WHEN clear THEN only the key is erased`() = runTest {
+        // Arrange
+        val store = createStore()
+        store.save(adOfferKey(FIRST_KEY))
+        store.markAppsFlyerResponded()
+
+        // Act
+        store.clear()
+
+        // Assert
+        assertThat(store.get()).isNull()
+        assertThat(store.hasAppsFlyerResponded()).isTrue()
+    }
+
     private fun createStore(
         dataStore: MockStateDataStore<Preferences> = MockStateDataStore(default = emptyPreferences()),
     ) = AdOfferKeyStore(

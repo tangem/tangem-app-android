@@ -55,7 +55,7 @@ dependencies {
     implementation(deps.googlePlay.services.tapAndPay)
     debugImplementation(deps.meawallet.mpp.test.debug)
     mockedImplementation(deps.meawallet.mpp.test.debug)
-    internalImplementation(deps.meawallet.mpp.test)
+    internalImplementation(deps.meawallet.mpp.prod)
     externalImplementation(deps.meawallet.mpp.test)
     releaseImplementation(deps.meawallet.mpp.prod)
 

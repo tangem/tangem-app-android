@@ -24,10 +24,10 @@ internal sealed interface WcConnections {
     data object Empty : WcConnections
 
     /**
-     * Wallets the screen can show, and the one it is on.
+     * Unlocked wallets the screen can show, and the one it is on.
      *
-     * A wallet is listed only when it has agents or dApps of its own, so [wallets] doubles as the tab
-     * row: one entry means there is nothing to switch between.
+     * [wallets] doubles as the tab row: one entry means there is nothing to switch between. A wallet is
+     * listed even without connections, and then its tab shows the empty state.
      */
     data class Content(
         val wallets: ImmutableList<WcWalletConnectionsUM>,
@@ -45,7 +45,12 @@ internal data class WcWalletConnectionsUM(
     val walletName: String,
     val agents: WcAgentsUM,
     val dAppGroups: ImmutableList<WcDAppGroupUM>,
-)
+) {
+
+    /** Neither agents nor dApps — and not still loading or failed, which have a state of their own. */
+    val isEmpty: Boolean
+        get() = agents is WcAgentsUM.Content && agents.agents.isEmpty() && dAppGroups.isEmpty()
+}
 
 /**
  * State of the Connected Agents section.

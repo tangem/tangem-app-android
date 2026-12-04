@@ -21,6 +21,7 @@ import com.tangem.features.earn.impl.picker.ui.state.EarnBenefitUM
 import com.tangem.features.earn.product.api.product.EarnActionItem
 import com.tangem.features.earn.product.api.product.EarnBlock
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
+import com.tangem.features.earn.product.api.product.EarnInfoLayout
 import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
@@ -30,6 +31,7 @@ import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.toUM
 import com.tangem.features.earn.product.api.session.EarnAction
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import javax.inject.Inject
@@ -53,7 +55,7 @@ internal class EarnInfoConverter @Inject constructor(
 
         return EarnInfoUM(
             title = ready.title ?: product.title,
-            subtitle = resourceReference(R.string.lending_position_subtitle),
+            subtitle = ready.subtitle ?: resourceReference(R.string.lending_position_subtitle),
             balanceFiat = stringReference(
                 getFiatString(position.cryptoAmount, rate, appCurrency).orMaskWithStars(isBalanceHidden),
             ),
@@ -103,6 +105,11 @@ internal class EarnInfoConverter @Inject constructor(
                 callbacks = callbacks,
             ),
             onClose = callbacks.onClose,
+            footerNotice = ready.footerNotice,
+            strategyDescription = when (ready.infoLayout) {
+                EarnInfoLayout.Sections -> null
+                EarnInfoLayout.Strategy -> ready.description
+            },
         )
     }
 
@@ -133,13 +140,17 @@ internal class EarnInfoConverter @Inject constructor(
             ),
         )
 
-    private fun tabs(ready: EarnProductState.Ready): ImmutableList<EarnInfoTab> = EarnInfoTab.entries.filter { tab ->
-        when (tab) {
-            EarnInfoTab.MyFunds -> true
-            EarnInfoTab.Benefits -> ready.benefits.isNotEmpty()
-            EarnInfoTab.Details -> ready.details.isNotEmpty()
-        }
-    }.toImmutableList()
+    private fun tabs(ready: EarnProductState.Ready): ImmutableList<EarnInfoTab> {
+        if (ready.infoLayout == EarnInfoLayout.Strategy) return persistentListOf()
+
+        return EarnInfoTab.entries.filter { tab ->
+            when (tab) {
+                EarnInfoTab.MyFunds -> true
+                EarnInfoTab.Benefits -> ready.benefits.isNotEmpty()
+                EarnInfoTab.Details -> ready.details.isNotEmpty()
+            }
+        }.toImmutableList()
+    }
 
     private fun EarnTextBlock.toBenefitUM() = EarnBenefitUM(icon = icon, title = title, description = description)
 

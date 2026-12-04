@@ -1,14 +1,10 @@
 package com.tangem.data.earn.vault.converter
 
-import com.tangem.domain.earn.vault.models.EarnVaultCurator
-import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
 import com.tangem.domain.earn.vault.models.EarnVaultRegistration
-import com.tangem.domain.earn.vault.models.EarnVaultRisk
 import com.tangem.domain.earn.vault.models.EarnVaultSignedStep
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
-import com.tangem.domain.earn.vault.models.EarnVaultToken
 import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultCuratorDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
@@ -21,46 +17,16 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultStepDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultStepTypeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTokenDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionErrorCodeDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionStatusDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionTypeDto
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
 import java.math.BigInteger
-import kotlin.time.Duration
 
 internal object EarnVaultTestFactory {
 
     const val AS_OF = "2026-11-23T10:00:00Z"
-
-    fun createMarket(
-        vaultId: String = "gteth",
-        networkId: String = "ethereum",
-        contractAddress: String? = null,
-        decimals: Int = 18,
-    ) = EarnVaultMarket(
-        id = EarnVaultMarketId(vaultId = vaultId, networkId = networkId),
-        name = vaultId,
-        risk = EarnVaultRisk.LOW,
-        token = EarnVaultToken(symbol = "ETH", contractAddress = contractAddress, decimals = decimals),
-        vaultAddress = "0xvault",
-        isWrapNative = contractAddress == null,
-        wrappedTokenAddress = null,
-        wrapGasLimit = null,
-        unwrapGasLimit = null,
-        isGaslessDeposits = false,
-        isApprovalResetRequired = false,
-        currentApy = BigDecimal("0.05"),
-        projectionApy = BigDecimal("0.05"),
-        performanceFee = BigDecimal.ZERO,
-        managementFee = BigDecimal.ZERO,
-        curator = EarnVaultCurator(name = "Curator", url = "https://curator"),
-        description = "",
-        auditReportUrl = "",
-        withdrawalPeriod = Duration.ZERO,
-        unitLock = Duration.ZERO,
-        isDepositsEnabled = true,
-        isWithdrawalsEnabled = true,
-        asOf = Instant.parse(AS_OF),
-        isStale = false,
-    )
 
     @Suppress("LongParameterList")
     fun createPositionDto(
@@ -187,16 +153,34 @@ internal object EarnVaultTestFactory {
         transactions = transactions,
     )
 
-    fun createTransactionDto() = EarnVaultTransactionDto(
-        id = "tx-1",
+    @Suppress("LongParameterList")
+    fun createTransactionDto(
+        id: String = "tx-1",
+        txHash: String? = "0x02",
+        type: EarnVaultTransactionTypeDto = EarnVaultTransactionTypeDto.DEPOSIT,
+        amount: String = "1",
+        receivedAmount: String? = null,
+        status: EarnVaultTransactionStatusDto = EarnVaultTransactionStatusDto.SUBMITTED,
+        submittedAt: String = AS_OF,
+        confirmedAt: String? = null,
+        completedAt: String? = null,
+        expectedBy: String? = null,
+        errorCode: EarnVaultTransactionErrorCodeDto? = null,
+        settlementTxHash: String? = null,
+    ) = EarnVaultTransactionDto(
+        id = id,
         vaultId = "gteth",
         network = "ethereum",
-        amount = "1",
-        receivedAmount = null,
-        txHash = "0x02",
-        submittedAt = AS_OF,
-        confirmedAt = null,
-        completedAt = null,
-        expectedBy = null,
+        type = type,
+        amount = amount,
+        receivedAmount = receivedAmount,
+        status = status,
+        txHash = txHash,
+        submittedAt = submittedAt,
+        confirmedAt = confirmedAt,
+        completedAt = completedAt,
+        expectedBy = expectedBy,
+        errorCode = errorCode,
+        settlementTxHash = settlementTxHash,
     )
 }

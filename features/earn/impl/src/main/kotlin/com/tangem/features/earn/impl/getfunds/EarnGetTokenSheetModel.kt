@@ -1,16 +1,17 @@
 package com.tangem.features.earn.impl.getfunds
 
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents.AddFundsButton
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
 import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.ManageFundsAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
@@ -58,6 +59,7 @@ internal class EarnGetTokenSheetModel @Inject constructor(
     private val router: Router,
     private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val manageFundsAnalyticsEvents: ExternalManageFundsAnalyticsEvents,
 ) : Model() {
 
     private val params: EarnGetTokenSheetComponent.Params = paramsContainer.require()
@@ -94,7 +96,9 @@ internal class EarnGetTokenSheetModel @Inject constructor(
             return
         }
         if (uiState.value == null) {
-            analyticsEventHandler.send(ManageFundsAnalyticsEvent.MethodScreenOpened(AnalyticsParam.ScreensSources.Earn))
+            analyticsEventHandler.send(
+                manageFundsAnalyticsEvents.addFundsScreenOpened(AnalyticsParam.ScreensSources.Earn),
+            )
             analyticsEventHandler.send(
                 EarnPickerAnalyticsEvent.GetAssetSheetOpened(
                     token = request.cryptoCurrency.symbol,
@@ -140,12 +144,12 @@ internal class EarnGetTokenSheetModel @Inject constructor(
     }
 
     private fun proceed(action: EarnGetTokenAction, open: () -> Unit) {
-        val event = when (action) {
-            EarnGetTokenAction.Deposit -> ManageFundsAnalyticsEvent.ButtonReceive()
-            EarnGetTokenAction.Swap -> ManageFundsAnalyticsEvent.ButtonSwap()
-            EarnGetTokenAction.Buy -> ManageFundsAnalyticsEvent.ButtonBuy()
+        val button = when (action) {
+            EarnGetTokenAction.Deposit -> AddFundsButton.Receive
+            EarnGetTokenAction.Swap -> AddFundsButton.Swap
+            EarnGetTokenAction.Buy -> AddFundsButton.Buy
         }
-        analyticsEventHandler.send(event)
+        analyticsEventHandler.send(manageFundsAnalyticsEvents.addFundsButtonClicked(button))
         analyticsEventHandler.send(
             EarnPickerAnalyticsEvent.GetAssetMethod(token = request.cryptoCurrency.symbol, method = action),
         )

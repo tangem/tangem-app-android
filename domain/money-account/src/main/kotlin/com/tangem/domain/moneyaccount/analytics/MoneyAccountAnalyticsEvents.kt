@@ -4,6 +4,7 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.utils.annotations.RemoveWithToggle
 import java.math.BigDecimal
 
 sealed class MoneyAccountAnalyticsEvents(
@@ -112,6 +113,7 @@ sealed class MoneyAccountAnalyticsEvents(
         event = "Details Retry Tapped",
     )
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     class DetailsErrorSupportTapped : MoneyAccountAnalyticsEvents(
         categoryName = CASH_ACCOUNT_CATEGORY,
         event = "Details Error Support Tapped",

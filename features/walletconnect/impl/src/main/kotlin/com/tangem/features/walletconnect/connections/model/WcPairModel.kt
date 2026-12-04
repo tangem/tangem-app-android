@@ -10,11 +10,10 @@ import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.PortfolioSelectUM
 import com.tangem.common.ui.account.toUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -38,6 +37,9 @@ import com.tangem.domain.walletconnect.usecase.pair.WcPairUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorAction
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorSource
 import com.tangem.features.walletconnect.connections.components.WcPairComponent
 import com.tangem.features.walletconnect.connections.components.WcSelectNetworksComponent
 import com.tangem.features.walletconnect.connections.entity.WcAppInfoUM
@@ -67,6 +69,7 @@ internal class WcPairModel @Inject constructor(
     private val messageSender: UiMessageSender,
     override val dispatchers: CoroutineDispatcherProvider,
     private val analytics: AnalyticsEventHandler,
+    private val jointAccountAnalyticsEvents: ExternalJointAccountAnalyticsEvents,
     val selectorController: PortfolioSelectorController,
     private val isAccountsModeEnabledUseCase: IsAccountsModeEnabledUseCase,
     portfolioFetcherFactory: PortfolioFetcher.Factory,
@@ -323,9 +326,9 @@ internal class WcPairModel @Inject constructor(
 
     private fun declineJointAccount() {
         analytics.send(
-            JointAccountFakedoorAnalyticsEvent(
-                source = JointAccountFakedoorAnalyticsEvent.Source.WalletConnect,
-                action = JointAccountFakedoorAnalyticsEvent.Action.Connect,
+            jointAccountAnalyticsEvents.fakedoorPopupDisplayed(
+                source = FakedoorSource.WalletConnect,
+                action = FakedoorAction.Connect,
             ),
         )
         messageSender.send(

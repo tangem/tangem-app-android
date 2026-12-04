@@ -1,8 +1,7 @@
 package com.tangem.features.feed.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.earn.PreselectedEarnType
@@ -90,7 +89,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @Test
     fun `GIVEN earn section and staking type WHEN handled THEN requests that earn type`() {
         // Act
-        handle(queryParams = mapOf("section" to "earn", TYPE_KEY to "staking"))
+        handle(queryParams = mapOf("section" to "earn", "type" to "staking"))
 
         // Assert
         verify(exactly = 1) {
@@ -103,7 +102,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @Test
     fun `GIVEN a type the app has no filter for WHEN handled THEN the section opens unfiltered`() {
         // Act
-        handle(queryParams = mapOf("section" to "earn", TYPE_KEY to "embedded_yield"))
+        handle(queryParams = mapOf("section" to "earn", "type" to "embedded_yield"))
 
         // Assert
         verify(exactly = 1) { feedEntryController.request(FeedEntryRequest(section = FeedSection.Earn)) }
@@ -167,7 +166,7 @@ internal class DiscoverDeepLinkHandlerTest {
             expected = FeedEntryRequest(section = FeedSection.Earn, sheet = FeedFilterSheet.Network),
         ),
         EntryModel(
-            queryParams = mapOf("section" to "earn", FILTER_KEY to "type", TYPE_KEY to "staking"),
+            queryParams = mapOf("section" to "earn", FILTER_KEY to "type", "type" to "staking"),
             expected = FeedEntryRequest(
                 section = FeedSection.Earn,
                 earnType = PreselectedEarnType.Staking,

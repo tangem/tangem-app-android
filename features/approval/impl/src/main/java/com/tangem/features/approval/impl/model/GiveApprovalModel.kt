@@ -193,7 +193,16 @@ internal class GiveApprovalModel @Inject constructor(
                 transactionData = approve,
                 userWallet = userWallet,
                 token = maybeToken.currency,
-            )
+            ).mapLeft { error ->
+                // The approved amount and both compensations do not fit the balance, and unlike a swap an approval
+                // has no lower allowance to offer. Read as missing funds, the picked token stays in the fee
+                // selector and the user can still switch the approval to TRX.
+                if (error is GetFeeError.GaslessError.TronAllowanceTooHigh) {
+                    GetFeeError.GaslessError.NotEnoughFunds
+                } else {
+                    error
+                }
+            }
         }.onRight { feeExtended ->
             approvalTxList = mapOf(approve to feeExtended.transactionFee)
         }

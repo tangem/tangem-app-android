@@ -10,6 +10,10 @@ android {
 
 dependencies {
 
+    // region Kotlin
+    implementation(deps.kotlin.coroutines)
+    // endregion
+
     // region Compose
     implementation(deps.compose.animation)
     implementation(deps.compose.foundation)
@@ -17,6 +21,7 @@ dependencies {
     // endregion
 
     // region Other libraries
+    implementation(deps.androidx.navigationEvent.compose)
     api(deps.decompose)
     api(deps.decompose.ext.compose)
     // endregion

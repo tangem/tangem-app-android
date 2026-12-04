@@ -3,16 +3,9 @@ package com.tangem.feature.tokendetails.deeplink
 import android.net.Uri
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.DERIVATION_PATH_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TRANSACTION_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher
 import com.tangem.domain.account.models.AccountList
@@ -28,6 +21,8 @@ import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.TRANSACTION_ID_KEY
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.TYPE_KEY
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.test.mock.MockAccounts
@@ -77,7 +72,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
 
     @Test
     fun `GIVEN wallet not resolved WHEN handle deeplink THEN nothing happens`() = runTest {
-        val queryParams = mapOf(WALLET_ID_KEY to "011")
+        val queryParams = mapOf("user_wallet_id" to "011")
         coEvery { resolveAndSelectUserWalletUseCase(UserWalletId("011")) } returns null
 
         createHandler(scope = this, queryParams)
@@ -90,7 +85,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     @Test
     fun `GIVEN non-hex wallet id WHEN handle deeplink THEN pop to Wallet without resolving wallet`() = runTest {
         // Arrange
-        val queryParams = mapOf(WALLET_ID_KEY to "not-a-hex-id")
+        val queryParams = mapOf("user_wallet_id" to "not-a-hex-id")
 
         // Act
         createHandler(scope = this, queryParams)
@@ -104,17 +99,17 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     @Test
     fun `GIVEN no crypto by wallet WHEN handle deeplink THEN get error`() = runTest {
         val queryParams = mapOf(
-            WALLET_ID_KEY to "011",
-            NETWORK_ID_KEY to "123",
-            TOKEN_ID_KEY to "321",
+            "user_wallet_id" to "011",
+            "network_id" to "123",
+            "token_id" to "321",
         )
         val userWalletId = UserWalletId("011")
         mockSingleCurrencyWallet(userWalletId)
         coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns null
         val expectedErrorText = """
                         Could not get crypto currency for
-                        |- $NETWORK_ID_KEY: 123
-                        |- $TOKEN_ID_KEY: 321
+                        |- network_id: 123
+                        |- token_id: 321
                     """.trimIndent()
         every { TangemLogger.e(messageString = expectedErrorText) } just Runs
         createHandler(scope = this, queryParams)
@@ -125,10 +120,10 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     @Test
     fun `GIVEN multicurrency wallet WHEN handle deeplink THEN push new route`() = runTest {
         val queryParams = mapOf(
-            WALLET_ID_KEY to "011",
-            NETWORK_ID_KEY to "123",
-            TOKEN_ID_KEY to "321",
-            DERIVATION_PATH_KEY to "777"
+            "user_wallet_id" to "011",
+            "network_id" to "123",
+            "token_id" to "321",
+            "derivation_path" to "777"
         )
         val userWalletId = UserWalletId("011")
         val expectedCryptoCurrency = mockk<CryptoCurrency> {
@@ -163,10 +158,10 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     @Test
     fun `GIVEN single currency wallet WHEN handle deeplink THEN push new route`() = runTest {
         val queryParams = mapOf(
-            WALLET_ID_KEY to "011",
-            NETWORK_ID_KEY to "123",
-            TOKEN_ID_KEY to "321",
-            DERIVATION_PATH_KEY to "777"
+            "user_wallet_id" to "011",
+            "network_id" to "123",
+            "token_id" to "321",
+            "derivation_path" to "777"
         )
         val userWalletId = UserWalletId("011")
         val expectedCryptoCurrency = mockk<CryptoCurrency> {
@@ -201,12 +196,12 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     @ValueSource(strings = ["swap_status_update", "onramp_status_update"])
     fun `GIVEN type WHEN handle deeplink THEN token details deeplink triggered`(type: String) = runTest {
         val queryParams = mapOf(
-            WALLET_ID_KEY to "011",
-            NETWORK_ID_KEY to "123",
-            TOKEN_ID_KEY to "321",
-            DERIVATION_PATH_KEY to "777",
-            TRANSACTION_ID_KEY to "000",
-            TYPE_KEY to type,
+            "user_wallet_id" to "011",
+            "network_id" to "123",
+            "token_id" to "321",
+            "derivation_path" to "777",
+            "transaction_id" to "000",
+            "type" to type,
         )
         val userWalletId = UserWalletId("011")
         val expectedCryptoCurrency = mockk<CryptoCurrency> {
@@ -285,7 +280,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         )
 
         // Act
-        createHandler(scope = this, defaultQueryParams() + (TYPE_KEY to "joint_tx") + (TRANSACTION_ID_KEY to "000"))
+        createHandler(scope = this, defaultQueryParams() + ("type" to "joint_tx") + ("transaction_id" to "000"))
         advanceUntilIdle()
 
         // Assert
@@ -367,12 +362,12 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     @ValueSource(strings = ["income_transaction", "promo", "unknown", "joint_tx_sent", "support_message"])
     fun `GIVEN type WHEN handle deeplink THEN token details deeplink not triggered`(type: String) = runTest {
         val queryParams = mapOf(
-            WALLET_ID_KEY to "011",
-            NETWORK_ID_KEY to "123",
-            TOKEN_ID_KEY to "321",
-            DERIVATION_PATH_KEY to "777",
-            TRANSACTION_ID_KEY to "000",
-            TYPE_KEY to type,
+            "user_wallet_id" to "011",
+            "network_id" to "123",
+            "token_id" to "321",
+            "derivation_path" to "777",
+            "transaction_id" to "000",
+            "type" to type,
         )
         val userWalletId = UserWalletId("011")
         val expectedCryptoCurrency = mockk<CryptoCurrency> {
@@ -407,10 +402,10 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     @Test
     fun `GIVEN multicurrency wallet AND isFromOnNewIntent WHEN handle deeplink THEN fetch currency`() = runTest {
         val queryParams = mapOf(
-            WALLET_ID_KEY to "011",
-            NETWORK_ID_KEY to "123",
-            TOKEN_ID_KEY to "321",
-            DERIVATION_PATH_KEY to "777"
+            "user_wallet_id" to "011",
+            "network_id" to "123",
+            "token_id" to "321",
+            "derivation_path" to "777"
         )
         val userWalletId = UserWalletId("011")
         val expectedCryptoCurrency = mockk<CryptoCurrency> {
@@ -444,10 +439,10 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     @Test
     fun `GIVEN single currency wallet AND isFromOnNewIntent WHEN handle deeplink THEN fetch currency`() = runTest {
         val queryParams = mapOf(
-            WALLET_ID_KEY to "011",
-            NETWORK_ID_KEY to "123",
-            TOKEN_ID_KEY to "321",
-            DERIVATION_PATH_KEY to "777"
+            "user_wallet_id" to "011",
+            "network_id" to "123",
+            "token_id" to "321",
+            "derivation_path" to "777"
         )
         val userWalletId = UserWalletId("011")
         val expectedCryptoCurrency = mockk<CryptoCurrency> {
@@ -667,10 +662,10 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
                 cryptoCurrencies = emptyList(),
             )
             val queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                NETWORK_ID_KEY to "123",
-                DERIVATION_PATH_KEY to "777",
-                // TOKEN_ID_KEY is missing
+                "user_wallet_id" to "011",
+                "network_id" to "123",
+                "derivation_path" to "777",
+                // "token_id" is missing
             )
 
             // Act
@@ -701,7 +696,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
 
         createHandler(
             scope = this,
-            defaultQueryParams() - DERIVATION_PATH_KEY + (ACCOUNT_ID_KEY to jointAccount.accountId.value),
+            defaultQueryParams() - "derivation_path" + ("account_id" to jointAccount.accountId.value),
             isFromOnNewIntent = true,
         )
         advanceUntilIdle()
@@ -729,7 +724,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             // Act
             createHandler(
                 scope = this,
-                defaultQueryParams() - DERIVATION_PATH_KEY + (ACCOUNT_ID_KEY to jointAccount.accountId.value),
+                defaultQueryParams() - "derivation_path" + ("account_id" to jointAccount.accountId.value),
             )
             advanceUntilIdle()
 
@@ -748,7 +743,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
 
         createHandler(
             scope = this,
-            defaultQueryParams() + (ACCOUNT_ID_KEY to "unknown_account"),
+            defaultQueryParams() + ("account_id" to "unknown_account"),
             isFromOnNewIntent = true,
         )
         advanceUntilIdle()
@@ -781,7 +776,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             // Act
             createHandler(
                 scope = this,
-                defaultQueryParams() + (DERIVATION_PATH_KEY to "m/44'/60'/0'/0/7"),
+                defaultQueryParams() + ("derivation_path" to "m/44'/60'/0'/0/7"),
             )
             advanceUntilIdle()
 
@@ -803,7 +798,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         val expectedRoute = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = cryptoCurrency)
 
         // Act
-        createHandler(scope = this, defaultQueryParams() - DERIVATION_PATH_KEY)
+        createHandler(scope = this, defaultQueryParams() - "derivation_path")
         advanceUntilIdle()
 
         // Assert
@@ -811,10 +806,10 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     }
 
     private fun defaultQueryParams() = mapOf(
-        WALLET_ID_KEY to "011",
-        NETWORK_ID_KEY to "123",
-        TOKEN_ID_KEY to "321",
-        DERIVATION_PATH_KEY to "777",
+        "user_wallet_id" to "011",
+        "network_id" to "123",
+        "token_id" to "321",
+        "derivation_path" to "777",
     )
 
     private fun mockCryptoCurrency(

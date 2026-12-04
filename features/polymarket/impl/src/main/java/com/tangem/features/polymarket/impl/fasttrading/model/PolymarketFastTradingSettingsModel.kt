@@ -4,13 +4,15 @@ import arrow.core.getOrElse
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.wallet.isHotWallet
+import com.tangem.domain.polymarket.PolymarketServerClock
+import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
@@ -29,6 +31,7 @@ import com.tangem.utils.logging.TangemLogger
 import com.tangem.domain.polymarket.model.nextPendingSettlingEnd
 import com.tangem.features.polymarket.impl.fasttrading.tickingAtBoundaries
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,6 +65,7 @@ internal class PolymarketFastTradingSettingsModel(
     private val isRefreshing = MutableStateFlow(false)
     private val revokeConfirmation = MutableStateFlow<PendingRevocation?>(null)
     private val isFaqShown = MutableStateFlow(false)
+    private val isHotWallet: Boolean by lazy { getUserWallet(params.userWalletId).getOrNull()?.isHotWallet == true }
 
     val uiState: StateFlow<PolymarketFastTradingSettingsUM>
         field = MutableStateFlow<PolymarketFastTradingSettingsUM>(
@@ -90,9 +94,11 @@ internal class PolymarketFastTradingSettingsModel(
                     PolymarketFastTradingSettingsUM.Content(
                         onBackClick = ::onBackClick,
                         keys = keys,
+                        isHotWallet = isHotWallet,
                         pullToRefreshConfig = PullToRefreshConfig(isRefreshing = isRefreshing) { refresh() },
                         onActionClick = ::onActionClick,
                         onActivateClick = ::onActivateClick,
+                        onRetryClick = ::refresh,
                         revokeConfirmation = stillOffered?.confirmation,
                         isFaqShown = isFaqShown,
                         onFaqClick = { this.isFaqShown.value = true },
@@ -116,6 +122,7 @@ internal class PolymarketFastTradingSettingsModel(
         messageSender: UiMessageSender,
         deviceIdProvider: PolymarketDeviceIdProvider,
         getUserWallet: GetUserWalletUseCase,
+        serverClock: PolymarketServerClock,
     ) : this(
         dispatchers = dispatchers,
         paramsContainer = paramsContainer,
@@ -126,7 +133,7 @@ internal class PolymarketFastTradingSettingsModel(
         messageSender = messageSender,
         deviceIdProvider = deviceIdProvider,
         getUserWallet = getUserWallet,
-        clock = Clock.systemDefaultZone(),
+        clock = serverClock.asClock().withZone(ZoneId.systemDefault()),
     )
 
     private fun onBackClick() {

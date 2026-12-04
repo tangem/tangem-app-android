@@ -12,17 +12,19 @@ internal const val DPOP_SCHEME = "DPoP"
 
 /**
  * `true` when the Retrofit method behind this request opts into outgoing DPoP proof headers —
- * either explicitly via [RequiresDpopProof] or transitively via the umbrella [RequiresSessionAuth].
+ * either explicitly via [RequiresDpopProof] or transitively via the umbrella [RequiresSessionAuth] on the
+ * method or its interface.
  */
 internal fun Request.requiresDpopProof(): Boolean =
-    hasMethodAnnotation<RequiresDpopProof>() || hasMethodAnnotation<RequiresSessionAuth>()
+    hasMethodAnnotation<RequiresDpopProof>() || hasSessionAuthAnnotation()
 
 /**
  * `true` when the Retrofit method behind this request opts into automatic session-token refresh
- * on 401/403 — either explicitly via [RequiresSessionRefresh] or transitively via [RequiresSessionAuth].
+ * on 401/403 — either explicitly via [RequiresSessionRefresh] or transitively via [RequiresSessionAuth] on the
+ * method or its interface.
  */
 internal fun Request.requiresSessionRefresh(): Boolean =
-    hasMethodAnnotation<RequiresSessionRefresh>() || hasMethodAnnotation<RequiresSessionAuth>()
+    hasMethodAnnotation<RequiresSessionRefresh>() || hasSessionAuthAnnotation()
 
 /** Returns a copy of this request with `Authorization: DPoP <token>` and `DPoP: <proof>` headers set. */
 internal fun Request.withDpopHeaders(accessToken: String, proof: String): Request = newBuilder()
@@ -39,3 +41,9 @@ internal fun Request.htuUrl(): String = url.toString().substringBefore('#').subs
 
 private inline fun <reified A : Annotation> Request.hasMethodAnnotation(): Boolean =
     tag(Invocation::class.java)?.method()?.isAnnotationPresent(A::class.java) == true
+
+private fun Request.hasSessionAuthAnnotation(): Boolean {
+    val method = tag(Invocation::class.java)?.method() ?: return false
+    return method.isAnnotationPresent(RequiresSessionAuth::class.java) ||
+        method.declaringClass.isAnnotationPresent(RequiresSessionAuth::class.java)
+}

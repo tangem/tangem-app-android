@@ -17,8 +17,10 @@ import org.junit.jupiter.api.Test
 internal class YieldModuleStatusContributionFetcherTest {
 
     private val yieldModuleStatusFetcher: YieldModuleStatusFetcher = mockk()
+    private var isJointAccountYieldModeEnabled = false
     private val contributionFetcher = YieldModuleStatusContributionFetcher(
         yieldModuleStatusFetcher = yieldModuleStatusFetcher,
+        isJointAccountYieldModeEnabled = { isJointAccountYieldModeEnabled },
     )
 
     private val userWalletId = UserWalletId("011")
@@ -32,10 +34,11 @@ internal class YieldModuleStatusContributionFetcherTest {
     @BeforeEach
     fun setUp() {
         clearMocks(yieldModuleStatusFetcher)
+        isJointAccountYieldModeEnabled = false
     }
 
     @Test
-    fun `GIVEN coin, joint and personal tokens WHEN fetch THEN only the personal token is fetched`() = runTest {
+    fun `GIVEN joint Yield Mode off WHEN fetch THEN only the personal token is fetched`() = runTest {
         // Arrange
         coEvery { yieldModuleStatusFetcher(any()) } returns Unit.right()
 
@@ -46,6 +49,22 @@ internal class YieldModuleStatusContributionFetcherTest {
         assertThat(actual).isEqualTo(Unit.right())
         coVerify(exactly = 1) {
             yieldModuleStatusFetcher(YieldModuleStatusFetcher.Params(userWalletId, setOf(token)))
+        }
+    }
+
+    @Test
+    fun `GIVEN joint Yield Mode on WHEN fetch THEN the joint token is fetched too`() = runTest {
+        // Arrange
+        isJointAccountYieldModeEnabled = true
+        coEvery { yieldModuleStatusFetcher(any()) } returns Unit.right()
+
+        // Act
+        val actual = contributionFetcher.fetch(userWalletId, listOf(coin, jointToken, token))
+
+        // Assert
+        assertThat(actual).isEqualTo(Unit.right())
+        coVerify(exactly = 1) {
+            yieldModuleStatusFetcher(YieldModuleStatusFetcher.Params(userWalletId, setOf(jointToken, token)))
         }
     }
 

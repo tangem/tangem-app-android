@@ -2,7 +2,7 @@ package com.tangem.common.ui.markets.tokenselector
 
 import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.components.marketprice.PriceChangeState
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 
 @Immutable

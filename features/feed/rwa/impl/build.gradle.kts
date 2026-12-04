@@ -35,12 +35,12 @@ dependencies {
     implementation(projects.core.analytics.models)
     implementation(projects.core.pagination)
     implementation(projects.core.decompose)
+    api(projects.core.navigation)
     implementation(projects.core.remote)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
 
     /* Project - Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
     implementation(projects.common.uiCharts)
     implementation(projects.common.uiMarkets)

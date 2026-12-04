@@ -68,23 +68,23 @@ object TangemPayCustomerStateConverter {
     }
 
     private fun convertMoneyAccount(value: CustomerSummary): MoneyAccountActivationState {
-        val activation = value.moneyAccount.activation
+        val activation = value.moneyAccountUsd.activation
         return when (activation.status) {
-            MoneyAccount.Activation.Status.COMPLETED -> MoneyAccountActivationState.Completed
-            MoneyAccount.Activation.Status.DEACTIVATED -> MoneyAccountActivationState.Deactivated
-            MoneyAccount.Activation.Status.FAILED -> MoneyAccountActivationState.Failed(
-                reason = activation.failureReason ?: MoneyAccount.Activation.FailureReason.TECHNICAL,
+            MoneyAccountUsd.Activation.Status.COMPLETED -> MoneyAccountActivationState.Completed
+            MoneyAccountUsd.Activation.Status.DEACTIVATED -> MoneyAccountActivationState.Deactivated
+            MoneyAccountUsd.Activation.Status.FAILED -> MoneyAccountActivationState.Failed(
+                reason = activation.failureReason ?: MoneyAccountUsd.Activation.FailureReason.TECHNICAL,
             )
-            MoneyAccount.Activation.Status.UNAVAILABLE -> MoneyAccountActivationState.Unavailable
-            MoneyAccount.Activation.Status.NOT_STARTED,
-            MoneyAccount.Activation.Status.PROCESSING,
-            MoneyAccount.Activation.Status.UNKNOWN,
+            MoneyAccountUsd.Activation.Status.UNAVAILABLE -> MoneyAccountActivationState.Unavailable
+            MoneyAccountUsd.Activation.Status.NOT_STARTED,
+            MoneyAccountUsd.Activation.Status.PROCESSING,
+            MoneyAccountUsd.Activation.Status.UNKNOWN,
             -> when {
                 !value.isKycPassed -> MoneyAccountActivationState.AwaitingKyc(value.kycStatus)
-                activation.status == MoneyAccount.Activation.Status.NOT_STARTED -> {
+                activation.status == MoneyAccountUsd.Activation.Status.NOT_STARTED -> {
                     MoneyAccountActivationState.NotStarted
                 }
-                activation.step == MoneyAccount.Activation.Step.AWAITING_DEPOSIT -> {
+                activation.step == MoneyAccountUsd.Activation.Step.AWAITING_DEPOSIT -> {
                     MoneyAccountActivationState.Issuing(step = MoneyAccountIssuingStep.AWAITING_DEPOSIT)
                 }
                 else -> MoneyAccountActivationState.Issuing(step = MoneyAccountIssuingStep.ISSUING)

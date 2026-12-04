@@ -7,10 +7,12 @@ import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
+import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
+import com.tangem.domain.jointaccount.safe.JointOperationSubjectResolver
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.GetPendingJointOperationsUseCase
@@ -46,11 +48,15 @@ internal class GetPendingJointOperationsUseCaseTest {
 
     private val useCase = GetPendingJointOperationsUseCase(
         jointAccountListSupplier = supplier,
-        transferResolver = JointOperationTransferResolver(payloadCodec = DefaultJointTransferPayloadCodec()),
+        subjectResolver = JointOperationSubjectResolver(
+            transferResolver = JointOperationTransferResolver(payloadCodec = DefaultJointTransferPayloadCodec()),
+            yieldResolver = mockk(),
+            displayGate = displayGate,
+            isYieldModeEnabled = { false },
+        ),
         signersResolver = JointOperationSignersResolver(),
         ownerAddressResolver = ownerAddressResolver,
         networkReader = networkReader,
-        displayGate = displayGate,
     )
 
     private val account: Account.Joint = MockAccounts
@@ -79,9 +85,12 @@ internal class GetPendingJointOperationsUseCaseTest {
         assertThat(operation.ownAnswer).isEqualTo(Answer.WAITING)
         assertThat(operation.collected).isEqualTo(1)
         assertThat(operation.threshold).isEqualTo(THRESHOLD)
-        assertThat(operation.transfer.currency).isEqualTo(coin)
-        assertThat(operation.transfer.intent)
-            .isEqualTo(JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT))
+        assertThat(operation.subject).isEqualTo(
+            JointOperationTransfer(
+                currency = coin,
+                intent = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
+        )
     }
 
     @Test

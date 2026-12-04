@@ -15,16 +15,28 @@ dependencies {
     implementation(projects.features.earn.api)
     implementation(projects.features.earn.product.api)
 
+    /** Common */
+    implementation(projects.common)
+    implementation(projects.common.ui)
+
     /** Libs */
     implementation(projects.libs.blockchainSdk)
+    implementation(projects.libs.crypto)
 
     /** Core */
+    implementation(projects.core.analytics.models)
+    implementation(projects.core.decompose)
+    implementation(projects.core.navigation)
     implementation(projects.core.res)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
 
     /** Domain */
     implementation(projects.domain.account)
+    implementation(projects.domain.account.status)
+    implementation(projects.domain.appCurrency)
+    implementation(projects.domain.appCurrency.models)
+    implementation(projects.domain.balanceHiding)
     implementation(projects.domain.core)
     implementation(projects.domain.earnVault)
     implementation(projects.domain.earnVault.models)
@@ -34,6 +46,8 @@ dependencies {
     implementation(projects.domain.transaction)
     implementation(projects.domain.transaction.models)
     implementation(projects.domain.wallets)
+    implementation(projects.domain.wallets.models)
+    implementation(projects.domain.yieldSupply)
 
     /** SDK */
     implementation(tangemDeps.blockchain)
@@ -42,6 +56,13 @@ dependencies {
     implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
     implementation(deps.kotlin.datetime)
+    implementation(deps.jodatime)
+
+    /** Compose */
+    implementation(deps.compose.runtime)
+    implementation(deps.compose.ui)
+    implementation(deps.compose.ui.tooling)
+    implementation(deps.lifecycle.compose)
 
     /** DI */
     implementation(deps.hilt.android)
@@ -49,6 +70,7 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(tangemDeps.card.core)
 }

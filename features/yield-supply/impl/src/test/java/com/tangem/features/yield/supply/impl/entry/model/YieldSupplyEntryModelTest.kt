@@ -5,11 +5,13 @@ import arrow.core.none
 import arrow.core.right
 import arrow.core.some
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesProvider
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.CryptoCurrencyStatusOperations
@@ -361,11 +363,16 @@ internal class YieldSupplyEntryModelTest {
             fiatAmount = BigDecimal.ZERO,
             fiatRate = BigDecimal.ONE,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = YieldSupplyStatus(
-                isActive = isActive,
-                isInitialized = true,
-                isAllowedToSpend = true,
-                effectiveProtocolBalance = null,
+            contributions = listOf(
+                YieldSupplyContribution(
+                    status = YieldSupplyStatus(
+                        isActive = isActive,
+                        isInitialized = true,
+                        isAllowedToSpend = true,
+                        effectiveProtocolBalance = null,
+                    ),
+                    source = StatusSource.ACTUAL,
+                ),
             ),
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),

@@ -3,6 +3,7 @@ package com.tangem.features.earn.vault.impl.transaction
 import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchainsdk.utils.toBlockchain
@@ -30,6 +31,14 @@ internal interface VaultTransactions {
         state: VaultMarketState,
         amount: BigDecimal?,
     ): Either<VaultTxError, VerifiedVaultBatch.Withdrawal>
+
+    /** Unwraps what the wallet really holds, at most [owed]: the backend's figure may lag behind the chain */
+    suspend fun prepareUnwrap(
+        userWallet: UserWallet,
+        state: VaultMarketState,
+        owed: BigDecimal,
+        batchId: String,
+    ): Either<VaultTxError, VerifiedVaultBatch.Unwrap>
 
     fun build(batch: VerifiedVaultBatch, fee: Fee.Ethereum): Either<VaultTxError, List<VaultStepTransaction>>
 }
@@ -95,6 +104,35 @@ internal class DefaultVaultTransactions @Inject constructor(
         )
     }
 
+    override suspend fun prepareUnwrap(
+        userWallet: UserWallet,
+        state: VaultMarketState,
+        owed: BigDecimal,
+        batchId: String,
+    ): Either<VaultTxError, VerifiedVaultBatch.Unwrap> = either {
+        val address = ensureNotNull(state.address) { VaultTxError.MissingAddress }
+        val wrappedToken = ensureNotNull(state.market.wrappedTokenAddress) {
+            VaultTxError.Unverified("missing wrapped token")
+        }
+        val held = contractReader.getTokenBalance(
+            userWalletId = userWallet.walletId,
+            network = state.currency.network,
+            tokenAddress = wrappedToken,
+            owner = address,
+            decimals = state.market.token.decimals,
+        ).mapLeft { VaultTxError.BalanceUnavailable }.bind()
+        val amount = owed.min(held)
+        ensure(amount.signum() > 0) { VaultTxError.Unverified("nothing to unwrap") }
+
+        VerifiedVaultBatch.Unwrap(
+            market = state.market,
+            blockchain = state.currency.network.toBlockchain(),
+            owner = address,
+            batchId = batchId,
+            amount = amount,
+        )
+    }
+
     override fun build(
         batch: VerifiedVaultBatch,
         fee: Fee.Ethereum,
@@ -111,6 +149,13 @@ internal class DefaultVaultTransactions @Inject constructor(
             market = batch.market,
             blockchain = batch.blockchain,
             owner = batch.owner,
+            fee = fee,
+        )
+        is VerifiedVaultBatch.Unwrap -> builder.unwrap(
+            market = batch.market,
+            blockchain = batch.blockchain,
+            owner = batch.owner,
+            amount = batch.amount,
             fee = fee,
         )
     }

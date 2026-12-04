@@ -32,6 +32,7 @@ internal class PolymarketSessionKeyRenewal(
     suspend fun SessionKeyOperationScope.revokeThenAuthorize(
         userWalletId: UserWalletId,
         pending: PolymarketPendingAuthorization,
+        onAccepted: (Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey>) -> Unit,
     ): Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey> {
         ensure(!submitter.isExpired(pending.authorization)) {
             TangemLogger.i("Polymarket session key authorization expired before the revocation was sent")
@@ -41,7 +42,7 @@ internal class PolymarketSessionKeyRenewal(
             .onLeft { TangemLogger.e("Polymarket session key authorization not kept for a resume: $it") }
             .mapLeft(PolymarketSessionKeyLifecycleError::Failed)
             .bind()
-        return endingPendingWhenSettled(userWalletId, pending) {
+        return endingPendingWhenSettled(userWalletId, pending, onAccepted) {
             beforeDeadline(pending.authorization, lastKnown = null) { progress ->
                 val revoking = with(submitter) { sendRevocation(userWalletId, pending.revocation) }
                     .also(progress::record)
@@ -57,6 +58,7 @@ internal class PolymarketSessionKeyRenewal(
 
     suspend fun SessionKeyOperationScope.resume(
         userWalletId: UserWalletId,
+        onAccepted: (Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey>) -> Unit,
     ): Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey> {
         val interrupted = pendingAuthorizations.get(userWalletId)
             .onLeft { TangemLogger.e("Polymarket session key authorization to resume is unreadable: $it") }
@@ -66,7 +68,9 @@ internal class PolymarketSessionKeyRenewal(
             raise(PolymarketSessionKeyLifecycleError.StaleSignature(cause = null))
         }
         TangemLogger.i("Polymarket session key ${interrupted.purpose} authorization resumed")
-        return endingPendingWhenSettled(userWalletId, interrupted) { resumeFromStage(userWalletId, interrupted) }
+        return endingPendingWhenSettled(userWalletId, interrupted, onAccepted) {
+            resumeFromStage(userWalletId, interrupted)
+        }
     }
 
     suspend fun Raise<PolymarketSessionKeyLifecycleError>.ensureNothingPending(userWalletId: UserWalletId) {
@@ -177,15 +181,21 @@ internal class PolymarketSessionKeyRenewal(
     private suspend fun <T> SessionKeyOperationScope.endingPendingWhenSettled(
         userWalletId: UserWalletId,
         pending: PolymarketPendingAuthorization,
+        onAccepted: (T) -> Unit,
         block: suspend SessionKeyOperationScope.() -> T,
     ): T {
         val result = either {
-            SessionKeyOperationScope(raise = this, collector = this@endingPendingWhenSettled).block()
+            SessionKeyOperationScope(
+                raise = this,
+                collector = this@endingPendingWhenSettled,
+                walletLink = this@endingPendingWhenSettled.walletLink,
+            ).block()
         }
         val isSettled = result.fold(
             ifLeft = { it.provesPairUnusable() && !pending.mayStillLand(clock.millis()) },
             ifRight = { true },
         )
+        result.onRight(onAccepted)
         if (isSettled) {
             pendingAuthorizations.clear(userWalletId)
         }
@@ -232,6 +242,7 @@ private fun PolymarketSessionKeyError.isInconclusive(): Boolean = this == Polyma
     this == PolymarketSessionKeyError.SessionKeyBusy ||
     this is PolymarketSessionKeyError.WalletBusy ||
     this == PolymarketSessionKeyError.WalletNotAuthorized ||
+    this == PolymarketSessionKeyError.WalletNotReady ||
     this == PolymarketSessionKeyError.Unauthorized ||
     this is PolymarketSessionKeyError.Unknown ||
     this is PolymarketSessionKeyError.RelayerRejected ||

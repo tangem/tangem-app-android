@@ -11,7 +11,6 @@ android {
 
 dependencies {
     /* Project - Common */
-    implementation(projects.common.routing)
 
     /* Project - Core */
     api(projects.core.decompose)

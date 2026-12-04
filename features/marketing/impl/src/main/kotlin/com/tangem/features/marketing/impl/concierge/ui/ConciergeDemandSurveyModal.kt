@@ -21,7 +21,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
@@ -108,14 +114,7 @@ internal fun ConciergeDemandSurveyContent(state: ConciergeDemandSurveyUM, modifi
         TangemFooter(
             modifier = Modifier.fillMaxWidth(),
             windowInsets = TangemFooter.ModalWindowInsets,
-            extraTop = {
-                Text(
-                    text = stringResourceSafe(R.string.survey_demand_footer),
-                    style = TangemTheme.typography3.caption.medium,
-                    color = TangemTheme.colors3.text.secondary,
-                    textAlign = TextAlign.Center,
-                )
-            },
+            extraTop = { SurveyFooterText(onPrivacyPolicyClick = state.onPrivacyPolicyClick) },
         ) {
             TangemButton(
                 modifier = Modifier.fillMaxWidth(),
@@ -128,6 +127,35 @@ internal fun ConciergeDemandSurveyContent(state: ConciergeDemandSurveyUM, modifi
             )
         }
     }
+}
+
+@Composable
+private fun SurveyFooterText(onPrivacyPolicyClick: () -> Unit) {
+    val footer = stringResourceSafe(R.string.survey_demand_footer_v2)
+    val privacyPolicy = stringResourceSafe(R.string.survey_demand_footer_privacy_policy)
+    val linkStyle = SpanStyle(
+        color = TangemTheme.colors3.text.primary,
+        textDecoration = TextDecoration.Underline,
+    )
+    val text = buildAnnotatedString {
+        append(footer)
+        append(' ')
+        withLink(
+            LinkAnnotation.Clickable(
+                tag = privacyPolicy,
+                styles = TextLinkStyles(style = linkStyle),
+                linkInteractionListener = { onPrivacyPolicyClick() },
+            ),
+        ) {
+            append(privacyPolicy)
+        }
+    }
+    Text(
+        text = text,
+        style = TangemTheme.typography3.caption.medium,
+        color = TangemTheme.colors3.text.secondary,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable
@@ -219,7 +247,7 @@ internal fun ConciergeDemandSurveySuccessContent(onDoneClick: () -> Unit, modifi
                 .verticalScroll(rememberScrollState()),
             variant = TangemModalStatus.Variant.Success,
             title = resourceReference(R.string.survey_demand_success_title),
-            description = resourceReference(R.string.survey_demand_success_description),
+            description = resourceReference(R.string.survey_demand_success_description_v2),
         )
         TangemFooter(
             modifier = Modifier.fillMaxWidth(),
@@ -321,5 +349,6 @@ private fun previewState(answers: Map<ConciergeDemandSurveyQuestion, String>) = 
     isSubmitting = false,
     onSubmitClick = {},
     onDismiss = {},
+    onPrivacyPolicyClick = {},
 )
 // endregion

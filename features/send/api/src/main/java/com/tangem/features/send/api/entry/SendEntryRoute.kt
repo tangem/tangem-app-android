@@ -1,6 +1,6 @@
 package com.tangem.features.send.api.entry
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 
 /**
  * Route for switching send and send via swap flows.

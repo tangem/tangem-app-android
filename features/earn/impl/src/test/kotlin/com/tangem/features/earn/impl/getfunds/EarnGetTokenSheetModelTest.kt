@@ -3,15 +3,16 @@ package com.tangem.features.earn.impl.getfunds
 import arrow.core.none
 import arrow.core.some
 import com.google.common.truth.Truth.assertThat
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents
+import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents.AddFundsButton
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.ManageFundsAnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -76,6 +77,7 @@ internal class EarnGetTokenSheetModelTest {
     private val router: Router = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val manageFundsAnalyticsEvents: ExternalManageFundsAnalyticsEvents = mockk()
     private val userWallet: UserWallet = mockk()
     private val status: CryptoCurrencyStatus = mockk()
     private val currency: CryptoCurrency = MockCryptoCurrencyFactory().ethereum
@@ -96,6 +98,7 @@ internal class EarnGetTokenSheetModelTest {
             router,
             uiMessageSender,
             analyticsEventHandler,
+            manageFundsAnalyticsEvents,
             userWallet,
             status,
             receiveConfig,
@@ -112,6 +115,8 @@ internal class EarnGetTokenSheetModelTest {
         stubActions(allActions())
         stubBackupPasses(passes = true)
         coEvery { receiveAddressesFactory.create(any(), any(), any()) } returns receiveConfig
+        every { manageFundsAnalyticsEvents.addFundsScreenOpened(any()) } returns ADD_FUNDS_SCREEN_OPENED
+        every { manageFundsAnalyticsEvents.addFundsButtonClicked(any()) } answers { addFundsButtonEvent(firstArg()) }
     }
 
     @AfterEach
@@ -255,7 +260,7 @@ internal class EarnGetTokenSheetModelTest {
                 // Assert
                 verify(exactly = 1) { uiMessageSender.send(match<DialogMessage> { true }) }
                 verify(exactly = 0) { router.push(any(), any()) }
-                verify(exactly = 0) { analyticsEventHandler.send(match { it is ManageFundsAnalyticsEvent.ButtonSwap }) }
+                verify(exactly = 0) { manageFundsAnalyticsEvents.addFundsButtonClicked(AddFundsButton.Swap) }
                 assertThat(dismissals).isEqualTo(0)
                 model.onDestroy()
             }
@@ -297,7 +302,7 @@ internal class EarnGetTokenSheetModelTest {
 
                 // Assert
                 verify(exactly = 0) { router.push(any(), any()) }
-                verify(exactly = 0) { analyticsEventHandler.send(match { it is ManageFundsAnalyticsEvent.ButtonBuy }) }
+                verify(exactly = 0) { manageFundsAnalyticsEvents.addFundsButtonClicked(AddFundsButton.Buy) }
                 assertThat(dismissals).isEqualTo(0)
                 model.onDestroy()
             }
@@ -425,10 +430,9 @@ internal class EarnGetTokenSheetModelTest {
 
                 // Assert
                 verify(exactly = 1) {
-                    analyticsEventHandler.send(
-                        ManageFundsAnalyticsEvent.MethodScreenOpened(AnalyticsParam.ScreensSources.Earn),
-                    )
+                    manageFundsAnalyticsEvents.addFundsScreenOpened(AnalyticsParam.ScreensSources.Earn)
                 }
+                verify(exactly = 1) { analyticsEventHandler.send(ADD_FUNDS_SCREEN_OPENED) }
                 model.onDestroy()
             }
 
@@ -449,9 +453,9 @@ internal class EarnGetTokenSheetModelTest {
         }
 
         private fun provideTestModels() = listOf(
-            ButtonModel(rowIndex = 0, expected = ManageFundsAnalyticsEvent.ButtonReceive()),
-            ButtonModel(rowIndex = 1, expected = ManageFundsAnalyticsEvent.ButtonSwap()),
-            ButtonModel(rowIndex = 2, expected = ManageFundsAnalyticsEvent.ButtonBuy()),
+            ButtonModel(rowIndex = 0, expected = addFundsButtonEvent(AddFundsButton.Receive)),
+            ButtonModel(rowIndex = 1, expected = addFundsButtonEvent(AddFundsButton.Swap)),
+            ButtonModel(rowIndex = 2, expected = addFundsButtonEvent(AddFundsButton.Buy)),
         )
     }
 
@@ -652,7 +656,10 @@ internal class EarnGetTokenSheetModelTest {
         router = router,
         uiMessageSender = uiMessageSender,
         analyticsEventHandler = analyticsEventHandler,
+        manageFundsAnalyticsEvents = manageFundsAnalyticsEvents,
     )
+
+    private fun addFundsButtonEvent(button: AddFundsButton) = AnalyticsEvent(category = "Add Funds", event = button.name)
 
     private fun stubNetworkSource(source: StatusSource) {
         every { status.value.sources.networkSource } returns source
@@ -685,4 +692,8 @@ internal class EarnGetTokenSheetModelTest {
         ActionState.Swap(unavailabilityReason = swap, shouldShowBadge = false),
         ActionState.Buy(buy),
     )
+
+    private companion object {
+        val ADD_FUNDS_SCREEN_OPENED = AnalyticsEvent(category = "Add Funds", event = "Method Screen Opened")
+    }
 }

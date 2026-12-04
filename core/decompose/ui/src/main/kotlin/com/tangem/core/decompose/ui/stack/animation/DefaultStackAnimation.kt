@@ -15,6 +15,7 @@ import androidx.compose.animation.core.TransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -26,9 +27,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.arkivanov.decompose.Child
 import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.tangem.core.decompose.ui.stack.LocalIsStackTransitionRunning
 import com.tangem.core.decompose.ui.stack.WithStackAnimationScope
 import com.tangem.core.decompose.ui.stack.awaitAll
 import com.tangem.core.decompose.ui.stack.dropLast
@@ -48,6 +54,7 @@ import kotlinx.coroutines.launch
 internal class DefaultStackAnimation<C : Any, T : Any>(
     private val isInputDisabledDuringAnimation: Boolean,
     private val predictiveBackParams: (ChildStack<C, T>) -> PredictiveBackParams?,
+    private val isOverlay: (configuration: C) -> Boolean,
     private val selector: (
         child: Child.Created<C, T>,
         otherChild: Child.Created<C, T>,
@@ -72,20 +79,22 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
         if (stack != currentStack) {
             val oldStack = currentStack
             currentStack = stack
+            val liveItems = items.live()
 
             val shouldUpdateItems =
                 when {
                     stack.active.key == oldStack.active.key ->
-                        items.keys.singleOrNull() != stack.active.key ||
-                            items.values.singleOrNull()?.child?.instance != stack.active.instance
+                        liveItems.keys.singleOrNull() != stack.active.key ||
+                            liveItems.values.singleOrNull()?.child?.instance != stack.active.instance ||
+                            items.heldKeys() != stack.heldChildren().map { it.child.key }
 
-                    items.size == 1 -> items.keys.single() != stack.active.key
-                    else -> items.keys.toList() != stackKeys
+                    liveItems.size == 1 -> liveItems.keys.single() != stack.active.key
+                    else -> liveItems.keys.toList() != stackKeys
                 }
 
             if (shouldUpdateItems) {
                 val newItems = getAnimationItems(newStack = currentStack, oldStack = oldStack)
-                if (items.size == 1 || items.values.last().transitionState.isSeekable()) {
+                if (liveItems.size == 1 || liveItems.values.last().transitionState.isSeekable()) {
                     items = newItems
                 } else {
                     nextItems = newItems
@@ -99,16 +108,14 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
                     Child(
                         item = item,
                         onFinish = {
-                            if (item.direction.isExit) {
-                                items -= key
-                            } else {
-                                items += key to item.copy(animator = null)
+                            if (!item.isHeld) {
+                                items = items.afterFinished(key = key, item = item, stack = currentStack)
                             }
                         },
                         content = content,
                     )
 
-                    if (item.direction.isExit) {
+                    if (item.direction.isExit && !item.isHeld) {
                         DisposableEffect(Unit) {
                             onDispose {
                                 nextItems?.also { items = it }
@@ -121,7 +128,7 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
 
             // A workaround until https://issuetracker.google.com/issues/214231672.
             // Normally only the exiting child should be disabled.
-            if (isInputDisabledDuringAnimation && (items.size > 1 || nextItems != null)) {
+            if (isInputDisabledDuringAnimation && (items.live().size > 1 || nextItems != null)) {
                 Overlay(modifier = Modifier.matchParentSize())
             }
         }
@@ -169,15 +176,105 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
         }
 
         WithStackAnimationScope(item.direction.takeUnless { isTransitionIdle }, transition) {
-            Box(modifier = item.animator?.run { animate(item.direction) } ?: Modifier) {
-                content(item.child)
+            val animatorModifier = item.animator?.run { animate(item.direction) } ?: Modifier
+            val isTransitionRunning = LocalIsStackTransitionRunning.current || !isTransitionIdle
+            CompositionLocalProvider(LocalIsStackTransitionRunning provides isTransitionRunning) {
+                Box(modifier = if (item.isHeld) animatorModifier.inert() else animatorModifier) {
+                    WithBackHandlersDetached(isDetached = item.direction == Direction.EXIT_BACK) {
+                        content(item.child)
+                    }
+                }
             }
         }
+    }
+
+    /**
+     * A child pushed to the back keeps its Compose back handlers, but disabled. A child held under an overlay stays
+     * composed, and its handlers, registered after the stack's own callback, would otherwise take the back meant for
+     * the overlay (collapse a sheet under it instead of closing it).
+     */
+    @Composable
+    private fun WithBackHandlersDetached(isDetached: Boolean, content: @Composable () -> Unit) {
+        val parent = LocalNavigationEventDispatcherOwner.current
+        if (parent == null) {
+            content()
+            return
+        }
+        CompositionLocalProvider(
+            LocalNavigationEventDispatcherOwner provides rememberNavigationEventDispatcherOwner(
+                enabled = !isDetached,
+                parent = parent,
+            ),
+            content = content,
+        )
+    }
+
+    /**
+     * A finished exit leaves the stack, unless an overlay now sits on it; once nothing animates, children no
+     * longer under an overlay leave too.
+     */
+    private fun Map<Any, AnimationItem<C, T>>.afterFinished(
+        key: Any,
+        item: AnimationItem<C, T>,
+        stack: ChildStack<C, T>,
+    ): Map<Any, AnimationItem<C, T>> {
+        val heldKeys = stack.heldChildren().map { it.child.key }
+        val updated = when {
+            !item.direction.isExit -> this + (key to item.copy(animator = null))
+            key in heldKeys -> this + (key to item.copy(isHeld = true))
+            else -> this - key
+        }
+        return if (updated.live().size == 1) {
+            updated.filter { (itemKey, it) -> !it.isHeld || itemKey in heldKeys }
+        } else {
+            updated
+        }
+    }
+
+    /** Children under overlays, bottom first: each is the child right below an overlay. */
+    private fun ChildStack<C, T>.heldChildren(): List<HeldChild<C, T>> {
+        val held = ArrayList<HeldChild<C, T>>()
+        var index = items.lastIndex
+        while (index > 0 && isOverlay(items[index].configuration)) {
+            held += HeldChild(child = items[index - 1], overlay = items[index])
+            index--
+        }
+        return held.asReversed()
+    }
+
+    /** Puts the children held under overlays in any of [stacks] below [transitionItems]. */
+    private fun withHeldItems(
+        transitionItems: Map<Any, AnimationItem<C, T>>,
+        vararg stacks: ChildStack<C, T>,
+    ): Map<Any, AnimationItem<C, T>> {
+        val held = LinkedHashMap<Any, AnimationItem<C, T>>()
+        stacks.forEach { stack ->
+            stack.heldChildren().forEach { (child, overlay) ->
+                if (child.key !in transitionItems && child.key !in held) {
+                    held[child.key] = AnimationItem(
+                        child = child,
+                        direction = Direction.EXIT_BACK,
+                        transitionState = MutableTransitionState(EnterExitState.PostExit),
+                        otherChild = overlay,
+                        isHeld = true,
+                    )
+                }
+            }
+        }
+        return held + transitionItems
     }
 
     private fun getAnimationItems(
         newStack: ChildStack<C, T>,
         oldStack: ChildStack<C, T>? = null,
+    ): Map<Any, AnimationItem<C, T>> = withHeldItems(
+        getTransitionItems(newStack = newStack, oldStack = oldStack),
+        *listOfNotNull(oldStack, newStack).toTypedArray(),
+    )
+
+    private fun getTransitionItems(
+        newStack: ChildStack<C, T>,
+        oldStack: ChildStack<C, T>?,
     ): Map<Any, AnimationItem<C, T>> = when {
         oldStack == null || newStack.active.key == oldStack.active.key ->
             keyedItemsOf(
@@ -263,6 +360,7 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
         predictiveBackAnimator: StackAnimator? = null,
         transitionComposed: CompletableDeferred<Unit>? = null,
         deferredTarget: EnterExitState? = null,
+        isHeld: Boolean = false,
     ): AnimationItem<C, T> = AnimationItem(
         child = child,
         direction = direction,
@@ -270,6 +368,7 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
         animator = predictiveBackAnimator ?: selector(child, otherChild, direction, isPredictiveBack),
         transitionComposed = transitionComposed,
         deferredTarget = deferredTarget,
+        isHeld = isHeld,
     )
 
     private inner class PredictiveBackCallback(
@@ -314,32 +413,31 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
             val exitChild = stack.active
             val enterChild = stack.backStack.last()
 
-            setItems(
-                keyedItemsOf(
-                    AnimationItem(
-                        child = enterChild,
-                        direction = Direction.ENTER_BACK,
-                        transitionState = animationHandler.enterTransitionState,
-                        otherChild = exitChild,
-                        isPredictiveBack = true,
-                        predictiveBackAnimator = animationHandler.animatable?.let { anim ->
-                            SimpleStackAnimator { anim.enterModifier }
-                        },
-                        transitionComposed = animationHandler.enterTransitionComposed,
-                    ),
-                    AnimationItem(
-                        child = exitChild,
-                        direction = Direction.EXIT_FRONT,
-                        transitionState = animationHandler.exitTransitionState,
-                        otherChild = enterChild,
-                        isPredictiveBack = true,
-                        predictiveBackAnimator = animationHandler.animatable?.let { anim ->
-                            SimpleStackAnimator { anim.exitModifier }
-                        },
-                        transitionComposed = animationHandler.exitTransitionComposed,
-                    ),
+            val transitionItems = keyedItemsOf(
+                AnimationItem(
+                    child = enterChild,
+                    direction = Direction.ENTER_BACK,
+                    transitionState = animationHandler.enterTransitionState,
+                    otherChild = exitChild,
+                    isPredictiveBack = true,
+                    predictiveBackAnimator = animationHandler.animatable?.let { anim ->
+                        SimpleStackAnimator { anim.enterModifier }
+                    },
+                    transitionComposed = animationHandler.enterTransitionComposed,
+                ),
+                AnimationItem(
+                    child = exitChild,
+                    direction = Direction.EXIT_FRONT,
+                    transitionState = animationHandler.exitTransitionState,
+                    otherChild = enterChild,
+                    isPredictiveBack = true,
+                    predictiveBackAnimator = animationHandler.animatable?.let { anim ->
+                        SimpleStackAnimator { anim.exitModifier }
+                    },
+                    transitionComposed = animationHandler.exitTransitionComposed,
                 ),
             )
+            setItems(withHeldItems(transitionItems, stack.dropLast(), stack))
 
             scope.launch {
                 animationHandler.progress(backEvent)
@@ -437,6 +535,16 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
     }
 }
 
+/** A held child only shows through the overlay above it: it takes no touches and is hidden from accessibility. */
+private fun Modifier.inert(): Modifier = clearAndSetSemantics {}
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+    }
+
 @Composable
 private fun Overlay(modifier: Modifier = Modifier) {
     Box(
@@ -460,7 +568,23 @@ private data class AnimationItem<out C : Any, out T : Any>(
     val transitionComposed: CompletableDeferred<Unit>? = null,
     /** Set on [transitionState] a few frames after composition; see [POP_START_DELAY_FRAMES]. */
     val deferredTarget: EnterExitState? = null,
+    /** Kept composed, without animating, because an overlay above it lets it show through. */
+    val isHeld: Boolean = false,
 )
+
+@ExperimentalDecomposeApi
+private data class HeldChild<out C : Any, out T : Any>(
+    val child: Child.Created<C, T>,
+    val overlay: Child.Created<C, T>,
+)
+
+/** The items taking part in the current transition, or the active one when idle. */
+@ExperimentalDecomposeApi
+private fun <C : Any, T : Any> Map<Any, AnimationItem<C, T>>.live(): Map<Any, AnimationItem<C, T>> =
+    filterValues { !it.isHeld }
+
+@ExperimentalDecomposeApi
+private fun Map<Any, AnimationItem<*, *>>.heldKeys(): List<Any> = filterValues { it.isHeld }.keys.toList()
 
 /*
  * A pop re-composes the revealed screen from scratch. Shared elements in it (a zoom source) register in their first
@@ -499,7 +623,9 @@ private fun TransitionState<*>.isIdle(): Boolean = when (this) {
 
 /** A push or pop animating on its own, as opposed to a predictive back seeking under the finger. */
 @ExperimentalDecomposeApi
-private fun Map<Any, AnimationItem<*, *>>.isRegularTransition(): Boolean =
-    size > 1 && !values.last().transitionState.isSeekable()
+private fun Map<Any, AnimationItem<*, *>>.isRegularTransition(): Boolean {
+    val live = filterValues { !it.isHeld }
+    return live.size > 1 && !live.values.last().transitionState.isSeekable()
+}
 
 private fun TransitionState<*>.isSeekable(): Boolean = this is SeekableTransitionState

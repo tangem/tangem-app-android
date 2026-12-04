@@ -47,7 +47,7 @@ object MockBankCredentials {
             fixedAmount = BigDecimal("10.00"),
             currency = "MXN",
         ),
-        amountLimits: AmountLimits? = AmountLimits(min = BigDecimal("2"), max = null, currency = "USD"),
+        amountLimits: AmountLimits? = AmountLimits(min = BigDecimal("38"), max = null, currency = "MXN"),
         exchangeRate: BankCredentials.ExchangeRate? = BankCredentials.ExchangeRate(
             rate = BigDecimal("18.541575"),
             base = "USD",

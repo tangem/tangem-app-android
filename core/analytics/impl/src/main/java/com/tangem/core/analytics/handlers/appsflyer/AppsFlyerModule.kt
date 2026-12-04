@@ -2,6 +2,7 @@ package com.tangem.core.analytics.handlers.appsflyer
 
 import android.app.Application
 import com.tangem.core.analytics.api.AnalyticsHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.core.analytics.config.AnalyticsEnvironmentConfig
 import com.tangem.core.analytics.impl.BuildConfig
 import com.tangem.utils.logging.TangemLogger
@@ -22,10 +23,11 @@ internal object AppsFlyerModule {
     fun provideAppsFlyerHandler(
         config: AnalyticsEnvironmentConfig,
         appsFlyerClientFactory: AppsFlyerClient.Factory,
+        responseHandlers: Set<@JvmSuppressWildcards AppsFlyerResponseHandler>,
     ): AnalyticsHandler {
         val client = if (BuildConfig.LOG_ENABLED) {
             TangemLogger.withTag("AppsFlyer").i("AppsFlyer log enabled, mock client created")
-            AppsFlyerLogClient()
+            AppsFlyerLogClient(responseHandlers)
         } else {
             TangemLogger.withTag("AppsFlyer").i("AppsFlyer log disabled, real client created")
             appsFlyerClientFactory.create(apiKey = config.appsFlyerApiKey)

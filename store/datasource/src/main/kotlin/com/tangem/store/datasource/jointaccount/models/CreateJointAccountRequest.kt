@@ -2,6 +2,7 @@ package com.tangem.store.datasource.jointaccount.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Request body for `POST /v1/wallets/{walletId}/joint-accounts`.
@@ -11,12 +12,14 @@ import com.squareup.moshi.JsonClass
  * [payload] as is and requires the recovered address to equal [JointAccountParticipantDto.address]
  * of the creator.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class CreateJointAccountRequest(
     @Json(name = "payload") val payload: Payload,
     @Json(name = "signature") val signature: String,
 ) {
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Payload(
         @Json(name = "config") val config: JointAccountConfigDto,

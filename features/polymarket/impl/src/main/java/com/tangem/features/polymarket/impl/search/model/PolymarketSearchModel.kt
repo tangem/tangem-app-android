@@ -4,7 +4,7 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchAction
@@ -15,13 +15,14 @@ import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedClock
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedWindowReload
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketWindowList
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
 import com.tangem.features.polymarket.impl.common.feed.model.nearScreen
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
-import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
+import com.tangem.features.polymarket.impl.navigation.kind
 import com.tangem.features.polymarket.impl.search.PolymarketSearchComponent
 import com.tangem.features.polymarket.impl.search.model.transformer.PolymarketSearchContentTransformer
 import com.tangem.features.polymarket.impl.search.ui.state.PolymarketSearchUM
@@ -238,7 +239,7 @@ internal class PolymarketSearchModel @Inject constructor(
             PolymarketRoute.EventDetails(
                 eventId = event.id,
                 userWalletId = params.userWalletId,
-                isSoccerMatch = event.isSoccerMatch,
+                kind = event.kind,
                 isCryptoUpDown = event.cryptoWindow != null,
             ),
         )
@@ -253,6 +254,7 @@ internal class PolymarketSearchModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 marketId = marketId,
                 assetId = assetId,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
             ),
         )
     }

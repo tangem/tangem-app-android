@@ -1,6 +1,6 @@
 package com.tangem.features.marketing.impl.concierge.model
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import kotlinx.serialization.Serializable
 
 /** Steps of the demand survey, stacked inside its one modal. */

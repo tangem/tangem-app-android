@@ -8,6 +8,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
@@ -66,7 +67,7 @@ internal data class PlacePredictionUM(
             slippage = SlippageUM.of(percent = DEFAULT_SLIPPAGE_PERCENT),
             quote = QuoteUM.Empty,
             isMarketAcceptingOrders = true,
-            tradingPermission = TradingPermissionUM.Unknown,
+            tradingPermission = TradingPermissionUM.Checking,
             notifications = persistentListOf(),
             submit = SubmitUM.Idle,
             placeAction = PlaceActionUM.Unavailable,
@@ -229,7 +230,7 @@ internal val OrderSideUM.balance: BigDecimal?
         is OrderSideUM.Sell -> balance
     }
 
-internal enum class TradingPermissionUM { Unknown, Allowed, Restricted }
+internal enum class TradingPermissionUM { Checking, Unknown, Allowed, Restricted }
 
 internal enum class PriceErrorUM { MarketClosed, EmptyBook, Unknown }
 
@@ -280,9 +281,17 @@ internal sealed interface QuoteUM {
 
 internal enum class QuoteErrorUM { Network, Unknown }
 
-/** @property assetId the token the quote prices and the order must name — the market's current one, never a legacy id */
 @Immutable
-internal data class SignableQuoteUM(val quote: PredictionOrderQuote, val receivedAtMillis: Long, val assetId: String)
+internal data class SignableQuoteUM(
+    val quote: PredictionOrderQuote,
+    val request: PredictionOrderQuoteRequest,
+    val receivedAtMillis: Long,
+    val isLiveBookQuote: Boolean = false,
+) {
+
+    val assetId: String
+        get() = request.assetId
+}
 
 internal fun QuoteUM.payout(): BigDecimal? = (this as? QuoteUM.Content)?.expected
 

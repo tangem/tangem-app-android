@@ -20,7 +20,7 @@ import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.TextReference
@@ -479,7 +479,9 @@ internal class SendConfirmModel @Inject constructor(
                     onFailedTxEmailClick = { onFailedTxEmailClick(error.cause.localizedMessage.orEmpty()) },
                 )
             }
-            is JointOperationCreateError.InvalidPayload -> {
+            is JointOperationCreateError.InvalidPayload,
+            is JointOperationCreateError.YieldStateReached,
+            -> {
                 TangemLogger.e("Unable to create the joint operation: $error")
                 alertFactory.getGenericErrorState(onFailedTxEmailClick = { onFailedTxEmailClick(error.toString()) })
             }

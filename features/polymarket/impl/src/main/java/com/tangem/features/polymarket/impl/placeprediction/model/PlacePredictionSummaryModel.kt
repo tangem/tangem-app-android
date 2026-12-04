@@ -3,7 +3,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
@@ -67,7 +67,10 @@ internal class PlacePredictionSummaryModel @Inject constructor(
     }
 
     override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) {
-        if (uiState.value.submit is SubmitUM.Idle && quoteFreshness.refuseIfStale(quote = order.quote)) {
+        if (
+            uiState.value.submit is SubmitUM.Idle &&
+            quoteFreshness.refuseIfStale(quote = order.quote, order = params.analyticsOrder)
+        ) {
             router.pop()
             return
         }

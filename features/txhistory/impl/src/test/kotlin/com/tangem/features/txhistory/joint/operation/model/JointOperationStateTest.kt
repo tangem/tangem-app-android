@@ -3,11 +3,14 @@ package com.tangem.features.txhistory.joint.operation.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperationSignerState
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigInteger
@@ -287,6 +290,50 @@ internal class JointOperationStateTest {
         val expected: Boolean,
     )
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Sending {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun sending(model: SendingModel) {
+            // Act
+            val actual = state(signers = emptyList()).copy(displayed = model.displayed)
+
+            // Assert
+            assertThat(actual.recipient to actual.amountWei).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            SendingModel(
+                displayed = JointOperationIntent.Transfer(
+                    transfer = JointTransferIntent.Native(recipient = OTHER, amountWei = BigInteger.TEN),
+                ),
+                expected = OTHER to BigInteger.TEN,
+            ),
+            // A token earning yield is sent through its module; the sheet shows the same transfer
+            SendingModel(
+                displayed = JointOperationIntent.Yield(
+                    yield = JointYieldIntent.Send(
+                        tokenContract = TOKEN,
+                        moduleAddress = MODULE,
+                        recipient = OTHER,
+                        amountWei = BigInteger.TEN,
+                    ),
+                ),
+                expected = OTHER to BigInteger.TEN,
+            ),
+            SendingModel(
+                displayed = JointOperationIntent.Yield(
+                    yield = JointYieldIntent.Disable(tokenContract = TOKEN, moduleAddress = MODULE),
+                ),
+                expected = null to null,
+            ),
+        )
+    }
+
+    data class SendingModel(val displayed: JointOperationIntent, val expected: Pair<String?, BigInteger?>)
+
     private fun state(
         signers: List<JointOperationSignerState>,
         ownAddress: String? = OWN,
@@ -294,7 +341,9 @@ internal class JointOperationStateTest {
         isSending: Boolean = false,
     ) = JointOperationState(
         account = MockAccounts.createJointAccount(),
-        displayed = JointTransferIntent.Native(recipient = OTHER, amountWei = BigInteger.ONE),
+        displayed = JointOperationIntent.Transfer(
+            transfer = JointTransferIntent.Native(recipient = OTHER, amountWei = BigInteger.ONE),
+        ),
         feeAmount = BigInteger.ZERO,
         feeCurrency = null,
         threshold = 2,
@@ -316,6 +365,8 @@ internal class JointOperationStateTest {
     private companion object {
         const val OWN = "0xowner"
         const val OTHER = "0xother"
+        const val TOKEN = "0xtoken"
+        const val MODULE = "0xmodule"
         const val THIRD = "0xthird"
         const val AT = "2026-09-01T12:00:00Z"
     }

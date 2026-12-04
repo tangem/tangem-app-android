@@ -14,7 +14,6 @@ import com.tangem.data.earn.vault.converter.EarnVaultMarketConverter
 import com.tangem.data.earn.vault.converter.EarnVaultPositionsConverter
 import com.tangem.data.earn.vault.converter.EarnVaultRegistrationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.VALID_ADDRESS
-import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarket
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarketDto
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPosition
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPositionDto
@@ -22,6 +21,7 @@ import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPrepareRe
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createRegistration
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createSignedStep
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createTransactionDto
+import com.tangem.data.earn.vault.converter.EarnVaultTransactionConverter
 import com.tangem.data.earn.vault.converter.EarnVaultWithdrawPreparationConverter
 import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
 import com.tangem.domain.earn.vault.models.EarnVaultApyPeriod
@@ -34,6 +34,10 @@ import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.domain.earn.vault.models.EarnVaultSendResult
 import com.tangem.domain.earn.vault.models.EarnVaultStep
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
+import com.tangem.domain.earn.vault.models.EarnVaultTransaction
+import com.tangem.domain.earn.vault.models.EarnVaultTransactionErrorCode
+import com.tangem.domain.earn.vault.models.EarnVaultTransactionStatus
+import com.tangem.domain.earn.vault.models.EarnVaultTransactionType
 import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.grow.datasource.earnvault.EarnVaultApi
@@ -50,9 +54,11 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultRegisterTransactions
 import com.tangem.grow.datasource.earnvault.models.EarnVaultSendResultDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultSignedTransactionDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultStepTypeDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.mock.earn.MockEarnVault.createMarket
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -780,6 +786,141 @@ internal class DefaultEarnVaultRepositoryTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ReadTransactions {
+
+        @Test
+        fun `GIVEN hash in other case WHEN findTransaction THEN transaction found`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            val other = createTransactionDto(id = "other", txHash = "0xother")
+            val found = createTransactionDto(id = "found", txHash = "0xDEPOSIT")
+            coEvery { api.getTransactions(any(), any(), any(), any(), any()) } returns
+                ApiResponse.Success(EarnVaultTransactionsResponse(items = listOf(other, found), nextCursor = null))
+            val repository = createRepository()
+            val expected = createTransaction(id = "found", txHash = "0xDEPOSIT")
+
+            // Act
+            val result = repository.findTransaction(NETWORK, VALID_ADDRESS, marketId.vaultId, "0xdeposit")
+
+            // Assert
+            assertThat(result).isEqualTo(expected.right())
+            coVerify(exactly = 1) {
+                api.getTransactions(VALID_ADDRESS, NETWORK, vaultId = marketId.vaultId, limit = 20, cursor = null)
+            }
+        }
+
+        @Test
+        fun `GIVEN no matching hash WHEN findTransaction THEN null`() = runTest {
+            // Arrange
+            val other = createTransactionDto(id = "other", txHash = "0xother")
+            val gasless = createTransactionDto(id = "gasless", txHash = null)
+            coEvery { api.getTransactions(any(), any(), any(), any(), any()) } returns
+                ApiResponse.Success(EarnVaultTransactionsResponse(items = listOf(other, gasless), nextCursor = null))
+            val repository = createRepository()
+
+            // Act
+            val result = repository.findTransaction(NETWORK, VALID_ADDRESS, marketId.vaultId, "0xdeposit")
+
+            // Assert
+            assertThat(result).isEqualTo(null.right())
+        }
+
+        @Test
+        fun `GIVEN api error WHEN findTransaction THEN mapped error`() = runTest {
+            // Arrange
+            coEvery { api.getTransactions(any(), any(), any(), any(), any()) } returns networkError()
+            val repository = createRepository()
+
+            // Act
+            val result = repository.findTransaction(NETWORK, VALID_ADDRESS, marketId.vaultId, "0xdeposit")
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.Network(networkFailure).left())
+        }
+
+        @Test
+        fun `GIVEN 6 decimals market WHEN getTransaction THEN amounts converted with market decimals`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto(decimals = 6))
+            coEvery { api.getTransaction("tx-1") } returns ApiResponse.Success(
+                createTransactionDto(id = "tx-1", amount = "1500000", receivedAmount = "1490000"),
+            )
+            val repository = createRepository()
+            val expected = createTransaction(
+                id = "tx-1",
+                amount = BigDecimal("1.500000"),
+                receivedAmount = BigDecimal("1.490000"),
+            )
+
+            // Act
+            val result = repository.getTransaction("tx-1")
+
+            // Assert
+            assertThat(result).isEqualTo(expected.right())
+        }
+
+        @Test
+        fun `GIVEN market not listed WHEN getTransaction THEN MarketNotFound`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto(vaultId = "other"))
+            coEvery { api.getTransaction("tx-1") } returns ApiResponse.Success(createTransactionDto(id = "tx-1"))
+            val repository = createRepository()
+
+            // Act
+            val result = repository.getTransaction("tx-1")
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.MarketNotFound.left())
+        }
+
+        @Test
+        fun `GIVEN id with path segments WHEN getTransaction THEN UnknownTransaction and api not called`() = runTest {
+            // Arrange
+            val repository = createRepository()
+
+            // Act
+            val result = repository.getTransaction("../positions")
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.UnknownTransaction.left())
+            coVerify(exactly = 0) { api.getTransaction(any()) }
+        }
+
+        @Test
+        fun `GIVEN api error WHEN getTransaction THEN mapped error`() = runTest {
+            // Arrange
+            coEvery { api.getTransaction(any()) } returns networkError()
+            val repository = createRepository()
+
+            // Act
+            val result = repository.getTransaction("tx-1")
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.Network(networkFailure).left())
+        }
+
+        private fun createTransaction(
+            id: String,
+            txHash: String? = "0x02",
+            amount: BigDecimal = BigDecimal("1E-18"),
+            receivedAmount: BigDecimal? = null,
+        ) = EarnVaultTransaction(
+            id = id,
+            vaultId = "gteth",
+            type = EarnVaultTransactionType.DEPOSIT,
+            amount = amount,
+            receivedAmount = receivedAmount,
+            status = EarnVaultTransactionStatus.SUBMITTED,
+            txHash = txHash,
+            settlementTxHash = null,
+            expectedBy = null,
+            completedAt = null,
+            errorCode = EarnVaultTransactionErrorCode.UNKNOWN,
+        )
+    }
+
     private fun givenMarkets(vararg markets: EarnVaultMarketDto) {
         coEvery { api.getMarkets() } returns ApiResponse.Success(EarnVaultMarketsResponse(items = markets.toList()))
     }
@@ -803,6 +944,7 @@ internal class DefaultEarnVaultRepositoryTest {
         depositPreparationConverter = EarnVaultDepositPreparationConverter(EarnVaultBatchConverter()),
         withdrawPreparationConverter = EarnVaultWithdrawPreparationConverter(EarnVaultBatchConverter()),
         registrationConverter = EarnVaultRegistrationConverter(),
+        transactionConverter = EarnVaultTransactionConverter(),
         errorConverter = EarnVaultErrorConverter(NetworkJsonFactory.create()),
         dispatchers = TestingCoroutineDispatcherProvider(),
         currentTimeProvider = { now },

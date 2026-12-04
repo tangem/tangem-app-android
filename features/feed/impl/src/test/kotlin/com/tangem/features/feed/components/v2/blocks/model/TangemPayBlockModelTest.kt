@@ -6,6 +6,8 @@ import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
@@ -255,7 +257,12 @@ internal class TangemPayBlockModelTest {
 
         // Assert
         assertThat(model.onboardingMode.value)
-            .isEqualTo(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId = walletAId))
+            .isEqualTo(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                    userWalletId = walletAId,
+                    kycOrigin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                ),
+            )
         model.onDestroy()
     }
 
@@ -277,7 +284,12 @@ internal class TangemPayBlockModelTest {
 
         // Assert
         assertThat(model.onboardingMode.value)
-            .isEqualTo(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId = walletBId))
+            .isEqualTo(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                    userWalletId = walletBId,
+                    kycOrigin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                ),
+            )
         model.onDestroy()
     }
 

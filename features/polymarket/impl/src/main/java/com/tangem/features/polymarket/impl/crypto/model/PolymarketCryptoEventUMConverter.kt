@@ -197,7 +197,7 @@ internal class PolymarketCryptoEventUMConverter(
         val referencePrice = priceToBeat?.toDouble() ?: points.lastOrNull()?.price ?: 0.0
         return PolymarketCryptoBodyUM.Chart(
             // The same feed goes on from one window to the next, so the chart starts over only with the feed.
-            chartId = window.priceFeed?.run { "$channel:$symbol:$windowSeconds" } ?: state.windows.shown.id,
+            chartId = window.priceFeed?.run { "$channel:$symbol:$provider:$windowSeconds" } ?: state.windows.shown.id,
             points = points,
             targetPrice = priceToBeat?.toDouble(),
             targetLabel = priceToBeat?.let { price ->
@@ -273,6 +273,7 @@ internal class PolymarketCryptoEventUMConverter(
                 price = stringReference(price.formatPolymarketPrice()),
                 accent = polymarketOutcomeAccent(outcomeIndex = index, outcome = outcome.title),
                 isEnabled = options.isNotEmpty() && !isMenuOpen,
+                hasPrediction = state.hasPrediction(assetId = outcome.assetId),
                 quickBet = options.takeIf { isMenuOpen }?.let(PolymarketCryptoQuickBetUMConverter::convert),
             )
         }.toImmutableList()

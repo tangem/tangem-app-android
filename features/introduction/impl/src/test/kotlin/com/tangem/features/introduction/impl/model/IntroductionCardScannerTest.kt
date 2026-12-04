@@ -8,7 +8,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.card.ScanCardProcessor
@@ -23,6 +23,9 @@ import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import io.mockk.Called
@@ -53,6 +56,7 @@ internal class IntroductionCardScannerTest {
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val shouldAskPermissionUseCase: ShouldAskPermissionUseCase = mockk()
+    private val addressSyncAvailability: AddressSyncAvailability = mockk()
 
     private val scanResponse: ScanResponse = mockk(relaxed = true)
     private val userWallet: UserWallet.Cold = mockk(relaxed = true)
@@ -68,6 +72,7 @@ internal class IntroductionCardScannerTest {
         userWalletsListRepository = userWalletsListRepository,
         analyticsEventHandler = analyticsEventHandler,
         router = router,
+        addressSyncAvailability = addressSyncAvailability,
         messageSender = messageSender,
     )
 
@@ -84,7 +89,9 @@ internal class IntroductionCardScannerTest {
             userWalletsListRepository,
             analyticsEventHandler,
             router,
+            addressSyncAvailability,
             messageSender,
+            userWallet,
         )
         sentEvents.clear()
         every { analyticsEventHandler.send(capture(sentEvents)) } just runs
@@ -96,7 +103,70 @@ internal class IntroductionCardScannerTest {
             scanCardProcessor.scan(config = any())
         } coAnswers { firstArg<ScanConfig>().callback.onSuccess(scanResponse) }
         coEvery { shouldAskPermissionUseCase(any()) } returns false
+        every { addressSyncAvailability.isAvailable(any()) } returns false
     }
+
+    @Test
+    fun `GIVEN address sync available WHEN a new card is saved THEN address sync opens instead of the wallet`() =
+        runTest {
+            // Arrange
+            val userWalletId = UserWalletId("011")
+            coEvery { saveWalletUseCase(any(), any(), any()) } returns Unit.right()
+            coEvery { shouldAskPermissionUseCase(any()) } returns true
+            every { addressSyncAvailability.isAvailable(scanResponse) } returns true
+            every { userWallet.walletId } returns userWalletId
+
+            // Act
+            scanner.scanAndOpenWallet(
+                analyticsSource = SOURCE,
+                onNavigatedAway = {},
+                onFailed = { error("must not be called") },
+            )
+
+            // Assert
+            verify(exactly = 1) {
+                router.replaceAll(
+                    OnboardingFeatureEntry(
+                        scanResponse = scanResponse,
+                        mode = OnboardingFeatureEntry.Mode.AddressSync(
+                            userWalletId = userWalletId,
+                            isWalletStarted = false,
+                        ),
+                    ),
+                )
+            }
+            verify(exactly = 0) { router.replaceAll(WalletFeatureEntry) }
+            verify(exactly = 0) {
+                router.replaceAll(
+                    PushNotificationsFeatureEntry(
+                        source = PushNotificationsFeatureEntry.Source.FirstSignIn,
+                        nextRoute = WalletFeatureEntry,
+                    ),
+                )
+            }
+            verify(exactly = 0) { router.push(any()) }
+        }
+
+    @Test
+    fun `GIVEN address sync available AND the wallet is already saved WHEN a card is scanned THEN the wallet opens`() =
+        runTest {
+            // Arrange
+            coEvery { saveWalletUseCase(any(), any(), any()) } returns
+                SaveWalletError.WalletAlreadySaved(messageId = 0).left()
+            coEvery { userWalletsListRepository.unlock(any(), any()) } returns Unit.right()
+            every { addressSyncAvailability.isAvailable(any()) } returns true
+
+            // Act
+            scanner.scanAndOpenWallet(
+                analyticsSource = SOURCE,
+                onNavigatedAway = {},
+                onFailed = { error("must not be called") },
+            )
+
+            // Assert
+            verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
+            verify(exactly = 0) { addressSyncAvailability.isAvailable(any()) }
+        }
 
     @Test
     fun `GIVEN the wallet saves WHEN a card is scanned THEN the sign-in is reported and the wallet opens`() = runTest {

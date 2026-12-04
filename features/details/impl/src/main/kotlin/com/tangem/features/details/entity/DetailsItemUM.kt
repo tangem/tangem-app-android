@@ -26,7 +26,13 @@ internal sealed class DetailsItemUM {
 
         sealed class Item(open val onClick: () -> Unit) {
 
-            data class WalletConnect(override val onClick: () -> Unit) : Item(onClick)
+            /** [onClick] is ignored while [isDisabled]: the row stays tappable only to explain why it is off. */
+            data class WalletConnect(
+                override val onClick: () -> Unit,
+                val isDisabled: Boolean = false,
+                val onDisabledClick: () -> Unit = {},
+            ) : Item(onClick)
+
             data class AddressBook(override val onClick: () -> Unit) : Item(onClick)
         }
     }

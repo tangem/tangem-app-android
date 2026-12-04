@@ -26,8 +26,8 @@ import com.tangem.common.ui.R
 import com.tangem.common.ui.account.PortfolioSelectRowV2
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.token.state.TokenItemState
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowText

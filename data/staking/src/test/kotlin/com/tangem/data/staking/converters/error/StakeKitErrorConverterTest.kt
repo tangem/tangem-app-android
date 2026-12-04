@@ -1,18 +1,17 @@
 package com.tangem.data.staking.converters.error
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.staking.model.stakekit.StakingError.StakeKitApiError
 import com.tangem.domain.staking.model.stakekit.StakingError.StakeKitApiError.ErrorDetails
-import com.tangem.grow.datasource.stakekit.models.response.model.error.StakeKitErrorResponse
+import com.tangem.test.core.network.createNetworkJsonCodec
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 
 internal class StakeKitErrorConverterTest {
 
     private val converter = StakeKitErrorConverter(
-        jsonAdapter = Moshi.Builder().build().adapter(StakeKitErrorResponse::class.java),
+        errorBodyDecoder = createNetworkJsonCodec(),
     )
 
     @Test

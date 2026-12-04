@@ -726,6 +726,7 @@ internal class EarnApyChartModelTest {
                 defaultPeriod = defaultPeriod,
                 history = history,
                 currentRate = currentRate,
+                rateType = EarnRateType.APY,
                 reloads = reloads,
                 callback = callback,
             ),

@@ -17,7 +17,6 @@ dependencies {
     api(projects.features.promoBanners.api)
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.wallet.api)
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Domain */

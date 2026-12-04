@@ -10,13 +10,11 @@ import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
-import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.bottomSheetMessage
 import com.tangem.core.ui.message.modalMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_28
@@ -24,17 +22,21 @@ import com.tangem.core.ui.res.generated.icons.ic_heart_broken_28
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
+import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockConverter
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockIntents
-import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -42,7 +44,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @Suppress("LongParameterList")
 @Stable
@@ -54,6 +55,7 @@ internal class MoneyAccountRowModel @Inject constructor(
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
     private val uiMessageSender: UiMessageSender,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
+    private val paySupportRouting: PaySupportRouting,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val router: Router,
 ) : Model(), MoneyAccountMainBlockIntents, MoneyAccountActivationComponent.ModelCallback {
@@ -86,22 +88,19 @@ internal class MoneyAccountRowModel @Inject constructor(
     }
 
     override fun onMoneyAccountActivatingClicked() {
-        val bottomSheet = bottomSheetMessage {
-            infoBlock {
-                vector(Icons.ic_clock_28) {
-                    type = MessageBottomSheetUM.Vector.Type.Informative
-                    backgroundType = MessageBottomSheetUM.Vector.BackgroundType.Informative
-                }
+        val modal = modalMessage {
+            status {
+                variant = TangemModalStatus.Variant.Info
                 title = resourceReference(R.string.money_account_main_status_dialog_activating_title)
-                body = resourceReference(R.string.money_account_main_status_dialog_activating_description)
+                description = resourceReference(R.string.money_account_main_status_dialog_activating_description)
+                glyph(Icons.ic_clock_28)
             }
             secondaryButton {
                 text = resourceReference(R.string.common_got_it)
-                onClick { closeBs() }
             }
         }
 
-        uiMessageSender.send(bottomSheet)
+        uiMessageSender.send(modal)
     }
 
     override fun onMoneyAccountFailedClicked(userWalletId: UserWalletId, customerId: String) {
@@ -138,15 +137,29 @@ internal class MoneyAccountRowModel @Inject constructor(
     }
 
     private fun contactSupport(userWalletId: UserWalletId, customerId: String) {
-        analyticsEventHandler.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
+        val context = paySupportRouting.context(source = PaySupportSource.MONEY_ACCOUNT_FAILED, customerId = customerId)
+        analyticsEventHandler.send(
+            context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = customerId,
                 ),
-            )
+                paySupportContext = context,
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        bottomSheetNavigation.activate(
+            MoneyAccountRowSheetConfig.PaySupportAddress(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     private companion object {
