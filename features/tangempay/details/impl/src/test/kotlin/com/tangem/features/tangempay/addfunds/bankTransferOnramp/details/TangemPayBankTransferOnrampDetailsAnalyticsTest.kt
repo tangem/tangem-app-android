@@ -2,7 +2,6 @@ package com.tangem.features.tangempay.addfunds.bankTransferOnramp.details
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
-import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent.RequisiteField
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.tangempay.MockBankCredentials
 import io.mockk.clearMocks
@@ -32,6 +31,25 @@ internal class TangemPayBankTransferOnrampDetailsAnalyticsTest {
 
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(ofType<TangemPayAnalyticsEvents.VaBankingDetailsShowed>()) }
+    }
+
+    @Test
+    fun `GIVEN details request fails WHEN reported THEN details error showed event sent`() {
+        // Act
+        analytics.onLoadFailed()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(TangemPayAnalyticsEvents.VaDetailsErrorShowed()) }
+    }
+
+    @Test
+    fun `GIVEN details loaded or retried WHEN reported THEN no event sent`() {
+        // Act
+        analytics.onDetailsLoaded(listOf(CREDENTIALS))
+        analytics.onRetryClicked()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
 
     @Test

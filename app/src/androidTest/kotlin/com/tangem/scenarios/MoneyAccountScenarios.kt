@@ -5,12 +5,14 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import com.tangem.common.BaseTestCase
+import com.tangem.common.constants.MoneyAccountBankOfframpRoute
 import com.tangem.common.constants.TangemPayBankRecipient
 import com.tangem.common.constants.TestConstants.SVS_SEED_PHRASE_12
 import com.tangem.common.constants.TestConstants.TANGEM_PAY_ELIGIBILITY_CHANNELS_SCENARIO
 import com.tangem.common.constants.TestConstants.TANGEM_PAY_ELIGIBILITY_SCENARIO
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
+import com.tangem.common.utils.findWireMockRequestBodies
 import com.tangem.common.utils.findWireMockRequestBodiesByPathPattern
 import com.tangem.common.utils.findWireMockRequestBodiesNewestFirst
 import com.tangem.common.utils.findWireMockRequestHeaderValuesNewestFirst
@@ -185,7 +187,58 @@ fun findMoneyAccountRouteIdempotencyKeysSince(routesBefore: Int): List<String> {
     return keys.take((keys.size - routesBefore).coerceAtLeast(0))
 }
 
+data class MoneyAccountBankingOrder(
+    val type: String,
+    val specificationName: String,
+    val depositAddress: String,
+    val signature: String,
+    val idempotencyKey: String,
+)
+
+fun countMoneyAccountBankingOrders(): Int = getWireMockRequestCount("POST", ORDER_ENDPOINT)
+
+fun findLatestMoneyAccountBankingOrder(): MoneyAccountBankingOrder {
+    val body = findWireMockRequestBodiesNewestFirst("POST", ORDER_ENDPOINT).firstOrNull()
+        ?: throw AssertionError("No 'POST $ORDER_ENDPOINT' request in the WireMock journal")
+    val data = JSONObject(body).getJSONObject("data")
+    return MoneyAccountBankingOrder(
+        type = data.optString("type"),
+        specificationName = data.optString("specification_name"),
+        depositAddress = data.optString("deposit_address"),
+        signature = data.optString("signature"),
+        idempotencyKey = findWireMockRequestHeaderValuesNewestFirst("POST", ORDER_ENDPOINT, IDEMPOTENCY_KEY_HEADER)
+            .firstOrNull()
+            .orEmpty(),
+    )
+}
+
 fun countMoneyAccountBankWithdrawRoutes(): Int = getWireMockRequestCount("POST", BANK_OFFRAMP_ROUTE_ENDPOINT)
+
+fun countMoneyAccountBankWithdrawRoutes(route: MoneyAccountBankOfframpRoute): Int =
+    findWireMockRequestBodies(method = "POST", urlPath = BANK_OFFRAMP_ROUTE_ENDPOINT)
+        .count { body -> body.toMoneyAccountBankOfframpRoute() == route }
+
+fun BaseTestCase.assertMoneyAccountBankWithdrawRouteSent(route: MoneyAccountBankOfframpRoute, countBefore: Int) {
+    awaitSuccess {
+        if (countMoneyAccountBankWithdrawRoutes(route) <= countBefore) {
+            throw AssertionError("The bank-offramp route $route should be sent")
+        }
+    }
+}
+
+private fun String.toMoneyAccountBankOfframpRoute(): MoneyAccountBankOfframpRoute? = runCatching {
+    val body = JSONObject(this)
+    val details = body.getJSONObject("bank_account").getJSONObject("details")
+    MoneyAccountBankOfframpRoute(
+        productInstanceId = body.getString("product_instance_id"),
+        rail = details.getString("rail"),
+        bankAccountType = details.getString("bank_account_type"),
+        beneficiaryType = details.getJSONObject("beneficiary").getString("type"),
+        isThirdParty = details.getBoolean("third_party"),
+        accountNumber = details.getString("account_number"),
+        routingNumber = details.getString("routing_number"),
+    )
+}.getOrNull()
 
 fun countMoneyAccountTransferSignRequests(): Int = getWireMockRequestCount("POST", GASLESS_SIGN_ENDPOINT_PATTERN)
 
@@ -401,7 +454,7 @@ fun BaseTestCase.assertMoneyAccountRowKeepsShowing(text: String, durationMillis:
     }
 }
 
-private fun BaseTestCase.assertForWholeWindow(durationMillis: Long, assertion: () -> Unit) {
+internal fun BaseTestCase.assertForWholeWindow(durationMillis: Long, assertion: () -> Unit) {
     try {
         composeTestRule.waitUntil(timeoutMillis = durationMillis) {
             assertion()
@@ -529,10 +582,11 @@ private const val BALANCE_RELOAD_TIMEOUT_MILLIS = 5_000L
 private const val WALLET_UPDATE_DEBOUNCE_MILLIS = 10_000L
 private const val CUSTOMER_SUMMARY_PATH = "/bff-v2/v1/customer/summary"
 
+private const val ORDER_ENDPOINT = "/bff-v2/v1/order"
 private const val BANK_OFFRAMP_ROUTE_ENDPOINT = "/bff-v2/v1/account/bank-offramp/route"
 private const val POLYGON_RPC_PATH_PATTERN = "/polygon/?"
 private const val ESTIMATE_GAS_METHOD = "eth_estimateGas"
-private const val MONEY_ACCOUNT_ADDRESS_HEX = "5aab90356b4cd7fb64f7f70dc6fe063a7b52f011"
+const val MONEY_ACCOUNT_ADDRESS_HEX = "5aab90356b4cd7fb64f7f70dc6fe063a7b52f011"
 private const val GASLESS_SIGN_ENDPOINT_PATTERN = "/gasless/api/v[12]/transaction/sign"
 private const val IDEMPOTENCY_KEY_HEADER = "X-Idempotency-Key"
 private const val DERIVE_WITH_ACCESS_CODE_KEY = "uitest.moneyaccount.derive_with_access_code"

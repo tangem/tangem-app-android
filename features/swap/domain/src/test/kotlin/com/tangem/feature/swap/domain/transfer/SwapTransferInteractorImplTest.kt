@@ -1780,7 +1780,6 @@ internal class SwapTransferInteractorImplTest {
         val currencyValue: CryptoCurrencyStatus.Value = mockk {
             every { this@mockk.fiatRate } returns fiatRate
             every { this@mockk.networkAddress } returns networkAddress
-            every { this@mockk.yieldSupplyStatus } returns null
             every { this@mockk.contributions } returns emptyList()
             every { this@mockk.amount } returns amount
         }
@@ -1823,7 +1822,6 @@ internal class SwapTransferInteractorImplTest {
         val currencyValue: CryptoCurrencyStatus.Value = mockk {
             every { this@mockk.fiatRate } returns BigDecimal.ZERO
             every { this@mockk.networkAddress } returns networkAddress
-            every { this@mockk.yieldSupplyStatus } returns null
             every { this@mockk.contributions } returns emptyList()
             every { this@mockk.amount } returns BigDecimal.ZERO
         }

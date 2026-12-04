@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigInteger
+import java.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -81,7 +82,7 @@ class RunPolymarketOnboardingInteractor(
     private val fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
     private val walletRelinker: PolymarketWalletRelinker,
     private val depositWalletLock: PolymarketDepositWalletLock,
-    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val clock: Clock,
 ) {
 
     private val approvalsSender = OnceLinkedApprovalsSender(
@@ -89,7 +90,7 @@ class RunPolymarketOnboardingInteractor(
         getWalletStatus = getWalletStatus,
         walletRelinker = walletRelinker,
         depositWalletLock = depositWalletLock,
-        nowMillis = nowMillis,
+        clock = clock,
     )
 
     operator fun invoke(
@@ -161,7 +162,7 @@ class RunPolymarketOnboardingInteractor(
             return@either Prepared.NothingToSign(addresses = addresses, entry = entry, credentials = credentials)
         }
 
-        val now = nowMillis()
+        val now = clock.millis()
         val clobAuth = PolymarketClobAuthData(timestamp = (now / MILLIS_IN_SECOND).toString())
             .takeIf { credentials == null }
         val approvals = nonce?.let { relayerNonce ->
@@ -476,7 +477,7 @@ private class OnceLinkedApprovalsSender(
     private val getWalletStatus: GetPolymarketWalletStatusUseCase,
     private val walletRelinker: PolymarketWalletRelinker,
     private val depositWalletLock: PolymarketDepositWalletLock,
-    private val nowMillis: () -> Long,
+    private val clock: Clock,
 ) {
 
     suspend fun ensureWalletTakesBatch(userWalletId: UserWalletId): Either<PolymarketOnboardingError, Unit> {
@@ -526,7 +527,7 @@ private class OnceLinkedApprovalsSender(
     }
 
     private fun PolymarketSignedOnboarding.SignedApprovals.isExpired(): Boolean =
-        PolymarketRelayerDeadline.isExpired(payload.deadline, nowMillis())
+        PolymarketRelayerDeadline.isExpired(payload.deadline, clock.millis())
 
     private companion object {
         val UNLINKED = PolymarketOnboardingError.Wallet(PolymarketWalletError.WalletNotAuthorized)

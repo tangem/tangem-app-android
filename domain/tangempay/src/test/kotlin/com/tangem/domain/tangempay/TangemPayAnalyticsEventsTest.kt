@@ -3,7 +3,12 @@ package com.tangem.domain.tangempay
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.account.TangemPayTariffPlan
+import com.tangem.domain.models.kyc.KycCase
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.tangempay.TangemPayProduct
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.KycSdkOpenFailReason
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.KycSdkStatus
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.KycSheetCloseMethod
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.test.core.ProvideTestModels
@@ -212,11 +217,6 @@ internal class TangemPayAnalyticsEventsTest {
             event = TangemPayAnalyticsEvents.ViewTermsClicked(),
             expectedId = "[Visa Onboarding] Button - Visa View Terms",
             expectedParams = mapOf("link" to "terms"),
-        ),
-        EventModel(
-            event = TangemPayAnalyticsEvents.KycFlowOpened(),
-            expectedId = "[Visa Onboarding] Visa KYC Flow Opened",
-            expectedParams = mapOf("entry_intent" to "generic"),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.PermanentBannerShowed(),
@@ -626,7 +626,201 @@ internal class TangemPayAnalyticsEventsTest {
             expectedId = "[Visa Card Management] Visa Close Card Error Dismissed",
             expectedParams = emptyMap(),
         ),
-    )
+    ) + provideKycEventModels()
+
+    private fun provideKycEventModels(): List<EventModel> {
+        val sources = listOf(
+            KycSource.ONBOARDING to "onboarding",
+            KycSource.REJECTED_SHEET to "rejected_sheet",
+            KycSource.IN_PROGRESS_SHEET to "in_progress_sheet",
+            KycSource.ROW to "row",
+            KycSource.SHEET_MENU to "sheet_menu",
+            KycSource.ROW_MENU to "row_menu",
+            KycSource.ADDITIONAL_INFO to "additional_info",
+            KycSource.REMOVE_ACCOUNT to "remove_account",
+        )
+        val kycCases = listOf(
+            KycCase.DECLINED to "declined",
+            KycCase.FINAL_DECLINED to "final_declined",
+            KycCase.ISSUER_DECLINED to "issuer_declined",
+            KycCase.RETAKE_PHOTO to "retake_photo",
+            KycCase.CHECK_ADDRESS to "check_address",
+            KycCase.NOT_FINISHED to "not_finished",
+            KycCase.NEEDS_FIXING to "needs_fixing",
+            KycCase.ON_REVIEW to "on_review",
+            KycCase.UNKNOWN to "unknown",
+            KycCase.UNKNOWN_LONG to "unknown_long",
+            KycCase.TAKING_LONGER to "taking_longer",
+            KycCase.REGION_UNAVAILABLE to "region_unavailable",
+            KycCase.RESIDENCY to "residency",
+            KycCase.CLOSED_WITH_BALANCE to "closed_with_balance",
+        )
+        val sdkStatuses = listOf(
+            KycSdkStatus.NONE to "none",
+            KycSdkStatus.INITIAL to "initial",
+            KycSdkStatus.INCOMPLETE to "incomplete",
+            KycSdkStatus.PENDING to "pending",
+            KycSdkStatus.TEMPORARILY_DECLINED to "temporarily_declined",
+            KycSdkStatus.FINALLY_REJECTED to "finally_rejected",
+            KycSdkStatus.APPROVED to "approved",
+            KycSdkStatus.FAILED to "failed",
+        )
+        val openFailReasons = listOf(
+            KycSdkOpenFailReason.TOKEN_FAILED to "token_failed",
+            KycSdkOpenFailReason.NETWORK to "network",
+            KycSdkOpenFailReason.UNKNOWN to "unknown",
+        )
+        val closeMethods = listOf(
+            KycSheetCloseMethod.CLOSE_BUTTON to "close_button",
+            KycSheetCloseMethod.SWIPE to "swipe",
+            KycSheetCloseMethod.BACK to "back",
+        )
+
+        val flowOpenedPerSource = sources.map { (source, value) ->
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycFlowOpened(source = source, kycCase = null),
+                expectedId = "[Visa Onboarding] Visa KYC Flow Opened",
+                expectedParams = mapOf("entry_intent" to "generic", "source" to value),
+            )
+        }
+        val flowOpenedWithCase = EventModel(
+            event = TangemPayAnalyticsEvents.KycFlowOpened(
+                source = KycSource.REJECTED_SHEET,
+                kycCase = KycCase.DECLINED,
+            ),
+            expectedId = "[Visa Onboarding] Visa KYC Flow Opened",
+            expectedParams = mapOf("entry_intent" to "generic", "source" to "rejected_sheet", "kyc_case" to "declined"),
+        )
+        val sdkClosedPerStatus = sdkStatuses.map { (status, value) ->
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycSdkClosed(
+                    status = status,
+                    source = KycSource.ONBOARDING,
+                    kycCase = null,
+                ),
+                expectedId = "[Visa Onboarding] Visa KYC SDK Closed",
+                expectedParams = mapOf("status" to value, "source" to "onboarding"),
+            )
+        }
+        val sdkClosedPerSource = sources.map { (source, value) ->
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycSdkClosed(
+                    status = KycSdkStatus.PENDING,
+                    source = source,
+                    kycCase = null,
+                ),
+                expectedId = "[Visa Onboarding] Visa KYC SDK Closed",
+                expectedParams = mapOf("status" to "pending", "source" to value),
+            )
+        }
+        val sdkClosedWithCase = EventModel(
+            event = TangemPayAnalyticsEvents.KycSdkClosed(
+                status = KycSdkStatus.PENDING,
+                source = KycSource.IN_PROGRESS_SHEET,
+                kycCase = KycCase.ON_REVIEW,
+            ),
+            expectedId = "[Visa Onboarding] Visa KYC SDK Closed",
+            expectedParams = mapOf("status" to "pending", "source" to "in_progress_sheet", "kyc_case" to "on_review"),
+        )
+        val sdkOpenFailedPerReason = openFailReasons.map { (reason, value) ->
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycSdkOpenFailed(
+                    reason = reason,
+                    source = KycSource.ADDITIONAL_INFO,
+                    kycCase = null,
+                ),
+                expectedId = "[Visa Onboarding] Visa KYC SDK Open Failed",
+                expectedParams = mapOf("reason" to value, "source" to "additional_info"),
+            )
+        }
+        val sdkOpenFailedWithCase = EventModel(
+            event = TangemPayAnalyticsEvents.KycSdkOpenFailed(
+                reason = KycSdkOpenFailReason.NETWORK,
+                source = KycSource.REJECTED_SHEET,
+                kycCase = KycCase.DECLINED,
+            ),
+            expectedId = "[Visa Onboarding] Visa KYC SDK Open Failed",
+            expectedParams = mapOf("reason" to "network", "source" to "rejected_sheet", "kyc_case" to "declined"),
+        )
+        val contactSupportClicked = listOf(
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycContactSupportClicked(
+                    source = KycSource.REJECTED_SHEET,
+                    kycCase = KycCase.DECLINED,
+                ),
+                expectedId = "[Visa Onboarding] Visa KYC Contact Support Clicked",
+                expectedParams = mapOf("source" to "rejected_sheet", "kyc_case" to "declined"),
+            ),
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycContactSupportClicked(source = KycSource.ROW_MENU, kycCase = null),
+                expectedId = "[Visa Onboarding] Visa KYC Contact Support Clicked",
+                expectedParams = mapOf("source" to "row_menu"),
+            ),
+        )
+        val cancelledPerSource = sources.map { (source, value) ->
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycCancelled(source = source, kycCase = null),
+                expectedId = "[Visa Onboarding] Visa KYC Canceled",
+                expectedParams = mapOf("source" to value),
+            )
+        }
+        val cancelledWithCase = EventModel(
+            event = TangemPayAnalyticsEvents.KycCancelled(source = KycSource.ROW, kycCase = KycCase.REGION_UNAVAILABLE),
+            expectedId = "[Visa Onboarding] Visa KYC Canceled",
+            expectedParams = mapOf("source" to "row", "kyc_case" to "region_unavailable"),
+        )
+        val sheetOpenedPerCase = kycCases.map { (kycCase, value) ->
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycSheetOpened(source = KycSource.ROW, kycCase = kycCase),
+                expectedId = "[Visa Onboarding] Visa KYC Sheet Opened",
+                expectedParams = mapOf("source" to "row", "kyc_case" to value),
+            )
+        }
+        val sheetClosedPerMethod = closeMethods.map { (closeMethod, value) ->
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycSheetClosed(kycCase = KycCase.ON_REVIEW, closeMethod = closeMethod),
+                expectedId = "[Visa Onboarding] Visa KYC Sheet Closed",
+                expectedParams = mapOf("kyc_case" to "on_review", "close_method" to value),
+            )
+        }
+        val menuEvents = listOf(
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycSheetMenuOpened(kycCase = KycCase.RETAKE_PHOTO),
+                expectedId = "[Visa Onboarding] Visa KYC Sheet Menu Opened",
+                expectedParams = mapOf("kyc_case" to "retake_photo"),
+            ),
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycRowMenuOpened(kycCase = KycCase.NOT_FINISHED),
+                expectedId = "[Visa Onboarding] Visa KYC Row Menu Opened",
+                expectedParams = mapOf("kyc_case" to "not_finished"),
+            ),
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycCancelApplicationClicked(
+                    source = KycSource.SHEET_MENU,
+                    kycCase = KycCase.TAKING_LONGER,
+                ),
+                expectedId = "[Visa Onboarding] Visa KYC Cancel Application Clicked",
+                expectedParams = mapOf("source" to "sheet_menu", "kyc_case" to "taking_longer"),
+            ),
+            EventModel(
+                event = TangemPayAnalyticsEvents.KycHideClicked(
+                    source = KycSource.SHEET_MENU,
+                    kycCase = KycCase.ISSUER_DECLINED,
+                ),
+                expectedId = "[Visa Onboarding] Visa KYC Hide Clicked",
+                expectedParams = mapOf("source" to "sheet_menu", "kyc_case" to "issuer_declined"),
+            ),
+        )
+        val rejected = EventModel(
+            event = TangemPayAnalyticsEvents.KycRejected(),
+            expectedId = "[Visa Onboarding] Visa KYC Rejected",
+            expectedParams = emptyMap(),
+        )
+
+        return flowOpenedPerSource + flowOpenedWithCase + sdkClosedPerStatus + sdkClosedPerSource +
+            sdkClosedWithCase + sdkOpenFailedPerReason + sdkOpenFailedWithCase + contactSupportClicked +
+            cancelledPerSource + cancelledWithCase + sheetOpenedPerCase + sheetClosedPerMethod + menuEvents + rejected
+    }
 
     private fun provideMinutesBandModels() = listOf(
         MinutesBandModel(sinceOrder = 59.seconds, expectedBand = "<1"),

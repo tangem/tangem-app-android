@@ -29,4 +29,11 @@ interface DeviceRegistrar {
      * even a failed attempt self-heals on the next launch (when [register] runs again).
      */
     suspend fun reregister(): Either<DeviceRegistrationError, Unit>
+
+    /**
+     * Moves a registered device from a key an older app version generated in StrongBox to a TEE key, keeping every
+     * linked wallet. No-op for an unregistered device or a key outside StrongBox. A failed attempt keeps the old key
+     * in use, so it is safe to call again on the next launch.
+     */
+    suspend fun migrateDeviceKey(): Either<DeviceRegistrationError, Unit>
 }

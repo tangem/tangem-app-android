@@ -2,8 +2,8 @@ package com.tangem.domain.assetsdiscovery.usecase
 
 import arrow.core.Either
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.AssetsDiscoveryAnalyticsEvent
 import com.tangem.domain.account.status.usecase.ManageCryptoCurrenciesUseCase
+import com.tangem.domain.assetsdiscovery.analytics.AssetsDiscoveryAnalyticsEvent
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.assetsdiscovery.repository.AssetsDiscoveryRepository

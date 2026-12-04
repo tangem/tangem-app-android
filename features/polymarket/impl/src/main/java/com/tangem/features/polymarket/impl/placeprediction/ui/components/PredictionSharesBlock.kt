@@ -5,11 +5,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,8 +29,8 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.appendStyled
@@ -174,14 +176,14 @@ private fun CalculatorRow(
     val available = position.availableOrZero
     val isSteppable = isEnabled && position is SellPositionUM.Held && SharesCalculator.isSteppable(available)
 
-    FlowRow(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
             .padding(top = topPadding, bottom = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
-        verticalArrangement = Arrangement.spacedBy(BUTTON_GAP),
-        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AmountFractionUM.entries.forEach { fraction ->
             TangemButton(
@@ -212,7 +214,6 @@ private fun CalculatorRow(
 }
 
 private val CAPTION_GAP = 12.dp
-private val BUTTON_GAP = 8.dp
 private const val SHIMMER_WIDTH_FRACTION = 0.5f
 
 @Preview(name = "Light", widthDp = 360)

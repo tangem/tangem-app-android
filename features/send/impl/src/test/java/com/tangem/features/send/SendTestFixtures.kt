@@ -46,7 +46,6 @@ internal fun loadedStatus(
         fiatAmount = fiatRate,
         fiatRate = fiatRate,
         priceChange = BigDecimal.ZERO,
-        yieldSupplyStatus = null,
         hasCurrentNetworkTransactions = false,
         pendingTransactions = emptySet(),
         networkAddress = NetworkAddress.Single(

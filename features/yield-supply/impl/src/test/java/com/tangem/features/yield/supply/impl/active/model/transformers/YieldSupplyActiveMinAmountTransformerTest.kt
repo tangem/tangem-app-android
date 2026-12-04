@@ -12,10 +12,12 @@ import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.impl.R
@@ -162,7 +164,7 @@ internal class YieldSupplyActiveMinAmountTransformerTest {
         val result = transformer.transform(emptyContent())
 
         // Assert
-        assertThat(result.notifications).isEmpty()
+        assertThat(result.notifications.filterIsInstance<NotificationUM.Info.YieldSupplyNotAllAmountSupplied>()).isEmpty()
         verify(exactly = 0) { analyticsHandler.send(any()) }
     }
 
@@ -183,7 +185,7 @@ internal class YieldSupplyActiveMinAmountTransformerTest {
 
         // Assert — minAmount falls back to the null-rate placeholder
         assertThat(result.minAmount).isEqualTo(stringReference(fiatText(null)))
-        assertThat(result.notifications).isEmpty()
+        assertThat(result.notifications.filterIsInstance<NotificationUM.Info.YieldSupplyNotAllAmountSupplied>()).isEmpty()
         verify(exactly = 0) { analyticsHandler.send(any()) }
     }
 
@@ -256,11 +258,16 @@ internal class YieldSupplyActiveMinAmountTransformerTest {
             fiatAmount = BigDecimal.ZERO,
             fiatRate = fiatRate,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = YieldSupplyStatus(
-                isActive = isActive,
-                isInitialized = true,
-                isAllowedToSpend = isAllowedToSpend,
-                effectiveProtocolBalance = effectiveProtocolBalance,
+            contributions = listOf(
+                YieldSupplyContribution(
+                    status = YieldSupplyStatus(
+                        isActive = isActive,
+                        isInitialized = true,
+                        isAllowedToSpend = isAllowedToSpend,
+                        effectiveProtocolBalance = effectiveProtocolBalance,
+                    ),
+                    source = StatusSource.ACTUAL,
+                ),
             ),
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),

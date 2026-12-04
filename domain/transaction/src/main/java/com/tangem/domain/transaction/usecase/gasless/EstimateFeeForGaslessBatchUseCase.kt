@@ -56,10 +56,13 @@ class EstimateFeeForGaslessBatchUseCase(
      * Right(fee) with fee.isGasless == false — native coin covers the sum of call fees.
      * Right(fee) with fee.isGasless == true — token-paid; fee.callGasLimits.size == calls.size.
      *
+     * @param operationTokenStatus the currency the calls operate on; for the network coin [sameTokenRule] does not apply.
      * @param isOperationTokenExcluded leaves the operation token out of the fee-token candidates, for callers that
      *   cannot apply the [sameTokenRule] adjustment the operation token's fee requires.
      * @param feeCurrencyStatus currency the user picked to pay the fee; null picks it automatically. A picked token
      *   that cannot pay is an error rather than a silent switch to another currency.
+     * @param isYieldModuleFeeAllowed false keeps the fee off tokens held in a yield module: they are not picked
+     *   automatically, and a picked one cannot pay.
      */
     suspend operator fun invoke(
         userWallet: UserWallet,
@@ -68,6 +71,7 @@ class EstimateFeeForGaslessBatchUseCase(
         sameTokenRule: YieldModuleSameTokenRule,
         isOperationTokenExcluded: Boolean = false,
         feeCurrencyStatus: CryptoCurrencyStatus? = null,
+        isYieldModuleFeeAllowed: Boolean = true,
     ): Either<GetFeeError, TransactionFeeExtended?> = either {
         catch(
             block = {
@@ -94,7 +98,7 @@ class EstimateFeeForGaslessBatchUseCase(
                 )
 
                 if (feeCurrencyStatus?.currency is CryptoCurrency.Coin) return@either nativeResult
-                val pickedToken = feeCurrencyStatus?.let { accountStatusList.freshStatusOf(it) }
+                val pickedToken = pickedFeeToken(accountStatusList, feeCurrencyStatus, isYieldModuleFeeAllowed)
 
                 val nativeBalance = nativeCurrencyStatus.value.amount ?: BigDecimal.ZERO
                 val nativeFeeValue = nativeFee.normal.amount.value ?: raise(GetFeeError.UnknownError)
@@ -111,6 +115,7 @@ class EstimateFeeForGaslessBatchUseCase(
                     networkCurrenciesStatuses = networkCurrenciesStatuses,
                     operationTokenStatus = operationTokenStatus,
                     sameTokenRule = sameTokenRule,
+                    isYieldModuleFeeAllowed = isYieldModuleFeeAllowed,
                     isOperationTokenExcluded = isOperationTokenExcluded(
                         pickedToken = pickedToken,
                         operationTokenStatus = operationTokenStatus,
@@ -136,10 +141,6 @@ class EstimateFeeForGaslessBatchUseCase(
             },
             catch = { raise(GaslessError.DataError(it)) },
         )
-    }
-
-    private fun AccountStatusList.freshStatusOf(status: CryptoCurrencyStatus): CryptoCurrencyStatus {
-        return flattenPersonalCurrencies().firstOrNull { it.currency.id == status.currency.id } ?: status
     }
 
     /** A picked token is the only candidate, so the operation token stays only when it is the one picked. */
@@ -212,10 +213,10 @@ class EstimateFeeForGaslessBatchUseCase(
         networkCurrenciesStatuses: List<CryptoCurrencyStatus>,
         operationTokenStatus: CryptoCurrencyStatus,
         sameTokenRule: YieldModuleSameTokenRule,
+        isYieldModuleFeeAllowed: Boolean,
         isOperationTokenExcluded: Boolean,
     ): Either<GetFeeError, TransactionFeeExtended> = either {
         val operationToken = operationTokenStatus.currency as? CryptoCurrency.Token
-            ?: raiseIllegalStateError("gasless batch operation currency must be a token")
 
         val supportedGaslessTokens = gaslessTransactionRepository.getSupportedTokens(
             network = nativeCurrencyStatus.currency.network,
@@ -224,14 +225,19 @@ class EstimateFeeForGaslessBatchUseCase(
         }.toSet()
 
         val otherCandidates = networkCurrenciesStatuses.filterNot { it.isTokenOf(operationToken) }
-        val candidates = if (isOperationTokenExcluded) otherCandidates else otherCandidates + operationTokenStatus
+        val candidates = if (isOperationTokenExcluded || operationToken == null) {
+            otherCandidates
+        } else {
+            otherCandidates + operationTokenStatus
+        }
         val rankedCandidates = candidates
             .asSequence()
             .filter { it.currency is CryptoCurrency.Token }
             .filter { (it.currency as CryptoCurrency.Token).contractAddress.lowercase() in supportedGaslessTokens }
+            .filter { isYieldModuleFeeAllowed || !it.isInYieldModule() }
             .filter { status ->
                 val total = status.value.amount ?: BigDecimal.ZERO
-                total > BigDecimal.ZERO || status.value.yieldSupply?.isActive == true
+                total > BigDecimal.ZERO || status.isInYieldModule()
             }
             .sortedByDescending { status -> status.value.amount ?: BigDecimal.ZERO }
             .toList()
@@ -358,9 +364,26 @@ class EstimateFeeForGaslessBatchUseCase(
             isYieldActive = true,
         )
     }
+}
 
-    private fun CryptoCurrencyStatus.isTokenOf(token: CryptoCurrency.Token): Boolean {
-        val contractAddress = (currency as? CryptoCurrency.Token)?.contractAddress ?: return false
-        return contractAddress.equals(token.contractAddress, ignoreCase = true)
-    }
+private fun AccountStatusList.freshStatusOf(status: CryptoCurrencyStatus): CryptoCurrencyStatus {
+    return flattenPersonalCurrencies().firstOrNull { it.currency.id == status.currency.id } ?: status
+}
+
+private fun Raise<GetFeeError>.pickedFeeToken(
+    accountStatusList: AccountStatusList,
+    feeCurrencyStatus: CryptoCurrencyStatus?,
+    isYieldModuleFeeAllowed: Boolean,
+): CryptoCurrencyStatus? {
+    val pickedToken = feeCurrencyStatus?.let { accountStatusList.freshStatusOf(it) }
+    if (!isYieldModuleFeeAllowed && pickedToken?.isInYieldModule() == true) raise(GaslessError.NotEnoughFunds)
+    return pickedToken
+}
+
+private fun CryptoCurrencyStatus.isInYieldModule(): Boolean = value.yieldSupply?.isActive == true
+
+private fun CryptoCurrencyStatus.isTokenOf(token: CryptoCurrency.Token?): Boolean {
+    if (token == null) return false
+    val contractAddress = (currency as? CryptoCurrency.Token)?.contractAddress ?: return false
+    return contractAddress.equals(token.contractAddress, ignoreCase = true)
 }

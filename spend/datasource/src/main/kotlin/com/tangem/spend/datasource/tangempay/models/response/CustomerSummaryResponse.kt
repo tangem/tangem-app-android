@@ -18,7 +18,7 @@ data class CustomerSummaryResponse(
         @SerialName("kyc_status") val kycStatus: String,
         @SerialName("payment_account") val paymentAccount: PaymentAccount,
         @SerialName("banking_account") val bankingAccount: BankingAccountUsd,
-        @SerialName("banking_account_eur") val bankingAccountEur: BankingAccountEur,
+        @SerialName("banking_account_eur") val bankingAccountEur: BankingAccountEur?,
     )
 
     @Serializable

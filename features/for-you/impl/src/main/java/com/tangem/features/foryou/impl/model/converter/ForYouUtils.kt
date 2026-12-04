@@ -9,6 +9,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.markets.CoinIndicators
 import com.tangem.domain.markets.SentimentOutlook
+import com.tangem.domain.markets.hasEnoughIndicatorsForOutlook
 import com.tangem.domain.markets.sentimentOutlook
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountId
@@ -84,8 +85,10 @@ private const val SHARE_SCALE = 8
 internal fun forYouSentimentBadge(
     coinIndicators: CoinIndicators?,
     timeframe: CoinIndicators.Reading.Timeframe,
+    isOutlookStatesEnabled: Boolean,
 ): TangemBadgeUM? {
     if (coinIndicators == null || coinIndicators.shouldHideBadge()) return null
+    if (isOutlookStatesEnabled && !coinIndicators.hasEnoughIndicatorsForOutlook(timeframe)) return null
 
     val (text, color) = when (coinIndicators.sentimentOutlook(timeframe)) {
         SentimentOutlook.POSITIVE -> resourceReference(R.string.common_positive) to TangemBadgeColor.Green

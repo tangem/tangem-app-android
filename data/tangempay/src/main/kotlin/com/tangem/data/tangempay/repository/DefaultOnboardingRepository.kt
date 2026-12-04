@@ -5,7 +5,7 @@ import arrow.core.flatMap
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
-import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.data.tangempay.analytics.TangemPayKycAnalyticsSender
 import com.tangem.data.tangempay.analytics.TangemPayUserPropertiesSender
 import com.tangem.data.tangempay.store.CashbackSummaryStore
 import com.tangem.data.tangempay.store.PaymentAccountStatusesStore
@@ -27,7 +27,6 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
-import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayEligibilityType
 import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
 import com.tangem.domain.models.tangempay.TangemPayProduct
@@ -41,7 +40,6 @@ import com.tangem.domain.tangempay.model.AccountFeeGroupType
 import com.tangem.domain.tangempay.model.CustomerInfo
 import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.repository.OnboardingRepository
-import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.TangemPayInitialCredentials
@@ -60,7 +58,6 @@ private const val FIAT_BANK_CREDENTIALS_TYPE = "fiat"
 
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
 internal class DefaultOnboardingRepository @Inject constructor(
-    private val analytics: AnalyticsEventHandler,
     private val dispatcherProvider: CoroutineDispatcherProvider,
     private val tangemPayApi: TangemPayApi,
     private val requestHelper: TangemPayRequestPerformer,
@@ -77,6 +74,7 @@ internal class DefaultOnboardingRepository @Inject constructor(
     private val orderPoller: Lazy<OrderPoller>,
     private val ordersStore: OrdersStore,
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
+    private val kycAnalyticsSender: TangemPayKycAnalyticsSender,
 ) : OnboardingRepository {
 
     override suspend fun validateDeeplink(link: String): Either<TangemPayApiError, Boolean> {
@@ -327,7 +325,7 @@ internal class DefaultOnboardingRepository @Inject constructor(
         response: CustomerMeResponse.Result,
     ): CustomerInfo {
         val customerInfo = CustomerInfoConverter.convert(response)
-        sendKycAnalytics(customerInfo.kycStatus)
+        kycAnalyticsSender.onCustomerInfoFetched(userWalletId = userWalletId, kycStatus = customerInfo.kycStatus)
 
         // Keep the per-card frozen state up to date for every card.
         customerInfo.cardProductInstances.forEach { instance ->
@@ -335,19 +333,6 @@ internal class DefaultOnboardingRepository @Inject constructor(
         }
 
         return customerInfo.also { customerInfoStore.update { cache -> cache + (userWalletId to it) } }
-    }
-
-    private fun sendKycAnalytics(kycStatus: KycStatus) {
-        val event = when (kycStatus) {
-            KycStatus.APPROVED -> TangemPayAnalyticsEvents.KycPassedAndOrderCreated()
-            KycStatus.REJECTED -> TangemPayAnalyticsEvents.KycRejected()
-            KycStatus.UNKNOWN,
-            KycStatus.REQUIRED,
-            KycStatus.INIT,
-            KycStatus.PENDING,
-            -> return
-        }
-        analytics.send(event)
     }
 
     override suspend fun hasTangemPayInWallet(userWalletId: UserWalletId): Either<TangemPayApiError, Boolean> {

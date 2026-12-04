@@ -12,6 +12,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.repository.BankWithdrawAttemptStore
+import com.tangem.domain.tangempay.repository.TangemPayKycStore
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
@@ -28,6 +29,7 @@ internal class TangemPayUserWalletDataCleaner @Inject constructor(
     private val orderPoller: OrderPoller,
     private val ordersStore: OrdersStore,
     private val bankWithdrawAttemptStore: BankWithdrawAttemptStore,
+    private val kycStore: TangemPayKycStore,
 ) : UserWalletDataCleaner {
 
     override suspend fun clear(userWalletIds: List<UserWalletId>) {
@@ -51,5 +53,7 @@ internal class TangemPayUserWalletDataCleaner @Inject constructor(
         ordersStore.clear(userWalletId)
         runSuspendCatching { bankWithdrawAttemptStore.clear(userWalletId) }
             .onFailure { TangemLogger.e("Failed to clear the bank withdraw attempts of $userWalletId", it) }
+        runSuspendCatching { kycStore.clear(userWalletId) }
+            .onFailure { TangemLogger.e("Failed to clear the KYC state of $userWalletId", it) }
     }
 }

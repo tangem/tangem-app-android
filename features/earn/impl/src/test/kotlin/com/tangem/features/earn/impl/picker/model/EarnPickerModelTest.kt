@@ -462,6 +462,59 @@ internal class EarnPickerModelTest {
             }
 
         @Test
+        fun `GIVEN a card shown before WHEN it is picked again THEN its known state is shown without a new subscription`() =
+            runTest {
+                // Arrange
+                val stakingOnce = onceProduct(FakeEarnProductPreset.Staking)
+                val frames = MutableStateFlow(frame(summary(lending), summary(stakingOnce)))
+                val model = createModel(frames = frames, products = listOf(lending, stakingOnce), preselected = lending.id)
+                advanceUntilIdle()
+
+                // Act
+                model.onProductClick(stakingOnce.id)
+                advanceUntilIdle()
+                model.onProductClick(lending.id)
+                advanceUntilIdle()
+                model.onProductClick(stakingOnce.id)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.selectedChipIds()).containsExactly("staking")
+                assertThat(model.uiState.value.content).isInstanceOf(ContentUM.Ready::class.java)
+                assertThat(lending.stateParams).hasSize(1)
+                assertThat(stakingOnce.stateParams).hasSize(1)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a settled frame WHEN another card is picked THEN its state is already known`() = runTest {
+            // Arrange
+            val stakingOnce = onceProduct(FakeEarnProductPreset.Staking)
+            val frames = MutableStateFlow(frame(summary(lending), summary(stakingOnce)))
+            val model = createModel(frames = frames, products = listOf(lending, stakingOnce), preselected = lending.id)
+            advanceUntilIdle()
+
+            // Act
+            model.onProductClick(stakingOnce.id)
+            runCurrent()
+
+            // Assert
+            assertThat(stakingOnce.stateParams).hasSize(1)
+            assertThat(model.uiState.value.content).isInstanceOf(ContentUM.Ready::class.java)
+            model.onDestroy()
+        }
+
+        /** A product whose every subscription after the first never answers: only a kept subscription shows it. */
+        private fun onceProduct(preset: FakeEarnProductPreset): PickerProduct {
+            var calls = 0
+            return PickerProduct(
+                delegate = createFakeEarnProduct(preset),
+                initialState = readyState(preset),
+                stateFactory = { if (calls++ == 0) flowOf(readyState(preset)) else MutableSharedFlow() },
+            )
+        }
+
+        @Test
         fun `GIVEN no ETH status WHEN model created THEN the button is disabled`() = runTest {
             // Arrange
             stubBalance(null)

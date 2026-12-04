@@ -6,6 +6,8 @@ import arrow.core.nonEmptyListOf
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.PolymarketServerClock
+import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
@@ -47,7 +49,7 @@ internal class SignPolymarketSessionKeyBatchesInteractorTest {
         deriveAddresses = deriveAddresses,
         getRelayerNonce = getRelayerNonce,
         getApiCredentials = getApiCredentials,
-        nowMillis = { NOW_MILLIS },
+        clock = PolymarketServerClock { NOW_MILLIS }.asClock(),
     )
 
     @BeforeEach
@@ -115,6 +117,30 @@ internal class SignPolymarketSessionKeyBatchesInteractorTest {
             )
             assertThat(actual).isEqualTo(expected.right())
         }
+
+    @Test
+    fun `GIVEN a skewed server clock WHEN invoke THEN deadlines, validUntil and ClobAuth count from it`() = runTest {
+        // Arrange
+        coEvery { getApiCredentials(USER_WALLET_ID) } returns null
+        val skewed = SignPolymarketSessionKeyBatchesInteractor(
+            signingSession = session,
+            deriveAddresses = deriveAddresses,
+            getRelayerNonce = getRelayerNonce,
+            getApiCredentials = getApiCredentials,
+            clock = PolymarketServerClock { NOW_MILLIS + SERVER_AHEAD_MILLIS }.asClock(),
+        )
+
+        // Act
+        val actual = checkNotNull(skewed(USER_WALLET_ID, nonEmptyListOf(REVOKE, AUTHORIZE)).getOrNull())
+
+        // Assert
+        val revocation = actual.batches.first() as PolymarketSignedSessionKeyBatches.Signed.Revocation
+        val authorization = actual.batches.last() as PolymarketSignedSessionKeyBatches.Signed.Authorization
+        assertThat(actual.ownerClobAuth?.timestamp).isEqualTo("1789430520")
+        assertThat(revocation.revocation.deadline).isEqualTo("1789431120")
+        assertThat(authorization.authorization.deadline).isEqualTo("1789431720")
+        assertThat(authorization.authorization.validUntil).isEqualTo("1804982520")
+    }
 
     @Test
     fun `GIVEN the nonce is unreadable WHEN invoke THEN PreparationFailed and nothing is signed`() = runTest {
@@ -255,6 +281,7 @@ internal class SignPolymarketSessionKeyBatchesInteractorTest {
         const val DEVICE_ID = "device-1"
         const val DEVICE_NAME = "Pixel 9"
         const val NOW_MILLIS = 1_789_430_400_750L
+        const val SERVER_AHEAD_MILLIS = 120_000L
         const val NOW_SECONDS = 1_789_430_400L
         const val VALID_UNTIL = NOW_SECONDS + 15_552_000L
         const val DEADLINE = "1789431000"
