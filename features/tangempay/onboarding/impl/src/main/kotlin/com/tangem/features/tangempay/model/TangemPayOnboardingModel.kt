@@ -133,20 +133,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
     )
 
     init {
-        if (params !is TangemPayOnboardingComponent.Params.FromUsdAccountSell) {
-            analytics.send(
-                TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel, entryPoint = entryPoint),
-            )
-        }
-        if (params is TangemPayOnboardingComponent.Params.FromAllServices &&
-            params.item == TangemPayAllServicesItem.USD_ACCOUNT
-        ) {
-            analytics.send(
-                TangemPayAnalyticsEvents.UsdAccountOnboardingScreenOpened(
-                    source = AnalyticsParam.ScreensSources.AllServices,
-                ),
-            )
-        }
+        analytics.sendScreenOpened(params, entryChannel, entryPoint)
         init()
     }
 
@@ -391,5 +378,24 @@ internal class TangemPayOnboardingModel @Inject constructor(
 
     override fun onWalletSelectorDismiss() {
         bottomSheetNavigation.dismiss()
+    }
+}
+
+private fun AnalyticsEventHandler.sendScreenOpened(
+    params: TangemPayOnboardingComponent.Params,
+    entryChannel: TangemPayAnalyticsEvents.EntryChannel?,
+    entryPoint: TangemPayEntryPoint?,
+) {
+    if (params !is TangemPayOnboardingComponent.Params.FromUsdAccountSell) {
+        send(TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel, entryPoint = entryPoint))
+    }
+    if (params is TangemPayOnboardingComponent.Params.FromAllServices &&
+        params.item == TangemPayAllServicesItem.USD_ACCOUNT
+    ) {
+        send(
+            TangemPayAnalyticsEvents.UsdAccountOnboardingScreenOpened(
+                source = AnalyticsParam.ScreensSources.AllServices,
+            ),
+        )
     }
 }
