@@ -164,6 +164,46 @@ internal class MoneyAccountRowModelTest {
     }
 
     @Test
+    fun `GIVEN eur toggle off WHEN accept terms clicked THEN activating modal sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns false
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountAcceptTermsClicked(
+            userWalletId = userWalletId,
+            orderId = "order-1",
+            termsDocuments = emptyList(),
+        )
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
+        assertThat(content.title)
+            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle on WHEN accept terms clicked THEN no modal message sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountAcceptTermsClicked(
+            userWalletId = userWalletId,
+            orderId = "order-1",
+            termsDocuments = emptyList(),
+        )
+
+        // Assert
+        verify(exactly = 0) { uiMessageSender.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN failed money account WHEN clicked THEN support analytics not sent until button clicked`() = runTest {
         // Arrange
         val model = createModel(scope = this)

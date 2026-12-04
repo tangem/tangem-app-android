@@ -25,11 +25,13 @@ import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
+import com.tangem.features.moneyaccount.main.component.MoneyAccountTermsComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountCurrencyRowUM
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountCurrencyAppearanceConverter
@@ -57,7 +59,10 @@ internal class MoneyAccountRowModel @Inject constructor(
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val router: Router,
-) : Model(), MoneyAccountMainBlockIntents, MoneyAccountActivationComponent.ModelCallback {
+) : Model(),
+    MoneyAccountMainBlockIntents,
+    MoneyAccountActivationComponent.ModelCallback,
+    MoneyAccountTermsComponent.ModelCallback {
 
     private val params = paramsContainer.require<MoneyAccountRowComponent.Params>()
     private val states = mutableMapOf<UserWalletId, StateFlow<MoneyAccountMainUM>>()
@@ -144,6 +149,25 @@ internal class MoneyAccountRowModel @Inject constructor(
         uiMessageSender.send(modal)
     }
 
+    override fun onMoneyAccountAcceptTermsClicked(
+        userWalletId: UserWalletId,
+        orderId: String,
+        termsDocuments: List<TermsDocument>,
+    ) {
+        if (!moneyAccountFeatureToggles.isEurEnabled) {
+            onMoneyAccountActivatingClicked()
+            return
+        }
+
+        bottomSheetNavigation.activate(
+            MoneyAccountRowSheetConfig.AcceptTerms(
+                userWalletId = userWalletId,
+                orderId = orderId,
+                termsDocuments = termsDocuments,
+            ),
+        )
+    }
+
     override fun onMoneyAccountFailedClicked(userWalletId: UserWalletId, customerId: String) {
         val modal = modalMessage {
             status {
@@ -174,6 +198,10 @@ internal class MoneyAccountRowModel @Inject constructor(
     }
 
     override fun onActivationDismiss() {
+        bottomSheetNavigation.dismiss()
+    }
+
+    override fun onTermsDismiss() {
         bottomSheetNavigation.dismiss()
     }
 
