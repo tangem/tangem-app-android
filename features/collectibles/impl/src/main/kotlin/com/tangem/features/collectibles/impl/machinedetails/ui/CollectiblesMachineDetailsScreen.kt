@@ -19,6 +19,7 @@ import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.collectibles.impl.R
+import com.tangem.features.collectibles.impl.common.COLLECTIBLES_PROVIDER_NAME
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesLoadMoreEffect
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesPackImage
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesPackImageErrorCard
@@ -236,7 +237,9 @@ private fun PoweredBy(modifier: Modifier = Modifier) {
             id = R.string.collectibles_machine_powered_by,
             formatArgs = wrappedList(
                 annotatedReference {
-                    withStyle(SpanStyle(color = TangemTheme.colors3.text.primary)) { append(PROVIDER_NAME) }
+                    withStyle(SpanStyle(color = TangemTheme.colors3.text.primary)) {
+                        append(COLLECTIBLES_PROVIDER_NAME)
+                    }
                 },
             ),
         ).resolveAnnotatedReference(),
@@ -264,7 +267,6 @@ private fun HeroPackImage(imageUrl: String?) {
     }
 }
 
-private const val PROVIDER_NAME = "Collector Crypt"
 private const val CARDS_PER_ROW = 2
 private const val PRIZES_PER_ROW = 2
 
