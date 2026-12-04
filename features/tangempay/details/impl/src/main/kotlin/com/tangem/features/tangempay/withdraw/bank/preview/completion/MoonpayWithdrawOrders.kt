@@ -22,6 +22,12 @@ internal class MoonpayWithdrawOrders @Inject constructor(
     private val appCoroutineScope: AppCoroutineScope,
 ) {
 
+    suspend fun findDraft(userWalletId: UserWalletId, orderId: String): MoonpayWithdrawDraft? =
+        runSuspendCatching { draftStore.getAll(userWalletId) }
+            .onFailure { logger.e("Drafts of MoonPay payout orders cannot be read", it) }
+            .getOrNull()
+            ?.firstOrNull { it.orderId == orderId }
+
     suspend fun saveDraft(userWalletId: UserWalletId, draft: MoonpayWithdrawDraft) {
         runSuspendCatching { draftStore.save(userWalletId, draft) }
             .onFailure { logger.e("Draft of MoonPay payout order ${draft.orderId} cannot be saved", it) }

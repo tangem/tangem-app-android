@@ -200,6 +200,45 @@ internal class MoonpayBankWithdrawCompletionTest {
         }
 
         @Test
+        fun `GIVEN active order returned with its transfer signed WHEN prepare THEN reported again and not paid`() =
+            runTest {
+                // Arrange
+                val signed = storedDraft().copy(isTransferSigned = true)
+                draftStore.drafts += signed
+                val completion = createCompletion()
+
+                // Act
+                completion.prepare(draft, states::add)
+                completion.complete(draft, states::add)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(states).containsExactly(
+                    CompletionState.CheckingRecipient,
+                    CompletionState.WithdrawalInProgress,
+                    CompletionState.CheckingRecipient,
+                    CompletionState.WithdrawalInProgress,
+                ).inOrder()
+                coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
+                coVerify(atLeast = 1) {
+                    orderRepository.reportBankOfframpTransferSent(userWalletId, ORDER_ID, STORED_REPORT_KEY)
+                }
+            }
+
+        @Test
+        fun `GIVEN active order returned with an unsigned draft WHEN prepare THEN its report key is kept`() = runTest {
+            // Arrange
+            draftStore.drafts += storedDraft()
+
+            // Act
+            createCompletion().prepare(draft, states::add)
+
+            // Assert
+            assertThat(draftStore.drafts.single()).isEqualTo(storedDraft().copy(amount = BigDecimal("500.00")))
+            assertThat(states).containsExactly(CompletionState.CheckingRecipient, CompletionState.Idle).inOrder()
+        }
+
+        @Test
         fun `GIVEN check outlasts 30 seconds WHEN prepare THEN the check continues without a failure`() = runTest {
             // Arrange
             stubStartOrder(
@@ -723,6 +762,19 @@ internal class MoonpayBankWithdrawCompletionTest {
         errorCode = errorCode,
     )
 
+    private fun storedDraft() = MoonpayWithdrawDraft(
+        orderId = ORDER_ID,
+        productInstanceId = PRODUCT_INSTANCE_ID,
+        amount = BigDecimal("300.00"),
+        railFee = BigDecimal("1.00"),
+        networkFee = NETWORK_FEE,
+        currency = "EUR",
+        recipientName = "Andrei Melnikov",
+        accountNumberTail = "3000",
+        createdAtMillis = NOW_MILLIS - 60_000L,
+        transferReportKey = STORED_REPORT_KEY,
+    )
+
     private fun sepaDestination(
         fee: BigDecimal = BigDecimal("1.00"),
         calculationType: FeeCalculationType = FeeCalculationType.FIXED,
@@ -778,6 +830,7 @@ internal class MoonpayBankWithdrawCompletionTest {
         const val ACCOUNT_ADDRESS = "0x0000000000000000000000000000000000000001"
         const val TX_HASH = "0xhash"
         const val EIP712_HASH = "0xaaaa"
+        const val STORED_REPORT_KEY = "stored-report-key"
         const val NOW_MILLIS = 1_764_500_000_000L
         val NETWORK_FEE = BigDecimal("0.03")
         val EXECUTOR_NONCE: BigInteger = BigInteger.valueOf(7)

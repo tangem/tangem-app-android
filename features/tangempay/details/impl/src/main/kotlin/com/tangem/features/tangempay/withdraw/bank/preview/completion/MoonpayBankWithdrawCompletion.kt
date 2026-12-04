@@ -118,7 +118,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             onOrderFailed(error = error, request = request, onState = onState)
             return
         }
-        if (current.orderId == null) onOrderCreated(orderId = runningOrder.ref.id, request = request)
+        if (current.orderId == null && !onOrderCreated(runningOrder.ref.id, request, onState)) return
         val outcome = withTimeoutOrNull(RECIPIENT_CHECK_WAIT) {
             runningOrder.state.mapNotNull { it.toCheckOutcome() }.first()
         }
@@ -133,11 +133,24 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         orders.cancel(userWalletId = userWalletId, orderId = orderId)
     }
 
-    private suspend fun onOrderCreated(orderId: String, request: PayoutRequest) {
+    private suspend fun onOrderCreated(
+        orderId: String,
+        request: PayoutRequest,
+        onState: (CompletionState) -> Unit,
+    ): Boolean {
+        val stored = orders.findDraft(userWalletId = userWalletId, orderId = orderId)
+        if (stored?.isTransferSigned == true) {
+            logger.e("MoonPay payout order $orderId came back after its transfer was signed, reporting it again")
+            attempt = null
+            orders.reportTransferSent(userWalletId = userWalletId, draft = stored)
+            onState(CompletionState.WithdrawalInProgress)
+            return false
+        }
         logger.i("MoonPay payout order $orderId created")
-        val withdrawDraft = request.toWithdrawDraft(orderId)
+        val withdrawDraft = stored?.withChargeOf(request) ?: request.toWithdrawDraft(orderId)
         attempt = attempt?.copy(orderId = orderId, withdrawDraft = withdrawDraft)
         orders.saveDraft(userWalletId = userWalletId, draft = withdrawDraft)
+        return true
     }
 
     private fun onOrderFailed(error: TangemPayApiError, request: PayoutRequest, onState: (CompletionState) -> Unit) {
