@@ -1512,6 +1512,7 @@
   <string name="markets_loading_error_title">No se pueden cargar los datos…</string>
   <string name="markets_loading_no_data_title">Sin datos</string>
   <string name="markets_portfolio_block_add_token_title">**Añadir a su portafolio** para empezar a comprar, intercambiar o recibir este activo</string>
+  <string name="markets_portfolio_block_get_token">Obtener %1$s</string>
   <string name="markets_portfolio_block_subtitle">En su portafolio</string>
   <string name="markets_portfolio_block_title">Su portafolio</string>
   <string name="markets_portfolio_block_token_unsupported">**Token no soportado**. Este token no está soportado actualmente en la billetera.</string>
@@ -2000,7 +2001,12 @@
     <item quantity="one">hasta %d día</item>
     <item quantity="other">hasta %d días</item>
   </plurals>
+  <plurals name="onramp_timing_hours">
+    <item quantity="one">hasta %d hora</item>
+    <item quantity="other">hasta %d horas</item>
+  </plurals>
   <string name="onramp_timing_minutes">%s mín.</string>
+  <string name="onramp_timing_minutes_range">de %1$d a %2$d min</string>
   <string name="onramp_title_available_from">Disponible desde</string>
   <string name="onramp_title_available_up_to">Disponible hasta</string>
   <string name="onramp_title_you_get">Obtiene</string>
@@ -2039,6 +2045,14 @@
   <string name="prediction_balance_total">Saldo total</string>
   <string name="prediction_balance_withdraw">Retirar</string>
   <string name="prediction_cash_out">Cobrar</string>
+  <string name="prediction_chart_empty_description">El gráfico aparecerá tras las primeras predicciones</string>
+  <string name="prediction_chart_empty_title">Aún no hay datos</string>
+  <string name="prediction_chart_period_1d">1 d</string>
+  <string name="prediction_chart_period_1h">1 h</string>
+  <string name="prediction_chart_period_1m">1 mes</string>
+  <string name="prediction_chart_period_1w">1 sem.</string>
+  <string name="prediction_chart_period_6h">6 h</string>
+  <string name="prediction_chart_period_max">Máx.</string>
   <string name="prediction_claim_error_failed">La reclamación no se procesó. No ha salido nada de tu cuenta y puedes intentarlo de nuevo.</string>
   <string name="prediction_claim_error_generic">No se pudo enviar la reclamación. Inténtalo de nuevo.</string>
   <string name="prediction_claim_error_rejected">Polymarket rechazó procesar la reclamación. Actualiza tus posiciones e inténtalo de nuevo.</string>
@@ -2847,9 +2861,12 @@
   <string name="survey_demand_current_solution_cash_exchange">Cambio en efectivo</string>
   <string name="survey_demand_current_solution_exchange">Exchange de cripto</string>
   <string name="survey_demand_current_solution_otc_desk">Mesa OTC</string>
+  <string name="survey_demand_current_solution_other">Otro</string>
   <string name="survey_demand_current_solution_p2p">P2P</string>
   <string name="survey_demand_current_solution_question">¿Dónde compra y vende cripto actualmente?</string>
   <string name="survey_demand_footer">Sin compromiso: sus respuestas solo nos sirven para planificar el lanzamiento</string>
+  <string name="survey_demand_footer_privacy_policy">Política de privacidad de Tangem</string>
+  <string name="survey_demand_footer_v2">Sin compromiso. Sus respuestas nos ayudan a planificar el lanzamiento y nos permiten avisarle en la app.</string>
   <string name="survey_demand_frequency_few_times_month">Varias veces al mes</string>
   <string name="survey_demand_frequency_few_times_year">Varias veces al año</string>
   <string name="survey_demand_frequency_one_off">Solo una vez</string>
@@ -2872,6 +2889,7 @@
   <string name="survey_demand_optional">Opcional</string>
   <string name="survey_demand_subtitle">Concierge aún no está disponible en su país. Unas preguntas rápidas nos ayudarán a decidir dónde lanzarlo a continuación.</string>
   <string name="survey_demand_success_description">Estamos lanzando Concierge país por país. Le avisaremos en la app en cuanto esté disponible en su país.</string>
+  <string name="survey_demand_success_description_v2">Si Concierge pasa a estar disponible en su país, le avisaremos en la app.</string>
   <string name="survey_demand_success_title">Todo listo</string>
   <string name="survey_demand_title">Únase a la lista de espera</string>
   <string name="survey_demand_transaction_size_1m_plus">Más de $1M</string>

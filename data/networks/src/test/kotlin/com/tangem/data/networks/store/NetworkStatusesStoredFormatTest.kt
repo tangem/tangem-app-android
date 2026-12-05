@@ -38,6 +38,18 @@ internal class NetworkStatusesStoredFormatTest {
     }
 
     @Test
+    fun `GIVEN status stored with yield statuses WHEN read from DataStore THEN amounts are kept`() {
+        // Arrange
+        val json = """{"wallet":[$VERIFIED_WITH_YIELD_STATUSES_JSON]}"""
+
+        // Act
+        val actual = readStoredJson(json = json, defaultValue = emptyMap<String, Set<NetworkStatusDM>>())
+
+        // Assert
+        assertThat(actual).isEqualTo(mapOf("wallet" to setOf(VERIFIED)))
+    }
+
+    @Test
     fun `GIVEN status without a known key WHEN read from DataStore THEN the file is replaced with the default`() {
         // Arrange
         val json = """{"wallet":[{"network_id":{"value":"ethereum"}}]}"""
@@ -78,21 +90,6 @@ internal class NetworkStatusesStoredFormatTest {
                 NetworkStatusDM.CurrencyAmount(id = COIN_ID, amount = BigDecimal("1.5")),
                 NetworkStatusDM.CurrencyAmount(id = TOKEN_ID, amount = BigDecimal("0.00000001")),
             ),
-            yieldSupplyStatuses = listOf(
-                NetworkStatusDM.YieldSupplyStatus(
-                    id = TOKEN_ID,
-                    isActive = true,
-                    isInitialized = true,
-                    isAllowedToSpend = false,
-                    effectiveProtocolBalance = BigDecimal("10"),
-                ),
-                NetworkStatusDM.YieldSupplyStatus(
-                    id = COIN_ID,
-                    isActive = false,
-                    isInitialized = false,
-                    isAllowedToSpend = false,
-                ),
-            ),
         )
         val NO_ACCOUNT = NetworkStatusDM.NoAccount(
             networkId = NetworkStatusDM.ID(value = "xrp"),
@@ -107,11 +104,13 @@ internal class NetworkStatusesStoredFormatTest {
             amountToCreateAccount = BigDecimal("1"),
             errorMessage = "Reserve required",
         )
-        const val VERIFIED_JSON = """{"network_id":{"value":"ethereum"},""" +
+        const val VERIFIED_FIELDS_JSON = """{"network_id":{"value":"ethereum"},""" +
             """"derivation_path":{"value":"m/44'/60'/0'/0/0","type":"card"},"selected_address":"0xprimary",""" +
             """"available_addresses":[{"value":"0xprimary","type":"primary"},""" +
             """{"value":"0xsecondary","type":"secondary"}],"amounts":[{"id":{"value":"ethereum"},"amount":"1.5"},""" +
-            """{"id":{"value":"tether⚓0xtoken"},"amount":"1E-8"}],"yield_supply_statuses":[""" +
+            """{"id":{"value":"tether⚓0xtoken"},"amount":"1E-8"}]"""
+        const val VERIFIED_JSON = "$VERIFIED_FIELDS_JSON}"
+        const val VERIFIED_WITH_YIELD_STATUSES_JSON = VERIFIED_FIELDS_JSON + ""","yield_supply_statuses":[""" +
             """{"id":{"value":"tether⚓0xtoken"},"is_active":true,"is_initialized":true,""" +
             """"is_allowed_to_spend":false,"effective_protocol_balance":"10"},{"id":{"value":"ethereum"},""" +
             """"is_active":false,"is_initialized":false,"is_allowed_to_spend":false}]}"""

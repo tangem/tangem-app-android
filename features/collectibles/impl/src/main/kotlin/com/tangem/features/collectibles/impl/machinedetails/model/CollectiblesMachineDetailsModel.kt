@@ -4,6 +4,7 @@ import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -23,6 +24,8 @@ import com.tangem.domain.collectibles.usecase.GetCollectibleRecentOpeningsUseCas
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.R
@@ -61,6 +64,7 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     private val accountStatusSupplier: CollectiblesAccountStatusSupplier,
     private val getRecentOpeningsUseCase: GetCollectibleRecentOpeningsUseCase,
     private val collectiblesFeatureToggles: CollectiblesFeatureToggles,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     paramsContainer: ParamsContainer,
     getPrizePoolBatchFlowUseCase: GetCollectibleGachaMachineNftsBatchFlowUseCase,
 ) : Model() {
@@ -89,6 +93,7 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     private val expectedValuePolling = SingleTaskScheduler<CollectibleGachaMachine>()
     private val recentOpeningsPolling = SingleTaskScheduler<List<CollectibleRecentOpening>>()
     private val isResumed = MutableStateFlow(false)
+    private var machine: CollectibleGachaMachine? = null
 
     init {
         observePrizePool()
@@ -118,6 +123,10 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
         }
     }
 
+    private fun onNextPageRetryClick() {
+        modelScope.launch { actionsFlow.emit(BatchAction.LoadMore()) }
+    }
+
     private fun observePrizePool() {
         prizePoolBatchFlow.state
             .onEach(::applyPrizePool)
@@ -129,6 +138,7 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
             CollectiblesPrizePoolTransformer(
                 batchListState = batchListState,
                 onReloadClick = ::reloadPrizePool,
+                onNextPageRetryClick = ::onNextPageRetryClick,
                 onPrizeClick = ::onPrizeClick,
             ).transform(prev)
         }
@@ -146,6 +156,10 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
                         )
                     },
                     ifRight = { machine ->
+                        if (this@CollectiblesMachineDetailsModel.machine == null) {
+                            analyticsEventHandler.send(CollectiblesAnalyticsEvent.MachineScreenOpened(machine))
+                        }
+                        this@CollectiblesMachineDetailsModel.machine = machine
                         uiState.update(
                             CollectiblesUpdateMachineDetailsTransformer(
                                 machine = machine,
@@ -289,6 +303,7 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     }
 
     private fun onTurboCheckedChange(isEnabled: Boolean) {
+        machine?.let { analyticsEventHandler.send(CollectiblesAnalyticsEvent.TurboModeToggled(it, isEnabled)) }
         updateFooter { it.copy(isTurboEnabled = isEnabled) }
     }
 
@@ -297,17 +312,22 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     }
 
     private fun onTurboInfoClick() {
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.TurboModeInfoOpened())
         bottomSheetNavigation.activate(CollectiblesMachineDetailsBottomSheetConfig.TurboInfo)
     }
 
     private fun onBuyClick() {
         if (buyJob.isActive) return
 
+        machine?.let { analyticsEventHandler.send(CollectiblesAnalyticsEvent.OpenForClicked(it)) }
         modelScope.launch {
             uiState.update(CollectiblesUpdateBuyButtonTransformer(Update.Loading(isLoading = true)))
             val status = getRegionStatusUseCase(params.userWalletId)
             uiState.update(CollectiblesUpdateBuyButtonTransformer(Update.Loading(isLoading = false)))
             val isAllowed = handleRegionStatus(status) { countryCode ->
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(countryCode, RegionRestrictionSource.OpenPack),
+                )
                 bottomSheetNavigation.activate(
                     CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted(countryCode),
                 )

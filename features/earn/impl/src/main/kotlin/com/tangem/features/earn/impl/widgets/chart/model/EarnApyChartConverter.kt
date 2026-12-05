@@ -152,7 +152,7 @@ internal class EarnApyChartConverter @Inject constructor() {
     )
 
     private fun currentRate(rate: EarnProductRate?, locale: Locale): TextReference = if (rate == null) {
-        resourceReference(CoreR.string.token_market_metrics_no_data)
+        resourceReference(CoreR.string.earn_apy_not_available)
     } else {
         stringReference("${rate.fraction.formatEarnRate(locale)}%")
     }

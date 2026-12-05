@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.common.ui.account.getUiColor
 import com.tangem.common.ui.markets.action.QuickActionUM
 import com.tangem.common.ui.markets.action.QuickActions
 import com.tangem.common.ui.tokenaction.TokenActionRow
@@ -31,9 +32,9 @@ import com.tangem.core.ui.components.SpacerH24
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.token.state.TokenItemState
-import com.tangem.core.ui.ds.badge.TangemBadge
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.ds.image.TangemDeviceIcon
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.*
@@ -193,7 +194,10 @@ private fun TokenHeader(
 
         when (portfolioBadge) {
             is PortfolioBadgeUM.None -> Unit
-            is PortfolioBadgeUM.Account -> TangemBadge(portfolioBadge.badge)
+            is PortfolioBadgeUM.Account -> TangemBadge(
+                badgeUM = portfolioBadge.badge,
+                iconTint = portfolioBadge.iconColor.getUiColor(),
+            )
             is PortfolioBadgeUM.Wallet -> WalletPortfolioRow(
                 name = portfolioBadge.name,
                 deviceIcon = portfolioBadge.deviceIcon,

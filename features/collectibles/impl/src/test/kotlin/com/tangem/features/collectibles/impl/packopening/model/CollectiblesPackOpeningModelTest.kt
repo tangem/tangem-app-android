@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.packopening.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -42,6 +43,12 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesCardAnalyticsParams
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.CardSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ErrorSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.PackUnopenedSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
 import com.tangem.features.collectibles.impl.common.buyback.BuybackBlockaidDelegate
 import com.tangem.features.collectibles.impl.createMachine
 import com.tangem.features.collectibles.impl.createOpenedPack
@@ -86,10 +93,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CollectiblesPackOpeningModelTest {
+
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private val getMachineUseCase: GetCollectibleGachaMachineUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
@@ -127,6 +137,7 @@ internal class CollectiblesPackOpeningModelTest {
             playerFactory,
             imagePreloader,
             getRegionStatusUseCase,
+            analyticsEventHandler,
         )
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet))
@@ -1294,6 +1305,104 @@ internal class CollectiblesPackOpeningModelTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class OpenPackAnalytics {
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN the order WHEN approve tapped THEN the approve click is reported with the turbo state`(
+            isTurboEnabled: Boolean,
+        ) = runTest {
+            // Arrange
+            val model = startModel(isTurboEnabled = isTurboEnabled)
+
+            // Act
+            model.content().onApproveClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.ApproveClicked(createMachine(), isTurboEnabled))
+            }
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN an open pack failure WHEN it is shown THEN its analytics event is reported`(
+            model: OpenPackErrorAnalyticsModel,
+        ) = runTest {
+            // Arrange
+            every { openCollectiblePackUseCase(any(), any(), any()) } returns flowOf(model.failure)
+
+            // Act
+            val packOpening = startModel(
+                reopenTxId = TX_ID.takeIf { model.isReopen },
+                isTurboEnabled = model.isTurboEnabled,
+            )
+            if (!model.isReopen) {
+                packOpening.content().onApproveClick()
+                advanceUntilIdle()
+            }
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(model.expected) }
+        }
+
+        private fun provideTestModels() = listOf(
+            OpenPackErrorAnalyticsModel(
+                failure = OpenPackStep.Failed.PackUnopened(TX_ID),
+                expected = CollectiblesAnalyticsEvent.PackUnopenedShown(PackUnopenedSource.Spin),
+            ),
+            OpenPackErrorAnalyticsModel(
+                failure = OpenPackStep.Failed.LowInventory,
+                expected = CollectiblesAnalyticsEvent.LowInventory(createMachine(), isTurboEnabled = false),
+            ),
+            OpenPackErrorAnalyticsModel(
+                failure = OpenPackStep.Failed.LowInventory,
+                isTurboEnabled = true,
+                expected = CollectiblesAnalyticsEvent.LowInventory(createMachine(), isTurboEnabled = true),
+            ),
+            OpenPackErrorAnalyticsModel(
+                failure = OpenPackStep.Failed.OpenFailed(TX_ID),
+                expected = CollectiblesAnalyticsEvent.FailedToOpenPack(),
+            ),
+            OpenPackErrorAnalyticsModel(
+                failure = OpenPackStep.Failed.Refunded,
+                expected = CollectiblesAnalyticsEvent.RefundOnTheWayShown(),
+            ),
+            OpenPackErrorAnalyticsModel(
+                failure = OpenPackStep.Failed.Refunding,
+                expected = CollectiblesAnalyticsEvent.RefundOnTheWayShown(),
+            ),
+            OpenPackErrorAnalyticsModel(
+                failure = OpenPackStep.Failed.PurchaseFailed,
+                expected = CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.PurchasePack),
+            ),
+            OpenPackErrorAnalyticsModel(
+                failure = OpenPackStep.Failed.Unexpected,
+                expected = CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.OpenPack),
+            ),
+            OpenPackErrorAnalyticsModel(
+                failure = OpenPackStep.Failed.Unexpected,
+                isReopen = true,
+                expected = CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.OpenPack),
+            ),
+        )
+
+        @Test
+        fun `GIVEN no pack opened yet WHEN the card is tapped THEN nothing is reported`() = runTest {
+            // Arrange
+            val model = startModel()
+
+            // Act
+            model.reveal().onCardTap()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<CollectiblesAnalyticsEvent.CardTapped>()) }
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class SellBack {
 
         @BeforeEach
@@ -1593,6 +1702,125 @@ internal class CollectiblesPackOpeningModelTest {
             model.onDestroy()
         }
 
+        @Test
+        fun `GIVEN the reward card WHEN keep card tapped THEN the keep click is reported with the card and category`() = runTest {
+            // Arrange
+            val model = openPack()
+
+            // Act
+            model.reveal().onKeepCardClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.KeepCardClicked(CollectiblesCardAnalyticsParams.from(PACK), categoryId = "sports"),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN the reward card WHEN the card is tapped THEN the tap is reported with the card`() = runTest {
+            // Arrange
+            val model = openPack()
+
+            // Act
+            model.reveal().onCardTap()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.CardTapped(CollectiblesCardAnalyticsParams.from(PACK)))
+            }
+        }
+
+        @Test
+        fun `GIVEN an offer WHEN sell back tapped THEN the buyback click is reported after purchase`() = runTest {
+            // Arrange
+            coEvery { buybackCollectibleUseCase.confirm(userWallet, PREPARED) } returns Unit.right()
+            val model = openPack()
+
+            // Act
+            model.reveal().onSellBackClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.BuybackClicked(
+                        card = CollectiblesCardAnalyticsParams.from(PACK),
+                        source = CardSource.AfterPurchase,
+                        categoryId = "sports",
+                    ),
+                )
+            }
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<CollectiblesAnalyticsEvent.SomethingWentWrong>()) }
+        }
+
+        @Test
+        fun `GIVEN a restricted region WHEN sell back tapped THEN the region restriction is reported`() = runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns
+                CollectiblesRegionStatus.Restricted(countryCode = "US")
+            val model = openPack()
+
+            // Act
+            model.reveal().onSellBackClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(
+                        countryCode = "US",
+                        source = RegionRestrictionSource.Buyback,
+                    ),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN the transaction cannot be prepared WHEN sell back tapped THEN something went wrong is reported`() =
+            runTest {
+                // Arrange
+                coEvery { buybackCollectibleUseCase.prepare(any(), any()) } returns BuybackError.Unexpected.left()
+                val model = openPack()
+
+                // Act
+                model.reveal().onSellBackClick()
+                runCurrent()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Buyback))
+                }
+            }
+
+        @ParameterizedTest
+        @MethodSource("buybackFailureAnalyticsModels")
+        fun `GIVEN a failed sale WHEN sell back tapped THEN something went wrong is reported only for real errors`(
+            model: BuybackFailureAnalyticsModel,
+        ) = runTest {
+            // Arrange
+            coEvery { buybackCollectibleUseCase.confirm(any(), any()) } returns model.failure.left()
+            val packOpening = openPack()
+
+            // Act
+            packOpening.reveal().onSellBackClick()
+            runCurrent()
+
+            // Assert
+            verify(exactly = model.expectedReports) {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Buyback))
+            }
+            packOpening.onDestroy()
+        }
+
+        private fun buybackFailureAnalyticsModels() = listOf(
+            BuybackFailureAnalyticsModel(failure = BuybackError.Unexpected, expectedReports = 1),
+            BuybackFailureAnalyticsModel(failure = BuybackError.NotConfirmed, expectedReports = 1),
+            BuybackFailureAnalyticsModel(failure = BuybackError.Cancelled, expectedReports = 0),
+            BuybackFailureAnalyticsModel(failure = BuybackError.CardRefused, expectedReports = 0),
+        )
+
         @Nested
         @TestInstance(TestInstance.Lifecycle.PER_CLASS)
         inner class BuybackBlockaid {
@@ -1744,6 +1972,15 @@ internal class CollectiblesPackOpeningModelTest {
         val toast: TextReference?,
     )
 
+    internal data class OpenPackErrorAnalyticsModel(
+        val failure: OpenPackStep.Failed,
+        val expected: CollectiblesAnalyticsEvent,
+        val isReopen: Boolean = false,
+        val isTurboEnabled: Boolean = false,
+    )
+
+    internal data class BuybackFailureAnalyticsModel(val failure: BuybackError, val expectedReports: Int)
+
     internal data class ThemeVideoModel(val isDarkTheme: Boolean, val videoUrl: String)
 
     private fun stubCardImages(job: CompletableDeferred<ImageResult>) {
@@ -1774,6 +2011,7 @@ internal class CollectiblesPackOpeningModelTest {
         isTurboEnabled: Boolean = false,
     ): CollectiblesPackOpeningModel {
         val model = CollectiblesPackOpeningModel(
+            analyticsEventHandler = analyticsEventHandler,
             dispatchers = createTestingCoroutineDispatcherProvider(),
             getMachineUseCase = getMachineUseCase,
             accountStatusSupplier = accountStatusSupplier,

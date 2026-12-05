@@ -1,5 +1,10 @@
 package com.tangem.features.tangempay.eligibility.country
 
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.domain.models.kyc.KycSource
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.features.kyc.KycFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import androidx.compose.runtime.Stable
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
@@ -12,8 +17,6 @@ import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
-import com.tangem.domain.models.kyc.KycOrigin
-import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
@@ -26,10 +29,8 @@ import com.tangem.domain.tangempay.usecase.GetTangemPayProductsAvailabilityForCo
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.StoreTangemPayCustomerResidencyUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
-import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.eligibility.EligibilityInnerRoute
 import com.tangem.features.tangempay.eligibility.country.ResidencyListComponent.Step
-import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -196,13 +197,7 @@ internal class ResidencyListModel @Inject constructor(
                 releaseContinuing()
                 showError()
             },
-            ifRight = { customerInfo ->
-                if (customerInfo.kycStatus == KycStatus.APPROVED) {
-                    router.replaceAll(WalletFeatureEntry)
-                } else {
-                    router.replaceAll(WalletFeatureEntry, KycFeatureEntry(params.userWalletId, ONBOARDING_KYC_ORIGIN))
-                }
-            },
+            ifRight = { router.finishResidency(params, isApproved = it.kycStatus == KycStatus.APPROVED) },
         )
     }
 
@@ -368,4 +363,19 @@ internal class ResidencyListModel @Inject constructor(
     }
 }
 
-private val ONBOARDING_KYC_ORIGIN = KycOrigin(source = KycSource.ONBOARDING, kycCase = null)
+private fun Router.finishResidency(params: ResidencyListComponent.Params, isApproved: Boolean) {
+    val kyc = KycFeatureEntry(params.userWalletId, KycOrigin(source = KycSource.ONBOARDING, kycCase = null))
+    when {
+        params.shouldPreserveStackThroughKyc && isApproved -> replaceCurrent(
+            TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromUsdAccountSell(
+                    userWalletId = params.userWalletId,
+                    isResidencyApproved = true,
+                ),
+            ),
+        )
+        params.shouldPreserveStackThroughKyc -> replaceCurrent(kyc)
+        isApproved -> replaceAll(WalletFeatureEntry)
+        else -> replaceAll(WalletFeatureEntry, kyc)
+    }
+}

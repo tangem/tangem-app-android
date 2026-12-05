@@ -17,6 +17,7 @@ import com.tangem.core.decompose.utils.ForegroundActivityProvider
 import com.tangem.crypto.bip39.Wordlist
 import com.tangem.data.card.sdk.CardSdkOwner
 import com.tangem.data.card.sdk.CardSdkProvider
+import com.tangem.domain.models.scan.isRing
 import com.tangem.operations.attestation.api.TangemApiService
 import com.tangem.operations.backup.BackupRepo
 import com.tangem.operations.backup.BackupService
@@ -29,6 +30,7 @@ import com.tangem.sdk.DefaultSessionViewDelegate
 import com.tangem.sdk.extensions.*
 import com.tangem.sdk.nfc.AndroidNfcAvailabilityProvider
 import com.tangem.sdk.nfc.NfcManager
+import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver
 import com.tangem.sdk.storage.create
 import com.tangem.tap.domain.walletregistration.withBackupColdWalletRegistration
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -65,6 +67,9 @@ internal class DefaultCardSdkProvider @Inject constructor(
 
     override val backupService: BackupService
         get() = (holder ?: registerWithForegroundActivity()).backupService
+
+    val accessCodePasswordSaver: AccessCodePasswordSaver
+        get() = (holder ?: registerWithForegroundActivity()).accessCodePasswordSaver
 
     override fun register(activity: FragmentActivity) = runBlocking(dispatchers.mainImmediate) {
         if (activity.isDestroyed || activity.isFinishing || activity.isChangingConfigurations) {
@@ -208,6 +213,9 @@ internal class DefaultCardSdkProvider @Inject constructor(
         val authenticationManager: AuthenticationManager,
     ) {
 
+        // Waits for the card to leave the phone before the sheet: a card left there opens another app on top of it
+        val accessCodePasswordSaver: AccessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity, nfcManager) }
+
         // Built on the SDK's secure storage: BackupService.init would create a second one over the same files
         val backupService: BackupService by lazy {
             BackupService(
@@ -231,6 +239,7 @@ internal class DefaultCardSdkProvider @Inject constructor(
                     items = setOf("0027", "0030", "0031", "0035"),
                 ),
             ),
+            isRingBatchId = ::isRing,
         )
     }
 

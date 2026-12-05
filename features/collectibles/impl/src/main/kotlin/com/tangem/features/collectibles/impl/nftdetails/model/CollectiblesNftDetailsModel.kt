@@ -5,21 +5,26 @@ import coil.request.SuccessResult
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.usecase.BuybackCollectibleUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleBuybackOfferUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleNftDetailsUseCase
@@ -35,6 +40,11 @@ import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.common.buyback.PendingBuyback
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesCardAnalyticsParams
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.CardSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ErrorSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBottomSheetConfig
@@ -64,17 +74,20 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val router: Router,
+    private val urlOpener: UrlOpener,
     private val messageSender: UiMessageSender,
     private val imagePreloader: ImagePreloader,
     private val clock: CollectiblesClock,
     override val dispatchers: CoroutineDispatcherProvider,
     private val blockaid: BuybackBlockaidDelegate,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model(), BuybackBlockaidHost by blockaid {
 
     private val params = paramsContainer.require<CollectiblesNftDetailsComponent.Params>()
 
     private val converter = CollectiblesNftDetailsConverter(
         isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+        isOwned = params.ownership == CollectibleNftOwnership.Owned,
     )
     private val nft = MutableStateFlow<CollectibleNft?>(null)
     private val buyback = MutableStateFlow<BuybackState>(BuybackState.Unavailable)
@@ -112,22 +125,48 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         router.popTo(CollectiblesRoute.Main(params.userWalletId))
     }
 
+    fun onCardTap() {
+        val nft = nft.value ?: return
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.CardTapped(CollectiblesCardAnalyticsParams.from(nft)))
+    }
+
     fun onDismissBottomSheet() {
         bottomSheetNavigation.dismiss()
     }
 
+    fun onPhysicalDeliveryClick() {
+        if (isBuybackRunning()) return
+
+        bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.PhysicalDeliveryComingSoon)
+    }
+
+    fun onPhysicalDeliveryPartnerClick() {
+        urlOpener.openUrl(COLLECTOR_CRYPT_URL)
+    }
+
     fun onBuybackClick() {
         val offer = (buyback.value as? BuybackState.Available)?.offer ?: return
-        // The footer hides on the next clock tick only, so a tap may still land on an offer that just expired
-        if (offer.expiresAt?.isAfter(clock.now()) == false) {
-            buyback.value = BuybackState.Unavailable
+        if (offer.isExpired()) {
+            clock.tick()
             return
         }
 
+        nft.value?.let { nft ->
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.BuybackClicked(
+                    card = CollectiblesCardAnalyticsParams.from(nft),
+                    source = CardSource.Inventory,
+                    categoryId = null,
+                ),
+            )
+        }
         buyback.value = BuybackState.InProgress(offer)
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
             val isAllowed = handleRegionStatus(status) { countryCode ->
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(countryCode, RegionRestrictionSource.Buyback),
+                )
                 bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode))
             }
             if (!isAllowed) {
@@ -185,7 +224,11 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     }
 
     private fun showCard(item: CollectibleInventoryItem) {
-        buyback.value = item.buybackOffer?.let(BuybackState::Available) ?: BuybackState.Unavailable
+        // An offer that expires on screen disables the button; one already expired when the card opens is not shown
+        buyback.value = item.buybackOffer
+            ?.takeUnless { it.isExpired() }
+            ?.let(BuybackState::Available)
+            ?: BuybackState.Unavailable
         nft.value = item.nft
         preloadCase(item.nft)
     }
@@ -194,10 +237,14 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         removeFromInventoryUseCase(userWalletId = params.userWalletId, nftAddress = params.nftAddress)
             .onLeft { error -> TangemLogger.e("Unable to remove a sold collectible", error.cause) }
 
-        showSnackbar(
-            resourceReference(
-                id = R.string.collectibles_open_pack_sell_back_success,
-                formatArgs = wrappedList(offer.amount.formatUsd()),
+        messageSender.send(
+            TangemToastMessage(
+                label = resourceReference(
+                    id = R.string.collectibles_open_pack_sell_back_success,
+                    formatArgs = wrappedList(offer.amount.formatUsd()),
+                ),
+                appearance = TangemToast.Appearance.Success,
+                isClosable = false,
             ),
         )
         router.pop()
@@ -207,11 +254,13 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         when (error) {
             BuybackError.Cancelled, BuybackError.CardRefused -> buyback.value = BuybackState.Available(offer)
             BuybackError.Unexpected -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Buyback))
                 buyback.value = BuybackState.Available(offer)
                 showSnackbar(resourceReference(R.string.unexpected_error_description))
             }
             // The sale may have landed, so the offer is asked for once more instead of being re-offered at once
             BuybackError.NotConfirmed -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Buyback))
                 showSnackbar(resourceReference(R.string.common_something_went_wrong))
                 val currentOffer = getBuybackOfferUseCase(params.userWalletId, params.nftAddress)
                     .onLeft { recheckError ->
@@ -224,6 +273,8 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     }
 
     private fun isBuybackRunning(): Boolean = buyback.value is BuybackState.InProgress
+
+    private fun CollectibleBuybackOffer.isExpired(): Boolean = expiresAt?.isAfter(clock.now()) == false
 
     private fun closeWithError() {
         showSnackbar(resourceReference(R.string.common_something_went_wrong))
@@ -247,5 +298,9 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
                 ?.let { it.intrinsicHeight.toFloat() / it.intrinsicWidth }
                 ?: DEFAULT_CARD_ASPECT
         }
+    }
+
+    private companion object {
+        const val COLLECTOR_CRYPT_URL = "https://collectorcrypt.com"
     }
 }

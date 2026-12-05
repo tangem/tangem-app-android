@@ -5,8 +5,6 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.ui.components.chip.entity.ChipUM
-import com.tangem.core.ui.event.consumedEvent
-import com.tangem.core.ui.event.triggeredEvent
 import com.tangem.domain.news.model.NewsListConfig
 import com.tangem.domain.news.usecase.GetNewsCategoriesUseCase
 import com.tangem.domain.news.usecase.GetNewsListBatchFlowUseCase
@@ -94,26 +92,16 @@ internal class NewsListModel @Inject constructor(
             val validIds = filterChips.mapTo(mutableSetOf()) { it.id }
             selectedCategoryId.value = selectedCategoryId.value?.takeIf { it in validIds }
             val effectiveId = selectedCategoryId.value ?: DEFAULT_ALL_NEWS_CATEGORIES_ID
-            val scrollIndex = filterChips.indexOfFirst { it.id == effectiveId }.takeIf { it > 0 }
             _state.update { currentState ->
                 currentState.copy(
                     selectedCategoryId = effectiveId,
                     filters = filterChips.map { chip ->
                         chip.copy(isSelected = chip.id == effectiveId)
                     }.toImmutableList(),
-                    scrollToCategoryEvent = if (scrollIndex != null) {
-                        triggeredEvent(data = scrollIndex, onConsume = ::onScrollToCategoryConsumed)
-                    } else {
-                        currentState.scrollToCategoryEvent
-                    },
                 )
             }
             batchFlowManager.reload()
         }
-    }
-
-    private fun onScrollToCategoryConsumed() {
-        _state.update { it.copy(scrollToCategoryEvent = consumedEvent()) }
     }
 
     private fun observeNewsList() {

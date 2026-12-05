@@ -13,13 +13,10 @@ import javax.inject.Inject
 internal class MoneyAccountContributionsFetcher @Inject constructor(
     @MoneyAccountContributions
     private val contributionFetchers: List<@JvmSuppressWildcards BalanceContributionFetcher>,
-    private val policy: MoneyAccountContributionPolicy,
 ) {
 
     /** Refreshes the contributions of [currency]; a failed one is logged and never fails the Money account fetch. */
     suspend fun fetch(userWalletId: UserWalletId, currency: CryptoCurrency.Token) {
-        if (!policy.isEnabled) return
-
         coroutineScope {
             contributionFetchers
                 .map { fetcher ->

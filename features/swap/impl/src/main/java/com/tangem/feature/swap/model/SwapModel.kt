@@ -133,6 +133,7 @@ import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedFor
 import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
 import com.tangem.domain.txhistory.fetcher.TxHistoryFetchTrigger
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
+import com.tangem.feature.swap.analytics.CollectiblesSendAnalyticsEvent
 import com.tangem.feature.swap.analytics.SwapEvents
 import com.tangem.feature.swap.analytics.SwapFlowAnalyticsTracker
 import com.tangem.feature.swap.analytics.SwapQuotePerformanceTracker
@@ -2086,6 +2087,16 @@ internal class SwapModel @Inject constructor(
         }
     }
 
+    private fun sendCollectiblesSendEvent(providerName: String?) {
+        CollectiblesSendAnalyticsEvent.createOrNull(
+            accountFlow = accountFlow,
+            sendCurrency = dataState.fromSwapCurrencyStatus?.currency,
+            receiveCurrency = dataState.toSwapCurrencyStatus?.currency,
+            amount = dataState.requestAmount?.parseBigDecimalOrNull(),
+            providerName = providerName,
+        )?.let(analyticsEventHandler::send)
+    }
+
     private fun onTransferClick() {
         val fromSwapCurrencyStatus = dataState.fromSwapCurrencyStatus
         val toSwapCurrencyStatus = dataState.toSwapCurrencyStatus
@@ -3081,12 +3092,12 @@ internal class SwapModel @Inject constructor(
                 source = PaySupportSource.WITHDRAWAL_ERROR,
                 customerId = customerId,
             )
-            val event = context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = ScreensSources.Swap)
+            val event = context.toRequestSupportEvent()
             analyticsEventHandler.send(event)
             sendFeedbackEmailUseCase(
                 type = email,
                 paySupportContext = context,
-            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }
         }
     }
 
@@ -3145,6 +3156,7 @@ internal class SwapModel @Inject constructor(
             onAmountChanged = { onAmountChanged(it) },
             onCurrencyChange = { onCurrencyChange(it) },
             onSwapClick = {
+                sendCollectiblesSendEvent(providerName = dataState.selectedProvider?.name)
                 onSwapClick()
                 val fromCurrency = dataState.fromSwapCurrencyStatus?.currency
                 val toCurrency = dataState.toSwapCurrencyStatus?.currency
@@ -3160,6 +3172,7 @@ internal class SwapModel @Inject constructor(
                 }
             },
             onTransferClick = {
+                sendCollectiblesSendEvent(providerName = null)
                 onTransferClick()
             },
             onChangeCardsClicked = {

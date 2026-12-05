@@ -7,4 +7,7 @@ internal sealed interface CollectiblesNftDetailsBottomSheetConfig {
 
     @Serializable
     data class RegionRestricted(val countryCode: String?) : CollectiblesNftDetailsBottomSheetConfig
+
+    @Serializable
+    data object PhysicalDeliveryComingSoon : CollectiblesNftDetailsBottomSheetConfig
 }

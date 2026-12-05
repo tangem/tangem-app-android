@@ -13,7 +13,6 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.core.ui.message.DialogMessage
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.NoMailAppError
@@ -35,7 +34,6 @@ import com.tangem.feature.wallet.presentation.wallet.analytics.utils.WalletTange
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
-import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -54,8 +52,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.params.ParameterizedTest
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -66,7 +62,6 @@ internal class TangemPayClickIntentsTest {
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val tangemPayAnalyticsEventSender: WalletTangemPayAnalyticsEventSender = mockk(relaxUnitFun = true)
-    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
     private val router: InnerWalletRouter = mockk(relaxed = true)
     private val tangemPayOnboardingRepository: OnboardingRepository = mockk()
 
@@ -80,7 +75,6 @@ internal class TangemPayClickIntentsTest {
             uiMessageSender,
             analyticsEventHandler,
             tangemPayAnalyticsEventSender,
-            feedbackFeatureToggles,
             router,
             tangemPayOnboardingRepository,
         )
@@ -163,17 +157,10 @@ internal class TangemPayClickIntentsTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class OnKycRejectedGoToSupportClicked {
 
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN pay support routing toggle WHEN go to support clicked THEN support events sent and email routed`(
-            model: SupportModel,
-        ) = runTest {
-            // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns model.isRoutingEnabled
-
+        @Test
+        fun `GIVEN rejected kyc WHEN go to support clicked THEN support events sent and email routed`() = runTest {
             // Act
             createImplementor(scope = this).onKycRejectedGoToSupportClicked(customerId = CUSTOMER_ID)
             advanceUntilIdle()
@@ -181,7 +168,10 @@ internal class TangemPayClickIntentsTest {
             // Assert
             verify(exactly = 1) {
                 analyticsEventHandler.send(
-                    match { it.id == "[Basic] Request Support" && it.params == model.expectedParams },
+                    match {
+                        it.id == "[Basic] Request Support" &&
+                            it.params == mapOf("Source" to "kyc_rejected_popup", "Destination" to "desk")
+                    },
                 )
             }
             verify(exactly = 1) {
@@ -199,7 +189,11 @@ internal class TangemPayClickIntentsTest {
                         walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                         customerId = CUSTOMER_ID,
                     ),
-                    paySupportContext = model.expectedContext,
+                    paySupportContext = PaySupportContext(
+                        source = PaySupportSource.KYC_REJECTED_POPUP,
+                        customerId = CUSTOMER_ID,
+                        details = emptyList(),
+                    ),
                 )
             }
         }
@@ -207,7 +201,6 @@ internal class TangemPayClickIntentsTest {
         @Test
         fun `GIVEN no mail app WHEN go to support clicked THEN pay support sheet opened`() = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
             stubNoMailApp()
             val openedDialogs = trackDialogs()
 
@@ -225,22 +218,6 @@ internal class TangemPayClickIntentsTest {
             )
         }
 
-        private fun provideTestModels() = listOf(
-            SupportModel(
-                isRoutingEnabled = true,
-                expectedParams = mapOf("Source" to "kyc_rejected_popup", "Destination" to "desk"),
-                expectedContext = PaySupportContext(
-                    source = PaySupportSource.KYC_REJECTED_POPUP,
-                    customerId = CUSTOMER_ID,
-                    details = emptyList(),
-                ),
-            ),
-            SupportModel(
-                isRoutingEnabled = false,
-                expectedParams = mapOf("Source" to "Tangem Pay"),
-                expectedContext = null,
-            ),
-        )
     }
 
     @Nested
@@ -327,10 +304,9 @@ internal class TangemPayClickIntentsTest {
     inner class OnKycRequiredClicked {
 
         @Test
-        fun `GIVEN routing on WHEN region contact support clicked THEN l1 support event sent`() =
+        fun `GIVEN region unavailable WHEN region contact support clicked THEN l1 support event sent`() =
             runTest {
                 // Arrange
-                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
                 val onContactSupportClick = showRegionUnavailableBottomSheet(scope = this)
                 val event = slot<AnalyticsEvent>()
 
@@ -347,10 +323,9 @@ internal class TangemPayClickIntentsTest {
             }
 
         @Test
-        fun `GIVEN routing on and no customer id WHEN region contact support clicked THEN email has context`() =
+        fun `GIVEN no customer id WHEN region contact support clicked THEN email has context`() =
             runTest {
                 // Arrange
-                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
                 val onContactSupportClick = showRegionUnavailableBottomSheet(scope = this)
 
                 // Act
@@ -375,7 +350,6 @@ internal class TangemPayClickIntentsTest {
         @Test
         fun `GIVEN no mail app WHEN region contact support clicked THEN pay support sheet opened`() = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
             stubNoMailApp()
             val openedDialogs = trackDialogs()
             val onContactSupportClick = showRegionUnavailableBottomSheet(scope = this)
@@ -393,29 +367,6 @@ internal class TangemPayClickIntentsTest {
                 ),
             )
         }
-
-        @Test
-        fun `GIVEN routing off WHEN region contact support clicked THEN plain email sent and no event`() =
-            runTest {
-                // Arrange
-                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
-                val onContactSupportClick = showRegionUnavailableBottomSheet(scope = this)
-
-                // Act
-                onContactSupportClick()
-                advanceUntilIdle()
-
-                // Assert
-                verify(exactly = 0) { analyticsEventHandler.send(any()) }
-                coVerify(exactly = 1) {
-                    sendFeedbackEmailUseCase(
-                        type = FeedbackEmailType.DirectUserRequest(
-                            walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
-                        ),
-                        paySupportContext = null,
-                    )
-                }
-            }
 
         private fun showRegionUnavailableBottomSheet(scope: TestScope): () -> Unit {
             val message = slot<UiMessage>()
@@ -445,18 +396,12 @@ internal class TangemPayClickIntentsTest {
             analyticsEventHandler = analyticsEventHandler,
             paymentAccountStatusFetcher = mockk(),
             tangemPayAnalyticsEventSender = tangemPayAnalyticsEventSender,
-            paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
+            paySupportRouting = PaySupportRouting(),
         )
         implementor.initialize(router = router, coroutineScope = scope)
 
         return implementor
     }
-
-    data class SupportModel(
-        val isRoutingEnabled: Boolean,
-        val expectedParams: Map<String, String>,
-        val expectedContext: PaySupportContext?,
-    )
 
     private fun stubNoMailApp() {
         coEvery { sendFeedbackEmailUseCase(any(), any()) } returns

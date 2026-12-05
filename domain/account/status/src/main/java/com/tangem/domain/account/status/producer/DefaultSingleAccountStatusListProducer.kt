@@ -177,10 +177,10 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
 
         val specialStatusesFlow: Flow<Map<AccountId, AccountStatus>> = combine(
             flow = paymentAccountStatusSupplier.invoke(userWalletId = walletId),
-            flow2 = moneyAccountStatusSupplier.invoke(userWalletId = walletId),
+            flow2 = moneyAccountStatusesFlow(walletId = walletId),
             flow3 = predictionStatusFlow(userWallet = userWallet),
             flow4 = collectiblesStatusFlow(walletId = walletId),
-        ) { paymentStatus, moneyAccountStatus, predictionValue, collectiblesValue ->
+        ) { paymentStatus, moneyAccountStatuses, predictionValue, collectiblesValue ->
             val predictionStatus = AccountStatus.Prediction(
                 account = Account.Prediction(userWalletId = walletId),
                 value = predictionValue,
@@ -190,12 +190,12 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
                 value = collectiblesValue,
             )
 
-            mapOf(
-                paymentStatus.accountId to paymentStatus,
-                moneyAccountStatus.accountId to moneyAccountStatus,
-                predictionStatus.accountId to predictionStatus,
-                collectiblesStatus.accountId to collectiblesStatus,
-            )
+            buildMap {
+                put(paymentStatus.accountId, paymentStatus)
+                moneyAccountStatuses.forEach { put(it.accountId, it) }
+                put(predictionStatus.accountId, predictionStatus)
+                put(collectiblesStatus.accountId, collectiblesStatus)
+            }
         }
 
         combine(
@@ -230,6 +230,13 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
             }
             buildAccountStatusList(accountList = accountList, accountStatuses = accountStatuses)
         }.collect { accountStatusList -> channel.send(accountStatusList) }
+    }
+
+    private fun moneyAccountStatusesFlow(walletId: UserWalletId): Flow<List<AccountStatus.Money>> {
+        val flows = MoneyAccountCurrency.entries.map { currency ->
+            moneyAccountStatusSupplier(userWalletId = walletId, currency = currency)
+        }
+        return combine(flows) { statuses -> statuses.toList() }
     }
 
     private fun jointAccountsFlow(walletId: UserWalletId): Flow<Map<String, JointAccount>?> {

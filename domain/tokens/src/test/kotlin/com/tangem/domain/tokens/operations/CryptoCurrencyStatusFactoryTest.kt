@@ -418,12 +418,10 @@ class CryptoCurrencyStatusFactoryTest {
     inner class NoQuote {
 
         private val pendingTransactions = mapOf(currency.id to setOf(mockk<TxInfo>()))
-        private val yieldSupplyStatuses = mapOf(currency.id to mockk<YieldSupplyStatus>())
 
         private val networkStatus = createVerified(
             amounts = mapOf(currency.id to Amount.Loaded(value = BigDecimal.TEN)),
             pendingTransactions = pendingTransactions,
-            yieldSupplyStatuses = yieldSupplyStatuses,
         ).toStatus()
 
         private val maybeQuoteStatus = emptyQuoteStatus.some()
@@ -708,12 +706,6 @@ class CryptoCurrencyStatusFactoryTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class YieldSupplyStatusSource {
 
-        private val networkYieldStatus = YieldSupplyStatus(
-            isActive = true,
-            isInitialized = true,
-            isAllowedToSpend = true,
-            effectiveProtocolBalance = BigDecimal("4"),
-        )
         private val positionYieldStatus = YieldSupplyStatus(
             isActive = true,
             isInitialized = true,
@@ -725,7 +717,7 @@ class CryptoCurrencyStatusFactoryTest {
 
         @ParameterizedTest
         @MethodSource("provideYieldSourceModels")
-        fun `GIVEN yield status in network and contribution WHEN create THEN yield comes from the contribution`(
+        fun `GIVEN yield contribution WHEN create THEN yield comes from the contribution`(
             model: YieldSourceModel,
         ) {
             // Arrange
@@ -733,7 +725,6 @@ class CryptoCurrencyStatusFactoryTest {
                 network = model.currency.network,
                 value = createVerified(
                     amounts = mapOf(model.currency.id to Amount.Loaded(value = BigDecimal.TEN)),
-                    yieldSupplyStatuses = mapOf(model.currency.id to networkYieldStatus),
                 ),
             )
 
@@ -758,7 +749,7 @@ class CryptoCurrencyStatusFactoryTest {
 
             return listOf(
                 YieldSourceModel(
-                    description = "Loaded: empty field, yield from the contribution",
+                    description = "Loaded: yield from the contribution",
                     currency = token,
                     quote = fullQuote,
                     contributions = listOf(contribution),
@@ -766,7 +757,7 @@ class CryptoCurrencyStatusFactoryTest {
                     expectedYieldSupply = positionYieldStatus,
                 ),
                 YieldSourceModel(
-                    description = "Loaded, no contribution: no fallback to the network status",
+                    description = "Loaded, no contribution: no yield",
                     currency = token,
                     quote = fullQuote,
                     contributions = emptyList(),
@@ -774,7 +765,7 @@ class CryptoCurrencyStatusFactoryTest {
                     expectedYieldSupply = null,
                 ),
                 YieldSourceModel(
-                    description = "NoQuote: empty field, yield from the contribution",
+                    description = "NoQuote: yield from the contribution",
                     currency = token,
                     quote = QuoteStatus.Empty,
                     contributions = listOf(contribution),
@@ -782,7 +773,7 @@ class CryptoCurrencyStatusFactoryTest {
                     expectedYieldSupply = positionYieldStatus,
                 ),
                 YieldSourceModel(
-                    description = "Custom: empty field, yield from the contribution",
+                    description = "Custom: yield from the contribution",
                     currency = customToken,
                     quote = fullQuote,
                     contributions = listOf(contribution),
@@ -954,13 +945,11 @@ class CryptoCurrencyStatusFactoryTest {
     private fun createVerified(
         amounts: Map<CryptoCurrency.ID, Amount> = emptyMap(),
         pendingTransactions: Map<CryptoCurrency.ID, Set<TxInfo>> = emptyMap(),
-        yieldSupplyStatuses: Map<CryptoCurrency.ID, YieldSupplyStatus?> = emptyMap(),
     ): NetworkStatus.Verified {
         return NetworkStatus.Verified(
             address = networkAddress,
             amounts = amounts,
             pendingTransactions = pendingTransactions,
-            yieldSupplyStatuses = yieldSupplyStatuses,
             source = StatusSource.ACTUAL,
         )
     }

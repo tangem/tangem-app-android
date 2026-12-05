@@ -1,7 +1,6 @@
 package com.tangem.domain.feedback.pay
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.models.account.CardDisplayName
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.TangemPayTariffPlanState
@@ -13,7 +12,6 @@ import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -21,14 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PaySupportRoutingTest {
 
-    private val featureToggles: FeedbackFeatureToggles = mockk()
-
-    private val routing = PaySupportRouting(featureToggles = featureToggles)
-
-    @BeforeEach
-    fun setUp() {
-        every { featureToggles.isPaySupportRoutingEnabled } returns true
-    }
+    private val routing = PaySupportRouting()
 
     @ParameterizedTest
     @ProvideTestModels
@@ -37,28 +28,11 @@ internal class PaySupportRoutingTest {
         val context = routing.context(source = model.source, customerId = CUSTOMER_ID)
 
         // Assert
-        assertThat(context?.address).isEqualTo(model.address)
-        assertThat(context?.subject).isEqualTo(model.subject)
-        assertThat(context?.toRequestSupportEvent()?.params).isEqualTo(
+        assertThat(context.address).isEqualTo(model.address)
+        assertThat(context.subject).isEqualTo(model.subject)
+        assertThat(context.toRequestSupportEvent().params).isEqualTo(
             mapOf("Source" to model.sourceId, "Destination" to model.destination),
         )
-    }
-
-    @Test
-    fun `GIVEN routing toggle off WHEN context built THEN no context`() {
-        // Arrange
-        every { featureToggles.isPaySupportRoutingEnabled } returns false
-
-        // Act
-        val byFields = routing.context(source = PaySupportSource.PAY_MAIN_MENU, customerId = CUSTOMER_ID)
-        val byStatus = routing.context(
-            source = PaySupportSource.PAY_MAIN_MENU,
-            status = PaymentAccountStatusValue.Loading,
-        )
-
-        // Assert
-        assertThat(byFields).isNull()
-        assertThat(byStatus).isNull()
     }
 
     @Test
@@ -75,7 +49,7 @@ internal class PaySupportRoutingTest {
         )
 
         // Assert
-        assertThat(context?.block).isEqualTo(
+        assertThat(context.block).isEqualTo(
             """
             --------
             Support context
@@ -106,7 +80,7 @@ internal class PaySupportRoutingTest {
         val context = routing.context(source = PaySupportSource.PAY_MAIN_MENU, status = status)
 
         // Assert
-        assertThat(context?.block).isEqualTo(
+        assertThat(context.block).isEqualTo(
             """
             --------
             Support context
@@ -132,7 +106,7 @@ internal class PaySupportRoutingTest {
         val context = routing.context(source = PaySupportSource.PAY_MAIN_MENU, status = status)
 
         // Assert
-        assertThat(context?.details).containsExactly("Account: deactivated")
+        assertThat(context.details).containsExactly("Account: deactivated")
     }
 
     @Test
@@ -145,7 +119,7 @@ internal class PaySupportRoutingTest {
         )
 
         // Assert
-        assertThat(context?.block).isEqualTo(
+        assertThat(context.block).isEqualTo(
             """
             --------
             Support context
@@ -168,7 +142,7 @@ internal class PaySupportRoutingTest {
         )
 
         // Assert
-        assertThat(context?.details).containsExactly("Country: DE")
+        assertThat(context.details).containsExactly("Country: DE")
     }
 
     @Test
@@ -190,7 +164,7 @@ internal class PaySupportRoutingTest {
         )
 
         // Assert
-        assertThat(context?.details).containsExactly(
+        assertThat(context.details).containsExactly(
             "Card: plastic card in delivery, order order-1, order status Delivering",
         )
     }
@@ -213,8 +187,8 @@ internal class PaySupportRoutingTest {
         )
 
         // Assert
-        assertThat(context?.details).containsExactly("Card: Travel ••1234 (physical, status INACTIVE, delivering)")
-        assertThat(context?.block).doesNotContain("rain-card-id")
+        assertThat(context.details).containsExactly("Card: Travel ••1234 (physical, status INACTIVE, delivering)")
+        assertThat(context.block).doesNotContain("rain-card-id")
     }
 
     data class SourceModel(

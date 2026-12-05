@@ -31,7 +31,6 @@ object MockNetworkStatusFactory {
                     ),
                     amounts = emptyMap(),
                     pendingTransactions = emptyMap(),
-                    yieldSupplyStatuses = emptyMap(),
                     source = source,
                 ),
             ),

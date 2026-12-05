@@ -6,8 +6,6 @@ import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.PolymarketServerClock
-import com.tangem.domain.polymarket.model.PolymarketCryptoWindow
-import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
@@ -20,9 +18,11 @@ import com.tangem.domain.polymarket.model.PolymarketPositionReadError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
+import com.tangem.domain.polymarket.model.PredictionOrderWindow
 import com.tangem.domain.polymarket.model.PredictionPriceError
 import com.tangem.domain.polymarket.model.PredictionSellMarket
 import com.tangem.domain.polymarket.model.PredictionTradingPermission
+import com.tangem.domain.polymarket.usecase.AwaitPredictionOrderWindowEndUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderMarketUseCase
@@ -98,7 +98,6 @@ import java.math.RoundingMode
 internal const val QUOTE_DEBOUNCE_MILLIS = 500L
 internal const val QUOTE_POLL_INTERVAL_MILLIS = 3_000L
 internal const val RESOLUTION_DATE_WAIT_MILLIS = 3_000L
-internal const val WINDOW_END_CHECK_MILLIS = 1_000L
 
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
 internal class PlacePredictionQuoteEngine @AssistedInject constructor(
@@ -109,6 +108,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     messageSender: UiMessageSender,
     private val dispatchers: CoroutineDispatcherProvider,
     private val getPredictionOrderMarketUseCase: GetPredictionOrderMarketUseCase,
+    private val awaitPredictionOrderWindowEndUseCase: AwaitPredictionOrderWindowEndUseCase,
     getPolymarketCollateralCurrencyUseCase: GetPolymarketCollateralCurrencyUseCase,
     private val getPredictionOrderQuoteUseCase: GetPredictionOrderQuoteUseCase,
     private val getPredictionPriceUseCase: GetPredictionPriceUseCase,
@@ -170,7 +170,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private var windowEndMillis: Long? = params.closesAtMillis
         ?.takeIf { featureToggles.isPolymarketCryptoUpDownEnabled }
 
-    private var watchedWindow: WatchedWindow? = null
+    private var watchedWindow: PredictionOrderWindow? = null
 
     private var isWindowEnded = false
 
@@ -406,11 +406,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private fun watchWindow(event: PolymarketEvent) {
         val window = event.cryptoWindow?.takeIf { featureToggles.isPolymarketCryptoUpDownEnabled } ?: return
         val nowMillis = serverClock.nowMillis()
-        val watched = WatchedWindow(
-            eventId = event.id,
-            window = window,
-            isOverWhenRead = nowMillis >= window.end.toEpochMilli(),
-        )
+        val watched = PredictionOrderWindow(eventId = event.id, window = window, readAtMillis = nowMillis)
         watchedWindow = watched
 
         when {
@@ -418,18 +414,16 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
                 SetWindowEndedTransformer(liveWindowEventId = watched.liveEventIdAt(nowMillis)),
             )
             windowEndMillis == null -> {
-                windowEndMillis = window.end.toEpochMilli()
+                windowEndMillis = watched.endMillis
                 watchWindowEnd()
             }
         }
     }
 
     private fun watchWindowEnd() {
+        val endMillis = windowEndMillis ?: return
         scope.launch {
-            while (!endWindowIfDue()) {
-                val leftMillis = (windowEndMillis ?: return@launch) - serverClock.nowMillis()
-                delay(timeMillis = leftMillis.coerceIn(minimumValue = 1, maximumValue = WINDOW_END_CHECK_MILLIS))
-            }
+            endWindow(nowMillis = awaitPredictionOrderWindowEndUseCase(endMillis = endMillis))
         }.saveIn(windowEndJobHolder)
     }
 
@@ -441,10 +435,17 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         val nowMillis = serverClock.nowMillis()
         if (nowMillis < endMillis) return false
 
+        endWindow(nowMillis = nowMillis)
+        return true
+    }
+
+    private fun endWindow(nowMillis: Long) {
+        if (isWindowEnded) return
+
         isWindowEnded = true
         cancelQuote()
+        windowEndJobHolder.cancel()
         uiState.update(SetWindowEndedTransformer(liveWindowEventId = watchedWindow?.liveEventIdAt(nowMillis)))
-        return true
     }
 
     /** @return whether a fresh read was started, in which case it — not the caller — restarts the loop. */
@@ -597,23 +598,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
         return result.fold(
             ifLeft = { error ->
-                when (error) {
-                    PredictionPriceError.MarketClosed -> {
-                        uiState.update(SetPriceErrorTransformer(error = PriceErrorUM.MarketClosed))
-                        false
-                    }
-                    PredictionPriceError.InvalidAsset -> {
-                        uiState.update(SetPriceErrorTransformer(error = PriceErrorUM.Unknown))
-                        false
-                    }
-                    PredictionPriceError.EmptyBook -> {
-                        uiState.update(SetPriceErrorTransformer(error = PriceErrorUM.EmptyBook))
-                        true
-                    }
-                    PredictionPriceError.Network,
-                    is PredictionPriceError.Unknown,
-                    -> true
-                }
+                error.toPriceErrorUM()?.let { uiState.update(SetPriceErrorTransformer(error = it)) }
+                !error.isFinal
             },
             ifRight = { price ->
                 uiState.update(SetOutcomePriceTransformer(price = price))
@@ -680,20 +666,11 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     }
 }
 
-/**
- * @property isOverWhenRead the window had ended before the backend named the live one, so that name is of a window
- *  after it; named while this window was still to end, it is this window or an earlier one
- */
-private class WatchedWindow(
-    private val eventId: String,
-    private val window: PolymarketCryptoWindow,
-    private val isOverWhenRead: Boolean,
-) {
-
-    fun liveEventIdAt(nowMillis: Long): String? {
-        val live = window.nextWindows.firstOrNull { next ->
-            PolymarketCryptoWindowPhase.at(next.start, next.end, nowMillis) == PolymarketCryptoWindowPhase.LIVE
-        }
-        return live?.eventId ?: window.liveEventId?.takeIf { isOverWhenRead && it != eventId }
-    }
+private fun PredictionPriceError.toPriceErrorUM(): PriceErrorUM? = when (this) {
+    PredictionPriceError.MarketClosed -> PriceErrorUM.MarketClosed
+    PredictionPriceError.InvalidAsset -> PriceErrorUM.Unknown
+    PredictionPriceError.EmptyBook -> PriceErrorUM.EmptyBook
+    PredictionPriceError.Network,
+    is PredictionPriceError.Unknown,
+    -> null
 }

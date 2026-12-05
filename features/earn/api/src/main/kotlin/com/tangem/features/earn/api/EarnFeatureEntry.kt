@@ -19,5 +19,7 @@ data class EarnFeatureEntry(
 
         /** Opens a flow action the product resolves by [actionId]; an unknown action opens the product's Info */
         data class Flow(val productId: EarnProductId, val actionId: String) : Start
+
+        data class FinishedTx(val transactionId: String) : Start
     }
 }

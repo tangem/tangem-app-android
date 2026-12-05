@@ -9,7 +9,6 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
@@ -21,7 +20,6 @@ import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawOptions
-import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSpeiAvailability
 import com.tangem.features.tangempay.withdraw.bank.recipients.TangemPayBankWithdrawRecipientsComponent
 import com.tangem.features.tangempay.withdraw.bank.recipients.state.TangemPayBankWithdrawRecipientsUM.ContentUM
 import com.tangem.features.tangempay.withdraw.bank.recipients.state.TangemPayBankWithdrawRecipientsUM.RecipientUM
@@ -29,7 +27,6 @@ import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifySequence
@@ -44,8 +41,6 @@ internal class TangemPayBankWithdrawRecipientsModelTest : TangemPayModelTestBase
     private val paymentAccount = BankWithdrawSourceAccount.Payment(userWalletId)
     private val moneyAccount = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1")
     private val getBankAccountsUseCase: GetBankAccountsUseCase = mockk()
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
-    private val speiAvailability = BankWithdrawSpeiAvailability(moneyAccountFeatureToggles)
     private val onRecipientSelected: (BankAccount) -> Unit = mockk(relaxed = true)
     private val onCloseFlow: () -> Unit = mockk(relaxed = true)
     private val dispatchers = TestingCoroutineDispatcherProvider()
@@ -68,8 +63,6 @@ internal class TangemPayBankWithdrawRecipientsModelTest : TangemPayModelTestBase
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(moneyAccountFeatureToggles)
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
         clearMocks(
             router,
             uiMessageSender,
@@ -328,7 +321,6 @@ internal class TangemPayBankWithdrawRecipientsModelTest : TangemPayModelTestBase
     @Test
     fun `GIVEN money account WHEN recipient picked after search THEN only list opened and selected sent`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(sourceAccount = moneyAccount)
 
         // Act
@@ -359,7 +351,6 @@ internal class TangemPayBankWithdrawRecipientsModelTest : TangemPayModelTestBase
         router = router,
         uiMessageSender = uiMessageSender,
         getBankAccountsUseCase = getBankAccountsUseCase,
-        speiAvailability = speiAvailability,
-        withdrawAnalyticsFactory = withdrawAnalyticsFactory(moneyAccountFeatureToggles),
+        withdrawAnalyticsFactory = withdrawAnalyticsFactory(),
     )
 }

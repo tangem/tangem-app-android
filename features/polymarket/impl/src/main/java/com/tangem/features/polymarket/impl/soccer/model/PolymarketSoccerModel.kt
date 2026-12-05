@@ -105,7 +105,6 @@ internal class PolymarketSoccerModel @Inject constructor(
         scope = modelScope,
         getHistory = getHistory,
         currentTimeProvider = currentTimeProvider,
-        isEnabled = toggles.isPolymarketEventChartsEnabled,
     )
     val chartState = chart.state
 

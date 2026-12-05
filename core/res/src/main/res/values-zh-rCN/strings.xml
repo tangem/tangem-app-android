@@ -1485,6 +1485,7 @@
   <string name="markets_loading_error_title">无法加载数据……</string>
   <string name="markets_loading_no_data_title">无数据</string>
   <string name="markets_portfolio_block_add_token_title">**添加到您的投资组合**，即可开始购买、交换或接收此资产</string>
+  <string name="markets_portfolio_block_get_token">获取 %1$s</string>
   <string name="markets_portfolio_block_subtitle">在您的投资组合中</string>
   <string name="markets_portfolio_block_title">您的投资组合</string>
   <string name="markets_portfolio_block_token_unsupported">**不支持该代币**。该代币目前在钱包中不被支持</string>
@@ -1956,7 +1957,11 @@
   <plurals name="onramp_timing_days">
     <item quantity="other">至多%d天</item>
   </plurals>
+  <plurals name="onramp_timing_hours">
+    <item quantity="other">最多 %d 小时</item>
+  </plurals>
   <string name="onramp_timing_minutes">%s 分钟</string>
+  <string name="onramp_timing_minutes_range">%1$d 至 %2$d 分钟</string>
   <string name="onramp_title_available_from">可从</string>
   <string name="onramp_title_available_up_to">最高可提供</string>
   <string name="onramp_title_you_get">你得到</string>
@@ -1995,6 +2000,14 @@
   <string name="prediction_balance_total">总余额</string>
   <string name="prediction_balance_withdraw">提现</string>
   <string name="prediction_cash_out">兑现</string>
+  <string name="prediction_chart_empty_description">首次预测后将显示图表</string>
+  <string name="prediction_chart_empty_title">暂无数据</string>
+  <string name="prediction_chart_period_1d">1天</string>
+  <string name="prediction_chart_period_1h">1小时</string>
+  <string name="prediction_chart_period_1m">1个月</string>
+  <string name="prediction_chart_period_1w">1周</string>
+  <string name="prediction_chart_period_6h">6小时</string>
+  <string name="prediction_chart_period_max">全部</string>
   <string name="prediction_claim_error_failed">申领未成功。您的账户资金未发生变动，可以重试。</string>
   <string name="prediction_claim_error_generic">无法发送申领请求。请重试。</string>
   <string name="prediction_claim_error_rejected">Polymarket 拒绝处理该申领。请刷新您的持仓并重试。</string>
@@ -2794,9 +2807,12 @@
   <string name="survey_demand_current_solution_cash_exchange">现金兑换</string>
   <string name="survey_demand_current_solution_exchange">加密货币交易所</string>
   <string name="survey_demand_current_solution_otc_desk">OTC 柜台</string>
+  <string name="survey_demand_current_solution_other">其他</string>
   <string name="survey_demand_current_solution_p2p">P2P</string>
   <string name="survey_demand_current_solution_question">您目前在哪里买卖加密货币？</string>
   <string name="survey_demand_footer">无需任何承诺——您的回答仅用于帮助我们规划上线。</string>
+  <string name="survey_demand_footer_privacy_policy">Tangem 隐私政策</string>
+  <string name="survey_demand_footer_v2">无需任何承诺。您的回答有助于我们规划上线，也方便我们在 App 内通知您。</string>
   <string name="survey_demand_frequency_few_times_month">每月几次</string>
   <string name="survey_demand_frequency_few_times_year">每年几次</string>
   <string name="survey_demand_frequency_one_off">仅一次</string>
@@ -2819,6 +2835,7 @@
   <string name="survey_demand_optional">选填</string>
   <string name="survey_demand_subtitle">专属兑换服务目前尚未在您所在地区上线。回答几个简短问题，帮助我们决定下一站在哪里推出。</string>
   <string name="survey_demand_success_description">专属兑换服务将逐步在各国推出。待您所在地区上线后，我们会第一时间在 App 内通知您。</string>
+  <string name="survey_demand_success_description_v2">如果专属兑换服务在您所在地区上线，我们会在 App 内通知您。</string>
   <string name="survey_demand_success_title">登记完成</string>
   <string name="survey_demand_title">立即登記</string>
   <string name="survey_demand_transaction_size_1m_plus">$1M+</string>

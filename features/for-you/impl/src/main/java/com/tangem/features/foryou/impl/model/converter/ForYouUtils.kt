@@ -1,10 +1,8 @@
 package com.tangem.features.foryou.impl.model.converter
 
 import com.tangem.blockchainsdk.compatibility.getTokenIdIfL2Network
-import com.tangem.core.ui.ds.badge.TangemBadgeColor
-import com.tangem.core.ui.ds.badge.TangemBadgeSize
-import com.tangem.core.ui.ds.badge.TangemBadgeType
-import com.tangem.core.ui.ds.badge.TangemBadgeUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.markets.CoinIndicators
@@ -90,17 +88,17 @@ internal fun forYouSentimentBadge(
     if (coinIndicators == null || coinIndicators.shouldHideBadge()) return null
     if (isOutlookStatesEnabled && !coinIndicators.hasEnoughIndicatorsForOutlook(timeframe)) return null
 
-    val (text, color) = when (coinIndicators.sentimentOutlook(timeframe)) {
-        SentimentOutlook.POSITIVE -> resourceReference(R.string.common_positive) to TangemBadgeColor.Green
-        SentimentOutlook.NEGATIVE -> resourceReference(R.string.common_negative) to TangemBadgeColor.Red
-        SentimentOutlook.NEUTRAL -> resourceReference(R.string.common_neutral) to TangemBadgeColor.Blue
+    val (text, status) = when (coinIndicators.sentimentOutlook(timeframe)) {
+        SentimentOutlook.POSITIVE -> resourceReference(R.string.common_positive) to TangemBadge.Status.Success
+        SentimentOutlook.NEGATIVE -> resourceReference(R.string.common_negative) to TangemBadge.Status.Error
+        SentimentOutlook.NEUTRAL -> resourceReference(R.string.common_neutral) to TangemBadge.Status.Info
     }
 
     return TangemBadgeUM(
         text = text,
-        size = TangemBadgeSize.X4,
-        type = TangemBadgeType.Tinted,
-        color = color,
+        size = TangemBadge.Size.X4,
+        variant = TangemBadge.Variant.Tinted,
+        status = status,
     )
 }
 

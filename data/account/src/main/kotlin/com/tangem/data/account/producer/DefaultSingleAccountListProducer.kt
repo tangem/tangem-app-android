@@ -9,9 +9,11 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncStrict
 import com.tangem.domain.core.flow.FlowProducerTools
 import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isTangemPayCompatible
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.isPredictionAccountSupported
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -41,6 +43,7 @@ internal class DefaultSingleAccountListProducer @AssistedInject constructor(
     private val walletAccountListFlowFactory: WalletAccountListFlowFactory,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val polymarketOnboardedStore: PolymarketOnboardedStore,
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : SingleAccountListProducer {
 
@@ -59,7 +62,12 @@ internal class DefaultSingleAccountListProducer @AssistedInject constructor(
             val userWallet = userWalletsListRepository.getSyncStrict(id = walletId)
             accountList
                 .addAccountIf(userWallet.isTangemPayCompatible) { Account.Payment(walletId) }
-                .addAccountIf(userWallet.isTangemPayCompatible) { Account.Money(walletId) }
+                .addAccountIf(userWallet.isTangemPayCompatible) {
+                    Account.Money(userWalletId = walletId, currency = MoneyAccountCurrency.USD)
+                }
+                .addAccountIf(userWallet.isTangemPayCompatible && moneyAccountFeatureToggles.isEurEnabled) {
+                    Account.Money(userWalletId = walletId, currency = MoneyAccountCurrency.EUR)
+                }
                 .addAccountIf(userWallet.isPredictionSupported(isPredictionOnboarded)) {
                     Account.Prediction(walletId)
                 }

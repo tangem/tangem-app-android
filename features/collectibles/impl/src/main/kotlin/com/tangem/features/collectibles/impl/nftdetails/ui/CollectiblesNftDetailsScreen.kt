@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.row.TangemRow
@@ -70,8 +72,12 @@ internal fun CollectiblesNftDetailsScreen(
     onBackClick: () -> Unit,
     onCloseClick: () -> Unit,
     onBuybackClick: () -> Unit,
+    onPhysicalDeliveryClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onCardTap: () -> Unit = {},
 ) {
+    val content = state as? CollectiblesNftDetailsUM.Content
+    val hasFooter = content?.buyback != null || content?.physicalDelivery != null
     var footerHeight by remember { mutableIntStateOf(0) }
 
     TangemTopBarScaffold(
@@ -86,11 +92,12 @@ internal fun CollectiblesNftDetailsScreen(
             )
         },
         overlay = {
-            val buyback = (state as? CollectiblesNftDetailsUM.Content)?.buyback
-            if (buyback != null) {
-                NftBuybackFooter(
-                    buyback = buyback,
+            if (content != null && hasFooter) {
+                NftDetailsFooter(
+                    buyback = content.buyback,
+                    physicalDelivery = content.physicalDelivery,
                     onBuybackClick = onBuybackClick,
+                    onPhysicalDeliveryClick = onPhysicalDeliveryClick,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .onSizeChanged { size -> footerHeight = size.height },
@@ -98,7 +105,7 @@ internal fun CollectiblesNftDetailsScreen(
             }
         },
     ) { contentPadding ->
-        val bottomInset = if (state is CollectiblesNftDetailsUM.Content && state.buyback != null) {
+        val bottomInset = if (hasFooter) {
             with(LocalDensity.current) { footerHeight.toDp() }
         } else {
             contentPadding.calculateBottomPadding()
@@ -107,6 +114,7 @@ internal fun CollectiblesNftDetailsScreen(
         when (state) {
             is CollectiblesNftDetailsUM.Content -> NftDetailsContent(
                 state = state,
+                onCardTap = onCardTap,
                 contentPadding = PaddingValues(top = contentPadding.calculateTopPadding(), bottom = bottomInset),
             )
             CollectiblesNftDetailsUM.Loading -> Unit
@@ -115,7 +123,11 @@ internal fun CollectiblesNftDetailsScreen(
 }
 
 @Composable
-private fun NftDetailsContent(state: CollectiblesNftDetailsUM.Content, contentPadding: PaddingValues) {
+private fun NftDetailsContent(
+    state: CollectiblesNftDetailsUM.Content,
+    contentPadding: PaddingValues,
+    onCardTap: () -> Unit,
+) {
     Box(modifier = Modifier.fillMaxSize()) {
         val caseBackdrop = rememberHazeState()
 
@@ -138,7 +150,7 @@ private fun NftDetailsContent(state: CollectiblesNftDetailsUM.Content, contentPa
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CompositionLocalProvider(LocalHazeState provides caseBackdrop) {
-                NftCase(state = state)
+                NftCase(state = state, onCardTap = onCardTap)
             }
             Spacer(modifier = Modifier.height(32.dp))
             NftTitle(state = state)
@@ -149,7 +161,7 @@ private fun NftDetailsContent(state: CollectiblesNftDetailsUM.Content, contentPa
 }
 
 @Composable
-private fun NftCase(state: CollectiblesNftDetailsUM.Content) {
+private fun NftCase(state: CollectiblesNftDetailsUM.Content, onCardTap: () -> Unit) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -170,6 +182,7 @@ private fun NftCase(state: CollectiblesNftDetailsUM.Content) {
                 progress = RewardCardProgress.Settled,
                 cameraDistance = cameraDistance,
                 onFrontAspectLoaded = { loadedAspect = it },
+                onTap = onCardTap,
             )
         }
     }
@@ -222,22 +235,39 @@ private fun NftTitleText(title: String, subtitle: String) {
 }
 
 @Composable
-private fun NftBuybackFooter(
-    buyback: CollectiblesNftDetailsUM.BuybackUM,
+private fun NftDetailsFooter(
+    buyback: CollectiblesNftDetailsUM.BuybackUM?,
+    physicalDelivery: CollectiblesNftDetailsUM.PhysicalDeliveryUM?,
     onBuybackClick: () -> Unit,
+    onPhysicalDeliveryClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     TangemFooter(
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
     ) {
-        CollectiblesSignButton(
-            modifier = Modifier.fillMaxWidth(),
-            isHotWallet = buyback.isHotWallet,
-            text = buyback.buttonText,
-            isLoading = buyback.isLoading,
-            onClick = onBuybackClick,
-        )
+        TangemButtonGroup {
+            if (physicalDelivery != null) {
+                TangemButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X12,
+                    text = resourceReference(R.string.collectibles_card_details_physical_delivery_button),
+                    isEnabled = physicalDelivery.isEnabled,
+                    onClick = onPhysicalDeliveryClick,
+                )
+            }
+            if (buyback != null) {
+                CollectiblesSignButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    isHotWallet = buyback.isHotWallet,
+                    text = buyback.buttonText,
+                    isLoading = buyback.isLoading,
+                    isEnabled = buyback.isEnabled,
+                    onClick = onBuybackClick,
+                )
+            }
+        }
     }
 }
 
@@ -293,13 +323,16 @@ private fun CollectiblesNftDetailsScreenPreview() {
                     timeLeft = stringReference("Buyback is available for 25h 24m"),
                     buttonText = stringReference("Accept buyback for $55.80"),
                     isLoading = false,
+                    isEnabled = true,
                     isHotWallet = false,
                 ),
+                physicalDelivery = CollectiblesNftDetailsUM.PhysicalDeliveryUM(isEnabled = true),
                 cardAspect = DEFAULT_CARD_ASPECT,
             ),
             onBackClick = {},
             onCloseClick = {},
             onBuybackClick = {},
+            onPhysicalDeliveryClick = {},
         )
     }
 }

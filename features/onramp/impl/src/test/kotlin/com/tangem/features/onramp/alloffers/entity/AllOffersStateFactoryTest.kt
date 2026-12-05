@@ -3,14 +3,7 @@ package com.tangem.features.onramp.alloffers.entity
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.domain.onramp.model.OnrampAmount
-import com.tangem.domain.onramp.model.OnrampOffer
-import com.tangem.domain.onramp.model.OnrampOfferAdvantages
-import com.tangem.domain.onramp.model.OnrampPaymentMethod
-import com.tangem.domain.onramp.model.OnrampPaymentMethodGroup
-import com.tangem.domain.onramp.model.OnrampQuote
-import com.tangem.domain.onramp.model.PaymentMethodStatus
-import com.tangem.domain.onramp.model.PaymentMethodType
+import com.tangem.domain.onramp.model.*
 import com.tangem.domain.onramp.model.error.OnrampError
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
 import com.tangem.test.core.ProvideTestModels
@@ -106,6 +99,66 @@ internal class AllOffersStateFactoryTest {
             expectedNotification = OnrampRegionRestrictionNotification,
         ),
     )
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ProcessingTime {
+
+        @Test
+        fun `GIVEN offers with maxDuration WHEN getLoadedPaymentsState THEN each offer gets its own processing time`() {
+            // Arrange
+            val groups = listOf(
+                createGroup(
+                    createOffer(isRestricted = false, maxDurationSeconds = 280),
+                    createOffer(isRestricted = true, maxDurationSeconds = 3_160),
+                    createOffer(isRestricted = false, maxDurationSeconds = null),
+                ),
+            )
+
+            // Act
+            val offers = methodOf(groups).offers
+
+            // Assert
+            assertThat(offers.map { it.processingTime })
+                .containsExactly(OnrampProcessingTime.FROM_3_TO_5_MIN, OnrampProcessingTime.UP_TO_1_HOUR, null)
+                .inOrder()
+        }
+
+        @Test
+        fun `GIVEN best rate offer with maxDuration WHEN getLoadedPaymentsState THEN method row takes its processing time`() {
+            // Arrange
+            val bestRateOffer = createOffer(isRestricted = false, maxDurationSeconds = 1_100)
+            val groups = listOf(
+                createGroup(createOffer(isRestricted = false, maxDurationSeconds = 110), bestRateOffer)
+                    .copy(bestRateOffer = bestRateOffer),
+            )
+
+            // Act
+            val method = methodOf(groups)
+
+            // Assert
+            assertThat(method.processingTime).isEqualTo(OnrampProcessingTime.FROM_10_TO_30_MIN)
+        }
+
+        @Test
+        fun `GIVEN best rate offer with amount error WHEN getLoadedPaymentsState THEN method row falls back to table`() {
+            // Arrange
+            val bestRateOffer = createAmountErrorOffer()
+            val groups = listOf(createGroup(bestRateOffer).copy(bestRateOffer = bestRateOffer))
+
+            // Act
+            val method = methodOf(groups)
+
+            // Assert
+            assertThat(method.processingTime).isNull()
+        }
+
+        private fun methodOf(groups: List<OnrampPaymentMethodGroup>) =
+            (factory.getLoadedPaymentsState(methodGroups = groups, currencyCode = CURRENCY_CODE)
+                as AllOffersStateUM.Content)
+                .methods
+                .single()
+    }
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -233,17 +286,19 @@ internal class AllOffersStateFactoryTest {
     private fun createOffer(
         isRestricted: Boolean,
         advantages: OnrampOfferAdvantages = OnrampOfferAdvantages.Default,
+        maxDurationSeconds: Long? = null,
     ): OnrampOffer {
         return OnrampOffer(
-            quote = createQuote(isRestricted),
+            quote = createQuote(isRestricted, maxDurationSeconds),
             rateDif = null,
             advantages = advantages,
         )
     }
 
-    private fun createQuote(isRestricted: Boolean): OnrampQuote.Data {
+    private fun createQuote(isRestricted: Boolean, maxDurationSeconds: Long?): OnrampQuote.Data {
         return mockk<OnrampQuote.Data> {
             every { this@mockk.isRestricted } returns isRestricted
+            every { this@mockk.maxDurationSeconds } returns maxDurationSeconds
             every { provider } returns mockk(relaxed = true) {
                 every { id } returns "provider-id"
                 every { info.name } returns "Provider"

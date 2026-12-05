@@ -253,7 +253,6 @@ internal class DefaultLendingProducerTest {
             address = NetworkAddress.Single(NetworkAddress.Address(ADDRESS, NetworkAddress.Address.Type.Primary)),
             amounts = mapOf(eth.id to NetworkStatus.Amount.Loaded(BigDecimal("2"))),
             pendingTransactions = mapOf(eth.id to pending),
-            yieldSupplyStatuses = emptyMap(),
             source = source,
         ),
     )
