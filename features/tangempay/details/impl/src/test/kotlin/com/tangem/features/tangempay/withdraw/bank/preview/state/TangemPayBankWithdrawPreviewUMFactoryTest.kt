@@ -637,6 +637,23 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         ),
         SavedAddressModel(
             rail = BankRail.SEPA,
+            countryCode = "DE",
+            region = "BE",
+            countryNames = null,
+            expected = listOf(DetailRowUM(BankWithdrawFormField.Country.label, null)),
+        ),
+        SavedAddressModel(
+            rail = BankRail.ACH,
+            countryCode = "CY",
+            region = "Nicosia",
+            countryNames = null,
+            expected = listOf(
+                DetailRowUM(BankWithdrawFormField.Country.label, null),
+                DetailRowUM(BankWithdrawFormField.Region.label, "Nicosia"),
+            ),
+        ),
+        SavedAddressModel(
+            rail = BankRail.SEPA,
             countryCode = "US",
             region = "NY",
             countryNames = mapOf("US" to "United States"),
@@ -666,6 +683,20 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             ),
         ),
     )
+
+    @Test
+    fun `GIVEN new recipient and country names still loading WHEN create THEN picked names shown without a shimmer`() {
+        // Arrange
+        val draft = newRecipientDraft(displayNames = mapOf(BankWithdrawFormField.Country to "United States"))
+
+        // Act
+        val actual = factory.create(draft = draft, state = PreviewState(countryNames = null)) as Summary
+
+        // Assert
+        val rows = actual.recipientCards.flatMap(RecipientCardUM::rows)
+        assertThat(rows.map(DetailRowUM::value)).doesNotContain(null)
+        assertThat(rows.first { it.label == BankWithdrawFormField.Country.label }.value).isEqualTo("United States")
+    }
 
     @Test
     fun `GIVEN new recipient with a typed region WHEN create THEN the typed text shown`() {
@@ -1006,7 +1037,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         val rail: BankRail,
         val countryCode: String,
         val region: String,
-        val countryNames: Map<String, String>,
+        val countryNames: Map<String, String>?,
         val expected: List<DetailRowUM>,
     )
 

@@ -157,7 +157,12 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             model: CountryNameModel,
         ) {
             // Arrange
-            coEvery { getTangemPayCountriesUseCase() } returns model.countries
+            val countries = model.countries
+            if (countries == null) {
+                coEvery { getTangemPayCountriesUseCase() } coAnswers { awaitCancellation() }
+            } else {
+                coEvery { getTangemPayCountriesUseCase() } returns countries
+            }
 
             // Act
             val previewModel = createModel()
@@ -177,6 +182,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 expectedCountry = "United States",
             ),
             CountryNameModel(countries = TangemPayApiError.ServerUnavailable.left(), expectedCountry = "US"),
+            CountryNameModel(countries = null, expectedCountry = null),
         )
 
         @Test
@@ -1462,8 +1468,8 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         TangemPayCountry(code = code, name = name, flagUrl = null, isSuggested = false, hasRegions = false)
 
     data class CountryNameModel(
-        val countries: Either<TangemPayApiError, List<TangemPayCountry>>,
-        val expectedCountry: String,
+        val countries: Either<TangemPayApiError, List<TangemPayCountry>>?,
+        val expectedCountry: String?,
     )
 
     private fun newRecipientDraft() = BankWithdrawDraft(

@@ -96,7 +96,9 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         ),
     )
 
-    private val state = MutableStateFlow(PreviewState(isColdWallet = resolveIsColdWallet(), isBalanceHidden = true))
+    private val state = MutableStateFlow(
+        PreviewState(isColdWallet = resolveIsColdWallet(), isBalanceHidden = true, countryNames = null),
+    )
 
     /** Shared by prepare and send, so a quote request in progress never runs beside another for a newer draft. */
     private val completionJobHolder = JobHolder()
@@ -149,7 +151,10 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     private fun loadCountryNames() {
         modelScope.launch {
             getTangemPayCountriesUseCase().fold(
-                ifLeft = { error -> TangemLogger.withTag(TAG).e("Failed to load country names: $error") },
+                ifLeft = { error ->
+                    TangemLogger.withTag(TAG).e("Failed to load country names: $error")
+                    state.update { it.copy(countryNames = emptyMap()) }
+                },
                 ifRight = { countries ->
                     val names = countries.associate { country -> country.code.uppercase() to country.name }
                     state.update { it.copy(countryNames = names) }
