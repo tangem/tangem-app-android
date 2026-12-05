@@ -32,7 +32,6 @@ internal class JointAccountPushHandlerTest {
     private val handler = JointAccountPushHandler(
         appCoroutineScope = mockk(),
         foregroundActivityProvider = mockk(),
-        jointAccountFeatureToggles = mockk(),
         getUserWalletUseCase = getUserWalletUseCase,
         singleAccountListSupplier = singleAccountListSupplier,
         singleAccountListFetcher = singleAccountListFetcher,

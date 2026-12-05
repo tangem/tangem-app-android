@@ -17,14 +17,13 @@ import com.tangem.utils.converter.Converter
 
 internal class MoneyAccountMainBlockConverter(
     private val moneyAccountIntents: MoneyAccountIntents,
-    private val isYieldModeEnabled: Boolean,
 ) : Converter<AccountStatus.Money, MoneyAccountMainUM> {
 
     override fun convert(value: AccountStatus.Money): MoneyAccountMainUM {
         val userWalletId = value.account.userWalletId
         return when (val statusValue = value.value) {
             is MoneyAccountStatusValue.Empty,
-            is MoneyAccountStatusValue.Error.ExposedDevice,
+            is MoneyAccountStatusValue.Error,
             -> MoneyAccountMainUM.Empty
             is MoneyAccountStatusValue.Onboarding.NotStarted -> MoneyAccountMainUM.NotStarted(
                 onDetailsClick = { moneyAccountIntents.onMoneyAccountNotStartedClicked(userWalletId = userWalletId) },
@@ -47,9 +46,6 @@ internal class MoneyAccountMainBlockConverter(
                 },
             )
             is MoneyAccountStatusValue.Account.Active -> statusValue.toUM(userWalletId)
-            is MoneyAccountStatusValue.Error.Unavailable,
-            is MoneyAccountStatusValue.Error.NotSynced,
-            -> MoneyAccountMainUM.Unavailable
         }
     }
 
@@ -63,7 +59,6 @@ internal class MoneyAccountMainBlockConverter(
     private fun MoneyAccountStatusValue.Account.Active.toUM(userWalletId: UserWalletId): MoneyAccountMainUM {
         val subtitleRes = when {
             isKycAdditionalInfoRequired -> R.string.tangempay_action_required_title
-            !isYieldModeEnabled -> R.string.money_account_main_status_active_v2
             cryptoCurrencyStatus?.value?.yieldSupply != null -> R.string.money_account_main_status_yield_mode_enabled
             else -> R.string.money_account_main_status_yield_mode_disabled
         }

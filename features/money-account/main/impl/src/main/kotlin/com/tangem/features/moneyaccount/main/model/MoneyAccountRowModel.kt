@@ -5,8 +5,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -85,12 +83,7 @@ internal class MoneyAccountRowModel @Inject constructor(
                     .firstOrNull { it.account.currency == params.currency }
             }
             .distinctUntilChanged()
-            .map { status ->
-                MoneyAccountMainBlockConverter(
-                    moneyAccountIntents = this,
-                    isYieldModeEnabled = moneyAccountFeatureToggles.isYieldModeEnabled,
-                ).convert(status)
-            }
+            .map { status -> MoneyAccountMainBlockConverter(moneyAccountIntents = this).convert(status) }
             .stateIn(
                 scope = modelScope,
                 started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -209,9 +202,7 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     private fun contactSupport(userWalletId: UserWalletId, customerId: String) {
         val context = paySupportRouting.context(source = PaySupportSource.MONEY_ACCOUNT_FAILED, customerId = customerId)
-        analyticsEventHandler.send(
-            context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-        )
+        analyticsEventHandler.send(context.toRequestSupportEvent())
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
@@ -219,7 +210,7 @@ internal class MoneyAccountRowModel @Inject constructor(
                     customerId = customerId,
                 ),
                 paySupportContext = context,
-            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }
         }
     }
 

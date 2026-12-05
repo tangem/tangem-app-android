@@ -27,12 +27,10 @@ import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
 import com.tangem.feature.swap.domain.models.domain.SwapDataModel
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
-import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
@@ -43,7 +41,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.Base64
@@ -57,7 +54,6 @@ internal class SolanaGaslessSwapResolverTest {
     private val solanaNetwork = Blockchain.Solana.toNetworkId()
     private val ethNetwork = Blockchain.Ethereum.toNetworkId()
 
-    private val swapFeatureToggles: SwapFeatureToggles = mockk()
     private val solanaGaslessTransactionRepository: SolanaGaslessTransactionRepository = mockk()
     private val getFeePaidCryptoCurrencyStatusSyncUseCase: GetFeePaidCryptoCurrencyStatusSyncUseCase = mockk()
     private val quotesRepository: QuotesRepository = mockk()
@@ -74,36 +70,17 @@ internal class SolanaGaslessSwapResolverTest {
     fun setup() {
         sut = createResolver()
         clearMocks(
-            swapFeatureToggles,
             solanaGaslessTransactionRepository,
             getFeePaidCryptoCurrencyStatusSyncUseCase,
             quotesRepository,
         )
-        every { swapFeatureToggles.isSolanaGaslessEnabled } returns true
         coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns setOf(usdQuote(BigDecimal.ONE))
-        every { swapFeatureToggles.isSolanaGaslessRentEnabled } returns false
-        every { swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled } returns true
         coEvery {
             solanaGaslessTransactionRepository.simulate(
                 userWalletId = any(), network = any(), transactionData = any(), feePayer = any(),
                 sponsorsRent = any(),
             )
         } returns Result.Success(SolanaGaslessSimulation.Succeeded)
-    }
-
-    @Test
-    fun `GIVEN toggle disabled WHEN resolveSponsorship THEN returns null and getFeePayer is not called`() = runTest {
-        // Arrange
-        every { swapFeatureToggles.isSolanaGaslessEnabled } returns false
-        val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
-        val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
-
-        // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
-
-        // Assert
-        assertThat(actual).isNull()
-        coVerify(exactly = 0) { solanaGaslessTransactionRepository.getFeePayer() }
     }
 
     @Test
@@ -275,13 +252,9 @@ internal class SolanaGaslessSwapResolverTest {
         assertThat(actual).isEqualTo(sponsorship(from))
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN rent toggle WHEN resolveSponsorship THEN simulates with sponsorsRent and returns it`(
-        isRentEnabled: Boolean,
-    ) = runTest {
+    @Test
+    fun `GIVEN DEX quote fits WHEN resolveSponsorship THEN simulates with sponsored rent and returns it`() = runTest {
         // Arrange
-        every { swapFeatureToggles.isSolanaGaslessRentEnabled } returns isRentEnabled
         val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
             .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
         val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
@@ -291,44 +264,17 @@ internal class SolanaGaslessSwapResolverTest {
         val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
-        assertThat(actual).isEqualTo(sponsorship(from, isRentSponsored = isRentEnabled))
+        assertThat(actual).isEqualTo(sponsorship(from))
         coVerify(exactly = 1) {
             solanaGaslessTransactionRepository.simulate(
                 userWalletId = any(),
                 network = any(),
                 transactionData = any(),
                 feePayer = "FeePayer",
-                sponsorsRent = isRentEnabled,
+                sponsorsRent = true,
             )
         }
     }
-
-    @Test
-    fun `GIVEN same quote resolved before WHEN rent toggle flips THEN resolves again with the new rent sponsorship`() =
-        runTest {
-            // Arrange
-            val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
-                .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
-            val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
-            coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
-            sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
-            every { swapFeatureToggles.isSolanaGaslessRentEnabled } returns true
-
-            // Act
-            val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
-
-            // Assert
-            assertThat(actual).isEqualTo(sponsorship(from, isRentSponsored = true))
-            coVerify(exactly = 1) {
-                solanaGaslessTransactionRepository.simulate(
-                    userWalletId = any(),
-                    network = any(),
-                    transactionData = any(),
-                    feePayer = "FeePayer",
-                    sponsorsRent = true,
-                )
-            }
-        }
 
     @Test
     fun `GIVEN simulation fails WHEN resolveSponsorship THEN returns null`() = runTest {
@@ -425,20 +371,6 @@ internal class SolanaGaslessSwapResolverTest {
         }
     }
 
-    @Test
-    fun `GIVEN toggle disabled WHEN resolveSponsorship for CEX provider THEN returns null`() = runTest {
-        // Arrange
-        every { swapFeatureToggles.isSolanaGaslessEnabled } returns false
-        val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
-
-        // Act
-        val actual = sut.resolveSponsorship(from, changeNow, swapData = null, fromAmount = AMOUNT_AT_MIN)
-
-        // Assert
-        assertThat(actual).isNull()
-        coVerify(exactly = 0) { solanaGaslessTransactionRepository.getFeePayer() }
-    }
-
     @ParameterizedTest
     @MethodSource("provideMinAmountModels")
     fun `GIVEN amount worth in USD WHEN resolveSponsorship THEN sponsored only from the minimum`(
@@ -520,42 +452,6 @@ internal class SolanaGaslessSwapResolverTest {
     }
 
     @Test
-    fun `GIVEN min amount toggle disabled WHEN resolveSponsorship below the minimum THEN sponsored`() = runTest {
-        // Arrange
-        every { swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled } returns false
-        coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns null
-        coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
-        val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
-            .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
-        val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
-
-        // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = BigDecimal.ONE)
-
-        // Assert
-        assertThat(actual).isEqualTo(sponsorship(from))
-        coVerify(exactly = 0) { quotesRepository.getMultiQuoteSyncOrNull(any()) }
-    }
-
-    @Test
-    fun `GIVEN quote refused below the minimum WHEN min amount toggle switched off THEN same quote sponsored`() =
-        runTest {
-            // Arrange
-            coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
-            val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
-                .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
-            val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
-            sut.resolveSponsorship(from, jupiter, swapData, fromAmount = BigDecimal.ONE)
-            every { swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled } returns false
-
-            // Act
-            val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = BigDecimal.ONE)
-
-            // Assert
-            assertThat(actual).isEqualTo(sponsorship(from))
-        }
-
-    @Test
     fun `GIVEN deposit transfer simulates WHEN resolveTransferSponsorship THEN returns fee-only sponsorship`() =
         runTest {
         // Arrange
@@ -623,7 +519,6 @@ internal class SolanaGaslessSwapResolverTest {
         model: UnsponsorableTransferModel,
     ) = runTest {
         // Arrange
-        every { swapFeatureToggles.isSolanaGaslessEnabled } returns model.isToggleEnabled
         val from = buildSwapCurrencyStatus(networkRawId = model.fromNetwork, isCoin = model.isFromCoin)
 
         // Act
@@ -643,7 +538,6 @@ internal class SolanaGaslessSwapResolverTest {
     data class UnsponsorableTransferModel(
         val fromNetwork: String,
         val isFromCoin: Boolean,
-        val isToggleEnabled: Boolean = true,
     )
 
     @ParameterizedTest
@@ -652,7 +546,6 @@ internal class SolanaGaslessSwapResolverTest {
         model: UnsupportedProviderModel,
     ) = runTest {
         // Arrange
-        every { swapFeatureToggles.isSolanaGaslessEnabled } returns model.isToggleEnabled
         val from = buildSwapCurrencyStatus(networkRawId = model.fromNetwork, isCoin = model.isFromCoin)
         val solStatus = model.solBalance?.let { balance ->
             buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = true, amount = balance).status
@@ -670,21 +563,19 @@ internal class SolanaGaslessSwapResolverTest {
     data class UnsupportedProviderModel(
         val fromNetwork: String,
         val isFromCoin: Boolean,
-        val isToggleEnabled: Boolean,
         val solBalance: BigDecimal?,
         val isLiFiKept: Boolean,
     )
 
     data class SizeLimitModel(val userWallet: UserWallet, val messageSize: Int, val isOffered: Boolean)
 
-    private fun sponsorship(from: SwapCurrencyStatus, isRentSponsored: Boolean = false) = GaslessProtocolData.Solana(
+    private fun sponsorship(from: SwapCurrencyStatus) = GaslessProtocolData.Solana(
         feePayer = "FeePayer",
         network = from.currency.network,
-        isRentSponsored = isRentSponsored,
+        isRentSponsored = true,
     )
 
     private fun createResolver() = SolanaGaslessSwapResolver(
-        swapFeatureToggles = swapFeatureToggles,
         solanaGaslessTransactionRepository = solanaGaslessTransactionRepository,
         getFeePaidCryptoCurrencyStatusSyncUseCase = getFeePaidCryptoCurrencyStatusSyncUseCase,
         quotesRepository = quotesRepository,
@@ -750,49 +641,36 @@ internal class SolanaGaslessSwapResolverTest {
         UnsupportedProviderModel(
             fromNetwork = solanaNetwork,
             isFromCoin = false,
-            isToggleEnabled = true,
             solBalance = BigDecimal.ZERO,
             isLiFiKept = false,
         ),
         UnsupportedProviderModel(
             fromNetwork = solanaNetwork,
             isFromCoin = false,
-            isToggleEnabled = true,
             solBalance = null,
             isLiFiKept = false,
         ),
         UnsupportedProviderModel(
             fromNetwork = solanaNetwork,
             isFromCoin = false,
-            isToggleEnabled = true,
             solBalance = BigDecimal("0.01"),
             isLiFiKept = true,
         ),
         UnsupportedProviderModel(
             fromNetwork = solanaNetwork,
-            isFromCoin = false,
-            isToggleEnabled = false,
-            solBalance = BigDecimal.ZERO,
-            isLiFiKept = true,
-        ),
-        UnsupportedProviderModel(
-            fromNetwork = solanaNetwork,
             isFromCoin = true,
-            isToggleEnabled = true,
             solBalance = BigDecimal.ZERO,
             isLiFiKept = true,
         ),
         UnsupportedProviderModel(
             fromNetwork = ethNetwork,
             isFromCoin = false,
-            isToggleEnabled = true,
             solBalance = BigDecimal.ZERO,
             isLiFiKept = true,
         ),
     )
 
     private fun provideUnsponsorableTransferModels() = listOf(
-        UnsponsorableTransferModel(fromNetwork = solanaNetwork, isFromCoin = false, isToggleEnabled = false),
         UnsponsorableTransferModel(fromNetwork = solanaNetwork, isFromCoin = true),
         UnsponsorableTransferModel(fromNetwork = ethNetwork, isFromCoin = false),
     )

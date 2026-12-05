@@ -50,7 +50,6 @@ import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWi
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RouteUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.TransferUM
 import com.tangem.utils.StringsSigns.TILDE_SIGN
-import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -69,9 +68,6 @@ private val ACCOUNT_FIELDS = setOf(
 
 internal class TangemPayBankWithdrawPreviewUMFactory(
     sourceAccount: BankWithdrawSourceAccount,
-    @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED") private val isMxnEnabled: Boolean,
-    @RemoveWithToggle(toggleName = "AND_20000_BANK_WITHDRAW_FEE_BREAKDOWN_ENABLED")
-    isBankWithdrawFeeBreakdownEnabled: Boolean,
     private val callbacks: Callbacks,
 ) {
 
@@ -80,8 +76,6 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
     private val from = BankWithdrawFromFactory.create(sourceAccount)
 
     private val isNetworkFeeCharged = sourceAccount.isNetworkFeeCharged
-
-    private val isFeeBreakdownEnabled = isNetworkFeeCharged && isBankWithdrawFeeBreakdownEnabled
 
     fun create(draft: BankWithdrawDraft, state: PreviewState): TangemPayBankWithdrawPreviewUM {
         val failure = state.failure
@@ -127,7 +121,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         val isSending = state.isSending
         val isConverting = draft.isConverting()
         val quoted = (charge as? BankWithdrawCharge.Quoted)?.takeIf { isConverting }
-        val fees = if (isConverting || isFeeBreakdownEnabled) {
+        val fees = if (isNetworkFeeCharged) {
             createFees(
                 destination = destination,
                 charge = if (isConverting) quoted else charge,
@@ -236,8 +230,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         val total = draft.totalText(charge)
         return when {
             !isNetworkFeeCharged || total == null -> resourceReference(R.string.common_send)
-            isMxnEnabled -> resourceReference(R.string.money_account_send_send_button, wrappedList(total))
-            else -> resourceReference(R.string.money_account_send_pay_button, wrappedList(total))
+            else -> resourceReference(R.string.money_account_send_send_button, wrappedList(total))
         }
     }
 

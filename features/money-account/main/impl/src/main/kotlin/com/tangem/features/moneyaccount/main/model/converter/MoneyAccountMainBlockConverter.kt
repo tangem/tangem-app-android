@@ -17,7 +17,6 @@ import com.tangem.utils.converter.Converter
 
 internal class MoneyAccountMainBlockConverter(
     private val moneyAccountIntents: MoneyAccountMainBlockIntents,
-    private val isYieldModeEnabled: Boolean,
 ) : Converter<AccountStatus.Money, MoneyAccountMainUM> {
 
     override fun convert(value: AccountStatus.Money): MoneyAccountMainUM {
@@ -86,7 +85,7 @@ internal class MoneyAccountMainBlockConverter(
     ): MoneyAccountMainUM {
         val subtitleRes = when {
             isKycAdditionalInfoRequired -> R.string.tangempay_action_required_title
-            !isYieldModeEnabled -> currency.transferRailRes()
+            currency == MoneyAccountCurrency.EUR -> currency.transferRailRes()
             cryptoCurrencyStatus?.value?.yieldSupply != null -> R.string.money_account_main_status_yield_mode_enabled
             else -> R.string.money_account_main_status_yield_mode_disabled
         }

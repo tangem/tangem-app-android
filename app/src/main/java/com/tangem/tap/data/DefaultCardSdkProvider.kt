@@ -17,6 +17,7 @@ import com.tangem.core.decompose.utils.ForegroundActivityProvider
 import com.tangem.crypto.bip39.Wordlist
 import com.tangem.data.card.sdk.CardSdkOwner
 import com.tangem.data.card.sdk.CardSdkProvider
+import com.tangem.domain.models.scan.isRing
 import com.tangem.operations.attestation.api.TangemApiService
 import com.tangem.operations.backup.BackupRepo
 import com.tangem.operations.backup.BackupService
@@ -238,6 +239,7 @@ internal class DefaultCardSdkProvider @Inject constructor(
                     items = setOf("0027", "0030", "0031", "0035"),
                 ),
             ),
+            isRingBatchId = ::isRing,
         )
     }
 

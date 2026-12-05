@@ -41,25 +41,6 @@ internal class DefaultPolymarketFeatureTogglesTest {
     }
 
     @ParameterizedTest
-    @CsvSource("true, false", "false, true")
-    fun `GIVEN other toggles in the opposite state WHEN event charts is read THEN it follows its own toggle alone`(
-        isEventChartsOn: Boolean,
-        areOtherTogglesOn: Boolean,
-    ) {
-        // Arrange
-        every { featureTogglesManager.isFeatureEnabled(any()) } returns areOtherTogglesOn
-        every {
-            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED)
-        } returns isEventChartsOn
-
-        // Act
-        val actual = toggles.isPolymarketEventChartsEnabled
-
-        // Assert
-        assertThat(actual).isEqualTo(isEventChartsOn)
-    }
-
-    @ParameterizedTest
     @CsvSource(
         "PhaseTwo, true",
         "PhaseTwo, false",

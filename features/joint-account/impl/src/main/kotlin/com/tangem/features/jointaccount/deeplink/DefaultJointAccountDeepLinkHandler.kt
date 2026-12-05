@@ -18,7 +18,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.notifications.models.NotificationType
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.features.wallet.WalletFeatureEntry
@@ -40,18 +39,13 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
     private val expandedAccountsHolder: MainExpandedAccountsHolder,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val walletDeepLinkActionTrigger: WalletDeepLinkActionTrigger,
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles,
     private val jointAccountCompromisedAlert: JointAccountCompromisedAlert,
 ) : DeepLinkHandler, JointAccountDeepLinkHandler {
 
-    override val isEnabled: Boolean
-        get() = jointAccountFeatureToggles.isJointAccountEnabled
-
     override fun handle(request: DeepLinkRequest) {
         val router = request.router
-        if (!jointAccountFeatureToggles.isJointAccountEnabled) {
-            TangemLogger.e("Joint account feature is disabled, ignoring deeplink")
-            router.popTo(WalletFeatureEntry)
+        if (JointAccountDeepLinkHandler.isCreation(request.uri)) {
+            openCreation(request)
             return
         }
 
@@ -108,6 +102,23 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
                 }
                 else -> TangemLogger.e("Unknown $ENTRY_KEY: $entry")
             }
+        }
+    }
+
+    /**
+     * The link names no wallet, so the flow picks one after its intro and refuses there when no wallet has room for
+     * one more account.
+     */
+    private fun openCreation(request: DeepLinkRequest) {
+        request.scope.launch {
+            val route = JointAccountFeatureEntry.JointAccountCreation(
+                userWalletId = null,
+                source = JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink,
+            )
+            // The link opened twice must not stack the flow on itself
+            if (request.router.contains(route)) return@launch
+
+            request.router.push(route)
         }
     }
 

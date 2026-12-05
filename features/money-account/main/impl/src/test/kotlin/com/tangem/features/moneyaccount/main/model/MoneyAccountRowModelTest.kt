@@ -19,7 +19,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_lightning_28
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.NoMailAppError
@@ -37,7 +36,6 @@ import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
-import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -55,8 +53,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.params.ParameterizedTest
 import java.io.File
 
 internal class MoneyAccountRowModelTest {
@@ -65,7 +61,6 @@ internal class MoneyAccountRowModelTest {
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
-    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val router: Router = mockk(relaxUnitFun = true)
     private val callback: MoneyAccountRowComponent.ModelCallback = mockk(relaxUnitFun = true)
@@ -79,7 +74,6 @@ internal class MoneyAccountRowModelTest {
             moneyAccountFeatureToggles,
             uiMessageSender,
             sendFeedbackEmailUseCase,
-            feedbackFeatureToggles,
             analyticsEventHandler,
             router,
             callback,
@@ -87,16 +81,11 @@ internal class MoneyAccountRowModelTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class OnMoneyAccountFailedContactSupport {
 
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN pay support routing toggle WHEN contact support clicked THEN support event and email routed`(
-            supportModel: SupportModel,
-        ) = runTest {
+        @Test
+        fun `GIVEN failed money account WHEN contact support clicked THEN support event and email routed`() = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns supportModel.isRoutingEnabled
             val model = createModel(scope = this)
             val event = slot<AnalyticsEvent>()
 
@@ -107,14 +96,20 @@ internal class MoneyAccountRowModelTest {
             // Assert
             verify(exactly = 1) { analyticsEventHandler.send(capture(event)) }
             assertThat(event.captured.id).isEqualTo("[Basic] Request Support")
-            assertThat(event.captured.params).isEqualTo(supportModel.expectedParams)
+            assertThat(event.captured.params).isEqualTo(
+                mapOf("Source" to "money_account_failed", "Destination" to "l1"),
+            )
             coVerify(exactly = 1) {
                 sendFeedbackEmailUseCase(
                     type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
                         walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                         customerId = CUSTOMER_ID,
                     ),
-                    paySupportContext = supportModel.expectedContext,
+                    paySupportContext = PaySupportContext(
+                        source = PaySupportSource.MONEY_ACCOUNT_FAILED,
+                        customerId = CUSTOMER_ID,
+                        details = emptyList(),
+                    ),
                 )
             }
             model.onDestroy()
@@ -123,7 +118,6 @@ internal class MoneyAccountRowModelTest {
         @Test
         fun `GIVEN no mail app WHEN contact support clicked THEN pay support sheet opened`() = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
             coEvery { sendFeedbackEmailUseCase(any(), any()) } returns
                 NoMailAppError(address = SUPPORT_ADDRESS, attachment = File("log.zip")).left()
             val model = createModel(scope = this)
@@ -151,23 +145,6 @@ internal class MoneyAccountRowModelTest {
             val contactSupportButton = (message.captured as ModalMessage).messageModalUM.buttons.single()
             contactSupportButton.onClick { }
         }
-
-        private fun provideTestModels() = listOf(
-            SupportModel(
-                isRoutingEnabled = true,
-                expectedParams = mapOf("Source" to "money_account_failed", "Destination" to "l1"),
-                expectedContext = PaySupportContext(
-                    source = PaySupportSource.MONEY_ACCOUNT_FAILED,
-                    customerId = CUSTOMER_ID,
-                    details = emptyList(),
-                ),
-            ),
-            SupportModel(
-                isRoutingEnabled = false,
-                expectedParams = mapOf("Source" to "Tangem Pay"),
-                expectedContext = null,
-            ),
-        )
     }
 
     @Test
@@ -288,7 +265,6 @@ internal class MoneyAccountRowModelTest {
     @Test
     fun `GIVEN usd active and eur not started WHEN eur state collected THEN eur status converted`() = runTest {
         // Arrange
-        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns false
         every { singleAccountStatusListSupplier(userWalletId) } returns flowOf(
             accountStatusList(
                 moneyStatus(currency = MoneyAccountCurrency.USD, value = activeValue()),
@@ -310,7 +286,6 @@ internal class MoneyAccountRowModelTest {
     @Test
     fun `GIVEN active eur account WHEN row clicked THEN account opening reported and details opened`() = runTest {
         // Arrange
-        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns false
         every { singleAccountStatusListSupplier(userWalletId) } returns flowOf(
             accountStatusList(moneyStatus(currency = MoneyAccountCurrency.EUR, value = activeValue())),
         )
@@ -375,17 +350,11 @@ internal class MoneyAccountRowModelTest {
             moneyAccountFeatureToggles = moneyAccountFeatureToggles,
             uiMessageSender = uiMessageSender,
             sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
-            paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
+            paySupportRouting = PaySupportRouting(),
             analyticsEventHandler = analyticsEventHandler,
             router = router,
         )
     }
-
-    data class SupportModel(
-        val isRoutingEnabled: Boolean,
-        val expectedParams: Map<String, String>,
-        val expectedContext: PaySupportContext?,
-    )
 
     private companion object {
         const val CUSTOMER_ID = "id"

@@ -22,12 +22,11 @@ internal class TangemPayCardActivationComponent(
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
         BackHandler(onBack = router::pop)
-        TangemPayCardActivationScreen(state = state, modifier = modifier, isRedesigned = params.isRedesigned)
+        TangemPayCardActivationScreen(state = state, modifier = modifier)
     }
 
     data class Params(
         val card: TangemPayCard,
         val userWalletId: UserWalletId,
-        val isRedesigned: Boolean = false,
     )
 }

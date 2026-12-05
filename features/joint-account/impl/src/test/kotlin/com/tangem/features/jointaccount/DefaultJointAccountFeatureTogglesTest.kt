@@ -18,13 +18,10 @@ internal class DefaultJointAccountFeatureTogglesTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN joint account and yield mode toggles WHEN isJointAccountYieldModeEnabled THEN on only when both are on`(
+    fun `GIVEN yield mode toggle WHEN isJointAccountYieldModeEnabled THEN follows the toggle`(
         model: YieldModeModel,
     ) {
         // Arrange
-        every {
-            featureTogglesManager.isFeatureEnabled(toggle = FeatureToggles.TWI_1611_JOINT_ACCOUNT_ENABLED)
-        } returns model.isJointAccountToggleOn
         every {
             featureTogglesManager.isFeatureEnabled(toggle = FeatureToggles.TWI_1785_JOINT_ACCOUNT_YIELD_MODE_ENABLED)
         } returns model.isYieldModeToggleOn
@@ -37,15 +34,12 @@ internal class DefaultJointAccountFeatureTogglesTest {
     }
 
     data class YieldModeModel(
-        val isJointAccountToggleOn: Boolean,
         val isYieldModeToggleOn: Boolean,
         val expected: Boolean,
     )
 
     private fun provideTestModels() = listOf(
-        YieldModeModel(isJointAccountToggleOn = true, isYieldModeToggleOn = true, expected = true),
-        YieldModeModel(isJointAccountToggleOn = true, isYieldModeToggleOn = false, expected = false),
-        YieldModeModel(isJointAccountToggleOn = false, isYieldModeToggleOn = true, expected = false),
-        YieldModeModel(isJointAccountToggleOn = false, isYieldModeToggleOn = false, expected = false),
+        YieldModeModel(isYieldModeToggleOn = true, expected = true),
+        YieldModeModel(isYieldModeToggleOn = false, expected = false),
     )
 }
