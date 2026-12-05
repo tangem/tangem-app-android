@@ -80,9 +80,9 @@ internal class BankWithdrawFeesUMFactory(private val onProviderClick: () -> Unit
                     id = R.string.money_account_send_fees_transaction_fee,
                     formatArgs = wrappedList(fee.percentage.formatPercentageFee()),
                 ),
-                value = charge?.let {
-                    val transactionFee = it.railFee - fee.fixedPartOf(it.railFee)
-                    val isExact = it.isRailFeeExact || transactionFee.signum() == 0
+                value = charge?.let { knownCharge ->
+                    val transactionFee = knownCharge.railFee - fee.fixedPartOf(knownCharge.railFee)
+                    val isExact = knownCharge.isRailFeeExact || transactionFee.signum() == 0
                     transactionFee.formatFiat(currency).approximateUnless(isExact)
                 },
             ),
