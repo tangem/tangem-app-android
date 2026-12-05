@@ -3092,12 +3092,12 @@ internal class SwapModel @Inject constructor(
                 source = PaySupportSource.WITHDRAWAL_ERROR,
                 customerId = customerId,
             )
-            val event = context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = ScreensSources.Swap)
+            val event = context.toRequestSupportEvent()
             analyticsEventHandler.send(event)
             sendFeedbackEmailUseCase(
                 type = email,
                 paySupportContext = context,
-            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }
         }
     }
 

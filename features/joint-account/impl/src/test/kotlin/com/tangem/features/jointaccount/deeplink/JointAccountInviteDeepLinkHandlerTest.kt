@@ -5,7 +5,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.entry.JointAccountInnerRoute
 import com.tangem.features.wallet.WalletFeatureEntry
@@ -29,13 +28,11 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class JointAccountInviteDeepLinkHandlerTest {
 
     private val router: Router = mockk()
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     @BeforeEach
     fun setUp() {
-        clearMocks(router, jointAccountFeatureToggles, analyticsEventHandler)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
+        clearMocks(router, analyticsEventHandler)
         coEvery { router.contains(any()) } returns false
         every { router.push(any<FeatureEntry>(), any()) } just Runs
         every { router.popTo(any<FeatureEntry>(), any()) } just Runs
@@ -62,21 +59,6 @@ internal class JointAccountInviteDeepLinkHandlerTest {
             verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
             verify(exactly = 0) { analyticsEventHandler.send(any()) }
         }
-    }
-
-    @Test
-    fun `GIVEN feature toggle disabled WHEN handle deeplink THEN nothing is pushed`() = runTest {
-        // Arrange
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-        val uri = fakeUri(listOf("joint-account", "join", "test-invite-id"))
-
-        // Act
-        createHandler(scope = this, deeplinkUri = uri)
-        advanceUntilIdle()
-
-        // Assert
-        verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
-        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
     }
 
     @Test
@@ -132,7 +114,6 @@ internal class JointAccountInviteDeepLinkHandlerTest {
 
     private fun createHandler(scope: CoroutineScope, deeplinkUri: Uri) {
         JointAccountInviteDeepLinkHandler(
-            jointAccountFeatureToggles = jointAccountFeatureToggles,
             analyticsEventHandler = analyticsEventHandler,
         ).handle(
             request = DeepLinkRequest(

@@ -103,7 +103,7 @@ class JointOperationVerifier(
                 bounds = yieldBounds,
             )
         }
-        checkRefund(safeTx = operation.safeTx, bounds = refundBounds)
+        checkRefund(safeTx = operation.safeTx, chainId = operation.chainId, bounds = refundBounds)
         checkVotes(jointAccount = jointAccount, operation = operation, safeAddress = safeAddress)
     }
 
@@ -243,7 +243,7 @@ class JointOperationVerifier(
      * and would otherwise pass the ceiling and fail later as a generic signing error instead of a refund
      * mismatch. Zero is left alone deliberately: `execTransaction` pays nothing when `gasPrice` is zero.
      */
-    private fun Raise<JointOperationSignError>.checkRefund(safeTx: SafeTx, bounds: RefundBounds) {
+    private fun Raise<JointOperationSignError>.checkRefund(safeTx: SafeTx, chainId: Long, bounds: RefundBounds) {
         val refundMismatch = VerificationFailed(reason = VerificationFailed.Reason.REFUND_MISMATCH)
 
         // Spelled the same way the digest normalizes them: a receiver without the 0x prefix is still an address
@@ -251,7 +251,7 @@ class JointOperationVerifier(
         ensure(normalized(safeTx.gasToken) == normalized(bounds.gasToken.address)) { refundMismatch }
         ensure(refundReceiver != ZERO_ADDRESS) { refundMismatch }
         ensure(refundReceiver == normalized(bounds.refundReceiver)) { refundMismatch }
-        ensure(safeTx.baseGas in ALLOWED_BASE_GAS) { refundMismatch }
+        ensure(safeTx.baseGas in allowedBaseGas(chainId)) { refundMismatch }
         ensure(safeTx.gasPrice.signum() >= 0) { refundMismatch }
         val networkGasPrice = bounds.networkGasPrice ?: return
         // Scaled before the conversion: rounding a sub-unit token price up first would multiply the rounding too
@@ -324,12 +324,6 @@ class JointOperationVerifier(
          */
         const val YIELD_CALLDATA_LENGTH = 2 + 8 + 64 + 64 + 352 * 2
 
-        /** The two values `SafeTxGasBuilder` can put there: with and without the Safe deployment */
-        val ALLOWED_BASE_GAS = setOf(
-            SafeTxGasBuilder.SAFE_BASE_GAS,
-            SafeTxGasBuilder.SAFE_BASE_GAS + SafeTxGasBuilder.DEPLOY_GAS,
-        )
-
         /**
          * Creation prices `gasPrice` at ×2 of the network price. An operation collecting signatures for hours
          * carries the price of the moment it was built, so the ceiling leaves room for the network price to halve
@@ -339,5 +333,16 @@ class JointOperationVerifier(
 
         /** `refundReceiver` of this value is not a recipient but an instruction to pay `tx.origin` */
         const val ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
+
+        /**
+         * The values `SafeTxGasBuilder` can put there: with and without the Safe deployment. The shared value stays
+
+         * only refunds the executor less, which costs the members nothing.
+         */
+        fun allowedBaseGas(chainId: Long): Set<BigInteger> {
+            return setOf(SafeTxGasBuilder.SAFE_BASE_GAS, SafeTxGasBuilder.baseGas(chainId))
+                .flatMap { baseGas -> listOf(baseGas, baseGas + SafeTxGasBuilder.DEPLOY_GAS) }
+                .toSet()
+        }
     }
 }

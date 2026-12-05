@@ -18,7 +18,6 @@ import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.tangempay.addfunds.TangemPayAddFundsComponent
 import com.tangem.features.tangempay.addfunds.va.bank.DefaultTangemPayBankingDetailsErrorComponent
-import com.tangem.features.tangempay.card.closure.TangemPayCloseCardComponent
 import com.tangem.features.tangempay.card.closure.TangemPayCloseCardConfirmComponent
 import com.tangem.features.tangempay.card.closure.TangemPayClosingCard
 import com.tangem.features.tangempay.card.pin.TangemPayViewPinComponent
@@ -111,14 +110,6 @@ internal class TangemPayCardPageScreenComponent(
                             deliveryEtaMaxBusinessDays = deliveryEtaMaxBusinessDays,
                         )
                     },
-                ),
-            )
-            is TangemPayCardNavigation.CloseCard -> TangemPayCloseCardComponent(
-                appComponentContext = context,
-                params = TangemPayCloseCardComponent.Params(
-                    listener = model,
-                    userWalletId = navigation.userWalletId,
-                    card = navigation.card,
                 ),
             )
             is TangemPayCardNavigation.CloseCardConfirm -> TangemPayCloseCardConfirmComponent(

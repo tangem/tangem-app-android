@@ -1,9 +1,5 @@
 [
     {
-        "name": "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED",
-        "version": "6.11"
-    },
-    {
         "name": "TWI_1062_GOOGLE_WALLET_PUSH_PROVISIONING_ENABLED",
         "version": "undefined"
     },
@@ -12,20 +8,8 @@
         "version": "undefined"
     },
     {
-        "name": "AND_19790_ORDER_FRAMEWORK_CARD_CLOSE_REISSUE_ENABLED",
-        "version": "6.11"
-    },
-    {
         "name": "AND_19789_ORDER_FRAMEWORK_PLASTIC_ENABLED",
         "version": "6.12"
-    },
-    {
-        "name": "TWI_1525_MONEY_ACCOUNT_YIELD_MODE_ENABLED",
-        "version": "6.11"
-    },
-    {
-        "name": "AND_19693_PAY_CARD_ACTIONS_ENABLED",
-        "version": "6.11"
     },
     {
         "name": "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED",
@@ -34,22 +18,6 @@
     {
         "name": "AND_19118_REDUCE_MAIN_DEPENDENCIES_ENABLED",
         "version": "6.12"
-    },
-    {
-        "name": "AND_19694_PAY_CLOSE_ONLY_CARD_ENABLED",
-        "version": "6.11"
-    },
-    {
-        "name": "AND_19696_PAY_PLASTIC_ON_ITS_WAY_ENABLED",
-        "version": "6.11"
-    },
-    {
-        "name": "AND_19695_PAY_SUPPORT_ROUTING_ENABLED",
-        "version": "6.11"
-    },
-    {
-        "name": "AND_20000_BANK_WITHDRAW_FEE_BREAKDOWN_ENABLED",
-        "version": "6.11"
     },
     {
         "name": "AND_19703_PAY_SUPPORT_ADDRESS_CHIP_ENABLED",

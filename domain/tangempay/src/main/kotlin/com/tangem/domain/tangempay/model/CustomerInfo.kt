@@ -44,7 +44,13 @@ data class CustomerInfo(
     val moneyAccountProductInstance: ProductInstance?
         get() = productInstances.firstOrNull { product ->
             product.specificationDataType == ProductInstance.SpecificationDataType.ACCOUNT &&
-                product.paymentAccountType == ProductInstance.PaymentAccountType.COLLATERAL_BANKING_ACCOUNT
+                product.paymentAccountType == ProductInstance.PaymentAccountType.COLLATERAL_BANKING_ACCOUNT &&
+                product.bankingAccountCurrency in USD_ACCOUNT_CURRENCIES
+        }
+
+    val eurAccountProductInstance: ProductInstance?
+        get() = productInstances.firstOrNull { product ->
+            product.bankingAccountCurrency == ProductInstance.BankingAccountCurrency.EUR
         }
 
     /** Card-level product instances only (excludes the VA ACCOUNT instance). */
@@ -203,3 +209,5 @@ data class CustomerInfo(
         )
     }
 }
+
+private val USD_ACCOUNT_CURRENCIES = setOf(null, CustomerInfo.ProductInstance.BankingAccountCurrency.USD)

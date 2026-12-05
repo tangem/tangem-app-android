@@ -12,31 +12,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.resolveAnnotatedReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_20
-
-@Composable
-internal fun TangemPayReissueBlock(title: TextReference, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        ClockCircle(tint = TangemTheme.colors3.icon.secondary)
-        Text(
-            modifier = Modifier.fillMaxWidth(),
-            text = title.resolveAnnotatedReference(),
-            color = TangemTheme.colors3.text.secondary,
-            style = TangemTheme.typography3.caption.medium,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
 
 @Composable
 internal fun TangemPayDeliveryStatusBlock(

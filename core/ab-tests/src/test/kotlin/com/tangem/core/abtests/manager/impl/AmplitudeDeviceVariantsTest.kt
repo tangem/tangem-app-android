@@ -18,6 +18,7 @@ import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -127,6 +128,36 @@ internal class AmplitudeDeviceVariantsTest {
 
         // Assert
         assertThat(actual).isEqualTo(CONTROL_VALUE)
+    }
+
+    @Test
+    fun `GIVEN the device assigned a value WHEN getCachedValue THEN returns it through the exposure tracking read`() {
+        // Arrange
+        every { client.variant(FLAG_KEY) } returns Variant(value = ENABLED_VALUE)
+        val variants = createVariants()
+        variants.init()
+
+        // Act
+        val actual = variants.getCachedValue(FLAG_KEY, CONTROL_VALUE)
+
+        // Assert
+        assertThat(actual).isEqualTo(ENABLED_VALUE)
+        verify(exactly = 1) { client.variant(FLAG_KEY) }
+    }
+
+    @Test
+    fun `GIVEN variants not fetched yet WHEN getCachedValue THEN the default without reading the client`() {
+        // Arrange
+        coEvery { deviceIdSource.await() } coAnswers { awaitCancellation() }
+        val variants = createVariants()
+        variants.init()
+
+        // Act
+        val actual = variants.getCachedValue(FLAG_KEY, CONTROL_VALUE)
+
+        // Assert
+        assertThat(actual).isEqualTo(CONTROL_VALUE)
+        verify(exactly = 0) { client.variant(any()) }
     }
 
     private fun createVariants() = AmplitudeDeviceVariants(

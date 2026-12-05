@@ -24,7 +24,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
 import io.mockk.every
@@ -46,7 +45,6 @@ internal class AccountItemsDelegateTest {
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase = mockk()
     private val accountListSortingSaver: AccountListSortingSaver = mockk()
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles = mockk()
 
     private val main = MockAccounts.createAccount(derivationIndex = 0)
     private val savings = MockAccounts.createAccount(derivationIndex = 1)
@@ -61,7 +59,6 @@ internal class AccountItemsDelegateTest {
         getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,
         accountListSortingSaver = accountListSortingSaver,
         analyticsEventHandler = mockk<AnalyticsEventHandler>(relaxed = true),
-        jointAccountFeatureToggles = jointAccountFeatureToggles,
         jointAccountCompromisedAlert = mockk<JointAccountCompromisedAlert>(),
     )
 
@@ -72,11 +69,9 @@ internal class AccountItemsDelegateTest {
             getBalanceHidingSettingsUseCase,
             getSelectedAppCurrencyUseCase,
             accountListSortingSaver,
-            jointAccountFeatureToggles,
         )
         every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns flowOf(false)
         every { getSelectedAppCurrencyUseCase.invokeOrDefault() } returns flowOf(AppCurrency.Default)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         every { accountListSortingSaver.accountsOrderFlow } returns MutableStateFlow(null)
     }
 
