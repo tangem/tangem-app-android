@@ -87,7 +87,7 @@ internal fun TxHistoryDetailsTopNavigation(
             Text(
                 text = header.subtitle.resolveReference(),
                 style = TangemTheme.typography3.caption.medium,
-                color = header.subtitleStyle.color,
+                color = TangemTheme.colors3.text.secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag(TxHistoryDetailsTestTags.HEADER_SUBTITLE),
@@ -276,12 +276,6 @@ private val Status.titleColor: Color
         is Status.Confirmed, is Status.PendingSignature -> TangemTheme.colors3.text.primary
         is Status.Unconfirmed -> TangemTheme.colors3.text.brand
         is Status.Failed -> TangemTheme.colors3.text.status.error
-    }
-
-private val TxHistoryDetailsUM.HeaderUM.SubtitleStyle.color: Color
-    @Composable get() = when (this) {
-        TxHistoryDetailsUM.HeaderUM.SubtitleStyle.Default -> TangemTheme.colors3.text.secondary
-        TxHistoryDetailsUM.HeaderUM.SubtitleStyle.Warning -> TangemTheme.colors3.text.status.warning
     }
 
 // endregion

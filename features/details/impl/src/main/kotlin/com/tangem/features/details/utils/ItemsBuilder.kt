@@ -1,6 +1,5 @@
 package com.tangem.features.details.utils
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.navigation.Router
@@ -8,43 +7,35 @@ import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings
+import com.tangem.features.addressbook.AddressBookFeatureEntry
 import com.tangem.features.details.entity.DetailsItemUM
 import com.tangem.features.details.impl.R
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
+import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
+import com.tangem.features.walletconnect.components.WalletConnectFeatureEntry
+import com.tangem.store.features.appsettings.api.AppSettingsFeatureEntry
+import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
-import javax.inject.Inject
 
 private const val TANGEM_PAY_ITEM_ID = "get_tangem_pay"
 
 @ModelScoped
 internal class ItemsBuilder @Inject constructor(
     private val router: Router,
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
     private val analyticsEventHandler: AnalyticsEventHandler,
 ) {
 
     @Suppress("LongParameterList")
     fun buildAll(
         isWalletConnectAvailable: Boolean,
-        hasAnyMobileWallet: Boolean,
         userWalletId: UserWalletId,
         onSupportClick: () -> Unit,
         onBuyClick: () -> Unit,
     ): ImmutableList<DetailsItemUM> = buildList {
         buildWalletActionBlock(isWalletConnectAvailable, userWalletId)
         add(buildUserWalletListBlock())
-
-        if (!hotWalletFeatureToggles.isMultipleHotWalletsEnabled && hasAnyMobileWallet) {
-            add(
-                DetailsItemUM.UnderSectionText(
-                    id = "only_one_mobile_wallet_explanation",
-                    text = resourceReference(R.string.only_one_mobile_wallet_explanation),
-                ),
-            )
-        }
 
         add(buildShopBlock(onBuyClick))
         add(buildSettingsBlock())
@@ -98,14 +89,14 @@ internal class ItemsBuilder @Inject constructor(
         return DetailsItemUM.WalletActionBlock.Item.WalletConnect(
             onClick = {
                 analyticsEventHandler.send(Settings.ButtonConnections())
-                router.push(AppRoute.WalletConnectSessions(userWalletId))
+                router.push(WalletConnectFeatureEntry(userWalletId))
             },
         )
     }
 
     private fun buildAddressBookButton(): DetailsItemUM.WalletActionBlock.Item.AddressBook {
         return DetailsItemUM.WalletActionBlock.Item.AddressBook(
-            onClick = { router.push(AppRoute.AddressBook()) },
+            onClick = { router.push(AddressBookFeatureEntry()) },
         )
     }
 
@@ -134,7 +125,7 @@ internal class ItemsBuilder @Inject constructor(
                     block = BlockUM(
                         text = resourceReference(R.string.app_settings_title),
                         iconRes = R.drawable.ic_settings_24,
-                        onClick = { router.push(AppRoute.AppSettings) },
+                        onClick = { router.push(AppSettingsFeatureEntry) },
                     ),
                 ),
             )
@@ -161,7 +152,7 @@ internal class ItemsBuilder @Inject constructor(
                     block = BlockUM(
                         text = resourceReference(R.string.disclaimer_title),
                         iconRes = R.drawable.ic_text_24,
-                        onClick = { router.push(AppRoute.Disclaimer(isTosAccepted = true)) },
+                        onClick = { router.push(DisclaimerFeatureEntry(isTosAccepted = true)) },
                     ),
                 ),
             )

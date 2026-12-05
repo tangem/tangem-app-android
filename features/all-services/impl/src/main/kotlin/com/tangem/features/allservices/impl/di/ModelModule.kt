@@ -5,6 +5,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.features.allservices.impl.entries.model.CryptoAccountEntryModel
 import com.tangem.features.allservices.impl.entries.model.EarnOfferEntryModel
 import com.tangem.features.allservices.impl.entries.model.JointAccountEntryModel
+import com.tangem.features.allservices.impl.entries.model.PaymentCardEntryModel
 import com.tangem.features.allservices.impl.model.AllServicesModel
 import dagger.Binds
 import dagger.Module
@@ -35,4 +36,9 @@ internal interface ModelModule {
     @IntoMap
     @ClassKey(JointAccountEntryModel::class)
     fun bindsJointAccountEntryModel(model: JointAccountEntryModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(PaymentCardEntryModel::class)
+    fun bindsPaymentCardEntryModel(model: PaymentCardEntryModel): Model
 }

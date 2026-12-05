@@ -16,11 +16,14 @@ import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.express.ExpressServiceFetcher
 import com.tangem.domain.express.models.ExpressAsset
 import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountStatusValue
+import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountCryptoCurrencyStatusUseCase
-import com.tangem.domain.tangempay.usecase.GetPaymentAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistorySources
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistoryState
 import com.tangem.domain.txhistory.list.HistoryTxListManager.OnChainSource
@@ -69,8 +72,8 @@ internal class DefaultHistoryTxListManagerTest {
     private val currency = mockk<CryptoCurrency>(relaxed = true)
 
     private val expressServiceFetcher = mockk<ExpressServiceFetcher>()
-    private val paymentAccountCurrency = mockk<GetPaymentAccountCryptoCurrencyStatusUseCase>()
-    private val moneyAccountCurrency = mockk<GetMoneyAccountCryptoCurrencyStatusUseCase>()
+    private val paymentAccountStatusSupplier = mockk<PaymentAccountStatusSupplier>()
+    private val moneyAccountStatusSupplier = mockk<MoneyAccountStatusSupplier>()
     private val getAccountCurrencyStatusUseCase = mockk<GetAccountCurrencyStatusUseCase>()
     private val txHistoryItemsCountUseCase = mockk<GetTxHistoryItemsCountUseCase>()
     private val analyticsExceptionHandler = mockk<AnalyticsExceptionHandler>(relaxed = true)
@@ -88,8 +91,8 @@ internal class DefaultHistoryTxListManagerTest {
     fun setup() {
         clearMocks(
             expressServiceFetcher,
-            paymentAccountCurrency,
-            moneyAccountCurrency,
+            paymentAccountStatusSupplier,
+            moneyAccountStatusSupplier,
             getAccountCurrencyStatusUseCase,
             txHistoryItemsCountUseCase,
             analyticsExceptionHandler,
@@ -112,8 +115,8 @@ internal class DefaultHistoryTxListManagerTest {
 
         // Defaults: not a crypto portfolio, not a money account, not a payment account, express available.
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns none()
-        coEvery { moneyAccountCurrency.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns none()
-        coEvery { paymentAccountCurrency.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns none()
+        coEvery { moneyAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns null
+        coEvery { paymentAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns null
         coEvery { txHistoryItemsCountUseCase(any(), any()) } returns 5.right()
         coEvery { expressServiceFetcher.getOrFetch(any(), any()) } returns asset(exchange = true, onramp = false).right()
     }
@@ -127,10 +130,10 @@ internal class DefaultHistoryTxListManagerTest {
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns
             if (model.isCryptoPortfolio) mockk<AccountCryptoCurrencyStatus>().some() else none()
         model.itemsCount?.let { coEvery { txHistoryItemsCountUseCase(any(), any()) } returns it }
-        coEvery { moneyAccountCurrency.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns
-            if (model.isMoneyAccount) (mockk<Account.Money>() to mockk<CryptoCurrencyStatus>()).some() else none()
-        coEvery { paymentAccountCurrency.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns
-            if (model.isPayment) (mockk<Account.Payment>() to mockk<CryptoCurrencyStatus>()).some() else none()
+        coEvery { moneyAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns
+            if (model.isMoneyAccount) moneyAccountStatusHoldingCurrency() else null
+        coEvery { paymentAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns
+            if (model.isPayment) paymentAccountStatusHoldingCurrency() else null
         every { networkConnectionManager.isOnlineSync } returns model.isOnline
 
         // Act
@@ -221,8 +224,8 @@ internal class DefaultHistoryTxListManagerTest {
     fun `GIVEN items count fails WHEN offline cache not applicable THEN Error`(model: CacheNotApplicableModel) =
         runTest {
             // Arrange
-            coEvery { moneyAccountCurrency.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns
-                (mockk<Account.Money>() to mockk<CryptoCurrencyStatus>()).some()
+            coEvery { moneyAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns
+                moneyAccountStatusHoldingCurrency()
             coEvery { txHistoryItemsCountUseCase(any(), any()) } returns
                 Either.Left(TxHistoryStateError.DataError(RuntimeException("count")))
             every { networkConnectionManager.isOnlineSync } returns model.isOnline
@@ -492,8 +495,8 @@ internal class DefaultHistoryTxListManagerTest {
     ) = DefaultHistoryTxListManager(
         dispatchers = testDispatchers(),
         expressServiceFetcher = expressServiceFetcher,
-        paymentAccountCurrency = paymentAccountCurrency,
-        moneyAccountCurrency = moneyAccountCurrency,
+        paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+        moneyAccountStatusSupplier = moneyAccountStatusSupplier,
         getAccountCryptoCurrencyStatusUseCase = getAccountCurrencyStatusUseCase,
         txHistoryItemsCountUseCase = txHistoryItemsCountUseCase,
         analyticsExceptionHandler = analyticsExceptionHandler,
@@ -518,6 +521,21 @@ internal class DefaultHistoryTxListManagerTest {
             override val single = dispatcher
         }
     }
+
+    private fun moneyAccountStatusHoldingCurrency() = AccountStatus.Money(
+        account = Account.Money(userWalletId = userWalletId),
+        value = mockk<MoneyAccountStatusValue.Account.Active> {
+            every { cryptoCurrency.id } returns currency.id
+            every { cryptoCurrencyStatus } returns mockk()
+        },
+    )
+
+    private fun paymentAccountStatusHoldingCurrency() = AccountStatus.Payment(
+        account = Account.Payment(userWalletId = userWalletId),
+        value = mockk<PaymentAccountStatusValue.Loaded> {
+            every { cryptoCurrencyStatuses } returns listOf(CryptoCurrencyStatus(currency = currency, value = mockk()))
+        },
+    )
 
     private fun content(vararg items: TxHistoryInfo) = HistoryState.Content(items = items.toList(), isLoadingMore = false, hasMore = false)
 

@@ -3,12 +3,12 @@ package com.tangem.features.tangempay.eligibility.country
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayProduct
@@ -24,7 +24,9 @@ import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.StoreTangemPayCustomerResidencyUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.eligibility.EligibilityInnerRoute
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.Runs
@@ -237,12 +239,12 @@ internal class ResidencyListModelTest {
             ContinueModel(
                 availableProducts = availableProducts,
                 kycStatus = KycStatus.APPROVED,
-                expectedRoutes = listOf(AppRoute.Wallet),
+                expectedRoutes = listOf(WalletFeatureEntry),
             ),
             ContinueModel(
                 availableProducts = availableProducts,
                 kycStatus = KycStatus.PENDING,
-                expectedRoutes = listOf(AppRoute.Wallet, AppRoute.Kyc(userWalletId = USER_WALLET_ID)),
+                expectedRoutes = listOf(WalletFeatureEntry, KycFeatureEntry(userWalletId = USER_WALLET_ID)),
             ),
         )
     }
@@ -285,7 +287,7 @@ internal class ResidencyListModelTest {
     data class ContinueModel(
         val availableProducts: Set<TangemPayProduct>,
         val kycStatus: KycStatus,
-        val expectedRoutes: List<AppRoute>,
+        val expectedRoutes: List<FeatureEntry>,
     )
 
     private companion object {

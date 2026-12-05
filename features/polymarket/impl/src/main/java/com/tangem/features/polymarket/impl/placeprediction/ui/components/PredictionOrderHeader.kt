@@ -28,7 +28,11 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.MarketHeaderUM
 import com.tangem.features.polymarket.impl.placeprediction.ui.preview.PreviewMarketHeader
 
 @Composable
-internal fun PredictionOrderHeader(market: MarketHeaderUM, modifier: Modifier = Modifier) {
+internal fun PredictionOrderHeader(
+    market: MarketHeaderUM,
+    modifier: Modifier = Modifier,
+    trailingBadge: (@Composable () -> Unit)? = null,
+) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(space = 12.dp),
@@ -63,6 +67,7 @@ internal fun PredictionOrderHeader(market: MarketHeaderUM, modifier: Modifier = 
                         isEntryToLive = market.entryPrice != null,
                     )
                 }
+                trailingBadge?.invoke()
             }
         }
     }
@@ -75,6 +80,7 @@ internal fun PredictionYouVoteLabel(modifier: Modifier = Modifier) {
         text = stringResourceSafe(R.string.prediction_place_you_vote),
         style = TangemTheme.typography3.caption.medium,
         color = TangemTheme.colors3.text.secondary,
+        maxLines = 1,
     )
 }
 

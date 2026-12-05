@@ -13,7 +13,7 @@ import com.tangem.utils.logging.TangemLogger
  * Creates the router of the v2 feed. One handle carries every navigation target a feed screen has;
  * `push` dispatches by route type:
  *
- * - not a [FeedRoute] (e.g. an `AppRoute`) → [InnerRouter] falls through to the parent context's
+ * - not a [FeedRoute] (e.g. another feature's entry) → [InnerRouter] falls through to the parent context's
  * router, so global destinations open above the feed host;
  * - a [FeedRoute] with no registered screen → error log + no-op. Never forwarded to the global
  * router: nothing above the feed can resolve it either, forwarding would only relocate the crash;

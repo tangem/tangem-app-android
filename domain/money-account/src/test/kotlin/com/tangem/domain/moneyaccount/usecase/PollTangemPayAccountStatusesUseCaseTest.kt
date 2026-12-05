@@ -1,9 +1,11 @@
 package com.tangem.domain.moneyaccount.usecase
 
+import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
+import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.model.CachePolicy
 import com.tangem.domain.tangempay.model.CustomerSummary
@@ -46,8 +48,10 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     private val TestScope.useCase: PollTangemPayAccountStatusesUseCase
         get() = PollTangemPayAccountStatusesUseCase(
             getCustomerSummaryUseCase = getCustomerSummaryUseCase,
-            paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-            moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+            fetchTangemPayAccountStatusesUseCase = FetchTangemPayAccountStatusesUseCase(
+                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+            ),
             timeSource = testTimeSource,
         )
 
@@ -66,7 +70,7 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     @Test
     fun `GIVEN terminal summary WHEN invoke THEN statuses fetched once and polling stops`() = runTest {
         // Arrange
-        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE) } returns terminalSummary().right()
+        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.CACHE_FIRST) } returns terminalSummary().right()
 
         // Act
         useCase(USER_WALLET_ID).collect()
@@ -80,9 +84,9 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     fun `GIVEN summary becomes terminal WHEN collected THEN every observed state emitted until terminal`() =
         runTest {
             // Arrange
-            coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE) } returnsMany listOf(
+            coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.CACHE_FIRST) } returnsMany listOf(
                 inProgressSummary().right(),
-                null.right(),
+                TangemPayApiError.Unspecified.left(),
                 terminalSummary().right(),
             )
 
@@ -99,7 +103,7 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     @Test
     fun `GIVEN summary always in progress WHEN invoke THEN polling stops after 15 minutes`() = runTest {
         // Arrange
-        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE) } returns
+        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.CACHE_FIRST) } returns
             inProgressSummary().right()
 
         // Act
@@ -113,7 +117,7 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     @Test
     fun `GIVEN summary in progress WHEN first 2 minutes pass THEN statuses fetched every 10 seconds`() = runTest {
         // Arrange
-        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE) } returns
+        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.CACHE_FIRST) } returns
             inProgressSummary().right()
         val job = launch { useCase(USER_WALLET_ID).collect() }
 
@@ -129,7 +133,7 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     @Test
     fun `GIVEN 2 minutes of polling passed WHEN next minute passes THEN statuses fetched once`() = runTest {
         // Arrange
-        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE) } returns
+        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.CACHE_FIRST) } returns
             inProgressSummary().right()
         val job = launch { useCase(USER_WALLET_ID).collect() }
         advanceTimeBy(2.minutes)
@@ -147,7 +151,7 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     @Test
     fun `GIVEN in progress summary WHEN it becomes terminal THEN polling stops after next interval`() = runTest {
         // Arrange
-        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE) } returnsMany listOf(
+        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.CACHE_FIRST) } returnsMany listOf(
             inProgressSummary().right(),
             terminalSummary().right(),
         )
@@ -161,10 +165,10 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     }
 
     @Test
-    fun `GIVEN no saved summary WHEN invoke THEN polling continues until summary is terminal`() = runTest {
+    fun `GIVEN summary request fails WHEN invoke THEN polling continues until summary is terminal`() = runTest {
         // Arrange
-        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE) } returnsMany listOf(
-            null.right(),
+        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.CACHE_FIRST) } returnsMany listOf(
+            TangemPayApiError.Unspecified.left(),
             terminalSummary().right(),
         )
 
@@ -178,7 +182,7 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     @Test
     fun `GIVEN summary always in progress WHEN caller cancels THEN polling stops`() = runTest {
         // Arrange
-        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE) } returns
+        coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.CACHE_FIRST) } returns
             inProgressSummary().right()
         val job = launch { useCase(USER_WALLET_ID).collect() }
         advanceTimeBy(1.minutes)
@@ -197,7 +201,7 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     fun `GIVEN summary state WHEN invoke THEN polling stops only on terminal state`(model: StateModel) =
         runTest {
             // Arrange
-            coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE) } returnsMany listOf(
+            coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.CACHE_FIRST) } returnsMany listOf(
                 model.summary.right(),
                 terminalSummary().right(),
             )

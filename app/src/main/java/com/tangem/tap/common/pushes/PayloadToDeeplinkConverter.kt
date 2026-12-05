@@ -1,19 +1,17 @@
 package com.tangem.tap.common.pushes
 
 import android.os.Bundle
-import com.tangem.common.routing.deeplink.DeepLinkBuilder
+import com.tangem.core.navigation.deeplink.DeepLinkBuilder
 import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.DEEPLINK_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.DERIVATION_PATH_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.ENTRY_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NAME_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TRANSACTION_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WEBLINK_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.domain.notifications.models.NotificationType
 import com.tangem.domain.tangempay.model.TangemPayPushNotificationType
@@ -168,3 +166,6 @@ object PayloadToDeeplinkConverter : Converter<Map<String, String>, String?> {
         .setScheme(key.substringBefore(SCHEME_SEPARATOR))
         .setAction(key.substringAfter(SCHEME_SEPARATOR))
 }
+
+private const val WEBLINK_KEY = "link"
+private const val NAME_KEY = "name"

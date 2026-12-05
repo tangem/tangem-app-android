@@ -108,11 +108,9 @@ internal class EarnPickerModel @Inject constructor(
 
     private val params: EarnYieldPickerComponent.Params = paramsContainer.require()
 
-    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency)
-
     private val navigator = InnerEarnNavigator(router, EarnFlowOpener.YieldPicker)
 
-    /** One handler per product for the lifetime of the screen: a handler may keep state between clicks. */
+    /** One handler per offer for the lifetime of the screen: a handler may keep state between clicks. */
     private val handlers = mutableMapOf<EarnProductId, EarnActionHandler>()
 
     private val isRedirected = AtomicBoolean(false)
@@ -136,14 +134,14 @@ internal class EarnPickerModel @Inject constructor(
         .combine(stateRestarts) { id, _ -> id }
         .flatMapLatest { id ->
             val product = id?.let(registry::find)
-            if (product == null) {
+            if (id == null || product == null) {
                 flowOf(null)
             } else {
-                product.state(productParams)
-                    .map { Selection(product, it) }
+                product.state(paramsOf(id))
+                    .map { Selection(id, product, it) }
                     .catch { error ->
-                        TangemLogger.e("Earn picker: state of ${product.id.value} failed", error)
-                        emit(Selection(product, EarnProductState.Unavailable))
+                        TangemLogger.e("Earn picker: state of ${id.value} failed", error)
+                        emit(Selection(id, product, EarnProductState.Unavailable))
                     }
             }
         }
@@ -242,13 +240,17 @@ internal class EarnPickerModel @Inject constructor(
 
     /**
      * A frame is usually partial at first (pending: the fastest product only), so nothing is chosen from it. A selection
-     * that is still on a card stays; otherwise the first settled frame decides.
+     * that is still on a card stays; a plain product id picks the first offer of that product; otherwise the first
+     * settled frame decides.
      */
     private fun resolveSelection(currencySummaries: List<EarnProductSummary>, isPending: Boolean) {
         if (currencySummaries.isEmpty() || isPending) return
 
-        val isChosenPresent = currencySummaries.any { it.productId == selectedId.value }
-        if (!isChosenPresent) selectedId.value = currencySummaries.first().productId
+        val chosen = selectedId.value
+        if (currencySummaries.any { it.productId == chosen }) return
+
+        selectedId.value = currencySummaries.firstOrNull { it.productId.productKey == chosen?.productKey }?.productId
+            ?: currencySummaries.first().productId
     }
 
     private fun redirectToActive(currencySummaries: List<EarnProductSummary>) {
@@ -278,12 +280,13 @@ internal class EarnPickerModel @Inject constructor(
         return when {
             isRedirecting(currencySummaries, isPending) -> Frame(converter.initial(intents = this))
             currencySummaries.isEmpty() && !isPending -> Frame(converter.unavailable(intents = this))
-            chosen == null || isAwaitingSelection(chosen, currencySummaries) ->
+            selectedId == null || chosen == null || isAwaitingSelection(selectedId, currencySummaries) ->
                 Frame(converter.initial(intents = this))
             else -> {
-                val state = selection?.takeIf { it.product.id == chosen.id }?.state ?: EarnProductState.Loading
+                val current = selection?.takeIf { it.offerId == selectedId }
+                val state = current?.state ?: EarnProductState.Loading
                 val capacity = capacityOf(
-                    selection = selection?.takeIf { it.product.id == chosen.id },
+                    selection = current,
                     balance = ethBalance,
                     frame = capacityFrame,
                 )
@@ -291,7 +294,7 @@ internal class EarnPickerModel @Inject constructor(
                     product = chosen,
                     state = state,
                     summaries = currencySummaries,
-                    selectedId = chosen.id,
+                    selectedId = selectedId,
                     ethBalance = ethBalance,
                     capacity = capacity,
                     intents = this,
@@ -299,6 +302,7 @@ internal class EarnPickerModel @Inject constructor(
                 Frame(
                     um = um,
                     shown = Shown(
+                        offerId = selectedId,
                         product = chosen,
                         state = state,
                         summaries = currencySummaries,
@@ -325,7 +329,7 @@ internal class EarnPickerModel @Inject constructor(
         val action = state.primary.action as? EarnFlowAction ?: return null
         if (balance == null || balance.signum() <= 0 || balance < state.limits.minDeposit) return null
         if (state.position != EarnPositionState.None || state.primary.guardedBy(state).block != null) return null
-        return CapacityRequest(productId = selection.product.id, action = action, balance = balance)
+        return CapacityRequest(productId = selection.offerId, action = action, balance = balance)
     }
 
     /** A failed or hung estimate leaves the button to the balance: a network error must not block deposits. */
@@ -337,7 +341,7 @@ internal class EarnPickerModel @Inject constructor(
             val result = withTimeoutOrNull(ESTIMATE_TIMEOUT) {
                 depositCapacity.availableMax(
                     productId = request.productId,
-                    params = productParams,
+                    params = paramsOf(request.productId),
                     action = request.action,
                     balance = request.balance,
                 )
@@ -358,8 +362,8 @@ internal class EarnPickerModel @Inject constructor(
         return if (frame.request == request) frame.value else EarnPickerDepositCapacity.Loading
     }
 
-    private fun isAwaitingSelection(chosen: EarnProduct, currencySummaries: List<EarnProductSummary>): Boolean =
-        currencySummaries.none { it.productId == chosen.id }
+    private fun isAwaitingSelection(offerId: EarnProductId, currencySummaries: List<EarnProductSummary>): Boolean =
+        currencySummaries.none { it.productId == offerId }
 
     private fun onShown(shown: Shown?) {
         if (shown == null) {
@@ -375,7 +379,7 @@ internal class EarnPickerModel @Inject constructor(
                     source = params.source,
                     token = params.cryptoCurrency.symbol,
                     product = shown.product.analytics.product,
-                    currentApy = shown.summaries.apyOf(shown.product.id),
+                    currentApy = shown.summaries.apyOf(shown.offerId),
                     products = shown.summaries.size,
                 ),
             )
@@ -424,15 +428,20 @@ internal class EarnPickerModel @Inject constructor(
         selectedId.value = id
     }
 
-    override fun onActionClick(product: EarnProduct, action: EarnAction) {
+    override fun onActionClick(offerId: EarnProductId, action: EarnAction) {
+        val product = registry.find(offerId)
+        if (product == null) {
+            TangemLogger.e("Earn picker: no product for ${offerId.value}, action ${action.id} dropped")
+            return
+        }
         analyticsEventHandler.send(
             EarnPickerAnalyticsEvent.StartEarning(
                 product = product.analytics.product,
-                currentApy = lastShown?.summaries?.apyOf(product.id),
+                currentApy = lastShown?.summaries?.apyOf(offerId),
             ),
         )
         handlers
-            .getOrPut(product.id) { product.actionHandler(productParams, navigator) }
+            .getOrPut(offerId) { product.actionHandler(paramsOf(offerId), navigator) }
             .onActionClick(action)
     }
 
@@ -440,11 +449,16 @@ internal class EarnPickerModel @Inject constructor(
         uiMessageSender.showReason(block)
     }
 
-    override fun onRetryClick(product: EarnProduct) {
+    override fun onRetryClick(offerId: EarnProductId) {
+        val product = registry.find(offerId)
+        if (product == null) {
+            TangemLogger.e("Earn picker: no product for ${offerId.value}, retry dropped")
+            return
+        }
         modelScope.launch {
             appScope.async {
-                product.refresh(productParams).onLeft {
-                    TangemLogger.e("Earn picker: refresh of ${product.id.value} failed", it)
+                product.refresh(paramsOf(offerId)).onLeft {
+                    TangemLogger.e("Earn picker: refresh of ${offerId.value} failed", it)
                 }
             }.await()
             stateRestarts.update { it + 1 }
@@ -465,13 +479,13 @@ internal class EarnPickerModel @Inject constructor(
         val product = current.product
 
         if (ready.apyPeriods.isEmpty()) {
-            TangemLogger.e("Earn picker: ${product.id.value} has an incentive but no APY periods")
+            TangemLogger.e("Earn picker: ${current.offerId.value} has an incentive but no APY periods")
         } else {
             incentiveSheetRequests.tryEmit(
                 EarnIncentiveSheetRequest(
                     rate = ready.rate,
                     periods = ready.apyPeriods,
-                    history = { period -> product.apyHistory(productParams, period) },
+                    history = { period -> product.apyHistory(paramsOf(current.offerId), period) },
                 ),
             )
         }
@@ -513,9 +527,13 @@ internal class EarnPickerModel @Inject constructor(
         router.pop()
     }
 
-    private data class Selection(val product: EarnProduct, val state: EarnProductState)
+    private fun paramsOf(offerId: EarnProductId) =
+        EarnProduct.Params(userWalletId = params.userWalletId, currency = params.cryptoCurrency, productId = offerId)
+
+    private data class Selection(val offerId: EarnProductId, val product: EarnProduct, val state: EarnProductState)
 
     private data class Shown(
+        val offerId: EarnProductId,
         val product: EarnProduct,
         val state: EarnProductState,
         val summaries: List<EarnProductSummary>,

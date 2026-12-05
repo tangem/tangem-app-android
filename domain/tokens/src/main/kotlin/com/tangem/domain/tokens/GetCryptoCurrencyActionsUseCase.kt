@@ -2,6 +2,7 @@ package com.tangem.domain.tokens
 
 import com.tangem.domain.core.lce.Lce
 import com.tangem.domain.exchange.RampStateManager
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -40,6 +41,7 @@ class GetCryptoCurrencyActionsUseCase(
     private val stakingRepository: StakingRepository,
     private val storiesRepository: StoriesRepository,
     private val dispatchers: CoroutineDispatcherProvider,
+    jointSupportedNetworksRepository: JointAccountSupportedNetworksRepository,
 ) {
 
     private val unreachableActionsFactory = UnreachableActionsFactory(
@@ -59,6 +61,7 @@ class GetCryptoCurrencyActionsUseCase(
     private val jointAccountActionsFactory = JointAccountActionsFactory(
         walletManagersFacade = walletManagersFacade,
         rampStateManager = rampManager,
+        supportedNetworksRepository = jointSupportedNetworksRepository,
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,17 +72,20 @@ class GetCryptoCurrencyActionsUseCase(
     ): Flow<TokenActionsState> {
         return when {
             cryptoCurrencyStatus.currency.isJoint -> {
-                getStakingAvailabilityFlow(
-                    userWalletId = userWallet.walletId,
-                    currency = cryptoCurrencyStatus.currency,
-                )
-                    .mapLatest { stakingAvailability ->
-                        jointAccountActionsFactory.create(
-                            userWallet = userWallet,
-                            cryptoCurrencyStatus = cryptoCurrencyStatus,
-                            stakingAvailability = stakingAvailability,
-                        )
-                    }
+                combine(
+                    flow = getStakingAvailabilityFlow(
+                        userWalletId = userWallet.walletId,
+                        currency = cryptoCurrencyStatus.currency,
+                    ),
+                    flow2 = isExpressUnreachableFlow(userWalletId = userWallet.walletId),
+                ) { stakingAvailability, isExpressUnreachable ->
+                    jointAccountActionsFactory.create(
+                        userWallet = userWallet,
+                        cryptoCurrencyStatus = cryptoCurrencyStatus,
+                        stakingAvailability = stakingAvailability,
+                        isExpressUnreachable = isExpressUnreachable,
+                    )
+                }
             }
             cryptoCurrencyStatus.value is CryptoCurrencyStatus.MissedDerivation -> {
                 flowOf(value = MissedDerivationsActionsFactory.create())

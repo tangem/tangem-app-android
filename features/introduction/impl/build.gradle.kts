@@ -16,9 +16,10 @@ dependencies {
     implementation(projects.features.introduction.api)
     implementation(projects.features.pushNotifications.api)
     implementation(projects.features.storiesV2.api)
+    implementation(projects.features.usedesk.api)
+    implementation(projects.features.wallet.api)
 
     /** Core */
-    implementation(projects.common.routing)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)

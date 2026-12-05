@@ -1,7 +1,6 @@
 package com.tangem.features.welcome.impl.model
 
 import com.tangem.common.core.TangemError
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.userwallet.handle
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -30,9 +29,11 @@ import com.tangem.domain.wallets.usecase.GetCompletedBackupsUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.NonBiometricUnlockWalletUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.introduction.AddWalletComponent
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.features.welcome.impl.ui.state.WelcomeUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -61,7 +62,6 @@ internal class WelcomeModel @Inject constructor(
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
     userWalletsFetcherFactory: UserWalletsFetcher.Factory,
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
     private val scanCardProcessor: ScanCardProcessor,
     private val messageSender: UiMessageSender,
     private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
@@ -80,27 +80,10 @@ internal class WelcomeModel @Inject constructor(
         onlyMultiCurrency = false,
         isAuthMode = true,
         isClickableIfLocked = true,
-        onWalletClick = { walletId ->
-            modelScope.launch {
-                val userWallets = userWalletsListRepository.userWalletsSync()
-                val userWallet = userWallets.first { it.walletId == walletId }
-                trackingContextProxy.addContext(userWallet)
-                val signInType = when {
-                    !userWallet.isLocked -> AnalyticsParam.SignInType.NoSecurity
-                    userWallet is UserWallet.Cold -> AnalyticsParam.SignInType.Card
-                    else -> AnalyticsParam.SignInType.AccessCode
-                }
-                analyticsEventHandler.send(
-                    event = SignIn.ButtonWallet(
-                        signInType = signInType,
-                        walletsCount = userWallets.size,
-                    ),
-                )
-                onUserWalletClick(userWallet)
-            }
-        },
+        onWalletClick = ::onWalletClick,
     )
     private val walletsFetcherJobHolder = JobHolder()
+    private val unlockWalletJobHolder = JobHolder()
     private val wallets = MutableStateFlow<ImmutableList<UserWalletItemUM>>(persistentListOf())
     private var isRoutedOut = false
 
@@ -115,8 +98,8 @@ internal class WelcomeModel @Inject constructor(
                 walletsFetcher.userWallets
                     .collectLatest { userWallets ->
                         if (userWallets.isEmpty()) {
-                            val reason = AppRoute.Home.EntryReason.LastWalletForgotten
-                            router.replaceAll(AppRoute.Home(entryReason = reason))
+                            val reason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten
+                            router.replaceAll(IntroductionFeatureEntry(entryReason = reason))
                         }
 
                         wallets.value = userWallets
@@ -133,7 +116,7 @@ internal class WelcomeModel @Inject constructor(
                 userWalletsListRepository.unlockAllWallets()
                     .onRight {
                         isRoutedOut = true
-                        router.replaceAll(AppRoute.Wallet)
+                        router.replaceAll(WalletFeatureEntry)
                     }
                     .onLeft { error ->
                         error.handle(
@@ -172,7 +155,7 @@ internal class WelcomeModel @Inject constructor(
                     modelScope.launch {
                         userWalletsListRepository.unlockAllWallets()
                             .onRight {
-                                router.replaceAll(AppRoute.Wallet)
+                                router.replaceAll(WalletFeatureEntry)
                             }
                             .onLeft { error ->
                                 error.handle(
@@ -195,11 +178,7 @@ internal class WelcomeModel @Inject constructor(
 
     private fun addWalletClick() {
         analyticsEventHandler.send(SignIn.ButtonAddWallet(AnalyticsParam.ScreensSources.SignIn))
-        if (!hotWalletFeatureToggles.isMultipleHotWalletsEnabled) {
-            scanCard()
-        } else {
-            addWalletSheetRequests.tryEmit(Unit)
-        }
+        addWalletSheetRequests.tryEmit(Unit)
     }
 
     inner class AddWalletModelCallbacks : AddWalletComponent.ModelCallbacks {
@@ -250,21 +229,21 @@ internal class WelcomeModel @Inject constructor(
                     ),
                 ).onRight {
                     userWalletsListRepository.select(userWallet.walletId)
-                    router.replaceAll(AppRoute.Wallet)
+                    router.replaceAll(WalletFeatureEntry)
                 }
             }
         }
             .onRight {
                 val route = if (onboardingV2FeatureToggles.isAddressSyncEnabled) {
-                    AppRoute.Onboarding(
+                    OnboardingFeatureEntry(
                         scanResponse = scanResponse,
-                        mode = AppRoute.Onboarding.Mode.AddressSync(
+                        mode = OnboardingFeatureEntry.Mode.AddressSync(
                             userWalletId = userWallet.walletId,
                             isWalletStarted = false,
                         ),
                     )
                 } else {
-                    AppRoute.Wallet
+                    WalletFeatureEntry
                 }
                 router.replaceAll(route)
             }
@@ -277,13 +256,36 @@ internal class WelcomeModel @Inject constructor(
         return wallet is UserWallet.Hot && wallet.isLocked
     }
 
-    private fun onUserWalletClick(userWallet: UserWallet) = modelScope.launch {
+    private fun onWalletClick(walletId: UserWalletId) {
+        // A second tap while the card scan is still running would open one more NFC session
+        if (unlockWalletJobHolder.isActive) return
+
+        modelScope.launch {
+            val userWallets = userWalletsListRepository.userWalletsSync()
+            val userWallet = userWallets.firstOrNull { it.walletId == walletId } ?: return@launch
+            trackingContextProxy.addContext(userWallet)
+            val signInType = when {
+                !userWallet.isLocked -> AnalyticsParam.SignInType.NoSecurity
+                userWallet is UserWallet.Cold -> AnalyticsParam.SignInType.Card
+                else -> AnalyticsParam.SignInType.AccessCode
+            }
+            analyticsEventHandler.send(
+                event = SignIn.ButtonWallet(
+                    signInType = signInType,
+                    walletsCount = userWallets.size,
+                ),
+            )
+            onUserWalletClick(userWallet)
+        }.saveIn(unlockWalletJobHolder)
+    }
+
+    private suspend fun onUserWalletClick(userWallet: UserWallet) {
         if (userWallet.isLocked.not()) {
             // If the wallet is not locked, we can proceed to the wallet screen directly
             userWalletsListRepository.select(userWallet.walletId)
             trackSignInEvent(userWallet, AnalyticsParam.SignInType.NoSecurity)
-            router.replaceAll(AppRoute.Wallet)
-            return@launch
+            router.replaceAll(WalletFeatureEntry)
+            return
         }
 
         if (userWallet is UserWallet.Hot) {
@@ -303,7 +305,7 @@ internal class WelcomeModel @Inject constructor(
             .onRight {
                 isRoutedOut = true
                 userWalletsListRepository.select(userWalletId)
-                router.replaceAll(AppRoute.Wallet)
+                router.replaceAll(WalletFeatureEntry)
             }
             .onLeft { error ->
                 error.handle(
@@ -323,7 +325,7 @@ internal class WelcomeModel @Inject constructor(
             onAlreadyUnlocked = {
                 // this should not happen, as we check for locked state before this
                 specificWalletId?.let { userWalletsListRepository.select(it) }
-                router.replaceAll(AppRoute.Wallet)
+                router.replaceAll(WalletFeatureEntry)
             },
             onUserCancelled = { onUserCancelled() },
             analyticsEventHandler = analyticsEventHandler,

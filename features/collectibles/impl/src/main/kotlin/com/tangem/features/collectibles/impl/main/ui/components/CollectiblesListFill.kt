@@ -36,7 +36,12 @@ internal fun rememberFillerHeight(fill: CollectiblesListFill, isSearchActive: Bo
 }
 
 @Composable
-internal fun rememberListFill(listState: LazyListState, rowCount: Int, hasTabs: Boolean): CollectiblesListFill {
+internal fun rememberListFill(
+    listState: LazyListState,
+    rowCount: Int,
+    hasTabs: Boolean,
+    isSearchActive: Boolean,
+): CollectiblesListFill {
     val density = LocalDensity.current
     val bandBlockHeightPx = with(density) { 64.dp.roundToPx() }
 
@@ -56,14 +61,20 @@ internal fun rememberListFill(listState: LazyListState, rowCount: Int, hasTabs: 
         if (measuredRowHeight > 0) knownRowHeight = measuredRowHeight
     }
 
-    val metrics by remember(listState, rowCount, hasTabs, bandBlockHeightPx, knownRowHeight) {
+    val metrics by remember(listState, rowCount, hasTabs, isSearchActive, bandBlockHeightPx, knownRowHeight) {
         derivedStateOf {
             val info = listState.layoutInfo
             val available = (info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding)
                 .coerceAtLeast(minimumValue = 0)
 
-            val leadingHeight = info.visibleItemsInfo.sumOf { item ->
-                if (item.key == MainListKeys.HEADER || item.key == DiscoveryListKeys.TABS) item.size else 0
+            // In search the leading blocks are on their way off the screen, so the status takes the whole viewport
+            // and leaves the scroll room they need.
+            val leadingHeight = if (isSearchActive) {
+                0
+            } else {
+                info.visibleItemsInfo.sumOf { item ->
+                    if (item.key == MainListKeys.HEADER || item.key == DiscoveryListKeys.TABS) item.size else 0
+                }
             }
 
             val rowsHeight = rowCount * knownRowHeight

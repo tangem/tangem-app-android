@@ -11,5 +11,14 @@ sealed interface WalletLinkError {
     /** Twin cards are not registered with the Tangem Auth Service. */
     data object NotSupported : WalletLinkError
 
-    data class Failed(val reason: String) : WalletLinkError
+    data class Failed(val stage: Stage, val reason: String) : WalletLinkError {
+
+        enum class Stage {
+            Register,
+            Nonce,
+            Prepare,
+            Submit,
+            Forget,
+        }
+    }
 }

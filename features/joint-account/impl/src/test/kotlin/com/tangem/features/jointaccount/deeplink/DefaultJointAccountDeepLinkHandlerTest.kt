@@ -2,12 +2,12 @@ package com.tangem.features.jointaccount.deeplink
 
 import android.net.Uri
 import arrow.core.Either
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.ENTRY_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher
 import com.tangem.domain.account.status.utils.MainExpandedAccountsHolder
@@ -18,8 +18,10 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.test.mock.MockAccounts
 import io.mockk.Runs
@@ -72,7 +74,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         every { router.push(any(), any()) } answers {
             secondArg<(Boolean) -> Unit>().invoke(true)
         }
-        every { router.popTo(any<AppRoute>(), any()) } just Runs
+        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
         every { analyticsEventHandler.send(any()) } just Runs
         every { walletDeepLinkActionTrigger.selectWallet(any()) } just Runs
         every { singleAccountSupplier.filterJointAccount(jointAccount.accountId) } returns flowOf(jointAccount)
@@ -89,7 +91,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
 
         verify {
             router.push(
-                route = AppRoute.JointAccountMembers(
+                route = JointAccountFeatureEntry.JointAccountMembers(
                     userWalletId = userWalletId,
                     cryptoAccountId = jointAccount.accountId.value,
                 ),
@@ -104,7 +106,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         // Arrange
         val jointAccount = MockAccounts.createJointAccount(userWalletId = userWalletId)
         mockUserWallet(userWalletId)
-        every { router.popTo(any<AppRoute>(), any()) } just Runs
+        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
         every { singleAccountSupplier.filterJointAccount(jointAccount.accountId) } returns flowOf(jointAccount)
         coEvery {
             jointAccountCompromisedAlert.showIfCompromised(userWalletId, jointAccount.accountId.value)
@@ -122,7 +124,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify { router.popTo(AppRoute.Wallet, any()) }
+        verify { router.popTo(WalletFeatureEntry, any()) }
         verify(exactly = 0) { router.push(any(), any()) }
     }
 
@@ -130,7 +132,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
     fun `GIVEN entry overview WHEN handle deeplink THEN expand account and pop to Wallet`() = runTest {
         val jointAccount = MockAccounts.createJointAccount(userWalletId = userWalletId)
         mockUserWallet(userWalletId)
-        every { router.popTo(any<AppRoute>(), any()) } answers {
+        every { router.popTo(any<FeatureEntry>(), any()) } answers {
             secondArg<(Boolean) -> Unit>().invoke(true)
         }
         every { analyticsEventHandler.send(any()) } just Runs
@@ -148,7 +150,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         )
         advanceUntilIdle()
 
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify { expandedAccountsHolder.expandAccount(jointAccount.accountId) }
         verify { walletDeepLinkActionTrigger.selectWallet(userWalletId) }
     }
@@ -157,7 +159,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
     fun `GIVEN entry overview AND pop fails WHEN handle deeplink THEN account is not expanded`() = runTest {
         val jointAccount = MockAccounts.createJointAccount(userWalletId = userWalletId)
         mockUserWallet(userWalletId)
-        every { router.popTo(any<AppRoute>(), any()) } answers {
+        every { router.popTo(any<FeatureEntry>(), any()) } answers {
             secondArg<(Boolean) -> Unit>().invoke(false)
         }
         every { analyticsEventHandler.send(any()) } just Runs
@@ -180,7 +182,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
     @Test
     fun `GIVEN unknown account_id WHEN handle deeplink THEN pop to Wallet`() = runTest {
         mockUserWallet(userWalletId)
-        every { router.popTo(any<AppRoute>(), any()) } just Runs
+        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
         every { singleAccountSupplier.filterJointAccount(any<AccountId>()) } returns emptyFlow()
 
         createHandler(
@@ -193,7 +195,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         )
         advanceUntilIdle()
 
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 0) { expandedAccountsHolder.expandAccount(any()) }
         verify(exactly = 0) { walletDeepLinkActionTrigger.selectWallet(any()) }
     }
@@ -219,7 +221,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         // Assert
         verify(exactly = 0) { analyticsEventHandler.send(any()) }
         verify(exactly = 0) { router.push(any(), any()) }
-        verify(exactly = 0) { router.popTo(any<AppRoute>(), any()) }
+        verify(exactly = 0) { router.popTo(any<FeatureEntry>(), any()) }
     }
 
     @Test
@@ -227,7 +229,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         runTest {
             // Arrange
             mockUserWallet(userWalletId)
-            every { router.popTo(any<AppRoute>(), any()) } just Runs
+            every { router.popTo(any<FeatureEntry>(), any()) } just Runs
             every {
                 singleAccountSupplier.filterJointAccount(any<AccountId>())
             } returns emptyFlow()
@@ -245,7 +247,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+            verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
             coVerify(exactly = 0) { singleAccountListFetcher.invoke(any()) }
             coVerify(exactly = 0) { jointAccountListFetcher.invoke(params = any()) }
         }
@@ -255,7 +257,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         // Arrange
         val jointAccount = MockAccounts.createJointAccount(userWalletId = userWalletId)
         mockUserWallet(userWalletId)
-        every { router.popTo(any<AppRoute>(), any()) } answers {
+        every { router.popTo(any<FeatureEntry>(), any()) } answers {
             secondArg<(Boolean) -> Unit>().invoke(true)
         }
         every { analyticsEventHandler.send(any()) } just Runs
@@ -295,7 +297,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
             // Arrange
             val jointAccount = MockAccounts.createJointAccount(userWalletId = userWalletId)
             mockUserWallet(userWalletId)
-            every { router.popTo(any<AppRoute>(), any()) } answers {
+            every { router.popTo(any<FeatureEntry>(), any()) } answers {
                 secondArg<(Boolean) -> Unit>().invoke(true)
             }
             every { analyticsEventHandler.send(any()) } just Runs
@@ -329,7 +331,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
     fun `GIVEN refresh failed AND account missing WHEN handle deeplink THEN redirect to main`() = runTest {
         // Arrange
         mockUserWallet(userWalletId)
-        every { router.popTo(any<AppRoute>(), any()) } just Runs
+        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
         every { singleAccountSupplier.filterJointAccount(any<AccountId>()) } returns emptyFlow()
         coEvery {
             singleAccountListFetcher.invoke(SingleAccountListFetcher.Params(userWalletId))
@@ -348,7 +350,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
     }
 
     @Test
@@ -356,7 +358,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         runTest {
             // Arrange
             every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-            every { router.popTo(any<AppRoute>(), any()) } just Runs
+            every { router.popTo(any<FeatureEntry>(), any()) } just Runs
 
             // Act
             createHandler(
@@ -370,14 +372,14 @@ class DefaultJointAccountDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+            verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
             coVerify(exactly = 0) { resolveAndSelectUserWalletUseCase(any()) }
         }
 
     @Test
     fun `GIVEN non-hex wallet id WHEN handle deeplink THEN pop to Wallet without resolving wallet`() = runTest {
         // Arrange
-        every { router.popTo(any<AppRoute>(), any()) } just Runs
+        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
 
         // Act
         createHandler(
@@ -391,8 +393,91 @@ class DefaultJointAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         coVerify(exactly = 0) { resolveAndSelectUserWalletUseCase(any()) }
+    }
+
+    @Test
+    fun `GIVEN a joint tokens push link without an entry WHEN handle deeplink THEN the creation flow stays closed`() =
+        runTest {
+            // Arrange
+            val jointAccount = MockAccounts.createJointAccount(userWalletId = userWalletId)
+            mockUserWallet(userWalletId)
+            every { singleAccountSupplier.filterJointAccount(jointAccount.accountId) } returns flowOf(jointAccount)
+
+            // Act
+            createHandler(
+                scope = this,
+                queryParams = mapOf(
+                    WALLET_ID_KEY to "011",
+                    ACCOUNT_ID_KEY to jointAccount.accountId.value,
+                    "type" to "joint_tokens",
+                ),
+            )
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { router.push(any(), any()) }
+            verify(exactly = 0) { router.popTo(any<FeatureEntry>(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the creation host without the onboarding path WHEN handle deeplink THEN the creation flow stays closed`() =
+        runTest {
+            // Arrange
+            coEvery { resolveAndSelectUserWalletUseCase(null) } returns null
+
+            // Act
+            createHandler(scope = this, queryParams = emptyMap(), host = CREATION_HOST)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { router.push(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the creation link WHEN handle deeplink THEN the creation flow opens without a wallet`() =
+        runTest {
+            // Arrange
+            coEvery { router.contains(any()) } returns false
+            every { router.push(any<FeatureEntry>(), any()) } just Runs
+
+            // Act
+            createHandler(scope = this, queryParams = emptyMap(), host = CREATION_HOST, path = CREATION_PATH)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { router.push(route = CREATION, onComplete = any()) }
+            coVerify(exactly = 0) { resolveAndSelectUserWalletUseCase(any()) }
+        }
+
+    @Test
+    fun `GIVEN the creation flow opened by the link is in the stack WHEN handle deeplink THEN nothing is pushed`() =
+        runTest {
+            // Arrange
+            coEvery { router.contains(CREATION) } returns true
+
+            // Act
+            createHandler(scope = this, queryParams = emptyMap(), host = CREATION_HOST, path = CREATION_PATH)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
+        }
+
+    @Test
+    fun `GIVEN feature toggle disabled WHEN handle the creation link THEN redirect to main`() = runTest {
+        // Arrange
+        every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
+        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
+
+        // Act
+        createHandler(scope = this, queryParams = emptyMap(), host = CREATION_HOST, path = CREATION_PATH)
+        advanceUntilIdle()
+
+        // Assert
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
+        verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
     }
 
     private fun mockUserWallet(userWalletId: UserWalletId) {
@@ -404,6 +489,8 @@ class DefaultJointAccountDeepLinkHandlerTest {
         scope: CoroutineScope,
         queryParams: Map<String, String>,
         isFromOnNewIntent: Boolean = false,
+        host: String = ACCOUNT_HOST,
+        path: List<String> = emptyList(),
     ) {
         DefaultJointAccountDeepLinkHandler(
             resolveAndSelectUserWalletUseCase = resolveAndSelectUserWalletUseCase,
@@ -417,12 +504,26 @@ class DefaultJointAccountDeepLinkHandlerTest {
             jointAccountCompromisedAlert = jointAccountCompromisedAlert,
         ).handle(
             request = DeepLinkRequest(
-                uri = mockk<Uri>(),
+                uri = mockk<Uri> {
+                    every { scheme } returns "tangem"
+                    every { this@mockk.host } returns host
+                    every { pathSegments } returns path
+                },
                 queryParams = queryParams,
                 scope = scope,
                 isFromOnNewIntent = isFromOnNewIntent,
                 router = router,
             ),
+        )
+    }
+
+    private companion object {
+        const val ACCOUNT_HOST = "joint_account"
+        const val CREATION_HOST = "joint-account"
+        val CREATION_PATH = listOf("onboarding")
+        val CREATION = JointAccountFeatureEntry.JointAccountCreation(
+            userWalletId = null,
+            source = JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink,
         )
     }
 }

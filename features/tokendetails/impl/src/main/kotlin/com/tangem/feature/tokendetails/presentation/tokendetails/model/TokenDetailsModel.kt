@@ -7,9 +7,9 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.deeplink.MarketingDeeplink
-import com.tangem.common.routing.deeplink.resolveMarketingDeeplink
+import com.tangem.features.onramp.OnrampFeatureEntry
+import com.tangem.features.onramp.deeplink.MarketingDeeplink
+import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.common.ui.bottomsheet.receive.AddressModel
 import com.tangem.common.ui.bottomsheet.receive.mapToAddressModels
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
@@ -31,6 +31,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds.image.DeviceIconUM
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -38,6 +39,7 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.haptic.TangemHapticEffect
 import com.tangem.core.ui.haptic.VibratorHapticManager
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.account.status.usecase.IsAccountsModeEnabledUseCase
 import com.tangem.domain.account.status.usecase.IsCryptoCurrencyCouldHideUseCase
@@ -112,6 +114,8 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.state.transform
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.marketing.api.MarketingBannerRequest
 import com.tangem.features.rating.RatingComponent
+import com.tangem.features.send.api.SendFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tokendetails.ExpressTransactionsEvent
 import com.tangem.features.tokendetails.ExpressTransactionsEventListener
 import com.tangem.features.tokendetails.TokenDetailsComponent
@@ -705,7 +709,7 @@ internal class TokenDetailsModel @Inject constructor(
         warnAboutBackupErrorOrProceed {
             modelScope.launch {
                 router.push(
-                    AppRoute.Onramp(
+                    OnrampFeatureEntry.Onramp(
                         userWalletId = userWallet.walletId,
                         currency = status.currency,
                         source = OnrampSource.TOKEN_DETAILS,
@@ -726,7 +730,7 @@ internal class TokenDetailsModel @Inject constructor(
         )
         warnAboutBackupErrorOrProceed {
             router.push(
-                AppRoute.Onramp(
+                OnrampFeatureEntry.Onramp(
                     source = OnrampSource.TOKEN_DETAILS,
                     userWalletId = userWalletId,
                     currency = cryptoCurrency,
@@ -747,7 +751,7 @@ internal class TokenDetailsModel @Inject constructor(
         )
         warnAboutBackupErrorOrProceed {
             router.push(
-                AppRoute.Onramp(
+                OnrampFeatureEntry.Onramp(
                     source = OnrampSource.TOKEN_DETAILS,
                     userWalletId = userWalletId,
                     currency = cryptoCurrency,
@@ -841,7 +845,7 @@ internal class TokenDetailsModel @Inject constructor(
     }
 
     private fun sendCurrency() {
-        val route = AppRoute.SendEntryPoint(
+        val route = SendFeatureEntry.SendEntryPoint(
             currency = cryptoCurrency,
             userWalletId = userWallet.walletId,
         )
@@ -986,7 +990,7 @@ internal class TokenDetailsModel @Inject constructor(
         }
 
         router.push(
-            AppRoute.SendEntryPoint(
+            SendFeatureEntry.SendEntryPoint(
                 userWalletId = userWalletId,
                 currency = cryptoCurrency,
                 shouldStartWithSwap = true,
@@ -1023,14 +1027,14 @@ internal class TokenDetailsModel @Inject constructor(
         }
     }
 
-    private fun swapRoute(): AppRoute.Swap = AppRoute.Swap(
+    private fun swapRoute(): SwapFeatureEntry = SwapFeatureEntry(
         fromCryptoCurrency = cryptoCurrency,
         userWalletId = userWalletId,
         screenSource = AnalyticsParam.ScreensSources.Token.value,
         fromCurrencyPosition = if (account is Account.Joint) {
-            AppRoute.Swap.CurrencyPosition.TO
+            SwapFeatureEntry.CurrencyPosition.TO
         } else {
-            AppRoute.Swap.CurrencyPosition.ANY
+            SwapFeatureEntry.CurrencyPosition.ANY
         },
     )
 
@@ -1171,6 +1175,17 @@ internal class TokenDetailsModel @Inject constructor(
 
     override fun onCloseRentInfoNotification() {
         uiState.value = stateFactory.getStateWithRemovedRentNotification()
+    }
+
+    private fun onAddFundsLongClick() {
+        val copiedMessage = onCopyAddress() ?: return
+        uiMessageSender.send(
+            TangemToastMessage(
+                label = copiedMessage,
+                appearance = TangemToast.Appearance.Success,
+                isClosable = false,
+            ),
+        )
     }
 
     override fun onCopyAddress(): TextReference? {
@@ -1723,7 +1738,7 @@ internal class TokenDetailsModel @Inject constructor(
         redesignStateController.update(
             BindAddFundsActionButtonTransformer(
                 onClick = ::onAddFundsClick,
-                onLongClick = { onCopyAddress() },
+                onLongClick = ::onAddFundsLongClick,
             ),
         )
         redesignStateController.update(BindTransferActionButtonTransformer(onClick = ::onTransferClick))

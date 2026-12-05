@@ -17,6 +17,7 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.express.models.ExpressError
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.AssetRequirementsCondition
 import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedForNetwork
@@ -50,6 +51,7 @@ internal class SwapNotificationsFactory(
     private val isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork,
     private val appCurrencyProvider: Provider<AppCurrency> = Provider { AppCurrency.Default },
     private val predictionTopUpLimitsProvider: Provider<PredictionTopUpLimits?> = Provider { null },
+    private val isLiquidityWordingProvider: Provider<Boolean> = Provider { false },
 ) {
 
     fun getGeneralErrorStateNotifications(
@@ -202,12 +204,10 @@ internal class SwapNotificationsFactory(
     }
 
     private fun MutableList<NotificationUM>.maybeAddPriceImpactNotification(priceImpact: PriceImpact) {
-        if (priceImpact.amountSignificance == PriceImpact.AmountSignificance.LOW) return
-
-        val notification = when (priceImpact.type) {
-            PriceImpact.Type.HIGH -> SwapNotificationUM.Warning.TradeTooHigh
-            PriceImpact.Type.MEDIUM -> SwapNotificationUM.Warning.HighPriceImpact
-            else -> return
+        val notification = when (val warning = priceImpact.warningOrNull(isLiquidityWordingProvider())) {
+            is PriceImpactWarning.Moderate -> SwapNotificationUM.Warning.HighPriceImpact(warning)
+            is PriceImpactWarning.Severe -> SwapNotificationUM.Warning.TradeTooHigh(warning)
+            null -> return
         }
 
         add(notification)

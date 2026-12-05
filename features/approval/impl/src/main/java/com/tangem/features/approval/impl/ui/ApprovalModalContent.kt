@@ -14,8 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.*
-import androidx.compose.ui.node.LayoutModifierNode
-import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
@@ -23,7 +21,6 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -34,6 +31,7 @@ import com.tangem.core.ui.ds.contextmenu.TangemContextMenu
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenuCheckboxItem
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
@@ -186,7 +184,7 @@ internal fun ApprovalRows(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .intrinsicsFromLastMeasure(),
+                        .modalHeightFromMeasure(),
                 )
                 if (feeNote != null) {
                     Text(
@@ -237,52 +235,6 @@ internal fun ApprovalConfirmButton(
         )
     }
 }
-
-// region TEMPORARY WORKAROUND FOR FEE SELECTOR
-private const val UNMEASURED = 0
-
-/**
- * Answers intrinsic height queries with the height of the last measure and never forwards them to the child.
- *
- * The legacy fee block contains `EllipsisText`, a `SubcomposeLayout`, which throws when
- * [com.tangem.core.ui.ds2.modal.TangemModal] probes the content's `minIntrinsicHeight`. Before the first
- * measure the row reports 0; the modal's `reportMeasuredHeight` then re-measures the card with the real height.
- */
-private fun Modifier.intrinsicsFromLastMeasure(): Modifier = this then IntrinsicsFromLastMeasureElement
-
-private object IntrinsicsFromLastMeasureElement : ModifierNodeElement<IntrinsicsFromLastMeasureNode>() {
-
-    override fun create() = IntrinsicsFromLastMeasureNode()
-
-    override fun update(node: IntrinsicsFromLastMeasureNode) = Unit
-
-    override fun hashCode(): Int = "intrinsicsFromLastMeasure".hashCode()
-
-    override fun equals(other: Any?): Boolean = other === this
-}
-
-private class IntrinsicsFromLastMeasureNode : LayoutModifierNode, Modifier.Node() {
-
-    private var measuredHeight by mutableIntStateOf(UNMEASURED)
-
-    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
-        val placeable = measurable.measure(constraints)
-        if (measuredHeight != placeable.height) measuredHeight = placeable.height
-        return layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-    }
-
-    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
-        measuredHeight
-
-    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
-        measuredHeight
-
-    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int = 0
-
-    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int = 0
-}
-
-// endregion
 
 @Preview(showBackground = true)
 @Preview(showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)

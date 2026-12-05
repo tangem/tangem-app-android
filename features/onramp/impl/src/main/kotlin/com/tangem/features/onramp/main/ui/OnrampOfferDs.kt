@@ -11,9 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.tangem.core.ui.components.*
@@ -33,11 +35,15 @@ import com.tangem.utils.annotations.RemoveWithToggle
 @Composable
 @RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 internal fun OnrampAllOffersButtonDs(config: OnrampAllOffersButtonConfig) {
+    val focusManager = LocalFocusManager.current
     TangemButton(
         modifier = Modifier.fillMaxWidth(),
         variant = TangemButton.Variant.Secondary,
         text = config.title,
-        onClick = config.onClick,
+        onClick = {
+            focusManager.clearFocus()
+            config.onClick()
+        },
     )
 }
 
@@ -84,6 +90,7 @@ internal fun OfferDs(onrampOfferUM: OnrampOfferUM, modifier: Modifier = Modifier
             PaymentBlockInOfferDs(
                 paymentMethod = onrampOfferUM.paymentMethod,
                 providerName = onrampOfferUM.providerName,
+                providerImageUrl = onrampOfferUM.providerImageUrl,
             )
         }
     }
@@ -91,7 +98,7 @@ internal fun OfferDs(onrampOfferUM: OnrampOfferUM, modifier: Modifier = Modifier
 
 @Composable
 @RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-private fun PaymentBlockInOfferDs(paymentMethod: OnrampPaymentMethod, providerName: String) {
+private fun PaymentBlockInOfferDs(paymentMethod: OnrampPaymentMethod, providerName: String, providerImageUrl: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             modifier = Modifier
@@ -108,8 +115,19 @@ private fun PaymentBlockInOfferDs(paymentMethod: OnrampPaymentMethod, providerNa
 
         SpacerW(8.dp)
 
+        if (providerImageUrl.isNotBlank()) {
+            AsyncImage(
+                model = providerImageUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(CircleShape),
+            )
+            SpacerW(2.dp)
+        }
+
         Text(
-            text = stringResourceSafe(R.string.onramp_via_provider, providerName),
+            text = providerName,
             style = TangemTheme.typography3.caption.medium,
             color = TangemTheme.colors3.text.secondary,
             modifier = Modifier.testTag(OnrampOffersBlockTestTags.PROVIDER_NAME),
@@ -128,10 +146,8 @@ private fun PaymentBlockInOfferDs(paymentMethod: OnrampPaymentMethod, providerNa
 
         SubcomposeAsyncImage(
             modifier = Modifier
-                .size(16.dp)
-                .clip(CircleShape)
+                .sizeIn(maxWidth = 38.dp, maxHeight = 16.dp)
                 .testTag(OnrampOffersBlockTestTags.PAYMENT_METHOD_ICON),
-            alignment = Alignment.CenterEnd,
             model = ImageRequest.Builder(context = LocalContext.current)
                 .data(paymentMethod.themedImageUrl())
                 .crossfade(enable = true)

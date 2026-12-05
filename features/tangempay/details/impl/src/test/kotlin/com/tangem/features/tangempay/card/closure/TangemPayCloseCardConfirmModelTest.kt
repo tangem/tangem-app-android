@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.closure
 
+import com.tangem.features.tangempay.tangemPayCard
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -62,7 +63,7 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
         @ProvideTestModels
         fun `GIVEN card WHEN model created THEN popup opening reported with card state`(model: InitModel) = runTest {
             // Act
-            createModel(card = model.card, canFreeze = model.canFreeze)
+            createModel(card = model.card, canFreeze = model.canFreeze, isOnlyCard = model.isOnlyCard)
             advanceUntilIdle()
 
             // Assert
@@ -76,7 +77,11 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
         fun `GIVEN card WHEN model created THEN confirmation shows the card and its actions`(model: InitModel) =
             runTest {
                 // Act
-                val confirmModel = createModel(card = model.card, canFreeze = model.canFreeze)
+                val confirmModel = createModel(
+                    card = model.card,
+                    canFreeze = model.canFreeze,
+                    isOnlyCard = model.isOnlyCard,
+                )
                 advanceUntilIdle()
 
                 // Assert
@@ -90,13 +95,10 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
                 expectedCardState = CardState.Active,
                 expectedModal = ModalState(
                     content = confirmContent(
-                        cardTitle = "Travel ••1234",
+                        title = cardTitle("Travel ••1234"),
                         description = R.string.tangempay_close_card_sheet_description_with_freeze_hint,
                     ),
-                    buttons = listOf(
-                        ButtonState(R.string.tangempay_close_card_sheet_confirm, TangemButton.Variant.Secondary),
-                        ButtonState(R.string.tangempay_close_card_sheet_freeze_instead, TangemButton.Variant.Primary),
-                    ),
+                    buttons = FREEZE_INSTEAD_BUTTONS,
                 ),
             ),
             InitModel(
@@ -105,13 +107,36 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
                 expectedCardState = CardState.Frozen,
                 expectedModal = ModalState(
                     content = confirmContent(
-                        cardTitle = "••1234",
+                        title = cardTitle("••1234"),
                         description = R.string.tangempay_close_card_sheet_description,
                     ),
-                    buttons = listOf(
-                        ButtonState(R.string.tangempay_close_card_sheet_confirm, TangemButton.Variant.Secondary),
-                        ButtonState(R.string.tangempay_close_card_sheet_keep, TangemButton.Variant.Primary),
+                    buttons = KEEP_CARD_BUTTONS,
+                ),
+            ),
+            InitModel(
+                card = CARD.copy(name = "Travel"),
+                canFreeze = true,
+                isOnlyCard = true,
+                expectedCardState = CardState.Active,
+                expectedModal = ModalState(
+                    content = confirmContent(
+                        title = ONLY_CARD_TITLE,
+                        description = R.string.tangempay_close_card_sheet_description_with_freeze_hint,
                     ),
+                    buttons = FREEZE_INSTEAD_BUTTONS,
+                ),
+            ),
+            InitModel(
+                card = CARD,
+                canFreeze = false,
+                isOnlyCard = true,
+                expectedCardState = CardState.Frozen,
+                expectedModal = ModalState(
+                    content = confirmContent(
+                        title = ONLY_CARD_TITLE,
+                        description = R.string.tangempay_close_card_sheet_description,
+                    ),
+                    buttons = KEEP_CARD_BUTTONS,
                 ),
             ),
         )
@@ -221,7 +246,7 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
 
             // Assert
             verify(exactly = 1) { closeCoordinator.onCloseErrorDismissed() }
-            verify(exactly = 0) { closeCoordinator.contactSupport(any(), any()) }
+            verify(exactly = 0) { closeCoordinator.contactSupport(any()) }
             assertThat(hostScope.dismissCount).isEqualTo(1)
         }
 
@@ -235,7 +260,7 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
                 model.state.value.buttons.first().onClick(hostScope)
 
                 // Assert
-                verify(exactly = 1) { closeCoordinator.contactSupport(USER_WALLET_ID, CUSTOMER_ID) }
+                verify(exactly = 1) { closeCoordinator.contactSupport(CARD) }
                 verify(exactly = 0) { closeCoordinator.onCloseErrorDismissed() }
                 assertThat(hostScope.dismissCount).isEqualTo(1)
             }
@@ -325,9 +350,15 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
     private fun TestScope.createModel(
         card: TangemPayClosingCard = CARD,
         canFreeze: Boolean = true,
+        isOnlyCard: Boolean = false,
     ): TangemPayCloseCardConfirmModel = TangemPayCloseCardConfirmModel(
         paramsContainer = MutableParamsContainer(
-            TangemPayCloseCardConfirmComponent.Params(listener = listener, card = card, canFreeze = canFreeze),
+            TangemPayCloseCardConfirmComponent.Params(
+                listener = listener,
+                card = card,
+                canFreeze = canFreeze,
+                isOnlyCard = isOnlyCard,
+            ),
         ),
         dispatchers = createTestingCoroutineDispatcherProvider(),
         closeCoordinator = closeCoordinator,
@@ -344,18 +375,22 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
         buttons = buttons.map { ButtonState(text = it.text, variant = it.variant, isLoading = it.isLoading) },
     )
 
-    private fun confirmContent(cardTitle: String, description: Int) = TangemModalContentUM.Status(
+    private fun confirmContent(title: TextReference, description: Int) = TangemModalContentUM.Status(
         variant = TangemModalStatus.Variant.Error,
-        title = resourceReference(R.string.tangempay_close_card_sheet_title, wrappedList(cardTitle)),
+        title = title,
         description = resourceReference(description),
         asset = TangemModalContentUM.Status.Asset.Glyph(Icons.ic_error_28),
     )
+
+    private fun cardTitle(card: String): TextReference =
+        resourceReference(R.string.tangempay_close_card_sheet_title, wrappedList(card))
 
     internal data class InitModel(
         val card: TangemPayClosingCard,
         val canFreeze: Boolean,
         val expectedCardState: CardState,
         val expectedModal: ModalState,
+        val isOnlyCard: Boolean = false,
     )
 
     internal data class ModalState(val content: TangemModalContentUM, val buttons: List<ButtonState>)
@@ -382,10 +417,19 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
 
         val CARD = TangemPayClosingCard(
             userWalletId = USER_WALLET_ID,
-            cardId = "card_1",
+            card = tangemPayCard(id = "card_1", lastDigits = "1234"),
             customerId = CUSTOMER_ID,
             name = null,
-            lastDigits = "1234",
+        )
+
+        val ONLY_CARD_TITLE = resourceReference(R.string.tangempay_close_card_sheet_title_only_card)
+        val FREEZE_INSTEAD_BUTTONS = listOf(
+            ButtonState(R.string.tangempay_close_card_sheet_confirm, TangemButton.Variant.Secondary),
+            ButtonState(R.string.tangempay_close_card_sheet_freeze_instead, TangemButton.Variant.Primary),
+        )
+        val KEEP_CARD_BUTTONS = listOf(
+            ButtonState(R.string.tangempay_close_card_sheet_confirm, TangemButton.Variant.Secondary),
+            ButtonState(R.string.tangempay_close_card_sheet_keep, TangemButton.Variant.Primary),
         )
     }
 }

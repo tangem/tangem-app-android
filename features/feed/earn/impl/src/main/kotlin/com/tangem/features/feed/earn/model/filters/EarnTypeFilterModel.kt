@@ -6,7 +6,6 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.domain.earn.model.EarnFilterType
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.components.EarnTypeFilterComponent
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.analytics.FilterTypeAnalytic
@@ -27,7 +26,6 @@ import javax.inject.Inject
 internal class EarnTypeFilterModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val analyticsEventHandler: AnalyticsEventHandler,
-    private val earnFeatureToggles: EarnFeatureToggles,
     paramsContainer: ParamsContainer,
 ) : Model() {
 
@@ -44,9 +42,7 @@ internal class EarnTypeFilterModel @Inject constructor(
 
     private fun configureState(selected: EarnFilterType): EarnFilterByTypeBottomSheetContentUM {
         return EarnFilterByTypeBottomSheetContentUM(
-            options = EarnFilterTypeUM.entries
-                .filter { it != EarnFilterTypeUM.Vaults || earnFeatureToggles.isEarnEnabled }
-                .toImmutableList(),
+            options = EarnFilterTypeUM.entries.toImmutableList(),
             selectedOption = EarnFilterTypeConverter().convert(selected),
             onOptionClick = ::handleOnOptionClick,
         )

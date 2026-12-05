@@ -90,17 +90,17 @@ internal class CheckHotWalletBalanceThresholdUseCaseTest {
     }
 
     private fun provideTestModels() = listOf(
-        BalanceModel(amount = "5000", expected = true),
-        BalanceModel(amount = "4999.99", expected = false),
-        // 4,500 EUR at 0.9 EUR per USD is 5,000 USD
-        BalanceModel(amount = "4500", tokens = listOf(eurBitcoin()), expected = true),
-        BalanceModel(amount = "4499", tokens = listOf(eurBitcoin()), expected = false),
-        // The dust token's rounded prices imply 2 USD per EUR, which would put 3,000 EUR at 6,000 USD
-        BalanceModel(amount = "3000", tokens = listOf(eurDust(), eurBitcoin()), expected = false),
-        BalanceModel(amount = "4500", tokens = listOf(eurDust(), eurBitcoin()), expected = true),
+        BalanceModel(amount = "100", expected = true),
+        BalanceModel(amount = "99.99", expected = false),
+        // 90 EUR at 0.9 EUR per USD is 100 USD
+        BalanceModel(amount = "90", tokens = listOf(eurBitcoin()), expected = true),
+        BalanceModel(amount = "89.99", tokens = listOf(eurBitcoin()), expected = false),
+        // The dust token's rounded prices imply 2 USD per EUR, which would put 60 EUR at 120 USD
+        BalanceModel(amount = "60", tokens = listOf(eurDust(), eurBitcoin()), expected = false),
+        BalanceModel(amount = "90", tokens = listOf(eurDust(), eurBitcoin()), expected = true),
         // The store already holds a quote in another currency than the balance was summed in
         BalanceModel(
-            amount = "4500",
+            amount = "90",
             tokens = listOf(TokenModel(balanceRate = BigDecimal("90"), storedQuote = quoteData("9000", "100"))),
             expected = false,
         ),
@@ -111,7 +111,7 @@ internal class CheckHotWalletBalanceThresholdUseCaseTest {
             expected = false,
         ),
         // A custom token has no quote and doesn't take part in the conversion
-        BalanceModel(amount = "4500", tokens = listOf(TokenModel(rawId = null), eurBitcoin()), expected = true),
+        BalanceModel(amount = "90", tokens = listOf(TokenModel(rawId = null), eurBitcoin()), expected = true),
     )
 
     private fun provideNotFreshBalances() = listOf(

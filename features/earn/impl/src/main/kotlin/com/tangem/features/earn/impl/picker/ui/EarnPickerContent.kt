@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.media.VideoSurfaceState
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeSourceTangem
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.fade.TangemFade
@@ -83,7 +83,6 @@ import com.tangem.features.earn.impl.ui.EarnDetailRow
 import com.tangem.features.earn.impl.ui.EarnIncentiveBadge
 import com.tangem.features.earn.impl.ui.EarnIncentiveUM
 import com.tangem.features.earn.product.api.product.EarnBlock
-import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.session.EarnAction
@@ -476,15 +475,7 @@ private fun Footer(cta: TangemButtonUM, modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        TangemButton(
-            modifier = Modifier.fillMaxWidth(),
-            size = TangemButton.Size.X12,
-            text = cta.text,
-            isEnabled = cta.isEnabled,
-            isDimmed = cta.isDimmed,
-            isLoading = cta.isLoading,
-            onClick = cta.onClick,
-        )
+        TangemButton(buttonUM = cta, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -557,10 +548,10 @@ private object PreviewData {
     )
     private val intents = object : EarnPickerClickIntents {
         override fun onProductClick(id: EarnProductId) = Unit
-        override fun onActionClick(product: EarnProduct, action: EarnAction) = Unit
+        override fun onActionClick(offerId: EarnProductId, action: EarnAction) = Unit
         override fun onBlockedClick(block: EarnBlock) = Unit
         override fun onAddFundsClick() = Unit
-        override fun onRetryClick(product: EarnProduct) = Unit
+        override fun onRetryClick(offerId: EarnProductId) = Unit
         override fun onOverviewRetryClick() = Unit
         override fun onIncentiveClick() = Unit
         override fun onTabClick(tab: EarnPickerTab) = Unit

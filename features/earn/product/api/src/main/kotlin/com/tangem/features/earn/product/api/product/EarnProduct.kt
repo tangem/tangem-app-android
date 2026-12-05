@@ -26,6 +26,10 @@ interface EarnProduct {
 
     val analytics: EarnProductAnalytics
 
+    /** The product offers several variants per currency (`<id>:<variant>`), so its plain [id] names none of them */
+    val hasVariants: Boolean
+        get() = false
+
     /** Documents of the provider the confirmation asks the user to agree with; `null` hides the line */
     val legal: EarnLegal?
         get() = null
@@ -52,7 +56,8 @@ interface EarnProduct {
      */
     fun actionHandler(params: Params, navigator: EarnNavigator): EarnActionHandler
 
-    data class Params(val userWalletId: UserWalletId, val currency: CryptoCurrency)
+    /** @property productId the offer the screen shows: equals [id] for a product with a single offer per currency */
+    data class Params(val userWalletId: UserWalletId, val currency: CryptoCurrency, val productId: EarnProductId)
 }
 
 fun interface EarnActionHandler {
@@ -60,9 +65,12 @@ fun interface EarnActionHandler {
     fun onActionClick(action: EarnAction)
 }
 
-/** @property loadingCurrencies still loading: Earn screens wait for them instead of settling without this product */
+/**
+ * @property byCurrency the offers of the product for each currency, one chip of the Yield Picker each
+ * @property loadingCurrencies still loading: Earn screens wait for them instead of settling without this product
+ */
 data class EarnSummaries(
-    val byCurrency: Map<CryptoCurrency.ID, EarnProductSummary>,
+    val byCurrency: Map<CryptoCurrency.ID, List<EarnProductSummary>>,
     val loadingCurrencies: Set<CryptoCurrency.ID> = emptySet(),
 )
 

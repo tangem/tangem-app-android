@@ -4,4 +4,5 @@ enum class TangemPayEntryPoint {
     BANNER,
     DETAILS,
     DEEPLINK,
+    ALL_SERVICES,
 }

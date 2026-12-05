@@ -48,7 +48,7 @@ internal fun CryptoChartScrubber(
             if (point == null) {
                 null
             } else {
-                val price = formatPrice(point.price, maxOf(MIN_READOUT_DECIMALS, current.scale.fractionDigits(11)))
+                val price = formatPrice(point.price, maxOf(MIN_READOUT_DECIMALS, current.scale.fractionDigits))
                 price + "\n" + formatTime(point.timestampMillis)
             }
         }

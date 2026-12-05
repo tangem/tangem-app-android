@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.main.model
 import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
+import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -27,10 +28,12 @@ import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.domain.models.account.OwnerKeyIndex
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
 import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.main.JointAccountMembersUM
+import com.tangem.features.jointaccount.main.JointAccountMembersUM.SlotStatusUM
 import com.tangem.features.jointaccount.main.converter.JointAccountToMembersUMConverter
 import com.tangem.features.jointaccount.main.entity.JointAccountMembersSheetConfig
 import com.tangem.features.jointaccount.main.entity.MemberCardConfig
@@ -111,6 +114,8 @@ internal class JointAccountMembersModel @Inject constructor(
 
     private var lastSeenStatus: JointAccount.Status? = null
 
+    private val isAccountForming = MutableStateFlow(false)
+
     private val resolvedAccountFlow: Flow<JointAccount?> = compromiseWatcher.verified(
         userWalletId = params.userWalletId,
         accounts = jointAccountListSupplier(userWalletId = params.userWalletId)
@@ -118,7 +123,7 @@ internal class JointAccountMembersModel @Inject constructor(
                 accounts.firstOrNull { params.cryptoAccountId == null || it.cryptoAccountId == params.cryptoAccountId }
             }
             .distinctUntilChanged(),
-        onCompromised = params.onCloseFlow,
+        onCompromised = params.compromiseCallback::onCompromised,
     )
 
     private val converterCallbacks = JointAccountToMembersUMConverter.Callbacks(
@@ -141,7 +146,7 @@ internal class JointAccountMembersModel @Inject constructor(
     }
 
     fun onPushPermissionResult(result: PushPermissionResult) {
-        pushPermissionPrompt.onSystemRequestResult(result)
+        modelScope.launch { pushPermissionPrompt.onSystemRequestResult(result) }
     }
 
     fun onPause() {
@@ -152,6 +157,7 @@ internal class JointAccountMembersModel @Inject constructor(
     private fun observeAccount() {
         resolvedAccountFlow
             .onEach(::leaveOnActivation)
+            .onEach { account -> isAccountForming.value = account?.status in FORMING_STATUSES }
             .onEach(::promptPushPermissionOnce)
             .flatMapLatest { account ->
                 if (account == null) return@flatMapLatest flowOf(null)
@@ -279,9 +285,13 @@ internal class JointAccountMembersModel @Inject constructor(
      * cold start, a failed refresh) must poll too, or it could never recover; [pollingCoordinator] paces itself.
      */
     private fun subscribePolling() {
-        isResumed
-            .flatMapLatest { resumed ->
-                if (resumed) pollingCoordinator.poll(walletId = params.userWalletId) else emptyFlow()
+        combine(isResumed, isAccountForming, ::Pair)
+            .flatMapLatest { (resumed, isForming) ->
+                if (resumed) {
+                    pollingCoordinator.poll(walletId = params.userWalletId, isFormingAccountShown = isForming)
+                } else {
+                    emptyFlow()
+                }
             }
             .launchIn(modelScope)
     }
@@ -298,6 +308,7 @@ internal class JointAccountMembersModel @Inject constructor(
     // region Clicks
     fun onShareInviteClick(message: String) {
         inviteSharing.share(message = message)
+        bottomSheetNavigation.dismiss()
     }
 
     fun onCopyAddressClick(address: String) {
@@ -319,7 +330,12 @@ internal class JointAccountMembersModel @Inject constructor(
     }
 
     /** A live invite is reissued too: the backend retires the old code. A refused slot only redraws from the list */
-    private fun onInviteClick(cryptoAccountId: String, slot: Int, accountName: TextReference) {
+    private fun onInviteClick(
+        cryptoAccountId: String,
+        slot: Int,
+        accountName: TextReference,
+        slotStatus: SlotStatusUM,
+    ) {
         val accountId = AccountId
             .forJointAccount(userWalletId = params.userWalletId, value = cryptoAccountId)
             .getOrNull()
@@ -327,7 +343,9 @@ internal class JointAccountMembersModel @Inject constructor(
         if (!issuingSlot.compareAndSet(expect = null, update = slot)) return
 
         modelScope.launch {
-            if (ensureWalletLinked()) issueInvite(accountId = accountId, slot = slot, accountName = accountName)
+            if (ensureWalletLinked()) {
+                issueInvite(accountId = accountId, slot = slot, accountName = accountName, slotStatus = slotStatus)
+            }
             issuingSlot.value = null
         }
     }
@@ -338,9 +356,17 @@ internal class JointAccountMembersModel @Inject constructor(
         return ensureWalletLinkedUseCase(userWallet)
     }
 
-    private suspend fun issueInvite(accountId: AccountId, slot: Int, accountName: TextReference) {
+    private suspend fun issueInvite(
+        accountId: AccountId,
+        slot: Int,
+        accountName: TextReference,
+        slotStatus: SlotStatusUM,
+    ) {
         issueJointAccountInviteUseCase(accountId = accountId, slot = slot)
             .onRight { invite ->
+                slotStatus.toAnalytics()?.let { status ->
+                    analyticsEventHandler.send(JointAccountAnalyticsEvent.InviteIssued(slotStatus = status))
+                }
                 bottomSheetNavigation.activate(
                     JointAccountMembersSheetConfig.InviteMember(
                         message = inviteSharing.message(inviteId = invite.id, accountName = accountName),
@@ -389,4 +415,16 @@ internal class JointAccountMembersModel @Inject constructor(
         val ownAddress: String?,
     )
     // endregion
+
+    private companion object {
+        val FORMING_STATUSES = setOf(JointAccount.Status.PENDING, JointAccount.Status.CONFIRMING)
+    }
+}
+
+/** A member's slot offers no invite, so it has no status to report */
+private fun SlotStatusUM.toAnalytics(): JointAccountAnalyticsEvent.SlotStatus? = when (this) {
+    SlotStatusUM.NotInvited -> JointAccountAnalyticsEvent.SlotStatus.NotInvited
+    is SlotStatusUM.Invited -> JointAccountAnalyticsEvent.SlotStatus.Invited
+    SlotStatusUM.Expired -> JointAccountAnalyticsEvent.SlotStatus.InviteExpired
+    SlotStatusUM.WaitingToJoin -> null
 }

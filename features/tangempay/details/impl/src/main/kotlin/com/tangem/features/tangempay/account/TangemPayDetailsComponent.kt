@@ -22,12 +22,14 @@ import com.tangem.features.promobanners.api.PromoBannersBlockComponent
 import com.tangem.features.tangempay.addfunds.TangemPayAddFundsComponent
 import com.tangem.features.tangempay.addfunds.va.bank.DefaultTangemPayBankingDetailsErrorComponent
 import com.tangem.features.tangempay.common.userWalletId
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComponent
 import com.tangem.features.tangempay.components.TangemPayDetailsContainerComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
 import com.tangem.features.tangempay.multichain.choosenetwork.PaymentChooseNetworkComponent
 import com.tangem.features.tangempay.multichain.othernetworks.PaymentOtherNetworksComponent
 import com.tangem.features.tangempay.multichain.receive.PaymentReceiveComponent
+import com.tangem.features.tangempay.support.DefaultPaySupportAddressComponent
 import com.tangem.features.tangempay.txhistory.DefaultTangemPayTxHistoryComponent
 import com.tangem.features.tangempay.txhistory.details.TangemPayTxHistoryDetailsComponent
 import com.tangem.features.tokendetails.ExpressTransactionsComponent
@@ -152,7 +154,7 @@ internal class TangemPayDetailsComponent(
                 params = TangemPayBankingDetailsErrorComponent.Params(
                     retry = { model.retryBankCredentials(navigation.productInstanceId) },
                     onDismiss = model.bottomSheetNavigation::dismiss,
-                    onContactSupport = model::onContactSupportClicked,
+                    onContactSupport = model::onBankingDetailsSupportClicked,
                 ),
             )
             is TangemPayDetailsNavigation.ChooseNetwork -> PaymentChooseNetworkComponent(
@@ -167,6 +169,15 @@ internal class TangemPayDetailsComponent(
                 params = PaymentOtherNetworksComponent.Params(
                     onDismiss = model::onOtherNetworksDismiss,
                 ),
+            )
+            is TangemPayDetailsNavigation.PaySupportAddress -> DefaultPaySupportAddressComponent(
+                appComponentContext = context,
+                params = PaySupportAddressComponent.Params(
+                    address = navigation.address,
+                    sourceId = navigation.sourceId,
+                    logsPath = navigation.logsPath,
+                ),
+                onDismiss = model.bottomSheetNavigation::dismiss,
             )
             is TangemPayDetailsNavigation.PaymentReceive -> PaymentReceiveComponent(
                 appComponentContext = context,

@@ -32,6 +32,7 @@ dependencies {
 
     // region Other libraries
     implementation(deps.amplitude.experiment)
+    implementation(deps.amplitude.analytics.connector)
     // endregion
 
     // region Core modules
@@ -41,5 +42,6 @@ dependencies {
 
     // region Tests
     testImplementation(projects.test.core)
+    testRuntimeOnly(deps.orgJson)
     // endregion
 }

@@ -38,6 +38,7 @@ import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TxIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.excludeExitingFromModalHeight
 import com.tangem.core.ui.extensions.plus
@@ -74,6 +75,8 @@ import kotlinx.collections.immutable.persistentListOf
  *  of the two-asset body. It receives the modifier carrying its place in the layout and is expected to apply it only
  *  to what it draws, so a card that has nothing left to show (an already-rated deal) leaves no gap behind. `null`
  *  hides the card outright (non-swap txs).
+ * @param isRatingInActionsRow Whether [ratingContent] is the "Rate experience" button of the actions row under the
+ *  info rows rather than the card above them.
  */
 @Composable
 internal fun TxHistoryDetailsModalBottomSheetContent(
@@ -83,6 +86,7 @@ internal fun TxHistoryDetailsModalBottomSheetContent(
     signers: JointOperationSignersUM? = null,
     onBack: () -> Unit = onDismiss,
     ratingContent: (@Composable (Modifier) -> Unit)? = null,
+    isRatingInActionsRow: Boolean = false,
 ) {
     TangemModal<TxHistoryDetailsUM>(
         config = TangemBottomSheetConfig(
@@ -119,6 +123,7 @@ internal fun TxHistoryDetailsModalBottomSheetContent(
                         JointOperationRoutes.Operation -> TxHistoryDetailsContent(
                             state = um,
                             ratingContent = ratingContent,
+                            isRatingInActionsRow = isRatingInActionsRow,
                         )
                         JointOperationRoutes.Signers -> signers?.let { JointOperationSignersContent(state = it) }
                     }
@@ -178,6 +183,27 @@ private fun TxHistoryDetailsModalBottomSheetContentUnratedPreview() {
             state = previewTwoAssets(),
             onDismiss = {},
             ratingContent = { modifier -> PreviewRatingCard(modifier = modifier) },
+        )
+    }
+}
+
+@Preview(showBackground = true, device = Devices.PIXEL_7_PRO)
+@Preview(showBackground = true, device = Devices.PIXEL_7_PRO, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun TxHistoryDetailsModalBottomSheetContentActionsRowPreview() {
+    TangemThemePreviewRedesign {
+        TxHistoryDetailsModalBottomSheetContent(
+            state = previewTwoAssets(),
+            onDismiss = {},
+            ratingContent = { modifier ->
+                TangemButton(
+                    modifier = modifier,
+                    variant = TangemButton.Variant.Secondary,
+                    text = stringReference("Rate experience"),
+                    onClick = {},
+                )
+            },
+            isRatingInActionsRow = true,
         )
     }
 }
@@ -264,13 +290,13 @@ private fun previewCosignSigned(): TxHistoryDetailsUM.SingleAsset {
     val base = previewSingleAsset()
     return base.copy(
         header = base.header.copy(
-            subtitle = stringReference("Pending"),
-            subtitleStyle = TxHistoryDetailsUM.HeaderUM.SubtitleStyle.Warning,
+            subtitle = stringReference("Awaiting signatures"),
+            statusStyle = TxHistoryDetailsUM.HeaderUM.StatusStyle.Warning,
         ),
         cosign = CosignRequestRowUM(
             title = stringReference("Signatures 2 of 5"),
             progress = SignatureProgressUM(collected = 2, total = 5),
-            onInfoClick = {},
+            onClick = {},
         ),
         cosignAction = TxHistoryDetailsUM.CosignActionUM(
             buttonText = stringReference("Sign"),
@@ -337,6 +363,10 @@ private fun previewTwoAssets() = TxHistoryDetailsUM.TwoAssets(
     ),
     providerButton = TxHistoryDetailsUM.ProviderButtonUM(
         text = stringReference("Go to provider"),
+        onClick = {},
+    ),
+    getHelpButton = TxHistoryDetailsUM.GetHelpButtonUM(
+        text = stringReference("Get help"),
         onClick = {},
     ),
 )

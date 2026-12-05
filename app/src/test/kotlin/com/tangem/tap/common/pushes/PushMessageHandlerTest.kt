@@ -8,7 +8,6 @@ import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WEBLINK_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
@@ -143,22 +142,22 @@ internal class PushMessageHandlerTest {
         ),
         // New: a `link` pointing at a routable host reacts like a `deeplink`
         Model(
-            payload = mapOf(WEBLINK_KEY to "tangem://token?network_id=ethereum&token_id=0x123"),
+            payload = mapOf("link" to "tangem://token?network_id=ethereum&token_id=0x123"),
             expectedTokenParams = mapOf(NETWORK_ID_KEY to "ethereum", TOKEN_ID_KEY to "0x123"),
         ),
         // A web page has no in-app reaction — a background push must not open a browser
-        Model(payload = mapOf(WEBLINK_KEY to "https://tangem.com/pricing/"), expectedTokenParams = null),
+        Model(payload = mapOf("link" to "https://tangem.com/pricing/"), expectedTokenParams = null),
         // Another routable host has no reaction in this path either
-        Model(payload = mapOf(WEBLINK_KEY to "tangem://main"), expectedTokenParams = null),
+        Model(payload = mapOf("link" to "tangem://main"), expectedTokenParams = null),
         // Their handlers are not openable from push, so no routing happens
-        Model(payload = mapOf(WEBLINK_KEY to "tangem://wc?uri=wc:topic@2"), expectedTokenParams = null),
+        Model(payload = mapOf("link" to "tangem://wc?uri=wc:topic@2"), expectedTokenParams = null),
         Model(payload = mapOf(DEEPLINK_KEY to "tangem://redirect_sell?transactionId=1"), expectedTokenParams = null),
         // Tangem Pay keys win over `link` and route to their own host, so no token reaction
         Model(
             payload = mapOf(
                 TYPE_KEY to "card_ready",
                 CUSTOMER_WALLET_ID_KEY to "wallet123",
-                WEBLINK_KEY to "tangem://token?network_id=ethereum&token_id=0x123",
+                "link" to "tangem://token?network_id=ethereum&token_id=0x123",
             ),
             expectedTokenParams = null,
         ),

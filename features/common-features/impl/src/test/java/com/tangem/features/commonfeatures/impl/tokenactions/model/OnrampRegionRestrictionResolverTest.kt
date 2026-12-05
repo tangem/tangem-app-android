@@ -9,7 +9,6 @@ import com.tangem.domain.onramp.GetOnrampCountryByIpUseCase
 import com.tangem.domain.onramp.model.OnrampCountry
 import com.tangem.domain.onramp.model.OnrampCurrency
 import com.tangem.domain.onramp.model.error.OnrampError
-import com.tangem.features.onramp.featuretoggles.OnrampFeatureToggles
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -20,14 +19,13 @@ import org.junit.jupiter.api.Test
 internal class OnrampRegionRestrictionResolverTest {
 
     private val getOnrampCountryByIpUseCase: GetOnrampCountryByIpUseCase = mockk()
-    private val onrampFeatureToggles: OnrampFeatureToggles = mockk()
     private val userWallet: UserWallet = mockk()
 
-    private val resolver = OnrampRegionRestrictionResolver(getOnrampCountryByIpUseCase, onrampFeatureToggles)
+    private val resolver = OnrampRegionRestrictionResolver(getOnrampCountryByIpUseCase)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(getOnrampCountryByIpUseCase, onrampFeatureToggles)
+        clearMocks(getOnrampCountryByIpUseCase)
     }
 
     @Test

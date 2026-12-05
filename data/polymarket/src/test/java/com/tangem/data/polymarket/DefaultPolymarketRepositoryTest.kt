@@ -28,6 +28,7 @@ import com.tangem.data.polymarket.signer.Base64UrlCodec
 import com.tangem.data.polymarket.signer.PolymarketHmacSigner
 import com.tangem.data.polymarket.signer.PolymarketL2HeaderBuilder
 import com.tangem.test.core.assertEitherLeft
+import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -88,6 +89,7 @@ import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CancellationException
@@ -113,6 +115,8 @@ import java.math.BigInteger
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import java.util.Base64 as JavaBase64
+import com.tangem.domain.polymarket.model.PolymarketSearchBatchAction
+import com.tangem.domain.polymarket.model.PolymarketSearchUpdateRequest
 
 internal class DefaultPolymarketRepositoryTest {
 
@@ -120,11 +124,13 @@ internal class DefaultPolymarketRepositoryTest {
     private val geoApi: PolymarketGeoApi = mockk()
     private val relayerApi: PolymarketRelayerApi = mockk()
     private val clobApi: PolymarketClobApi = mockk()
-    private val walletErrorResolver = PolymarketWalletErrorResolver(ProblemDetailParser(Moshi.Builder().build()))
+    private val problemDetailParser = ProblemDetailParser(Moshi.Builder().build())
+    private val walletErrorResolver = PolymarketWalletErrorResolver(problemDetailParser)
     private val authErrorResolver = PolymarketAuthErrorResolver()
     private val eventErrorResolver = PolymarketEventErrorResolver()
     private val placeOrderErrorResolver = PredictionPlaceOrderErrorResolver()
     private val dispatchers = TestingCoroutineDispatcherProvider()
+    private val networkConnectionManager: NetworkConnectionManager = mockk { every { isOnlineSync } returns true }
     private val jvmCodec = object : Base64UrlCodec {
         override fun decode(value: String): ByteArray = JavaBase64.getUrlDecoder().decode(value)
         override fun encode(bytes: ByteArray): String = JavaBase64.getUrlEncoder().encodeToString(bytes)
@@ -142,8 +148,10 @@ internal class DefaultPolymarketRepositoryTest {
         authErrorResolver = authErrorResolver,
         eventErrorResolver = eventErrorResolver,
         placeOrderErrorResolver = placeOrderErrorResolver,
+        problemDetailParser = problemDetailParser,
         l2HeaderBuilder = l2HeaderBuilder,
         serverClock = serverClock,
+        networkConnectionManager = networkConnectionManager,
         dispatchers = dispatchers,
     )
 
@@ -461,8 +469,10 @@ internal class DefaultPolymarketRepositoryTest {
                 authErrorResolver = authErrorResolver,
                 eventErrorResolver = eventErrorResolver,
                 placeOrderErrorResolver = placeOrderErrorResolver,
+                problemDetailParser = problemDetailParser,
                 l2HeaderBuilder = l2HeaderBuilder,
                 serverClock = serverClock,
+                networkConnectionManager = networkConnectionManager,
                 // The silent retry waits on a virtual-time dispatcher, so the test skips the 2s delay.
                 dispatchers = TestingCoroutineDispatcherProvider(io = StandardTestDispatcher(testScheduler)),
             )
@@ -494,7 +504,7 @@ internal class DefaultPolymarketRepositoryTest {
         coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 2) } returns ApiResponse.Success(
             PolymarketSearchResponse(events = listOf(EVENT_DTO), page = 2, total = 2, hasNext = false),
         )
-        val actions = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+        val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
         val sourceScope = testSourceScope()
         val batchFlow = repository.searchEventsBatchFlow(
             userWalletId = userWalletId,
@@ -516,13 +526,92 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
+    fun `GIVEN a loaded result page WHEN the search flow is asked to refresh it THEN the page is read again in place`() =
+        runTest {
+            // Arrange
+            val refreshed = EVENT_DTO.copy(title = "Refreshed")
+            coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 1) } returnsMany listOf(
+                ApiResponse.Success(PolymarketSearchResponse(events = listOf(EVENT_DTO), page = 1, total = 1, hasNext = false)),
+                ApiResponse.Success(PolymarketSearchResponse(events = listOf(refreshed), page = 1, total = 1, hasNext = false)),
+            )
+            val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            val batchFlow = repository.searchEventsBatchFlow(
+                userWalletId = userWalletId,
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 20,
+            )
+            val config = PolymarketSearchConfig(query = "uzb")
+            actions.emit(BatchAction.Reload(requestParams = config))
+            advanceUntilIdle()
+
+            // Act
+            actions.emit(
+                BatchAction.UpdateBatches(
+                    keys = setOf(0),
+                    updateRequest = PolymarketSearchUpdateRequest(config, isListComplete = false),
+                    isAsync = true,
+                    operationId = "refresh",
+                ),
+            )
+            advanceUntilIdle()
+
+            // Assert
+            val batch = batchFlow.state.value.data.single()
+            assertThat(batch.key).isEqualTo(0)
+            assertThat(batch.data.map { it.title }).containsExactly("Refreshed")
+            coVerify(exactly = 2) { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 1) }
+            sourceScope.cancel()
+        }
+
+    @Test
+    fun `GIVEN an answer naming a later page than asked WHEN the search flow refreshes THEN it goes on from that page`() =
+        runTest {
+            // Arrange
+            val refreshed = EVENT_DTO.copy(title = "Refreshed")
+            coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 1) } returnsMany listOf(
+                ApiResponse.Success(PolymarketSearchResponse(events = listOf(EVENT_DTO), page = 1, total = 1, hasNext = true)),
+                ApiResponse.Success(PolymarketSearchResponse(events = emptyList(), page = 4, total = 1, hasNext = true)),
+            )
+            coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 5) } returns ApiResponse.Success(
+                PolymarketSearchResponse(events = listOf(refreshed), page = 5, total = 1, hasNext = false),
+            )
+            val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            val batchFlow = repository.searchEventsBatchFlow(
+                userWalletId = userWalletId,
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 20,
+            )
+            val config = PolymarketSearchConfig(query = "uzb")
+            actions.emit(BatchAction.Reload(requestParams = config))
+            advanceUntilIdle()
+
+            // Act
+            actions.emit(
+                BatchAction.UpdateBatches(
+                    keys = setOf(0),
+                    updateRequest = PolymarketSearchUpdateRequest(config, isListComplete = false),
+                    isAsync = true,
+                    operationId = "refresh",
+                ),
+            )
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(batchFlow.state.value.data.single().data.map { it.title }).containsExactly("Refreshed")
+            coVerify(exactly = 1) { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 5) }
+            sourceScope.cancel()
+        }
+
+    @Test
     fun `GIVEN nothing found WHEN search flow reloaded THEN an empty last page is served without an error`() =
         runTest {
             // Arrange
             coEvery { api.searchEvents(walletId = WALLET_ID, query = "nothing", limit = 20, page = 1) } returns ApiResponse.Success(
                 PolymarketSearchResponse(events = emptyList(), page = 1, total = 0, hasNext = false),
             )
-            val actions = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+            val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
             val sourceScope = testSourceScope()
             val batchFlow = repository.searchEventsBatchFlow(
                 userWalletId = userWalletId,
@@ -545,7 +634,7 @@ internal class DefaultPolymarketRepositoryTest {
     fun `GIVEN failing search WHEN search flow reloaded THEN the error is served without a retry`() = runTest {
         // Arrange
         coEvery { api.searchEvents(walletId = WALLET_ID, query = "boom", limit = 20, page = 1) } returns networkError()
-        val actions = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+        val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
         val sourceScope = testSourceScope()
         val batchFlow = repository.searchEventsBatchFlow(
             userWalletId = userWalletId,
@@ -1003,6 +1092,23 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
+    fun `GIVEN no connection WHEN placeOrder THEN the order is not sent`() = runTest {
+        // Arrange
+        every { networkConnectionManager.isOnlineSync } returns false
+
+        // Act
+        val result = repository.placeOrder(
+            identity = OWNER_IDENTITY,
+            signedOrder = signedOrder(),
+        )
+        every { networkConnectionManager.isOnlineSync } returns true
+
+        // Assert
+        assertThat(result.leftOrNull()).isEqualTo(PredictionPlaceOrderError.NoConnection)
+        coVerify(exactly = 0) { clobApi.placeOrder(any(), any()) }
+    }
+
+    @Test
     fun `GIVEN a timeout WHEN placeOrder THEN the outcome is ambiguous rather than failed`() = runTest {
         // Arrange
         coEvery { clobApi.placeOrder(any(), any()) } returns timeoutError()
@@ -1014,7 +1120,25 @@ internal class DefaultPolymarketRepositoryTest {
         )
 
         // Assert
-        assertThat(result.leftOrNull()).isInstanceOf(PredictionPlaceOrderError.Ambiguous::class.java)
+        assertThat(result).isEqualTo(
+            PredictionPlaceOrderError.Ambiguous(
+                detail = ApiResponseError.TimeoutException().message,
+                orderHash = SDK_ORDER_HASH,
+            ).left(),
+        )
+    }
+
+    @Test
+    fun `GIVEN an order that cannot be hashed WHEN placeOrder THEN nothing is sent`() = runTest {
+        // Act
+        val result = repository.placeOrder(
+            identity = OWNER_IDENTITY,
+            signedOrder = signedOrder().let { it.copy(order = it.order.copy(maker = "0xMaker")) },
+        )
+
+        // Assert
+        assertThat(result.leftOrNull()).isInstanceOf(PredictionPlaceOrderError.NotSent::class.java)
+        coVerify(exactly = 0) { clobApi.placeOrder(any(), any()) }
     }
 
     @Test
@@ -1055,6 +1179,28 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
+    fun `GIVEN an order awaiting its match inside a 2xx WHEN placeOrder THEN its outcome is unknown`() = runTest {
+        // Arrange
+        coEvery { clobApi.placeOrder(any(), any()) } returns ApiResponse.Success(
+            placeOrderResponse(isSuccess = false, errorMessage = "order match delayed due to market conditions"),
+        )
+
+        // Act
+        val result = repository.placeOrder(
+            identity = OWNER_IDENTITY,
+            signedOrder = signedOrder(),
+        )
+
+        // Assert
+        assertThat(result.leftOrNull()).isEqualTo(
+            PredictionPlaceOrderError.Ambiguous(
+                detail = "order match delayed due to market conditions",
+                orderHash = SDK_ORDER_HASH,
+            ),
+        )
+    }
+
+    @Test
     fun `GIVEN a 5xx WHEN placeOrder THEN the outcome is ambiguous rather than retryable`() = runTest {
         // Arrange
         coEvery { clobApi.placeOrder(any(), any()) } returns
@@ -1067,7 +1213,9 @@ internal class DefaultPolymarketRepositoryTest {
         )
 
         // Assert
-        assertThat(result.leftOrNull()).isInstanceOf(PredictionPlaceOrderError.Ambiguous::class.java)
+        assertThat(result).isEqualTo(
+            PredictionPlaceOrderError.Ambiguous(detail = "upstream timeout", orderHash = SDK_ORDER_HASH).left(),
+        )
     }
 
     @Test
@@ -1214,10 +1362,10 @@ internal class DefaultPolymarketRepositoryTest {
         coEvery { clobApi.getOrder(capture(headers), ORDER_ID) } returns ApiResponse.Success(
             PolymarketOrderResponse(
                 id = ORDER_ID,
-                status = "ORDER_STATUS_MATCHED",
-                price = "0.52",
-                originalSize = "100000000",
-                sizeMatched = "37500000",
+                status = "MATCHED",
+                price = "0.148",
+                originalSize = "6.75675",
+                sizeMatched = "6.993007",
             ),
         )
 
@@ -1228,9 +1376,9 @@ internal class DefaultPolymarketRepositoryTest {
         assertThat(result).isEqualTo(
             PredictionOrderState(
                 status = PredictionOrderStatus.Matched,
-                price = BigDecimal("0.52"),
-                originalSize = BigDecimal("100.000000"),
-                sizeMatched = BigDecimal("37.500000"),
+                price = BigDecimal("0.148"),
+                originalSize = BigDecimal("6.75675"),
+                sizeMatched = BigDecimal("6.993007"),
             ).right(),
         )
         val timestamp = headers.captured.getValue("POLY_TIMESTAMP")
@@ -1241,6 +1389,18 @@ internal class DefaultPolymarketRepositoryTest {
     fun `GIVEN the book does not know the id WHEN getOrder THEN reports not found`() = runTest {
         // Arrange
         coEvery { clobApi.getOrder(any(), ORDER_ID) } returns httpError(code = Code.NOT_FOUND, body = "order not found")
+
+        // Act
+        val result = repository.getOrder(identity = OWNER_IDENTITY, orderId = ORDER_ID)
+
+        // Assert
+        assertThat(result).isEqualTo(PredictionOrderStateError.NotFound.left())
+    }
+
+    @Test
+    fun `GIVEN a 200 without an order WHEN getOrder THEN reports not found`() = runTest {
+        // Arrange
+        coEvery { clobApi.getOrder(any(), ORDER_ID) } returns httpError(code = Code.OK, body = null)
 
         // Act
         val result = repository.getOrder(identity = OWNER_IDENTITY, orderId = ORDER_ID)
@@ -1721,6 +1881,33 @@ internal class DefaultPolymarketRepositoryTest {
         assertThat(result.leftOrNull()).isEqualTo(PredictionOrderQuoteError.Network)
     }
 
+    @Test
+    fun `GIVEN 403 WALLET_NOT_AUTHORIZED WHEN getOrderQuote THEN reports WalletNotAuthorized`() = runTest {
+        // Arrange
+        coEvery { api.getOrderQuote(walletId = WALLET_ID, request = any()) } returns
+            httpError(Code.FORBIDDEN, body = WALLET_NOT_AUTHORIZED_BODY)
+
+        // Act
+        val result = repository.getOrderQuote(userWalletId = userWalletId, request = quoteRequest())
+
+        // Assert
+        assertThat(result.leftOrNull()).isEqualTo(PredictionOrderQuoteError.WalletNotAuthorized)
+    }
+
+    @Test
+    fun `GIVEN 403 without a code WHEN getOrderQuote THEN it stays unknown with the status`() = runTest {
+        // Arrange
+        coEvery { api.getOrderQuote(walletId = WALLET_ID, request = any()) } returns
+            httpError(Code.FORBIDDEN, body = "forbidden")
+
+        // Act
+        val result = repository.getOrderQuote(userWalletId = userWalletId, request = quoteRequest())
+
+        // Assert
+        assertThat(result.leftOrNull())
+            .isEqualTo(PredictionOrderQuoteError.Unknown(httpCode = 403, detail = "forbidden"))
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> unknownError(cause: Throwable): ApiResponse<T> =
         ApiResponse.Error(ApiResponseError.UnknownException(cause)) as ApiResponse<T>
@@ -1742,6 +1929,7 @@ internal class DefaultPolymarketRepositoryTest {
     data class ForeignSignatureModel(val identity: PolymarketClobIdentity, val signature: String)
 
     private companion object {
+        const val WALLET_NOT_AUTHORIZED_BODY = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
         const val SPENDER = "0xe111180000d2663c0091e4f400237545b87b996b"
         const val TIMESTAMP_TOLERANCE_SECONDS = 60L
         const val OWNER = "0xAbC0000000000000000000000000000000000001"
@@ -1802,16 +1990,16 @@ internal class DefaultPolymarketRepositoryTest {
             PredictionSignedOrder(
             order = PredictionOrder(
                 salt = salt,
-                maker = "0xMaker",
-                signer = "0xSigner",
-                tokenId = BigInteger("7"),
+                maker = "0x5a057dc6394196fba51d84457da3fb8fa241fc20",
+                signer = "0x5a057dc6394196fba51d84457da3fb8fa241fc20",
+                tokenId = BigInteger("1116017998421700000000000000000000000000000000000000000000000000047"),
                 makerAmount = BigInteger("72000000"),
                 takerAmount = BigInteger("97959180"),
                 side = PredictionOrderSide.BUY,
                 signatureType = 3,
                 timestampMillis = 1_787_300_000_000L,
-                metadata = "0xmeta",
-                builder = "0xbuilder",
+                metadata = "0x0000000000000000000000000000000000000000000000000000000000000000",
+                builder = "0x00000000000000000000000000000000000000000000000000000000000000aa",
             ),
             signature = signature,
             domain = domain,
@@ -1832,6 +2020,8 @@ internal class DefaultPolymarketRepositoryTest {
             transactionHashes = listOf("0xtx"),
             errorMessage = errorMessage,
         )
+
+        const val SDK_ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
 
         val SYNC_CREDENTIALS = PolymarketApiCredentials(
             apiKey = "k",

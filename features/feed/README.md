@@ -16,7 +16,7 @@ edits**. Reference plug-ins: `:features:feed:crypto:impl` (tab), `:features:feed
    stays reusable outside the feed). Implement it as `Default{Name}Component` (`Content` is
    mandatory; override `Header` with a `TangemTopNavigation` — pass
    `fadeEnabled = false, blurBackground = false`, the sheet header is an opaque capsule). Model
-   gets the feed `Router` injected: push `FeedRoute`s for feed destinations, `AppRoute`s for
+   gets the feed `Router` injected: push `FeedRoute`s for feed destinations, other features' `*FeatureEntry`s for
    global ones, `router.pop()` for back.
 4. Bind an adapter into the screen registry:
 

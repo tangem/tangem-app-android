@@ -21,14 +21,23 @@ class GetSupportChatLogsUseCase(
 
     private val emailMessageBodyResolver = EmailMessageBodyResolver(feedbackRepository)
 
-    suspend operator fun invoke(walletMetaInfo: WalletMetaInfo, topic: SupportChatTopic? = null): File? {
+    /**
+     * @param subject opaque value forwarded to the [topic] provider, see [SupportChatInfoProvider.getInfo]
+     */
+    suspend operator fun invoke(
+        walletMetaInfo: WalletMetaInfo,
+        topic: SupportChatTopic? = null,
+        subject: String? = null,
+    ): File? {
         val infoLogs = runSuspendCatching {
             emailMessageBodyResolver.resolve(FeedbackEmailType.DirectUserRequest(walletMetaInfo))
         }
             .onFailure { TangemLogger.e("Failed to collect info logs for the support chat", it) }
             .getOrNull()
 
-        val topicInfo = topic?.let { getTopicInfo(topic = it, walletMetaInfo = walletMetaInfo) }
+        val topicInfo = topic?.let {
+            getTopicInfo(topic = it, walletMetaInfo = walletMetaInfo, subject = subject)
+        }
 
         val combinedInfoLogs = listOfNotNull(infoLogs, topicInfo)
             .joinToString(separator = TOPIC_INFO_SEPARATOR)
@@ -37,11 +46,15 @@ class GetSupportChatLogsUseCase(
         return feedbackRepository.getZipLogFile(infoLogs = combinedInfoLogs)
     }
 
-    private suspend fun getTopicInfo(topic: SupportChatTopic, walletMetaInfo: WalletMetaInfo): String? {
+    private suspend fun getTopicInfo(
+        topic: SupportChatTopic,
+        walletMetaInfo: WalletMetaInfo,
+        subject: String?,
+    ): String? {
         val userWalletId = walletMetaInfo.userWalletId ?: return null
         val provider = infoProviders[topic] ?: return null
 
-        return runSuspendCatching { provider.getInfo(userWalletId) }
+        return runSuspendCatching { provider.getInfo(userWalletId = userWalletId, subject = subject) }
             .onFailure { TangemLogger.e("Failed to collect $topic info for the support chat", it) }
             .getOrNull()
     }

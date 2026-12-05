@@ -2,7 +2,6 @@ package com.tangem.store.features.cardsettings.impl.resetcard.model
 
 import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -18,6 +17,8 @@ import com.tangem.domain.models.wallet.requireColdWallet
 import com.tangem.domain.wallets.usecase.DeleteWalletUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.store.features.cardsettings.impl.common.CardSettingsAnalyticsEvent
 import com.tangem.store.features.cardsettings.impl.common.utils.getResetToFactoryDescription
 import com.tangem.store.features.cardsettings.impl.domain.CardSettingsInteractor
@@ -284,9 +285,11 @@ internal class ResetCardModel @Inject constructor(
         val newSelectedWallet = getSelectedWalletSyncUseCase.invoke().getOrNull()
 
         if (newSelectedWallet != null) {
-            router.popTo(AppRoute.Wallet::class)
+            router.popTo(WalletFeatureEntry::class)
         } else {
-            router.replaceAll(AppRoute.Home(entryReason = AppRoute.Home.EntryReason.LastWalletForgotten))
+            router.replaceAll(
+                IntroductionFeatureEntry(entryReason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten),
+            )
         }
     }
 

@@ -27,6 +27,7 @@ Contracts live in `api`; every rule, use case and DI binding lives in `impl`.
 | # | Kind | Contract | Registration |
 |---|---|---|---|
 | 1 | Main entry | `XComponent` + `Factory : ComponentFactory<Params, XComponent>` | `@Binds` in x's impl DI module |
+| 1b | Screen opened from outside | `XFeatureEntry` in x's api; `FeatureComponentFactory<XFeatureEntry>` in impl (see `navigation.md`) | `@Binds @IntoMap @ClassKey(XFeatureEntry::class)` |
 | 2 | Deep link | `DeepLinkHandler`, key const in **x's api** | `@Binds @IntoMap @DeepLinkKey(KEY)` |
 | 3a | Feed tab | `FeedTabContributor` | `@Binds @IntoSet` + id in `FeedTabsOrder` |
 | 3b | Feed top block | `FeedTopBlockContributor` ¹ | `@Binds @IntoSet` |
@@ -80,10 +81,10 @@ internal interface XModelModule {
 }
 ```
 
-**Registry (map)** — precedents `DeepLinkHandler` + `@DeepLinkKey` (`common/routing/.../deeplink/`), `FeedScreenFactory`
+**Registry (map)** — precedents `DeepLinkHandler` + `@DeepLinkKey` (`core/navigation/.../deeplink/`), `FeatureComponentFactory` + `@ClassKey` (root stack), `FeedScreenFactory`
 - The key is a `const` in the owner's api — one source of truth.
 - Gate with `isEnabled` and `isOpenableFromPush` on the handler, never in a central policy file.
-- Implement with a class or the `DeepLinkHandler(isEnabled = …) { … }` factory; `handle` opens the feature's own Kind 1 entry (its route), parsing query params itself.
+- Implement with a class or the `DeepLinkHandler(isEnabled = …) { … }` factory; `handle` pushes the feature's own `XFeatureEntry` (Kind 1b), parsing query params itself.
 - A duplicate key fails only when `:app` compiles; keys that collide after normalization fail at activity start — cover normalized keys in the parity test.
 - A new `@MapKey` type is a host decision, not a contributor's.
 
@@ -92,6 +93,7 @@ internal interface XModelModule {
 - It writes only its own job's state. Never a `@Singleton` event bus between features.
 - The host creates it with `child(key = "…")`, never its own context (see `codestyle/decompose-child-context.md`).
 - Split by job, never by layer. The owner builds its UM — the host never does.
+- If there is no screen to host the portfolio selector (e.g. in a deeplink handler), use `PortfolioSelectorRequester`, not a new route: it would show the sheet over a blank screen.
 
 **Supplier** — base `FlowSupplier` (`domain/core/.../flow/`)
 - The one place where the toggle, the wallet predicate and the A/B variant meet. Consumers inject the supplier only.

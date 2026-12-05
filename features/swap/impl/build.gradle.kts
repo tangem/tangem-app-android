@@ -18,8 +18,13 @@ dependencies {
     api(projects.features.swap.api)
     api(projects.features.swap.domain)
     implementation(projects.features.marketing.api)
+    implementation(projects.features.onramp.api)
     implementation(projects.features.send.impl)
+    implementation(projects.features.tangempay.details.api)
     implementation(projects.features.txhistory.api)
+    implementation(projects.features.stories.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.wallet.api)
 
     /** Core modules */
     api(projects.core.analytics)

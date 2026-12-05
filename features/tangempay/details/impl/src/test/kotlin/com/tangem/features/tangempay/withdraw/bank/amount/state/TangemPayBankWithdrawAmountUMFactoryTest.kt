@@ -212,7 +212,7 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
     private fun provideSpeiRouteModels() = listOf(
         SpeiRouteModel(value = "", expectedRouteFee = "$0.53 + 1%"),
         SpeiRouteModel(value = "0", expectedRouteFee = "$0.53 + 1%"),
-        SpeiRouteModel(value = "500", expectedRouteFee = "$5.53"),
+        SpeiRouteModel(value = "500", expectedRouteFee = "$5.59"),
     )
 
     internal data class SpeiRouteModel(val value: String, val expectedRouteFee: String)

@@ -2,6 +2,7 @@ package com.tangem.features.earn.product.api.product
 
 import androidx.annotation.StringRes
 import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 
 fun EarnRisk.detailsRow(): EarnRow = EarnRow(
@@ -18,6 +19,8 @@ fun EarnRisk.detailsRow(): EarnRow = EarnRow(
     ),
     kind = EarnRowKind.Risk,
 )
+
+fun EarnRisk.title(): TextReference = resourceReference(texts().title)
 
 private class RiskTexts(@StringRes val level: Int, @StringRes val title: Int, @StringRes val description: Int)
 

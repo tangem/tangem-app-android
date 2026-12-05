@@ -1,13 +1,17 @@
 package com.tangem.tap.routing.utils
 
+import com.tangem.tap.routing.InitialRoute
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
+import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.data.card.sdk.CardSdkProvider
+import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.store.features.appsettings.api.AppSettingsFeatureEntry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -54,7 +58,7 @@ internal class RootDeepLinkDispatcherTest {
         urlOpener = urlOpener,
     )
 
-    private val currentRoute = MutableStateFlow<AppRoute?>(null)
+    private val currentRoute = MutableStateFlow<FeatureEntry?>(null)
     private val router = mockk<Router>()
     private val requestScope = mockk<CoroutineScope>()
     private val mockedUri = mockk<Uri>(relaxed = true)
@@ -101,7 +105,7 @@ internal class RootDeepLinkDispatcherTest {
         every { mockedUri.scheme } returns "tangem"
         every { mockedUri.host } returns "main"
         every { mockedUri.queryParameterNames } returns emptySet()
-        currentRoute.value = AppRoute.Wallet
+        currentRoute.value = WalletFeatureEntry
         dispatcher.observe(backgroundScope, currentRoute, router)
         runCurrent()
 
@@ -114,6 +118,32 @@ internal class RootDeepLinkDispatcherTest {
     }
 
     @Test
+    fun `GIVEN same link delivered twice in a row WHEN route changes later THEN it is not routed again`() = runTest {
+        // Arrange
+        every { mockedUri.scheme } returns "tangem"
+        every { mockedUri.host } returns "main"
+        every { mockedUri.queryParameterNames } returns emptySet()
+        currentRoute.value = WalletFeatureEntry
+        dispatcher.observe(backgroundScope, currentRoute, router)
+        runCurrent()
+        // The system delivers the second intent before the dispatcher sees the first link taken
+        val routesOnHandle = mutableListOf<FeatureEntry?>()
+        every { registeredWalletHandler.handle(any()) } answers {
+            if (routesOnHandle.isEmpty()) deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent)
+            routesOnHandle += currentRoute.value
+        }
+
+        // Act
+        deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent)
+        runCurrent()
+        currentRoute.value = AppSettingsFeatureEntry
+        runCurrent()
+
+        // Assert
+        assertThat(routesOnHandle).containsExactly(WalletFeatureEntry)
+    }
+
+    @Test
     fun `GIVEN routing not permitted WHEN deep link parked THEN deep link is not routed`() = runTest {
         // Arrange
         every { mockedUri.scheme } returns "tangem"
@@ -121,7 +151,7 @@ internal class RootDeepLinkDispatcherTest {
         every { mockedUri.queryParameterNames } returns emptySet()
 
         // Act
-        dispatchDeepLink(route = AppRoute.Initial)
+        dispatchDeepLink(route = InitialRoute)
 
         // Assert
         verify(inverse = true) { registeredWalletHandler.handle(any()) }
@@ -151,7 +181,7 @@ internal class RootDeepLinkDispatcherTest {
         dispatchDeepLink()
 
         // Act
-        currentRoute.value = AppRoute.AppSettings
+        currentRoute.value = AppSettingsFeatureEntry
         runCurrent()
 
         // Assert
@@ -374,7 +404,7 @@ internal class RootDeepLinkDispatcherTest {
 
             // Act
             deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent, DeeplinkSource.External)
-            currentRoute.value = AppRoute.Wallet
+            currentRoute.value = WalletFeatureEntry
             runCurrent()
 
             // Assert
@@ -404,7 +434,7 @@ internal class RootDeepLinkDispatcherTest {
     /** Parks [mockedUri] and then makes [route] the active one, as the root does once its stack is resolved. */
     private fun TestScope.dispatchDeepLink(
         source: DeeplinkSource = DeeplinkSource.External,
-        route: AppRoute = AppRoute.Wallet,
+        route: FeatureEntry = WalletFeatureEntry,
     ) {
         dispatcher.observe(backgroundScope, currentRoute, router)
         deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent, source)

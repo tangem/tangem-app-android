@@ -32,7 +32,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -75,11 +78,11 @@ import com.tangem.features.feed.v2.FeedV2Component
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockUM
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.moneyaccount.main.component.MoneyAccountMainBlockComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
-import com.tangem.utils.annotations.RemoveWithToggle
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toImmutableMap
@@ -95,10 +98,9 @@ internal fun WalletScreen(
     state: WalletScreenState,
     tangemPayComponent: TangemPayMainBlockComponent,
     moneyAccountComponent: MoneyAccountMainBlockComponent,
+    tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     modifier: Modifier = Modifier,
-    @RemoveWithToggle("AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED")
-    isRedesignedAccountRowsEnabled: Boolean = false,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     promoBannersBlockComponent: PromoBannersBlockComponent? = null,
@@ -109,7 +111,13 @@ internal fun WalletScreen(
     // It means that screen is still initializing
     if (state.selectedWalletIndex == NOT_INITIALIZED_WALLET_INDEX) return
 
-    val statusBarHeight = with(LocalDensity.current) { WindowInsets.systemBars.getTop(this).toDp() }
+    // Minus what is already consumed above the screen (call protection banner), the same amount
+    // the header's statusBarsPadding() loses
+    var consumedInsets by remember { mutableStateOf(WindowInsets(left = 0, top = 0, right = 0, bottom = 0)) }
+    val density = LocalDensity.current
+    val statusBarHeight = with(density) {
+        (WindowInsets.systemBars.getTop(this) - consumedInsets.getTop(this)).coerceAtLeast(0).toDp()
+    }
 
     val walletsPagerState = rememberPagerState(
         initialPage = state.selectedWalletIndex,
@@ -139,6 +147,14 @@ internal fun WalletScreen(
         snapAnimationSpec = spring(stiffness = Spring.StiffnessMedium),
         isTopOverscrollEnabled = isTopOverscrollEnabled,
     )
+    // The behavior keeps the heights it was created with; follow the status bar when a banner above takes it over.
+    // A SideEffect runs before this frame's layout, so the header never lays out with stale limits
+    SideEffect {
+        with(density) {
+            behavior.state.updateHeightOffsetLimit(-balanceBlockHeight.toPx())
+            behavior.state.updatePartialHeightLimit(partialCollapsedHeight.toPx())
+        }
+    }
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -148,15 +164,15 @@ internal fun WalletScreen(
         tangemPayComponent = tangemPayComponent,
         promoBannersBlockComponent = promoBannersBlockComponent,
         moneyAccountComponent = moneyAccountComponent,
+        tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
         polymarketComponent = polymarketComponent,
         behavior = behavior,
-        isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
         isShtorkaBlurEnabled = isShtorkaBlurEnabled,
         isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
         shtorkaHeaderContent = shtorkaHeaderContent,
         shtorkaContent = shtorkaContent,
         onBottomSheetStateChange = onBottomSheetStateChange,
-        modifier = modifier,
+        modifier = modifier.onConsumedWindowInsetsChanged { consumedInsets = it },
         listStates = remember(listStates) { listStates.toImmutableMap() },
     )
 
@@ -180,12 +196,11 @@ private fun WalletContent(
     walletsPagerState: PagerState,
     tangemPayComponent: TangemPayMainBlockComponent,
     moneyAccountComponent: MoneyAccountMainBlockComponent,
+    tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     behavior: TangemCollapsingAppBarBehavior,
     listStates: ImmutableMap<Int, LazyListState>,
     modifier: Modifier = Modifier,
-    @RemoveWithToggle("AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED")
-    isRedesignedAccountRowsEnabled: Boolean = false,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     promoBannersBlockComponent: PromoBannersBlockComponent? = null,
@@ -246,10 +261,14 @@ private fun WalletContent(
 
         val pullToRefreshState = rememberPullToRefreshState()
         val wallpaperHazeState = rememberHazeState()
+        // The subtitle reports its bottom in root coordinates; the pager indicator is laid out in this container,
+        // which does not start at the root's top when something above the screen (call protection banner) is shown
+        val containerCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { containerCoordinates.value = it }
                 .hazeSourceTangem(zIndex = -2f),
         ) {
             val isSheetExpanded by remember(sheet) { derivedStateOf { sheet.isExpanded } }
@@ -363,9 +382,16 @@ private fun WalletContent(
                                         permanentUpgradeBannerUM = (currentWallet as? WalletUM.Content)
                                             ?.permanentUpgradeBannerUM,
                                         modifier = Modifier.height(balanceBlockHeight),
-                                        onSubtitleBottomChange = { newValue ->
-                                            if (pullToRefreshContentOffset == 0.dp && newValue > subtitleBottom) {
-                                                subtitleBottom = newValue
+                                        onSubtitleBottomChange = { rootBottom ->
+                                            // Only the resting position counts: collapsing scales the subtitle
+                                            // and pulling to refresh slides it down
+                                            val isAtRest = pullToRefreshContentOffset == 0.dp &&
+                                                behavior.state.heightOffset == 0f
+                                            if (isAtRest) {
+                                                val containerTopPx = containerCoordinates.value
+                                                    ?.takeIf { it.isAttached }
+                                                    ?.positionInRoot()?.y ?: 0f
+                                                subtitleBottom = rootBottom - with(density) { containerTopPx.toDp() }
                                             }
                                         },
                                     )
@@ -375,7 +401,6 @@ private fun WalletContent(
                                         currentWallet = currentWallet,
                                         listState = listState,
                                         isBalanceHidden = state.isHidingMode,
-                                        isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
                                         contentPadding = contentPadding,
                                         tangemPayComponent = tangemPayComponent,
                                         promoBannersBlockComponent = promoBannersBlockComponent?.takeIf {
@@ -383,6 +408,7 @@ private fun WalletContent(
                                         },
                                         walletId = currentWalletId,
                                         moneyAccountComponent = moneyAccountComponent,
+                                        tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
                                         polymarketComponent = polymarketComponent,
                                         onOrganizeButtonBoundsChange = remember(
                                             currentWalletIndex,
@@ -690,6 +716,7 @@ private fun WalletScreen2_Preview(@PreviewParameter(WalletScreen2PreviewProvider
                 @Composable
                 override fun GroupedRow(state: MoneyAccountMainUM, isBalanceHidden: Boolean, modifier: Modifier) = Unit
             },
+            tangemPayAccountsBlockComponent = null,
             polymarketComponent = object : PolymarketWalletBlockComponent {
                 override fun LazyListScope.polymarketWalletBlockContent(
                     state: PolymarketWalletBlockUM,

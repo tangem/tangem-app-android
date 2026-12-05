@@ -23,6 +23,7 @@ dependencies {
     implementation(projects.grow.datasource)
     api(projects.core.utils)
     api(projects.features.swap.domain)
+    implementation(projects.domain.express)
     implementation(projects.domain.express.models)
     implementation(projects.store.datasource)
 

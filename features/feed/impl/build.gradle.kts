@@ -17,7 +17,6 @@ android {
     }
 }
 dependencies {
-    implementation(projects.core.abTests)
     implementation(projects.core.remote)
     /* Project - API */
     implementation(projects.features.allServices.api)
@@ -28,8 +27,17 @@ dependencies {
     api(projects.features.marketing.api)
     implementation(projects.features.collectibles.api)
     implementation(projects.features.earn.api)
+    implementation(projects.features.earn.product.api)
     implementation(projects.features.jointAccount.api)
+    implementation(projects.features.polymarket.api)
     implementation(projects.features.walletSettings.api)
+    implementation(projects.features.account.api)
+    implementation(projects.features.referral.api)
+    implementation(projects.features.tangempay.onboarding.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.wallet.api)
+    implementation(projects.features.yieldSupply.api)
+    implementation(projects.features.polymarket.api)
 
     /* Data */
     implementation(projects.data.common)
@@ -120,6 +128,7 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(projects.domain.wallets.models)
 }

@@ -20,18 +20,13 @@ kotlin {
 dependencies {
 
     // region Kotlin
-    api(deps.kotlin.coroutines)
     api(deps.kotlin.serialization)
-    // endregion
-
-    // region DI
-    implementation(deps.hilt.core)
     // endregion
 
     // region Core
     api(projects.core.analytics.models)
     api(projects.core.decompose)
-    api(projects.core.utils)
+    api(projects.core.navigation)
     // endregion
 
     // region Domain
@@ -40,10 +35,7 @@ dependencies {
     api(projects.domain.markets.models)
     api(projects.domain.models)
     api(projects.domain.nft.models)
-    api(projects.domain.onramp.models)
-    api(projects.domain.staking)
     api(projects.domain.tokens.models)
-    implementation(projects.features.onramp.api)
     // endregion
 
     // region Tests

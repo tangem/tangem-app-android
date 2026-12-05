@@ -4,15 +4,15 @@ import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.doOnFailure
 import com.tangem.common.doOnSuccess
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRouter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
+import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.toWrappedList
@@ -25,6 +25,7 @@ import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.onboarding.WasTwinsOnboardingShownUseCase
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.sdk.extensions.localizedDescriptionRes
 import com.tangem.tap.features.onboarding.OnboardingHelper
@@ -35,16 +36,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
 @Suppress("LongParameterList")
 internal class DefaultScanCardProcessor @Inject constructor(
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val trackingContextProxy: TrackingContextProxy,
     private val scanFailsCounter: ScanFailsCounter,
-    private val appRouter: AppRouter,
+    private val router: Router,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
     private val wasTwinsOnboardingShownUseCase: WasTwinsOnboardingShownUseCase,
     private val onboardingHelper: OnboardingHelper,
@@ -172,10 +171,10 @@ internal class DefaultScanCardProcessor @Inject constructor(
     }
 
     /** Returns the onboarding route if the scanned card needs it, and sets the analytics context of the card */
-    private suspend fun resolveOnboardingRoute(scanResponse: ScanResponse): AppRoute.Onboarding? {
+    private suspend fun resolveOnboardingRoute(scanResponse: ScanResponse): OnboardingFeatureEntry? {
         if (onboardingHelper.isOnboardingCase(scanResponse)) {
             trackingContextProxy.addContext(scanResponse)
-            return AppRoute.Onboarding(scanResponse = scanResponse, mode = AppRoute.Onboarding.Mode.Onboarding)
+            return OnboardingFeatureEntry(scanResponse = scanResponse, mode = OnboardingFeatureEntry.Mode.Onboarding)
         }
 
         trackingContextProxy.setContext(scanResponse)
@@ -183,15 +182,18 @@ internal class DefaultScanCardProcessor @Inject constructor(
         val wasTwinsOnboardingShown = wasTwinsOnboardingShownUseCase.invokeSync()
 
         return if (scanResponse.twinsIsTwinned() && !wasTwinsOnboardingShown) {
-            AppRoute.Onboarding(scanResponse = scanResponse, mode = AppRoute.Onboarding.Mode.WelcomeOnlyTwin)
+            OnboardingFeatureEntry(scanResponse = scanResponse, mode = OnboardingFeatureEntry.Mode.WelcomeOnlyTwin)
         } else {
             null
         }
     }
 
-    private suspend fun navigateTo(route: AppRoute, onProgressStateChange: suspend (showProgress: Boolean) -> Unit) {
+    private suspend fun navigateTo(
+        route: FeatureEntry,
+        onProgressStateChange: suspend (showProgress: Boolean) -> Unit,
+    ) {
         delay(DELAY_SDK_DIALOG_CLOSE)
-        appRouter.push(route)
+        router.push(route)
         onProgressStateChange(false)
     }
 }

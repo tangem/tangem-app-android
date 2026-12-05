@@ -1,6 +1,7 @@
 package com.tangem.domain.tokens.actions
 
 import com.tangem.domain.exchange.RampStateManager
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.staking.model.StakingAvailability
@@ -11,25 +12,33 @@ import com.tangem.domain.walletmanager.WalletManagersFacade
 /**
  * Actions of a token of a joint account. The set mirrors what a personal account would offer in the same context —
  * an action a personal account would hide (no staking for the currency) stays hidden, one it would disable keeps its
- * natural reason — but swap, sell and stake are held back with [ScenarioUnavailabilityReason.JointAccount], because
+ * natural reason — but sell and stake are held back with [ScenarioUnavailabilityReason.JointAccount], because
  * the token belongs to a Safe contract and the wallet's own keys spend nothing from it. Yield mode is not offered at
  * all: the Safe makes no sends of its own, so there is nothing to promise yet. Send targets the
  * Safe contract and follows the regular availability rules, and so does buy: a purchase is a deposit to the Safe
- * address the wallet manager reports, the same as receiving. Receiving to the Safe address, copying that address,
- * analytics and hiding the token stay available.
+ * address the wallet manager reports, the same as receiving. Swap follows the regular rules at any balance too: it
+ * always opens with the token as the destination, funded from the user's own accounts. Receiving to the Safe
+ * address, copying that address, analytics and hiding the token stay available.
+ *
+ * A token of a network outside the supported list can still come from the backend. The relayer executes nothing
+ * there, so a deposit could not be moved out again: receive, buy and swap are not offered for it.
  */
 internal class JointAccountActionsFactory(
     walletManagersFacade: WalletManagersFacade,
     rampStateManager: RampStateManager,
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
 ) : BaseActionsFactory(walletManagersFacade, rampStateManager) {
 
     suspend fun create(
         userWallet: UserWallet,
         cryptoCurrencyStatus: CryptoCurrencyStatus,
         stakingAvailability: StakingAvailability,
+        isExpressUnreachable: Boolean,
     ): Set<ActionState> {
         val isAddressAvailable = isAddressAvailable(cryptoCurrencyStatus.value.networkAddress)
         val hideTokenUnavailabilityReason = getTokenHideUnavailabilityReason(userWallet)
+        val isNetworkSupported =
+            cryptoCurrencyStatus.currency.network.id.rawId in supportedNetworksRepository.getSupportedNetworks()
 
         return actionAvailabilityBuilder {
             if (cryptoCurrencyStatus.currency.id.rawCurrencyId != null) {
@@ -38,7 +47,7 @@ internal class JointAccountActionsFactory(
 
             addCopyAction(isAddressAvailable = isAddressAvailable)
 
-            if (isAddressAvailable) {
+            if (isAddressAvailable && isNetworkSupported) {
                 ActionState.Receive(unavailabilityReason = ScenarioUnavailabilityReason.None).active()
             }
 
@@ -61,17 +70,19 @@ internal class JointAccountActionsFactory(
                 userWallet = userWallet,
                 cryptoCurrencyStatus = cryptoCurrencyStatus,
                 shouldShowSwapStories = false,
-                isExpressUnreachable = false,
+                isExpressUnreachable = isExpressUnreachable,
             )
-            addHeldBack(natural = naturalSwap.unavailabilityReason) {
-                ActionState.Swap(unavailabilityReason = it, shouldShowBadge = false)
+            if (isNetworkSupported) {
+                naturalSwap.addByReason()
             }
 
             val naturalBuy = getBuyUnavailabilityReason(
                 userWallet = userWallet,
                 currency = cryptoCurrencyStatus.currency,
             )
-            ActionState.Buy(unavailabilityReason = naturalBuy).addByReason()
+            if (isNetworkSupported) {
+                ActionState.Buy(unavailabilityReason = naturalBuy).addByReason()
+            }
 
             val naturalSell = getSellUnavailabilityReason(
                 userWallet = userWallet,

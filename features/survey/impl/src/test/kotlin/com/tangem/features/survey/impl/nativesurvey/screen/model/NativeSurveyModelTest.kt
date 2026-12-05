@@ -1,9 +1,9 @@
 package com.tangem.features.survey.impl.nativesurvey.screen.model
 
+import com.tangem.core.navigation.FeatureEntry
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -17,6 +17,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.survey.NativeSurveyComponent
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.COMMENT_QUESTION_ID
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.COMMENT_TEXT
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.SCORE_QUESTION_ID
@@ -34,10 +35,13 @@ import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepos
 import com.tangem.features.survey.impl.nativesurvey.repository.SurveySubmitError
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM.BodyUM
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.justRun
@@ -76,9 +80,10 @@ internal class NativeSurveyModelTest {
         events.clear()
         messages.clear()
         every { getUserWalletUseCase(USER_WALLET_ID) } returns userWallet.right()
-        coEvery { repository.load(entry()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = true)
+        coEvery { repository.load(any()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = true)
         justRun { analyticsEventHandler.send(capture(events)) }
         justRun { uiMessageSender.send(capture(messages)) }
+        coJustRun { repository.refuseSheet(any(), any(), any()) }
     }
 
     @AfterEach
@@ -180,23 +185,22 @@ internal class NativeSurveyModelTest {
 
     @ParameterizedTest
     @ValueSource(ints = [6, 9])
-    fun `GIVEN a comment WHEN a score is chosen again THEN it is selected and the comment stays`(score: Int) =
-        runTest {
-            // Arrange
-            val model = createModel()
-            model.form().scoreClick()(9)
-            model.form().comment?.onValueChange?.invoke("Add more networks")
+    fun `GIVEN a comment WHEN a score is chosen again THEN it is selected and the comment stays`(score: Int) = runTest {
+        // Arrange
+        val model = createModel()
+        model.form().scoreClick()(9)
+        model.form().comment?.onValueChange?.invoke("Add more networks")
 
-            // Act
-            model.form().scoreClick()(score)
+        // Act
+        model.form().scoreClick()(score)
 
-            // Assert
-            val form = model.form()
-            assertThat((form.body as BodyUM.Score).selectedScore).isEqualTo(score)
-            assertThat(form.comment?.question).isEqualTo(COMMENT_TEXT)
-            assertThat(form.comment?.value).isEqualTo("Add more networks")
-            assertThat(form.isSubmitEnabled).isTrue()
-        }
+        // Assert
+        val form = model.form()
+        assertThat((form.body as BodyUM.Score).selectedScore).isEqualTo(score)
+        assertThat(form.comment?.question).isEqualTo(COMMENT_TEXT)
+        assertThat(form.comment?.value).isEqualTo("Add more networks")
+        assertThat(form.isSubmitEnabled).isTrue()
+    }
 
     @Test
     fun `GIVEN a long comment WHEN typed THEN it is cut to the limit`() = runTest {
@@ -350,6 +354,62 @@ internal class NativeSurveyModelTest {
             assertThat(events).containsExactly(opened(), closed(method, isScoreSelected = true)).inOrder()
         }
 
+    @ParameterizedTest
+    @EnumSource(value = CloseMethod::class, names = ["CROSS", "SYSTEM_BACK"])
+    fun `GIVEN a sheet survey WHEN the form is abandoned and gone THEN the sheet is refused`(method: CloseMethod) =
+        runTest {
+            // Arrange
+            val model = createModel(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+
+            // Act
+            when (method) {
+                CloseMethod.CROSS -> model.form().onCloseClick()
+                else -> model.onSystemBack()
+            }
+            model.onDestroy()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) {
+                repository.refuseSheet(SURVEY_ID, retryAfterCloseDays = 30, repeatAfterDays = REPEAT_AFTER_DAYS)
+            }
+        }
+
+    @Test
+    fun `GIVEN a survey from a link WHEN the form is abandoned THEN nothing is refused`() = runTest {
+        // Arrange
+        val model = createModel()
+
+        // Act
+        model.form().onCloseClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { repository.refuseSheet(any(), any(), any()) }
+    }
+
+    @ParameterizedTest
+    @EnumSource(SurveySubmitError::class)
+    fun `GIVEN a survey from the sheet and a failed answer WHEN closed THEN the sheet is not refused`(
+        error: SurveySubmitError,
+    ) = runTest {
+        // Arrange
+        coEvery { repository.submit(any(), any(), any(), any()) } returns error.left()
+        val model = createModel(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+        model.form().scoreClick()(9)
+        model.form().onSubmitClick()
+        advanceUntilIdle()
+
+        // Act
+        (messages.single() as DialogMessage).onDismissRequest()
+        model.uiState.value.onCloseClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { router.navigate(any(), any()) }
+        coVerify(exactly = 0) { repository.refuseSheet(any(), any(), any()) }
+    }
+
     @Test
     fun `GIVEN the form WHEN closed by the cross and then by back THEN it closes once with Closed`() = runTest {
         // Arrange
@@ -388,9 +448,9 @@ internal class NativeSurveyModelTest {
             val model = createModel()
             val transformer = slot<(List<Route>) -> List<Route>>()
             every { router.navigate(capture(transformer), any()) } returns Unit
-            val survey = AppRoute.NativeSurvey(
+            val survey = SurveyFeatureEntry.NativeSurvey(
                 surveyId = SURVEY_ID,
-                source = AppRoute.NativeSurvey.Source.LINK,
+                source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
                 stage = STAGE,
                 repeatAfterDays = REPEAT_AFTER_DAYS,
                 userWalletId = USER_WALLET_ID,
@@ -402,8 +462,8 @@ internal class NativeSurveyModelTest {
             model.form().onCloseClick()
 
             // Assert
-            assertThat(transformer.captured(listOf(AppRoute.Wallet, survey, AppRoute.Initial)))
-                .containsExactly(AppRoute.Wallet, AppRoute.Initial)
+            assertThat(transformer.captured(listOf(WalletFeatureEntry, survey, OtherScreen)))
+                .containsExactly(WalletFeatureEntry, OtherScreen)
                 .inOrder()
         }
 
@@ -423,8 +483,9 @@ internal class NativeSurveyModelTest {
 
     private fun TestScope.createModel(
         isAlreadyAnswered: Boolean = false,
-        source: AppRoute.NativeSurvey.Source = AppRoute.NativeSurvey.Source.LINK,
+        source: SurveyFeatureEntry.NativeSurvey.Source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
         isFromCache: Boolean = true,
+        retryAfterCloseDays: Int? = null,
     ): NativeSurveyModel {
         val model = NativeSurveyModel(
             dispatchers = createTestingCoroutineDispatcherProvider(),
@@ -437,6 +498,7 @@ internal class NativeSurveyModelTest {
                     userWalletId = USER_WALLET_ID,
                     isAlreadyAnswered = isAlreadyAnswered,
                     isFromCache = isFromCache,
+                    retryAfterCloseDays = retryAfterCloseDays,
                 ),
             ),
             router = router,
@@ -444,6 +506,7 @@ internal class NativeSurveyModelTest {
             getUserWalletUseCase = getUserWalletUseCase,
             analyticsEventHandler = analyticsEventHandler,
             uiMessageSender = uiMessageSender,
+            appCoroutineScope = TestAppCoroutineScope(this),
         )
         advanceUntilIdle()
         models += model
@@ -484,13 +547,13 @@ internal class NativeSurveyModelTest {
     )
 
     private fun provideTestModels() = listOf(
-        SourceModel(source = AppRoute.NativeSurvey.Source.SHEET, expected = SurveySource.SHEET),
-        SourceModel(source = AppRoute.NativeSurvey.Source.PUSH, expected = SurveySource.PUSH),
-        SourceModel(source = AppRoute.NativeSurvey.Source.BANNER, expected = SurveySource.BANNER),
-        SourceModel(source = AppRoute.NativeSurvey.Source.LINK, expected = SurveySource.LINK),
+        SourceModel(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, expected = SurveySource.SHEET),
+        SourceModel(source = SurveyFeatureEntry.NativeSurvey.Source.PUSH, expected = SurveySource.PUSH),
+        SourceModel(source = SurveyFeatureEntry.NativeSurvey.Source.BANNER, expected = SurveySource.BANNER),
+        SourceModel(source = SurveyFeatureEntry.NativeSurvey.Source.LINK, expected = SurveySource.LINK),
     )
 
-    data class SourceModel(val source: AppRoute.NativeSurvey.Source, val expected: SurveySource)
+    data class SourceModel(val source: SurveyFeatureEntry.NativeSurvey.Source, val expected: SurveySource)
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("0A1B2C3D4E5F")
@@ -498,3 +561,5 @@ internal class NativeSurveyModelTest {
         const val REPEAT_AFTER_DAYS = 180
     }
 }
+
+private data object OtherScreen : FeatureEntry

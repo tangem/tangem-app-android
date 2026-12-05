@@ -65,6 +65,7 @@ appsflyer-oaid = "6.12.3"
 installreferrer = "2.2"
 amplitude = "2.36.1"
 amplitude-experiment = "1.13.1"
+amplitude-analytics-connector = "1.0.0"
 armadillo = "0.9.0"
 coil = "2.1.0"
 compose-shimmer = "1.0.3"
@@ -140,6 +141,7 @@ junitAndroidExt = "1.1.5"
 mockk = "1.14.11"
 turbine = "1.2.0"
 truth = "1.1.3"
+classgraph = "4.8.179"
 kaspresso = "1.6.0"
 kaspresso-compose = "1.6.0"
 kaspresso-allure = "1.6.0"
@@ -275,6 +277,7 @@ test-junit-android = { module = "androidx.test.ext:junit", version.ref = "junitA
 test-truth = { module = "com.google.truth:truth", version.ref = "truth" }
 test-mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 test-turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
+test-classgraph = { module = "io.github.classgraph:classgraph", version.ref = "classgraph" }
 test-kctfork-core = { module = "dev.zacsweers.kctfork:core", version.ref = "kctfork" }
 test-kctfork-ksp = { module = "dev.zacsweers.kctfork:ksp", version.ref = "kctfork" }
 test-kaspresso = { module = "com.kaspersky.android-components:kaspresso", version.ref = "kaspresso" }
@@ -295,6 +298,7 @@ appsflyer-oaid = { module = "com.appsflyer:oaid", version.ref = "appsflyer-oaid"
 installreferrer = { module = "com.android.installreferrer:installreferrer", version.ref = "installreferrer" }
 amplitude = { module = "com.amplitude:android-sdk", version.ref = "amplitude" }
 amplitude-experiment = { module = "com.amplitude:experiment-android-client", version.ref = "amplitude-experiment" }
+amplitude-analytics-connector = { module = "com.amplitude:analytics-connector", version.ref = "amplitude-analytics-connector" }
 armadillo = { module = "at.favre.lib:armadillo", version.ref = "armadillo" }
 coil = { module = "io.coil-kt:coil", version.ref = "coil" }
 coil-gif = { module = "io.coil-kt:coil-gif", version.ref = "coil" }

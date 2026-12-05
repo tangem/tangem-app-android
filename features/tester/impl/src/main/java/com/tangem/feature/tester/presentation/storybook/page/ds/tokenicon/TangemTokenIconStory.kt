@@ -80,6 +80,7 @@ private fun ComponentPreview(state: TangemTokenIconStory) {
                         )
                         else -> TangemTokenIcon.State.Indicator()
                     },
+                    imageRes = if (state.hasImageRes) R.drawable.img_aave_22 else null,
                 ),
             )
             TangemTokenIconStory.UiStateVariant.Shimmer -> TangemTokenIcon.UiState.Shimmer
@@ -170,6 +171,7 @@ private fun Toggles(state: TangemTokenIconStory) {
                 onToggle = state.onIndicatorPurpleToggle,
             )
             ToggleRow(label = "hasTopIcon", checked = state.hasTopIcon, onToggle = state.onTopIconToggle)
+            ToggleRow(label = "hasImageRes (over url)", checked = state.hasImageRes, onToggle = state.onImageResToggle)
         }
     }
 }

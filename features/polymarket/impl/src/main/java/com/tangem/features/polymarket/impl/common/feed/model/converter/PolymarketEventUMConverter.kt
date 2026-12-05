@@ -6,6 +6,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.percent
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketDisplayMode
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
@@ -18,10 +19,12 @@ import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeButtonTitle
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
+import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketCryptoWindowUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketEventRowUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketEventUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketOutcomeUM
 import com.tangem.utils.converter.Converter
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 
@@ -29,14 +32,19 @@ import java.math.BigDecimal
  * Converts a [PolymarketEvent] into the card shown in the Discovery feed.
  *
  * @property onOutcomeClick called with the event id, the market id and the outcome asset id
+ * @property isSportsEnabled draws a game with a score as a card of its own and reads its live quotes
+ * @property cryptoWindowClock draws crypto Up/Down events as cards of their own; without it they are ordinary cards
  */
 internal class PolymarketEventUMConverter(
     private val onEventClick: (PolymarketEvent) -> Unit,
     private val onOutcomeClick: (eventId: String, marketId: String, assetId: String) -> Unit,
     private val isPhaseTwoEnabled: Boolean,
+    private val isSportsEnabled: Boolean,
+    val cryptoWindowClock: PolymarketServerClock? = null,
 ) : Converter<PolymarketEvent, PolymarketEventUM> {
 
     private val sportsConverter = PolymarketSportsUMConverter(isPhaseTwoEnabled, onOutcomeClick)
+    private val cryptoWindowConverter = cryptoWindowClock?.let { PolymarketCryptoWindowUMConverter(it, onOutcomeClick) }
 
     override fun convert(value: PolymarketEvent): PolymarketEventUM = convert(value, sports = null)
 
@@ -45,15 +53,19 @@ internal class PolymarketEventUMConverter(
         sports: PolymarketSportsState.Game?,
         quotes: Map<String, PolymarketLiveQuote> = emptyMap(),
     ): PolymarketEventUM {
-        val game = sports?.takeIf { isPhaseTwoEnabled && it.gameId == value.gameId }
-        val liveQuotes = quotes.takeIf { isPhaseTwoEnabled && value.isLiveForQuotes(game) }.orEmpty()
+        val window = value.cryptoWindow
+        if (cryptoWindowConverter != null && window != null) {
+            return convertCryptoWindow(value, cryptoWindowConverter.convert(value, window, quotes))
+        }
+        val game = sports?.takeIf { isSportsEnabled && it.gameId == value.gameId }
+        val liveQuotes = quotes.takeIf { isSportsEnabled && value.isLiveForQuotes(game) }.orEmpty()
         val sportsRow = sportsConverter.outcomes(value, game, liveQuotes)
         return PolymarketEventUM(
             id = value.id,
             title = stringReference(value.title),
             iconUrl = value.iconUrl,
             volume = stringReference(value.volume.formatPolymarketVolume()),
-            sports = game?.takeIf { sportsRow != null }?.let { sportsConverter.convert(it) },
+            sports = game?.takeIf { sportsRow != null }?.let { sportsConverter.convert(value, it) },
             rows = sportsRow?.let(::listOf)?.toImmutableList() ?: value.markets
                 .map { convertRow(event = value, market = it, quotes = liveQuotes) }
                 .toImmutableList(),
@@ -61,6 +73,17 @@ internal class PolymarketEventUMConverter(
             onClick = { onEventClick(value) },
         )
     }
+
+    private fun convertCryptoWindow(event: PolymarketEvent, window: PolymarketCryptoWindowUM) = PolymarketEventUM(
+        id = event.id,
+        title = stringReference(event.title),
+        iconUrl = event.iconUrl,
+        volume = stringReference(event.volume.formatPolymarketVolume()),
+        rows = persistentListOf(),
+        hiddenMarketsCount = 0,
+        onClick = { onEventClick(event) },
+        cryptoWindow = window,
+    )
 
     private fun convertRow(
         event: PolymarketEvent,

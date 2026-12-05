@@ -16,11 +16,10 @@ internal class DefaultEarnOverviewFetcher @Inject constructor(
 
     /** Products refresh in parallel: one failure does not cancel the others, but its `Left` reaches Retry. */
     override suspend fun invoke(params: EarnOverviewFetcher.Params): Either<Throwable, Unit> = coroutineScope {
-        val productParams = EarnProduct.Params(params.userWalletId, params.currency)
         val results = registry.products
             .map { product ->
                 async {
-                    product.refresh(productParams).onLeft {
+                    product.refresh(EarnProduct.Params(params.userWalletId, params.currency, product.id)).onLeft {
                         TangemLogger.e("Earn refresh failed: ${product.id.value}", it)
                     }
                 }

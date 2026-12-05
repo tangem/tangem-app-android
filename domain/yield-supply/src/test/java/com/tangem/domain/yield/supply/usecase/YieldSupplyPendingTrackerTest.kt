@@ -7,7 +7,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.networks.single.SingleNetworkStatusFetcher
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.domain.yield.supply.YieldSupplyRepository
 import com.tangem.domain.yield.supply.YieldSupplyTransactionRepository
 import com.tangem.domain.yield.supply.models.YieldSupplyEnterOutcome
@@ -30,7 +29,6 @@ class YieldSupplyPendingTrackerTest {
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher = mockk()
     private val nonPortfolioCurrenciesFetcher: NonPortfolioCurrenciesFetcher = mockk()
     private val yieldModuleStatusFetcher: YieldModuleStatusFetcher = mockk()
-    private val tokensFeatureToggles: TokensFeatureToggles = mockk()
 
     private lateinit var testScope: TestScope
     private lateinit var useCase: YieldSupplyPendingTracker
@@ -46,10 +44,8 @@ class YieldSupplyPendingTrackerTest {
             singleNetworkStatusFetcher = singleNetworkStatusFetcher,
             nonPortfolioCurrenciesFetcher = nonPortfolioCurrenciesFetcher,
             yieldModuleStatusFetcher = yieldModuleStatusFetcher,
-            tokensFeatureToggles = tokensFeatureToggles,
             coroutineScope = TestAppCoroutineScope(testScope),
         )
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns false
         coEvery { yieldModuleStatusFetcher(any()) } returns Either.Right(Unit)
         coEvery { nonPortfolioCurrenciesFetcher.fetch(any(), any()) } returns Unit
     }
@@ -78,7 +74,6 @@ class YieldSupplyPendingTrackerTest {
     fun `GIVEN a Money tx settles WHEN checked THEN only the Money account is refreshed`() = runTest {
         // Arrange
         val token = createToken()
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns true
         coEvery { yieldSupplyRepository.getPendingTxHashes(userWalletId, token) } returns emptyList()
 
         // Act
@@ -94,11 +89,10 @@ class YieldSupplyPendingTrackerTest {
     }
 
     @Test
-    fun `GIVEN yield positions source enabled WHEN tx settles THEN refreshes the token position after the network`() =
+    fun `GIVEN a portfolio token WHEN tx settles THEN refreshes the token position after the network`() =
         runTest {
             // Arrange
             val token = createToken()
-            every { tokensFeatureToggles.isYieldContributionEnabled } returns true
             coEvery { yieldSupplyRepository.getPendingTxHashes(userWalletId, token) } returns emptyList()
             coEvery { singleNetworkStatusFetcher.invoke(any()) } returns Either.Right(Unit)
 
@@ -114,22 +108,6 @@ class YieldSupplyPendingTrackerTest {
                 )
             }
         }
-
-    @Test
-    fun `GIVEN yield positions source disabled WHEN tx settles THEN no position is fetched`() = runTest {
-        // Arrange
-        val token = createToken()
-        coEvery { yieldSupplyRepository.getPendingTxHashes(userWalletId, token) } returns emptyList()
-        coEvery { singleNetworkStatusFetcher.invoke(any()) } returns Either.Right(Unit)
-
-        // Act
-        useCase.addPending(userWalletId, token, listOf("0xconfirmed"))
-        testScope.advanceTimeBy(10_001L)
-
-        // Assert
-        coVerify(exactly = 1) { singleNetworkStatusFetcher.invoke(any()) }
-        coVerify(exactly = 0) { yieldModuleStatusFetcher(any()) }
-    }
 
     @Test
     fun `GIVEN new tx ids WHEN addPending THEN stores entry for tracking`() = runTest {

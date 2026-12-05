@@ -17,6 +17,9 @@ dependencies {
     api(projects.features.commonFeatures.api)
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.wallet.api)
+    implementation(projects.features.stories.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.usedesk.api)
 
     /** Common */
     implementation(projects.common.ui)
@@ -27,6 +30,7 @@ dependencies {
 
     /** Core */
     api(projects.core.analytics)
+    implementation(projects.core.abTests)
     implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
@@ -47,6 +51,7 @@ dependencies {
     implementation(projects.domain.stories)
     implementation(projects.domain.stories.models)
     implementation(projects.domain.wallets)
+    implementation(projects.domain.wallets.models)
 
     /** Kotlin */
     implementation(deps.jodatime)

@@ -8,6 +8,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.isColdWallet
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -60,6 +61,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     private val currentTimeProvider: CurrentTimeProvider,
+    moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawPreviewComponent.Params>()
@@ -71,6 +73,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         scope = modelScope,
         callbacks = BankWithdrawCompletionFactory.Callbacks(
             onOrderCreated = params.onOrderCreated,
+            onTransferSent = params.onTransferSent,
             onDestinationChanged = params.onDestinationChanged,
             onNetworkFeeChanged = params.onNetworkFeeChanged,
             onQuoteExpired = ::reportQuoteExpired,
@@ -80,6 +83,8 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
 
     private val umFactory = TangemPayBankWithdrawPreviewUMFactory(
         sourceAccount = params.sourceAccount,
+        isMxnEnabled = moneyAccountFeatureToggles.isMxnEnabled,
+        isBankWithdrawFeeBreakdownEnabled = moneyAccountFeatureToggles.isBankWithdrawFeeBreakdownEnabled,
         callbacks = TangemPayBankWithdrawPreviewUMFactory.Callbacks(
             onBackClick = ::onBackClick,
             onCloseClick = ::onCloseClick,
@@ -205,7 +210,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
 
     private fun onSendClick() {
         if (isSending) return
-        withdrawAnalytics.onSendClicked(params.draft.value)
+        withdrawAnalytics.onSendClicked()
         complete()
     }
 
@@ -227,7 +232,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         state.update { it.copy(completion = completionState) }
         when (completionState) {
             CompletionState.Completed -> {
-                withdrawAnalytics.onSendAttempted(draft)
+                params.callback.onSendAttempted(draft)
                 params.onCompleted()
             }
             CompletionState.WithdrawalInProgress -> uiMessageSender.send(
@@ -244,7 +249,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         if (failed.isQuoteFailure) {
             reportQuoteError(AmountErrorReason.QUOTE_UNAVAILABLE)
         } else {
-            withdrawAnalytics.onSendAttempted(draft)
+            params.callback.onSendAttempted(draft)
             withdrawAnalytics.onSendFailed(errorCode = failed.errorCode, rail = draft.destination?.rail)
         }
         if (failed.failure == PreviewFailure.TransferOutcomeUnknown) params.onTransferOutcomeUnknown()
