@@ -14,10 +14,13 @@ internal data class TangemPayBankTransferOnrampDetailsScreenUM(
     val requisitesNotes: ImmutableList<TextReference>,
     val fees: TangemPayOnrampFeesUM,
     val isSwiftWarningShown: Boolean,
+    val limitsTitle: TextReference,
     val minimumDeposit: TextReference?,
     val dailyDepositLimit: DailyDepositLimitUM?,
     val limitNotice: TextReference?,
-    val disclaimer: TextReference?,
+    val processingTime: ProcessingTimeUM?,
+    val isMoonpayDisclaimerShown: Boolean,
+    val onDisclaimerLinkClick: (url: String) -> Unit,
     val onShareClick: () -> Unit,
     val onCloseClick: () -> Unit,
 ) {
@@ -42,5 +45,11 @@ internal data class TangemPayBankTransferOnrampDetailsScreenUM(
     data class DailyDepositLimitUM(
         val value: TextReference,
         val hint: TextReference?,
+    )
+
+    @Immutable
+    data class ProcessingTimeUM(
+        val rail: TextReference,
+        val value: TextReference,
     )
 }
