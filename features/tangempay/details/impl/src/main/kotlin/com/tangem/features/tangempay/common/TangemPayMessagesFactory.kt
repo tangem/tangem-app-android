@@ -46,13 +46,7 @@ internal object TangemPayMessagesFactory {
                     onClick { closeBs() }
                 }
             }
-            TangemPayDetailsErrorType.WithdrawInProgress -> bottomSheetMessage {
-                withdrawInProgressInfoBlock()
-                secondaryButton {
-                    text = resourceReference(R.string.common_got_it)
-                    onClick { closeBs() }
-                }
-            }
+            TangemPayDetailsErrorType.WithdrawInProgress -> createWithdrawalInProgressMessage(onDismissed = {})
             TangemPayDetailsErrorType.ServiceUnavailable -> bottomSheetMessage {
                 infoBlock {
                     icon(R.drawable.img_attention_20) {
@@ -67,6 +61,15 @@ internal object TangemPayMessagesFactory {
                 }
             }
         }
+    }
+
+    fun createWithdrawalInProgressMessage(onDismissed: () -> Unit): BottomSheetMessage = bottomSheetMessage {
+        withdrawInProgressInfoBlock()
+        secondaryButton {
+            text = resourceReference(R.string.common_got_it)
+            onClick { closeBs() }
+        }
+        onDismiss(onDismissed)
     }
 
     fun createActiveWithdrawalMessage(onCancelTransferClick: () -> Unit): BottomSheetMessage {
