@@ -13,6 +13,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationStage
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderFees
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
@@ -596,6 +597,135 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 assertThat(whileSigning.submit).isEqualTo(SubmitUM.Signing)
                 assertThat(whileSigning.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            }
+
+        @Test
+        fun `GIVEN a key operation WHEN it finishes THEN the button turns plain without a resume`() = runOrderTest {
+            // Arrange
+            sessionKeyOperation.value = REVOKING_OPERATION
+            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+            val model = openOrderModel()
+            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+
+            // Act
+            sessionKeyOperation.value = null
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+        }
+
+        @Test
+        fun `GIVEN a usable session key WHEN an operation on it starts THEN the card is asked`() = runOrderTest {
+            // Arrange
+            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+            val model = openOrderModel()
+            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+
+            // Act
+            sessionKeyOperation.value = REVOKING_OPERATION
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+        }
+
+        @Test
+        fun `GIVEN a key operation WHEN its stage changes THEN the session key is not checked again`() = runOrderTest {
+            // Arrange
+            sessionKeyOperation.value = REVOKING_OPERATION
+            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+            openOrderModel()
+
+            // Act
+            sessionKeyOperation.value = REVOKING_OPERATION.copy(stage = PolymarketSessionKeyOperationStage.REVOKED)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) }
+        }
+
+        @Test
+        fun `GIVEN a paused screen WHEN a key operation finishes THEN the session key is not checked`() = runOrderTest {
+            // Arrange
+            sessionKeyOperation.value = REVOKING_OPERATION
+            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+            val model = openOrderModel()
+
+            // Act
+            model.onPause()
+            sessionKeyOperation.value = null
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) }
+        }
+
+        @Test
+        fun `GIVEN fast orders are off WHEN a key operation finishes THEN the session key is not checked`() =
+            runOrderTest {
+                // Arrange
+                every { featureToggles.isPolymarketFastOrdersEnabled } returns false
+                sessionKeyOperation.value = REVOKING_OPERATION
+                val model = openOrderModel()
+
+                // Act
+                sessionKeyOperation.value = null
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+                coVerify(exactly = 0) { signingRouter.sessionKeySigningWindow(userWalletId = any()) }
+            }
+
+        @Test
+        fun `GIVEN an order being signed WHEN a key operation finishes THEN the style waits for idle`() =
+            runOrderTest {
+                // Arrange
+                sessionKeyOperation.value = REVOKING_OPERATION
+                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+                coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                coEvery { signOrderInteractor(request = any()) } coAnswers {
+                    delay(timeMillis = SIGNING_MILLIS)
+                    PredictionOrderFailure.Signing(error = PolymarketSigningError.UserCancelled).left()
+                }
+                val model = createQuotedModel()
+                runCurrent()
+                model.tapPlace()
+                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+
+                // Act
+                sessionKeyOperation.value = null
+                runCurrent()
+                val whileSigning = model.uiState.value.placeButtonStyle
+                advanceTimeBy(delayTimeMillis = SIGNING_MILLIS + 1)
+                runCurrent()
+
+                // Assert
+                assertThat(whileSigning).isEqualTo(PlaceButtonStyleUM.CARD)
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            }
+
+        @Test
+        fun `GIVEN the session key was lost at a tap WHEN the key operation finishes THEN the button turns plain`() =
+            runOrderTest {
+                // Arrange
+                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                sessionKeyOperation.value = REVOKING_OPERATION
+                val model = createQuotedModel()
+                runCurrent()
+                model.tapPlace()
+                runCurrent()
+                val afterTap = model.uiState.value.placeButtonStyle
+
+                // Act
+                sessionKeyOperation.value = null
+                runCurrent()
+
+                // Assert
+                assertThat(afterTap).isEqualTo(PlaceButtonStyleUM.CARD)
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
             }
 

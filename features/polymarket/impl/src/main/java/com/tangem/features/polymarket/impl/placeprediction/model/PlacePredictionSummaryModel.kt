@@ -62,6 +62,10 @@ internal class PlacePredictionSummaryModel @Inject constructor(
         buttonStyle.checkSessionKey()
     }
 
+    fun onPause() {
+        buttonStyle.stopSessionKeyChecks()
+    }
+
     override fun onFeeClick() {
         feeSheet.onFeeClick()
     }
