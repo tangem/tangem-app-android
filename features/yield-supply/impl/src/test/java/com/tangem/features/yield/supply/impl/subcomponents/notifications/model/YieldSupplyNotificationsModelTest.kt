@@ -2,11 +2,10 @@ package com.tangem.features.yield.supply.impl.subcomponents.notifications.model
 
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
 import com.tangem.common.ui.extensions.networkIconResId
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.event.NetworkFeeUnavailableAnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -14,6 +13,11 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.tokens.GetBalanceNotEnoughForFeeWarningUseCase
 import com.tangem.domain.tokens.model.warnings.CryptoCurrencyWarning
 import com.tangem.domain.transaction.error.GetFeeError
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsRequester
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.impl.subcomponents.YieldSupplyActionModelTestBase
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
@@ -22,17 +26,19 @@ import com.tangem.features.yield.supply.impl.subcomponents.notifications.entity.
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBase() {
@@ -40,6 +46,8 @@ internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBas
     private val router: Router = mockk(relaxed = true)
     private val getBalanceNotEnoughForFeeWarningUseCase: GetBalanceNotEnoughForFeeWarningUseCase = mockk()
     private val updateListener: YieldSupplyNotificationsUpdateListener = mockk(relaxed = true)
+    private val moneyAccountDetailsRequester: MoneyAccountDetailsRequester = mockk(relaxed = true)
+    private val callback: YieldSupplyNotificationsComponent.ModelCallback = mockk(relaxed = true)
     private val updates = MutableSharedFlow<YieldSupplyNotificationData>()
 
     private val usdc: CryptoCurrency.Token = token().copy(
@@ -55,7 +63,8 @@ internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBas
 
     @BeforeEach
     fun setUp() {
-        clearMocks(router, getBalanceNotEnoughForFeeWarningUseCase, updateListener)
+        clearMocks(router, getBalanceNotEnoughForFeeWarningUseCase, updateListener, moneyAccountDetailsRequester)
+        clearMocks(callback)
         every { updateListener.updateTriggerFlow } returns updates
         coEvery { getBalanceNotEnoughForFeeWarningUseCase(any(), any(), any(), any()) } returns null.right()
     }
@@ -146,21 +155,113 @@ internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBas
 
         // Assert
         verify(exactly = 1) {
-            router.push(AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = usdc), any())
+            router.push(TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = usdc), any())
         }
         model.onDestroy()
     }
 
     @Test
-    fun `GIVEN a Money flow WHEN the fee banner is tapped THEN no token screen opens`() = runTest {
+    fun `GIVEN a Money flow WHEN fee currency is short THEN unable to cover banner names the token`() = runTest {
+        // Arrange & Act
+        val model = createModelWithFeeBanner(account = AccountKind.Money)
+
+        // Assert
+        val notification = model.uiState.value.single() as NotificationUM.Error.YieldSupplyUnableToCoverFee
+        assertThat(notification).isEqualTo(
+            NotificationUM.Error.YieldSupplyUnableToCoverFee(
+                networkIconId = token.networkIconResId,
+                currencyName = "TEST_TOKEN",
+                networkName = "Ethereum",
+                onClick = notification.onClick,
+            ),
+        )
+        verify(exactly = 1) {
+            analytics.send(
+                YieldSupplyAnalytics.NoticeNotEnoughFee(
+                    token = "TTK",
+                    blockchain = "Ethereum",
+                    balance = AnalyticsParam.TokenBalanceState.Full,
+                ),
+            )
+        }
+        coVerify(exactly = 1) { updateListener.callbackHasError(true) }
+        coVerify(exactly = 1) { updateListener.callbackCannotCoverFee(true) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a Money flow WHEN the fee banner is tapped THEN back to Money account and add funds requested`() =
+        runTest {
+            // Arrange
+            every { router.popTo(MoneyAccountDetailsFeatureEntry::class, any()) } answers {
+                secondArg<(Boolean) -> Unit>().invoke(true)
+            }
+            val model = createModelWithFeeBanner(account = AccountKind.Money)
+
+            // Act
+            model.clickMoneyFeeBanner()
+
+            // Assert
+            verifyOrder {
+                callback.onDismissRequest()
+                router.popTo(MoneyAccountDetailsFeatureEntry::class, any())
+                moneyAccountDetailsRequester.request(userWalletId, MoneyAccountDetailsAction.AddFunds)
+            }
+            verify(exactly = 0) { router.push(any(), any()) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN Money account not in stack WHEN the fee banner is tapped THEN add funds not requested`() = runTest {
         // Arrange
+        every { router.popTo(MoneyAccountDetailsFeatureEntry::class, any()) } answers {
+            secondArg<(Boolean) -> Unit>().invoke(false)
+        }
         val model = createModelWithFeeBanner(account = AccountKind.Money)
 
         // Act
-        model.clickFeeBanner()
+        model.clickMoneyFeeBanner()
 
         // Assert
-        verify(exactly = 0) { router.push(any(), any()) }
+        verify(exactly = 0) { moneyAccountDetailsRequester.request(any(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN fee unreachable banner WHEN retry tapped and banner shown again THEN event sent again`() = runTest {
+        // Arrange
+        val model = createModel(feeStatus = statusOf(usdc))
+        updates.emit(YieldSupplyNotificationData(feeValue = null, feeError = GetFeeError.UnknownError))
+        advanceUntilIdle()
+
+        // Act
+        model.clickFeeRetry()
+        updates.emit(YieldSupplyNotificationData(feeValue = null, feeError = GetFeeError.UnknownError))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 2) {
+            analytics.send(NetworkFeeUnavailableAnalyticsEvent(NetworkFeeUnavailableAnalyticsEvent.Source.Earning))
+        }
+        verify(exactly = 1) { callback.onFeeReload() }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN fee unreachable banner WHEN notifications rebuilt without retry THEN event sent once`() = runTest {
+        // Arrange
+        val model = createModel(feeStatus = statusOf(usdc))
+
+        // Act
+        repeat(2) {
+            updates.emit(YieldSupplyNotificationData(feeValue = null, feeError = GetFeeError.UnknownError))
+            advanceUntilIdle()
+        }
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(NetworkFeeUnavailableAnalyticsEvent(NetworkFeeUnavailableAnalyticsEvent.Source.Earning))
+        }
         model.onDestroy()
     }
 
@@ -178,6 +279,16 @@ internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBas
         notification.onClick?.invoke()
     }
 
+    private fun YieldSupplyNotificationsModel.clickFeeRetry() {
+        val notification = uiState.value.filterIsInstance<NotificationUM.Warning.NetworkFeeUnreachable>().single()
+        notification.onRefresh()
+    }
+
+    private fun YieldSupplyNotificationsModel.clickMoneyFeeBanner() {
+        val notification = uiState.value.single() as NotificationUM.Error.YieldSupplyUnableToCoverFee
+        notification.onClick()
+    }
+
     private fun TestScope.createModel(
         feeStatus: CryptoCurrencyStatus,
         account: AccountKind = AccountKind.Portfolio,
@@ -189,7 +300,7 @@ internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBas
                     cryptoCurrencyStatusFlow = cryptoCurrencyStatusFlow,
                     feeCryptoCurrencyStatusFlow = MutableStateFlow(feeStatus),
                     account = account,
-                    callback = mockk(relaxed = true),
+                    callback = callback,
                 ),
             ),
             dispatchers = createTestingCoroutineDispatcherProvider(),
@@ -197,6 +308,7 @@ internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBas
             router = router,
             getBalanceNotEnoughForFeeWarningUseCase = getBalanceNotEnoughForFeeWarningUseCase,
             yieldSupplyNotificationsUpdateListener = updateListener,
+            moneyAccountDetailsRequester = moneyAccountDetailsRequester,
         )
         advanceUntilIdle()
         return model

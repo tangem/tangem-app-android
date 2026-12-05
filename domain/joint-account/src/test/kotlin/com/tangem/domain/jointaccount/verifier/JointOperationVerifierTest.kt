@@ -7,10 +7,12 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperation.MemberSignature.State
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSignError.VerificationFailed
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
@@ -57,7 +59,7 @@ internal class JointOperationVerifierTest {
         val actual = verifier.verify(
             jointAccount = JOINT_ACCOUNT,
             operation = operation(gasPrice = model.gasPrice),
-            displayed = DISPLAYED,
+            displayed = JointOperationIntent.Transfer(transfer = DISPLAYED),
             ownerAddress = ALICE,
             refundBounds = JointOperationVerifier.RefundBounds(
                 refundReceiver = REFUND_RECEIVER,
@@ -71,12 +73,36 @@ internal class JointOperationVerifierTest {
     }
 
     @Test
+    fun `GIVEN a Yield Mode operation WHEN verify THEN refused as a forbidden form`() {
+        // Arrange
+        val displayed = JointOperationIntent.Yield(
+            yield = JointYieldIntent.Disable(tokenContract = RECIPIENT, moduleAddress = MALLORY),
+        )
+
+        // Act
+        val actual = verifier.verify(
+            jointAccount = JOINT_ACCOUNT,
+            operation = operation(gasPrice = NETWORK_GAS_PRICE),
+            displayed = displayed,
+            ownerAddress = ALICE,
+            refundBounds = JointOperationVerifier.RefundBounds(
+                refundReceiver = REFUND_RECEIVER,
+                networkGasPrice = NETWORK_GAS_PRICE,
+                gasToken = SafeGasToken.Coin,
+            ),
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(VerificationFailed(reason = VerificationFailed.Reason.FORBIDDEN_FORM).left())
+    }
+
+    @Test
     fun `GIVEN no network gas price WHEN verify THEN the ceiling is not checked`() {
         // Act
         val actual = verifier.verify(
             jointAccount = JOINT_ACCOUNT,
             operation = operation(gasPrice = NETWORK_GAS_PRICE * BigInteger.valueOf(40)),
-            displayed = DISPLAYED,
+            displayed = JointOperationIntent.Transfer(transfer = DISPLAYED),
             ownerAddress = ALICE,
             refundBounds = JointOperationVerifier.RefundBounds(
                 refundReceiver = REFUND_RECEIVER,
@@ -110,7 +136,7 @@ internal class JointOperationVerifierTest {
                 initiator = model.initiator,
                 signatures = model.votes,
             ),
-            displayed = DISPLAYED,
+            displayed = JointOperationIntent.Transfer(transfer = DISPLAYED),
             ownerAddress = ALICE,
             refundBounds = JointOperationVerifier.RefundBounds(
                 refundReceiver = REFUND_RECEIVER,

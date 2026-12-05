@@ -5,14 +5,16 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pushNew
+import com.tangem.domain.jointaccount.model.FinishedJointOperation
+import com.tangem.domain.txhistory.model.JointOperationTx
+import com.tangem.features.addressbook.AddressBookFeatureEntry
+import com.tangem.features.addressbook.AddressBookOpenMode
 import com.tangem.features.txhistory.joint.operation.route.JointOperationRoutes
 import com.tangem.features.txhistory.joint.operation.signers.FinishedJointOperationSigners
 import com.tangem.features.txhistory.joint.operation.signers.withCosign
 import com.tangem.features.txhistory.joint.operation.signers.ui.state.JointOperationSignersUM
 import com.arkivanov.decompose.router.slot.activate
 import com.tangem.common.TangemBlogUrlBuilder
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -31,6 +33,7 @@ import com.tangem.domain.addressbook.usecase.IsAddressBookCompatibleUseCase
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.express.models.ExpressExchangeStatus
+import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.staking.GetStakingTargetsByAddressUseCase
@@ -38,6 +41,7 @@ import com.tangem.domain.staking.model.StakingTarget
 import com.tangem.domain.tokens.model.analytics.TokenExchangeAnalyticsEvent
 import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
 import com.tangem.domain.tokens.model.analytics.TokenScreenAnalyticsEvent
+import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
@@ -95,6 +99,8 @@ internal class TxHistoryDetailsModel @Inject constructor(
     private val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase,
     private val balanceHidingSettings: GetBalanceHidingSettingsUseCase,
     private val router: Router,
+    private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
+    private val txHistoryFeatureToggles: TxHistoryFeatureToggles,
     isAddressBookCompatibleUseCase: IsAddressBookCompatibleUseCase,
     getCachedTokenInfoUseCase: GetCachedTokenInfoUseCase,
     getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
@@ -106,6 +112,7 @@ internal class TxHistoryDetailsModel @Inject constructor(
     private val params: TxHistoryDetailsComponent.Params = paramsContainer.require()
 
     private val shareTextConverter = ExpressTxToShareTextConverter()
+    private val swapSupportChatOpener = SwapSupportChatOpener(getWalletMetaInfoUseCase, router)
     private val txHistoryInfo = params.historyTxListManager.txHistoryItemFlow(params.txId)
         .shareIn(modelScope, SharingStarted.WhileSubscribed(), replay = 1)
 
@@ -231,12 +238,18 @@ internal class TxHistoryDetailsModel @Inject constructor(
             if (um is TxHistoryDetailsUM.SingleAsset && signatures != null) {
                 um.withCosign(
                     signatures = signatures,
+                    isCancelled = (txInfo as? JointOperationTx)?.operation?.status ==
+                        FinishedJointOperation.Status.CANCELLED,
                     onSignersClick = { stackNavigation.pushNew(JointOperationRoutes.Signers) },
                 )
             } else {
                 um
             }
-        }.also { um ->
+        }.withSwapGetHelp(
+            txInfo = txInfo,
+            isEnabled = txHistoryFeatureToggles.isSwapGetHelpEnabled,
+            onClick = ::openSupportChat,
+        ).also { um ->
             if (!isScreenOpenedAnalyticsSent) {
                 isScreenOpenedAnalyticsSent = true
                 sendScreenOpenedAnalytics(txInfo = txInfo, title = um.header.title)
@@ -246,10 +259,14 @@ internal class TxHistoryDetailsModel @Inject constructor(
         .flowOn(dispatchers.default)
         .stateIn(modelScope, SharingStarted.WhileSubscribed(), initialValue = null)
 
+    private fun openSupportChat(swap: ExpressTx.Swap) {
+        modelScope.launch { swapSupportChatOpener.open(userWalletId = params.userWalletId, swap = swap) }
+    }
+
     /** Opens the contact editor prefilled with the counterparty address and its network. */
     private fun openContactCreation(candidate: ContactCandidate) {
         router.push(
-            AppRoute.AddressBook(
+            AddressBookFeatureEntry(
                 AddressBookOpenMode.WithContactCreation(
                     address = candidate.address,
                     networkId = candidate.networkId.value,

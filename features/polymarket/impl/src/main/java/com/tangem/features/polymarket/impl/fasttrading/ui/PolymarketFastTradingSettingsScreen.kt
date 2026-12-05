@@ -1,18 +1,24 @@
 package com.tangem.features.polymarket.impl.fasttrading.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +40,11 @@ import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.stringResourceSafe
+import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_info_16
 import com.tangem.features.polymarket.impl.common.ui.PolymarketReloadPrompt
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingActivateBannerUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyActionUM
@@ -85,9 +95,11 @@ internal fun PolymarketFastTradingSettingsScreen(
                         keys = state.keys,
                         onActionClick = state.onActionClick,
                         onActivateClick = state.onActivateClick,
+                        onFaqClick = state.onFaqClick,
                         contentPadding = contentPadding,
                     )
                     state.revokeConfirmation?.let { PolymarketRevokeConfirmationSheet(it) }
+                    PolymarketFastTradingFaqSheet(isShown = state.isFaqShown, onDismiss = state.onFaqDismiss)
                 }
             }
         }
@@ -99,6 +111,7 @@ private fun KeysList(
     keys: FastTradingKeysUM,
     onActionClick: (FastTradingKeyActionUM) -> Unit,
     onActivateClick: () -> Unit,
+    onFaqClick: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     LazyColumn(
@@ -106,13 +119,19 @@ private fun KeysList(
         contentPadding = contentPadding,
     ) {
         unknownSignersSection(keys, onActionClick)
-        thisDeviceSection(keys, onActionClick, onActivateClick)
+        thisDeviceSection(
+            keys = keys,
+            onActionClick = onActionClick,
+            onActivateClick = onActivateClick,
+            onFaqClick = onFaqClick,
+        )
         if (keys.otherDevices.isNotEmpty()) {
             sectionHeader(key = "other_devices_header", title = R.string.prediction_session_key_other_devices)
             items(keys.otherDevices, key = { "other_device:${it.id}" }, contentType = { "key" }) { row ->
                 PolymarketFastTradingKeyRow(
                     state = row,
                     areActionsEnabled = keys.areActionsEnabled,
+                    isRevokeEnabled = keys.isRevokeEnabled,
                     onActionClick = onActionClick,
                 )
             }
@@ -124,9 +143,19 @@ private fun LazyListScope.thisDeviceSection(
     keys: FastTradingKeysUM,
     onActionClick: (FastTradingKeyActionUM) -> Unit,
     onActivateClick: () -> Unit,
+    onFaqClick: () -> Unit,
 ) {
-    if (keys.thisDevice.isEmpty() && keys.activateBanner == null) return
-    sectionHeader(key = "this_device_header", title = R.string.prediction_session_key_this_device)
+    item(key = "this_device_header", contentType = "header") {
+        TangemRow(
+            titleSlot = {
+                TangemRowText(
+                    text = resourceReference(R.string.prediction_session_key_this_device),
+                    role = TangemRowTextRole.Subtitle,
+                )
+            },
+            endSlot = { FaqLink(onClick = onFaqClick) },
+        )
+    }
     keys.activateBanner?.let { banner ->
         item(key = "activate_banner", contentType = "banner") {
             TangemMessageBanner(
@@ -147,7 +176,30 @@ private fun LazyListScope.thisDeviceSection(
         PolymarketFastTradingKeyRow(
             state = row,
             areActionsEnabled = keys.areActionsEnabled,
+            isRevokeEnabled = keys.isRevokeEnabled,
             onActionClick = onActionClick,
+        )
+    }
+}
+
+@Composable
+private fun FaqLink(onClick: () -> Unit) {
+    val label = stringResourceSafe(R.string.prediction_session_key_what_is)
+    Row(
+        modifier = Modifier.clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = TangemTheme.typography3.subheading.medium,
+            color = TangemTheme.colors3.text.primary,
+        )
+        Icon(
+            imageVector = Icons.ic_info_16,
+            contentDescription = null,
+            tint = TangemTheme.colors3.icon.secondary,
+            modifier = Modifier.size(16.dp),
         )
     }
 }
@@ -169,6 +221,7 @@ private fun LazyListScope.unknownSignersSection(
         PolymarketFastTradingUnknownSignerRow(
             state = signer,
             areActionsEnabled = keys.areActionsEnabled,
+            isRevokeEnabled = keys.isRevokeEnabled,
             onActionClick = onActionClick,
         )
     }
@@ -232,11 +285,15 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
                     previewRow("iPad", FastTradingKeyStatusUM.ReconnectNeeded),
                 ),
                 areActionsEnabled = true,
+                isRevokeEnabled = true,
             ),
             pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
             onActionClick = {},
             onActivateClick = {},
             revokeConfirmation = null,
+            isFaqShown = false,
+            onFaqClick = {},
+            onFaqDismiss = {},
         ),
         PolymarketFastTradingSettingsUM.Content(
             onBackClick = {},
@@ -249,11 +306,15 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
                     previewRow("iPhone XR", FastTradingKeyStatusUM.Active("20 Apr 2027"), isExpiringSoon = true),
                 ),
                 areActionsEnabled = true,
+                isRevokeEnabled = true,
             ),
             pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
             onActionClick = {},
             onActivateClick = {},
             revokeConfirmation = null,
+            isFaqShown = false,
+            onFaqClick = {},
+            onFaqDismiss = {},
         ),
         PolymarketFastTradingSettingsUM.Loading(onBackClick = {}),
         PolymarketFastTradingSettingsUM.Error(onBackClick = {}, onRetryClick = {}),

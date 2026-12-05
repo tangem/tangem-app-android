@@ -2,7 +2,6 @@ package com.tangem.tap.common.pushes
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.DEEPLINK_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.DERIVATION_PATH_KEY
@@ -11,7 +10,6 @@ import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TRANSACTION_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WEBLINK_KEY
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -301,7 +299,7 @@ internal class PayloadToDeeplinkConverterTest {
         // Arrange
         val payload = mapOf(
             TYPE_KEY to "kyc_additional_info",
-            CUSTOMER_ID_KEY to "c1",
+            "customer_id" to "c1",
             CUSTOMER_WALLET_ID_KEY to "wallet123",
         )
 
@@ -415,6 +413,28 @@ internal class PayloadToDeeplinkConverterTest {
     }
 
     @Test
+    fun `GIVEN joint_tx_sent push payload with transaction_id WHEN convert THEN the deeplink names the operation`() {
+        // GIVEN
+        val payload = mapOf(
+            TYPE_KEY to "joint_tx_sent",
+            NETWORK_ID_KEY to "ethereum",
+            TOKEN_ID_KEY to "0x123",
+            WALLET_ID_KEY to "wallet123",
+            ACCOUNT_ID_KEY to "account123",
+            TRANSACTION_ID_KEY to "operation-1",
+        )
+
+        // WHEN
+        val result = PayloadToDeeplinkConverter.convert(payload)
+
+        // THEN
+        assertThat(result).isEqualTo(
+            "tangem://token?network_id=ethereum&token_id=0x123&type=joint_tx_sent&user_wallet_id=wallet123" +
+                "&transaction_id=operation-1&account_id=account123",
+        )
+    }
+
+    @Test
     fun `GIVEN joint_tx_sent push payload with account_id WHEN convert THEN should return token deeplink with account_id`() {
         // GIVEN
         val payload = mapOf(
@@ -438,7 +458,7 @@ internal class PayloadToDeeplinkConverterTest {
     @Test
     fun `GIVEN payload with link key holding a deeplink WHEN convert THEN should return link value`() {
         // GIVEN
-        val payload = mapOf(WEBLINK_KEY to "tangem://markets")
+        val payload = mapOf("link" to "tangem://markets")
 
         // WHEN
         val result = PayloadToDeeplinkConverter.convert(payload)
@@ -450,7 +470,7 @@ internal class PayloadToDeeplinkConverterTest {
     @Test
     fun `GIVEN payload with link key holding a web url WHEN convert THEN should return link value`() {
         // GIVEN
-        val payload = mapOf(WEBLINK_KEY to "https://tangem.com/pricing/")
+        val payload = mapOf("link" to "https://tangem.com/pricing/")
 
         // WHEN
         val result = PayloadToDeeplinkConverter.convert(payload)
@@ -464,7 +484,7 @@ internal class PayloadToDeeplinkConverterTest {
         // GIVEN
         val payload = mapOf(
             DEEPLINK_KEY to "tangem://main",
-            WEBLINK_KEY to "https://tangem.com/pricing/",
+            "link" to "https://tangem.com/pricing/",
         )
 
         // WHEN
@@ -482,7 +502,7 @@ internal class PayloadToDeeplinkConverterTest {
             NETWORK_ID_KEY to "ethereum",
             TOKEN_ID_KEY to "0x123",
             WALLET_ID_KEY to "wallet123",
-            WEBLINK_KEY to "https://tangem.com/pricing/",
+            "link" to "https://tangem.com/pricing/",
         )
 
         // WHEN
@@ -500,7 +520,7 @@ internal class PayloadToDeeplinkConverterTest {
         val payload = mapOf(
             TYPE_KEY to "card_ready",
             CUSTOMER_WALLET_ID_KEY to "wallet123",
-            WEBLINK_KEY to "https://tangem.com/pricing/",
+            "link" to "https://tangem.com/pricing/",
         )
 
         // WHEN
@@ -534,7 +554,7 @@ internal class PayloadToDeeplinkConverterTest {
                 case = "kyc push",
                 payload = mapOf(
                     TYPE_KEY to "kyc_additional_info",
-                    CUSTOMER_ID_KEY to "c1",
+                    "customer_id" to "c1",
                     CUSTOMER_WALLET_ID_KEY to "wallet123",
                 ),
                 expected = true,
@@ -549,7 +569,7 @@ internal class PayloadToDeeplinkConverterTest {
                 payload = mapOf(
                     TYPE_KEY to "kyc_additional_info",
                     CUSTOMER_WALLET_ID_KEY to "wallet123",
-                    WEBLINK_KEY to "https://tangem.com/pricing/",
+                    "link" to "https://tangem.com/pricing/",
                 ),
                 expected = true,
             ),
@@ -560,7 +580,7 @@ internal class PayloadToDeeplinkConverterTest {
             ),
             OpenReportModel(
                 case = "kyc push without customer_wallet_id",
-                payload = mapOf(TYPE_KEY to "kyc_additional_info", CUSTOMER_ID_KEY to "c1"),
+                payload = mapOf(TYPE_KEY to "kyc_additional_info", "customer_id" to "c1"),
                 expected = false,
             ),
             OpenReportModel(

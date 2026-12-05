@@ -54,6 +54,8 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
         val cosign: CosignRequestRowUM? = null,
         /** Sign/Signed/Rejected action and its caption, shown together with [cosign]. `null` alongside it. */
         val cosignAction: CosignActionUM? = null,
+        /** What the transaction means for the account, for a type the user is not expected to recognize on its own */
+        val explanation: ExplanationUM? = null,
     ) : TxHistoryDetailsUM
 
     /**
@@ -65,6 +67,7 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
      * row (its name), the effective-rate row, and the network-fee row pulled from the matched on-chain leg
      * (`ExpressTx.txInfo`); each is dropped when its data is unavailable. [providerButton] is the bottom "Go to
      * provider" / "Go to verification" CTA, `null` unless the deal is on a provider-actionable terminal with a link.
+     * [getHelpButton] opens the support chat about this swap; `null` for an onramp.
      */
     data class TwoAssets(
         override val header: HeaderUM,
@@ -74,6 +77,7 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
         val statusBanner: StatusBannerUM? = null,
         val rows: ImmutableList<InfoRowUM> = persistentListOf(),
         val providerButton: ProviderButtonUM? = null,
+        val getHelpButton: GetHelpButtonUM? = null,
     ) : TxHistoryDetailsUM
 
     /**
@@ -101,6 +105,12 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
         enum class Style { Info, Success, Warning, Error, Refunded, Expired }
     }
 
+    /** Informational plaque of the single-asset card: a question as the [title], the answer as the [description] */
+    data class ExplanationUM(
+        val title: TextReference,
+        val description: TextReference,
+    )
+
     /**
      * Bottom call-to-action of the two-asset card, shown only on the provider-actionable terminals of an express deal
      * (failed / expired → "Go to provider"; KYC verification → "Go to verification") and only when the deal carries a
@@ -110,6 +120,11 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
      * @property onClick Opens the provider's page for this deal.
      */
     data class ProviderButtonUM(
+        val text: TextReference,
+        val onClick: () -> Unit,
+    )
+
+    data class GetHelpButtonUM(
         val text: TextReference,
         val onClick: () -> Unit,
     )
@@ -347,11 +362,8 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
      * the three visual states (in-progress / confirmed / failed) — recoloring the icon circle and the title.
      *
      * [statusStyle] overrides those colors where the bucket alone reads wrong — a deal paused by the provider is
-     * in flight, but must alert in amber rather than look like ordinary progress.
-     *
-     * [subtitle] is normally the transaction date; [subtitleStyle] recolors it independently of [status] — e.g. a
-     * joint-account transaction awaiting member signatures shows "Pending" there instead of a date, in
-     * [SubtitleStyle.Warning], regardless of the on-chain [status].
+     * in flight, but must alert in amber rather than look like ordinary progress; so does a joint-account
+     * transaction awaiting member signatures.
      *
      * [menu] is the header's overflow context-menu content; empty leaves the trailing menu button inert.
      */
@@ -361,7 +373,6 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
         val title: TextReference,
         val subtitle: TextReference,
         val statusStyle: StatusStyle = StatusStyle.Default,
-        val subtitleStyle: SubtitleStyle = SubtitleStyle.Default,
         val menu: ImmutableList<MenuItemUM> = persistentListOf(),
         val debugModel: TxHistoryInfo? = null,
     ) {
@@ -371,9 +382,6 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
          * [Default] takes the colors of the [HeaderUM.status] bucket; [Warning] paints all three amber.
          */
         enum class StatusStyle { Default, Warning }
-
-        /** Visual identity of [HeaderUM.subtitle], independent of the on-chain [HeaderUM.status]. */
-        enum class SubtitleStyle { Default, Warning }
     }
 
     /**

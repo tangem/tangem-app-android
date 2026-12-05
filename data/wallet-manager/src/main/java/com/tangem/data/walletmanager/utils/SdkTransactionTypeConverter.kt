@@ -94,6 +94,7 @@ internal class SdkTransactionTypeConverter(
             is TransactionType.TronStakingTransactionType.WithdrawExpireUnfreezeContract -> {
                 TxInfo.TransactionType.Staking.Withdraw
             }
+            is TransactionType.AccountActivation -> TxInfo.TransactionType.AccountActivation
         }
     }
 

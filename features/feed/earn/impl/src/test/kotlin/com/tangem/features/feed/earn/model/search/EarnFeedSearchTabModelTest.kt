@@ -4,7 +4,6 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.markets.tokenselector.TokenSelectorSectionUM
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
@@ -34,7 +33,6 @@ import com.tangem.domain.search.model.UserAssetSearchItem
 import com.tangem.domain.search.usecase.GetSearchResultsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.components.EarnFeedSearchTabComponent
 import com.tangem.features.feed.earn.createEarnCurrency
 import com.tangem.features.feed.earn.createEarnHttpError
@@ -43,6 +41,7 @@ import com.tangem.features.feed.earn.createEarnTokenWithCurrency
 import com.tangem.features.feed.earn.model.analytics.EarnSearchAnalyticsEvent
 import com.tangem.features.feed.earn.ui.state.EarnSearchListUM
 import com.tangem.features.feed.earn.ui.state.EarnSearchPortfolioUM
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -92,7 +91,6 @@ internal class EarnFeedSearchTabModelTest {
         every { onSuccessAdded } returns Channel()
         every { onAddedTokenClick } returns Channel()
     }
-    private val earnFeatureToggles: EarnFeatureToggles = mockk(relaxed = true)
     private val addToPortfolioManagerFactory: AddToPortfolioManager.Factory = mockk {
         every { create(any(), any(), any(), any()) } returns addToPortfolioManager
     }
@@ -343,7 +341,7 @@ internal class EarnFeedSearchTabModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.push(ofType<AppRoute.CurrencyDetails>(), any()) }
+        verify(exactly = 1) { router.push(ofType<TokenDetailsFeatureEntry>(), any()) }
         verify(exactly = 1) { analyticsEventHandler.send(ofType<EarnSearchAnalyticsEvent.PortfolioItemClicked>()) }
     }
 
@@ -430,7 +428,6 @@ internal class EarnFeedSearchTabModelTest {
             router = router,
             addToPortfolioManagerFactory = addToPortfolioManagerFactory,
             portfolioSelectorBridgeFactory = mockk(relaxed = true),
-            earnFeatureToggles = earnFeatureToggles,
             getStakingAvailabilityUseCase = mockk(),
             yieldSupplyGetAvailabilityUseCase = mockk(),
         ).also { model = it }

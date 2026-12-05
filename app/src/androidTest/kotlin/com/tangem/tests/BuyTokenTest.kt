@@ -38,7 +38,7 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -80,7 +80,7 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -150,7 +150,7 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -357,7 +357,7 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -435,7 +435,7 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -500,7 +500,7 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -581,7 +581,7 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {

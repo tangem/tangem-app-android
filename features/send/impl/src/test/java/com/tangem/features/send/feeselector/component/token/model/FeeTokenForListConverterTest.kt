@@ -22,10 +22,10 @@ internal class FeeTokenForListConverterTest {
     private val coin = MockCryptoCurrencyFactory().createCoin(Blockchain.Solana)
 
     @Test
-    fun `GIVEN redesigned rows enabled AND selectable token WHEN convert THEN clickable DS3 row`() {
+    fun `GIVEN selectable token WHEN convert THEN clickable DS3 row`() {
         // Arrange
         var clicked = false
-        val converter = createConverter(canPayFee = true, onTokenClick = { clicked = true }, isRedesigned = true)
+        val converter = createConverter(canPayFee = true, onTokenClick = { clicked = true })
 
         // Act
         val actual = converter.convert(loadedStatus(amount = BigDecimal.ONE))
@@ -53,9 +53,9 @@ internal class FeeTokenForListConverterTest {
     }
 
     @Test
-    fun `GIVEN redesigned rows enabled AND not enough for fee WHEN convert THEN DS3 row is not clickable`() {
+    fun `GIVEN not enough for fee WHEN convert THEN DS3 row is not clickable`() {
         // Arrange
-        val converter = createConverter(canPayFee = false, isRedesigned = true)
+        val converter = createConverter(canPayFee = false)
 
         // Act
         val actual = converter.convert(loadedStatus(amount = BigDecimal.ONE))
@@ -66,9 +66,9 @@ internal class FeeTokenForListConverterTest {
     }
 
     @Test
-    fun `GIVEN redesigned rows enabled AND sponsored fee WHEN convert THEN DS3 row is keyed and titled as sponsored`() {
+    fun `GIVEN sponsored fee WHEN convert THEN DS3 row is keyed and titled as sponsored`() {
         // Arrange
-        val converter = createConverter(canPayFee = true, isSponsoredFee = true, isRedesigned = true)
+        val converter = createConverter(canPayFee = true, isSponsoredFee = true)
 
         // Act
         val actual = converter.convert(loadedStatus(amount = BigDecimal.ZERO))
@@ -80,21 +80,8 @@ internal class FeeTokenForListConverterTest {
         assertThat(row.id).isEqualTo(actual.state.id)
     }
 
-    @Test
-    fun `GIVEN redesigned rows disabled WHEN convert THEN no DS3 row`() {
-        // Arrange
-        val converter = createConverter(canPayFee = true, isRedesigned = false)
-
-        // Act
-        val actual = converter.convert(loadedStatus(amount = BigDecimal.ONE))
-
-        // Assert
-        assertThat(actual.tokenRow).isNull()
-    }
-
     private fun createConverter(
         canPayFee: Boolean,
-        isRedesigned: Boolean,
         isSponsoredFee: Boolean = false,
         onTokenClick: () -> Unit = {},
     ) = FeeTokenForListConverter(
@@ -102,7 +89,6 @@ internal class FeeTokenForListConverterTest {
         canPayFee = canPayFee,
         onTokenClick = onTokenClick,
         isSponsoredFee = isSponsoredFee,
-        isRedesignedTokenRowsEnabled = isRedesigned,
     )
 
     private fun loadedStatus(amount: BigDecimal) = CryptoCurrencyStatus(

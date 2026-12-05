@@ -39,5 +39,5 @@ internal class PolymarketCategoryComponent(
         )
     }
 
-    data class Params(val userWalletId: UserWalletId, val category: PolymarketCategory)
+    data class Params(val userWalletId: UserWalletId, val category: PolymarketCategory, val subcategoryId: Int? = null)
 }

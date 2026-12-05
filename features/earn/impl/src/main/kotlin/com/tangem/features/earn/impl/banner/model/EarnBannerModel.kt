@@ -3,7 +3,6 @@ package com.tangem.features.earn.impl.banner.model
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -12,6 +11,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnBannerComponent
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.api.overview.EarnBannerOverview
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.impl.HostEarnNavigator
@@ -53,13 +53,11 @@ internal class EarnBannerModel @Inject constructor(
 
     private val params: EarnBannerComponent.Params = paramsContainer.require()
 
-    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency)
-
     private val navigator = HostEarnNavigator(
         router = router,
         userWalletId = params.userWalletId,
         cryptoCurrency = params.cryptoCurrency,
-        source = AppRoute.EarnEntry.Source.EarnBanner,
+        source = EarnFeatureEntry.Source.EarnBanner,
     )
 
     val sheetNavigation = SlotNavigation<EarnYieldSheetConfig>()
@@ -106,11 +104,11 @@ internal class EarnBannerModel @Inject constructor(
             ),
         )
         router.push(
-            AppRoute.EarnEntry(
+            EarnFeatureEntry(
                 userWalletId = params.userWalletId,
                 cryptoCurrency = params.cryptoCurrency,
-                source = AppRoute.EarnEntry.Source.EarnBanner,
-                start = AppRoute.EarnEntry.Start.Picker(preselected = preselected),
+                source = EarnFeatureEntry.Source.EarnBanner,
+                start = EarnFeatureEntry.Start.Picker(preselected = preselected),
             ),
         )
     }
@@ -131,6 +129,7 @@ internal class EarnBannerModel @Inject constructor(
                 sheetNavigation.activate(EarnYieldSheetConfig)
             } else {
                 val (product, summary) = single
+                val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency, summary.productId)
                 product.actionHandler(productParams, navigator).onActionClick(summary.onClickAction)
             }
         }

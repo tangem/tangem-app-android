@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -22,8 +21,10 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.eligibility.TangemPayWalletSelectorComponent
 import com.tangem.features.tangempay.model.transformers.TangemPayOnboardingButtonLoadingTransformer
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
@@ -71,6 +72,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
         -> TangemPayOnboardingStarter.Mode.ContinueToKyc
         is TangemPayOnboardingComponent.Params.Deeplink,
         is TangemPayOnboardingComponent.Params.FromBannerInSettings,
+        is TangemPayOnboardingComponent.Params.FromAllServices,
         is TangemPayOnboardingComponent.Params.FromBannerOnMain,
         is TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink,
         -> TangemPayOnboardingStarter.Mode.StartOnboarding
@@ -82,12 +84,27 @@ internal class TangemPayOnboardingModel @Inject constructor(
         is TangemPayOnboardingComponent.Params.Deeplink,
         is TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink,
         -> TangemPayAnalyticsEvents.EntryChannel.DEEPLINK
+        is TangemPayOnboardingComponent.Params.FromAllServices -> TangemPayAnalyticsEvents.EntryChannel.ALL_SERVICES
         is TangemPayOnboardingComponent.Params.ContinueOnboarding,
         is TangemPayOnboardingComponent.Params.HotWalletOnboarding,
         -> null
     }
 
-    private val shouldExcludePaeraCustomers = params is TangemPayOnboardingComponent.Params.FromBannerInSettings
+    private val entryPoint = when (params) {
+        is TangemPayOnboardingComponent.Params.FromBannerOnMain -> TangemPayEntryPoint.BANNER
+        is TangemPayOnboardingComponent.Params.FromBannerInSettings -> TangemPayEntryPoint.DETAILS
+        is TangemPayOnboardingComponent.Params.FromAllServices -> TangemPayEntryPoint.ALL_SERVICES
+        is TangemPayOnboardingComponent.Params.Deeplink,
+        is TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink,
+        -> TangemPayEntryPoint.DEEPLINK
+        is TangemPayOnboardingComponent.Params.ContinueOnboarding,
+        is TangemPayOnboardingComponent.Params.HotWalletOnboarding,
+        -> null
+    }
+
+    /** The settings item and the All Services row are permanent entries, offered only to wallets not yet customers. */
+    private val isPermanentEntry = params is TangemPayOnboardingComponent.Params.FromBannerInSettings ||
+        params is TangemPayOnboardingComponent.Params.FromAllServices
 
     private val starterCallbacks = TangemPayOnboardingStarter.Callbacks(
         onLoadingChange = { isLoading ->
@@ -95,11 +112,13 @@ internal class TangemPayOnboardingModel @Inject constructor(
         },
         onExit = ::back,
         onWalletSelectorRequested = ::openWalletSelector,
-        shouldKeepBackStack = params is TangemPayOnboardingComponent.Params.FromBannerInSettings,
+        shouldKeepBackStack = isPermanentEntry,
     )
 
     init {
-        analytics.send(TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel))
+        analytics.send(
+            TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel, entryPoint = entryPoint),
+        )
         init()
     }
 
@@ -122,6 +141,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
                     )
                 }
                 is TangemPayOnboardingComponent.Params.FromBannerInSettings,
+                is TangemPayOnboardingComponent.Params.FromAllServices,
                 is TangemPayOnboardingComponent.Params.FromBannerOnMain,
                 -> showOnboarding()
                 is TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink -> showOnboardingIfOfferAvailable()
@@ -139,7 +159,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
                     isTangemIconShown = hasCompatibleColdWallet(
                         eligibilityManager = eligibilityManager,
                         userWalletsListRepository = userWalletsListRepository,
-                        shouldExcludePaeraCustomers = shouldExcludePaeraCustomers,
+                        shouldExcludePaeraCustomers = isPermanentEntry,
                     ),
                     onClick = ::onGetCardClick,
                 ),
@@ -153,7 +173,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
 
     private suspend fun onDeeplinkValidated() {
         if (userWalletsListRepository.userWalletsSync().isEmpty()) {
-            router.replaceAll(AppRoute.TangemPayHotWalletOnboarding)
+            router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding)
             return
         }
         showOnboardingIfOfferAvailable()
@@ -187,11 +207,13 @@ internal class TangemPayOnboardingModel @Inject constructor(
         analytics.send(TangemPayAnalyticsEvents.GetCardClicked(entryChannel = entryChannel))
         modelScope.launch {
             val walletsIds =
-                eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = shouldExcludePaeraCustomers)
-            if (walletsIds.isEmpty()) {
-                showError()
-            } else {
-                proceedWithWallets(walletsIds)
+                eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = isPermanentEntry)
+            when {
+                // All Services always lets the user pick: wallets that can't take a card are listed disabled
+                params is TangemPayOnboardingComponent.Params.FromAllServices ->
+                    openAllServicesWalletSelector(offerWalletsIds = walletsIds)
+                walletsIds.isEmpty() -> showError()
+                else -> proceedWithWallets(walletsIds)
             }
         }
     }
@@ -214,9 +236,18 @@ internal class TangemPayOnboardingModel @Inject constructor(
         )
     }
 
-    private fun openWalletSelector(walletsIds: List<UserWalletId>) {
+    private fun openWalletSelector(walletsIds: List<UserWalletId>, addedWalletsIds: Set<UserWalletId> = emptySet()) {
         analytics.send(TangemPayAnalyticsEvents.ChooseWalletPopup())
-        bottomSheetNavigation.activate(TangemPayOnboardingNavigation.WalletSelector(walletsIds))
+        bottomSheetNavigation.activate(TangemPayOnboardingNavigation.WalletSelector(walletsIds, addedWalletsIds))
+    }
+
+    /** A compatible wallet left out of the offer already has Tangem Pay, so it is shown as added. */
+    private suspend fun openAllServicesWalletSelector(offerWalletsIds: List<UserWalletId>) {
+        val compatibleWalletsIds = eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false)
+        openWalletSelector(
+            walletsIds = offerWalletsIds,
+            addedWalletsIds = compatibleWalletsIds.toSet() - offerWalletsIds.toSet(),
+        )
     }
 
     private fun back() {

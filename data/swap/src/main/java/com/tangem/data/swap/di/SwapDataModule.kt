@@ -19,6 +19,7 @@ import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.express.ExpressErrorResolver
+import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.express.ExpressRepository
 import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
@@ -52,6 +53,7 @@ internal object SwapDataModule {
     fun provideSwapRepository(
         tangemExpressApi: TangemExpressApi,
         expressRepository: ExpressRepository,
+        expressExchangeSentRepository: ExpressExchangeSentRepository,
         coroutineDispatcher: CoroutineDispatcherProvider,
         expressUtils: ExpressUtils,
         dataSignatureVerifier: DataSignatureVerifier,
@@ -63,6 +65,7 @@ internal object SwapDataModule {
         return DefaultSwapRepositoryV2(
             tangemExpressApi = tangemExpressApi,
             expressRepository = expressRepository,
+            expressExchangeSentRepository = expressExchangeSentRepository,
             coroutineDispatcher = coroutineDispatcher,
             expressUtils = expressUtils,
             dataSignatureVerifier = dataSignatureVerifier,

@@ -4,7 +4,6 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.core.TangemSdkError
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
@@ -34,7 +33,7 @@ import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.features.hotwallet.CreateCloudBackupComponent
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.createcloudbackup.entity.CreateCloudBackupUM
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.hot.sdk.model.SeedPhrasePrivateInfo
@@ -71,7 +70,6 @@ internal class CreateCloudBackupModelTest {
     private val createCloudBackupUseCase: CreateCloudBackupUseCase = mockk()
     private val setCloudBackupStateUseCase: SetCloudBackupStateUseCase = mockk(relaxed = true)
     private val cloudBackupRepository: CloudBackupRepository = mockk()
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
     private val saveBackupPasswordUseCase: SaveBackupPasswordUseCase = mockk()
     private val paramsContainer: ParamsContainer = mockk()
 
@@ -110,7 +108,6 @@ internal class CreateCloudBackupModelTest {
         every { hotWalletId.authType } returns HotWalletId.AuthType.Password
         coEvery { exportSeedPhraseUseCase.invoke(hotWalletId) } returns privateInfo.right()
         coEvery { cloudBackupRepository.getAccountInfo(any()) } returns ACCOUNT.right()
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
         coEvery { cloudBackupRepository.hasAccountOf(any()) } returns false
         pinnedWalletId = null
         coEvery { cloudBackupRepository.withAccountOf<Any?>(any(), any()) } coAnswers {
@@ -203,26 +200,6 @@ internal class CreateCloudBackupModelTest {
         coVerify(exactly = 1) { setCloudBackupStateUseCase("011", isBackedUp = true) }
         model.onDestroy()
     }
-
-    @Test
-    fun `GIVEN multiple hot wallets disabled AND a remembered account WHEN backup created THEN the pinned account is used`() =
-        runTest {
-            // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            coEvery { cloudBackupRepository.hasAccountOf("011") } returns true
-            coEvery { createCloudBackupUseCase(any(), any(), any(), any()) } returns backupInfo.right()
-            val model = createModel(this)
-            advanceUntilIdle()
-
-            // Act
-            driveToConfirmAndSubmit(model)
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 0) { cloudBackupRepository.withAccountOf<Any?>(any(), any()) }
-            coVerify(exactly = 1) { setCloudBackupStateUseCase("011", isBackedUp = true) }
-            model.onDestroy()
-        }
 
     @Test
     fun `GIVEN upload succeeds WHEN confirm clicked THEN password offered under the backup file name`() = runTest {
@@ -586,7 +563,7 @@ internal class CreateCloudBackupModelTest {
         // Assert
         verify(exactly = 1) {
             router.replaceCurrent(
-                AppRoute.UpdateAccessCode(
+                HotWalletFeatureEntry.UpdateAccessCode(
                     userWalletId = walletId,
                     source = AnalyticsParam.ScreensSources.WalletSettings.value,
                     canSkip = true,
@@ -825,7 +802,6 @@ internal class CreateCloudBackupModelTest {
             createCloudBackupUseCase = createCloudBackupUseCase,
             setCloudBackupStateUseCase = setCloudBackupStateUseCase,
             cloudBackupRepository = cloudBackupRepository,
-            hotWalletFeatureToggles = hotWalletFeatureToggles,
             saveBackupPasswordUseCase = saveBackupPasswordUseCase,
         )
     }

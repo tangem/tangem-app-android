@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import com.tangem.feature.tester.presentation.storybook.page.polymarket.chart.PolymarketProbabilityChartStory
 import com.tangem.feature.tester.presentation.storybook.page.polymarket.chart.PolymarketEventChartStory
 import androidx.compose.ui.Modifier
-import com.tangem.feature.tester.presentation.storybook.entity.ButtonsStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemToastStory
 import com.tangem.feature.tester.presentation.storybook.entity.DeviceIconStory
 import com.tangem.feature.tester.presentation.storybook.entity.DsComponentsListStory
@@ -29,11 +28,11 @@ import com.tangem.feature.tester.presentation.storybook.entity.StoryList
 import com.tangem.feature.tester.presentation.storybook.entity.TangemCheckboxStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemHeaderRowStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemLoaderStory
+import com.tangem.feature.tester.presentation.storybook.entity.TangemWalletIconStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemScoreScaleStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemPaginationStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemStatusScreenStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemContextMenuStory
-import com.tangem.feature.tester.presentation.storybook.entity.TangemMessageStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemPagerIndicatorStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemSearchFieldStory
 import com.tangem.feature.tester.presentation.storybook.entity.TangemTabStory
@@ -45,7 +44,6 @@ import com.tangem.feature.tester.presentation.storybook.entity.TypographyStory
 import com.tangem.feature.tester.presentation.storybook.entity.*
 import com.tangem.feature.tester.presentation.storybook.page.background.NorthernLightsStory
 import com.tangem.feature.tester.presentation.storybook.page.badge.TangemBadgeStory
-import com.tangem.feature.tester.presentation.storybook.page.buttons.ButtonsStory
 import com.tangem.feature.tester.presentation.storybook.page.checkbox.TangemCheckboxStory
 import com.tangem.feature.tester.presentation.storybook.page.contextmenu.TangemContextMenuStory
 import com.tangem.feature.tester.presentation.storybook.page.deviceicon.DeviceIconStory
@@ -65,6 +63,7 @@ import com.tangem.feature.tester.presentation.storybook.page.ds.filter.TangemFil
 import com.tangem.feature.tester.presentation.storybook.page.ds.footer.TangemFooterStory
 import com.tangem.feature.tester.presentation.storybook.page.ds.glowring.TangemGlowRingStory
 import com.tangem.feature.tester.presentation.storybook.page.ds.loader.TangemLoaderStory
+import com.tangem.feature.tester.presentation.storybook.page.ds.walleticon.TangemWalletIconStory
 import com.tangem.feature.tester.presentation.storybook.page.ds.scorescale.TangemScoreScaleStory
 import com.tangem.feature.tester.presentation.storybook.page.ds.pagination.TangemPaginationStory
 import com.tangem.feature.tester.presentation.storybook.page.ds.toggle.TangemSwitchStory
@@ -89,7 +88,6 @@ import com.tangem.feature.tester.presentation.storybook.page.ds.tokenrowv2.Tange
 import com.tangem.feature.tester.presentation.storybook.page.ds.transactionrow.TangemTransactionRowStory
 import com.tangem.feature.tester.presentation.storybook.page.ds.topnavigation.TangemTopNavigationStory
 import com.tangem.feature.tester.presentation.storybook.page.headerrow.TangemHeaderRowStory
-import com.tangem.feature.tester.presentation.storybook.page.message.TangemMessageStory
 import com.tangem.feature.tester.presentation.storybook.page.opportunities.OpportunitiesBGStory
 import com.tangem.feature.tester.presentation.storybook.page.pagerindicator.TangemPagerIndicatorStory
 import com.tangem.feature.tester.presentation.storybook.page.placeholder.PlaceholderStory
@@ -127,10 +125,8 @@ internal fun StoryBookScreen(state: StoryBookUM, modifier: Modifier = Modifier) 
                 StoryList -> StoryBookListScreen(state = state)
                 StoriesV2Story -> StoriesV2Story()
                 is NorthernLightsStory -> NorthernLightsStory(state = storyState)
-                ButtonsStory -> ButtonsStory()
                 is TangemBadgeStory -> TangemBadgeStory(state = storyState)
                 OpportunitiesBGStory -> OpportunitiesBGStory()
-                is TangemMessageStory -> TangemMessageStory(state = storyState)
                 is TangemCheckboxStory -> TangemCheckboxStory(state = storyState)
                 is TangemTokenRowStory -> TangemTokenRowStory(state = storyState)
                 is TangemHeaderRowStory -> TangemHeaderRowStory(state = storyState)
@@ -145,6 +141,7 @@ internal fun StoryBookScreen(state: StoryBookUM, modifier: Modifier = Modifier) 
                 DeviceIconStory -> DeviceIconStory()
                 DsComponentsListStory -> DsComponentsListStory(onStoryClick = state.onStoryClick)
                 is TangemLoaderStory -> TangemLoaderStory(state = storyState)
+                is TangemWalletIconStory -> TangemWalletIconStory(state = storyState)
                 is TangemScoreScaleStory -> TangemScoreScaleStory(state = storyState)
                 is TangemPaginationStory -> TangemPaginationStory(state = storyState)
                 is TangemButtonStory -> TangemButtonStory(state = storyState)

@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,16 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
-import coil.compose.SubcomposeAsyncImage
-import coil.request.ImageRequest
 import com.tangem.core.ui.components.*
-import com.tangem.core.ui.components.buttons.common.TangemButtonSize
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
@@ -33,11 +28,8 @@ import com.tangem.core.ui.test.OnrampOffersBlockTestTags
 import com.tangem.domain.onramp.model.OnrampPaymentMethod
 import com.tangem.domain.onramp.model.PaymentMethodType
 import com.tangem.features.marketing.api.MarketingBannerComponent
-import com.tangem.features.onramp.featuretoggles.LocalOnrampDesignSystemEnabled
 import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.*
-import com.tangem.features.onramp.paymentmethod.ui.themedImageUrl
-import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -71,16 +63,7 @@ internal fun OnrampOffersContent(
         }
 
         layout.allOffersButton?.let { button ->
-            if (LocalOnrampDesignSystemEnabled.current) {
-                OnrampAllOffersButtonDs(config = button)
-            } else {
-                SpacerH(12.dp)
-                SecondaryButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = button.title.resolveReference(),
-                    onClick = button.onClick,
-                )
-            }
+            OnrampAllOffersButtonDs(config = button)
         }
     }
 }
@@ -114,32 +97,19 @@ private fun RecommendedOffersContent(
 
 @Composable
 private fun RecommendedTitle() {
-    if (LocalOnrampDesignSystemEnabled.current) {
-        Text(
-            modifier = Modifier.padding(vertical = 12.dp),
-            text = stringResourceSafe(R.string.onramp_recommended_title),
-            style = TangemTheme.typography3.subheading.medium,
-            color = TangemTheme.colors3.text.primary,
-        )
-    } else {
-        Text(
-            modifier = Modifier.padding(start = 12.dp),
-            text = stringResourceSafe(R.string.onramp_recommended_title),
-            style = TangemTheme.typography.subtitle2,
-            color = TangemTheme.colors3.text.secondary,
-        )
-    }
+    Text(
+        modifier = Modifier.padding(vertical = 12.dp),
+        text = stringResourceSafe(R.string.onramp_recommended_title),
+        style = TangemTheme.typography3.subheading.medium,
+        color = TangemTheme.colors3.text.primary,
+    )
 }
 
 @Composable
 internal fun OfferWithLinkedBanner(offer: OnrampOfferUM, linkedMarketingBannerComponent: MarketingBannerComponent) {
     val hasBanner = linkedMarketingBannerComponent.hasLinkedBanner(offer.providerId)
     // Square the offer's bottom corners so the bottom-rounded banner glues to it as one card.
-    if (LocalOnrampDesignSystemEnabled.current) {
-        OfferDs(offer, roundBottom = !hasBanner)
-    } else {
-        Offer(offer, roundBottom = !hasBanner)
-    }
+    OfferDs(offer, roundBottom = !hasBanner)
     if (hasBanner) {
         TangemThemeRedesign {
             linkedMarketingBannerComponent.LinkedContent(
@@ -147,57 +117,6 @@ internal fun OfferWithLinkedBanner(offer: OnrampOfferUM, linkedMarketingBannerCo
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-    }
-}
-
-@Composable
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Delete with the flag")
-internal fun Offer(onrampOfferUM: OnrampOfferUM, modifier: Modifier = Modifier, roundBottom: Boolean = true) {
-    // Square the bottom corners when a linked marketing banner is glued below, so they read as one card.
-    val shape = if (roundBottom) {
-        RoundedCornerShape(14.dp)
-    } else {
-        RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
-    }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(
-                color = TangemTheme.colors3.bg.secondary,
-                shape = shape,
-            )
-            .padding(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                OfferHeader(advantage = onrampOfferUM.advantages)
-                RateBlock(
-                    rate = onrampOfferUM.rate,
-                    diff = onrampOfferUM.diff
-                        .takeIf { onrampOfferUM.advantages != OnrampOfferAdvantagesUM.Restricted },
-                    isOfferUnavailable = onrampOfferUM.advantages is OnrampOfferAdvantagesUM.Unavailable,
-                )
-            }
-            SpacerWMax()
-            PrimaryButton(
-                size = TangemButtonSize.RoundedAction,
-                text = stringResourceSafe(R.string.common_buy),
-                onClick = onrampOfferUM.onBuyClicked,
-                enabled = onrampOfferUM.isBuyEnabled &&
-                    onrampOfferUM.advantages !is OnrampOfferAdvantagesUM.Unavailable &&
-                    onrampOfferUM.advantages != OnrampOfferAdvantagesUM.Restricted,
-            )
-        }
-        SpacerH(10.dp)
-        HorizontalDivider(color = TangemTheme.colors3.border.secondary)
-        SpacerH(12.dp)
-        PaymentBlockInOffer(
-            paymentMethod = onrampOfferUM.paymentMethod,
-            providerName = onrampOfferUM.providerName,
-        )
     }
 }
 
@@ -298,66 +217,6 @@ internal fun RateBlock(rate: String, diff: TextReference?, isOfferUnavailable: B
                 color = TangemTheme.colors3.text.accent.red,
             )
         }
-    }
-}
-
-@Composable
-private fun PaymentBlockInOffer(paymentMethod: OnrampPaymentMethod, providerName: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            modifier = Modifier
-                .size(16.dp)
-                .testTag(OnrampOffersBlockTestTags.TIMING_ICON),
-            imageVector = ImageVector.vectorResource(R.drawable.ic_clock_24),
-            tint = TangemTheme.colors3.icon.secondary,
-            contentDescription = null,
-        )
-
-        SpacerW(2.dp)
-
-        TimingBlock(speed = paymentMethod.type.getProcessingSpeed())
-
-        SpacerW(6.dp)
-
-        DrawDot(color = TangemTheme.colors3.text.secondary)
-
-        SpacerW(6.dp)
-
-        Text(
-            text = stringResourceSafe(R.string.onramp_via_provider, providerName),
-            style = TangemTheme.typography.caption2,
-            color = TangemTheme.colors3.text.secondary,
-            modifier = Modifier.testTag(OnrampOffersBlockTestTags.PROVIDER_NAME),
-        )
-
-        SpacerWMax()
-
-        Text(
-            text = stringResourceSafe(R.string.onramp_pay_with),
-            style = TangemTheme.typography.caption2,
-            color = TangemTheme.colors3.text.secondary,
-            modifier = Modifier.testTag(OnrampOffersBlockTestTags.PAY_WITH),
-        )
-
-        SpacerW(4.dp)
-
-        SubcomposeAsyncImage(
-            modifier = Modifier
-                .sizeIn(maxWidth = 38.dp, maxHeight = 16.dp)
-                .testTag(OnrampOffersBlockTestTags.PAYMENT_METHOD_ICON),
-            model = ImageRequest.Builder(context = LocalContext.current)
-                .data(paymentMethod.themedImageUrl())
-                .crossfade(enable = true)
-                .allowHardware(false)
-                .build(),
-            loading = {
-                TextShimmer(
-                    style = TangemTheme.typography.body1,
-                    modifier = Modifier.width(40.dp),
-                )
-            },
-            contentDescription = null,
-        )
     }
 }
 

@@ -1,9 +1,9 @@
 package com.tangem.features.survey.impl.nativesurvey.opener
 
+import com.tangem.core.navigation.FeatureEntry
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
@@ -13,11 +13,13 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.features.survey.SurveyFeatureToggles
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.SURVEY_ID
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.npsSurvey
 import com.tangem.features.survey.impl.nativesurvey.repository.LoadedNativeSurvey
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -64,7 +66,7 @@ internal class NativeSurveyOpenerTest {
             userWallet,
             anotherUserWallet,
         )
-        stack = listOf(AppRoute.Wallet)
+        stack = listOf(WalletFeatureEntry)
         messages.clear()
         deferredNavigations.clear()
         every { userWallet.walletId } returns USER_WALLET_ID
@@ -91,7 +93,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet)
+        assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages).isEmpty()
         coVerify(exactly = 0) { repository.load(any()) }
     }
@@ -105,7 +107,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet)
+        assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages).isEmpty()
         coVerify(exactly = 0) { repository.load(any()) }
     }
@@ -119,25 +121,37 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, route(isAlreadyAnswered = true, isFromCache = true))
+        assertThat(stack).containsExactly(WalletFeatureEntry, route(isAlreadyAnswered = true, isFromCache = true))
             .inOrder()
         coVerify(exactly = 0) { repository.load(any()) }
     }
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `GIVEN a loaded survey WHEN opened THEN it is shown with where it came from`(isFromCache: Boolean) =
-        runTest {
-            // Arrange
-            coEvery { repository.load(any()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = isFromCache)
+    fun `GIVEN a loaded survey WHEN opened THEN it is shown with where it came from`(isFromCache: Boolean) = runTest {
+        // Arrange
+        coEvery { repository.load(any()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = isFromCache)
 
-            // Act
-            createOpener().open(REQUEST, router)
+        // Act
+        createOpener().open(REQUEST, router)
 
-            // Assert
-            assertThat(stack).containsExactly(AppRoute.Wallet, route(isFromCache = isFromCache)).inOrder()
-            assertThat(messages).isEmpty()
-        }
+        // Assert
+        assertThat(stack).containsExactly(WalletFeatureEntry, route(isFromCache = isFromCache)).inOrder()
+        assertThat(messages).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN a request from the sheet WHEN opened THEN the survey keeps the term of a refusal`() = runTest {
+        // Arrange
+        val request = REQUEST.copy(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+
+        // Act
+        createOpener().open(request, router)
+
+        // Assert
+        val expected = route().copy(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+        assertThat(stack).containsExactly(WalletFeatureEntry, expected).inOrder()
+    }
 
     @Test
     fun `GIVEN the survey cannot be loaded WHEN opened THEN the alert is shown instead`() = runTest {
@@ -148,7 +162,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet)
+        assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages.single()).isInstanceOf(DialogMessage::class.java)
     }
 
@@ -161,7 +175,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet)
+        assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages).isEmpty()
     }
 
@@ -172,7 +186,7 @@ internal class NativeSurveyOpenerTest {
     ) = runTest {
         // Arrange
         coEvery { repository.load(any()) } coAnswers {
-            stack = listOf(AppRoute.Initial)
+            stack = listOf(OtherScreen)
             LoadedNativeSurvey(npsSurvey(), isFromCache = false).takeIf { isLoaded }
         }
 
@@ -180,33 +194,32 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Initial)
+        assertThat(stack).containsExactly(OtherScreen)
         assertThat(messages).isEmpty()
     }
 
     @ParameterizedTest
     @EnumSource(WalletChange::class)
-    fun `GIVEN the wallet changed while loading WHEN loaded THEN the survey is not shown`(
-        change: WalletChange,
-    ) = runTest {
-        // Arrange
-        coEvery { repository.load(any()) } coAnswers {
-            when (change) {
-                WalletChange.ANOTHER_SELECTED -> {
-                    every { getSelectedWalletSyncUseCase() } returns anotherUserWallet.right()
+    fun `GIVEN the wallet changed while loading WHEN loaded THEN the survey is not shown`(change: WalletChange) =
+        runTest {
+            // Arrange
+            coEvery { repository.load(any()) } coAnswers {
+                when (change) {
+                    WalletChange.ANOTHER_SELECTED -> {
+                        every { getSelectedWalletSyncUseCase() } returns anotherUserWallet.right()
+                    }
+                    WalletChange.LOCKED -> every { userWallet.isLocked } returns true
                 }
-                WalletChange.LOCKED -> every { userWallet.isLocked } returns true
+                LoadedNativeSurvey(npsSurvey(), isFromCache = false)
             }
-            LoadedNativeSurvey(npsSurvey(), isFromCache = false)
+
+            // Act
+            createOpener().open(REQUEST, router)
+
+            // Assert
+            assertThat(stack).containsExactly(WalletFeatureEntry)
+            assertThat(messages).isEmpty()
         }
-
-        // Act
-        createOpener().open(REQUEST, router)
-
-        // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet)
-        assertThat(messages).isEmpty()
-    }
 
     @Test
     fun `GIVEN a navigation in progress WHEN opened THEN the survey is shown after it`() = runTest {
@@ -229,19 +242,19 @@ internal class NativeSurveyOpenerTest {
         }
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, route()).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, route()).inOrder()
     }
 
     @Test
     fun `GIVEN a survey already open WHEN opened again THEN it is not shown twice`() = runTest {
         // Arrange
-        stack = listOf(AppRoute.Wallet, route())
+        stack = listOf(WalletFeatureEntry, route())
 
         // Act
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, route()).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, route()).inOrder()
     }
 
     @Test
@@ -258,7 +271,7 @@ internal class NativeSurveyOpenerTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, route()).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, route()).inOrder()
     }
 
     @ParameterizedTest
@@ -285,15 +298,16 @@ internal class NativeSurveyOpenerTest {
         uiMessageSender = uiMessageSender,
     )
 
-    private fun route(isAlreadyAnswered: Boolean = false, isFromCache: Boolean = false) = AppRoute.NativeSurvey(
-        surveyId = SURVEY_ID,
-        source = AppRoute.NativeSurvey.Source.LINK,
-        stage = STAGE,
-        repeatAfterDays = REPEAT_AFTER_DAYS,
-        userWalletId = USER_WALLET_ID,
-        isAlreadyAnswered = isAlreadyAnswered,
-        isFromCache = isFromCache,
-    )
+    private fun route(isAlreadyAnswered: Boolean = false, isFromCache: Boolean = false) =
+        SurveyFeatureEntry.NativeSurvey(
+            surveyId = SURVEY_ID,
+            source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
+            stage = STAGE,
+            repeatAfterDays = REPEAT_AFTER_DAYS,
+            userWalletId = USER_WALLET_ID,
+            isAlreadyAnswered = isAlreadyAnswered,
+            isFromCache = isFromCache,
+        )
 
     private fun provideTestModels() = listOf(
         AvailabilityModel(hasToken = true, isTypeEnabled = true, expected = true),
@@ -312,9 +326,11 @@ internal class NativeSurveyOpenerTest {
         const val REPEAT_AFTER_DAYS = 180
         val REQUEST = NativeSurveyOpener.Request(
             surveyId = SURVEY_ID,
-            source = AppRoute.NativeSurvey.Source.LINK,
+            source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
             stage = STAGE,
             repeatAfterDays = REPEAT_AFTER_DAYS,
         )
     }
 }
+
+private data object OtherScreen : FeatureEntry

@@ -23,6 +23,7 @@ sealed class OnrampSuccessComponentUM {
         val activeStatus: OnrampStatus.Status,
         val statusVariant: TangemStatusScreen.Variant,
         val statusTitle: TextReference,
-        val externalTxId: String?,
+        val transactionId: String,
+        val onTransactionIdClick: () -> Unit,
     ) : OnrampSuccessComponentUM()
 }

@@ -8,19 +8,22 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
 import com.tangem.domain.polymarket.model.PolymarketCategory
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
 import com.tangem.domain.polymarket.model.PolymarketEventsListConfig
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionBalancePoller
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
@@ -43,6 +46,7 @@ import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetC
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.features.polymarket.impl.main.addfunds.dismissIfShown
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketCategoryTabUMConverter
+import com.tangem.features.polymarket.impl.common.feed.model.converter.isBrowsedBySubcategories
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketCategoryFilterUMConverter
 import com.tangem.features.polymarket.impl.main.model.converter.PredictionBalanceUMConverter
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
@@ -51,12 +55,15 @@ import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMainUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -103,6 +110,7 @@ internal class PolymarketMainModel @Inject constructor(
     observePolymarketSportsStateUseCase: ObservePolymarketSportsStateUseCase,
     observePolymarketLiveQuotesUseCase: ObservePolymarketLiveQuotesUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
+    serverClock: PolymarketServerClock,
 ) : Model(), PolymarketAddFundsComponent.ModelCallback {
 
     private val params = paramsContainer.require<PolymarketMainParams>()
@@ -148,11 +156,15 @@ internal class PolymarketMainModel @Inject constructor(
         )
 
     private val isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled
+    private val isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled
+    private val isCryptoUpDownEnabled = polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled
 
     private val eventUMConverter = PolymarketEventUMConverter(
         onEventClick = ::onEventClick,
         onOutcomeClick = ::onOutcomeClick,
         isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+        isSportsEnabled = isSportsEnabled,
+        cryptoWindowClock = serverClock.takeIf { isCryptoUpDownEnabled },
     )
 
     private val categoryTabConverter = PolymarketCategoryTabUMConverter(onCategoryClick = ::onCategorySelected)
@@ -208,6 +220,7 @@ internal class PolymarketMainModel @Inject constructor(
 
     private var categories: List<PolymarketCategory> = emptyList()
     private var selectedCategoryId: Int? = null
+    private var selectedSubcategoryId: Int? = null
     private var selectedFilter: PolymarketCategoryFilter? = null
     private val feedController = PolymarketFeedController(
         scope = modelScope,
@@ -216,7 +229,7 @@ internal class PolymarketMainModel @Inject constructor(
         getEvents = getPolymarketEventsBatchFlowUseCase,
         observeSports = observePolymarketSportsStateUseCase,
         observeQuotes = observePolymarketLiveQuotesUseCase,
-        isPhaseTwoEnabled = isPhaseTwoEnabled,
+        isSportsEnabled = isSportsEnabled,
         eventConverter = eventUMConverter,
         onStaleData = staleDataReporter::report,
     )
@@ -265,7 +278,7 @@ internal class PolymarketMainModel @Inject constructor(
             getWalletMetaInfoUseCase(params.userWalletId)
                 .onRight { metaInfo ->
                     router.push(
-                        AppRoute.Usedesk(
+                        UsedeskFeatureEntry(
                             walletMetaInfo = metaInfo,
                             source = AnalyticsParam.ScreensSources.Predictions,
                         ),
@@ -333,6 +346,7 @@ internal class PolymarketMainModel @Inject constructor(
 
             categories = loadedCategories
             selectedCategoryId = loadedCategories.firstOrNull()?.id
+            selectedSubcategoryId = defaultSubcategoryId()
             selectedFilter = availableFilters().firstOrNull()
             updateCategoryTabs()
             uiState.update { it.copy(isCategoriesLoading = false) }
@@ -350,12 +364,30 @@ internal class PolymarketMainModel @Inject constructor(
     private fun onCategorySelected(categoryId: Int) {
         if (categoryId == selectedCategoryId) return
         selectedCategoryId = categoryId
+        selectedSubcategoryId = defaultSubcategoryId()
         selectedFilter = availableFilters().firstOrNull()
         updateCategoryTabs()
         selectFeed(categoryId = categoryId)
     }
 
-    private fun availableFilters() = selectedFeedCategory()?.takeIf { isPhaseTwoEnabled }?.selectableFilters.orEmpty()
+    private fun onSubcategorySelected(categoryId: Int, subcategoryId: Int) {
+        if (categoryId != selectedCategoryId || subcategoryId == selectedSubcategoryId) return
+        if (selectedFeedCategory()?.subcategories.orEmpty().none { it.id == subcategoryId }) return
+        selectedSubcategoryId = subcategoryId
+        updateCategoryTabs()
+        selectFeed(categoryId = categoryId)
+    }
+
+    private fun defaultSubcategoryId(): Int? = selectedFeedCategory()
+        ?.takeIf { it.isBrowsedBySubcategories(isCryptoUpDownEnabled) }
+        ?.subcategories
+        ?.firstOrNull()
+        ?.id
+
+    private fun availableFilters() = selectedFeedCategory()
+        ?.takeIf { isPhaseTwoEnabled && selectedSubcategoryId == null }
+        ?.selectableFilters(areCryptoPeriodsOffered = false)
+        .orEmpty()
 
     private fun onFilterSelected(categoryId: Int, filter: PolymarketCategoryFilter) {
         if (!isPhaseTwoEnabled || categoryId != selectedCategoryId || filter == selectedFilter) return
@@ -366,25 +398,55 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     private fun updateCategoryTabs() {
-        val category = selectedFeedCategory().takeIf { isPhaseTwoEnabled }
+        val category = selectedFeedCategory()
+        val isBySubcategories = category?.isBrowsedBySubcategories(isCryptoUpDownEnabled) == true
+        val hasCategoryScreen = (isPhaseTwoEnabled || isBySubcategories) && !category?.subcategories.isNullOrEmpty()
         uiState.update { state ->
             state.copy(
                 categories = buildTabs(),
-                filters = PolymarketCategoryFilterUMConverter.convert(category, selectedFilter) { filter ->
-                    category?.let { onFilterSelected(it.id, filter) }
-                },
-                onSeeAllClick = if (category?.subcategories.isNullOrEmpty()) null else ::openCategory,
+                filters = secondRowTabs(category, isBySubcategories),
+                onSeeAllClick = if (hasCategoryScreen) ::openCategory else null,
             )
         }
     }
 
+    private fun secondRowTabs(
+        category: PolymarketCategory?,
+        isBySubcategories: Boolean,
+    ): ImmutableList<TangemTabItemUM.Content> {
+        if (category == null || !isBySubcategories) {
+            return PolymarketCategoryFilterUMConverter.convert(availableFilters(), selectedFilter) { filter ->
+                category?.let { onFilterSelected(it.id, filter) }
+            }
+        }
+        return category.subcategories
+            .map { subcategory ->
+                TangemTabItemUM.Content(
+                    id = subcategory.id.toString(),
+                    label = stringReference(subcategory.label),
+                    isSelected = subcategory.id == selectedSubcategoryId,
+                    onClick = { onSubcategorySelected(categoryId = category.id, subcategoryId = subcategory.id) },
+                )
+            }
+            .toImmutableList()
+    }
+
     private fun openCategory() {
         val category = selectedFeedCategory() ?: return
-        router.push(PolymarketRoute.Category(userWalletId = params.userWalletId, category = category))
+        router.push(
+            PolymarketRoute.Category(
+                userWalletId = params.userWalletId,
+                category = category,
+                subcategoryId = selectedSubcategoryId,
+            ),
+        )
     }
 
     private fun selectFeed(categoryId: Int, reloadVisited: Boolean = false) {
-        val selection = PolymarketEventsListConfig(category = categoryId, filter = selectedFilter)
+        val selection = PolymarketEventsListConfig(
+            category = selectedSubcategoryId ?: categoryId,
+            filter = selectedFilter,
+        )
         val scrollPosition = feedController.select(selection, reloadVisited)
         uiState.update { it.copy(selection = selection, pendingScrollPosition = scrollPosition) }
     }
@@ -403,6 +465,9 @@ internal class PolymarketMainModel @Inject constructor(
 
     private fun selectedFeedCategory(): PolymarketCategory? = categories.firstOrNull { it.id == selectedCategoryId }
 
+    private fun selectedSubcategory(): PolymarketCategory? =
+        selectedFeedCategory()?.subcategories?.firstOrNull { it.id == selectedSubcategoryId }
+
     private fun reportStaleData() {
         messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
     }
@@ -412,8 +477,9 @@ internal class PolymarketMainModel @Inject constructor(
             PolymarketRoute.EventDetails(
                 eventId = event.id,
                 isSoccerMatch = event.isSoccerMatch,
+                isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
-                categoryLabel = selectedFeedCategory()?.label,
+                categoryLabel = (selectedSubcategory() ?: selectedFeedCategory())?.label,
             ),
         )
     }
@@ -487,12 +553,12 @@ internal class PolymarketMainModel @Inject constructor(
     private fun openWithdraw() {
         val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return reportUnconfirmedAddress()
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = collateral,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
                 screenSource = AnalyticsParam.ScreensSources.Predictions.value,
-                accountFlow = AppRoute.Swap.AccountFlow.PredictionWithdraw,
+                accountFlow = SwapFeatureEntry.AccountFlow.PredictionWithdraw,
             ),
         )
     }
@@ -505,12 +571,12 @@ internal class PolymarketMainModel @Inject constructor(
         val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return
         fundingSheetNavigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = collateral,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
                 screenSource = AnalyticsParam.ScreensSources.Predictions.value,
-                accountFlow = AppRoute.Swap.AccountFlow.PredictionTopUp,
+                accountFlow = SwapFeatureEntry.AccountFlow.PredictionTopUp,
             ),
         )
     }

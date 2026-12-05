@@ -271,14 +271,6 @@ internal interface TangemPayDataModule {
 
         @Provides
         @Singleton
-        fun provideGetTangemPayCryptoCurrencyStatusUseCase(
-            paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
-        ): GetPaymentAccountCryptoCurrencyStatusUseCase {
-            return GetPaymentAccountCryptoCurrencyStatusUseCase(paymentAccountStatusSupplier)
-        }
-
-        @Provides
-        @Singleton
         fun provideProduceTangemPayInitialDataUseCase(
             repository: OnboardingRepository,
         ): ProduceTangemPayInitialDataUseCase {
@@ -289,16 +281,10 @@ internal interface TangemPayDataModule {
         fun provideChangeCardFrozenStateUseCase(
             cardDetailsRepository: TangemPayCardDetailsRepository,
             startOrderUseCase: StartOrderUseCase,
-            startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
-            appCoroutineScope: AppCoroutineScope,
         ): ChangeCardFrozenStateUseCase {
             return ChangeCardFrozenStateUseCase(
                 cardDetailsRepository = cardDetailsRepository,
                 startOrderUseCase = startOrderUseCase,
-                startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
-                appCoroutineScope = appCoroutineScope,
             )
         }
 
@@ -345,12 +331,14 @@ internal interface TangemPayDataModule {
             ordersStore: OrdersStore,
             orderPoller: OrderPoller,
             onboardingRepository: OnboardingRepository,
+            tangemPayFeatureToggles: TangemPayFeatureToggles,
         ): RestoreOrdersUseCase {
             return RestoreOrdersUseCase(
                 orderRepository = orderRepository,
                 ordersStore = ordersStore,
                 orderPoller = orderPoller,
                 onboardingRepository = onboardingRepository,
+                tangemPayFeatureToggles = tangemPayFeatureToggles,
             )
         }
 
@@ -377,30 +365,38 @@ internal interface TangemPayDataModule {
         @Provides
         fun provideReissueTangemPayCardUseCase(
             reissueCardRepository: TangemPayReissueCardRepository,
+            startOrderUseCase: StartOrderUseCase,
             startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            appCoroutineScope: AppCoroutineScope,
             paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
+            tangemPayFeatureToggles: TangemPayFeatureToggles,
+            appCoroutineScope: AppCoroutineScope,
         ): ReissueTangemPayCardUseCase {
             return ReissueTangemPayCardUseCase(
                 reissueCardRepository = reissueCardRepository,
+                startOrderUseCase = startOrderUseCase,
                 startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                appCoroutineScope = appCoroutineScope,
                 paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                tangemPayFeatureToggles = tangemPayFeatureToggles,
+                appCoroutineScope = appCoroutineScope,
             )
         }
 
         @Provides
         fun provideCloseTangemPayCardUseCase(
             closeCardRepository: TangemPayCloseCardRepository,
+            startOrderUseCase: StartOrderUseCase,
             startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            appCoroutineScope: AppCoroutineScope,
             paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
+            tangemPayFeatureToggles: TangemPayFeatureToggles,
+            appCoroutineScope: AppCoroutineScope,
         ): CloseTangemPayCardUseCase {
             return CloseTangemPayCardUseCase(
                 closeCardRepository = closeCardRepository,
+                startOrderUseCase = startOrderUseCase,
                 startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                appCoroutineScope = appCoroutineScope,
                 paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                tangemPayFeatureToggles = tangemPayFeatureToggles,
+                appCoroutineScope = appCoroutineScope,
             )
         }
 

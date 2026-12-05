@@ -18,6 +18,7 @@ internal sealed interface AddToPortfolioRoutes : Route {
     @Serializable
     data class NetworkSelector(
         val selectedPortfolio: SelectedPortfolio,
+        val selectedNetworkId: String? = null,
     ) : AddToPortfolioRoutes
 
     @Serializable

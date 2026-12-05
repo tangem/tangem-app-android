@@ -1,5 +1,6 @@
 package com.tangem.tap.domain.walletregistration
 
+import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.registration.WalletRegistrationTrigger
 import com.tangem.hot.sdk.model.HotAuth
@@ -12,12 +13,16 @@ internal class DefaultWalletRegistrationTrigger @Inject constructor(
     private val appCoroutineScope: AppCoroutineScope,
 ) : WalletRegistrationTrigger {
 
-    override fun onMobileWalletCreated(userWallet: UserWallet.Hot) {
+    override fun onMobileWalletCreated(userWallet: UserWallet.Hot, origin: MobileWalletOrigin) {
+        val source = when (origin) {
+            MobileWalletOrigin.Created -> BackendAuthAnalyticsEvent.Source.CreateWallet
+            MobileWalletOrigin.Imported -> BackendAuthAnalyticsEvent.Source.ImportWallet
+        }
         // Dispatch on the application scope, not the caller's: the wallet is registered right after it
         // is saved from a screen model, and that model's scope is cancelled the moment onboarding
         // navigates to the wallet screen. registerMobile is already log-only / idempotent.
         appCoroutineScope.launch {
-            launcher.registerMobile(userWallet)
+            launcher.registerMobile(userWallet, source)
         }
     }
 

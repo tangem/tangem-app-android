@@ -21,6 +21,7 @@ import com.tangem.domain.balancehiding.BalanceHidingSettings
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.balancehiding.ListenToFlipsUseCase
 import com.tangem.domain.balancehiding.UpdateBalanceHidingSettingsUseCase
+import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.notifications.ClearApplicationIdUseCase
 import com.tangem.domain.notifications.GetApplicationIdUseCase
 import com.tangem.domain.notifications.SendPushTokenUseCase
@@ -41,7 +42,6 @@ import com.tangem.domain.wallets.usecase.ReportSavedWalletsBackupUseCase
 import com.tangem.domain.wallets.usecase.UpdateRemoteWalletsInfoUseCase
 import com.tangem.feature.swap.analytics.StoriesEvents
 import com.tangem.security.DeviceSecurityInfoProvider
-import com.tangem.tap.routing.configurator.AppRouterConfig
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.wallet.BuildConfig
@@ -77,18 +77,15 @@ internal class MainViewModel @Inject constructor(
     private val sendPushTokenUseCase: SendPushTokenUseCase,
     private val apiConfigsManager: ApiConfigsManager,
     private val multiQuoteUpdater: MultiQuoteUpdater,
-    private val appRouterConfig: AppRouterConfig,
     private val offrampRepository: OfframpRepository,
     private val deviceSecurityInfoProvider: DeviceSecurityInfoProvider,
     private val reportSavedWalletsBackupUseCase: ReportSavedWalletsBackupUseCase,
+    private val expressExchangeSentRepository: ExpressExchangeSentRepository,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : ViewModel() {
 
     private val balanceHidingSettingsFlow: SharedFlow<BalanceHidingSettings> = getBalanceHidingSettingsUseCase()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed())
-
-    var isSplashScreenShown: Boolean = true
-        private set
 
     init {
         /**
@@ -104,6 +101,8 @@ internal class MainViewModel @Inject constructor(
             launch { fetchAppCurrenciesUseCase() }
 
             launch { fetchStakingOptions() }
+
+            launch { expressExchangeSentRepository.sendPending() }
 
             launch(dispatchers.default) { initPushNotifications() }
         }
@@ -135,17 +134,9 @@ internal class MainViewModel @Inject constructor(
 
     /** Loading the resources needed to run the application */
     private fun loadApplicationResources() {
-        viewModelScope.launch {
-            launchAPIRequests {
-                launch { blockchainSDKFactory.init() }
-                launch { fetchUserCountry() }
-            }
-
-            // await while initial route stack is initialized
-            appRouterConfig.initializedState.first { it }
-
-            TangemLogger.withTag("MainActivity").i("Splash screen dismissed")
-            isSplashScreenShown = false
+        launchAPIRequests {
+            launch { blockchainSDKFactory.init() }
+            launch { fetchUserCountry() }
         }
     }
 

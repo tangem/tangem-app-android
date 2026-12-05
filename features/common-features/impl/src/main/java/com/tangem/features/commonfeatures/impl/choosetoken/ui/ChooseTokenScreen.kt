@@ -64,9 +64,6 @@ import com.tangem.core.ui.components.tokenlist.state.PortfolioItemContentUM
 import com.tangem.core.ui.components.tokenlist.state.PortfolioTokensListItemUM
 import com.tangem.core.ui.components.tokenlist.state.TokensListItemUM
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
-import com.tangem.core.ui.ds.button.SecondaryTangemButton
-import com.tangem.core.ui.ds.button.TangemButtonShape
-import com.tangem.core.ui.ds.button.TangemButtonSize
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.ds.image.TangemDeviceIcon
 import com.tangem.core.ui.ds.image.TangemIcon
@@ -78,13 +75,13 @@ import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds.row.token.internal.TokenRowTitle
 import com.tangem.core.ui.ds2.accountrow.Section
 import com.tangem.core.ui.ds2.accountrow.TangemAccountRow
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.expandable.EXPANDABLE_ROW_REVEAL_DURATION_MILLIS
 import com.tangem.core.ui.ds2.expandable.ExpandableRowRevealItem
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
 import com.tangem.core.ui.ds2.tokenrow.Network
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow as TangemTokenRowV2
 import com.tangem.core.ui.extensions.*
-import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.BuyTokenScreenTestTags
@@ -886,9 +883,8 @@ private fun LazyListScope.predefinedTokensListItems(state: PredefinedTokensUM) {
         key = { _, item -> "predefined_${item.id}" },
         contentType = { _, _ -> PredefinedTokenItemUM::class.java },
         itemContent = { index, item ->
-            PredefinedTokenItem(
+            PredefinedTokenRow(
                 state = item,
-                isRedesignedTokenRowsEnabled = state.isRedesignedTokenRowsEnabled,
                 modifier = Modifier
                     .roundedShapeItemDecoration(
                         currentIndex = index,
@@ -900,61 +896,6 @@ private fun LazyListScope.predefinedTokensListItems(state: PredefinedTokensUM) {
             )
         },
     )
-}
-
-@Composable
-private fun PredefinedTokenItem(
-    state: PredefinedTokenItemUM,
-    isRedesignedTokenRowsEnabled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    if (isRedesignedTokenRowsEnabled) {
-        PredefinedTokenRow(state = state, modifier = modifier)
-        return
-    }
-    val tokenRowUM = remember(state) {
-        val iconState = CurrencyIconState.TokenIcon(
-            url = state.iconUrl,
-            topBadgeIconResId = getActiveIconRes(Blockchain.fromNetworkId(state.networkId) ?: Blockchain.Unknown),
-            isGrayscale = false,
-            shouldShowCustomBadge = false,
-            fallbackTint = TangemColorPalette.Black,
-            fallbackBackground = TangemColorPalette.Meadow,
-        )
-        TangemTokenRowUM.Content(
-            id = state.id,
-            headIconUM = TangemIconUM.Currency(currencyIconState = iconState),
-            titleUM = TangemTokenRowUM.TitleUM.Content(text = stringReference(state.symbol)),
-            subtitleUM = TangemTokenRowUM.SubtitleUM.Content(
-                text = resourceReference(
-                    id = R.string.domain_receive_assets_onboarding_network_name,
-                    formatArgs = wrappedList(state.networkName),
-                ),
-            ),
-            topEndContentUM = TangemTokenRowUM.EndContentUM.Empty,
-            bottomEndContentUM = TangemTokenRowUM.EndContentUM.Empty,
-            tailUM = TangemRowTailUM.Empty,
-            onItemClick = null,
-            onItemLongClick = null,
-        )
-    }
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TangemTokenRow(
-            tokenRowUM = tokenRowUM,
-            isBalanceHidden = false,
-            modifier = Modifier.weight(1f),
-        )
-        SecondaryTangemButton(
-            onClick = state.onAddClick,
-            modifier = Modifier.padding(start = 8.dp, end = 16.dp),
-            text = resourceReference(R.string.common_add),
-            size = TangemButtonSize.X9,
-            shape = TangemButtonShape.Default,
-        )
-    }
 }
 
 @Composable
@@ -980,12 +921,12 @@ private fun PredefinedTokenRow(state: PredefinedTokenItemUM, modifier: Modifier 
             ),
             modifier = Modifier.weight(1f),
         )
-        SecondaryTangemButton(
-            onClick = state.onAddClick,
+        TangemButton(
             modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+            variant = TangemButton.Variant.Secondary,
+            size = TangemButton.Size.X9,
             text = resourceReference(R.string.common_add),
-            size = TangemButtonSize.X9,
-            shape = TangemButtonShape.Default,
+            onClick = state.onAddClick,
         )
     }
 }

@@ -216,21 +216,24 @@ fun BaseTestCase.openTangemPaySelectPlanFromOnboarding() {
     openTangemPaySelectPlanFromVerified()
 }
 
-/** Opens 'Current plan' from the top bar menu; [assertMenuItems] also checks the items it offers. */
-fun BaseTestCase.openTangemPayCurrentPlan(assertMenuItems: Boolean = false) {
+fun BaseTestCase.openTangemPayCurrentPlan(expectedPlanName: String? = null) {
     step("Click on 'More' button") {
         awaitSuccess { onTangemPayMainScreen { moreActionsButton.assertIsDisplayed() } }
         onTangemPayMainScreen { moreActionsButton.performClick() }
     }
-    if (assertMenuItems) {
-        step("Assert the more-actions menu offers 'Current plan' and 'Support'") {
-            awaitSuccess { onTangemPayMainScreen { currentPlanMenuItem.assertIsDisplayed() } }
+    if (expectedPlanName != null) {
+        step("Assert 'Change plan' menu item with 'Current plan: $expectedPlanName' is displayed") {
+            awaitSuccess {
+                onTangemPayMainScreen { changePlanMenuItemWithCurrentPlan(expectedPlanName).assertIsDisplayed() }
+            }
+        }
+        step("Assert 'Support' menu item is displayed") {
             onTangemPayMainScreen { paySupportMenuItem.assertIsDisplayed() }
         }
     }
-    step("Click on 'Current plan' menu item") {
-        awaitSuccess { onTangemPayMainScreen { currentPlanMenuItem.assertIsDisplayed() } }
-        onTangemPayMainScreen { currentPlanMenuItem.performClick() }
+    step("Click on 'Change plan' menu item") {
+        awaitSuccess { onTangemPayMainScreen { changePlanMenuItem.assertIsDisplayed() } }
+        onTangemPayMainScreen { changePlanMenuItem.performClick() }
     }
     step("Assert 'Current plan' screen is displayed") {
         awaitSuccess { onTangemPayCurrentPlanScreen { screen.assertIsDisplayed() } }

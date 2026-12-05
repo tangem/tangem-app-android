@@ -26,6 +26,7 @@ internal fun createWalletContentUM(
     tokensListUM = WalletTokensListUM.Loading,
     nftState = WalletNFTItemUM.Hidden,
     type = WalletType.Hot,
+    isMultiCurrency = true,
     tangemPayMainUM = TangemPayMainUM.Empty,
     moneyAccountMainUM = MoneyAccountMainUM.Empty,
     polymarketWalletBlockUM = PolymarketWalletBlockUM.Hidden,

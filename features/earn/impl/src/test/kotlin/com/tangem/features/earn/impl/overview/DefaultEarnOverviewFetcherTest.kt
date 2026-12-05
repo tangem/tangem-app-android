@@ -25,7 +25,6 @@ internal class DefaultEarnOverviewFetcherTest {
 
     private val currency = mockk<CryptoCurrency>()
     private val params = EarnOverviewFetcher.Params(userWalletId = USER_WALLET_ID, currency = currency)
-    private val expectedRefreshParams = listOf(EarnProduct.Params(USER_WALLET_ID, currency))
 
     @Test
     fun `GIVEN one product refresh fails WHEN invoke THEN every product is refreshed and the failure is returned`() =
@@ -48,7 +47,7 @@ internal class DefaultEarnOverviewFetcherTest {
             // Assert
             assertThat(actual).isEqualTo(cause.left())
             assertThat(products.map { it.refreshCalls }).containsExactly(1, 1, 1)
-            assertThat(products.map { it.refreshParams }).isEqualTo(List(products.size) { expectedRefreshParams })
+            assertThat(products.map { it.refreshParams }).isEqualTo(products.map { listOf(refreshParamsOf(it)) })
         }
 
     @Test
@@ -76,7 +75,7 @@ internal class DefaultEarnOverviewFetcherTest {
         // Assert
         assertThat(actual).isEqualTo(firstCause.left())
         assertThat(products.map { it.refreshCalls }).containsExactly(1, 1, 1)
-        assertThat(products.map { it.refreshParams }).isEqualTo(List(products.size) { expectedRefreshParams })
+        assertThat(products.map { it.refreshParams }).isEqualTo(products.map { listOf(refreshParamsOf(it)) })
     }
 
     @ParameterizedTest
@@ -94,8 +93,7 @@ internal class DefaultEarnOverviewFetcherTest {
         // Assert
         assertThat(actual).isEqualTo(Unit.right())
         assertThat(products.map { it.refreshCalls }).isEqualTo(List(model.productCount) { 1 })
-        assertThat(products.map { it.refreshParams })
-            .isEqualTo(List(model.productCount) { expectedRefreshParams })
+        assertThat(products.map { it.refreshParams }).isEqualTo(products.map { listOf(refreshParamsOf(it)) })
     }
 
     @Test
@@ -145,4 +143,6 @@ internal class DefaultEarnOverviewFetcherTest {
         SuccessModel(productCount = 1),
         SuccessModel(productCount = 3),
     )
+
+    private fun refreshParamsOf(product: EarnProduct) = EarnProduct.Params(USER_WALLET_ID, currency, product.id)
 }

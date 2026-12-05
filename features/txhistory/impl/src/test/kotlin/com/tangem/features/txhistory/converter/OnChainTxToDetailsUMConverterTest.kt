@@ -26,6 +26,7 @@ import com.tangem.core.ui.res.generated.icons.ic_chart_line_vertical_20
 import com.tangem.core.ui.res.generated.icons.ic_document_20
 import com.tangem.core.ui.res.generated.icons.ic_globe_24
 import com.tangem.core.ui.res.generated.icons.ic_lightning_20
+import com.tangem.core.ui.res.generated.icons.ic_success_20
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.domain.models.network.SdkAmount
@@ -116,6 +117,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         TransactionType.Staking.Vote(validatorAddress = VALIDATOR_ADDRESS),
         TransactionType.YieldSupply.Topup,
         TransactionType.YieldSupply.Enter(address = USER_ADDRESS),
+        TransactionType.AccountActivation,
     )
 
     @Test
@@ -521,7 +523,46 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
             amount = SdkAmount(currencySymbol = "ETH", value = BigDecimal("1000"), decimals = 18),
             address = USER_ADDRESS,
         ),
+        TransactionType.AccountActivation,
     )
+
+    @Test
+    fun `GIVEN account activation WHEN convert THEN reserve card explained, with no counterparty and no fee`() {
+        // Arrange
+        val tx = txInfo(
+            type = TransactionType.AccountActivation,
+            isOutgoing = true,
+            interactionAddressType = TxInfo.InteractionAddressType.User(USER_ADDRESS),
+            fee = SdkAmount(currencySymbol = "ETH", value = BigDecimal.ZERO, decimals = 18),
+        )
+
+        // Act
+        val result = converter.convert(tx)
+
+        // Assert
+        assertThat(result.header.icon).isEqualTo(TxIcon.Vector(Icons.ic_success_20))
+        assertThat(result.header.title).isEqualTo(resourceReference(R.string.transaction_history_account_activated))
+        assertThat(result.counterparty).isNull()
+        assertThat(result.rows).isEmpty()
+        assertThat(result.explanation).isEqualTo(
+            TxHistoryDetailsUM.ExplanationUM(
+                title = resourceReference(R.string.transaction_history_account_activation_explanation_title),
+                description = resourceReference(
+                    id = R.string.transaction_history_account_activation_explanation_description,
+                    formatArgs = wrappedList("ETH", "1.00${StringsSigns.NON_BREAKING_SPACE}ETH"),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN transfer WHEN convert THEN no explanation`() {
+        // Act
+        val result = converter.convert(txInfo(type = TransactionType.Transfer))
+
+        // Assert
+        assertThat(result.explanation).isNull()
+    }
 
     @Test
     fun `GIVEN ClaimRewards WHEN convert THEN amount has plus sign regardless of direction`() {

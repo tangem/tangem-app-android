@@ -12,6 +12,7 @@ import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
+import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointOperationRejectError
 import com.tangem.domain.jointaccount.model.JointOperationSignError
@@ -57,6 +58,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.tangem.core.ui.R as CoreUiR
@@ -105,29 +107,13 @@ internal class JointOperationModel @Inject constructor(
         .map { it == JointOperationSnapshot.NotSynced || it is JointOperationSnapshot.InFlight && it.isHeld }
         .distinctUntilChanged()
 
-    private val isSigning = MutableStateFlow(false)
-    private val isRefusing = MutableStateFlow(false)
-    private val isAwaitingCancellation = MutableStateFlow(false)
-
-    /** The use cases tolerate a failed refresh, so the cached operation may still miss this member's answer */
-    private val localAnswer = MutableStateFlow<Answer?>(null)
-
-    private val isGoneLocally = MutableStateFlow(false)
-
-    private val userActions = combine(
-        flow = isSigning,
-        flow2 = isRefusing,
-        flow3 = localAnswer,
-        flow4 = isGoneLocally,
-        flow5 = isAwaitingCancellation,
-        transform = ::UserActions,
-    )
+    private val userActions = MutableStateFlow(UserActions())
 
     private val isHeld: Boolean
         get() = (snapshot.replayCache.firstOrNull() as? JointOperationSnapshot.InFlight)?.isHeld == true
 
     private val isBusy: Boolean
-        get() = isSigning.value || isRefusing.value || isAwaitingCancellation.value || isHeld
+        get() = userActions.value.isBusy || isHeld
 
     private val recipient = snapshot
         .map(JointOperationSnapshot::recipientAddress)
@@ -155,10 +141,21 @@ internal class JointOperationModel @Inject constructor(
 
     val stackNavigation = StackNavigation<JointOperationRoutes>()
 
-    val blockaidSheet: StateFlow<BlockaidSheetUM?>
-        field = MutableStateFlow<BlockaidSheetUM?>(null)
+    private val blockaidPrompt = MutableStateFlow<BlockaidPrompt?>(null)
 
-    private var pendingSigning: PendingSigning? = null
+    val blockaidSheet: StateFlow<BlockaidSheetUM?> = blockaidPrompt
+        .map { prompt ->
+            prompt?.kind?.let { kind ->
+                blockaidSheetUM(
+                    kind = kind,
+                    isColdWallet = isColdWallet,
+                    onSignAnyway = ::onSignAnywayClick,
+                    onDecline = ::onBlockaidDeclineClick,
+                    onClose = ::closeBlockaid,
+                )
+            }
+        }
+        .stateIn(modelScope, SharingStarted.Eagerly, initialValue = null)
 
     val uiState: StateFlow<JointOperationUM> = combine(
         flow = snapshot,
@@ -186,9 +183,9 @@ internal class JointOperationModel @Inject constructor(
             }
             is JointOperationSnapshot.InFlight -> snapshot.state
         }
-        val answered = state.withOwnAnswer(answeredLocally = actions.localAnswer)
+        val answered = state.withOwnAnswer(answeredLocally = actions.answer)
         val isHeld = (snapshot as? JointOperationSnapshot.InFlight)?.isHeld == true
-        val isAwaitingCancellation = actions.isAwaitingCancellation || isHeld ||
+        val isAwaitingCancellation = actions.isDeleted || isHeld ||
             !answered.isReachable && !answered.isSending
         if (recipient == null) return@combine JointOperationUM.Loading
 
@@ -219,7 +216,7 @@ internal class JointOperationModel @Inject constructor(
                     }
                 }
                 .first()
-            if (end == JointOperationPoller.End.GONE) isGoneLocally.value = true
+            if (end == JointOperationPoller.End.GONE) userActions.update { it.withOutcome(Outcome.Gone) }
         }
         snapshot
             .filterNot(JointOperationSnapshot::isSignable)
@@ -254,17 +251,18 @@ internal class JointOperationModel @Inject constructor(
 
     private suspend fun onSigningPrepared(operation: JointOperationState, prepared: PreparedJointOperation.Signing) {
         blockaidAnalyticsSender.sendCheck(BlockaidSource.Sign, prepared.verdict, blockchain)
-        val kind = JointBlockaidSheetKind.of(prepared.verdict)
-            ?: return submitSigning(operation = operation, prepared = prepared)
-
-        if (kind == JointBlockaidSheetKind.RISKY) pendingSigning = PendingSigning(operation, prepared)
-        showBlockaid(kind = kind)
+        val prompt = when (JointBlockaidSheetKind.of(prepared.verdict)) {
+            null -> return submitSigning(operation = operation, prepared = prepared)
+            JointBlockaidSheetKind.RISKY -> BlockaidPrompt.Risky(PendingSigning(operation, prepared))
+            JointBlockaidSheetKind.MALICIOUS -> BlockaidPrompt.Malicious
+        }
+        showBlockaid(prompt)
     }
 
     private suspend fun submitSigning(operation: JointOperationState, prepared: PreparedJointOperation.Signing) {
         delegate.submitSigning(prepared = prepared)
             .onRight { signedOperation ->
-                localAnswer.value = Answer.SIGNED
+                userActions.update { it.withOutcome(Outcome.Answered(Answer.SIGNED)) }
                 poller.refresh()
                 signedOperation?.let {
                     analyticsEventHandler.send(operationSignedEvent(operation, it, params.currency))
@@ -274,24 +272,22 @@ internal class JointOperationModel @Inject constructor(
     }
 
     private fun onSignFailed(error: JointOperationSignError) {
-        if (error == JointOperationSignError.Malicious) showBlockaid(kind = JointBlockaidSheetKind.MALICIOUS)
+        if (error == JointOperationSignError.Malicious) showBlockaid(BlockaidPrompt.Malicious)
         if (error.isStaleOperation()) poller.refresh()
         showSignError(error)
     }
 
-    private fun showBlockaid(kind: JointBlockaidSheetKind) {
-        blockaidSheet.value = blockaidSheetUM(
-            kind = kind,
-            isColdWallet = isColdWallet,
-            onSignAnyway = ::onSignAnywayClick,
-            onDecline = ::onBlockaidDeclineClick,
-            onClose = ::closeBlockaid,
+    private fun showBlockaid(prompt: BlockaidPrompt) {
+        blockaidPrompt.value = prompt
+        blockaidAnalyticsSender.sendSheetShown(
+            source = BlockaidSource.Sign,
+            kind = prompt.kind,
+            blockchain = blockchain,
         )
-        blockaidAnalyticsSender.sendSheetShown(source = BlockaidSource.Sign, kind = kind, blockchain = blockchain)
     }
 
     private fun onSignAnywayClick() {
-        val pending = pendingSigning ?: return
+        val pending = (blockaidPrompt.value as? BlockaidPrompt.Risky)?.pending ?: return
         closeBlockaid()
         blockaidAnalyticsSender.sendSignAnyway(source = BlockaidSource.Sign, blockchain = blockchain)
 
@@ -300,29 +296,28 @@ internal class JointOperationModel @Inject constructor(
 
     private fun launchSigning(block: suspend () -> Unit) {
         modelScope.launch {
-            isSigning.value = true
+            userActions.update { it.copy(progress = Progress.SIGNING) }
             try {
                 block()
             } finally {
-                isSigning.value = false
+                userActions.update { it.copy(progress = Progress.IDLE) }
             }
         }
     }
 
     private fun onBlockaidDeclineClick() {
-        if (blockaidSheet.value == null || currentState == null || isBusy) return
+        if (blockaidPrompt.value == null || currentState == null || isBusy) return
         closeBlockaid()
         refuse()
     }
 
     private fun closeBlockaid() {
-        pendingSigning = null
-        blockaidSheet.value = null
+        blockaidPrompt.value = null
     }
 
     fun onRefuseClick() {
         val operation = currentState ?: return
-        if (isBusy || !operation.canRefuse || localAnswer.value == Answer.DECLINED) return
+        if (isBusy || !operation.canRefuse || userActions.value.answer == Answer.DECLINED) return
 
         uiMessageSender.send(refusalMessages.confirmation(isInitiator = operation.role == Role.INITIATOR))
     }
@@ -365,7 +360,7 @@ internal class JointOperationModel @Inject constructor(
         if (isBusy) return
 
         modelScope.launch {
-            isRefusing.value = true
+            userActions.update { it.copy(progress = Progress.REFUSING) }
             try {
                 if (delegate.ensureWalletLinked(userWalletId = params.userWalletId)) {
                     delegate.reject(
@@ -383,7 +378,7 @@ internal class JointOperationModel @Inject constructor(
                         }
                 }
             } finally {
-                isRefusing.value = false
+                userActions.update { it.copy(progress = Progress.IDLE) }
             }
         }
     }
@@ -391,10 +386,10 @@ internal class JointOperationModel @Inject constructor(
     private fun onRefused(operation: JointOperationState) {
         when (operation.role) {
             Role.INITIATOR -> {
-                isAwaitingCancellation.value = true
-                uiMessageSender.send(deletedSnackbar)
+                userActions.update { it.withOutcome(Outcome.Deleted) }
+                uiMessageSender.send(canceledSnackbar)
             }
-            Role.MEMBER -> localAnswer.value = Answer.DECLINED
+            Role.MEMBER -> userActions.update { it.withOutcome(Outcome.Answered(Answer.DECLINED)) }
             Role.UNKNOWN -> Unit
         }
     }
@@ -426,14 +421,43 @@ private data class PendingSigning(
     val prepared: PreparedJointOperation.Signing,
 )
 
-/** What this member is doing or has done on the sheet, on top of what the backend reports */
+private sealed interface BlockaidPrompt {
+
+    val kind: JointBlockaidSheetKind
+
+    data class Risky(val pending: PendingSigning) : BlockaidPrompt {
+        override val kind = JointBlockaidSheetKind.RISKY
+    }
+
+    data object Malicious : BlockaidPrompt {
+        override val kind = JointBlockaidSheetKind.MALICIOUS
+    }
+}
+
 private data class UserActions(
-    val isSigning: Boolean,
-    val isRefusing: Boolean,
-    val localAnswer: Answer?,
-    val isGone: Boolean,
-    val isAwaitingCancellation: Boolean,
-)
+    val progress: Progress = Progress.IDLE,
+    val outcome: Outcome = Outcome.None,
+) {
+
+    val isGone: Boolean get() = outcome == Outcome.Gone
+
+    val isDeleted: Boolean get() = outcome == Outcome.Deleted
+
+    val answer: Answer? get() = (outcome as? Outcome.Answered)?.answer
+
+    val isBusy: Boolean get() = progress != Progress.IDLE || isDeleted
+
+    fun withOutcome(next: Outcome): UserActions = if (isGone) this else copy(outcome = next)
+}
+
+private enum class Progress { IDLE, SIGNING, REFUSING }
+
+private sealed interface Outcome {
+    data object None : Outcome
+    data class Answered(val answer: Answer) : Outcome
+    data object Deleted : Outcome
+    data object Gone : Outcome
+}
 
 @Suppress("LongParameterList")
 private fun JointOperationSnapshot.Finished.toContent(
@@ -454,7 +478,11 @@ private fun JointOperationSnapshot.Finished.toContent(
         fiatConversion = FiatConversion(rate = fiat.rate, appCurrency = fiat.appCurrency),
     )
         .convert(tx)
-        .withCosign(signatures = signatures, onSignersClick = onSignersClick),
+        .withCosign(
+            signatures = signatures,
+            isCancelled = tx.operation.status == FinishedJointOperation.Status.CANCELLED,
+            onSignersClick = onSignersClick,
+        ),
     signers = signatures.signers,
 )
 
@@ -547,9 +575,9 @@ private fun JointOperationState.toContent(
     operation = operationConverter.convert(
         value = JointOperationUMConverter.Input(
             state = this,
-            isSigning = actions.isSigning,
-            isRefusing = actions.isRefusing || isAwaitingCancellation,
-            hasAnswered = actions.localAnswer != null,
+            isSigning = actions.progress == Progress.SIGNING,
+            isRefusing = actions.progress == Progress.REFUSING || isAwaitingCancellation,
+            hasAnswered = actions.answer != null,
             recipient = recipient,
             isBalanceHidden = isBalanceHidden,
             isColdWallet = isColdWallet,
@@ -565,8 +593,8 @@ private fun JointOperationState.toContent(
     ),
 )
 
-private val deletedSnackbar = SnackbarMessage(
-    message = resourceReference(CoreUiR.string.joint_operation_deleted_snackbar),
+private val canceledSnackbar = SnackbarMessage(
+    message = resourceReference(CoreUiR.string.joint_operation_cancelled_snackbar),
     startIconId = CoreUiR.drawable.ic_trash_24,
 )
 

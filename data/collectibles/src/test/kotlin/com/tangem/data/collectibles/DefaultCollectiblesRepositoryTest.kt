@@ -5,6 +5,8 @@ import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.data.collectibles.store.CollectiblesMachineNftStore
+import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchAction
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchAction
 import com.tangem.data.collectibles.error.CollectiblesErrorResolver
 import com.tangem.data.collectibles.store.CollectiblesMachineStore
@@ -13,11 +15,13 @@ import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleBuybackStatus
 import com.tangem.domain.collectibles.models.CollectibleBuybackTx
 import com.tangem.domain.collectibles.models.CollectibleException
+import com.tangem.domain.collectibles.models.CollectibleGachaMachinesListConfig
 import com.tangem.domain.collectibles.models.CollectiblePurchaseTx
 import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.CollectibleTurboMode
 import com.tangem.domain.collectibles.models.CollectibleTxState
 import com.tangem.domain.collectibles.models.CollectibleTxStatus
+import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.models.GenerateBuybackTxParams
 import com.tangem.domain.collectibles.models.GeneratePurchaseTxParams
 import com.tangem.domain.collectibles.models.OpenedCollectiblePack
@@ -37,6 +41,7 @@ import com.tangem.grow.datasource.collectibles.models.response.GeneratePurchaseT
 import com.tangem.grow.datasource.collectibles.models.response.GeoblockResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachineCategoriesResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachinesResponse
+import com.tangem.grow.datasource.collectibles.models.response.model.CollectiblesNftDTO
 import com.tangem.grow.datasource.collectibles.models.response.model.MachineDTO
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchingContext
@@ -62,7 +67,6 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 internal class DefaultCollectiblesRepositoryTest {
@@ -78,9 +82,11 @@ internal class DefaultCollectiblesRepositoryTest {
         repository = DefaultCollectiblesRepository(
             collectiblesApi = collectiblesApi,
             machineStore = CollectiblesMachineStore(store = RuntimeSharedStore()),
+            machineNftStore = CollectiblesMachineNftStore(store = RuntimeSharedStore()),
             regionStore = CollectiblesRegionStore(store = RuntimeSharedStore()),
             errorResolver = CollectiblesErrorResolver(json = NetworkJsonFactory.create()),
             dispatchers = TestingCoroutineDispatcherProvider(),
+            imagesFactory = ImagesFactory.imagesFactory,
         )
         clearMocks(collectiblesApi)
     }
@@ -217,6 +223,83 @@ internal class DefaultCollectiblesRepositoryTest {
 
             // Act
             val actual = runCatching { repository.getMachine(externalId = "pokemon_50") }.exceptionOrNull()
+
+            // Assert
+            assertThat(actual).isInstanceOf(ApiResponseError.NetworkException::class.java)
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PrizePoolNft {
+
+        private val userWalletId = MachineFactory.userWalletId
+        private val nftAddress = MachineFactory.createNftDto().nftAddress
+
+        @Test
+        fun `GIVEN the pool was not paged WHEN getPrizePoolNft THEN returns null`() = runTest {
+            // Act
+            val actual = repository.getPrizePoolNft(nftAddress)
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        @Test
+        fun `GIVEN the pool was paged WHEN getPrizePoolNft THEN the card is served from it`() = runTest {
+            // Arrange
+            coEvery {
+                collectiblesApi.getMachineNfts(userWalletId = any(), externalId = any(), cursor = any(), limit = any())
+            } returns ApiResponse.Success(MachineFactory.createNftsResponse())
+            val actions = MutableSharedFlow<CollectibleGachaMachineNftsBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            repository.getMachineNftsBatchFlow(
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 50,
+                userWalletId = userWalletId,
+            )
+            actions.emit(BatchAction.Reload(requestParams = MachineFactory.createNftsListConfig()))
+            advanceUntilIdle()
+
+            // Act
+            val actual = repository.getPrizePoolNft(nftAddress)
+
+            // Assert
+            assertThat(actual).isEqualTo(MachineFactory.createNft())
+            sourceScope.cancel()
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class NftMetadata {
+
+        private val userWalletId = MachineFactory.userWalletId
+        private val nftAddress = MachineFactory.createNftDto().nftAddress
+
+        @Test
+        fun `GIVEN api returns metadata WHEN getNftMetadata THEN it is mapped`() = runTest {
+            // Arrange
+            coEvery { collectiblesApi.getNftMetadata(any(), any()) } returns
+                ApiResponse.Success(MachineFactory.createNftDto(rarity = null))
+
+            // Act
+            val actual = repository.getNftMetadata(userWalletId = userWalletId, nftAddress = nftAddress)
+
+            // Assert
+            assertThat(actual).isEqualTo(MachineFactory.createNft(rarity = null))
+            coVerify(exactly = 1) { collectiblesApi.getNftMetadata(userWalletId.stringValue, nftAddress) }
+        }
+
+        @Test
+        fun `GIVEN api fails WHEN getNftMetadata THEN the api error is thrown`() = runTest {
+            // Arrange
+            coEvery { collectiblesApi.getNftMetadata(any(), any()) } returns networkError<CollectiblesNftDTO>()
+
+            // Act
+            val actual = runCatching {
+                repository.getNftMetadata(userWalletId = userWalletId, nftAddress = nftAddress)
+            }.exceptionOrNull()
 
             // Assert
             assertThat(actual).isInstanceOf(ApiResponseError.NetworkException::class.java)
@@ -404,14 +487,15 @@ internal class DefaultCollectiblesRepositoryTest {
                         nftAddress = "nft",
                         gradingCompany = "PSA",
                         grade = "GEM-MT 10",
+                        gradeNum = "10",
                         gradingId = "123",
                         imageFront = "https://front",
                         imageBack = "https://back",
                         rarity = "common",
                         year = "2024",
-                        set = "Temporal Forces",
+                        cardName = "Latios",
                         serialNumber = "218",
-                        insuredValue = 3500L,
+                        insuredValue = BigDecimal("3500"),
                     ),
                 ),
             )
@@ -426,13 +510,13 @@ internal class DefaultCollectiblesRepositoryTest {
                     pack = OpenedCollectiblePack(
                         txId = "tx-id",
                         nftAddress = "nft",
-                        imageFrontUrl = "https://front",
-                        imageBackUrl = "https://back",
+                        images = ImagesFactory.createImages(nftAddress = "nft"),
                         rarity = CollectibleRarity.COMMON,
                         gradingCompany = "PSA",
+                        gradeNum = "10",
                         gradingId = "123",
                         year = "2024",
-                        set = "Temporal Forces",
+                        cardName = "Latios",
                         serialNumber = "218",
                         insuredValue = BigDecimal("35.00"),
                     ),
@@ -727,65 +811,86 @@ internal class DefaultCollectiblesRepositoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class IsRegionBlocked {
+    inner class GetRegionStatus {
 
         @ParameterizedTest
-        @ValueSource(booleans = [true, false])
-        fun `GIVEN the backend verdict WHEN isRegionBlocked THEN it is returned for the wallet`(isBlocked: Boolean) =
+        @ProvideTestModels
+        fun `GIVEN the backend verdict WHEN getRegionStatus THEN it is returned for the wallet`(model: VerdictModel) =
             runTest {
                 // Arrange
                 coEvery { collectiblesApi.getGeoblock(userWalletId = userWalletId.stringValue) } returns
-                    ApiResponse.Success(GeoblockResponse(isBlocked = isBlocked))
+                    ApiResponse.Success(model.response)
 
                 // Act
-                val actual = repository.isRegionBlocked(userWalletId)
+                val actual = repository.getRegionStatus(userWalletId)
 
                 // Assert
-                assertThat(actual).isEqualTo(isBlocked)
+                assertThat(actual).isEqualTo(model.expected)
                 coVerify(exactly = 1) { collectiblesApi.getGeoblock(userWalletId = userWalletId.stringValue) }
             }
 
+        private fun provideTestModels() = listOf(
+            VerdictModel(
+                response = GeoblockResponse(isBlocked = false, countryCode = "DE"),
+                expected = CollectiblesRegionStatus.Allowed,
+            ),
+            VerdictModel(
+                response = GeoblockResponse(isBlocked = true, countryCode = "US"),
+                expected = CollectiblesRegionStatus.Restricted(countryCode = "US"),
+            ),
+            VerdictModel(
+                response = GeoblockResponse(isBlocked = true, countryCode = null),
+                expected = CollectiblesRegionStatus.Restricted(countryCode = null),
+            ),
+            VerdictModel(
+                response = GeoblockResponse(isBlocked = true, countryCode = " "),
+                expected = CollectiblesRegionStatus.Restricted(countryCode = null),
+            ),
+        )
+
         @Test
-        fun `GIVEN api fails WHEN isRegionBlocked THEN the api error is thrown`() = runTest {
+        fun `GIVEN api fails WHEN getRegionStatus THEN the api error is thrown`() = runTest {
             // Arrange
             coEvery { collectiblesApi.getGeoblock(any()) } returns networkError<GeoblockResponse>()
 
             // Act
-            val actual = runCatching { repository.isRegionBlocked(userWalletId) }.exceptionOrNull()
+            val actual = runCatching { repository.getRegionStatus(userWalletId) }.exceptionOrNull()
 
             // Assert
             assertThat(actual).isInstanceOf(ApiResponseError.NetworkException::class.java)
         }
 
         @Test
-        fun `GIVEN a known verdict WHEN isRegionBlocked THEN it is served without a request`() = runTest {
+        fun `GIVEN a known verdict WHEN getRegionStatus THEN it is served without a request`() = runTest {
             // Arrange
             coEvery { collectiblesApi.getGeoblock(any()) } returns ApiResponse.Success(GeoblockResponse(isBlocked = true))
-            repository.isRegionBlocked(userWalletId)
+            repository.getRegionStatus(userWalletId)
 
             // Act
-            val actual = repository.isRegionBlocked(userWalletId)
+            val actual = repository.getRegionStatus(userWalletId)
 
             // Assert
-            assertThat(actual).isTrue()
+            assertThat(actual).isEqualTo(RESTRICTED)
             coVerify(exactly = 1) { collectiblesApi.getGeoblock(any()) }
         }
 
         @Test
-        fun `GIVEN a known verdict WHEN isRegionBlocked with skipCache THEN the backend is asked again`() = runTest {
+        fun `GIVEN a known verdict WHEN getRegionStatus with skipCache THEN the backend is asked again`() = runTest {
             // Arrange
             coEvery { collectiblesApi.getGeoblock(any()) } returnsMany listOf(
                 ApiResponse.Success(GeoblockResponse(isBlocked = true)),
                 ApiResponse.Success(GeoblockResponse(isBlocked = false)),
             )
-            repository.isRegionBlocked(userWalletId)
+            repository.getRegionStatus(userWalletId)
 
             // Act
-            val refreshed = repository.isRegionBlocked(userWalletId, skipCache = true)
-            val cached = repository.isRegionBlocked(userWalletId)
+            val refreshed = repository.getRegionStatus(userWalletId, skipCache = true)
+            val cached = repository.getRegionStatus(userWalletId)
 
             // Assert
-            assertThat(listOf(refreshed, cached)).containsExactly(false, false).inOrder()
+            assertThat(listOf(refreshed, cached))
+                .containsExactly(CollectiblesRegionStatus.Allowed, CollectiblesRegionStatus.Allowed)
+                .inOrder()
             coVerify(exactly = 2) { collectiblesApi.getGeoblock(any()) }
         }
 
@@ -796,36 +901,40 @@ internal class DefaultCollectiblesRepositoryTest {
                 ApiResponse.Success(GeoblockResponse(isBlocked = true)),
                 networkError(),
             )
-            repository.isRegionBlocked(userWalletId)
-            runCatching { repository.isRegionBlocked(userWalletId, skipCache = true) }
+            repository.getRegionStatus(userWalletId)
+            runCatching { repository.getRegionStatus(userWalletId, skipCache = true) }
 
             // Act
-            val actual = repository.isRegionBlocked(userWalletId)
+            val actual = repository.getRegionStatus(userWalletId)
 
             // Assert
-            assertThat(actual).isTrue()
+            assertThat(actual).isEqualTo(RESTRICTED)
             coVerify(exactly = 2) { collectiblesApi.getGeoblock(any()) }
         }
 
         @Test
-        fun `GIVEN a check in flight WHEN isRegionBlocked THEN it waits for that check instead of asking again`() =
+        fun `GIVEN a check in flight WHEN getRegionStatus THEN it waits for that check instead of asking again`() =
             runTest {
                 // Arrange
                 val answer = CompletableDeferred<ApiResponse<GeoblockResponse>>()
                 coEvery { collectiblesApi.getGeoblock(any()) } coAnswers { answer.await() }
-                val first = async { repository.isRegionBlocked(userWalletId) }
+                val first = async { repository.getRegionStatus(userWalletId) }
                 runCurrent()
 
                 // Act
-                val second = async { repository.isRegionBlocked(userWalletId) }
+                val second = async { repository.getRegionStatus(userWalletId) }
                 runCurrent()
                 answer.complete(ApiResponse.Success(GeoblockResponse(isBlocked = true)))
 
                 // Assert
-                assertThat(listOf(first.await(), second.await())).containsExactly(true, true)
+                assertThat(listOf(first.await(), second.await())).containsExactly(RESTRICTED, RESTRICTED)
                 coVerify(exactly = 1) { collectiblesApi.getGeoblock(any()) }
             }
+
+        private val RESTRICTED = CollectiblesRegionStatus.Restricted(countryCode = null)
     }
+
+    data class VerdictModel(val response: GeoblockResponse, val expected: CollectiblesRegionStatus)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -958,6 +1067,78 @@ internal class DefaultCollectiblesRepositoryTest {
 
             // Assert
             assertThat(actual).isInstanceOf(ApiResponseError.NetworkException::class.java)
+        }
+    }
+
+    @Nested
+    inner class MachinesCache {
+
+        @Test
+        fun `GIVEN a category was loaded WHEN reloaded THEN the first page is not requested again`() = runTest {
+            // Arrange
+            stubMachines()
+            val config = MachineFactory.createListConfig(categoryId = "pokemons")
+
+            // Act
+            reloadMachines(config)
+            reloadMachines(config)
+
+            // Assert
+            coVerify(exactly = 1) {
+                collectiblesApi.getMachines(categoryId = "pokemons", search = null, limit = 20, cursor = null)
+            }
+        }
+
+        @Test
+        fun `GIVEN a search was loaded WHEN reloaded THEN the first page is requested again`() = runTest {
+            // Arrange
+            stubMachines()
+            val config = MachineFactory.createListConfig(search = "pika")
+
+            // Act
+            reloadMachines(config)
+            reloadMachines(config)
+
+            // Assert
+            coVerify(exactly = 2) {
+                collectiblesApi.getMachines(categoryId = any(), search = "pika", limit = 20, cursor = null)
+            }
+        }
+
+        @Test
+        fun `GIVEN a category was loaded WHEN cache cleared and reloaded THEN the first page is requested again`() =
+            runTest {
+                // Arrange
+                stubMachines()
+                val config = MachineFactory.createListConfig()
+                reloadMachines(config)
+
+                // Act
+                repository.clearMachinesCache()
+                reloadMachines(config)
+
+                // Assert
+                coVerify(exactly = 2) {
+                    collectiblesApi.getMachines(categoryId = null, search = null, limit = 20, cursor = null)
+                }
+            }
+
+        private fun stubMachines() {
+            coEvery {
+                collectiblesApi.getMachines(categoryId = any(), search = any(), limit = any(), cursor = any())
+            } returns ApiResponse.Success(MachineFactory.createMachinesResponse())
+        }
+
+        private fun TestScope.reloadMachines(config: CollectibleGachaMachinesListConfig) {
+            val actions = MutableSharedFlow<CollectibleGachaMachinesBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            repository.getMachinesBatchFlow(
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 20,
+            )
+            actions.tryEmit(BatchAction.Reload(requestParams = config))
+            advanceUntilIdle()
+            sourceScope.cancel()
         }
     }
 

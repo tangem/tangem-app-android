@@ -3,15 +3,18 @@ package com.tangem.data.collectibles
 import com.tangem.data.collectibles.converter.CollectibleBuybackOfferConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackStatusConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackTxConverter
+import com.tangem.data.collectibles.converter.CollectibleImagesFactory
+import com.tangem.data.collectibles.converter.CollectiblesNftDtoConverter
 import com.tangem.data.collectibles.converter.MachineCategoriesConverter
 import com.tangem.data.collectibles.converter.MachineConverter
-import com.tangem.data.collectibles.converter.MachineNftConverter
 import com.tangem.data.collectibles.converter.CollectibleTxStateConverter
+import com.tangem.data.collectibles.converter.OpenedPackConverter
 import com.tangem.data.collectibles.converter.CollectibleTxStatusConverter
 import com.tangem.data.collectibles.converter.TurboModeConverter
 import com.tangem.data.collectibles.error.CollectiblesErrorResolver
 import com.tangem.data.collectibles.pagination.CollectibleGachaMachineNftsBatchFetcher
 import com.tangem.data.collectibles.pagination.CollectibleGachaMachinesBatchFetcher
+import com.tangem.data.collectibles.store.CollectiblesMachineNftStore
 import com.tangem.data.collectibles.store.CollectiblesMachineStore
 import com.tangem.data.collectibles.store.CollectiblesRegionStore
 import com.tangem.datasource.api.common.response.getOrThrow
@@ -34,17 +37,36 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.Collections
 import javax.inject.Inject
 
+@Suppress("LongParameterList")
 internal class DefaultCollectiblesRepository @Inject constructor(
     private val collectiblesApi: CollectiblesApi,
     private val machineStore: CollectiblesMachineStore,
+    private val machineNftStore: CollectiblesMachineNftStore,
     private val regionStore: CollectiblesRegionStore,
     private val errorResolver: CollectiblesErrorResolver,
     private val dispatchers: CoroutineDispatcherProvider,
+    imagesFactory: CollectibleImagesFactory,
 ) : CollectiblesRepository {
 
+    private val nftConverter = CollectiblesNftDtoConverter(imagesFactory)
+    private val txStateConverter = CollectibleTxStateConverter(OpenedPackConverter(imagesFactory))
+
     private val regionMutex = Mutex()
+
+    private val machinesPages: MutableMap<MachinesPageKey, CollectibleGachaMachinesPage> = Collections.synchronizedMap(
+        object : LinkedHashMap<MachinesPageKey, CollectibleGachaMachinesPage>(
+            MAX_CACHED_MACHINES_PAGES,
+            LOAD_FACTOR,
+            true,
+        ) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<MachinesPageKey, CollectibleGachaMachinesPage>,
+            ): Boolean = size > MAX_CACHED_MACHINES_PAGES
+        },
+    )
 
     override suspend fun getCategories(): CollectibleGachaMachineCategories = withContext(dispatchers.io) {
         MachineCategoriesConverter.convert(collectiblesApi.getCategories().getOrThrow())
@@ -56,6 +78,19 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         cached ?: MachineConverter.convert(collectiblesApi.getMachine(externalId).getOrThrow())
             .also { machineStore.store(machines = listOf(it)) }
     }
+
+    override suspend fun getPrizePoolNft(nftAddress: String): CollectibleNft? =
+        machineNftStore.getSyncOrNull(nftAddress)
+
+    override suspend fun getNftMetadata(userWalletId: UserWalletId, nftAddress: String): CollectibleNft =
+        withContext(dispatchers.io) {
+            val response = collectiblesApi.getNftMetadata(
+                userWalletId = userWalletId.stringValue,
+                nftAddress = nftAddress,
+            ).getOrThrow()
+
+            nftConverter.convert(response)
+        }
 
     override fun getMachinesBatchFlow(
         context: CollectibleGachaMachinesBatchingContext,
@@ -69,6 +104,10 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         ).toBatchFlow()
     }
 
+    override fun clearMachinesCache() {
+        machinesPages.clear()
+    }
+
     override fun getMachineNftsBatchFlow(
         context: CollectibleGachaMachineNftsBatchingContext,
         batchSize: Int,
@@ -80,10 +119,10 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             generateNewKey = { keys -> keys.lastOrNull()?.inc() ?: 0 },
             batchFetcher = CollectibleGachaMachineNftsBatchFetcher(
                 batchSize = batchSize,
-                fetchPage = { config, page, limit ->
+                fetchPage = { config, cursor, limit ->
                     fetchMachineNftsPage(
                         config = config,
-                        page = page,
+                        cursor = cursor,
                         limit = limit,
                         userWalletId = userWalletId,
                     )
@@ -142,7 +181,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             includeAutoBuyback = includeAutoBuyback,
         ).getOrThrow()
 
-        CollectibleTxStateConverter.convert(response)
+        txStateConverter.convert(response)
     }
 
     override suspend fun openPack(
@@ -159,7 +198,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             ),
         )
 
-        CollectibleTxStateConverter.convert(response)
+        txStateConverter.convert(response)
     }
 
     override suspend fun getBuybackOffer(userWalletId: UserWalletId, nftAddress: String): CollectibleBuybackOffer? =
@@ -213,15 +252,20 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             CollectibleBuybackStatusConverter.convert(response.status)
         }
 
-    override suspend fun isRegionBlocked(userWalletId: UserWalletId, skipCache: Boolean): Boolean =
+    override suspend fun getRegionStatus(userWalletId: UserWalletId, skipCache: Boolean): CollectiblesRegionStatus =
         regionMutex.withLock {
-            if (!skipCache) regionStore.isBlockedOrNull()?.let { return@withLock it }
+            if (!skipCache) regionStore.getOrNull()?.let { return@withLock it }
 
-            val isBlocked = withContext(dispatchers.io) {
-                collectiblesApi.getGeoblock(userWalletId = userWalletId.stringValue).getOrThrow().isBlocked
+            val response = withContext(dispatchers.io) {
+                collectiblesApi.getGeoblock(userWalletId = userWalletId.stringValue).getOrThrow()
             }
-            regionStore.store(isBlocked)
-            isBlocked
+            val status = if (response.isBlocked) {
+                CollectiblesRegionStatus.Restricted(countryCode = response.countryCode?.takeIf(String::isNotBlank))
+            } else {
+                CollectiblesRegionStatus.Allowed
+            }
+            regionStore.store(status)
+            status
         }
 
     private suspend fun fetchMachinesPage(
@@ -229,6 +273,9 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         cursor: String?,
         limit: Int,
     ): CollectibleGachaMachinesPage {
+        val key = MachinesPageKey(config = config, cursor = cursor, limit = limit)
+        machinesPages[key]?.let { return it }
+
         val response = collectiblesApi.getMachines(
             categoryId = config.categoryId,
             search = config.search,
@@ -239,30 +286,48 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         val machines = response.machines.map(MachineConverter::convert)
         machineStore.store(machines = machines)
 
-        return CollectibleGachaMachinesPage(
+        val page = CollectibleGachaMachinesPage(
             collectibleGachaMachines = machines,
             cursor = response.cursor,
             hasNext = response.hasNext,
         )
+        // Search results go stale with every keystroke and would crowd the categories out of the cache.
+        if (config.search.isNullOrBlank()) machinesPages[key] = page
+
+        return page
     }
 
     private suspend fun fetchMachineNftsPage(
         config: CollectibleGachaMachineNftsListConfig,
-        page: Int,
+        cursor: String?,
         limit: Int,
         userWalletId: UserWalletId,
     ): CollectibleGachaMachineNftsPage {
         val response = collectiblesApi.getMachineNfts(
             userWalletId = userWalletId.stringValue,
             externalId = config.externalId,
-            page = page,
+            cursor = cursor,
             limit = limit,
         ).getOrThrow()
 
+        val nfts = response.nfts.map(nftConverter::convert)
+        machineNftStore.store(externalId = config.externalId, nfts = nfts, isFirstPage = cursor == null)
+
         return CollectibleGachaMachineNftsPage(
-            nfts = response.nfts.map(MachineNftConverter::convert),
-            page = response.page,
+            nfts = nfts,
+            nextCursor = response.nextCursor,
             hasMore = response.hasMore,
         )
+    }
+
+    private data class MachinesPageKey(
+        val config: CollectibleGachaMachinesListConfig,
+        val cursor: String?,
+        val limit: Int,
+    )
+
+    private companion object {
+        const val MAX_CACHED_MACHINES_PAGES = 32
+        const val LOAD_FACTOR = 0.75f
     }
 }

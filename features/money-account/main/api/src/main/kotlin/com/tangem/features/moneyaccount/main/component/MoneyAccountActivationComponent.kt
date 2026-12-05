@@ -6,7 +6,11 @@ import com.tangem.domain.models.wallet.UserWalletId
 
 interface MoneyAccountActivationComponent : ComposableBottomSheetComponent {
 
-    data class Params(val userWalletId: UserWalletId, val onDismiss: () -> Unit)
+    data class Params(val userWalletId: UserWalletId, val callback: ModelCallback)
+
+    interface ModelCallback {
+        fun onActivationDismiss()
+    }
 
     interface Factory : ComponentFactory<Params, MoneyAccountActivationComponent>
 }

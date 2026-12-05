@@ -17,6 +17,7 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.just
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
@@ -24,6 +25,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 
 internal class OrderPollerTest {
 
@@ -223,25 +226,27 @@ internal class OrderPollerTest {
     }
 
     @Test
-    fun `GIVEN active order WHEN account status refreshed THEN the order is in the registry`() = runTest {
-        // Arrange
-        val active = order(status = TangemPayOrder.Status.PROCESSING)
-        val registrySnapshots = mutableListOf<List<TangemPayOrder>>()
-        coEvery { paymentAccountStatusFetcher(any<UserWalletId>()) } answers {
-            registrySnapshots += activeOrdersRegistry.get(USER_WALLET_ID)
-            Unit.right()
+    fun `GIVEN active order WHEN account status refreshed on step change and finish THEN the order is still in the registry`() =
+        runTest {
+            // Arrange
+            val active = order(status = TangemPayOrder.Status.PROCESSING)
+            val registrySnapshots = mutableListOf<List<TangemPayOrder>>()
+            coEvery { paymentAccountStatusFetcher(any<UserWalletId>()) } answers {
+                registrySnapshots += activeOrdersRegistry.get(USER_WALLET_ID)
+                Unit.right()
+            }
+            coEvery { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) } returnsMany listOf(
+                active.right(),
+                order(status = TangemPayOrder.Status.COMPLETED).right(),
+            )
+
+            // Act
+            createPoller().startPolling(ORDER_REF, NEW_ORDER).toList()
+
+            // Assert
+            assertThat(registrySnapshots).containsExactly(listOf(active), listOf(active)).inOrder()
+            assertThat(activeOrdersRegistry.get(USER_WALLET_ID)).isEmpty()
         }
-        coEvery { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) } returnsMany listOf(
-            active.right(),
-            order(status = TangemPayOrder.Status.COMPLETED).right(),
-        )
-
-        // Act
-        createPoller().startPolling(ORDER_REF, NEW_ORDER).toList()
-
-        // Assert
-        assertThat(registrySnapshots).containsExactly(listOf(active), emptyList<TangemPayOrder>()).inOrder()
-    }
 
     @Test
     fun `GIVEN active order WHEN stopPolling for its wallet THEN the order leaves the registry`() = runTest {
@@ -287,7 +292,7 @@ internal class OrderPollerTest {
             } returns order(status = TangemPayOrder.Status.COMPLETED).right()
 
             // Act
-            createPoller().launchPolling(ORDER_REF)
+            createPoller().launchPolling(ORDER_REF, null)
             runCurrent()
 
             // Assert
@@ -296,6 +301,25 @@ internal class OrderPollerTest {
                 orderRepository.getOrder(USER_WALLET_ID, ORDER_ID)
                 ordersStore.remove(ORDER_REF)
             }
+        }
+
+    @Test
+    fun `GIVEN active initial snapshot WHEN launchPolling THEN the order is in the registry before the first request`() =
+        runTest {
+            // Arrange
+            val registryOnFirstRequest = mutableListOf<List<TangemPayOrder>>()
+            coEvery { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) } answers {
+                registryOnFirstRequest += activeOrdersRegistry.get(USER_WALLET_ID)
+                order(status = TangemPayOrder.Status.COMPLETED).right()
+            }
+
+            // Act
+            createPoller().launchPolling(ORDER_REF, NEW_ORDER)
+            runCurrent()
+
+            // Assert
+            assertThat(registryOnFirstRequest).containsExactly(listOf(NEW_ORDER))
+            assertThat(activeOrdersRegistry.get(USER_WALLET_ID)).isEmpty()
         }
 
     @Test
@@ -308,7 +332,7 @@ internal class OrderPollerTest {
                 completed.right(),
             )
             val poller = createPoller()
-            poller.launchPolling(ORDER_REF)
+            poller.launchPolling(ORDER_REF, null)
 
             // Act
             val states = poller.startPolling(ORDER_REF, NEW_ORDER).toList()
@@ -336,22 +360,67 @@ internal class OrderPollerTest {
             assertThat(activeOrdersRegistry.get(USER_WALLET_ID)).isEmpty()
         }
 
-    @Test
-    fun `GIVEN terminal initial snapshot WHEN startPolling THEN the order is not put in the registry`() = runTest {
+    @ParameterizedTest
+    @EnumSource(TangemPayOrder.Status::class, names = ["COMPLETED", "CANCELED"])
+    fun `GIVEN terminal initial snapshot WHEN startPolling THEN emits it as final without polling and refreshes account status`(
+        status: TangemPayOrder.Status,
+    ) = runTest {
         // Arrange
-        val completed = order(status = TangemPayOrder.Status.COMPLETED)
-        val registryOnFirstRequest = mutableListOf<List<TangemPayOrder>>()
-        coEvery { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) } answers {
-            registryOnFirstRequest += activeOrdersRegistry.get(USER_WALLET_ID)
-            completed.right()
-        }
+        val terminal = order(status = status)
 
         // Act
-        createPoller().startPolling(ORDER_REF, completed).toList()
+        val states = createPoller().startPolling(ORDER_REF, terminal).toList()
 
         // Assert
-        assertThat(registryOnFirstRequest).containsExactly(emptyList<TangemPayOrder>())
+        assertThat(states).containsExactly(OrderPollingState.Pending, OrderPollingState.Loaded(terminal)).inOrder()
+        assertThat(activeOrdersRegistry.get(USER_WALLET_ID)).isEmpty()
+        coVerify(exactly = 0) { orderRepository.getOrder(any(), any()) }
+        coVerify(exactly = 0) { ordersStore.save(any()) }
+        coVerify(exactly = 1) { paymentAccountStatusFetcher(USER_WALLET_ID) }
     }
+
+    @Test
+    fun `GIVEN terminal initial snapshot WHEN account status refresh is in progress THEN terminal state is not emitted yet`() =
+        runTest {
+            // Arrange
+            val completed = order(status = TangemPayOrder.Status.COMPLETED)
+            val refreshGate = CompletableDeferred<Unit>()
+            coEvery { paymentAccountStatusFetcher(USER_WALLET_ID) } coAnswers {
+                refreshGate.await()
+                Unit.right()
+            }
+            val runningOrder = RunningOrder(ref = ORDER_REF, state = createPoller().startPolling(ORDER_REF, completed))
+
+            // Act
+            val terminalState = async { runningOrder.awaitTerminal() }
+            runCurrent()
+            val completedBeforeRefresh = terminalState.isCompleted
+            refreshGate.complete(Unit)
+
+            // Assert
+            assertThat(completedBeforeRefresh).isFalse()
+            assertThat(terminalState.await()).isEqualTo(OrderPollingState.Loaded(completed))
+        }
+
+    @Test
+    fun `GIVEN terminal initial snapshot with account status refresh in progress WHEN stopPolling THEN emits stopped`() =
+        runTest {
+            // Arrange
+            val completed = order(status = TangemPayOrder.Status.COMPLETED)
+            coEvery { paymentAccountStatusFetcher(USER_WALLET_ID) } coAnswers {
+                CompletableDeferred<Unit>().await()
+                Unit.right()
+            }
+            val poller = createPoller()
+            val states = async { poller.startPolling(ORDER_REF, completed).toList() }
+            runCurrent()
+
+            // Act
+            poller.stopPolling(listOf(USER_WALLET_ID))
+
+            // Assert
+            assertThat(states.await()).containsExactly(OrderPollingState.Pending, OrderPollingState.Stopped).inOrder()
+        }
 
     private fun TestScope.createPoller() = OrderPoller(
         orderRepository = orderRepository,

@@ -14,8 +14,10 @@ dependencies {
     /** Feature */
     implementation(projects.features.earn.api)
     implementation(projects.features.earn.product.api)
+    implementation(projects.features.staking.api)
 
     /** Core */
+    implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
     implementation(projects.core.res)
     implementation(projects.core.ui)

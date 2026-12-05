@@ -5,12 +5,18 @@ import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionCompon
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import java.math.BigDecimal
 
-/** The conditions accepted on Amount, shared by the summary display and the signing request. */
+/**
+ * The conditions accepted on Amount, shared by the summary display and the signing request.
+ *
+ * @property closesAtMillis end of the order's crypto Up/Down window by the backend's clock: the order is neither
+ *  signed nor sent from that moment on
+ */
 internal data class PreparedPrediction(
     val params: PlacePredictionComponent.Params,
     val state: PlacePredictionUM,
     val isNegRisk: Boolean,
     val positionId: PolymarketPositionId?,
+    val closesAtMillis: Long?,
     val awaitLiveResolutionDateMillis: suspend () -> Long?,
 ) {
 
@@ -35,13 +41,12 @@ internal suspend fun PreparedPrediction.toStatusRoute(
     isPositionClosed = current.closesPosition(result = result),
 )
 
-private fun PlacePredictionUM.closesPosition(result: PlaceResultUM): Boolean {
+internal fun PlacePredictionUM.closesPosition(result: PlaceResultUM): Boolean {
     val held = ((order as? OrderSideUM.Sell)?.position as? SellPositionUM.Held)?.available ?: return false
     val sold = when (result) {
         is PlaceResultUM.Filled -> result.shares
         is PlaceResultUM.PartiallyFilled -> result.shares
         is PlaceResultUM.NotFilled,
-        is PlaceResultUM.Submitted,
         is PlaceResultUM.StillProcessing,
         -> null
     } ?: return false

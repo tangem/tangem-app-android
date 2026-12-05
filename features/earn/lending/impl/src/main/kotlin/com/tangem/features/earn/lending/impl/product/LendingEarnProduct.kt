@@ -8,7 +8,6 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.api.overview.EarnBadgeAccent
 import com.tangem.features.earn.lending.impl.provider.LendingProvider
 import com.tangem.features.earn.lending.impl.supplier.LendingSnapshot
@@ -16,6 +15,7 @@ import com.tangem.features.earn.lending.impl.supplier.LendingSupplier
 import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
+import com.tangem.features.earn.product.api.navigation.EarnNavigationAction
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
 import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
 import com.tangem.features.earn.product.api.navigation.EarnRoute
@@ -40,7 +40,6 @@ import javax.inject.Inject
 internal class LendingEarnProduct @Inject constructor(
     private val lendingSupplier: LendingSupplier,
     private val lendingProvider: LendingProvider,
-    private val toggles: EarnFeatureToggles,
     private val rateBadgeConverter: EarnRateBadgeConverter,
 ) : EarnProduct {
 
@@ -63,9 +62,9 @@ internal class LendingEarnProduct @Inject constructor(
 
     override val howItWorks: EarnHowItWorks = lendingHowItWorks(lendingProvider.performanceFee)
 
-    /** The registry feeds the overview headline even with Earn off, so a switched-off product must stay silent */
+    /** The registry feeds the overview headline, so a switched-off product must stay silent */
     private val isOffered: Boolean
-        get() = toggles.isEarnEnabled && lendingProvider.isAvailable
+        get() = lendingProvider.isAvailable
 
     override fun summaries(userWalletId: UserWalletId): Flow<EarnSummaries> {
         if (!isOffered) return flowOf(EarnSummaries(byCurrency = emptyMap()))
@@ -73,7 +72,7 @@ internal class LendingEarnProduct @Inject constructor(
             // The fallback has no data: failing lets the Earn summaries keep the last answer as cache
             check(snapshot != LendingSnapshot.Failed) { "Lending snapshot failed" }
             EarnSummaries(
-                byCurrency = summaryConverter.convert(snapshot),
+                byCurrency = summaryConverter.convert(snapshot).mapValues { (_, summary) -> listOf(summary) },
                 loadingCurrencies = summaryConverter.loadingCurrencies(snapshot),
             )
         }
@@ -110,8 +109,8 @@ internal class LendingEarnProduct @Inject constructor(
 
     private fun routeOf(action: EarnAction): EarnRoute? = when (action) {
         is EarnFlowAction -> EarnFlowRoute(productId = id, action = action)
-        LendingNavigationAction.OpenPosition -> EarnInfoRoute(productId = id)
-        LendingNavigationAction.OpenPicker -> EarnPickerRoute(preselected = id)
+        EarnNavigationAction.OpenPosition -> EarnInfoRoute(productId = id)
+        EarnNavigationAction.OpenPicker -> EarnPickerRoute(preselected = id)
         else -> null
     }
 

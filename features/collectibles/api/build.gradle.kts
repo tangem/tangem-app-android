@@ -19,6 +19,7 @@ dependencies {
 
     /** Project - Core */
     implementation(projects.core.decompose)
+    api(projects.core.navigation)
     implementation(projects.core.ui)
 
     /** Project - Domain */

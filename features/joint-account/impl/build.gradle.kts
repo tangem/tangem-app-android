@@ -31,6 +31,7 @@ dependencies {
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.pushNotifications.api)
     implementation(projects.features.wallet.api)
+    implementation(projects.features.usedesk.api)
 
     /** Domain */
     implementation(projects.domain.account)
@@ -76,6 +77,7 @@ dependencies {
     testImplementation(projects.core.remote)
     testImplementation(projects.domain.appCurrency.models)
     testImplementation(projects.domain.core)
+    testImplementation(projects.domain.wallets.models)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
 }

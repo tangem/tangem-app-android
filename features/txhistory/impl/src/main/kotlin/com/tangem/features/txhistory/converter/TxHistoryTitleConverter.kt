@@ -98,6 +98,7 @@ internal class TxHistoryTitleConverter(private val currency: CryptoCurrency) {
         is TransactionType.GaslessFee,
         is TransactionType.NetworkFee,
         -> resourceReference(R.string.common_network_fee_title)
+        is TransactionType.AccountActivation -> resourceReference(R.string.transaction_history_account_activated)
         // endregion
     }
 

@@ -52,16 +52,21 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketFastTradingSettingsModelTest {
@@ -119,6 +124,27 @@ internal class PolymarketFastTradingSettingsModelTest {
 
         // Assert
         coVerify(exactly = 1) { refreshFastTrading(USER_WALLET_ID) }
+    }
+
+    @Test
+    fun `GIVEN content WHEN faq clicked and dismissed THEN faq shown toggles`() = runTest {
+        // Arrange
+        val model = createModel()
+        states.emit(createState(OVERVIEW.right()))
+        advanceUntilIdle()
+        val hiddenAtStart = content(model).isFaqShown
+
+        // Act
+        content(model).onFaqClick()
+        advanceUntilIdle()
+        val shown = content(model).isFaqShown
+        content(model).onFaqDismiss()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(hiddenAtStart).isFalse()
+        assertThat(shown).isTrue()
+        assertThat(content(model).isFaqShown).isFalse()
     }
 
     @Test
@@ -454,6 +480,61 @@ internal class PolymarketFastTradingSettingsModelTest {
         }
 
     @Test
+    fun `GIVEN card wallet and another key settles WHEN revoke clicked THEN nothing starts`() = runTest {
+        // Arrange
+        every { getUserWallet(USER_WALLET_ID) } returns COLD_WALLET.right()
+        val model = createModel()
+        states.emit(createState(SETTLING_OVERVIEW.right()))
+        runCurrent()
+
+        // Act
+        content(model).onActionClick(DEVICE_REVOKE)
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) { startOperation(any(), any()) }
+        assertThat(content(model).keys.isRevokeEnabled).isFalse()
+    }
+
+    @Test
+    fun `GIVEN revoke confirmation WHEN another key starts settling THEN it clears and confirming starts nothing`() =
+        runTest {
+            // Arrange
+            val model = createContentModel()
+            content(model).onActionClick(DEVICE_REVOKE)
+            advanceUntilIdle()
+            val onConfirm = content(model).revokeConfirmation?.onConfirm
+            states.emit(createState(SETTLING_OVERVIEW.right()))
+            runCurrent()
+
+            // Act
+            onConfirm?.invoke()
+            runCurrent()
+
+            // Assert
+            assertThat(content(model).revokeConfirmation).isNull()
+            verify(exactly = 0) { startOperation(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN another key pending WHEN its settling window ends THEN revoke is enabled without a new state`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            states.emit(createState(SETTLING_OVERVIEW.right()))
+            runCurrent()
+            val whilePending = content(model).keys.isRevokeEnabled
+
+            // Act
+            advanceTimeBy(PENDING_SETTLING_WINDOW.plusSeconds(1).toMillis())
+            runCurrent()
+
+            // Assert
+            assertThat(whilePending).isFalse()
+            assertThat(content(model).keys.isRevokeEnabled).isTrue()
+        }
+
+    @Test
     fun `GIVEN wallet lookup fails WHEN revoke clicked THEN nothing happens`() = runTest {
         // Arrange
         every { getUserWallet(USER_WALLET_ID) } returns GetUserWalletError.UserWalletNotFound.left()
@@ -602,7 +683,17 @@ internal class PolymarketFastTradingSettingsModelTest {
         messageSender = messageSender,
         deviceIdProvider = deviceIdProvider,
         getUserWallet = getUserWallet,
+        clock = SchedulerClock(testScheduler),
     ).also { model = it }
+
+    private class SchedulerClock(private val scheduler: TestCoroutineScheduler) : Clock() {
+
+        override fun getZone(): ZoneId = ZoneId.systemDefault()
+
+        override fun withZone(zone: ZoneId?): Clock = this
+
+        override fun instant(): Instant = TEST_START.plusMillis(scheduler.currentTime)
+    }
 
     data class ThisDeviceActionModel(
         val overview: PolymarketSessionKeyOverview,
@@ -617,11 +708,14 @@ internal class PolymarketFastTradingSettingsModelTest {
     )
 
     private companion object {
+        val TEST_START: Instant = Instant.now()
+        val PENDING_SETTLING_WINDOW: Duration = Duration.ofMinutes(10)
         val USER_WALLET_ID = UserWalletId("011")
         val HOT_WALLET: UserWallet = mockk<UserWallet.Hot>()
         val COLD_WALLET: UserWallet = mockk<UserWallet.Cold>()
         const val KEY_ADDRESS = "0x5e55000000000000000000000000000000000002"
         const val OWN_ADDRESS = "0x5e55000000000000000000000000000000000001"
+        const val SETTLING_ADDRESS = "0x5e55000000000000000000000000000000000003"
         const val OPERATION_ID = 5L
         val REVOKE = PolymarketSessionKeyOperationRequest.Revoke(KEY_ADDRESS)
         val DEVICE_NAME = stringReference("Galaxy S24")
@@ -660,6 +754,17 @@ internal class PolymarketFastTradingSettingsModelTest {
                 nextChangeAt = null,
             ),
             isTradable = false,
+        )
+
+        val SETTLING_OVERVIEW = OVERVIEW.copy(
+            wallet = OVERVIEW.wallet.copy(
+                sessionKeys = OVERVIEW.wallet.sessionKeys + OVERVIEW.wallet.sessionKeys.single().copy(
+                    address = SETTLING_ADDRESS,
+                    deviceId = "third-device",
+                    status = PolymarketSessionKeyStatus.PENDING,
+                    createdAt = TEST_START,
+                ),
+            ),
         )
 
         val OWN_KEY = OVERVIEW.wallet.sessionKeys.single().copy(

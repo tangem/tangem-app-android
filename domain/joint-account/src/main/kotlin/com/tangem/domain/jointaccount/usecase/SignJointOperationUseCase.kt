@@ -11,6 +11,7 @@ import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
 import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
@@ -20,6 +21,7 @@ import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.supplier.find
@@ -56,6 +58,7 @@ class SignJointOperationUseCase(
     private val refundReceiverProvider: JointRefundReceiverProvider,
     private val gasTokenResolver: JointGasTokenResolver,
     private val compositionVerifier: JointAccountCompositionVerifier,
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
 ) {
 
     suspend fun prepare(
@@ -65,6 +68,10 @@ class SignJointOperationUseCase(
         displayed: JointTransferIntent,
     ): Either<JointOperationSignError, PreparedJointOperation.Signing> = either {
         val userWalletId = account.accountId.userWalletId
+
+        ensure(network.id.rawId in supportedNetworksRepository.getSupportedNetworks()) {
+            JointOperationSignError.Failed(cause = IllegalStateException("Joint accounts do not support the network"))
+        }
 
         val jointAccount = ensureNotNull(supplier.find(accountId = account.accountId)) {
             JointOperationSignError.OperationNotFound
@@ -96,7 +103,7 @@ class SignJointOperationUseCase(
             .verify(
                 jointAccount = jointAccount,
                 operation = operation,
-                displayed = displayed,
+                displayed = JointOperationIntent.Transfer(transfer = displayed),
                 ownerAddress = ownerAddress,
                 refundBounds = refundBounds(account = account, network = network, operation = operation),
             )

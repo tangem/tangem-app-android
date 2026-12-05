@@ -7,7 +7,6 @@ import com.tangem.domain.blockaid.BlockAidGasEstimate
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.domain.networks.single.SingleNetworkStatusFetcher
 import com.tangem.domain.quotes.QuotesRepository
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.domain.transaction.FeeRepository
 import com.tangem.domain.transaction.error.FeeErrorResolver
 import com.tangem.domain.yield.supply.YieldSupplyErrorResolver
@@ -148,12 +147,10 @@ internal object YieldSupplyDomainModule {
     fun provideYieldSupplyIsAvailableUseCase(
         yieldSupplyRepository: YieldSupplyRepository,
         wrappedNativeFactory: YieldSupplyWrappedNativeFactory,
-        tokensFeatureToggles: TokensFeatureToggles,
     ): YieldSupplyIsAvailableUseCase {
         return YieldSupplyIsAvailableUseCase(
             yieldSupplyRepository = yieldSupplyRepository,
             wrappedNativeFactory = wrappedNativeFactory,
-            tokensFeatureToggles = tokensFeatureToggles,
         )
     }
 
@@ -303,7 +300,6 @@ internal object YieldSupplyDomainModule {
         singleNetworkStatusFetcher: SingleNetworkStatusFetcher,
         nonPortfolioCurrenciesFetcher: NonPortfolioCurrenciesFetcher,
         yieldModuleStatusFetcher: YieldModuleStatusFetcher,
-        tokensFeatureToggles: TokensFeatureToggles,
         appScope: AppCoroutineScope,
     ): YieldSupplyPendingTracker {
         return YieldSupplyPendingTracker(
@@ -312,7 +308,6 @@ internal object YieldSupplyDomainModule {
             singleNetworkStatusFetcher = singleNetworkStatusFetcher,
             nonPortfolioCurrenciesFetcher = nonPortfolioCurrenciesFetcher,
             yieldModuleStatusFetcher = yieldModuleStatusFetcher,
-            tokensFeatureToggles = tokensFeatureToggles,
             coroutineScope = appScope,
         )
     }

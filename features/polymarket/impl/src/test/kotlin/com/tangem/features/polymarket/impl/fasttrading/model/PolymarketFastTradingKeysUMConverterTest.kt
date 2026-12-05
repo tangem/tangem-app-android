@@ -11,6 +11,8 @@ import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketSessionSigner
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.model.PolymarketSessionKeyAuthorization
+import com.tangem.domain.polymarket.model.PolymarketApprovalCall
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessment
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.time.Clock
 import java.time.Duration
@@ -116,7 +119,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 status = PolymarketSessionKeyStatus.ACTIVE,
                 missingOnExchange = setOf(OTHER_ADDRESS),
                 expected = FastTradingKeyStatusUM.ReconnectNeeded,
-                offersRevoke = false,
+                offersRevoke = true,
             ),
             StatusModel(
                 status = PolymarketSessionKeyStatus.EXPIRED,
@@ -191,6 +194,36 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                     actions = persistentListOf(),
                 ),
             )
+        }
+
+        @Test
+        fun `GIVEN an activation signed at onboarding is being sent WHEN convert THEN this device shows activating`() {
+            // Arrange
+            val overview = createOverview(sessionKeys = emptyList(), localKeyAddress = OWN_ADDRESS)
+            val operation = createOperation(
+                request = PolymarketSessionKeyOperationRequest.ActivateSigned(
+                    PolymarketSessionKeyAuthorization(
+                        ownerAddress = "0x1111111111111111111111111111111111111111",
+                        depositWalletAddress = "0x2222222222222222222222222222222222222222",
+                        sessionKeyAddress = OWN_ADDRESS,
+                        deviceId = "device",
+                        deviceName = THIS_DEVICE_NAME,
+                        validUntil = "1804982000",
+                        nonce = "1",
+                        deadline = "1789431140",
+                        call = PolymarketApprovalCall(target = "0x22", value = "0", data = "0x"),
+                        signature = "0xsig",
+                    ),
+                ),
+                stage = PolymarketSessionKeyOperationStage.AUTHORIZING,
+                targetAddress = OWN_ADDRESS,
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation)
+
+            // Assert
+            assertThat(actual.thisDevice.single().status).isEqualTo(FastTradingKeyStatusUM.Activating)
         }
 
         @Test
@@ -409,6 +442,69 @@ internal class PolymarketFastTradingKeysUMConverterTest {
             assertThat(actual.otherDevices.single().status).isEqualTo(FastTradingKeyStatusUM.Revoking)
             assertThat(actual.otherDevices.single().actions).isEmpty()
             assertThat(actual.thisDevice.single().actions).isEqualTo(revokeOf(OWN_ADDRESS))
+            assertThat(actual.isRevokeEnabled).isFalse()
+        }
+
+        @Test
+        fun `GIVEN no key settles and no running operation WHEN convert THEN revoke is enabled`() {
+            // Arrange
+            val overview = createOverview(sessionKeys = listOf(createKey(address = OWN_ADDRESS), createKey()))
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.isRevokeEnabled).isTrue()
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = PolymarketSessionKeyStatus::class, names = ["PENDING", "REVOKING"])
+        fun `GIVEN a key of another device settles WHEN convert THEN only revoke is disabled`(
+            status: PolymarketSessionKeyStatus,
+        ) {
+            // Arrange
+            val settlingKey = createKey(address = FOREIGN_ADDRESS, status = status)
+            val overview = createOverview(sessionKeys = listOf(createKey(address = OWN_ADDRESS), createKey(), settlingKey))
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.isRevokeEnabled).isFalse()
+            assertThat(actual.areActionsEnabled).isTrue()
+            assertThat(actual.thisDevice.single().actions).isEqualTo(revokeOf(OWN_ADDRESS))
+            assertThat(actual.otherDevices.first().actions).isEqualTo(revokeOf(OTHER_ADDRESS))
+        }
+
+        @Test
+        fun `GIVEN this device key revokes WHEN convert THEN revoke is disabled`() {
+            // Arrange
+            val ownRevoking = createKey(address = OWN_ADDRESS, status = PolymarketSessionKeyStatus.REVOKING)
+            val overview = createOverview(sessionKeys = listOf(ownRevoking, createKey()))
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.isRevokeEnabled).isFalse()
+            assertThat(actual.areActionsEnabled).isTrue()
+        }
+
+        @Test
+        fun `GIVEN a key pending longer than the settling window WHEN convert THEN revoke is enabled`() {
+            // Arrange
+            val stalePending = createKey(
+                address = FOREIGN_ADDRESS,
+                status = PolymarketSessionKeyStatus.PENDING,
+                createdAt = NOW.minus(Duration.ofMinutes(11)),
+            )
+            val overview = createOverview(sessionKeys = listOf(createKey(), stalePending))
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.isRevokeEnabled).isTrue()
         }
     }
 
@@ -1032,6 +1128,24 @@ internal class PolymarketFastTradingKeysUMConverterTest {
 
             // Assert
             assertThat(actual.otherDevices.single().actions).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN another device key needing reconnect the exchange does not list WHEN convert THEN it offers revoke`() {
+            // Arrange
+            val key = createKey()
+            val overview = createOverview(
+                sessionKeys = listOf(key),
+                missingOnExchange = setOf(OTHER_ADDRESS),
+                listedSigners = setOf(FOREIGN_ADDRESS),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.otherDevices.single().status).isEqualTo(FastTradingKeyStatusUM.ReconnectNeeded)
+            assertThat(actual.otherDevices.single().actions).isEqualTo(revokeOf(OTHER_ADDRESS))
         }
 
         @Test

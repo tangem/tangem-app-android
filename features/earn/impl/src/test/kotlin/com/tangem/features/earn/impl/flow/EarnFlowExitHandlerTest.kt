@@ -1,6 +1,5 @@
 package com.tangem.features.earn.impl.flow
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.models.earn.EarnProductId
@@ -10,6 +9,7 @@ import com.tangem.features.earn.api.EarnEntrySource
 import com.tangem.features.earn.api.EarnEntryStart
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
 import com.tangem.features.earn.product.api.session.EarnFlowExit
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.mockk
@@ -101,7 +101,7 @@ internal class EarnFlowExitHandlerTest {
         ) {
             // Arrange
             val handler = createHandler(source)
-            val expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = currency)
+            val expected = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = currency)
 
             // Act
             handler.onExit(productId, EarnFlowExit.ToToken)

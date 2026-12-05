@@ -29,6 +29,10 @@ internal class SetOnrampSuccessContentConverter(
     private val goToProviderClick: (String) -> Unit,
     private val onCopyClick: (String) -> Unit,
 ) : Converter<OnrampStatus, OnrampSuccessComponentUM> {
+    // Not every provider reports its own transaction ID; the Express one is always there and support can trace it
+    private val OnrampStatus.transactionId: String
+        get() = externalTxId?.takeIf { it.isNotBlank() } ?: txId
+
     override fun convert(value: OnrampStatus): OnrampSuccessComponentUM {
         return OnrampSuccessComponentUM.Content(
             txId = value.txId,
@@ -51,12 +55,13 @@ internal class SetOnrampSuccessContentConverter(
             providerImageUrl = transaction.providerImageUrl,
             statusBlock = convertStatuses(
                 status = value.status,
-                externalTxId = value.externalTxId,
+                externalTxId = value.transactionId,
             ),
             activeStatus = value.status,
             statusVariant = value.status.toScreenVariant(),
             statusTitle = value.status.toActiveStatusText(currencyName = cryptoCurrency.name),
-            externalTxId = value.externalTxId,
+            transactionId = value.transactionId,
+            onTransactionIdClick = { onCopyClick(value.transactionId) },
             notification = getNotification(status = value.status, externalTxUrl = value.externalTxUrl),
         )
     }

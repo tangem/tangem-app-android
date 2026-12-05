@@ -1,8 +1,10 @@
 package com.tangem.features.allservices.impl.di
 
+import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.allservices.impl.DefaultAllServicesFeatureToggles
+import com.tangem.utils.coroutines.AppCoroutineScope
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -15,7 +17,11 @@ internal object AllServicesFeatureTogglesModule {
 
     @Provides
     @Singleton
-    fun provideAllServicesFeatureToggles(featureTogglesManager: FeatureTogglesManager): AllServicesFeatureToggles {
-        return DefaultAllServicesFeatureToggles(featureTogglesManager)
+    fun provideAllServicesFeatureToggles(
+        featureTogglesManager: FeatureTogglesManager,
+        abTestsManager: ABTestsManager,
+        appScope: AppCoroutineScope,
+    ): AllServicesFeatureToggles {
+        return DefaultAllServicesFeatureToggles(featureTogglesManager, abTestsManager, appScope)
     }
 }

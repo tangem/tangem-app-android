@@ -3,7 +3,6 @@ package com.tangem.features.feed.earn.model.search
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.markets.tokenselector.UserAssetEntrySectionsConverter
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -28,7 +27,6 @@ import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetAvailabilityUseCase
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.components.EarnBottomSheetRoute
 import com.tangem.features.feed.earn.components.EarnFeedSearchTabComponent
 import com.tangem.features.feed.earn.model.analytics.EarnSearchAnalyticsEvent
@@ -38,6 +36,7 @@ import com.tangem.features.feed.earn.model.portfolio.EarnAddToPortfolioLauncher
 import com.tangem.features.feed.earn.ui.state.EarnSearchListUM
 import com.tangem.features.feed.earn.ui.state.EarnSearchPortfolioUM
 import com.tangem.features.feed.earn.ui.state.EarnSearchUM
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,7 +84,6 @@ internal class EarnFeedSearchTabModel @Inject constructor(
     private val router: Router,
     addToPortfolioManagerFactory: AddToPortfolioManager.Factory,
     portfolioSelectorBridgeFactory: PortfolioSelectorBridge.Factory,
-    private val earnFeatureToggles: EarnFeatureToggles,
     getStakingAvailabilityUseCase: GetStakingAvailabilityUseCase,
     yieldSupplyGetAvailabilityUseCase: YieldSupplyGetAvailabilityUseCase,
 ) : Model() {
@@ -103,12 +101,12 @@ internal class EarnFeedSearchTabModel @Inject constructor(
     private val addToPortfolioLauncher = EarnAddToPortfolioLauncher(
         addToPortfolioManagerFactory = addToPortfolioManagerFactory,
         portfolioSelectorBridgeFactory = portfolioSelectorBridgeFactory,
-        earnFeatureToggles = earnFeatureToggles,
         getStakingAvailabilityUseCase = getStakingAvailabilityUseCase,
         yieldSupplyGetAvailabilityUseCase = yieldSupplyGetAvailabilityUseCase,
         analyticsEventHandler = analyticsEventHandler,
         router = router,
         modelScope = modelScope,
+        screenSource = null,
         showSheet = { source, manager ->
             bottomSheetNavigation.activate(
                 EarnBottomSheetRoute.AddToPortfolio(source = source.value, manager = manager),
@@ -132,7 +130,7 @@ internal class EarnFeedSearchTabModel @Inject constructor(
     private val portfolioResultsCount = MutableStateFlow(0)
     private val earnResultsCount = MutableStateFlow<Int?>(null)
 
-    private val catalog = getEarnTokensCatalogUseCase(isVaultsIncluded = earnFeatureToggles.isEarnEnabled)
+    private val catalog = getEarnTokensCatalogUseCase(isVaultsIncluded = true)
         .stateIn(
             scope = modelScope,
             started = SharingStarted.Eagerly,
@@ -231,7 +229,7 @@ internal class EarnFeedSearchTabModel @Inject constructor(
     private suspend fun fetchCatalog() {
         fetchEarnTokensCatalogUseCase()
 
-        val error = getEarnTokensCatalogUseCase(isVaultsIncluded = earnFeatureToggles.isEarnEnabled)
+        val error = getEarnTokensCatalogUseCase(isVaultsIncluded = true)
             .first()?.leftOrNull() ?: return
         val (code, message) = when (error) {
             is EarnError.HttpError -> error.code to error.message
@@ -343,7 +341,7 @@ internal class EarnFeedSearchTabModel @Inject constructor(
             EarnSearchAnalyticsEvent.PortfolioItemClicked(entry.currencyStatus.currency.symbol),
         )
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsFeatureEntry(
                 userWalletId = entry.userWalletId,
                 currency = entry.currencyStatus.currency,
             ),

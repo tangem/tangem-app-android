@@ -1,7 +1,6 @@
 package com.tangem.features.walletconnect.connections.routing
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
@@ -31,7 +30,7 @@ internal class WcRoutingModel @Inject constructor(
     val innerRouter = WcRouter(slotNavigation = SlotNavigation(), fallBackRouter = router)
 
     private val isSlotEmpty = MutableStateFlow(true)
-    private val permittedAppRoute = MutableStateFlow(false)
+    private val isRequestAllowed = MutableStateFlow(false)
 
     init {
         setupQueue()
@@ -103,28 +102,19 @@ internal class WcRoutingModel @Inject constructor(
 
     private suspend fun awaitQueueReady() = combine(
         isSlotEmpty,
-        permittedAppRoute,
+        isRequestAllowed,
         cardSdkProvider.sdk.uiVisibility(),
-    ) { isSlotEmpty, permittedAppRoute, isCardSdkVisible ->
-        val isReady = isSlotEmpty && permittedAppRoute && !isCardSdkVisible
+    ) { isSlotEmpty, isRequestAllowed, isCardSdkVisible ->
+        val isReady = isSlotEmpty && isRequestAllowed && !isCardSdkVisible
         TangemLogger.d(
-            "WC Queue: isSlotEmpty=$isSlotEmpty, permittedAppRoute=$permittedAppRoute, " +
+            "WC Queue: isSlotEmpty=$isSlotEmpty, isRequestAllowed=$isRequestAllowed, " +
                 "isCardSdkVisible=$isCardSdkVisible, ready=$isReady",
         )
         isReady
     }.first { it }
 
-    fun onAppRouteChange(appRoute: AppRoute) {
-        permittedAppRoute.value = when (appRoute) {
-            AppRoute.Initial,
-            is AppRoute.Welcome,
-            is AppRoute.Disclaimer,
-            is AppRoute.Stories,
-            -> {
-                innerRouter.pop()
-                false
-            }
-            else -> true
-        }
+    fun onRootScreenChange(isRequestAllowed: Boolean) {
+        if (!isRequestAllowed) innerRouter.pop()
+        this.isRequestAllowed.value = isRequestAllowed
     }
 }

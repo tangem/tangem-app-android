@@ -47,4 +47,8 @@ dependencies {
     // region Libs
     implementation(projects.libs.blockchainSdk)
     // endregion
+
+    // region Tests
+    testImplementation(projects.test.core)
+    // endregion
 }

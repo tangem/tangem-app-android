@@ -1,17 +1,16 @@
 package com.tangem.tap.di.domain
 
-import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.domain.account.status.usecase.IsCryptoCurrencyCouldHideUseCase
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.common.tokens.CardCryptoCurrencyFactory
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.express.ExpressServiceFetcher
 import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
 import com.tangem.domain.networks.multi.MultiNetworkStatusFetcher
 import com.tangem.domain.networks.repository.NetworksRepository
 import com.tangem.domain.networks.single.SingleNetworkStatusFetcher
-import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.domain.quotes.multi.MultiQuoteStatusFetcher
@@ -23,7 +22,7 @@ import com.tangem.domain.tokens.repository.CurrencyChecksRepository
 import com.tangem.domain.tokens.repository.TokenReceiveWarningsViewedRepository
 import com.tangem.domain.tokens.repository.YieldSupplyWarningsViewedRepository
 import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
-import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
+import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.tap.domain.tokens.DefaultTokensFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
@@ -48,8 +47,8 @@ internal object TokensDomainModule {
 
     @Provides
     @Singleton
-    fun provideTokensFeatureToggles(featureTogglesManager: FeatureTogglesManager): TokensFeatureToggles {
-        return DefaultTokensFeatureToggles(featureTogglesManager)
+    fun provideTokensFeatureToggles(): TokensFeatureToggles {
+        return DefaultTokensFeatureToggles()
     }
 
     @Provides
@@ -60,6 +59,7 @@ internal object TokensDomainModule {
         stakingRepository: StakingRepository,
         storiesRepository: StoriesRepository,
         dispatchers: CoroutineDispatcherProvider,
+        jointSupportedNetworksRepository: JointAccountSupportedNetworksRepository,
     ): GetCryptoCurrencyActionsUseCase {
         return GetCryptoCurrencyActionsUseCase(
             rampManager = rampStateManager,
@@ -67,6 +67,7 @@ internal object TokensDomainModule {
             stakingRepository = stakingRepository,
             storiesRepository = storiesRepository,
             dispatchers = dispatchers,
+            jointSupportedNetworksRepository = jointSupportedNetworksRepository,
         )
     }
 
@@ -164,8 +165,7 @@ internal object TokensDomainModule {
         multiNetworkStatusFetcher: MultiNetworkStatusFetcher,
         multiQuoteStatusFetcher: MultiQuoteStatusFetcher,
         balanceContributionFetchers: Set<@JvmSuppressWildcards BalanceContributionFetcher>,
-        paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-        moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
+        fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
         predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
         collectiblesAccountStatusFetcher: CollectiblesAccountStatusFetcher,
         collectiblesFeatureToggles: CollectiblesFeatureToggles,
@@ -180,8 +180,7 @@ internal object TokensDomainModule {
             multiNetworkStatusFetcher = multiNetworkStatusFetcher,
             multiQuoteStatusFetcher = multiQuoteStatusFetcher,
             balanceContributionFetchers = balanceContributionFetchers,
-            paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-            moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+            fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
             predictionAccountStatusFetcher = predictionAccountStatusFetcher,
             collectiblesAccountStatusFetcher = collectiblesAccountStatusFetcher,
             collectiblesFeatureToggles = collectiblesFeatureToggles,

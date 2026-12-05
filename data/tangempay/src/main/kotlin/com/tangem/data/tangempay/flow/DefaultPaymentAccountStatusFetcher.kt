@@ -160,9 +160,7 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
                 ifLeft = { error ->
                     error.toCachedStatusOrNull(userWalletId) ?: error.toStatusValueWhenHasTangemPay(userWalletId)
                 },
-                ifRight = { summary ->
-                    summary?.let { resolvePaymentAccountStatusFromSummaryUseCase(userWalletId, it) }
-                },
+                ifRight = { summary -> resolvePaymentAccountStatusFromSummaryUseCase(userWalletId, summary) },
             )
             return summary ?: proceedWithCustomerInfo(account = account)
         }
@@ -214,7 +212,7 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
     }
 
     private suspend fun isPaymentAccountIssuing(userWalletId: UserWalletId): Boolean {
-        val summary = getCustomerSummaryUseCase(userWalletId, CachePolicy.ONLY_CACHE).getOrNull() ?: return false
+        val summary = getCustomerSummaryUseCase(userWalletId, CachePolicy.CACHE_FIRST).getOrNull() ?: return false
         val state = TangemPayCustomerStateConverter.convert(summary) as? TangemPayCustomerState.Accounts
         return state?.paymentAccount == PaymentAccountActivationState.Issuing(
             step = PaymentAccountActivationState.Issuing.Step.ISSUING,
@@ -267,7 +265,7 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
                     actualCardLimit = productInstance.actualCardLimit,
                     adminCardLimit = productInstance.adminCardLimit,
                 ),
-                frozenState = resolveFrozenState(productInstance = productInstance, cardId = cardId),
+                frozenState = productInstance.frozenState,
                 lastDigits = cardInfo?.lastFourDigits.orEmpty(),
                 images = cardInfo?.images ?: tariffPlan?.plan?.images.orEmpty(),
                 state = cardState,
@@ -275,16 +273,6 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
                 cardType = cardInfo?.cardType ?: TangemPayCardType.UNDEFINED,
             )
         }
-    }
-
-    private suspend fun resolveFrozenState(
-        productInstance: CustomerInfo.ProductInstance,
-        cardId: String,
-    ): TangemPayCardFrozenState {
-        if (tangemPayFeatureToggles.isOrderFrameworkEnabled) return productInstance.frozenState
-
-        val isChanging = cardDetailsRepository.cardFrozenStateSync(cardId) == TangemPayCardFrozenState.Pending
-        return if (isChanging) TangemPayCardFrozenState.Pending else productInstance.frozenState
     }
 
     private suspend fun CustomerInfo.buildLoadedState(
@@ -487,6 +475,8 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
     }
 
     private suspend fun getCardState(cardId: String, userWalletId: UserWalletId): TangemPayCardState {
+        if (tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled) return TangemPayCardState.Active
+
         val closingOrderId = closeCardRepository.getCloseOrderId(userWalletId, cardId).getOrNull()
         val reissueOrderId = reissueCardRepository.getReissueOrderId(userWalletId, cardId).getOrNull()
         return if (closingOrderId != null) {

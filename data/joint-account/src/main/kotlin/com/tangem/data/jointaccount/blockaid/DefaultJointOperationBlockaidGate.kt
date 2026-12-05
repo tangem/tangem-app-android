@@ -4,13 +4,17 @@ import com.domain.blockaid.models.transaction.CheckTransactionResult
 import com.domain.blockaid.models.transaction.TransactionData
 import com.domain.blockaid.models.transaction.TransactionParams
 import com.domain.blockaid.models.transaction.ValidationResult
+import arrow.core.Either
 import com.tangem.blockchainsdk.utils.BlockAidChainNameConverter
+import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.data.jointaccount.safe.SafeTxTypedDataBuilder
+import com.tangem.data.jointaccount.safe.toTransactionData
 import com.tangem.domain.blockaid.BlockAidVerifier
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate.Verdict
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate.Verdict.NoVerdict.Reason
 import com.tangem.domain.jointaccount.model.SafeTx
+import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeDeployment
 import com.tangem.domain.models.network.Network
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -27,6 +31,7 @@ import kotlinx.serialization.json.put
 
 internal class DefaultJointOperationBlockaidGate @Inject constructor(
     private val blockAidVerifier: BlockAidVerifier,
+    private val batchCodec: JointBatchPayloadCodec,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : JointOperationBlockaidGate {
 
@@ -61,21 +66,34 @@ internal class DefaultJointOperationBlockaidGate @Inject constructor(
         val chain = BlockAidChainNameConverter.convert(network)
             ?: return Verdict.NoVerdict(Reason.UNSUPPORTED_NETWORK)
 
-        val request = when (deployment) {
-            SafeDeployment.DEPLOYED -> typedDataRequest(
-                chain = chain,
-                safeTx = safeTx,
-                chainId = chainId,
-                safeAddress = safeAddress,
-                ownerAddress = ownerAddress,
-            ) ?: return Verdict.NoVerdict(Reason.ERROR)
-            SafeDeployment.NOT_DEPLOYED -> {
-                if (safeTx.operation != SafeTx.OPERATION_CALL) return Verdict.Malicious
-                innerCallRequest(chain = chain, safeTx = safeTx, safeAddress = safeAddress)
+        val scan: suspend () -> Either<Throwable, CheckTransactionResult> = when {
+            deployment == SafeDeployment.DEPLOYED -> {
+                val request = typedDataRequest(
+                    chain = chain,
+                    safeTx = safeTx,
+                    chainId = chainId,
+                    safeAddress = safeAddress,
+                    ownerAddress = ownerAddress,
+                ) ?: return Verdict.NoVerdict(Reason.ERROR)
+
+                suspend { blockAidVerifier.verifyTransaction(data = request) }
+            }
+            safeTx.operation == SafeTx.OPERATION_CALL -> {
+                val request = innerCallRequest(chain = chain, safeTx = safeTx, safeAddress = safeAddress)
+
+                suspend { blockAidVerifier.verifyTransaction(data = request) }
+            }
+            else -> {
+                // Any other delegate call would run foreign code as the Safe itself
+                val calls = batchCodec.decode(safeTx)?.takeIf { it.isNotEmpty() } ?: return Verdict.Malicious
+                val blockchain = network.toBlockchain()
+                val transactions = calls.map { call -> call.toTransactionData(safeAddress, blockchain) }
+
+                suspend { blockAidVerifier.verifyTransactionBatch(network, transactions) }
             }
         }
 
-        val result = withTimeoutOrNull(BLOCKAID_TIMEOUT) { blockAidVerifier.verifyTransaction(data = request) }
+        val result = withTimeoutOrNull(BLOCKAID_TIMEOUT) { scan() }
         if (result == null) {
             TangemLogger.e("Blockaid check of a joint operation timed out")
             return Verdict.NoVerdict(Reason.TIMEOUT)

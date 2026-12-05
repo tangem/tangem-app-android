@@ -38,6 +38,7 @@ internal fun PolymarketEventCardFrame(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     titleMetaSpacing: Dp = 4.dp,
+    titleMaxLines: Int = 2,
     showIcon: Boolean = true,
     meta: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
@@ -61,7 +62,7 @@ internal fun PolymarketEventCardFrame(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(titleMetaSpacing),
                     ) {
-                        TangemRowText(text = title, role = TangemRowTextRole.Title, maxLines = 2)
+                        TangemRowText(text = title, role = TangemRowTextRole.Title, maxLines = titleMaxLines)
                         meta?.invoke()
                     }
                 },

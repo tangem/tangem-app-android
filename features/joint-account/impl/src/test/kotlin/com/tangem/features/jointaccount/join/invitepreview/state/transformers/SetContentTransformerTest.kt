@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.join.invitepreview.state.transformers
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.domain.jointaccount.model.JointAccountConfig
 import com.tangem.domain.jointaccount.model.JointAccountInvitePreview
 import com.tangem.domain.models.account.CryptoPortfolioIcon
@@ -96,11 +97,12 @@ internal class SetContentTransformerTest {
     }
 
     @Test
-    fun `GIVEN two wallets WHEN transform THEN wallet row shows the selected wallet name`() {
+    fun `GIVEN two wallets WHEN transform THEN wallet row shows the selected wallet with its icon`() {
         // Arrange
         val transformer = createTransformer(
             wallets = listOf(firstWallet, secondWallet),
             selectedWallet = secondWallet,
+            selectedWalletIcon = DeviceIconUM.Mobile,
         )
 
         // Act
@@ -109,12 +111,14 @@ internal class SetContentTransformerTest {
 
         // Assert
         assertThat(actual.wallet?.name).isEqualTo(secondWallet.name)
+        assertThat(actual.wallet?.deviceIcon).isEqualTo(DeviceIconUM.Mobile)
     }
 
     private fun createTransformer(
         preview: JointAccountInvitePreview = preview(),
         wallets: List<UserWallet>,
         selectedWallet: UserWallet?,
+        selectedWalletIcon: DeviceIconUM? = DeviceIconUM.Stub(cardsCount = 1),
         onRequiredApprovalsClick: () -> Unit = {},
         onCreatorInfoClick: () -> Unit = {},
         onContinueClick: () -> Unit = {},
@@ -123,6 +127,7 @@ internal class SetContentTransformerTest {
         preview = preview,
         wallets = wallets,
         selectedWallet = selectedWallet,
+        selectedWalletIcon = selectedWalletIcon,
         onRequiredApprovalsClick = onRequiredApprovalsClick,
         onCreatorInfoClick = onCreatorInfoClick,
         onContinueClick = onContinueClick,

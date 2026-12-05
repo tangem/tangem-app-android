@@ -117,11 +117,16 @@ private fun BoxScope.AvatarBody(state: TangemAvatar.UiState, tokens: AvatarToken
         )
         is TangemAvatar.UiState.Icon -> {
             AppearanceBackground(appearance = state.appearance)
+            val glyphModifier = if (state.isIllustration) {
+                Modifier.matchParentSize()
+            } else {
+                Modifier.size(tokens.iconGlyphSize)
+            }
             Icon(
                 imageVector = state.icon.asImageVector(),
                 contentDescription = contentDescription,
                 tint = state.appearance.tokens().tint,
-                modifier = Modifier.size(tokens.iconGlyphSize),
+                modifier = glyphModifier,
             )
         }
         is TangemAvatar.UiState.Transaction -> {

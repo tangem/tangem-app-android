@@ -52,6 +52,28 @@ internal class EarnFlowParamsFactoryTest {
     }
 
     @Test
+    fun `GIVEN route of an offer WHEN create THEN params and flow product carry the offer id`() {
+        // Arrange
+        val multiOffer = object : EarnProduct by lending {
+            override val id: EarnProductId = EarnProductId("multi")
+            override val hasVariants: Boolean = true
+        }
+        val factory = EarnFlowParamsFactory(
+            EarnProductsRegistry(products = setOf(lending, multiOffer), rateSources = emptySet()),
+        )
+        val offerId = EarnProductId.offer(productKey = multiOffer.id.value, variant = "second")
+        val route = EarnFlowRoute(productId = offerId, action = Deposit())
+
+        // Act
+        val actual = requireNotNull(factory.create(route = route, entry = entry, callback = callback))
+
+        // Assert
+        val expected = OfferIds(params = offerId, flowProduct = offerId)
+        assertThat(OfferIds(params = actual.product.productId, flowProduct = actual.flowProduct.productId))
+            .isEqualTo(expected)
+    }
+
+    @Test
     fun `GIVEN route of a known product WHEN create THEN params carry the entry, the product and the route action`() {
         // Arrange
         val route = EarnFlowRoute(productId = lending.id, action = Withdraw())
@@ -61,7 +83,11 @@ internal class EarnFlowParamsFactoryTest {
 
         // Assert
         val expected = EarnFlowComponent.Params(
-            product = EarnProduct.Params(userWalletId = entry.userWalletId, currency = entry.cryptoCurrency),
+            product = EarnProduct.Params(
+                userWalletId = entry.userWalletId,
+                currency = entry.cryptoCurrency,
+                productId = lending.id,
+            ),
             flowProduct = EarnFlowProduct(
                 productId = lending.id,
                 title = lending.title,
@@ -138,4 +164,6 @@ internal class EarnFlowParamsFactoryTest {
         // Assert
         assertThat(actual).isNull()
     }
+
+    private data class OfferIds(val params: EarnProductId, val flowProduct: EarnProductId)
 }

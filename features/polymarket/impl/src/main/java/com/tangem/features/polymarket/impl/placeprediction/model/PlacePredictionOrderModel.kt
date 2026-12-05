@@ -6,19 +6,14 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
-import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
-import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
-import com.tangem.features.polymarket.impl.common.formatPolymarketEnteredAmount
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketAddFundsComponent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetConfig
+import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
-import com.tangem.features.polymarket.impl.placeprediction.entity.AmountFractionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
-import com.tangem.features.polymarket.impl.placeprediction.entity.MIN_QUOTABLE_AMOUNT
-import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
@@ -30,14 +25,11 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.transformer.update
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.math.BigDecimal
-import java.math.RoundingMode
 import javax.inject.Inject
 
 @Suppress("TooManyFunctions", "LongParameterList")
@@ -85,7 +77,7 @@ internal class PlacePredictionOrderModel @Inject constructor(
         get() = quoteEngine.addFunds.navigation
 
     val amountPresets: ImmutableList<AmountPresetUM> = when (params) {
-        is PlacePredictionComponent.Params.Buy -> BUY_PRESET_AMOUNTS.map(::toPreset).toImmutableList()
+        is PlacePredictionComponent.Params.Buy -> BuyAmountPresets.create()
         is PlacePredictionComponent.Params.Sell -> persistentListOf()
     }
 
@@ -111,10 +103,7 @@ internal class PlacePredictionOrderModel @Inject constructor(
     }
 
     override fun onMaxClick() {
-        val order = uiState.value.order as? OrderSideUM.Buy ?: return
-        val max = maxBuyAmount(balance = order.balance ?: return)?.toCollateralInput() ?: return
-
-        enterAmount(value = max)
+        BuyAmountPresets.max(state = uiState.value)?.let(::enterAmount)
     }
 
     private fun enterAmount(value: String) {
@@ -164,6 +153,14 @@ internal class PlacePredictionOrderModel @Inject constructor(
 
     override fun onQuoteRetryClick() {
         quoteEngine.retryQuote()
+    }
+
+    /** The live window is another event, so its screen takes the place of this order. */
+    override fun onLiveMarketClick() {
+        val liveEventId = uiState.value.liveWindowEventId ?: return
+        if (isSubmitting()) return
+
+        router.replaceCurrent(PolymarketRoute.EventDetails(eventId = liveEventId, userWalletId = params.userWalletId))
     }
 
     override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) {
@@ -233,23 +230,5 @@ internal class PlacePredictionOrderModel @Inject constructor(
 
         isLeavingUntradable = true
         router.pop()
-    }
-
-    private fun maxBuyAmount(balance: BigDecimal): BigDecimal? = BuyAmountCalculator.fraction(
-        balance = balance,
-        fraction = AmountFractionUM.Max,
-        feeRate = BuyAmountCalculator.feeRate(quote = uiState.value.quote),
-    ).takeIf { it >= MIN_QUOTABLE_AMOUNT }
-
-    private fun BigDecimal.toCollateralInput(): String =
-        parseBigDecimal(decimals = PolymarketConst.COLLATERAL_DISPLAY_DECIMALS, roundingMode = RoundingMode.DOWN)
-
-    private fun toPreset(amount: BigDecimal): AmountPresetUM = AmountPresetUM(
-        label = amount.formatPolymarketEnteredAmount(),
-        amount = amount.toCollateralInput(),
-    )
-
-    private companion object {
-        val BUY_PRESET_AMOUNTS = listOf(BigDecimal(100), BigDecimal(500), BigDecimal(1_000), BigDecimal(5_000))
     }
 }

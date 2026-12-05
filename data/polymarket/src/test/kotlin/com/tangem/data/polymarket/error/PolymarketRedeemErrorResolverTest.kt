@@ -26,12 +26,33 @@ internal class PolymarketRedeemErrorResolverTest {
     }
 
     @Test
-    fun `GIVEN a 409 WHEN the call lookup is resolved THEN there is nothing to redeem`() {
+    fun `GIVEN a 409 saying nothing to redeem WHEN the call lookup is resolved THEN there is nothing to redeem`() {
         // Act
-        val actual = resolver.resolveCallLookup(http(code = Code.CONFLICT, detail = "nothing to redeem"))
+        val actual = resolver.resolveCallLookup(http(code = Code.CONFLICT, detail = "Nothing to redeem on market 0xabc"))
 
         // Assert
-        assertThat(actual).isEqualTo(PolymarketRedeemError.NothingToRedeem(detail = "nothing to redeem"))
+        assertThat(actual).isEqualTo(PolymarketRedeemError.NothingToRedeem(detail = "Nothing to redeem on market 0xabc"))
+    }
+
+    @Test
+    fun `GIVEN another 409 WHEN the call lookup is resolved THEN it is unexpected`() {
+        // Arrange
+        val detail = "Market 0xabc is on a Polymarket protocol version that cannot be redeemed"
+
+        // Act
+        val actual = resolver.resolveCallLookup(http(code = Code.CONFLICT, detail = detail))
+
+        // Assert
+        assertThat(actual).isEqualTo(PolymarketRedeemError.Unexpected(httpCode = Code.CONFLICT.numericCode, detail = detail))
+    }
+
+    @Test
+    fun `GIVEN a 409 without a detail WHEN the call lookup is resolved THEN it is unexpected`() {
+        // Act
+        val actual = resolver.resolveCallLookup(http(code = Code.CONFLICT))
+
+        // Assert
+        assertThat(actual).isEqualTo(PolymarketRedeemError.Unexpected(httpCode = Code.CONFLICT.numericCode, detail = null))
     }
 
     @Test
@@ -51,6 +72,26 @@ internal class PolymarketRedeemErrorResolverTest {
             expected = PolymarketRedeemError.InvalidRequest("Invalid conditionId: 0x00"),
         ),
         TestModel(http(code = Code.UNAUTHORIZED), PolymarketRedeemError.Unauthorized),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
+            expected = PolymarketRedeemError.WalletNotAuthorized,
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.UNAUTHORIZED,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
+            expected = PolymarketRedeemError.Unauthorized,
+        ),
+        TestModel(
+            error = http(code = Code.FORBIDDEN, detail = "forbidden"),
+            expected = PolymarketRedeemError.Unexpected(httpCode = Code.FORBIDDEN.numericCode, detail = "forbidden"),
+        ),
         TestModel(http(code = Code.NOT_FOUND), PolymarketRedeemError.NotFound),
         TestModel(
             error = http(code = Code.UNPROCESSABLE_ENTITY, detail = "position is not redeemable"),
@@ -79,4 +120,8 @@ internal class PolymarketRedeemErrorResolverTest {
             message = "",
             errorBody = detail?.let { """{"detail":"$it"}""" },
         )
+
+    private companion object {
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
+    }
 }

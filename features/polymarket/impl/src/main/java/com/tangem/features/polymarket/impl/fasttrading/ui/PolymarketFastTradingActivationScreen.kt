@@ -79,13 +79,12 @@ internal fun PolymarketFastTradingActivationScreen(
                     color = TangemTheme.colors3.text.primary,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                 )
-                PolymarketFastTradingInfoTiles(onDurationInfoClick = state.onFaqClick)
+                PolymarketFastTradingInfoTiles()
                 PolymarketFastTradingSections(sections = ActivationSections, firstSeparatedIndex = 1)
                 Spacer(modifier = Modifier.height(FooterClearance))
             }
         }
     }
-    PolymarketFastTradingFaqSheet(isShown = state.isFaqShown, onDismiss = state.onFaqDismiss)
 }
 
 @Composable
@@ -133,10 +132,7 @@ private class ActivationPreviewProvider : PreviewParameterProvider<PolymarketFas
         buttonText = resourceReference(R.string.common_activate),
         isHoldToConfirm = isHoldToConfirm,
         isActivating = isActivating,
-        isFaqShown = false,
         onBackClick = {},
         onActivateClick = {},
-        onFaqClick = {},
-        onFaqDismiss = {},
     )
 }

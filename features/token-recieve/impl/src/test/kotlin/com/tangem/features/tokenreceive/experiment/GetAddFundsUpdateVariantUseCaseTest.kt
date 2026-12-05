@@ -1,6 +1,7 @@
 package com.tangem.features.tokenreceive.experiment
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.abtests.manager.ABTestTarget
 import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -23,9 +24,15 @@ internal class GetAddFundsUpdateVariantUseCaseTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN cached value WHEN invoke THEN only treatment shows the update`(model: VariantModel) {
+    fun `GIVEN cached value of any wallet WHEN invoke THEN only treatment shows the update`(model: VariantModel) {
         // Arrange
-        every { abTestsManager.getCachedValue("twi_1958_add_funds_update") } returns model.cachedValue
+        every {
+            abTestsManager.getCachedValue(
+                key = "twi_1958_add_funds_update",
+                defaultValue = "control",
+                target = ABTestTarget.AnyWallet,
+            )
+        } returns model.cachedValue
 
         // Act
         val actual = useCase()
@@ -38,8 +45,7 @@ internal class GetAddFundsUpdateVariantUseCaseTest {
         VariantModel(cachedValue = "treatment", expected = AddFundsUpdateVariant.TREATMENT),
         VariantModel(cachedValue = "control", expected = AddFundsUpdateVariant.CONTROL),
         VariantModel(cachedValue = "unknown", expected = AddFundsUpdateVariant.CONTROL),
-        VariantModel(cachedValue = null, expected = AddFundsUpdateVariant.CONTROL),
     )
 
-    data class VariantModel(val cachedValue: String?, val expected: AddFundsUpdateVariant)
+    data class VariantModel(val cachedValue: String, val expected: AddFundsUpdateVariant)
 }

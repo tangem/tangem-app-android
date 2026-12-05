@@ -225,6 +225,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data
+                    android:host="joint-account"
+                    android:path="/onboarding"
+                    android:scheme="tangem" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
                     android:host="staking"
                     android:scheme="tangem" />
             </intent-filter>
@@ -374,6 +386,16 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data
+                    android:host="predictions"
+                    android:scheme="tangem" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
                     android:host="yield"
                     android:scheme="tangem" />
             </intent-filter>
@@ -394,6 +416,16 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data
+                    android:host="collectibles"
+                    android:scheme="tangem" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
                     android:host="campaigns"
                     android:scheme="tangem" />
             </intent-filter>
@@ -405,6 +437,16 @@
 
                 <data
                     android:host="promo_page"
+                    android:scheme="tangem" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="marketing"
                     android:scheme="tangem" />
             </intent-filter>
             <intent-filter>

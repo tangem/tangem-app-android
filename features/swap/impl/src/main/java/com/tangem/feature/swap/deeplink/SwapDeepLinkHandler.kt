@@ -1,17 +1,6 @@
 package com.tangem.feature.swap.deeplink
 
 import arrow.core.Either
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_AMOUNT_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_USER_ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_USER_WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.PROVIDER_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_USER_ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_USER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
@@ -36,6 +25,7 @@ import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.wallets.usecase.SelectWalletUseCase
 import com.tangem.feature.swap.domain.SwapInteractor
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
@@ -53,7 +43,7 @@ import kotlin.time.Duration.Companion.seconds
  * FROM/TO tokens from the wallet's accounts (or leaves them null to let the model degrade — see
  * [resolveToken]), gates inconsistent inputs to a bare Main route, applies `from_amount` only for a
  * fully-resolved explicit pair, and pre-checks `provider_id` against the resolved pair's providers
- * (see [findPairProviderIds]) before opening the final [AppRoute.Swap].
+ * (see [findPairProviderIds]) before opening the final [SwapFeatureEntry].
  *
  * Every route is opened via [openSwap], which replaces an already opened swap screen rather than stacking
  * over it, so re-opening the deeplink lands on a single swap screen instead of failing the navigation.
@@ -89,7 +79,7 @@ internal class SwapDeepLinkHandler @Inject constructor(
      * (cold-start, no selected wallet) the unlocked wallet with the largest total fiat balance
      * (locked wallets are excluded from this pick, since they expose no balances/accounts).
      *
-     * A hard inconsistency (two or more distinct *existing* pinned ids) pushes a bare Main [AppRoute.Swap]
+     * A hard inconsistency (two or more distinct *existing* pinned ids) pushes a bare Main [SwapFeatureEntry]
      * for the currently selected wallet (or the first pinned id if there is none) and returns `null`.
      * A locked explicit target (differing from the currently selected wallet) is never switched to —
      * it falls back to a bare Swap on the current selected wallet, or aborts if there is none.
@@ -176,7 +166,7 @@ internal class SwapDeepLinkHandler @Inject constructor(
     private fun navigateToSwap(router: Router, userWalletId: UserWalletId) {
         openSwap(
             router,
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = userWalletId,
                 screenSource = AnalyticsParam.ScreensSources.Main.value,
             ),
@@ -186,13 +176,13 @@ internal class SwapDeepLinkHandler @Inject constructor(
     /**
      * Opens [route] in place of an already opened swap screen (see [pushOrReplaceCurrent]), unless the current
      * one backs an account top-up / withdraw flow: that is a different flow which merely reuses
-     * [AppRoute.Swap], so it is stacked over rather than closed.
+     * [SwapFeatureEntry], so it is stacked over rather than closed.
      */
-    private fun openSwap(router: Router, route: AppRoute.Swap) {
+    private fun openSwap(router: Router, route: SwapFeatureEntry) {
         router.navigate(
             transformer = { stack ->
                 val currentRoute = stack.lastOrNull()
-                if (currentRoute is AppRoute.Swap && currentRoute.accountFlow != null) {
+                if (currentRoute is SwapFeatureEntry && currentRoute.accountFlow != null) {
                     stack + route
                 } else {
                     stack.pushOrReplaceCurrent(route)
@@ -203,11 +193,11 @@ internal class SwapDeepLinkHandler @Inject constructor(
 
     /**
      * Resolves FROM/TO concrete tokens from [targetWalletId]'s accounts (or leaves them `null` to let
-     * the model degrade), gates inconsistent inputs to a bare Main [AppRoute.Swap], applies
+     * the model degrade), gates inconsistent inputs to a bare Main [SwapFeatureEntry], applies
      * `from_amount` only when both FROM and TO are explicitly requested AND both resolve to concrete
      * tokens, pre-checks `provider_id` against the resolved pair's providers when a concrete pair
      * exists (unavailable -> Main, best-effort dropped otherwise), and opens the resulting
-     * [AppRoute.Swap].
+     * [SwapFeatureEntry].
      */
     private suspend fun resolveTokensAndNavigate(
         router: Router,
@@ -268,7 +258,7 @@ internal class SwapDeepLinkHandler @Inject constructor(
 
         openSwap(
             router,
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = targetWalletId,
                 fromCryptoCurrency = from?.currency,
                 toCryptoCurrency = to?.currency,
@@ -324,11 +314,11 @@ internal class SwapDeepLinkHandler @Inject constructor(
         return isBothRequested && isBothUnresolved
     }
 
-    private fun resolvePosition(from: SwapCurrencyStatus?, to: SwapCurrencyStatus?): AppRoute.Swap.CurrencyPosition {
+    private fun resolvePosition(from: SwapCurrencyStatus?, to: SwapCurrencyStatus?): SwapFeatureEntry.CurrencyPosition {
         return when {
-            from != null && to != null -> AppRoute.Swap.CurrencyPosition.FROM
-            to != null -> AppRoute.Swap.CurrencyPosition.TO
-            else -> AppRoute.Swap.CurrencyPosition.ANY
+            from != null && to != null -> SwapFeatureEntry.CurrencyPosition.FROM
+            to != null -> SwapFeatureEntry.CurrencyPosition.TO
+            else -> SwapFeatureEntry.CurrencyPosition.ANY
         }
     }
 
@@ -415,3 +405,14 @@ internal class SwapDeepLinkHandler @Inject constructor(
         private const val BALANCE_LOOKUP_TIMEOUT_SECONDS = 5
     }
 }
+
+private const val FROM_TOKEN_ID_KEY = "from_token_id"
+private const val FROM_NETWORK_ID_KEY = "from_network_id"
+private const val TO_TOKEN_ID_KEY = "to_token_id"
+private const val TO_NETWORK_ID_KEY = "to_network_id"
+private const val FROM_AMOUNT_KEY = "from_amount"
+private const val PROVIDER_ID_KEY = "provider_id"
+private const val FROM_USER_WALLET_ID_KEY = "from_user_wallet_id"
+private const val FROM_USER_ACCOUNT_ID_KEY = "from_user_account_id"
+private const val TO_USER_WALLET_ID_KEY = "to_user_wallet_id"
+private const val TO_USER_ACCOUNT_ID_KEY = "to_user_account_id"

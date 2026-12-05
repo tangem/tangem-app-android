@@ -1,9 +1,9 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
+import com.tangem.features.polymarket.api.PredictionsAvailability
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +14,7 @@ import javax.inject.Inject
 @ModelScoped
 internal class PredictionsBlockModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
-    private val abTestsManager: ABTestsManager,
+    private val predictionsAvailability: PredictionsAvailability,
 ) : Model() {
 
     val isVisible: StateFlow<Boolean>
@@ -26,14 +26,7 @@ internal class PredictionsBlockModel @Inject constructor(
 
     fun refreshVisibility() {
         modelScope.launch {
-            val variant = abTestsManager.getValue(key = EXPERIMENT_KEY, defaultValue = OFF_VARIANT)
-            isVisible.value = variant == ON_VARIANT
+            isVisible.value = predictionsAvailability.isAvailable()
         }
-    }
-
-    private companion object {
-        const val EXPERIMENT_KEY = "twi_1576_polymarket"
-        const val ON_VARIANT = "on"
-        const val OFF_VARIANT = "off"
     }
 }

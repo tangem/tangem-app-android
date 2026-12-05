@@ -25,4 +25,14 @@ data class JointPendingOperation(
     val ownAnswer: JointOperationSignerState.Answer?,
     val collected: Int,
     val threshold: Int,
-)
+) {
+
+    /**
+     * Whether this member's signature is already collected, by creating the operation or by approving it. Not
+     * answering is [JointOperationSignerState.Answer.WAITING] and an unresolvable owner address is `null` — neither
+     * is a signature.
+     */
+    val hasOwnSignature: Boolean
+        get() = ownAnswer == JointOperationSignerState.Answer.SIGNED ||
+            ownAnswer == JointOperationSignerState.Answer.CREATED
+}

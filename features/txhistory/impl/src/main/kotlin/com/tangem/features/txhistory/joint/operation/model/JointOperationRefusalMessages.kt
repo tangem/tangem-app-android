@@ -7,7 +7,7 @@ import com.tangem.domain.jointaccount.model.JointOperationRejectError
 import com.tangem.core.ui.R as CoreUiR
 
 /**
- * The initiator deletes the operation for everyone, any other member only declines it — two different questions
+ * The initiator cancels the operation for everyone, any other member only declines it — two different questions
  * before the same request.
  */
 internal class JointOperationRefusalMessages(
@@ -17,9 +17,9 @@ internal class JointOperationRefusalMessages(
     fun confirmation(isInitiator: Boolean): DialogMessage {
         val (title, message, action) = if (isInitiator) {
             Triple(
-                CoreUiR.string.joint_operation_delete_alert_title,
+                CoreUiR.string.joint_operation_cancel_alert_title,
                 CoreUiR.string.joint_operation_delete_alert_message,
-                CoreUiR.string.common_delete,
+                CoreUiR.string.common_confirm,
             )
         } else {
             Triple(

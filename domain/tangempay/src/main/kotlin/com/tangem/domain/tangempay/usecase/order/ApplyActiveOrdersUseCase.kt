@@ -4,6 +4,7 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
+import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.TangemPayOrder
@@ -40,12 +41,25 @@ class ApplyActiveOrdersUseCase(
                 else -> null
             }
         }
+        val closingProductInstanceIds = activeOrders.mapNotNullTo(mutableSetOf()) { order ->
+            (order.details as? OrderDetails.CardClose)?.productInstanceId
+        }
+        val reissuingProductInstanceIds = activeOrders.mapNotNullTo(mutableSetOf()) { order ->
+            (order.details as? OrderDetails.CardReissueVirtual)?.productInstanceId
+        }
         return map { card ->
-            if (card.productInstanceId in frozenStateOrdersProductInstanceIds) {
-                card.copy(frozenState = TangemPayCardFrozenState.Pending)
-            } else {
-                card
-            }
+            card.copy(
+                frozenState = if (card.productInstanceId in frozenStateOrdersProductInstanceIds) {
+                    TangemPayCardFrozenState.Pending
+                } else {
+                    card.frozenState
+                },
+                state = when (card.productInstanceId) {
+                    in closingProductInstanceIds -> TangemPayCardState.Closing
+                    in reissuingProductInstanceIds -> TangemPayCardState.Reissuing
+                    else -> card.state
+                },
+            )
         }
     }
 }

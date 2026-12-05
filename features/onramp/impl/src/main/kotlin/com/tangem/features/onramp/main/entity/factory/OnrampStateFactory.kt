@@ -5,12 +5,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.tangem.common.ui.amountScreen.models.AmountFieldModel
+import com.tangem.common.ui.notifications.MessageBannerUM
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.ds.image.TangemIconUM
-import com.tangem.core.ui.ds.message.TangemMessageEffect
-import com.tangem.core.ui.ds.message.TangemMessageIconPosition
-import com.tangem.core.ui.ds.message.TangemMessageUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
@@ -41,7 +39,6 @@ internal class OnrampStateFactory(
         currency: String,
         onClose: () -> Unit,
         openSettings: () -> Unit,
-        isNewDesignSystemEnabled: Boolean = false,
     ): OnrampMainComponentUM.InitialLoading {
         return OnrampMainComponentUM.InitialLoading(
             errorNotification = null,
@@ -52,17 +49,8 @@ internal class OnrampStateFactory(
                     onCloseClick = onClose,
                     enabled = true,
                 ),
-                endButtonUM = if (isNewDesignSystemEnabled) {
-                    null
-                } else {
-                    TopAppBarButtonUM.Icon(
-                        iconRes = R.drawable.ic_more_vertical_24,
-                        onClicked = openSettings,
-                        isEnabled = false,
-                    )
-                },
-                countryButtonUM = OnrampCountryButtonUM(flagUrl = null, isEnabled = false, onClick = openSettings)
-                    .takeIf { isNewDesignSystemEnabled },
+                endButtonUM = null,
+                countryButtonUM = OnrampCountryButtonUM(flagUrl = null, isEnabled = false, onClick = openSettings),
             ),
         )
     }
@@ -211,7 +199,7 @@ internal class OnrampStateFactory(
         -> this
     }
 
-    private fun getBlockedState(state: OnrampMainComponentUM, message: TangemMessageUM): OnrampMainComponentUM {
+    private fun getBlockedState(state: OnrampMainComponentUM, message: MessageBannerUM): OnrampMainComponentUM {
         return when (state) {
             is OnrampMainComponentUM.Content -> state.copy(
                 buyNotSupportedMessage = message,
@@ -230,16 +218,16 @@ internal class OnrampStateFactory(
         }
     }
 
-    private fun buildCountryNotSupportedMessage(): TangemMessageUM = TangemMessageUM(
+    private fun buildCountryNotSupportedMessage(): MessageBannerUM = MessageBannerUM(
         id = COUNTRY_NOT_SUPPORTED_MESSAGE_ID,
         title = resourceReference(R.string.onramp_residency_bottomsheet_country_not_supported),
-        subtitle = resourceReference(R.string.onramp_settings_residence_description),
-        messageEffect = TangemMessageEffect.None,
-        iconUM = TangemIconUM.Icon(
+        description = resourceReference(R.string.onramp_settings_residence_description),
+        variant = TangemMessageBanner.Variant.Solid,
+        shouldShowGlowRing = false,
+        icon = TangemIconUM.Icon(
             iconRes = CoreUiR.drawable.ic_attention_default_24,
             tintReference = { TangemTheme.colors3.icon.accent.yellow },
         ),
-        iconPosition = TangemMessageIconPosition.Leading,
     )
 
     private fun buildRegionRestrictionMessage(regionName: String): TangemMessageBanner.State {
@@ -257,19 +245,19 @@ internal class OnrampStateFactory(
         )
     }
 
-    private fun buildBuyNotSupportedMessage(): TangemMessageUM = TangemMessageUM(
+    private fun buildBuyNotSupportedMessage(): MessageBannerUM = MessageBannerUM(
         id = BUY_NOT_SUPPORTED_MESSAGE_ID,
         title = resourceReference(
             id = R.string.onramp_token_is_not_supported_banner_title,
             formatArgs = wrappedList(cryptoCurrency.name),
         ),
-        subtitle = resourceReference(R.string.onramp_token_is_not_supported_banner_subtitle),
-        messageEffect = TangemMessageEffect.None,
-        iconUM = TangemIconUM.Icon(
+        description = resourceReference(R.string.onramp_token_is_not_supported_banner_subtitle),
+        variant = TangemMessageBanner.Variant.Solid,
+        shouldShowGlowRing = false,
+        icon = TangemIconUM.Icon(
             iconRes = CoreUiR.drawable.ic_attention_default_24,
             tintReference = { TangemTheme.colors3.icon.accent.yellow },
         ),
-        iconPosition = TangemMessageIconPosition.Leading,
     )
 
     private fun getNoPairsErrorState(): OnrampMainComponentUM {

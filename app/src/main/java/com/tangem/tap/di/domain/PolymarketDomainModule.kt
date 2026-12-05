@@ -10,6 +10,7 @@ import com.tangem.domain.polymarket.PolymarketRedeemRepository
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketCryptoPriceRepository
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.PolymarketWithdrawRepository
@@ -36,6 +37,7 @@ import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInterac
 import com.tangem.domain.polymarket.model.PredictionTransferCallCodec
 import com.tangem.domain.polymarket.signing.PolymarketSigningSession
 import com.tangem.domain.polymarket.signing.PolymarketTypedDataSigner
+import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.BuildPredictionOrderDraftUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
@@ -70,6 +72,7 @@ import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
+import com.tangem.domain.polymarket.sessionkey.PolymarketOnboardingAuthorizationSigning
 import com.tangem.domain.polymarket.sessionkey.PolymarketOrderSigningRouter
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvider
@@ -319,12 +322,14 @@ internal object PolymarketDomainModule {
         invalidateCredentials: InvalidatePolymarketCredentialsUseCase,
         credentialsLock: PolymarketCredentialsLock,
         sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
+        clock: PolymarketServerClock,
     ): PlacePredictionOrderUseCase = PlacePredictionOrderUseCase(
         polymarketRepository = polymarketRepository,
         getApiCredentials = getApiCredentials,
         invalidateCredentials = invalidateCredentials,
         credentialsLock = credentialsLock,
         sessionCredentialsProvider = sessionCredentialsProvider,
+        clock = clock,
     )
 
     @Provides
@@ -362,11 +367,13 @@ internal object PolymarketDomainModule {
         placeOrder: PlacePredictionOrderUseCase,
         router: PolymarketOrderSigningRouter,
         stateService: PolymarketSessionKeyStateService,
+        clock: PolymarketServerClock,
     ): SubmitPredictionOrderInteractor = SubmitPredictionOrderInteractor(
         signOrder = signOrder,
         placeOrder = placeOrder,
         router = router,
         stateService = stateService,
+        clock = clock,
     )
 
     @Provides
@@ -408,6 +415,8 @@ internal object PolymarketDomainModule {
         syncBalanceAllowance: SyncBalanceAllowanceUseCase,
         polymarketOnboardedStore: PolymarketOnboardedStore,
         predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
+        fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
+        walletRelinker: PolymarketWalletRelinker,
     ): RunPolymarketOnboardingInteractor = RunPolymarketOnboardingInteractor(
         signingSession = signingSession,
         deriveAddresses = deriveAddresses,
@@ -420,6 +429,20 @@ internal object PolymarketDomainModule {
         syncBalanceAllowance = syncBalanceAllowance,
         polymarketOnboardedStore = polymarketOnboardedStore,
         predictionAccountStatusFetcher = predictionAccountStatusFetcher,
+        fastTradingSigning = fastTradingSigning,
+        walletRelinker = walletRelinker,
+    )
+
+    @Provides
+    @Singleton
+    fun providePolymarketOnboardingAuthorizationSigning(
+        sessionKeyStore: PolymarketSessionKeyStore,
+        deviceIdProvider: PolymarketDeviceIdProvider,
+        getRelayerNonce: GetPolymarketRelayerNonceUseCase,
+    ): PolymarketOnboardingAuthorizationSigning = PolymarketOnboardingAuthorizationSigning(
+        sessionKeyStore = sessionKeyStore,
+        deviceIdProvider = deviceIdProvider,
+        getRelayerNonce = getRelayerNonce,
     )
 
     @Provides

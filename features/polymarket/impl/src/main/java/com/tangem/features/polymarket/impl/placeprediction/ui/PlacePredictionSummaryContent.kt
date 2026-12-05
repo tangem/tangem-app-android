@@ -28,7 +28,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.side
-import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
+import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
 import com.tangem.features.polymarket.impl.placeprediction.entity.payout
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSummaryIntents
@@ -75,7 +75,7 @@ internal fun PlacePredictionSummaryContent(
                 PredictionPlaceButton(
                     order = state.order,
                     isLoading = state.submit !is SubmitUM.Idle,
-                    isEnabled = state.isReadyToPlace,
+                    isEnabled = state.isPlaceButtonEnabled,
                     onClick = intents::onPlaceClick,
                     style = state.placeButtonStyle,
                     holdResetKey = state.holdResetKey,

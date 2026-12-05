@@ -12,6 +12,7 @@ android {
 dependencies {
     /** Core */
     api(projects.core.decompose)
+    api(projects.core.navigation)
     api(projects.core.ui)
     api(projects.core.analytics.models)
 
@@ -25,5 +26,9 @@ dependencies {
     api(projects.domain.models)
     api(projects.domain.tokens.models)
 
+    /** Test */
+    testImplementation(projects.test.core)
+
     /** Compose */
+
 }

@@ -166,6 +166,7 @@ private fun SummaryScreen(state: TangemPayBankWithdrawPreviewUM.Summary, modifie
                     RecipientInfo(cards = state.recipientCards)
                 }
                 transfer?.conversion?.let { conversion -> BankWithdrawConversion(conversion = conversion) }
+                transfer?.fees?.let { fees -> BankWithdrawFees(fees = fees) }
             }
         }
     }

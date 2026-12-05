@@ -13,7 +13,7 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.domain.tangempay.usecase.GetPaymentAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.swap.domain.SwapTransactionRepository
 import com.tangem.feature.swap.domain.api.SwapRepository
@@ -51,7 +51,7 @@ internal class ExchangeStatusFactoryTest {
     private val swapTransactionRepository: SwapTransactionRepository = mockk()
     private val swapRepository: SwapRepository = mockk()
     private val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase = mockk()
-    private val getPaymentAccountCryptoCurrencyStatusUseCase: GetPaymentAccountCryptoCurrencyStatusUseCase = mockk()
+    private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier = mockk()
     private val manageCryptoCurrenciesUseCase: ManageCryptoCurrenciesUseCase = mockk()
     private val swapTransactionStatusStore: SwapTransactionStatusStore = mockk()
     private val analyticsEventsHandler: AnalyticsEventHandler = mockk()
@@ -236,7 +236,7 @@ internal class ExchangeStatusFactoryTest {
         swapTransactionRepository = swapTransactionRepository,
         swapRepository = swapRepository,
         getAccountCurrencyStatusUseCase = getAccountCurrencyStatusUseCase,
-        getPaymentAccountCryptoCurrencyStatusUseCase = getPaymentAccountCryptoCurrencyStatusUseCase,
+        paymentAccountStatusSupplier = paymentAccountStatusSupplier,
         manageCryptoCurrenciesUseCase = manageCryptoCurrenciesUseCase,
         swapTransactionStatusStore = swapTransactionStatusStore,
         analyticsEventsHandler = analyticsEventsHandler,

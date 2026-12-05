@@ -203,6 +203,7 @@ private fun TxInfo.TransactionType.isDealPayload(): Boolean = when (this) {
     is TxInfo.TransactionType.GaslessFee,
     is TxInfo.TransactionType.YieldSupply.Exit,
     is TxInfo.TransactionType.YieldSupply.Send,
+    is TxInfo.TransactionType.AccountActivation,
     -> false
     else -> true
 }

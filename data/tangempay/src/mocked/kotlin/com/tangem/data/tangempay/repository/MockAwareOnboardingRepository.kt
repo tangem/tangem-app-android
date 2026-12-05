@@ -63,6 +63,9 @@ internal class MockAwareOnboardingRepository @Inject constructor(
     private val isBannerDismissalMockMode: Boolean
         get() = isMockMode && System.getProperty(UITEST_BANNER_DISMISSAL_KEY) != "1"
 
+    private val isSpeiCredentialsMockMode: Boolean
+        get() = isMockMode && System.getProperty(UITEST_SPEI_FROM_API_KEY) != "1"
+
     override suspend fun validateDeeplink(link: String): Either<UniversalError, Boolean> = real.validateDeeplink(link)
 
     override suspend fun isTangemPayInitialDataProduced(userWalletId: UserWalletId): Boolean {
@@ -105,7 +108,7 @@ internal class MockAwareOnboardingRepository @Inject constructor(
         userWalletId: UserWalletId,
         productInstanceId: String,
     ): Either<TangemPayApiError, List<BankCredentials>> {
-        if (!isMockMode) return real.getAllBankCredentials(userWalletId, productInstanceId)
+        if (!isSpeiCredentialsMockMode) return real.getAllBankCredentials(userWalletId, productInstanceId)
         return real.getBankCredentials(userWalletId, productInstanceId)
             .map { usdCredentials -> listOf(usdCredentials, MockBankCredentials.speiBankCredentials()) }
     }
@@ -228,6 +231,7 @@ internal class MockAwareOnboardingRepository @Inject constructor(
         const val UITEST_ORDER_FROM_API_KEY = "uitest.tangempay.onboarding_order_from_api"
         const val UITEST_REAL_AUTH_KEY = "uitest.tangempay.real_auth"
         const val UITEST_BANNER_DISMISSAL_KEY = "uitest.tangempay.banner_dismissal"
+        const val UITEST_SPEI_FROM_API_KEY = "uitest.tangempay.spei_from_api"
         const val MOCK_ORDER_ID = "mock-order-id"
         const val MOCK_VA_ORDER_ID = "mock-va-order-id"
     }

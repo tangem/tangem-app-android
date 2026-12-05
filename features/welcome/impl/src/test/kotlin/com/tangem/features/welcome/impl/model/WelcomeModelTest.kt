@@ -1,5 +1,6 @@
 package com.tangem.features.welcome.impl.model
 
+import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -12,7 +13,9 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.card.ScanCardProcessor
 import com.tangem.domain.card.models.ScanConfig
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.error.UnlockWalletError
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.CanUseBiometryUseCase
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.repository.WalletsRepository
@@ -20,7 +23,6 @@ import com.tangem.domain.wallets.usecase.GetCompletedBackupsUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.NonBiometricUnlockWalletUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.features.welcome.impl.ui.state.WelcomeUM
@@ -34,7 +36,9 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.slot
+import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -58,7 +62,6 @@ internal class WelcomeModelTest {
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase = mockk(relaxed = true)
     private val userWalletsFetcherFactory: UserWalletsFetcher.Factory = mockk()
     private val userWalletsFetcher: UserWalletsFetcher = mockk()
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
     private val scanCardProcessor: ScanCardProcessor = mockk()
     private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles = mockk(relaxed = true)
 
@@ -81,7 +84,6 @@ internal class WelcomeModelTest {
             getCompletedBackupsUseCase,
             userWalletsFetcherFactory,
             userWalletsFetcher,
-            hotWalletFeatureToggles,
             scanCardProcessor,
             onboardingV2FeatureToggles,
         )
@@ -95,10 +97,9 @@ internal class WelcomeModelTest {
     }
 
     @Test
-    fun `GIVEN multiple mobile wallets enabled WHEN add wallet clicked THEN the add wallet sheet is requested`() =
+    fun `GIVEN wallet selection WHEN add wallet clicked THEN the add wallet sheet is requested`() =
         runTest {
             // Arrange
-            setMultipleHotWalletsEnabled(isEnabled = true)
             val model = createModel()
             val sheetRequests = getEmittedValues(model.addWalletSheetRequests)
             sentEvents.clear()
@@ -115,30 +116,9 @@ internal class WelcomeModelTest {
         }
 
     @Test
-    fun `GIVEN multiple mobile wallets disabled WHEN add wallet clicked THEN the card is scanned right away`() =
-        runTest {
-            // Arrange
-            setMultipleHotWalletsEnabled(isEnabled = false)
-            val model = createModel()
-            val sheetRequests = getEmittedValues(model.addWalletSheetRequests)
-            sentEvents.clear()
-
-            // Act
-            model.selectWalletState().addWalletClick()
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(sheetRequests).isEmpty()
-            assertThat(sentEvents).containsExactly(SignIn.ButtonAddWallet(AnalyticsParam.ScreensSources.SignIn))
-            assertThat(capturedScanConfig().analyticsSource).isEqualTo(AnalyticsParam.ScreensSources.SignIn)
-            model.onDestroy()
-        }
-
-    @Test
     fun `GIVEN the add wallet sheet WHEN its card row reports the tap THEN the card is scanned without a new event`() =
         runTest {
             // Arrange
-            setMultipleHotWalletsEnabled(isEnabled = true)
             val model = createModel()
             sentEvents.clear()
 
@@ -152,8 +132,60 @@ internal class WelcomeModelTest {
             model.onDestroy()
         }
 
-    private fun setMultipleHotWalletsEnabled(isEnabled: Boolean) {
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns isEnabled
+    @Test
+    fun `GIVEN wallet unlock in progress WHEN the wallet is tapped again THEN the second tap is ignored`() =
+        runTest {
+            // Arrange
+            val unlockFinished = CompletableDeferred<Unit>()
+            every { coldWallet.walletId } returns walletId
+            every { coldWallet.isLocked } returns true
+            coEvery { nonBiometricUnlockWalletUseCase(walletId, any()) } coAnswers {
+                unlockFinished.await()
+                Either.Right(Unit)
+            }
+            val model = createModel()
+            val onWalletClick = capturedOnWalletClick()
+            sentEvents.clear()
+
+            // Act
+            onWalletClick(walletId)
+            advanceUntilIdle()
+            onWalletClick(walletId)
+            advanceUntilIdle()
+            unlockFinished.complete(Unit)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { nonBiometricUnlockWalletUseCase(walletId, AnalyticsParam.ScreensSources.SignIn) }
+            assertThat(sentEvents.filterIsInstance<SignIn.ButtonWallet>()).hasSize(1)
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN wallet unlock finished WHEN the wallet is tapped again THEN a new unlock starts`() =
+        runTest {
+            // Arrange
+            every { coldWallet.walletId } returns walletId
+            every { coldWallet.isLocked } returns true
+            coEvery { nonBiometricUnlockWalletUseCase(walletId, any()) } returns Either.Left(UnlockWalletError.UserCancelled)
+            val model = createModel()
+            val onWalletClick = capturedOnWalletClick()
+
+            // Act
+            onWalletClick(walletId)
+            advanceUntilIdle()
+            onWalletClick(walletId)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { nonBiometricUnlockWalletUseCase(walletId, AnalyticsParam.ScreensSources.SignIn) }
+            model.onDestroy()
+        }
+
+    private fun capturedOnWalletClick(): (UserWalletId) -> Unit {
+        val onWalletClick = slot<(UserWalletId) -> Unit>()
+        verify { userWalletsFetcherFactory.create(any(), any(), any(), any(), capture(onWalletClick)) }
+        return onWalletClick.captured
     }
 
     private fun capturedScanConfig(): ScanConfig {
@@ -181,7 +213,6 @@ internal class WelcomeModelTest {
             isWalletBackedUpUseCase = isWalletBackedUpUseCase,
             getCompletedBackupsUseCase = getCompletedBackupsUseCase,
             userWalletsFetcherFactory = userWalletsFetcherFactory,
-            hotWalletFeatureToggles = hotWalletFeatureToggles,
             scanCardProcessor = scanCardProcessor,
             messageSender = uiMessageSender,
             onboardingV2FeatureToggles = onboardingV2FeatureToggles,
@@ -191,7 +222,8 @@ internal class WelcomeModelTest {
     }
 
     private companion object {
+        val walletId = UserWalletId("011")
         val walletItem: UserWalletItemUM = mockk()
-        val coldWallet: UserWallet = mockk<UserWallet.Cold>()
+        val coldWallet: UserWallet.Cold = mockk()
     }
 }

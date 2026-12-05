@@ -22,7 +22,6 @@ import com.tangem.security.DeviceSecurityInfoProvider
 import com.tangem.security.isSecurityExposed
 import com.tangem.tap.features.root.RootDetectedWarningComponent
 import com.tangem.tap.features.root.RootWarningContinuation
-import com.tangem.tap.routing.configurator.AppRouterConfig
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import dagger.assisted.Assisted
@@ -38,6 +37,7 @@ import kotlinx.coroutines.launch
 @Suppress("LongParameterList")
 internal class AppStartupGateComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
+    @Assisted private val onGateShown: () -> Unit,
     private val getAppUpdateStateUseCase: GetAppUpdateStateUseCase,
     private val forceUpdateContinuation: ForceUpdateContinuation,
     private val forceUpdateComponentFactory: ForceUpdateComponent.Factory,
@@ -45,7 +45,6 @@ internal class AppStartupGateComponent @AssistedInject constructor(
     private val rootWarningContinuation: RootWarningContinuation,
     private val settingsRepository: SettingsRepository,
     private val securityInfoProvider: DeviceSecurityInfoProvider,
-    private val appRouterConfig: AppRouterConfig,
 ) : AppComponentContext by context, ComposableContentComponent {
 
     private val slotNavigation = SlotNavigation<GateConfig>()
@@ -95,8 +94,8 @@ internal class AppStartupGateComponent @AssistedInject constructor(
     }
 
     private fun showGate(config: GateConfig) {
-        // The gate overlay is drawn on top of the splash, so mark navigation initialized to dismiss the splash.
-        appRouterConfig.initializedState.value = true
+        // The gate overlay is drawn on top of the splash, so the splash can go
+        onGateShown()
         slotNavigation.activate(config)
     }
 
@@ -133,6 +132,6 @@ internal class AppStartupGateComponent @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(context: AppComponentContext): AppStartupGateComponent
+        fun create(context: AppComponentContext, onGateShown: () -> Unit): AppStartupGateComponent
     }
 }

@@ -18,6 +18,7 @@ dependencies {
     api(projects.features.onramp.api)
     implementation(projects.features.marketing.api)
     implementation(projects.features.wallet.api)
+    implementation(projects.features.tokendetails.api)
     implementation(projects.domain.marketing)
     implementation(projects.domain.marketing.models)
 

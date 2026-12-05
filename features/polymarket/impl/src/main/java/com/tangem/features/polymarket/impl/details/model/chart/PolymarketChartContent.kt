@@ -23,7 +23,7 @@ data class PolymarketChartContent internal constructor(
     val lifetime: PolymarketMarketLifetime,
     val isComplementaryPair: Boolean,
     private val candidateKeys: Set<PolymarketChartOutcome.Key>,
-    private val moneylineConditions: Set<String>?,
+    private val isMoneyline: Boolean,
     val localizedTitles: Map<String, TextReference> = emptyMap(),
 ) {
     val isClosed: Boolean get() = lifetime.isClosed
@@ -34,24 +34,25 @@ data class PolymarketChartContent internal constructor(
     companion object {
         private const val MAX_SERIES = 4
         private const val BINARY_OUTCOMES = 2
+        private const val MONEYLINE_MARKET_TYPE = "moneyline"
         private val PALETTE = listOf(SeriesColor.Blue, SeriesColor.Green, SeriesColor.Red, SeriesColor.Yellow)
 
         /**
-         * [moneylineConditionIds] must come from confirmed market classification, never from gameId/teams.
-         * A null value selects ordinary markets; a supplied set restricts selection to those conditions.
+         * Moneyline markets are charted alone when the event has any; the BFF names them, so a market is never
+         * taken for one by gameId, teams or its title.
          * Passing [previous] keeps the selected outcomes and their colors stable as probabilities change.
          */
         fun create(
             event: PolymarketEvent,
             nowMillis: Long,
-            moneylineConditionIds: Set<String>? = null,
             previous: PolymarketChartContent? = null,
         ): PolymarketChartContent {
-            val conditions = moneylineConditionIds?.map { it.lowercase(Locale.ROOT) }?.toSet()
             val openMarkets = event.markets.filter { it.status != PolymarketStatus.CLOSED }
-            val markets = openMarkets.ifEmpty { event.markets }.sortedBy { it.orderIndex }.filter {
-                it.eventId == event.id && (conditions == null || it.conditionId?.lowercase(Locale.ROOT) in conditions)
-            }
+            val eventMarkets = openMarkets.ifEmpty { event.markets }.sortedBy { it.orderIndex }
+                .filter { it.eventId == event.id }
+            val moneyline = eventMarkets.filter { it.sportsMarketType == MONEYLINE_MARKET_TYPE }
+            val isMoneyline = moneyline.isNotEmpty()
+            val markets = moneyline.ifEmpty { eventMarkets }
             val isSingle = event.totalMarketsCount == 1
             val candidates = markets.flatMap { market ->
                 market.chartOutcomes(isSingle).map { outcome ->
@@ -60,7 +61,7 @@ data class PolymarketChartContent internal constructor(
             }.filter { it.outcome.assetId.isNotBlank() }.distinctBy { it.key }
             val keys = candidates.map { it.key }.toSet()
             val retained = previous?.takeIf {
-                it.eventId == event.id && it.candidateKeys == keys && it.moneylineConditions == conditions
+                it.eventId == event.id && it.candidateKeys == keys && it.isMoneyline == isMoneyline
             }?.outcomes
             val byKey = candidates.associateBy { it.key }
             val selected = retained?.takeIf { it.isNotEmpty() && it.all { line -> line.key in byKey } }
@@ -78,7 +79,7 @@ data class PolymarketChartContent internal constructor(
                 selected = selected,
                 candidates = candidates,
                 retained = retained,
-                isMoneyline = conditions != null,
+                isMoneyline = isMoneyline,
             )
             return PolymarketChartContent(
                 eventId = event.id,
@@ -88,7 +89,7 @@ data class PolymarketChartContent internal constructor(
                 lifetime = lifetime,
                 isComplementaryPair = isComplementaryPair(selected, selectedMarkets),
                 candidateKeys = keys,
-                moneylineConditions = conditions,
+                isMoneyline = isMoneyline,
             )
         }
 

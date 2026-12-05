@@ -133,12 +133,22 @@ sealed class Basic(
     /**
      * Tracks the user invoking the "Request Support" email flow from various screens of the app.
      */
-    class ButtonSupport(source: AnalyticsParam.ScreensSources) : Basic(
+    class ButtonSupport private constructor(params: Map<String, String>) : Basic(
         event = "Request Support",
-        params = mapOf(
-            AnalyticsParam.SOURCE to source.value,
-        ),
-    ), CriticalEvent
+        params = params,
+    ), CriticalEvent {
+
+        constructor(source: AnalyticsParam.ScreensSources) : this(
+            params = mapOf(AnalyticsParam.SOURCE to source.value),
+        )
+
+        constructor(sourceId: String, destination: String) : this(
+            params = mapOf(
+                AnalyticsParam.SOURCE to sourceId,
+                AnalyticsParam.DESTINATION to destination,
+            ),
+        )
+    }
 
     /**
      * Tracks loading of the user's total balance after sign-in. Reports whether the balance is

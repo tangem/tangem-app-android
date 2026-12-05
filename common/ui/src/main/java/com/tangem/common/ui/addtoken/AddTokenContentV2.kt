@@ -27,13 +27,10 @@ import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.token.state.TokenItemState
-import com.tangem.core.ui.ds.button.PrimaryTangemButton
-import com.tangem.core.ui.ds.button.TangemButtonIconPosition
-import com.tangem.core.ui.ds.button.TangemButtonShape
-import com.tangem.core.ui.ds.button.TangemButtonSize
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -169,36 +166,22 @@ private fun NetworkRow(state: AddTokenUM.Network, modifier: Modifier = Modifier)
 @Composable
 private fun AddButton(state: AddTokenUM.Button, modifier: Modifier = Modifier) {
     val isIconExists = state.isEnabled && state.isTangemIconVisible
-    PrimaryTangemButton(
+    TangemButton(
         modifier = modifier,
+        variant = TangemButton.Variant.Primary,
+        size = TangemButton.Size.X12,
+        isLoading = state.shouldShowProgress,
+        isEnabled = state.isEnabled,
+        iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_tangem_24).takeIf { isIconExists },
         text = state.text,
         onClick = state.onConfirmClick,
-        tangemIconUM = if (isIconExists) {
-            TangemIconUM.Icon(
-                iconRes = R.drawable.ic_tangem_24,
-                tintReference = {
-                    if (state.isEnabled) {
-                        TangemTheme.colors3.icon.inverse
-                    } else {
-                        TangemTheme.colors3.icon.tertiary
-                    }
-                },
-            )
-        } else {
-            null
-        },
-        iconPosition = TangemButtonIconPosition.Start,
-        isEnabled = state.isEnabled,
-        size = TangemButtonSize.X12,
-        shape = TangemButtonShape.Rounded,
-        isLoading = state.shouldShowProgress,
     )
 }
 
 @Preview(widthDp = 360, showBackground = true)
 @Preview(widthDp = 360, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun Preview(@PreviewParameter(PreviewProvider::class) state: AddTokenUM) {
+private fun Preview(@PreviewParameter(AddTokenPreviewProvider::class) state: AddTokenUM) {
     TangemThemePreviewRedesign {
         Box(
             modifier = Modifier

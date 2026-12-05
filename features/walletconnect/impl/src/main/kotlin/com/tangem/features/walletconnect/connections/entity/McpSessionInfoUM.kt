@@ -11,6 +11,7 @@ internal data class McpSessionInfoUM(
     val connectedAt: String,
     val wallet: PortfolioSelectUM,
     val isRevoking: Boolean,
+    val onIntentsHistoryClick: (() -> Unit)?,
     val onRevokeClick: () -> Unit,
     val onDismiss: () -> Unit,
 ) : TangemBottomSheetConfigContent

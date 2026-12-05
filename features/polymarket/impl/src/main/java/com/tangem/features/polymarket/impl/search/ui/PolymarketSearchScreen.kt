@@ -48,6 +48,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_search_20
+import com.tangem.features.polymarket.impl.common.feed.ui.PolymarketVisibleEventsEffect
 import com.tangem.features.polymarket.impl.common.ui.PolymarketLoadMoreEffect
 import com.tangem.features.polymarket.impl.common.ui.PolymarketLoadingState
 import com.tangem.features.polymarket.impl.common.ui.PolymarketNextPageLoader
@@ -69,7 +70,12 @@ private const val KEY_STATUS = "status"
  * focus as the screen opens — the keyboard is the primary tool here.
  */
 @Composable
-internal fun PolymarketSearchScreen(state: PolymarketSearchUM, onLoadMore: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PolymarketSearchScreen(
+    state: PolymarketSearchUM,
+    onLoadMore: () -> Unit,
+    onVisibleEventsChange: (Set<String>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -79,7 +85,13 @@ internal fun PolymarketSearchScreen(state: PolymarketSearchUM, onLoadMore: () ->
     // window, where haze cannot sample from here. A local provider keeps the source and the glass of
     // this screen in one window.
     ProvideHaze {
-        SearchLayout(state = state, onLoadMore = onLoadMore, focusRequester = focusRequester, modifier = modifier)
+        SearchLayout(
+            state = state,
+            onLoadMore = onLoadMore,
+            onVisibleEventsChange = onVisibleEventsChange,
+            focusRequester = focusRequester,
+            modifier = modifier,
+        )
     }
 }
 
@@ -87,6 +99,7 @@ internal fun PolymarketSearchScreen(state: PolymarketSearchUM, onLoadMore: () ->
 private fun SearchLayout(
     state: PolymarketSearchUM,
     onLoadMore: () -> Unit,
+    onVisibleEventsChange: (Set<String>) -> Unit,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
@@ -125,6 +138,7 @@ private fun SearchLayout(
                 is PolymarketSearchUM.ContentUM.Results -> ResultsList(
                     content = state.content,
                     onLoadMore = onLoadMore,
+                    onVisibleEventsChange = onVisibleEventsChange,
                 )
             }
         }
@@ -161,10 +175,20 @@ private fun SearchField(state: PolymarketSearchUM, focusRequester: FocusRequeste
 }
 
 @Composable
-private fun ResultsList(content: PolymarketSearchUM.ContentUM.Results, onLoadMore: () -> Unit) {
+private fun ResultsList(
+    content: PolymarketSearchUM.ContentUM.Results,
+    onLoadMore: () -> Unit,
+    onVisibleEventsChange: (Set<String>) -> Unit,
+) {
     val listState = rememberLazyListState()
 
     PolymarketLoadMoreEffect(listState = listState, onLoadMore = onLoadMore)
+    PolymarketVisibleEventsEffect(
+        listState = listState,
+        feedKey = Unit,
+        onVisibleEventsChange = onVisibleEventsChange,
+        excludedKeys = setOf(KEY_RESULTS_HEADER, KEY_STATUS),
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -265,6 +289,7 @@ private fun PolymarketSearchScreenInitialPreview() {
         PolymarketSearchScreen(
             state = previewState(content = PolymarketSearchUM.ContentUM.Initial),
             onLoadMore = {},
+            onVisibleEventsChange = {},
         )
     }
 }
@@ -288,6 +313,7 @@ private fun PolymarketSearchScreenResultsPreview() {
                 ),
             ),
             onLoadMore = {},
+            onVisibleEventsChange = {},
         )
     }
 }
@@ -311,6 +337,7 @@ private fun PolymarketSearchScreenNextPageErrorPreview() {
                 ),
             ),
             onLoadMore = {},
+            onVisibleEventsChange = {},
         )
     }
 }
@@ -329,6 +356,7 @@ private fun PolymarketSearchScreenNothingFoundPreview() {
         PolymarketSearchScreen(
             state = previewState(content = PolymarketSearchUM.ContentUM.NothingFound, query = "Saburo Arasaka"),
             onLoadMore = {},
+            onVisibleEventsChange = {},
         )
     }
 }

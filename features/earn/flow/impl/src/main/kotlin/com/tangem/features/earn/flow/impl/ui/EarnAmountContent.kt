@@ -34,7 +34,7 @@ internal fun EarnAmountContent(
         topBar = { TopBar(state = state, onBack = onBack, onClose = onClose) },
         bottom = {
             if (state.percents.isNotEmpty()) EarnPercentButtons(items = state.percents)
-            EarnFlowButton(button = state.primary, modifier = Modifier.fillMaxWidth())
+            TangemButton(buttonUM = state.primary, modifier = Modifier.fillMaxWidth())
         },
         modifier = modifier,
     ) { contentPadding ->

@@ -2,17 +2,31 @@ package com.tangem.features.tokenreceive.entity
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.res.generated.assets.il_exchange_binance
+import com.tangem.core.ui.res.generated.assets.il_exchange_bybit
+import com.tangem.core.ui.res.generated.assets.il_exchange_coinbase
+import com.tangem.core.ui.res.generated.assets.il_exchange_coinspot
+import com.tangem.core.ui.res.generated.assets.il_exchange_crypto
+import com.tangem.core.ui.res.generated.assets.il_exchange_kraken
+import com.tangem.core.ui.res.generated.assets.il_exchange_mexc
+import com.tangem.core.ui.res.generated.assets.il_exchange_okx
+import com.tangem.core.ui.res.generated.assets.il_exchange_robinhood
+import com.tangem.core.ui.res.generated.assets.il_exchange_uphold
+import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.domain.models.Asset
 import com.tangem.domain.models.TokenReceiveType
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
+import com.tangem.features.tokenreceive.createCoin
+import com.tangem.features.tokenreceive.createToken
+import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperExchangeIconUM
+import com.tangem.features.tokenreceive.ui.state.HowToReceiveUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveScreenUM
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.collections.immutable.persistentListOf
@@ -22,6 +36,55 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 internal class ReceiveScreenStateFactoryTest {
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class HowToReceive {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN asset and helper flag WHEN create THEN how to receive row shown only for currencies`(
+            model: ReceiveHelperModel,
+        ) {
+            // Arrange
+            val onHowToReceiveClick = {}
+            val factory = createFactory(
+                currency = createCoin(Blockchain.Bitcoin),
+                asset = model.asset,
+                shouldShowReceiveHelper = model.shouldShowReceiveHelper,
+            )
+
+            // Act
+            val actual = factory.createScreen(addresses = emptyList(), onHowToReceiveClick = onHowToReceiveClick)
+
+            // Assert
+            assertThat(actual.howToReceive).isEqualTo(
+                HowToReceiveUM(
+                    icons = persistentListOf(
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_coinbase),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_robinhood),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_kraken),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_binance),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_crypto),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_uphold),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_okx),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_mexc),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_coinspot),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_bybit),
+                    ),
+                    onClick = onHowToReceiveClick,
+                ).takeIf { model.isShown },
+            )
+        }
+
+        private fun provideTestModels() = listOf(
+            ReceiveHelperModel(asset = Asset.Currency, shouldShowReceiveHelper = true, isShown = true),
+            ReceiveHelperModel(asset = Asset.NFT, shouldShowReceiveHelper = true, isShown = false),
+            ReceiveHelperModel(asset = Asset.Currency, shouldShowReceiveHelper = false, isShown = false),
+        )
+    }
+
+    data class ReceiveHelperModel(val asset: Asset, val shouldShowReceiveHelper: Boolean, val isShown: Boolean)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -273,12 +336,14 @@ internal class ReceiveScreenStateFactoryTest {
         onCopyAddressClick: (ReceiveAddress) -> Unit = {},
         onCopySelectedAddressClick: () -> Unit = {},
         onCopyEnsClick: (ReceiveAddress) -> Unit = {},
+        onHowToReceiveClick: () -> Unit = {},
     ): ReceiveScreenUM = create(
         addresses = addresses,
         onCopyAddressClick = onCopyAddressClick,
         onCopySelectedAddressClick = onCopySelectedAddressClick,
         onCopyEnsClick = onCopyEnsClick,
         onAddressPageChange = {},
+        onHowToReceiveClick = onHowToReceiveClick,
     )
 
     private fun ReceiveScreenUM.texts() = ScreenTexts(
@@ -309,61 +374,15 @@ internal class ReceiveScreenStateFactoryTest {
         asset: Asset = Asset.Currency,
         type: TokenReceiveType = TokenReceiveType.Default,
         tokenName: String = currency.symbol,
+        shouldShowReceiveHelper: Boolean = true,
     ) = ReceiveScreenStateFactory(
         cryptoCurrency = currency,
         asset = asset,
         type = type,
         tokenName = tokenName,
         shouldShowMemoDisclaimer = true,
+        shouldShowReceiveHelper = shouldShowReceiveHelper,
         iconState = CurrencyIconState.Loading,
         warnings = persistentListOf(),
-    )
-
-    private fun createCoin(
-        blockchain: Blockchain,
-        extrasType: Network.TransactionExtrasType = Network.TransactionExtrasType.NONE,
-    ): CryptoCurrency.Coin = CryptoCurrency.Coin(
-        id = createId(blockchain, CryptoCurrency.ID.Prefix.COIN_PREFIX),
-        network = createNetwork(blockchain, Network.StandardType.Unspecified(blockchain.name), extrasType),
-        name = blockchain.fullName,
-        symbol = blockchain.currency,
-        decimals = 8,
-        iconUrl = null,
-        isCustom = false,
-    )
-
-    private fun createToken(blockchain: Blockchain, standardType: Network.StandardType): CryptoCurrency.Token =
-        CryptoCurrency.Token(
-            id = createId(blockchain, CryptoCurrency.ID.Prefix.TOKEN_PREFIX),
-            network = createNetwork(blockchain, standardType, Network.TransactionExtrasType.NONE),
-            name = "Tether",
-            symbol = "USDT",
-            decimals = 6,
-            iconUrl = null,
-            isCustom = false,
-            contractAddress = "0xdac17f958d2ee523a2206206994597c13d831ec7",
-        )
-
-    private fun createId(blockchain: Blockchain, prefix: CryptoCurrency.ID.Prefix) = CryptoCurrency.ID(
-        prefix = prefix,
-        body = CryptoCurrency.ID.Body.NetworkId(blockchain.toNetworkId()),
-        suffix = CryptoCurrency.ID.Suffix.RawID(blockchain.id),
-    )
-
-    private fun createNetwork(
-        blockchain: Blockchain,
-        standardType: Network.StandardType,
-        extrasType: Network.TransactionExtrasType,
-    ) = Network(
-        id = Network.ID(value = blockchain.toNetworkId(), derivationPath = Network.DerivationPath.None),
-        name = blockchain.fullName,
-        currencySymbol = blockchain.currency,
-        derivationPath = Network.DerivationPath.None,
-        isTestnet = false,
-        standardType = standardType,
-        hasFiatFeeRate = true,
-        canHandleTokens = true,
-        transactionExtrasType = extrasType,
-        nameResolvingType = Network.NameResolvingType.NONE,
     )
 }

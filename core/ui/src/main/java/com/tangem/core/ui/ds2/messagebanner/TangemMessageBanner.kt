@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -50,7 +51,7 @@ import com.tangem.core.ui.test.NotificationTestTags
  * Design-system v2 (DS3) **Message Banner** — low-level slot API: a [content] block above an
  * optional action-button row. For the common title/description layout, prefer the `title` overload.
  *
- * Version: 1.3.0
+ * Version: 1.3.1
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=5475-7680&m=dev)
  *
@@ -115,7 +116,7 @@ fun TangemMessageBanner(
  * Design-system v2 (DS3) **Message Banner** — title/description header with optional slots and an
  * action-button row.
  *
- * Version: 1.3.0
+ * Version: 1.3.1
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=5475-7680&m=dev)
  *
@@ -132,6 +133,9 @@ fun TangemMessageBanner(
  * @param slotStart Leading slot before the title. `null` hides it.
  * @param slotEnd Trailing slot after the title (e.g. the [CloseButton] preset). `null` hides it.
  * @param extraBottomSlot Slot under the description, inside the text column.
+ * @param titleStyle Text style of the [title]. Defaults to `body.medium`; the color stays `text.primary`.
+ * @param descriptionStyle Text style of the [description]. Defaults to `caption.medium`; the color stays
+ * `text.secondary`.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -148,6 +152,8 @@ fun TangemMessageBanner(
     slotStart: (@Composable () -> Unit)? = null,
     slotEnd: (@Composable () -> Unit)? = null,
     extraBottomSlot: (@Composable ColumnScope.() -> Unit)? = null,
+    titleStyle: TextStyle = TangemTheme.typography3.body.medium,
+    descriptionStyle: TextStyle = TangemTheme.typography3.caption.medium,
 ) {
     TangemMessageBanner(
         modifier = modifier,
@@ -164,6 +170,8 @@ fun TangemMessageBanner(
             slotStart = slotStart,
             slotEnd = slotEnd,
             extraBottomSlot = extraBottomSlot,
+            titleStyle = titleStyle,
+            descriptionStyle = descriptionStyle,
         )
     }
 }
@@ -207,6 +215,8 @@ fun TangemMessageBanner(
                 null
             },
             extraBottomSlot = extraBottomSlot,
+            titleStyle = TangemTheme.typography3.body.medium,
+            descriptionStyle = TangemTheme.typography3.caption.medium,
         )
     }
 }
@@ -220,6 +230,8 @@ private fun MessageBannerContentRow(
     slotStart: (@Composable () -> Unit)?,
     slotEnd: (@Composable () -> Unit)?,
     extraBottomSlot: (@Composable ColumnScope.() -> Unit)?,
+    titleStyle: TextStyle,
+    descriptionStyle: TextStyle,
 ) {
     val textWrapper: @Composable (Modifier) -> Unit = { textModifier ->
         MessageBannerTextWrapper(
@@ -228,6 +240,8 @@ private fun MessageBannerContentRow(
             description = description,
             contentAlign = contentAlign,
             extraBottomSlot = extraBottomSlot,
+            titleStyle = titleStyle,
+            descriptionStyle = descriptionStyle,
         )
     }
     when (contentAlign) {
@@ -251,12 +265,15 @@ private fun MessageBannerContentRow(
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun MessageBannerTextWrapper(
     title: TextReference,
     description: TextReference?,
     contentAlign: TangemMessageBanner.ContentAlign,
     extraBottomSlot: (@Composable ColumnScope.() -> Unit)?,
+    titleStyle: TextStyle,
+    descriptionStyle: TextStyle,
     modifier: Modifier = Modifier,
 ) {
     val isCenter = contentAlign == TangemMessageBanner.ContentAlign.Center
@@ -268,7 +285,7 @@ private fun MessageBannerTextWrapper(
     ) {
         Text(
             text = title.resolveAnnotatedReference(),
-            style = TangemTheme.typography3.body.medium,
+            style = titleStyle,
             color = TangemTheme.colors3.text.primary,
             textAlign = textAlign,
             maxLines = 3,
@@ -278,7 +295,7 @@ private fun MessageBannerTextWrapper(
         if (description != null) {
             Text(
                 text = description.resolveAnnotatedReference(),
-                style = TangemTheme.typography3.caption.medium,
+                style = descriptionStyle,
                 color = TangemTheme.colors3.text.secondary,
                 textAlign = textAlign,
                 modifier = Modifier.testTag(NotificationTestTags.MESSAGE),
@@ -332,7 +349,7 @@ private fun MessageBannerButtons(
 /** Public API surface of [TangemMessageBanner]. */
 object TangemMessageBanner {
 
-    val version = DsVersion(major = 1, minor = 3, patch = 0)
+    val version = DsVersion(major = 1, minor = 3, patch = 1)
 
     /** Visual appearance — background color + glow ring color. */
     enum class Variant {

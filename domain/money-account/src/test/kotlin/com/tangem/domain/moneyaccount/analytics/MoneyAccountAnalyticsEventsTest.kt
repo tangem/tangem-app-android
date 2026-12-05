@@ -357,11 +357,11 @@ internal class MoneyAccountAnalyticsEventsTest {
             ),
             EventModel(
                 event = MoneyAccountAnalyticsEvents.SendConfirmed(
-                    amountUsdc = BigDecimal("25.5"),
+                    amountBand = AmountBand.FROM_10_TO_100,
                     method = SendMethod.BANK_TRANSFER_SPEI,
                 ),
                 expectedId = "[VA Transfer] VA Send Confirmed",
-                expectedParams = mapOf("amount_usdc" to "25.5", "method" to "bank_transfer_spei"),
+                expectedParams = mapOf("amount_band" to "10-100", "method" to "bank_transfer_spei"),
             ),
             EventModel(
                 event = MoneyAccountAnalyticsEvents.SendFailed(

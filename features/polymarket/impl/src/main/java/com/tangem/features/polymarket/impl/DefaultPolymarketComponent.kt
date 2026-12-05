@@ -84,6 +84,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
     init {
         childStack.subscribe(lifecycle) { stack ->
             model.onSettledWalletChanged(stack.items.map { it.configuration }.settledUserWalletId)
+            model.onMainWalletChanged((stack.active.configuration as? PolymarketRoute.Main)?.userWalletId)
         }
         lifecycle.subscribe(
             onStart = { model.onVisibilityChanged(isVisible = true) },
@@ -134,7 +135,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
         is PolymarketRoute.FastTrading -> createFastTrading(configuration, factoryContext)
         is PolymarketRoute.EventDetails -> configuration.createEventDetailsComponent(
             context = factoryContext,
-            isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+            toggles = polymarketFeatureToggles,
         )
         is PolymarketRoute.PlacePrediction -> PlacePredictionComponent(
             appComponentContext = factoryContext,
@@ -155,6 +156,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
                 userWalletId = configuration.userWalletId,
                 positionId = configuration.positionId,
                 marketId = configuration.marketId,
+                closesAtMillis = configuration.closesAtMillis,
             ),
         )
         is PolymarketRoute.Search -> PolymarketSearchComponent(
@@ -178,7 +180,11 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
     private fun createCategory(configuration: PolymarketRoute.Category, factoryContext: AppComponentContext) =
         PolymarketCategoryComponent(
             context = factoryContext,
-            params = PolymarketCategoryComponent.Params(configuration.userWalletId, configuration.category),
+            params = PolymarketCategoryComponent.Params(
+                userWalletId = configuration.userWalletId,
+                category = configuration.category,
+                subcategoryId = configuration.subcategoryId,
+            ),
         )
 
     private fun createFastTrading(

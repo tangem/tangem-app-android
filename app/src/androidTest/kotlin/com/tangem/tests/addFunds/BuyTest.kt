@@ -35,7 +35,7 @@ class BuyTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add Funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Click on $token in Wallet list") {
                 onAddFundsBottomSheet { userTokenWithTitle(token).clickWithAssertion() }
@@ -66,7 +66,7 @@ class BuyTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add Funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Click on $token in the market list") {
                 onAddFundsBottomSheet { trendingTokenWithTitle(token).clickWithAssertion() }
@@ -79,7 +79,7 @@ class BuyTest : BaseTestCase() {
             }
             // The main-screen portfolio comes from the accounts endpoint, which the save never updates.
             step("Click on 'Add Funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Verify token $token in Wallet list") {
                 flakySafely { onAddFundsBottomSheet { userTokenWithTitle(token).assertIsDisplayed() } }
@@ -101,7 +101,7 @@ class BuyTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add Funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Assert 'Choose token' title is displayed") {
                 onChooseTokenBottomSheet { title.assertIsDisplayed() }
@@ -134,7 +134,7 @@ class BuyTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add Funds' button") {
-                onMainScreen { addFundsButton.clickWithAssertion() }
+                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
             }
             step("Assert 'Choose token' title is displayed") {
                 onChooseTokenBottomSheet { title.assertIsDisplayed() }

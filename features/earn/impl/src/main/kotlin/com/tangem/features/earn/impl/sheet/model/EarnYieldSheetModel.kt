@@ -1,6 +1,5 @@
 package com.tangem.features.earn.impl.sheet.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -12,6 +11,7 @@ import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.earn.EarnProductId
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.impl.HostEarnNavigator
 import com.tangem.features.earn.impl.analytics.EarnBannerAnalyticsEvent
 import com.tangem.features.earn.impl.overview.EarnProductSummarySupplier
@@ -53,16 +53,14 @@ internal class EarnYieldSheetModel @Inject constructor(
 
     private val params: EarnYieldSheetComponent.Params = paramsContainer.require()
 
-    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency)
-
     private val navigator = HostEarnNavigator(
         router = router,
         userWalletId = params.userWalletId,
         cryptoCurrency = params.cryptoCurrency,
-        source = AppRoute.EarnEntry.Source.YieldSheet,
+        source = EarnFeatureEntry.Source.YieldSheet,
     )
 
-    /** One handler per product for the lifetime of the sheet: a handler may keep state between clicks. */
+    /** One handler per offer for the lifetime of the sheet: a handler may keep state between clicks. */
     private val handlers = mutableMapOf<EarnProductId, EarnActionHandler>()
 
     /** `null` until the status is known, and when the wallet has no status for the currency. */
@@ -97,7 +95,10 @@ internal class EarnYieldSheetModel @Inject constructor(
 
         sendRowClicked(product, productId)
         handlers
-            .getOrPut(productId) { product.actionHandler(productParams, navigator) }
+            .getOrPut(productId) {
+                val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency, productId)
+                product.actionHandler(productParams, navigator)
+            }
             .onActionClick(action)
         params.callback.onDismiss()
     }

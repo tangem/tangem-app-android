@@ -71,6 +71,18 @@ internal class SendIntentModificationTest {
             sent = asAsked.copy(recipient = SOLANA_ADDRESS.lowercase(), networkRawId = "solana"),
             expected = true,
         ),
+        ModificationModel(
+            description = "ENS recipient resolved to the sent address",
+            intent = intent.copy(destinationAddress = ENS_NAME),
+            sent = asAsked.copy(enteredRecipient = ENS_NAME),
+            expected = false,
+        ),
+        ModificationModel(
+            description = "ENS recipient replaced by another name",
+            intent = intent.copy(destinationAddress = ENS_NAME),
+            sent = asAsked.copy(recipient = OTHER_EVM_ADDRESS, enteredRecipient = "other.eth"),
+            expected = true,
+        ),
         ModificationModel("memo added", intent, asAsked.copy(memo = "memo-7"), expected = true),
         ModificationModel("empty memo for none", intent, asAsked.copy(memo = ""), expected = false),
     )
@@ -78,6 +90,7 @@ internal class SendIntentModificationTest {
     private companion object {
         const val EVM_ADDRESS = "0x52908400098527886E0F7030069857D2E4169EE7"
         const val OTHER_EVM_ADDRESS = "0x8617E340B3D01FA5F11F306F4090FD50E238070D"
+        const val ENS_NAME = "vitalik.eth"
         const val SOLANA_ADDRESS = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"
     }
 }

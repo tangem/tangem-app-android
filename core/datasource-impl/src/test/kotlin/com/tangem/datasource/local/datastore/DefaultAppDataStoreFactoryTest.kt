@@ -2,20 +2,15 @@ package com.tangem.datasource.local.datastore
 
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.adapter
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
-import com.tangem.core.configtoggle.FeatureToggles
-import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.core.local.datastore.DeleteObsoleteFileMigration
 import com.tangem.core.local.datastore.KotlinxDataStoreSerializer
 import com.tangem.core.remote.json.NetworkJsonFactory
-import com.tangem.datasource.utils.MoshiDataStoreSerializer
 import com.tangem.datasource.utils.create
-import com.tangem.datasource.utils.listTypes
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.AppCoroutineScope
 import io.mockk.every
@@ -26,17 +21,16 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
-
-@JsonClass(generateAdapter = true)
-data class SampleDto(val id: String)
 
 @Serializable
 data class SampleSerializable(val id: String)
@@ -51,7 +45,6 @@ internal class DefaultAppDataStoreFactoryTest {
     @TempDir
     lateinit var tempDir: File
 
-    private val moshi = Moshi.Builder().build()
     private val scope = object : AppCoroutineScope {
         override val coroutineContext = Dispatchers.IO + SupervisorJob()
     }
@@ -63,13 +56,11 @@ internal class DefaultAppDataStoreFactoryTest {
         }
     }
     private val context: Context = mockk()
-    private val featureTogglesManager: FeatureTogglesManager = mockk()
     private val factory = DefaultAppDataStoreFactory(
         context = context,
         analyticsExceptionHandler = analyticsExceptionHandler,
         appScope = scope,
         json = NetworkJsonFactory.create(),
-        featureTogglesManager = featureTogglesManager,
     )
 
     @BeforeEach
@@ -77,7 +68,6 @@ internal class DefaultAppDataStoreFactoryTest {
         // context.dataStoreFile(name) resolves File(applicationContext.filesDir, "datastore/name").
         every { context.applicationContext } returns context
         every { context.filesDir } returns tempDir
-        every { featureTogglesManager.isFeatureEnabled(KOTLINX_DATASTORE_TOGGLE) } returns true
     }
 
     @AfterEach
@@ -90,7 +80,10 @@ internal class DefaultAppDataStoreFactoryTest {
         // Arrange
         val file = File(tempDir, "corrupted_list").apply { writeText("}{ definitely not json") }
         val store = factory.create(
-            serializer = MoshiDataStoreSerializer(moshi, listTypes<String>(), defaultValue = listOf("default")),
+            serializer = KotlinxDataStoreSerializer(
+                defaultValue = listOf("default"),
+                serializer = ListSerializer(String.serializer()),
+            ),
             scope = scope,
             produceFile = { file },
         )
@@ -112,7 +105,10 @@ internal class DefaultAppDataStoreFactoryTest {
         // Arrange — mirrors AccountsResponseStore, whose default value is null
         val file = File(tempDir, "corrupted_nullable").apply { writeText("  garbage bytes") }
         val store = factory.create(
-            serializer = MoshiDataStoreSerializer(defaultValue = null, adapter = moshi.adapter<SampleDto?>()),
+            serializer = KotlinxDataStoreSerializer(
+                defaultValue = null,
+                serializer = SampleSerializable.serializer().nullable,
+            ),
             scope = scope,
             produceFile = { file },
         )
@@ -130,7 +126,10 @@ internal class DefaultAppDataStoreFactoryTest {
         // Arrange
         val file = File(tempDir, "valid_list").apply { writeText("""["a","b"]""") }
         val store = factory.create(
-            serializer = MoshiDataStoreSerializer(moshi, listTypes<String>(), defaultValue = emptyList<String>()),
+            serializer = KotlinxDataStoreSerializer(
+                defaultValue = emptyList(),
+                serializer = ListSerializer(String.serializer()),
+            ),
             scope = scope,
             produceFile = { file },
         )
@@ -148,7 +147,10 @@ internal class DefaultAppDataStoreFactoryTest {
         // Arrange
         val obsolete = File(tempDir, "obsolete_list").apply { writeText("[]") }
         val store = factory.create(
-            serializer = MoshiDataStoreSerializer(moshi, listTypes<String>(), defaultValue = emptyList<String>()),
+            serializer = KotlinxDataStoreSerializer(
+                defaultValue = emptyList(),
+                serializer = ListSerializer(String.serializer()),
+            ),
             scope = scope,
             produceFile = { File(tempDir, "migrated_list") },
             migrations = listOf(DeleteObsoleteFileMigration { obsolete }),
@@ -223,33 +225,6 @@ internal class DefaultAppDataStoreFactoryTest {
             assertThat(dataStoreFile("written").readText()).isEqualTo(LegacyFormat.MOSHI.encode(value))
         }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN kotlinx DataStore toggle WHEN isKotlinxDataStoreEnabled THEN reflects the toggle`(isEnabled: Boolean) {
-        // Arrange
-        every { featureTogglesManager.isFeatureEnabled(KOTLINX_DATASTORE_TOGGLE) } returns isEnabled
-
-        // Act
-        val actual = factory.isKotlinxDataStoreEnabled
-
-        // Assert
-        assertThat(actual).isEqualTo(isEnabled)
-    }
-
-    @Test
-    fun `GIVEN toggle disabled WHEN value with null field written via fileName overload THEN null is written`() =
-        runBlocking {
-            // Arrange
-            every { featureTogglesManager.isFeatureEnabled(KOTLINX_DATASTORE_TOGGLE) } returns false
-            val store = factory.create(defaultValue = DEFAULT_SAMPLE, fileName = "written_toggle_off")
-
-            // Act
-            store.updateData { SampleNullableDto(id = "a", note = null) }
-
-            // Assert
-            assertThat(dataStoreFile("written_toggle_off").readText()).isEqualTo("""{"id":"a","note":null}""")
-        }
-
     /** Mirrors `Context.dataStoreFile`, which the production factory resolves the file name with. */
     private fun dataStoreFile(fileName: String): File {
         return File(tempDir, "datastore/$fileName").apply { parentFile.mkdirs() }
@@ -282,7 +257,6 @@ internal class DefaultAppDataStoreFactoryTest {
 
     companion object {
 
-        val KOTLINX_DATASTORE_TOGGLE = FeatureToggles.AND_18288_KOTLINX_DATASTORE_ENABLED
         val DEFAULT_SAMPLE = SampleNullableDto(id = "default", note = null)
         val legacyMoshi: Moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
 

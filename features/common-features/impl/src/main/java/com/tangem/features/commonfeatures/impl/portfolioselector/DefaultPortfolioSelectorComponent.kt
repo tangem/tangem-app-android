@@ -12,10 +12,13 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.SpacerH16
 import com.tangem.core.ui.components.bottomsheets.LocalTangemBottomSheetContentBottomInset
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
+import com.tangem.features.commonfeatures.impl.portfolioselector.entity.PortfolioSelectorUM
 import com.tangem.features.commonfeatures.impl.portfolioselector.ui.PortfolioSelectorBS
+import com.tangem.features.commonfeatures.impl.portfolioselector.ui.PortfolioSelectorColumnContent
 import com.tangem.features.commonfeatures.impl.portfolioselector.ui.PortfolioSelectorContentV3
 import com.tangem.features.commonfeatures.impl.portfolioselector.ui.PortfolioSelectorModal
 import dagger.assisted.Assisted
@@ -56,6 +59,10 @@ internal class DefaultPortfolioSelectorComponent @AssistedInject constructor(
     @Composable
     override fun Content(modifier: Modifier) {
         val state by model.state.collectAsStateWithLifecycle()
+        if (params.settings.isDs3Modal) {
+            ModalContent(state = state, modifier = modifier)
+            return
+        }
         val listBottomPadding = PaddingValues(bottom = LocalTangemBottomSheetContentBottomInset.current)
 
         Column(modifier) {
@@ -75,6 +82,27 @@ internal class DefaultPortfolioSelectorComponent @AssistedInject constructor(
                     onClick = button.onClick,
                     enabled = button.isEnabled,
                     modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun ModalContent(state: PortfolioSelectorUM, modifier: Modifier = Modifier) {
+        Column(modifier) {
+            PortfolioSelectorColumnContent(state = state, isSelectionShown = true)
+
+            val button = state.button
+            if (button != null) {
+                SpacerH16()
+
+                TangemButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X12,
+                    text = button.text,
+                    isEnabled = button.isEnabled,
+                    onClick = button.onClick,
                 )
             }
         }

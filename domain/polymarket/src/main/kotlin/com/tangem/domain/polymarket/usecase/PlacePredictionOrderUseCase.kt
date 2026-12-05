@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.left
 import com.tangem.domain.polymarket.PolymarketCredentialsLock
 import com.tangem.domain.polymarket.PolymarketRepository
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketClobAsset
 import com.tangem.domain.polymarket.model.PolymarketClobIdentity
@@ -30,23 +31,30 @@ class PlacePredictionOrderUseCase(
     private val invalidateCredentials: InvalidatePolymarketCredentialsUseCase,
     private val credentialsLock: PolymarketCredentialsLock,
     private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
+    private val clock: PolymarketServerClock,
 ) {
 
-    /** @param route the route [signedOrder] was signed on */
+    /**
+     * @param route the route [signedOrder] was signed on
+     * @param closesAtMillis end of the order's crypto Up/Down window by the backend's clock. It is checked last,
+     *  after the lock and the balance refresh have taken their time: past it the order is not sent
+     */
     suspend operator fun invoke(
         addresses: PolymarketAddresses,
         signedOrder: PredictionSignedOrder,
         version: PolymarketMarketVersion,
         route: PredictionOrderSigningRoute = PredictionOrderSigningRoute.Owner,
+        closesAtMillis: Long? = null,
     ): Either<PredictionPlaceOrderError, PredictionPlaceOrderResult> = when (route) {
         PredictionOrderSigningRoute.Owner -> credentialsLock.withLock(addresses.userWalletId) {
-            place(addresses = addresses, signedOrder = signedOrder, version = version)
+            place(addresses = addresses, signedOrder = signedOrder, version = version, closesAtMillis = closesAtMillis)
         }
         is PredictionOrderSigningRoute.Session -> placeWithSessionKey(
             addresses = addresses,
             identity = route.identity,
             signedOrder = signedOrder,
             version = version,
+            closesAtMillis = closesAtMillis,
         )
     }
 
@@ -55,10 +63,12 @@ class PlacePredictionOrderUseCase(
         identity: PolymarketClobIdentity.Session,
         signedOrder: PredictionSignedOrder,
         version: PolymarketMarketVersion,
+        closesAtMillis: Long?,
     ): Either<PredictionPlaceOrderError, PredictionPlaceOrderResult> {
         if (signedOrder.order.side == PredictionOrderSide.SELL) {
             syncSharesBalance(identity = identity, signedOrder = signedOrder, version = version)
         }
+        if (isClosed(closesAtMillis)) return PredictionPlaceOrderError.MarketClosed.left()
 
         return polymarketRepository.placeOrder(identity = identity, signedOrder = signedOrder).onLeft { error ->
             if (error is PredictionPlaceOrderError.Unauthorized) {
@@ -71,6 +81,7 @@ class PlacePredictionOrderUseCase(
         addresses: PolymarketAddresses,
         signedOrder: PredictionSignedOrder,
         version: PolymarketMarketVersion,
+        closesAtMillis: Long?,
     ): Either<PredictionPlaceOrderError, PredictionPlaceOrderResult> {
         val credentials = getApiCredentials(userWalletId = addresses.userWalletId)
             ?: return PredictionPlaceOrderError.Unauthorized(detail = "No stored CLOB credentials").left()
@@ -80,6 +91,7 @@ class PlacePredictionOrderUseCase(
         if (signedOrder.order.side == PredictionOrderSide.SELL) {
             syncSharesBalance(identity = owner, signedOrder = signedOrder, version = version)
         }
+        if (isClosed(closesAtMillis)) return PredictionPlaceOrderError.MarketClosed.left()
 
         return polymarketRepository.placeOrder(identity = owner, signedOrder = signedOrder).onLeft { error ->
             if (error is PredictionPlaceOrderError.Unauthorized) {
@@ -87,6 +99,8 @@ class PlacePredictionOrderUseCase(
             }
         }
     }
+
+    private fun isClosed(closesAtMillis: Long?): Boolean = closesAtMillis != null && clock.nowMillis() >= closesAtMillis
 
     private suspend fun syncSharesBalance(
         identity: PolymarketClobIdentity,

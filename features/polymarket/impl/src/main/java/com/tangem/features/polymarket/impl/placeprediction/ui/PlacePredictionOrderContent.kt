@@ -31,7 +31,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
-import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.side
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
@@ -87,7 +87,7 @@ internal fun PlacePredictionOrderContent(
                 PredictionPlaceButton(
                     order = state.order,
                     isLoading = !isIdle,
-                    isEnabled = state.placeAction != PlaceActionUM.Unavailable,
+                    isEnabled = state.isPlaceButtonEnabled,
                     onClick = { confirmedWith ->
                         focusManager.clearFocus()
                         intents.onPlaceClick(confirmedWith = confirmedWith)
@@ -167,18 +167,19 @@ private fun OrderBody(
                 notifications = state.notifications,
                 side = state.order.side,
                 onRetryClick = intents::onQuoteRetryClick.takeIf { isIdle },
+                onLiveMarketClick = intents::onLiveMarketClick.takeIf { state.liveWindowEventId != null },
             )
         }
         Spacer(modifier = Modifier.height(with(LocalDensity.current) { footerHeight.toDp() }))
     }
 }
 
-private fun PlacePredictionUM.totalText(): String? = when {
+internal fun PlacePredictionUM.totalText(): String? = when {
     enteredAmount() == null -> null
     else -> orderTotal()?.formatPolymarketMoney() ?: DASH_SIGN
 }
 
-private fun PlacePredictionUM.isMaxPresetEnabled(): Boolean = when (val order = order) {
+internal fun PlacePredictionUM.isMaxPresetEnabled(): Boolean = when (val order = order) {
     is OrderSideUM.Buy -> order.balance != null
     is OrderSideUM.Sell -> true
 }

@@ -95,15 +95,20 @@ private fun rememberLargeBlockWidth(columns: List<List<FeedBlock>>, rowWidth: Dp
     val largeColumns = columns.count { column -> column.first().size == FeedBlock.Size.Large }
     if (largeColumns != 1) return@remember 186.dp
 
-    val smallColumns = columns.size - largeColumns
-    val takenBySmall = (SmallBlockWidth + BlockGap) * smallColumns
+    val takenBySmall = columns
+        .filter { column -> column.first().size != FeedBlock.Size.Large }
+        .fold(0.dp) { taken, column -> taken + column.maxOf { it.size.smallWidth() } + BlockGap }
     rowWidth - RowHorizontalPadding * 2 - takenBySmall
 }
 
 private fun FeedBlock.sizeModifier(largeBlockWidth: Dp): Modifier = when (size) {
-    FeedBlock.Size.Small -> Modifier.size(width = SmallBlockWidth, height = SmallBlockHeight)
+    FeedBlock.Size.Small,
+    FeedBlock.Size.Tile,
+    -> Modifier.size(width = size.smallWidth(), height = SmallBlockHeight)
     FeedBlock.Size.Large -> Modifier.size(width = largeBlockWidth, height = LargeBlockHeight)
 }
+
+private fun FeedBlock.Size.smallWidth(): Dp = if (this == FeedBlock.Size.Tile) SmallBlockHeight else SmallBlockWidth
 
 /** Runs of small blocks become columns; a large block always gets a column of its own. */
 private fun List<FeedBlock>.toColumns(): List<List<FeedBlock>> = buildList {

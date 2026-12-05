@@ -1,18 +1,14 @@
 package com.tangem.domain.account.status.di
 
-import com.tangem.domain.account.status.contribution.YieldSupplyContributionProvider
 import com.tangem.domain.models.currency.balance.BalanceContributionProvider
-import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 
 /**
  * Declares the set of extra-balance sources the status pipeline consumes. A balance type contributes to it with an
- * `@IntoSet` binding — staking from its own module (`data/staking`), yield supply still from here until it moves to
- * the yield module.
+ * `@IntoSet` binding from its own module (staking from `data/staking`, yield supply from `data/yield-supply`).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -25,8 +21,4 @@ internal interface BalanceContributionProviderModule {
      */
     @Multibinds
     fun balanceContributionProviders(): Set<BalanceContributionProvider>
-
-    @Binds
-    @IntoSet
-    fun bindYieldSupplyContributionProvider(impl: YieldSupplyContributionProvider): BalanceContributionProvider
 }

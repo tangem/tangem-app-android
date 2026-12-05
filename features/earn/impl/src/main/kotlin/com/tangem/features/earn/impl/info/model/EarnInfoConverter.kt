@@ -2,7 +2,7 @@ package com.tangem.features.earn.impl.info.model
 
 import com.tangem.common.ui.amountScreen.utils.getFiatString
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.button.TangemButtonType
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resourceReference
@@ -52,7 +52,7 @@ internal class EarnInfoConverter @Inject constructor(
         val isStale = listOfNotNull(ready.freshness, position.freshness).any { it.isStale }
 
         return EarnInfoUM(
-            title = product.title,
+            title = ready.title ?: product.title,
             subtitle = resourceReference(R.string.lending_position_subtitle),
             balanceFiat = stringReference(
                 getFiatString(position.cryptoAmount, rate, appCurrency).orMaskWithStars(isBalanceHidden),
@@ -76,7 +76,7 @@ internal class EarnInfoConverter @Inject constructor(
                         cryptoText(amount, status.currency, isBalanceHidden)
                     }
                 }.toImmutableList(),
-                onHowItWorksClick = product.howItWorks
+                onHowItWorksClick = (ready.howItWorks ?: product.howItWorks)
                     ?.takeIf { it.entries.isNotEmpty() }
                     ?.let { { callbacks.onHowItWorksClick(it) } },
             ),
@@ -87,11 +87,18 @@ internal class EarnInfoConverter @Inject constructor(
                 }
             }.toImmutableList(),
             secondary = ready.secondary.map { item ->
-                button(item = item, type = TangemButtonType.Secondary, isStale = isStale, callbacks = callbacks)
+                button(
+                    item = item,
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X12,
+                    isStale = isStale,
+                    callbacks = callbacks,
+                )
             }.toImmutableList(),
             primary = button(
                 item = ready.primary,
-                type = TangemButtonType.Primary,
+                variant = TangemButton.Variant.Primary,
+                size = TangemButton.Size.X12,
                 isStale = isStale,
                 callbacks = callbacks,
             ),
@@ -99,13 +106,19 @@ internal class EarnInfoConverter @Inject constructor(
         )
     }
 
-    private fun button(item: EarnActionItem, type: TangemButtonType, isStale: Boolean, callbacks: Callbacks) =
-        actions.button(
-            item = item.guardedBy(isStale = isStale),
-            type = type,
-            onActionClick = callbacks.onActionClick,
-            onBlocked = callbacks.onBlocked,
-        )
+    private fun button(
+        item: EarnActionItem,
+        variant: TangemButton.Variant,
+        size: TangemButton.Size,
+        isStale: Boolean,
+        callbacks: Callbacks,
+    ) = actions.button(
+        item = item.guardedBy(isStale = isStale),
+        variant = variant,
+        size = size,
+        onActionClick = callbacks.onActionClick,
+        onBlocked = callbacks.onBlocked,
+    )
 
     private fun rewardsBanner(rewards: EarnRewards, amount: String, isStale: Boolean, callbacks: Callbacks) =
         EarnInfoUM.RewardsUM(
@@ -113,7 +126,8 @@ internal class EarnInfoConverter @Inject constructor(
             description = resourceReference(R.string.yield_module_rewards_banner_subtitle),
             claim = button(
                 item = EarnActionItem(rewards.claimAction),
-                type = TangemButtonType.Primary,
+                variant = TangemButton.Variant.Primary,
+                size = TangemButton.Size.X9,
                 isStale = isStale,
                 callbacks = callbacks,
             ),

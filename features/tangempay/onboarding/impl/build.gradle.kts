@@ -32,6 +32,9 @@ dependencies {
     implementation(projects.features.tangempay.commonUi)
     implementation(projects.features.tangempay.details.api)
     implementation(projects.features.tangempay.eligibility.api)
+    implementation(projects.features.introduction.api)
+    implementation(projects.features.kyc.api)
+    implementation(projects.features.moneyAccount.details.api)
 
     /** Domain */
     api(projects.domain.common)
@@ -74,6 +77,7 @@ dependencies {
     implementation(deps.kotlin.serialization.core)
 
     /** Test */
+    testImplementation(projects.domain.wallets.models)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
 }

@@ -25,6 +25,7 @@ import io.mockk.Runs
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -45,6 +46,7 @@ internal class ConfirmJointAccountUseCaseTest {
     private val signer: JointAccountSigner = mockk()
     private val fetcher: SingleJointAccountListFetcher = mockk()
     private val supplier: SingleJointAccountListSupplier = mockk()
+    private val onConfirmed: (JointAccount) -> Unit = mockk(relaxed = true)
 
     private val useCase = ConfirmJointAccountUseCase(
         repository = repository,
@@ -65,7 +67,7 @@ internal class ConfirmJointAccountUseCaseTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(repository, signer, fetcher, supplier)
+        clearMocks(repository, signer, fetcher, supplier, onConfirmed)
         coEvery { fetcher.invoke(params = any()) } returns Unit.right()
         coEvery { signer.sign(userWalletId = any(), input = any()) } returns signResult().right()
         coEvery { repository.confirm(any(), any(), any()) } returns jointAccount().right()
@@ -90,7 +92,7 @@ internal class ConfirmJointAccountUseCaseTest {
         } returns confirmed.right()
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(confirmed.right())
@@ -108,7 +110,8 @@ internal class ConfirmJointAccountUseCaseTest {
         assertThat(payloadSlot.captured).isEqualTo(expectedPayload)
         // The signed payload and the sent payload are one and the same object of values
         assertThat(inputSlot.captured.makePayload(OWNER_ADDRESS)).isEqualTo(expectedPayload)
-        coVerify(exactly = 1) {
+        coVerifyOrder {
+            onConfirmed(confirmed)
             fetcher.invoke(params = SingleJointAccountListFetcher.Params(MockAccounts.userWalletId))
         }
     }
@@ -124,7 +127,7 @@ internal class ConfirmJointAccountUseCaseTest {
             every { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns flowOf(listOf(jointAccount))
 
             // Act
-            val actual = useCase(account = account)
+            val actual = useCase(account = account, onConfirmed = onConfirmed)
 
             // Assert
             assertThat(actual).isEqualTo(JointAccountConfirmationError.AddressMismatch.left())
@@ -144,7 +147,7 @@ internal class ConfirmJointAccountUseCaseTest {
         coEvery { repository.confirm(any(), capture(payloadSlot), any()) } returns jointAccount.right()
 
         // Act
-        useCase(account = account)
+        useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(checksummed).isNotEqualTo(checksummed.lowercase())
@@ -161,7 +164,7 @@ internal class ConfirmJointAccountUseCaseTest {
             every { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns flowOf(listOf(jointAccount))
 
             // Act
-            val actual = useCase(account = account)
+            val actual = useCase(account = account, onConfirmed = onConfirmed)
 
             // Assert
             assertThat(actual).isEqualTo(JointAccountConfirmationError.AddressMismatch.left())
@@ -175,7 +178,7 @@ internal class ConfirmJointAccountUseCaseTest {
         every { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns flowOf(listOf(jointAccount))
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(JointAccountConfirmationError.NotReadyForConfirmation.left())
@@ -189,7 +192,7 @@ internal class ConfirmJointAccountUseCaseTest {
         every { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns flowOf(listOf(jointAccount))
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(JointAccountConfirmationError.NotReadyForConfirmation.left())
@@ -202,7 +205,7 @@ internal class ConfirmJointAccountUseCaseTest {
         every { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns flowOf(listOf(jointAccount))
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(JointAccountConfirmationError.NotReadyForConfirmation.left())
@@ -215,7 +218,7 @@ internal class ConfirmJointAccountUseCaseTest {
         every { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns flowOf(listOf(foreign))
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(JointAccountConfirmationError.AccountNotFound.left())
@@ -229,7 +232,7 @@ internal class ConfirmJointAccountUseCaseTest {
         coEvery { signer.sign(any(), any()) } returns signResult(ownerAddress = MEMBER_ADDRESS).right()
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(jointAccount.right())
@@ -244,7 +247,7 @@ internal class ConfirmJointAccountUseCaseTest {
         coEvery { signer.sign(any(), any()) } returns signResult(ownerAddress = DEAD_ADDRESS).right()
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(JointAccountConfirmationError.NotMember.left())
@@ -262,7 +265,7 @@ internal class ConfirmJointAccountUseCaseTest {
         every { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns flowOf(listOf(jointAccount))
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual.leftOrNull()).isInstanceOf(JointAccountFlowError.Failed::class.java)
@@ -277,7 +280,7 @@ internal class ConfirmJointAccountUseCaseTest {
         coEvery { signer.sign(any(), any()) } returns TangemSdkError.UserCancelled().left()
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(JointAccountFlowError.UserCancelled.left())
@@ -293,10 +296,11 @@ internal class ConfirmJointAccountUseCaseTest {
         coEvery { repository.confirm(any(), any(), any()) } returns cause.left()
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(JointAccountFlowError.Failed(cause = cause).left())
+        verify(exactly = 0) { onConfirmed(any()) }
         coVerify(exactly = 0) { fetcher.invoke(params = any()) }
     }
 
@@ -308,7 +312,7 @@ internal class ConfirmJointAccountUseCaseTest {
         coEvery { fetcher.invoke(params = any()) } returns IllegalStateException("no network").left()
 
         // Act
-        val actual = useCase(account = account)
+        val actual = useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         assertThat(actual).isEqualTo(jointAccount().right())
@@ -331,7 +335,7 @@ internal class ConfirmJointAccountUseCaseTest {
             every { TangemLogger.e(capture(message), any(), capture(shouldSanitize)) } just Runs
 
             // Act
-            useCase(account = account)
+            useCase(account = account, onConfirmed = onConfirmed)
 
             // Assert
             assertThat(message.captured).contains(DEAD_ADDRESS)
@@ -347,7 +351,7 @@ internal class ConfirmJointAccountUseCaseTest {
         every { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns flowOf(listOf(jointAccount()))
 
         // Act
-        useCase(account = account)
+        useCase(account = account, onConfirmed = onConfirmed)
 
         // Assert
         verify(exactly = 0) { TangemLogger.e(any(), any(), any()) }

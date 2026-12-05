@@ -4,20 +4,22 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.CollectiblesStartRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.pushZooming
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
+import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
+import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.models.wallet.isMultiCurrency
+import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
+import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
@@ -32,16 +34,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Which wallet the collectibles entry opens on, and on which of its screens.
+ * Entry into the collectibles on a tap — the wallet and the screen are settled by [GetCollectiblesEntryUseCase].
  *
- * The wallet is settled before the route is pushed: one unlocked wallet is picked silently, several go
- * through the portfolio selector. The picker lives here rather than in the feature because
- * collectibles are a full-screen entry of the root stack, so a sheet raised inside it would scrim an
- * empty screen. A wallet whose account is not onboarded opens onboarding, any other opens main.
- *
- * A wallet whose collectibles account waits for the address sync ([CollectiblesAccountStatusValue.MissedDerivation])
- * cannot be entered: the owner key is not on this device yet. The block hides when every wallet is in that state,
- * and the chooser shows such wallets disabled.
+ * The picker lives here rather than in the feature because collectibles are a full-screen entry of the root stack,
+ * so a sheet raised inside it would scrim an empty screen. The block hides when every wallet's account waits for
+ * the address sync ([CollectiblesAccountStatusValue.MissedDerivation]).
  */
 @Stable
 @ModelScoped
@@ -51,6 +48,7 @@ internal class CollectiblesBlockModel @Inject constructor(
     private val router: Router,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier,
+    private val getCollectiblesEntryUseCase: GetCollectiblesEntryUseCase,
     val portfolioSelectorController: PortfolioSelectorController,
     portfolioFetcherFactory: PortfolioFetcher.Factory,
     featureToggles: CollectiblesFeatureToggles,
@@ -89,15 +87,14 @@ internal class CollectiblesBlockModel @Inject constructor(
     private val walletSelectionJob = JobHolder()
 
     fun onClick() {
-        modelScope.launch {
-            val eligibleWallets = userWalletsListRepository.userWalletsSync().filter(::isEligible)
-            val enterableWallets = eligibleWallets.filterNot { wallet -> missedDerivation(wallet.walletId) }
+        modelScope.launch { enter(getCollectiblesEntryUseCase()) }
+    }
 
-            when {
-                enterableWallets.isEmpty() -> TangemLogger.i("Collectibles: no enterable wallets; staying on the feed")
-                eligibleWallets.size == 1 -> openCollectibles(enterableWallets.single().walletId)
-                else -> showWalletSelector(enterable = enterableWallets.mapTo(hashSetOf(), UserWallet::walletId))
-            }
+    private fun enter(entry: Entry) {
+        when (entry) {
+            Entry.None -> TangemLogger.i("Collectibles: no enterable wallets; staying on the feed")
+            is Entry.Open -> openCollectibles(entry.userWalletId, isOnboardingRequired = entry.isOnboardingRequired)
+            is Entry.ChooseWallet -> showWalletSelector(enterable = entry.enterable)
         }
     }
 
@@ -116,12 +113,6 @@ internal class CollectiblesBlockModel @Inject constructor(
         .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = true)
 
     private fun isEligible(wallet: UserWallet): Boolean = !wallet.isLocked && wallet.isMultiCurrency
-
-    private suspend fun missedDerivation(userWalletId: UserWalletId): Boolean {
-        val status = collectiblesAccountStatusSupplier(userWalletId).first()
-
-        return status is CollectiblesAccountStatusValue.MissedDerivation
-    }
 
     private fun showWalletSelector(enterable: Set<UserWalletId>) {
         portfolioSelectorController.isEnabled.value = { wallet, _ -> wallet.walletId in enterable }
@@ -149,19 +140,21 @@ internal class CollectiblesBlockModel @Inject constructor(
 
     fun onWalletSheetClosed(walletId: UserWalletId) {
         walletAwaitingSheetClose.value = null
-        modelScope.launch { openCollectibles(walletId) }
+        modelScope.launch {
+            val status = collectiblesAccountStatusSupplier(walletId).first()
+            openCollectibles(walletId, isOnboardingRequired = status is CollectiblesAccountStatusValue.NotOnboarded)
+        }
     }
 
-    private suspend fun openCollectibles(userWalletId: UserWalletId) {
-        val status = collectiblesAccountStatusSupplier(userWalletId).first()
-        val startRoute = if (status is CollectiblesAccountStatusValue.NotOnboarded) {
+    private fun openCollectibles(userWalletId: UserWalletId, isOnboardingRequired: Boolean) {
+        val startRoute = if (isOnboardingRequired) {
             CollectiblesStartRoute.Onboarding
         } else {
             CollectiblesStartRoute.Main
         }
 
         router.pushZooming(
-            route = AppRoute.Collectibles(userWalletId = userWalletId, startRoute = startRoute),
+            route = CollectiblesFeatureEntry(userWalletId = userWalletId, startRoute = startRoute),
             sourceKey = CollectiblesBlockComponent.SHARED_TRANSITION_KEY,
         )
     }

@@ -27,4 +27,55 @@ internal class WalletScreenAnalyticsEventTest {
         assertThat(sameWallet.oneTimeEventId).isEqualTo(first.oneTimeEventId)
         assertThat(otherWallet.oneTimeEventId).isNotEqualTo(first.oneTimeEventId)
     }
+
+    @Test
+    fun `GIVEN accounts mode WHEN screen opened built THEN accounts count is reported with the other params`() {
+        // Act
+        val actual = createScreenOpened(accountsCount = 3)
+
+        // Assert
+        assertThat(actual.id).isEqualTo("[Main Screen] Screen opened")
+        assertThat(actual.params).isEqualTo(
+            mapOf(
+                "Mobile Wallet" to "No",
+                "Accounts Count" to "3",
+                "App Theme" to "Dark",
+                "Wallet Type" to "Seedless",
+                "App Currency" to "USD",
+                "Backuped" to "Yes",
+                "Referral" to "False",
+                "Referral_ID" to "Empty",
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN accounts mode is off WHEN screen opened built THEN accounts count is not reported`() {
+        // Act
+        val actual = createScreenOpened(accountsCount = null)
+
+        // Assert
+        assertThat(actual.params).isEqualTo(
+            mapOf(
+                "Mobile Wallet" to "No",
+                "App Theme" to "Dark",
+                "Wallet Type" to "Seedless",
+                "App Currency" to "USD",
+                "Backuped" to "Yes",
+                "Referral" to "False",
+                "Referral_ID" to "Empty",
+            ),
+        )
+    }
+
+    private fun createScreenOpened(accountsCount: Int?) = WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
+        hasMobileWallet = false,
+        accountsCount = accountsCount,
+        isBackedUp = true,
+        completedBackups = emptySet(),
+        theme = "Dark",
+        isImported = false,
+        referralId = null,
+        appCurrency = "USD",
+    )
 }

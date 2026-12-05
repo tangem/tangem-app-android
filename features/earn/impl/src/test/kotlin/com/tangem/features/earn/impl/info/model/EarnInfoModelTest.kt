@@ -16,6 +16,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.DialogMessage
@@ -124,7 +125,8 @@ internal class EarnInfoModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val usdValuation: EarnUsdValuation = mockk()
     private val ethereum: CryptoCurrency = MockCryptoCurrencyFactory().ethereum
-    private val productParams = EarnProduct.Params(USER_WALLET_ID, ethereum)
+    private val productParams: EarnProduct.Params
+        get() = EarnProduct.Params(USER_WALLET_ID, ethereum, product.id)
     private val converter = EarnInfoConverter(actions = EarnInfoActions())
 
     private lateinit var product: InfoProduct
@@ -187,6 +189,50 @@ internal class EarnInfoModelTest {
             assertThat(model.uiState.value?.withoutCallbacks()).isEqualTo(expected?.withoutCallbacks())
             model.onDestroy()
         }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN Ready title WHEN model created THEN uiState title is the offer title or the product title`(
+            model: TitleModel,
+        ) = runTest {
+            // Arrange
+            product.stateFlow.value = knownState().copy(title = model.readyTitle)
+            val info = createModel()
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(info.uiState.value?.title).isEqualTo(model.expected)
+            info.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            TitleModel(readyTitle = stringReference("offer title"), expected = stringReference("offer title")),
+            TitleModel(readyTitle = null, expected = resourceReference(R.string.earn_product_lending_on_aave)),
+        )
+
+        @Test
+        fun `GIVEN two offers of one product WHEN Info opened for the second THEN it acts on the second offer`() =
+            runTest {
+                // Arrange
+                product = InfoProduct(
+                    delegate = createFakeEarnProduct(FakeEarnProductPreset.Lending),
+                    initialState = knownState(),
+                    hasVariants = true,
+                )
+                val secondOffer = EarnProductId.offer(productKey = product.id.value, variant = "second")
+                val info = createModel(productId = secondOffer)
+
+                // Act
+                advanceUntilIdle()
+
+                // Assert
+                val expectedParams = EarnProduct.Params(USER_WALLET_ID, ethereum, secondOffer)
+                assertThat(product.stateParams).containsExactly(expectedParams)
+                assertThat(product.actionHandlerParams).containsExactly(expectedParams)
+                info.onDestroy()
+            }
 
         @Test
         fun `GIVEN hidden balance WHEN model created THEN uiState masks the balance`() = runTest {
@@ -1509,6 +1555,8 @@ internal class EarnInfoModelTest {
         usdValuation = usdValuation,
     )
 
+    internal data class TitleModel(val readyTitle: TextReference?, val expected: TextReference)
+
     /** Info redirects from under a flow pushed on top of it, so the flow must stay on top. */
     private fun verifyRedirectedOnce() {
         val transformer = slot<(List<Route>) -> List<Route>>()
@@ -1570,6 +1618,7 @@ internal class EarnInfoModelTest {
         private val delegate: EarnProduct,
         initialState: EarnProductState,
         private val customState: Flow<EarnProductState>? = null,
+        override val hasVariants: Boolean = false,
     ) : EarnProduct by delegate {
 
         val stateFlow = MutableStateFlow(initialState)
@@ -1586,6 +1635,10 @@ internal class EarnInfoModelTest {
         var actionHandlerCalls: Int = 0
             private set
 
+        val stateParams = mutableListOf<EarnProduct.Params>()
+
+        val actionHandlerParams = mutableListOf<EarnProduct.Params>()
+
         val refreshCalls = mutableListOf<EarnProduct.Params>()
 
         var refreshResult: Either<Throwable, Unit> = Unit.right()
@@ -1596,7 +1649,10 @@ internal class EarnInfoModelTest {
 
         fun readyState(): EarnProductState.Ready = stateFlow.value as EarnProductState.Ready
 
-        override fun state(params: EarnProduct.Params): Flow<EarnProductState> = customState ?: stateFlow
+        override fun state(params: EarnProduct.Params): Flow<EarnProductState> {
+            stateParams += params
+            return customState ?: stateFlow
+        }
 
         override suspend fun apyHistory(params: EarnProduct.Params, period: EarnPeriod): Either<Throwable, EarnApyHistory> {
             apyHistoryCalls += params to period
@@ -1612,6 +1668,7 @@ internal class EarnInfoModelTest {
 
         override fun actionHandler(params: EarnProduct.Params, navigator: EarnNavigator): EarnActionHandler {
             actionHandlerCalls++
+            actionHandlerParams += params
             return EarnActionHandler { handled += it }
         }
     }

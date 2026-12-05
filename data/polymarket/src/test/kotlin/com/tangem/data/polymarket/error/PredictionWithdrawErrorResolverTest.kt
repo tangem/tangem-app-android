@@ -32,8 +32,36 @@ internal class PredictionWithdrawErrorResolverTest {
             expected = PredictionWithdrawError.InvalidRequest("data is not a transfer"),
         ),
         TestModel(http(code = Code.UNAUTHORIZED), PredictionWithdrawError.Unauthorized),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
+            expected = PredictionWithdrawError.WalletNotAuthorized,
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.UNAUTHORIZED,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
+            expected = PredictionWithdrawError.Unauthorized,
+        ),
+        TestModel(
+            error = http(code = Code.FORBIDDEN, detail = "forbidden"),
+            expected = PredictionWithdrawError.Unexpected(httpCode = Code.FORBIDDEN.numericCode, detail = "forbidden"),
+        ),
         TestModel(http(code = Code.NOT_FOUND), PredictionWithdrawError.NotFound),
-        TestModel(http(code = Code.CONFLICT, detail = "nonce taken"), PredictionWithdrawError.NonceTaken("nonce taken")),
+        TestModel(
+            error = http(code = Code.CONFLICT, detail = "A different withdrawal with nonce 7 is already recorded"),
+            expected = PredictionWithdrawError.NonceTaken("A different withdrawal with nonce 7 is already recorded"),
+        ),
+        TestModel(
+            error = http(code = Code.CONFLICT, detail = "The deposit wallet is DEPLOYMENT_IN_PROGRESS"),
+            expected = PredictionWithdrawError.Conflict("The deposit wallet is DEPLOYMENT_IN_PROGRESS"),
+        ),
+        TestModel(http(code = Code.CONFLICT), PredictionWithdrawError.Conflict(detail = null)),
         TestModel(
             error = http(code = Code.UNPROCESSABLE_ENTITY, detail = "invalid signature"),
             expected = PredictionWithdrawError.RelayerRejected("invalid signature"),
@@ -57,4 +85,8 @@ internal class PredictionWithdrawErrorResolverTest {
             message = "",
             errorBody = detail?.let { """{"detail":"$it"}""" },
         )
+
+    private companion object {
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
+    }
 }

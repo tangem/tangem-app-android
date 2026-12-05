@@ -12,7 +12,6 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.foryou.impl.components.state.DonutSegmentColor
 import com.tangem.features.foryou.impl.components.state.MarketChartUM
 import com.tangem.features.foryou.impl.model.ForYouNotification
-import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -22,8 +21,6 @@ internal data class ForYouUM(
     val notifications: ImmutableList<ForYouNotification>,
     val periodPickerUM: ImmutableList<TangemSegmentedControl.Item>,
     val portfolioFilter: TangemFilterItemUM,
-    @RemoveWithToggle(toggleName = "AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED", description = "Inline true")
-    val isRedesignedTokenRowsEnabled: Boolean = false,
 )
 
 @Immutable

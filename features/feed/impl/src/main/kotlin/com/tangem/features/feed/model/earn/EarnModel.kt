@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -23,7 +22,6 @@ import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager.AnalyticsParams.Companion.CategoryEarn
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.components.earn.DefaultEarnComponent
 import com.tangem.features.feed.components.earn.EarnNetworkFilterComponent
 import com.tangem.features.feed.components.earn.EarnTypeFilterComponent
@@ -42,6 +40,7 @@ import com.tangem.features.feed.ui.earn.state.EarnBestOpportunitiesUM
 import com.tangem.features.feed.ui.earn.state.EarnFilterNetworkUM
 import com.tangem.features.feed.ui.earn.state.EarnFilterTypeUM
 import com.tangem.features.feed.ui.earn.state.EarnUM
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.*
@@ -65,7 +64,6 @@ internal class EarnModel @Inject constructor(
     private val stateController: EarnStateController,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val addToPortfolioManagerFactory: AddToPortfolioManager.Factory,
-    private val earnFeatureToggles: EarnFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<DefaultEarnComponent.Params>()
@@ -75,7 +73,7 @@ internal class EarnModel @Inject constructor(
             selectedTypeFilter = stateController.value.earnFilterUM.selectedTypeFilter,
             selectedNetworkFilter = stateController.value.earnFilterUM.selectedNetworkFilter,
             earnNetworks = earnNetworks.value,
-            isVaultsIncluded = earnFeatureToggles.isEarnEnabled,
+            isVaultsIncluded = true,
         )
     }
 
@@ -109,7 +107,7 @@ internal class EarnModel @Inject constructor(
 
     private fun openCurrencyDetails(result: AddToPortfolioManager.Result) {
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsFeatureEntry(
                 userWalletId = result.wallet.walletId,
                 currency = result.addedCurrency.currency,
             ),
@@ -183,7 +181,7 @@ internal class EarnModel @Inject constructor(
 
     private fun subscribeToMostlyUsed() {
         modelScope.launch(dispatchers.default) {
-            getTopEarnTokensUseCase(isVaultsIncluded = earnFeatureToggles.isEarnEnabled).collect { earnResult ->
+            getTopEarnTokensUseCase(isVaultsIncluded = true).collect { earnResult ->
                 stateController.update(
                     UpdateMostlyUsedStateTransformer(
                         earnResult = earnResult,

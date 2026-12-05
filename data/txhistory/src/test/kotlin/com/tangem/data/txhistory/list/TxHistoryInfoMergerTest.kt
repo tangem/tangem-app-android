@@ -698,6 +698,27 @@ internal class TxHistoryInfoMergerTest {
         }
 
         @Test
+        fun `GIVEN onramp payout that activated the account WHEN merge THEN the activation is not claimed as the leg`() {
+            // Arrange
+            val activation = createTxInfo(
+                txHash = "h1",
+                timestamp = 100,
+                type = TxInfo.TransactionType.AccountActivation,
+            )
+            val payout = createTxInfo(txHash = "h1", timestamp = 100, isOutgoing = false)
+            val express = listOf(createOnramp(matchHash = "h1", status = ExpressOnrampStatus.Finished))
+
+            // Act
+            val result = merge(onChain = listOf(activation, payout), express = express)
+
+            // Assert
+            assertThat(result).containsExactly(
+                express.single().copy(txInfo = OnChainTx.BSDK(payout)),
+                OnChainTx.BSDK(activation),
+            ).inOrder()
+        }
+
+        @Test
         fun `GIVEN two events of one hash unclaimed by express WHEN merge THEN both pass through`() {
             // Arrange
             val onChain = listOf(
@@ -1054,10 +1075,12 @@ internal class TxHistoryInfoMergerTest {
             status = status,
             createdAtMillis = createdAtMillis,
             provider = provider,
+            providerId = "provider-id",
             payinHash = payinHash,
             payoutHash = payoutHash,
             fromAddress = fromAddress,
             payoutAddress = payoutAddress,
+            refundAddress = null,
             fromAsset = ExpressTransactionAsset(
                 id = ExpressAssetId(fromCurrency),
                 amount = fromAmount,

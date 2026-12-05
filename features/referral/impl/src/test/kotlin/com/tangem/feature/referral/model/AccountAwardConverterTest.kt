@@ -23,9 +23,9 @@ internal class AccountAwardConverterTest {
     private val award = MockCryptoCurrencyFactory().createCoin(Blockchain.Polygon)
 
     @Test
-    fun `GIVEN redesigned rows enabled AND award token held WHEN convert THEN DS3 row with balances`() {
+    fun `GIVEN award token held WHEN convert THEN DS3 row with balances`() {
         // Arrange
-        val converter = createConverter(awardStatus = loadedStatus(), isRedesigned = true)
+        val converter = createConverter(awardStatus = loadedStatus())
 
         // Act
         val row = converter.convert(Unit).tokenRow as TangemTokenRow.State.Network
@@ -38,9 +38,9 @@ internal class AccountAwardConverterTest {
     }
 
     @Test
-    fun `GIVEN redesigned rows enabled AND award token not held WHEN convert THEN DS3 row without balances`() {
+    fun `GIVEN award token not held WHEN convert THEN DS3 row without balances`() {
         // Arrange
-        val converter = createConverter(awardStatus = null, isRedesigned = true)
+        val converter = createConverter(awardStatus = null)
 
         // Act
         val row = converter.convert(Unit).tokenRow as TangemTokenRow.State.Network
@@ -53,19 +53,7 @@ internal class AccountAwardConverterTest {
         assertThat(row.cryptoBalance).isNull()
     }
 
-    @Test
-    fun `GIVEN redesigned rows disabled WHEN convert THEN no DS3 row`() {
-        // Arrange
-        val converter = createConverter(awardStatus = loadedStatus(), isRedesigned = false)
-
-        // Act
-        val actual = converter.convert(Unit)
-
-        // Assert
-        assertThat(actual.tokenRow).isNull()
-    }
-
-    private fun createConverter(awardStatus: CryptoCurrencyStatus?, isRedesigned: Boolean) = AccountAwardConverter(
+    private fun createConverter(awardStatus: CryptoCurrencyStatus?) = AccountAwardConverter(
         isBalanceHidden = false,
         isSingleAccount = true,
         appCurrency = AppCurrency.Default,
@@ -81,7 +69,6 @@ internal class AccountAwardConverterTest {
             priceChangeLce = Unit.lceError(),
         ),
         onAccountClick = {},
-        isRedesignedTokenRowsEnabled = isRedesigned,
     )
 
     private fun loadedStatus() = CryptoCurrencyStatus(

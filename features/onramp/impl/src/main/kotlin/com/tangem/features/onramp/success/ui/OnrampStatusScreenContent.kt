@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -23,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.tangem.common.ui.expressStatus.ExpressStatusNotificationBlock
-import com.tangem.common.ui.expressStatus.state.ExpressLinkUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.loader.TangemLoader
@@ -119,18 +119,16 @@ private fun Details(state: OnrampSuccessComponentUM.Content) {
             divider = true,
         )
         DetailRow(
-            title = resourceReference(R.string.onramp_you_will_pay_title),
+            title = resourceReference(CoreUiR.string.tx_history_you_paid),
             value = state.fromAmount,
             divider = true,
         )
         ProviderRow(name = state.providerName, imageUrl = state.providerImageUrl)
-        state.externalTxId?.let { externalTxId ->
-            DetailRow(
-                title = resourceReference(CoreUiR.string.common_transaction_id),
-                value = stringReference(externalTxId),
-                onClick = (state.statusBlock.link as? ExpressLinkUM.Content)?.onClick,
-            )
-        }
+        DetailRow(
+            title = resourceReference(CoreUiR.string.common_transaction_id),
+            value = stringReference(state.transactionId),
+            onClick = state.onTransactionIdClick,
+        )
     }
 }
 
@@ -223,6 +221,7 @@ private fun ProviderRow(name: TextReference, imageUrl: String) {
 @Composable
 private fun Footer(onCloseClick: () -> Unit) {
     TangemFooter(
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
         fadeEnabled = false,
         blurBackground = false,
         extraTop = {

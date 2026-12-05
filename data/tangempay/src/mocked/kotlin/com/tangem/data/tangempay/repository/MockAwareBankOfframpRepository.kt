@@ -21,7 +21,8 @@ internal class MockAwareBankOfframpRepository @Inject constructor(
 ) : BankOfframpRepository {
 
     private val isMockMode: Boolean
-        get() = apiConfigsManager.getEnvironmentConfig(TangemPay.Bff.ID).environment == ApiEnvironment.MOCK
+        get() = apiConfigsManager.getEnvironmentConfig(TangemPay.Bff.ID).environment == ApiEnvironment.MOCK &&
+            System.getProperty(UITEST_SPEI_FROM_API_KEY) != "1"
 
     override suspend fun getBankAccounts(
         userWalletId: UserWalletId,
@@ -39,5 +40,9 @@ internal class MockAwareBankOfframpRepository @Inject constructor(
         val options = real.getOptions(userWalletId = userWalletId, product = product)
         if (!isMockMode) return options
         return options.map { current -> withMockSpeiDestination(options = current, product = product) }
+    }
+
+    companion object {
+        const val UITEST_SPEI_FROM_API_KEY = "uitest.tangempay.spei_from_api"
     }
 }

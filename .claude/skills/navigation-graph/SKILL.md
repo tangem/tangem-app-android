@@ -1,49 +1,77 @@
 ---
 name: navigation-graph
-description: Refresh the app's navigation/dependency graph from live code and rebuild the interactive visualization. Scans features/domain Gradle project dependencies and every AppRoute usage, updates the generated regions of .claude/docs/navigation-graph.md (preserving hand-written prose and the curated config), then renders .claude/docs/module-connectivity.html (Area / Module / Screens views with team overlays). Use when the user asks to update/regenerate/refresh the navigation graph, screen map, module connectivity diagram or module-connectivity.html, after adding/removing AppRoute screens or feature/domain modules, or to add/recolor a team. Triggers: "update the navigation graph", "regenerate module-connectivity.html", "refresh the screen map", "rebuild the module connectivity diagram", "add a team to the graph".
+description: Refresh the app's navigation/dependency graph from live code and rebuild the interactive visualization. Scans features/domain Gradle project dependencies, every FeatureEntry (root-stack screen) with its factory binding, every navigation call, @DeepLinkKey bindings and feature-internal Route types, regenerates .claude/docs/navigation-graph.md (preserving the intro and the curated config), then renders .claude/docs/module-connectivity.html (Area / Module / Screens views with team overlays). Use when the user asks to update/regenerate/refresh the navigation graph, screen map, deep link table, module connectivity diagram or module-connectivity.html, after adding/removing FeatureEntry screens, deep links or feature/domain modules, or to add/recolor a team. Triggers: "update the navigation graph", "regenerate module-connectivity.html", "refresh the screen map", "rebuild the module connectivity diagram", "add a team to the graph".
 allowed-tools: Bash, Read, Edit, Grep, Glob
 ---
 
 Refresh and rebuild the app's connectivity visualization. The data flows **code → doc → HTML**:
 
 ```
-features/domain/data build.gradle.kts deps ─┐
-AppRoute.kt + every AppRoute.X usage        ─┴─▶ build_graph.py ─▶ .claude/docs/navigation-graph.md
-                                                                      │ (data + curated config blocks)
-                                                                      ▼
-                                                          render_html.py ─▶ .claude/docs/module-connectivity.html
+features/domain/data build.gradle.kts deps        ─┐
+FeatureEntry types + @ClassKey factory bindings    │
+push/replaceCurrent/replaceAll/popTo calls         ├─▶ build_graph.py ─▶ .claude/docs/navigation-graph.md
+@DeepLinkKey bindings                              │                       │ (tables + data + curated config)
+sealed Route types inside features                ─┘                       ▼
+                                                              render_html.py ─▶ .claude/docs/module-connectivity.html
 ```
 
-`navigation-graph.md` is the source of truth. Its hand-written prose (sections 1–4: route tables, edges-with-triggers, nested routes, deep links) is **owned by humans and never overwritten**. The skill manages only the region between `<!-- NAVGRAPH:BEGIN -->` and `<!-- NAVGRAPH:END -->`, which holds:
-- an **editable CONFIG json block** — functional groups (label/color/grid anchor), per-screen group + owner, and teams. Preserved across refreshes (human edits win).
-- **auto data blocks** — `areaGraph`, `moduleGraph`, `screensGraph`, `screensMeta`. Overwritten from code every run.
+How navigation itself works (entries, factories, `Router`, deep links) is in `.claude/rules/navigation.md`.
+
+`navigation-graph.md` holds a short hand-written intro above `<!-- NAVGRAPH:BEGIN -->`, which is never touched.
+Everything between `<!-- NAVGRAPH:BEGIN -->` and `<!-- NAVGRAPH:END -->` is generated:
+- **tables** — root-stack entries with their factories, navigation calls by feature with call sites, deep link keys
+  with the handler and the entries it opens, feature-internal routes. Overwritten every run.
+- an **editable CONFIG json block** — functional groups (label/color/grid anchor), the group of each screen, and
+  teams. Preserved across refreshes (human edits win).
+- **auto data blocks** — `areaGraph`, `moduleGraph`, `screensGraph`, `screensMeta`. Overwritten every run.
 
 ## To refresh after a code change (the common case)
 
-Run both scripts from anywhere in the repo (they locate the root via `settings.gradle.kts`). The scan walks the whole tree — expect ~10–20s.
+Run both scripts from anywhere in the repo (they locate the root via `settings.gradle.kts`). The scan walks the whole
+tree — expect ~10–20s.
 
 ```bash
 python3 .claude/skills/navigation-graph/scripts/build_graph.py
 python3 .claude/skills/navigation-graph/scripts/render_html.py
 ```
 
-Then report to the user: the printed counts, **any `⚠ NEW screen` warnings**, and that `.claude/docs/module-connectivity.html` is a self-contained file they can open in a browser.
+Then report to the user: the printed counts, **any `⚠` warnings**, and that `.claude/docs/module-connectivity.html`
+is a self-contained file they can open in a browser.
 
-**If `build_graph.py` prints `⚠ NEW screen …` warnings:** a route was added to `AppRoute.kt` but isn't classified. The new screen was defaulted to group `misc` / owner `app`. Edit the CONFIG block in `.claude/docs/navigation-graph.md` to set its real `screenGroups[Name]` and `screenOwners[Name]`, then re-run both scripts. Pick the group/owner by reading where the route lives and is pushed from. Removed routes are reported as "no longer in code" and are harmless (kept in config for when they return).
+**`⚠ NEW screen …`:** an entry was added but isn't classified, so it went to group `misc`. Set its
+`screenGroups[<id>]` in the CONFIG block of `.claude/docs/navigation-graph.md` (pick the group by where the screen
+lives and who opens it), then re-run both scripts. Screen ids are the Kotlin reference: `SwapFeatureEntry` for a plain
+entry, `OnrampFeatureEntry.Buy` for a variant of a sealed one. Screens no longer in code are listed as stale and are
+harmless; delete them from CONFIG when convenient.
 
-## To change grouping, owners, colors, or teams
+**`⚠ entry '…' has no @ClassKey factory binding`:** the screen can't be opened. Bind its factory — see
+`.claude/rules/navigation.md`.
 
-Edit the **CONFIG** json block inside `.claude/docs/navigation-graph.md` (between `<!-- NAVGRAPH:config:BEGIN -->` and `:END`), then run `render_html.py` (no need to re-scan code unless code changed):
-- **`groups`** — add/rename a functional group or change its `color` / `label` / grid `anchor` (`x`,`y` are 0–1 fractions of the canvas).
-- **`screenGroups` / `screenOwners`** — reassign a screen.
-- **`teams`** — add a team object `{ "id", "name", "color", "roots": [...module path prefixes...], "screens": [...AppRoute names...] }`. `roots` drive the overlay in Area/Module views (e.g. `"features:onramp"`, `"domain:staking"`, `"data:swap"`); `screens` drive it in the Screens view (e.g. `"Send"`). A module/screen may be matched by either. The overlay (hull + rings, optional cluster force) and per-view member counts wire up automatically.
+## To change grouping, colors, or teams
 
-After editing CONFIG, re-run `render_html.py`. If you changed code-derived facts, run `build_graph.py` first.
+Edit the **CONFIG** json block inside `.claude/docs/navigation-graph.md` (between `<!-- NAVGRAPH:config:BEGIN -->` and
+`:END`), then run `render_html.py` (no need to re-scan code unless code changed):
+- **`groups`** — add/rename a functional group or change its `color` / `label` / grid `anchor` (`x`,`y` are 0–1
+  fractions of the canvas).
+- **`screenGroups`** — reassign a screen.
+- **`teams`** — add a team object `{ "id", "name", "color", "roots": [...module path prefixes...], "screens": [...screen
+  ids...] }`. `roots` drive the overlay in Area/Module views (e.g. `"features:onramp"`, `"domain:staking"`,
+  `"data:swap"`); `screens` drive it in the Screens view (e.g. `"SendFeatureEntry.Send"`). A module/screen may be
+  matched by either.
 
 ## What gets extracted (and what's inferred)
 
-- **Dependency edges** (Area/Module): only project (`projects.*`) deps among `features/*`, `domain/*` and `data/*` — external libraries excluded. Area view merges each area's `api`/`impl`/`models`. The Data-layer toggle in the HTML appears only when data modules are present.
-- **Screen edges** (Screens): the **target** is exact — the `AppRoute.X` argument of a `push`/`replaceCurrent`/`replaceAll`/`popTo` call. The **source** is the navigating file's feature module collapsed to that feature's main screen (eponymous screen if one exists, else most-referenced), so intra-feature hops are merged. Calls from shared UI / app root attach to a synthetic **App shell** node. Group/owner come from the curated CONFIG.
+- **Dependency edges** (Area/Module): only project (`projects.*`) deps among `features/*`, `domain/*` and `data/*` —
+  external libraries excluded. Area view merges each area's `api`/`impl`/`models`.
+- **Screens**: every production type whose supertypes include `FeatureEntry`; a sealed one contributes each direct
+  variant. The owner is the feature area of the declaring module; the factory is the `@ClassKey` binding.
+- **Screen edges** (Screens): the **target** is exact — an entry referenced in the arguments of a `push` /
+  `replaceCurrent` / `replaceAll` / `popTo` call, qualified (`OnrampFeatureEntry.Buy`) or through an import of the
+  variant. The **source** is the calling feature collapsed to its main screen (eponymous if one exists, else the most
+  referenced), so intra-feature hops are merged. Calls from shared UI / the app root attach to a synthetic **App
+  shell** node. Calls through a variable (`router.push(route)`) are not seen.
+- **Deep links**: `@DeepLinkKey` arguments, resolving `const val` strings and their `$NAME` templates in the declaring
+  file. *Opens* lists every entry the handler's file references, not only the ones it pushes.
 
 ## Files
 
@@ -56,4 +84,6 @@ After editing CONFIG, re-run `render_html.py`. If you changed code-derived facts
   scripts/render_html.py      # navigation-graph.md -> module-connectivity.html
 ```
 
-Outputs live in `.claude/docs/`. The scripts are idempotent — re-running never duplicates the managed region. Do not hand-edit the auto data blocks (they're regenerated); edit CONFIG instead. After regenerating, sanity-check the HTML by extracting its `<script>` and running `node --check` if Node is available.
+Outputs live in `.claude/docs/`. The scripts are idempotent — re-running never duplicates the managed region. Do not
+hand-edit the generated tables or data blocks; edit CONFIG instead. After regenerating, sanity-check the HTML by
+extracting its `<script>` and running `node --check` if Node is available.

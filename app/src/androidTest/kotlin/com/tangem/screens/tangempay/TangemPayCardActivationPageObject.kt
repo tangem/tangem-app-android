@@ -22,6 +22,11 @@ class TangemPayCardActivationPageObject(semanticsProvider: SemanticsNodeInteract
         useUnmergedTree = true
     }
 
+    val title: KNode = child {
+        hasText(getResourceString(CoreResR.string.tangempay_activate_card_title))
+        useUnmergedTree = true
+    }
+
     val closeButton: KNode = child {
         hasAnyAncestor(withTestTag(TangemPayTestTags.CARD_ACTIVATION_TOP_BAR))
         addSemanticsMatcher(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))

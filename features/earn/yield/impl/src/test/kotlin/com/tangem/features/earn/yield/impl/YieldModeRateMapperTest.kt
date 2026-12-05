@@ -2,7 +2,6 @@ package com.tangem.features.earn.yield.impl
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -19,6 +18,7 @@ import com.tangem.features.earn.yield.impl.fixtures.coin
 import com.tangem.features.earn.yield.impl.fixtures.currencyStatus
 import com.tangem.features.earn.yield.impl.fixtures.token
 import com.tangem.features.earn.yield.impl.fixtures.yieldStatus
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -56,7 +56,7 @@ internal class YieldModeRateMapperTest {
                 rate = EarnProductRate(fraction = BigDecimal("0.055"), type = EarnRateType.APY),
                 isActive = model.expectedActive,
                 source = StatusSource.ACTUAL,
-                route = AppRoute.YieldSupplyEntry(userWalletId, ethereumToken, "5.5"),
+                route = YieldSupplyFeatureEntry(userWalletId, ethereumToken, "5.5"),
             )
             assertThat(actual).isEqualTo(expected)
         }
@@ -204,7 +204,7 @@ internal class YieldModeRateMapperTest {
 
         // Assert
         assertThat(actual?.rate?.fraction).isEqualTo(BigDecimal("0.05123456789"))
-        assertThat(actual?.route).isEqualTo(AppRoute.YieldSupplyEntry(userWalletId, ethereumToken, "5.123456789"))
+        assertThat(actual?.route).isEqualTo(YieldSupplyFeatureEntry(userWalletId, ethereumToken, "5.123456789"))
     }
 
     @Test
@@ -214,7 +214,7 @@ internal class YieldModeRateMapperTest {
 
         // Assert
         assertThat(actual?.rate?.fraction).isEquivalentAccordingToCompareTo(BigDecimal.ZERO)
-        assertThat(actual?.route).isEqualTo(AppRoute.YieldSupplyEntry(userWalletId, ethereumToken, "0"))
+        assertThat(actual?.route).isEqualTo(YieldSupplyFeatureEntry(userWalletId, ethereumToken, "0"))
     }
 
     @ParameterizedTest

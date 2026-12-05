@@ -29,23 +29,18 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
-import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.fields.SearchBar
-import com.tangem.core.ui.components.token.TokenItem
-import com.tangem.core.ui.components.token.state.TokenItemState
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.row.header.TangemHeaderRow
 import com.tangem.core.ui.ds.row.header.TangemHeaderRowUM
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.pluralStringResourceSafe
-import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.send.networkselection.entity.AccountGroupUM
 import com.tangem.features.send.networkselection.entity.NetworkSelectionUM
 import com.tangem.features.send.networkselection.entity.WalletGroupUM
-import com.tangem.utils.annotations.RemoveWithToggle
 
 private const val CHEVRON_EXPANDED_ROTATION = 180f
 private const val CHEVRON_COLLAPSED_ROTATION = 0f
@@ -119,7 +114,6 @@ private fun NetworkSelectionContent(state: NetworkSelectionUM) {
                     walletGroup = walletGroup,
                     accountGroup = accountGroup,
                     isBalanceHidden = state.isBalanceHidden,
-                    isRedesignedTokenRowsEnabled = state.isRedesignedTokenRowsEnabled,
                 )
             }
         }
@@ -130,10 +124,9 @@ private fun LazyListScope.accountGroupItems(
     walletGroup: WalletGroupUM,
     accountGroup: AccountGroupUM,
     isBalanceHidden: Boolean,
-    isRedesignedTokenRowsEnabled: Boolean,
 ) {
     val hasHiddenTokens = accountGroup.hiddenTokensCount > 0
-    val lastIndex = accountGroup.tokens.lastIndex.inc() + if (hasHiddenTokens) 1 else 0
+    val lastIndex = accountGroup.tokenRows.lastIndex.inc() + if (hasHiddenTokens) 1 else 0
     item(key = "account_${walletGroup.userWalletId}_${accountGroup.accountName}") {
         AnimatedVisibility(
             visible = walletGroup.isExpanded,
@@ -143,7 +136,6 @@ private fun LazyListScope.accountGroupItems(
             NetworkSelectionAccountHeader(
                 walletGroup = walletGroup,
                 accountGroup = accountGroup,
-                isRedesignedTokenRowsEnabled = isRedesignedTokenRowsEnabled,
                 modifier = Modifier.roundedShapeItemDecoration(
                     currentIndex = 0,
                     lastIndex = lastIndex,
@@ -154,18 +146,17 @@ private fun LazyListScope.accountGroupItems(
         }
     }
     itemsIndexed(
-        items = accountGroup.tokens,
-        key = { _, token -> "token_${walletGroup.userWalletId}_${token.id}" },
-    ) { index, tokenState ->
+        items = accountGroup.tokenRows,
+        key = { _, tokenRow -> "token_${walletGroup.userWalletId}_${tokenRow.id}" },
+    ) { index, tokenRow ->
         val indexWithHeader = index.inc()
         AnimatedVisibility(
             visible = walletGroup.isExpanded,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
-            NetworkSelectionTokenRow(
-                tokenState = tokenState,
-                tokenRow = accountGroup.tokenRows.getOrNull(index),
+            TangemTokenRow(
+                state = tokenRow,
                 isBalanceHidden = isBalanceHidden,
                 modifier = Modifier.roundedShapeItemDecoration(
                     currentIndex = indexWithHeader,
@@ -246,69 +237,16 @@ private fun WalletHeader(walletGroup: WalletGroupUM) {
 private fun NetworkSelectionAccountHeader(
     walletGroup: WalletGroupUM,
     accountGroup: AccountGroupUM,
-    isRedesignedTokenRowsEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (isRedesignedTokenRowsEnabled) {
-        TangemHeaderRow(
-            headerRowUM = TangemHeaderRowUM(
-                id = "account_${walletGroup.userWalletId}_${accountGroup.accountName}",
-                title = accountGroup.accountName,
-                startIconUM = accountGroup.iconState?.let(TangemIconUM::Currency),
-            ),
-            modifier = modifier,
-        )
-    } else {
-        AccountHeader(accountGroup = accountGroup, modifier = modifier)
-    }
-}
-
-@Composable
-private fun NetworkSelectionTokenRow(
-    tokenState: TokenItemState,
-    tokenRow: TangemTokenRow.State?,
-    isBalanceHidden: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    if (tokenRow != null) {
-        TangemTokenRow(state = tokenRow, isBalanceHidden = isBalanceHidden, modifier = modifier)
-    } else {
-        TokenItem(
-            state = tokenState,
-            isBalanceHidden = isBalanceHidden,
-            reorderableTokenListState = null,
-            modifier = modifier,
-        )
-    }
-}
-
-@RemoveWithToggle("AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED")
-@Composable
-private fun AccountHeader(accountGroup: AccountGroupUM, modifier: Modifier = Modifier) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(
-                start = 12.dp,
-                top = 10.dp,
-                bottom = 6.dp,
-                end = 12.dp,
-            ),
-    ) {
-        accountGroup.iconState?.let { iconState ->
-            CurrencyIcon(
-                state = iconState,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-        }
-        Text(
-            text = accountGroup.accountName.resolveReference(),
-            style = TangemTheme.typography.caption1,
-            color = TangemTheme.colors3.text.secondary,
-        )
-    }
+    TangemHeaderRow(
+        headerRowUM = TangemHeaderRowUM(
+            id = "account_${walletGroup.userWalletId}_${accountGroup.accountName}",
+            title = accountGroup.accountName,
+            startIconUM = accountGroup.iconState?.let(TangemIconUM::Currency),
+        ),
+        modifier = modifier,
+    )
 }
 
 @Composable

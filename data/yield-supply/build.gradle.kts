@@ -58,7 +58,6 @@ dependencies {
     implementation(projects.domain.common)
     implementation(projects.domain.legacy)
     implementation(projects.domain.models)
-    implementation(projects.domain.tokens)
     // endregion
 
     // region Domain models
@@ -71,6 +70,7 @@ dependencies {
 
     // region tests
     testImplementation(deps.arrow.core)
+    testImplementation(deps.kotlin.serialization.core)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(projects.common.test)

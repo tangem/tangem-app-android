@@ -13,6 +13,7 @@ internal object CollectiblesMachineDetailsPreviewData {
         grade = stringReference("PSA9"),
         title = stringReference("Raging Bolt EX"),
         value = stringReference("$4,000"),
+        onClick = {},
     )
 
     val content = CollectiblesMachineDetailsUM.Content(
@@ -48,7 +49,11 @@ internal object CollectiblesMachineDetailsPreviewData {
             onTurboCheckedChange = {},
             onTurboInfoClick = {},
             expectedValue = stringReference("$53.95"),
-            buyButtonText = stringReference("Open for 50 USDC"),
+            buyButton = CollectiblesMachineDetailsUM.BuyButtonUM(
+                textRef = stringReference("Open for 50 USDC"),
+                isEnabled = true,
+                isLoading = false,
+            ),
             onBuyClick = {},
         ),
     )

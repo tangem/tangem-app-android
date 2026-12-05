@@ -18,6 +18,19 @@ interface WalletDeviceLinkRepository {
      */
     fun isLinked(userWallet: UserWallet): Flow<Boolean>
 
-    /** Requests a wallet nonce, has the card or the hot wallet key sign it and registers the signature. */
-    suspend fun link(userWallet: UserWallet): Either<WalletLinkError, Unit>
+    /**
+     * Requests a wallet nonce, has the card or the hot wallet key sign it and registers the signature.
+     * Returns `false` when the wallet was already linked and nothing was registered.
+     */
+    suspend fun link(userWallet: UserWallet): Either<WalletLinkError, Boolean>
+
+    /** Whether [userWallet] can be linked now: a wallet that can't is not let into features behind it. */
+    fun canBeLinked(userWallet: UserWallet): Boolean
+
+    /**
+     * Drops the local mark that [userWallet] is linked, for when the backend answered that it is not, so that
+     * [isLinked] asks for linking again. Fails when the mark could not be dropped, so the caller must not go on as if
+     * it was.
+     */
+    suspend fun forgetLink(userWallet: UserWallet): Either<WalletLinkError.Failed, Unit>
 }

@@ -7,7 +7,6 @@ import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
@@ -43,6 +42,7 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.features.foryou.ForYouComponent
@@ -62,7 +62,9 @@ import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTran
 import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTransformer.Section.PortfolioReview
 import com.tangem.features.foryou.impl.model.transformer.SetPortfolioReviewTransformer
 import com.tangem.features.foryou.model.ForYouPeriod
-import com.tangem.features.wallet.WalletFeatureToggles
+import com.tangem.features.staking.api.StakingFeatureEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -99,7 +101,6 @@ internal class ForYouModel @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val walletHeaderConverter: ForYouWalletHeaderConverter,
     private val analyticsEventHandler: AnalyticsEventHandler,
-    private val walletFeatureToggles: WalletFeatureToggles,
     private val earnOverviewSupplier: EarnOverviewSupplier,
 ) : Model() {
 
@@ -184,7 +185,6 @@ internal class ForYouModel @Inject constructor(
                     }.toPersistentList().asSingleForYouGroup(),
                 ),
                 portfolioFilter = TangemFilterItemUM.Loading(id = ForYouPortfolioFilterConverter.ID),
-                isRedesignedTokenRowsEnabled = walletFeatureToggles.isRedesignedTokenRowsEnabled,
                 portfolioReviewUM = PortfolioReviewUM.Loading(
                     marketChartUM = MarketChartUM.NoData(
                         title = resourceReference(R.string.market_chart_can_not_load_data),
@@ -550,7 +550,7 @@ internal class ForYouModel @Inject constructor(
             .onEach { bottomSheetNavigation.dismiss() }
             .onEach { result ->
                 router.push(
-                    AppRoute.CurrencyDetails(
+                    TokenDetailsFeatureEntry(
                         userWalletId = result.wallet.walletId,
                         currency = result.addedCurrency.currency,
                     ),
@@ -561,7 +561,7 @@ internal class ForYouModel @Inject constructor(
             .onEach { bottomSheetNavigation.dismiss() }
             .onEach { result ->
                 router.push(
-                    AppRoute.CurrencyDetails(
+                    TokenDetailsFeatureEntry(
                         userWalletId = result.wallet.walletId,
                         currency = result.addedCurrency.currency,
                     ),
@@ -588,25 +588,25 @@ internal class ForYouModel @Inject constructor(
         router.push(
             when (type) {
                 is ForYouEarnOpportunitiesType.Staking -> {
-                    AppRoute.Staking(
+                    StakingFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
                         integrationId = type.integrationID,
                     )
                 }
                 is ForYouEarnOpportunitiesType.YieldSupply -> {
-                    AppRoute.YieldSupplyEntry(
+                    YieldSupplyFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
                         apy = type.apy,
                     )
                 }
                 is ForYouEarnOpportunitiesType.Earn -> {
-                    type.activeRoute ?: AppRoute.EarnEntry(
+                    type.activeRoute ?: EarnFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
-                        source = AppRoute.EarnEntry.Source.ForYou,
-                        start = AppRoute.EarnEntry.Start.Auto,
+                        source = EarnFeatureEntry.Source.ForYou,
+                        start = EarnFeatureEntry.Start.Auto,
                     )
                 }
             },

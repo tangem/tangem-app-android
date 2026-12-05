@@ -1,7 +1,5 @@
 package com.tangem.features.earn.impl.deeplink
 
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.deeplink.DeeplinkConst.EARN_PRODUCT_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.core.decompose.navigation.Route
@@ -13,8 +11,10 @@ import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.impl.overview.EarnAvailability
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -67,10 +67,10 @@ internal class EarnDeepLinkHandler @Inject constructor(
                     openMain(router, reason = "Earn is not available for ${currency.name}")
                 }
                 else -> router.popToOrPush(
-                    AppRoute.EarnEntry(
+                    EarnFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
-                        source = AppRoute.EarnEntry.Source.Deeplink,
+                        source = EarnFeatureEntry.Source.Deeplink,
                         start = resolveStart(queryParams[EARN_PRODUCT_KEY]),
                     ),
                 )
@@ -82,17 +82,27 @@ internal class EarnDeepLinkHandler @Inject constructor(
         navigate(transformer = { stack -> if (route in stack) stack.dropLastWhile { it != route } else stack + route })
     }
 
-    private fun resolveStart(product: String?): AppRoute.EarnEntry.Start {
-        val productId = product?.lowercase()?.let(::EarnProductId)
-            ?.takeIf { productsRegistry.find(it) != null }
-            ?: return AppRoute.EarnEntry.Start.Auto
+    private fun resolveStart(product: String?): EarnFeatureEntry.Start {
+        val productId = product?.let(::normalizedProductId) ?: return EarnFeatureEntry.Start.Auto
+        val registered = productsRegistry.find(productId) ?: return EarnFeatureEntry.Start.Auto
 
-        return AppRoute.EarnEntry.Start.Info(productId)
+        return if (registered.hasVariants && productId == registered.id) {
+            EarnFeatureEntry.Start.Picker(preselected = productId)
+        } else {
+            EarnFeatureEntry.Start.Info(productId)
+        }
+    }
+
+    /** The product key is case-insensitive, a variant is passed as is: it may be a case-sensitive provider id */
+    private fun normalizedProductId(product: String): EarnProductId {
+        val raw = EarnProductId(product)
+        val key = raw.productKey.lowercase()
+        return raw.variant?.let { EarnProductId.offer(productKey = key, variant = it) } ?: EarnProductId(key)
     }
 
     private fun openMain(router: Router, reason: String) {
         TangemLogger.i("Earn deeplink: $reason, opening the main screen")
-        router.popTo(AppRoute.Wallet)
+        router.popTo(WalletFeatureEntry)
     }
 
     companion object {
@@ -101,3 +111,5 @@ internal class EarnDeepLinkHandler @Inject constructor(
         private const val ACCOUNT_LIST_TIMEOUT_MILLIS = 5_000L
     }
 }
+
+private const val EARN_PRODUCT_KEY = "product"

@@ -52,7 +52,6 @@ import com.tangem.features.promobanners.impl.campaigns.v2.component.PromoCampaig
 import com.tangem.features.promobanners.impl.campaigns.v2.createPromoCampaign
 import com.tangem.features.promobanners.impl.campaigns.v2.entity.PromoCampaignStatusUM
 import com.tangem.features.promobanners.impl.repository.PromoBannersRepository
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -92,7 +91,6 @@ internal class PromoCampaignModelTest {
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
-    private val walletFeatureToggles: WalletFeatureToggles = mockk()
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
     private val isBalanceHidden = MutableStateFlow(false)
 
@@ -120,12 +118,10 @@ internal class PromoCampaignModelTest {
             sendFeedbackEmailUseCase,
             messageSender,
             analyticsEventHandler,
-            walletFeatureToggles,
             getBalanceHidingSettingsUseCase,
         )
         isBalanceHidden.value = false
         every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns isBalanceHidden
-        every { walletFeatureToggles.isRedesignedTokenRowsEnabled } returns false
         val bridge = mockk<ChooseTokenBridge>(relaxed = true) {
             every { onCurrencyChosen } returns this@PromoCampaignModelTest.onCurrencyChosen
             every { onClose } returns this@PromoCampaignModelTest.onClose
@@ -184,7 +180,6 @@ internal class PromoCampaignModelTest {
         val state = model.uiState.value
         assertThat(state.tokenSelector?.selectedToken).isNotNull()
         assertThat(state.tokenSelector?.selectedAccount).isNull()
-        assertThat(state.tokenSelector?.selectedTokenRow).isNull()
         assertThat(state.footer.terms).isNotNull()
         assertThat(state.footer.buttonText).isEqualTo(stringReference("Enroll"))
         verify(exactly = 1) { router.pop(any()) }
@@ -192,9 +187,8 @@ internal class PromoCampaignModelTest {
     }
 
     @Test
-    fun `GIVEN redesigned token rows enabled WHEN token chosen THEN selector shows the DS3 token row`() = runTest {
+    fun `GIVEN payout needed WHEN token chosen THEN selector shows the DS3 token row`() = runTest {
         // Arrange
-        every { walletFeatureToggles.isRedesignedTokenRowsEnabled } returns true
         val model = createModel(isPayoutNeeded = true)
         advanceUntilIdle()
         model.uiState.value.tokenSelector?.onClick?.invoke()
@@ -212,10 +206,9 @@ internal class PromoCampaignModelTest {
     }
 
     @Test
-    fun `GIVEN redesigned token rows enabled AND euro app currency WHEN token chosen THEN row formatted in euro`() =
+    fun `GIVEN euro app currency WHEN token chosen THEN row formatted in euro`() =
         runTest {
             // Arrange
-            every { walletFeatureToggles.isRedesignedTokenRowsEnabled } returns true
             every { getSelectedAppCurrencyUseCase.invokeOrDefault() } returns flowOf(euro)
             val model = createModel(isPayoutNeeded = true)
             advanceUntilIdle()
@@ -765,7 +758,6 @@ internal class PromoCampaignModelTest {
         sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
         messageSender = messageSender,
         analyticsEventHandler = analyticsEventHandler,
-        walletFeatureToggles = walletFeatureToggles,
         getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,
         getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
     )

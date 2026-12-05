@@ -9,8 +9,8 @@ import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.common.getValidatorsCount
-import com.tangem.common.routing.deeplink.resolveMarketingDeeplink
-import com.tangem.common.routing.deeplink.toContextualRoute
+import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
+import com.tangem.features.onramp.deeplink.toContextualRoute
 import com.tangem.common.ui.amountScreen.converters.AmountReduceByTransformer.ReduceByData
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.amountScreen.models.EnterAmountBoundary
@@ -181,6 +181,7 @@ internal class StakingModel @Inject constructor(
         router = router,
         stateController = stateController,
         analyticsEventsHandler = analyticsEventHandler,
+        screenSource = params.source,
     )
 
     private val cryptoCurrencyId: CryptoCurrency.ID = params.cryptoCurrency.id
@@ -285,6 +286,7 @@ internal class StakingModel @Inject constructor(
 
     private val stakingAnalyticSender = StakingAnalyticSender(
         analyticsEventHandler = analyticsEventHandler,
+        screenSource = params.source,
     )
 
     private val approvalCallback = object : GiveApprovalComponent.Callback {
@@ -1298,6 +1300,7 @@ internal class StakingModel @Inject constructor(
             analyticsEventHandler.send(
                 StakingAnalyticsEvent.StakingInfoScreenOpened(
                     validatorsCount = balances?.getValidatorsCount() ?: 0,
+                    source = params.source,
                 ),
             )
         }

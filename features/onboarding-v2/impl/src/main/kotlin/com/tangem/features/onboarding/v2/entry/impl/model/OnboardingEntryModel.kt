@@ -2,7 +2,6 @@ package com.tangem.features.onboarding.v2.entry.impl.model
 
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.replaceAll
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -18,6 +17,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.features.biometry.AskBiometryComponent
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.onboarding.v2.TitleProvider
 import com.tangem.features.onboarding.v2.common.ui.CantLeaveBackupDialog
 import com.tangem.features.onboarding.v2.entry.OnboardingEntryComponent
@@ -29,6 +29,7 @@ import com.tangem.features.onboarding.v2.title.OnboardingTitle
 import com.tangem.features.onboarding.v2.twin.api.OnboardingTwinComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
@@ -207,9 +208,9 @@ internal class OnboardingEntryModel @Inject constructor(
     private fun exitComponentScreen() {
         modelScope.launch {
             if (userWalletsListRepository.userWalletsSync().isEmpty()) {
-                router.replaceAll(AppRoute.Home())
+                router.replaceAll(IntroductionFeatureEntry())
             } else {
-                router.replaceAll(AppRoute.Wallet)
+                router.replaceAll(WalletFeatureEntry)
             }
         }
     }

@@ -59,7 +59,7 @@ internal object TransactionDomainModule {
         walletManagersFacade: WalletManagersFacade,
         singleNetworkStatusFetcher: SingleNetworkStatusFetcher,
         balanceContributionsRefresher: BalanceContributionsRefresher,
-        tangemHotWalletSignerFactory: TangemHotWalletSigner.Factory,
+        signerProvider: TransactionSignerProvider,
         pushNotificationsRepository: PushNotificationsRepository,
         appScope: AppCoroutineScope,
     ): SendTransactionUseCase {
@@ -71,7 +71,7 @@ internal object TransactionDomainModule {
             singleNetworkStatusFetcher = singleNetworkStatusFetcher,
             balanceContributionsRefresher = balanceContributionsRefresher,
             parallelUpdatingScope = appScope,
-            getHotWalletSigner = tangemHotWalletSignerFactory::create,
+            signerProvider = signerProvider,
             pushNotificationsRepository = pushNotificationsRepository,
         )
     }
@@ -221,28 +221,41 @@ internal object TransactionDomainModule {
     @Singleton
     fun providePrepareForSendUseCase(
         transactionRepository: TransactionRepository,
-        cardSdkConfigRepository: CardSdkConfigRepository,
-        tangemHotWalletSignerFactory: TangemHotWalletSigner.Factory,
+        signerProvider: TransactionSignerProvider,
     ): PrepareForSendUseCase {
-        return PrepareForSendUseCase(
-            transactionRepository = transactionRepository,
-            cardSdkConfigRepository = cardSdkConfigRepository,
-            getHotTransactionSigner = { tangemHotWalletSignerFactory.create(it) },
-        )
+        return PrepareForSendUseCase(transactionRepository = transactionRepository, signerProvider = signerProvider)
     }
 
     @Provides
     @Singleton
     fun providePrepareAndSignUseCase(
         transactionRepository: TransactionRepository,
-        cardSdkConfigRepository: CardSdkConfigRepository,
-        tangemHotWalletSignerFactory: TangemHotWalletSigner.Factory,
+        signerProvider: TransactionSignerProvider,
     ): PrepareAndSignUseCase {
-        return PrepareAndSignUseCase(
-            transactionRepository = transactionRepository,
-            cardSdkConfigRepository = cardSdkConfigRepository,
-            getHotTransactionSigner = { tangemHotWalletSignerFactory.create(it) },
-        )
+        return PrepareAndSignUseCase(transactionRepository = transactionRepository, signerProvider = signerProvider)
+    }
+
+    @Provides
+    @Singleton
+    fun provideSignEvmBatchUseCase(
+        transactionRepository: TransactionRepository,
+        signerProvider: TransactionSignerProvider,
+    ): SignEvmBatchUseCase {
+        return SignEvmBatchUseCase(transactionRepository = transactionRepository, signerProvider = signerProvider)
+    }
+
+    @Provides
+    @Singleton
+    fun provideBroadcastSignedTransactionUseCase(
+        transactionRepository: TransactionRepository,
+    ): BroadcastSignedTransactionUseCase {
+        return BroadcastSignedTransactionUseCase(transactionRepository)
+    }
+
+    @Provides
+    @Singleton
+    fun provideGetEvmPendingNonceUseCase(transactionRepository: TransactionRepository): GetEvmPendingNonceUseCase {
+        return GetEvmPendingNonceUseCase(transactionRepository)
     }
 
     @Provides
@@ -425,13 +438,13 @@ internal object TransactionDomainModule {
         transactionRepository: TransactionRepository,
         tronGaslessTransactionRepository: TronGaslessTransactionRepository,
         singleAccountListSupplier: SingleAccountListSupplier,
-        gaslessSignerProvider: GaslessSignerProvider,
+        signerProvider: TransactionSignerProvider,
     ): CreateAndSendTronGaslessTransactionUseCase {
         return CreateAndSendTronGaslessTransactionUseCase(
             transactionRepository = transactionRepository,
             tronGaslessTransactionRepository = tronGaslessTransactionRepository,
             singleAccountListSupplier = singleAccountListSupplier,
-            gaslessSignerProvider = gaslessSignerProvider,
+            signerProvider = signerProvider,
         )
     }
 
@@ -440,12 +453,12 @@ internal object TransactionDomainModule {
     fun provideCreateAndSendSolanaGaslessTransactionUseCase(
         solanaGaslessTransactionRepository: SolanaGaslessTransactionRepository,
         singleNetworkStatusFetcher: SingleNetworkStatusFetcher,
-        gaslessSignerProvider: GaslessSignerProvider,
+        signerProvider: TransactionSignerProvider,
     ): CreateAndSendSolanaGaslessTransactionUseCase {
         return CreateAndSendSolanaGaslessTransactionUseCase(
             solanaGaslessTransactionRepository = solanaGaslessTransactionRepository,
             singleNetworkStatusFetcher = singleNetworkStatusFetcher,
-            gaslessSignerProvider = gaslessSignerProvider,
+            signerProvider = signerProvider,
         )
     }
 
@@ -477,11 +490,11 @@ internal object TransactionDomainModule {
 
     @Provides
     @Singleton
-    fun provideGaslessSignerProvider(
+    fun provideTransactionSignerProvider(
         cardSdkConfigRepository: CardSdkConfigRepository,
         tangemHotWalletSignerFactory: TangemHotWalletSigner.Factory,
-    ): GaslessSignerProvider {
-        return GaslessSignerProvider(
+    ): TransactionSignerProvider {
+        return TransactionSignerProvider(
             cardSdkConfigRepository = cardSdkConfigRepository,
             getHotWalletSigner = tangemHotWalletSignerFactory::create,
         )
@@ -494,14 +507,14 @@ internal object TransactionDomainModule {
         gaslessTransactionRepository: GaslessTransactionRepository,
         singleAccountListSupplier: SingleAccountListSupplier,
         nonPortfolioCurrenciesProvider: NonPortfolioCurrenciesProvider,
-        gaslessSignerProvider: GaslessSignerProvider,
+        signerProvider: TransactionSignerProvider,
     ): CreateAndSendEvmGaslessTransactionUseCase {
         return CreateAndSendEvmGaslessTransactionUseCase(
             walletManagersFacade = walletManagersFacade,
             singleAccountListSupplier = singleAccountListSupplier,
             nonPortfolioCurrenciesProvider = nonPortfolioCurrenciesProvider,
             gaslessTransactionRepository = gaslessTransactionRepository,
-            gaslessSignerProvider = gaslessSignerProvider,
+            signerProvider = signerProvider,
         )
     }
 

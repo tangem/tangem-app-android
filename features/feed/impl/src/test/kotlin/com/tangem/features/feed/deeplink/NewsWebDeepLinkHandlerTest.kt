@@ -1,9 +1,9 @@
 package com.tangem.features.feed.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
+import com.tangem.features.feed.entry.FeedInnerRoute
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
@@ -48,7 +48,7 @@ internal class NewsWebDeepLinkHandlerTest {
 
         // Assert
         if (model.articleId != null) {
-            verify { router.push(AppRoute.NewsDetails(newsId = model.articleId), any()) }
+            verify { router.push(FeedInnerRoute.NewsDetails(newsId = model.articleId), any()) }
             verify(inverse = true) { newsDeepLinkHandler.handle(any()) }
         } else {
             verify { newsDeepLinkHandler.handle(request) }

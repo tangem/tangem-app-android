@@ -1,6 +1,5 @@
 package com.tangem.features.staking.impl.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
@@ -13,6 +12,7 @@ import com.tangem.domain.staking.model.optionOrNull
 import com.tangem.domain.tokens.MultiWalletCryptoCurrenciesProducer
 import com.tangem.domain.tokens.MultiWalletCryptoCurrenciesSupplier
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
+import com.tangem.features.staking.api.StakingFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -73,7 +73,7 @@ internal class StakingDeepLinkHandler @Inject constructor(
             }
 
             request.router.push(
-                AppRoute.Staking(
+                StakingFeatureEntry(
                     userWalletId = selectedUserWalletId,
                     cryptoCurrency = cryptoCurrency,
                     integrationId = option.integrationId,

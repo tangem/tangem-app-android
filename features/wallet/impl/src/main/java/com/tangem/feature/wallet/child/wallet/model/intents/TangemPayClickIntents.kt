@@ -1,7 +1,6 @@
 package com.tangem.feature.wallet.child.wallet.model.intents
 
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -16,7 +15,10 @@ import com.tangem.core.ui.message.ToastMessage
 import com.tangem.core.ui.message.bottomSheetMessage
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
 import com.tangem.domain.models.wallet.UserWallet
@@ -31,12 +33,11 @@ import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.TangemPayHideOnboardingStateTransformer
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.TangemPayRefreshShowProgressTransformer
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 internal interface TangemPayIntents {
-
-    suspend fun onPullToRefresh()
 
     fun onRefreshPayToken(userWallet: UserWallet)
 
@@ -77,15 +78,8 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
     private val tangemPayAnalyticsEventSender: WalletTangemPayAnalyticsEventSender,
+    private val paySupportRouting: PaySupportRouting,
 ) : BaseWalletClickIntents(), TangemPayIntents {
-
-    override suspend fun onPullToRefresh() {
-        val userWalletId = stateHolder.getSelectedWalletId()
-        if (!onboardingRepository.isTangemPayInitialDataProduced(userWalletId)) {
-            return
-        }
-        paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
-    }
 
     override fun onRefreshPayToken(userWallet: UserWallet) {
         stateHolder.update(
@@ -138,7 +132,9 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
             primaryButton {
                 text = resourceReference(R.string.tangempay_kyc_in_progress_notification_button)
                 onClick = {
-                    router.openTangemPayOnboarding(AppRoute.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId))
+                    router.openTangemPayOnboarding(
+                        TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
+                    )
                     closeBs()
                 }
             }
@@ -162,7 +158,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
         if (customerResidency == null) {
             openEligibility(userWalletId)
         } else {
-            showRegionUnavailableBottomSheet(userWalletId, customerId)
+            showRegionUnavailableBottomSheet(userWalletId, customerId, customerResidency)
         }
     }
 
@@ -174,12 +170,14 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
         router.openTangemPayVerified(userWalletId = userWalletId)
     }
 
-    private fun showRegionUnavailableBottomSheet(userWalletId: UserWalletId, customerId: String?) {
+    private fun showRegionUnavailableBottomSheet(
+        userWalletId: UserWalletId,
+        customerId: String?,
+        customerResidency: TangemPayCustomerResidency,
+    ) {
         val bottomSheet = regionUnavailableBottomSheet(
             onContactSupportClick = {
-                modelScope.launch {
-                    sendFeedbackEmailUseCase(type = kycRequiredFeedbackEmailType(userWalletId, customerId))
-                }
+                contactSupportForRegionUnavailable(userWalletId, customerId, customerResidency)
             },
             secondaryAction = EventMessageAction(
                 title = resourceReference(R.string.tangempay_region_unavailable_secondary_button),
@@ -191,9 +189,28 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
         uiMessageSender.send(bottomSheet)
     }
 
+    private fun contactSupportForRegionUnavailable(
+        userWalletId: UserWalletId,
+        customerId: String?,
+        customerResidency: TangemPayCustomerResidency,
+    ) {
+        val context = paySupportRouting.context(
+            source = PaySupportSource.REGION_UNAVAILABLE_POPUP,
+            customerId = customerId,
+            residency = customerResidency,
+        )
+        if (context != null) analyticsEventHandler.send(context.toRequestSupportEvent())
+        modelScope.launch {
+            sendFeedbackEmailUseCase(
+                type = kycRequiredFeedbackEmailType(userWalletId, customerId),
+                paySupportContext = context,
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+        }
+    }
+
     override fun onKycRejectedOpenProfileClicked(userWalletId: UserWalletId) {
         router.openTangemPayOnboarding(
-            mode = AppRoute.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
+            mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
         )
     }
 
@@ -215,8 +232,11 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
     }
 
     private fun goToSupportForRejectKyc(customerId: String) {
+        val context = paySupportRouting.context(source = PaySupportSource.KYC_REJECTED_POPUP, customerId = customerId)
+        analyticsEventHandler.send(
+            context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
         modelScope.launch {
-            analyticsEventHandler.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.KycRejected(
                     walletMetaInfo = WalletMetaInfo(
@@ -224,13 +244,24 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
                     ),
                     customerId = customerId,
                 ),
-            )
+                paySupportContext = context,
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        router.dialogNavigation.activate(
+            WalletDialogConfig.PaySupportAddress(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     override fun onOnboardingBannerClick(userWalletId: UserWalletId) {
         analyticsEventHandler.send(TangemPayAnalyticsEvents.PermanentBannerClicked())
-        router.openTangemPayOnboarding(mode = AppRoute.TangemPayOnboarding.Mode.FromBannerOnMain)
+        router.openTangemPayOnboarding(mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromBannerOnMain)
     }
 
     override fun onOnboardingBannerCloseClick(userWalletId: UserWalletId) {

@@ -11,6 +11,10 @@ sealed interface EarnProductState {
     /** No data at all: the chip is disabled, the screen offers Retry. */
     data object Unavailable : EarnProductState
 
+    /**
+     * @property howItWorks the sheet of this offer; `null` takes the one of the product
+     * @property title the name of this offer; `null` takes the title of the product
+     */
     data class Ready(
         val rate: EarnProductRate,
         val description: TextReference,
@@ -24,6 +28,8 @@ sealed interface EarnProductState {
         val freshness: EarnFreshness?,
         val position: EarnPositionState,
         val incentiveRate: EarnProductRate? = null,
+        val howItWorks: EarnHowItWorks? = null,
+        val title: TextReference? = null,
     ) : EarnProductState
 }
 

@@ -26,7 +26,7 @@ import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackHandler
-import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.decompose.navigation.ZoomTransitions
 import androidx.compose.runtime.CompositionLocalProvider
 import com.tangem.core.decompose.ui.stack.ChildStack
@@ -55,7 +55,7 @@ import dev.chrisbanes.haze.rememberHazeState
 @OptIn(ExperimentalDecomposeApi::class)
 @Composable
 internal fun RootContent(
-    stack: Value<ChildStack<AppRoute, RoutingComponent.Child>>,
+    stack: Value<ChildStack<FeatureEntry, RoutingComponent.Child>>,
     backHandler: BackHandler,
     uiDependencies: UiDependencies,
     onBack: () -> Unit,
@@ -63,9 +63,11 @@ internal fun RootContent(
     wcContent: @Composable (modifier: Modifier) -> Unit,
     promoContent: @Composable (modifier: Modifier) -> Unit,
     walletLinkContent: @Composable (modifier: Modifier) -> Unit,
+    globalPortfolioSelectorContent: @Composable (modifier: Modifier) -> Unit,
     hotAccessCodeContent: @Composable (modifier: Modifier) -> Unit,
     startupGateContent: @Composable (modifier: Modifier) -> Unit,
     scanFailsContent: @Composable (modifier: Modifier) -> Unit,
+    callProtectionContent: @Composable (modifier: Modifier, content: @Composable (Modifier) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -84,31 +86,33 @@ internal fun RootContent(
             CompositionLocalProvider(LocalTangemModalHost provides modalHostState) {
                 Box(Modifier.background(LocalRootBackgroundColor.current.value)) {
                     Box(Modifier.fillMaxSize().hazeSourceTangem(state = modalHazeState)) {
-                        SharedTransitionLayout(modifier = modifier) {
-                            ChildStack(
-                                modifier = Modifier.fillMaxSize(),
-                                animation = childrenAnimation(
-                                    backHandler = backHandler,
-                                    onBack = onBack,
-                                    zoomSources = zoomSources,
-                                ),
-                                stack = stack,
-                            ) { child ->
-                                DisposableEffect(child.key) {
-                                    zoomSources.onChildComposed(child.key)
-                                    onDispose { zoomSources.onChildDisposed(child.key) }
-                                }
-                                ZoomTransitionChild(
-                                    sharedTransitionScope = this@SharedTransitionLayout,
-                                    animatedVisibilityScope = this,
-                                ) {
-                                    RootChildContent(
-                                        child = child,
-                                        zoomSource = zoomSources.of(child),
-                                        // only the screen in front zooms; one revealed by a pop above it moves with
-                                        // the stack's own animation
-                                        isZooming = stackAnimationDirection?.isFront != false,
-                                    )
+                        callProtectionContent(Modifier.fillMaxSize()) { contentModifier ->
+                            SharedTransitionLayout(modifier = modifier.then(contentModifier)) {
+                                ChildStack(
+                                    modifier = Modifier.fillMaxSize(),
+                                    animation = childrenAnimation(
+                                        backHandler = backHandler,
+                                        onBack = onBack,
+                                        zoomSources = zoomSources,
+                                    ),
+                                    stack = stack,
+                                ) { child ->
+                                    DisposableEffect(child.key) {
+                                        zoomSources.onChildComposed(child.key)
+                                        onDispose { zoomSources.onChildDisposed(child.key) }
+                                    }
+                                    ZoomTransitionChild(
+                                        sharedTransitionScope = this@SharedTransitionLayout,
+                                        animatedVisibilityScope = this,
+                                    ) {
+                                        RootChildContent(
+                                            child = child,
+                                            zoomSource = zoomSources.of(child),
+                                            // only the screen in front zooms; one revealed by a pop above it moves
+                                            // with the stack's own animation
+                                            isZooming = stackAnimationDirection?.isFront != false,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -118,6 +122,8 @@ internal fun RootContent(
                         promoContent(Modifier.fillMaxSize())
 
                         walletLinkContent(Modifier.fillMaxSize())
+
+                        globalPortfolioSelectorContent(Modifier.fillMaxSize())
 
                         hotAccessCodeContent(Modifier.fillMaxSize())
 
@@ -160,7 +166,7 @@ private fun BoxScope.MessageHosts(modalHazeState: HazeState) {
 
 @Composable
 private fun RootChildContent(
-    child: Child.Created<AppRoute, RoutingComponent.Child>,
+    child: Child.Created<FeatureEntry, RoutingComponent.Child>,
     zoomSource: String?,
     isZooming: Boolean,
 ) {
@@ -203,10 +209,10 @@ private class RootZoomSources {
     private val composedChildKeys = mutableSetOf<String>()
     private var stackChildKeys = emptySet<String>()
 
-    fun of(child: Child.Created<AppRoute, *>): String? = byChildKey[child.key]
+    fun of(child: Child.Created<FeatureEntry, *>): String? = byChildKey[child.key]
         ?: ZoomTransitions.claim(child.configuration)?.also { sourceKey -> byChildKey[child.key] = sourceKey }
 
-    fun onStackChanged(stack: ChildStack<AppRoute, *>) {
+    fun onStackChanged(stack: ChildStack<FeatureEntry, *>) {
         stackChildKeys = stack.items.mapTo(mutableSetOf()) { it.key }
         release()
     }
@@ -230,7 +236,7 @@ private fun childrenAnimation(
     backHandler: BackHandler,
     onBack: () -> Unit,
     zoomSources: RootZoomSources,
-): StackAnimation<AppRoute, RoutingComponent.Child> = stackAnimation(
+): StackAnimation<FeatureEntry, RoutingComponent.Child> = stackAnimation(
     predictiveBackParams = { stack ->
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // a zoomed screen shrinks back into its source under the finger instead of the system scale-down
@@ -250,7 +256,7 @@ private fun childrenAnimation(
     // A zoomed screen moves through its shared bounds only: neither it nor the screen behind slides.
     selector = { child, otherChild, direction, _ ->
         val front = if (direction.isFront) child else otherChild
-        val isInitialInvolved = child.configuration is AppRoute.Initial || otherChild.configuration is AppRoute.Initial
+        val isInitialInvolved = child.configuration is InitialRoute || otherChild.configuration is InitialRoute
         if (isInitialInvolved || zoomSources.of(front) != null) {
             null
         } else {

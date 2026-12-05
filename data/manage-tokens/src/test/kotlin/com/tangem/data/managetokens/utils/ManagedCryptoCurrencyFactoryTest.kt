@@ -146,11 +146,66 @@ internal class ManagedCryptoCurrencyFactoryTest {
         assertThat(items).isEmpty()
     }
 
+    @Test
+    fun `GIVEN networks with and without featured and popular flags WHEN create THEN each network keeps its own flags`() {
+        // Arrange
+        val response = CoinsResponse(
+            imageHost = null,
+            coins = listOf(
+                CoinsResponse.Coin(
+                    id = "tether",
+                    name = "Tether",
+                    symbol = "USDT",
+                    active = true,
+                    networks = listOf(
+                        CoinsResponse.Coin.Network(
+                            networkId = "ethereum",
+                            contractAddress = USDT_CONTRACT,
+                            decimalCount = BigDecimal(6),
+                            featured = true,
+                        ),
+                        CoinsResponse.Coin.Network(
+                            networkId = "binance-smart-chain",
+                            contractAddress = USDT_BSC_CONTRACT,
+                            decimalCount = BigDecimal(18),
+                            popular = true,
+                        ),
+                        CoinsResponse.Coin.Network(
+                            networkId = "arbitrum-one",
+                            contractAddress = USDT_ARBITRUM_CONTRACT,
+                            decimalCount = BigDecimal(6),
+                        ),
+                    ),
+                ),
+            ),
+            total = 1,
+        )
+
+        // Act
+        val items = factory.create(
+            coinsResponse = response,
+            tokensResponse = null,
+            userWallet = userWallet,
+            accountDerivation = AccountDerivation.Personal(DerivationIndex.Main),
+        )
+
+        // Assert
+        val token = items.single() as ManagedCryptoCurrency.Token
+        val flags = token.availableNetworks.map { Triple(it.network.rawId, it.isFeatured, it.isPopular) }
+        assertThat(flags).containsExactly(
+            Triple("ethereum", true, false),
+            Triple("binance-smart-chain", false, true),
+            Triple("arbitrum-one", false, false),
+        ).inOrder()
+    }
+
     private fun UserTokensResponse.withTokenPath(path: String): UserTokensResponse {
         return copy(tokens = tokens.map { it.copy(derivationPath = path) })
     }
 
     private companion object {
         const val USDT_CONTRACT = "0xdAC17F958D2ee523a2206206994597C13D831ec7"
+        const val USDT_BSC_CONTRACT = "0x55d398326f99059fF775485246999027B3197955"
+        const val USDT_ARBITRUM_CONTRACT = "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9"
     }
 }

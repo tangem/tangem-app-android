@@ -554,6 +554,25 @@ internal class SdkTransactionTypeConverterTest {
     }
 
     @Nested
+    inner class AccountActivation {
+
+        @Test
+        fun `GIVEN XRP account activation WHEN convert THEN account activation`() {
+            // Arrange
+            val converter = createConverter(currency = currencyFactory.createCoin(Blockchain.XRP))
+            val item = transferItem(destination = singleUser(SENDER), isOutgoing = true).copy(
+                type = TransactionHistoryItem.TransactionType.AccountActivation,
+            )
+
+            // Act
+            val actual = converter.convert(item)
+
+            // Assert
+            assertThat(actual).isEqualTo(TxInfo.TransactionType.AccountActivation)
+        }
+    }
+
+    @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class YieldSend {
 

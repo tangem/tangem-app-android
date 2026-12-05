@@ -70,8 +70,7 @@ internal class DefaultWalletManagersFacadeJointReadTest {
         blockchainSDKFactory = blockchainSDKFactory,
         yieldSendUpgradeDecisions = YieldSendUpgradeDecisions(),
         internalTransfersPolicy = InternalTransfersPolicy(
-            txHistoryFeatureToggles = mockk { every { isLendingHistoryEnabled } returns false },
-            wrappedNativeFactory = mockk(),
+            wrappedNativeFactory = mockk { every { create(any()) } returns null },
         ),
     )
 

@@ -10,6 +10,7 @@ import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointTransferIntent
@@ -19,6 +20,7 @@ import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
 import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.network.JointNetworkReader
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.safe.SafeDeployment
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
@@ -36,6 +38,7 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -62,7 +65,15 @@ internal class SignJointOperationUseCaseTest {
     private val refundReceiverProvider: JointRefundReceiverProvider = mockk()
     private val gasTokenResolver: JointGasTokenResolver = mockk()
     private val compositionVerifier: JointAccountCompositionVerifier = mockk()
-    private val network: Network = mockk()
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository = mockk {
+        every { getSupportedNetworks() } returns listOf(Network.RawID(value = SUPPORTED_NETWORK))
+    }
+    private val network: Network = mockk {
+        every { id } returns Network.ID(value = SUPPORTED_NETWORK, derivationPath = Network.DerivationPath.None)
+    }
+    private val unsupportedNetwork: Network = mockk {
+        every { id } returns Network.ID(value = "xdai", derivationPath = Network.DerivationPath.None)
+    }
 
     private val useCase = SignJointOperationUseCase(
         repository = repository,
@@ -77,6 +88,7 @@ internal class SignJointOperationUseCaseTest {
         refundReceiverProvider = refundReceiverProvider,
         gasTokenResolver = gasTokenResolver,
         compositionVerifier = compositionVerifier,
+        supportedNetworksRepository = supportedNetworksRepository,
     )
 
     private val account = MockAccounts.createJointAccount(ownerKeyIndex = 3)
@@ -145,7 +157,7 @@ internal class SignJointOperationUseCaseTest {
             verifier.verify(
                 jointAccount = jointAccount(),
                 operation = operation(),
-                displayed = displayed,
+                displayed = JointOperationIntent.Transfer(transfer = displayed),
                 ownerAddress = ALICE,
                 refundBounds = JointOperationVerifier.RefundBounds(
                     refundReceiver = REFUND_RECEIVER,
@@ -521,6 +533,23 @@ internal class SignJointOperationUseCaseTest {
         }
 
     @Test
+    fun `GIVEN a network outside the supported list WHEN sign THEN Failed and nothing is verified or signed`() =
+        runTest {
+            // Act
+            val actual = sign(
+                account = account,
+                network = unsupportedNetwork,
+                operationId = OPERATION_ID,
+                displayed = displayed,
+            )
+
+            // Assert
+            assertThat(actual.leftOrNull()).isInstanceOf(JointOperationSignError.Failed::class.java)
+            coVerify(exactly = 0) { verifier.verify(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
     fun `GIVEN no in-flight operation WHEN sign THEN OperationNotFound`() = runTest {
         // Arrange
         coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
@@ -652,6 +681,7 @@ internal class SignJointOperationUseCaseTest {
     )
 
     private companion object {
+        const val SUPPORTED_NETWORK = "ethereum"
         const val NATIVE = "0x0000000000000000000000000000000000000000"
         const val USDC = "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359"
         const val ALICE = "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"

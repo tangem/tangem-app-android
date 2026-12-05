@@ -6,8 +6,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -37,6 +35,8 @@ import com.tangem.domain.transaction.usecase.ValidateWalletMemoUseCase
 import com.tangem.domain.txhistory.usecase.GetFixedTxHistoryItemsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.addressbook.*
+import com.tangem.features.addressbook.AddressBookFeatureEntry
+import com.tangem.features.addressbook.AddressBookOpenMode
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.send.api.entity.PredefinedValues
 import com.tangem.features.send.api.subcomponents.destination.DestinationRoute
@@ -53,6 +53,7 @@ import com.tangem.test.core.ProvideTestModels
 import io.mockk.*
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -608,7 +609,7 @@ internal class SendDestinationModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    AppRoute.AddressBook(
+                    AddressBookFeatureEntry(
                         AddressBookOpenMode.WithContactCreation(
                             address = model.expectedAddress,
                             networkId = networkRawId,
@@ -649,6 +650,125 @@ internal class SendDestinationModelTest {
                 expectedMemo = "42",
             ),
         )
+    }
+
+    @Nested
+    inner class PredefinedAddress {
+
+        @Test
+        fun `GIVEN predefined ENS name WHEN model created THEN name is resolved to blockchain address`() = runTest {
+            // Arrange
+            coEvery {
+                validateWalletAddressUseCase(
+                    any(),
+                    any(),
+                    eq("vitalik.eth"),
+                    any<List<CryptoCurrencyAddress>>(),
+                    any(),
+                )
+            } returns AddressValidation.Success.ValidNamedAddress(VITALIK_ADDRESS).right()
+            val predefinedValues = PredefinedValues.Content.QrCode(
+                amount = "1",
+                address = "vitalik.eth",
+                memo = null,
+                source = PredefinedValues.Source.MAIN_SCREEN,
+            )
+
+            // Act
+            val sut = buildBlockModel(isAddContactAvailable = false, predefinedValues = predefinedValues)
+            advanceUntilIdle()
+
+            // Assert
+            val field = content(sut).addressTextField
+            assertThat(field.value).isEqualTo("vitalik.eth")
+            assertThat(field.actualAddress).isEqualTo(VITALIK_ADDRESS)
+        }
+
+        @Test
+        fun `GIVEN predefined plain address WHEN model created THEN address stays as is`() = runTest {
+            // Arrange
+            coEvery {
+                validateWalletAddressUseCase(any(), any(), any(), any<List<CryptoCurrencyAddress>>(), any())
+            } returns AddressValidation.Success.Valid.right()
+            val predefinedValues = PredefinedValues.Content.QrCode(
+                amount = null,
+                address = VITALIK_ADDRESS,
+                memo = null,
+                source = PredefinedValues.Source.MAIN_SCREEN,
+            )
+
+            // Act
+            val sut = buildBlockModel(isAddContactAvailable = false, predefinedValues = predefinedValues)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(content(sut).addressTextField.actualAddress).isEqualTo(VITALIK_ADDRESS)
+        }
+
+        @Test
+        fun `GIVEN ENS validation pending WHEN parent state replaces recipient THEN late resolution does not override it`() =
+            runTest {
+                // Arrange
+                val pendingValidation = CompletableDeferred<AddressValidationResult>()
+                coEvery {
+                    validateWalletAddressUseCase(any(), any(), any(), any<List<CryptoCurrencyAddress>>(), any())
+                } coAnswers { pendingValidation.await() }
+                val predefinedValues = PredefinedValues.Content.QrCode(
+                    amount = "1",
+                    address = "vitalik.eth",
+                    memo = null,
+                    source = PredefinedValues.Source.MAIN_SCREEN,
+                )
+                val sut = buildBlockModel(isAddContactAvailable = false, predefinedValues = predefinedValues)
+                runCurrent()
+
+                // Act
+                sut.updateState(contentState(address = EDITED_ADDRESS))
+                pendingValidation.complete(AddressValidation.Success.ValidNamedAddress(VITALIK_ADDRESS).right())
+                advanceUntilIdle()
+
+                // Assert
+                val field = content(sut).addressTextField
+                assertThat(field.value).isEqualTo(EDITED_ADDRESS)
+                assertThat(field.actualAddress).isEqualTo(EDITED_ADDRESS)
+            }
+
+        @Test
+        fun `GIVEN parent state captured mid-validation WHEN updateState THEN validation restarts for it`() = runTest {
+            // Arrange
+            coEvery {
+                validateWalletAddressUseCase(any(), any(), any(), any<List<CryptoCurrencyAddress>>(), any())
+            } returns AddressValidation.Success.ValidNamedAddress(VITALIK_ADDRESS).right()
+            val sut = buildBlockModel(isAddContactAvailable = false)
+            advanceUntilIdle()
+
+            // Act
+            sut.updateState(contentState(address = "vitalik.eth").copy(isValidating = true))
+            advanceUntilIdle()
+
+            // Assert
+            val state = content(sut)
+            assertThat(state.isValidating).isFalse()
+            assertThat(state.addressTextField.actualAddress).isEqualTo(VITALIK_ADDRESS)
+        }
+
+        @Test
+        fun `GIVEN recipient editor opened with state captured mid-validation WHEN model created THEN validation restarts`() =
+            runTest {
+                // Arrange
+                coEvery {
+                    validateWalletAddressUseCase(any(), any(), any(), any<List<CryptoCurrencyAddress>>(), any())
+                } returns AddressValidation.Success.ValidNamedAddress(VITALIK_ADDRESS).right()
+
+                // Act
+                val sut = buildModel(initialState = contentState(address = "vitalik.eth").copy(isValidating = true))
+                advanceUntilIdle()
+
+                // Assert
+                val state = content(sut)
+                assertThat(state.isValidating).isFalse()
+                assertThat(state.addressTextField.actualAddress).isEqualTo(VITALIK_ADDRESS)
+            }
     }
 
     @Nested
@@ -749,7 +869,10 @@ internal class SendDestinationModelTest {
     }
 
     /** Builds the model with the success-screen block flavor ([DestinationBlockParams]) used by `showAddContact`. */
-    private fun TestScope.buildBlockModel(isAddContactAvailable: Boolean): SendDestinationModel {
+    private fun TestScope.buildBlockModel(
+        isAddContactAvailable: Boolean,
+        predefinedValues: PredefinedValues = PredefinedValues.Empty,
+    ): SendDestinationModel {
         val params = SendDestinationComponentParams.DestinationBlockParams(
             state = DestinationUM.Empty(),
             analyticsCategoryName = "test_send",
@@ -757,7 +880,7 @@ internal class SendDestinationModelTest {
             userWalletId = testUserWalletId,
             cryptoCurrency = cryptoCurrency,
             blockClickEnableFlow = MutableStateFlow(true),
-            predefinedValues = PredefinedValues.Empty,
+            predefinedValues = predefinedValues,
             isAllowSelfSend = false,
             isAddContactAvailable = isAddContactAvailable,
         )
@@ -901,3 +1024,6 @@ internal class SendDestinationModelTest {
 
     // endregion
 }
+
+private const val VITALIK_ADDRESS = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"
+private const val EDITED_ADDRESS = "0x0211ff638298adcbdc99c177dc2e95ec69948865"

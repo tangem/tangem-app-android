@@ -3,7 +3,6 @@ package com.tangem.feature.tokendetails.deeplink
 import android.net.Uri
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.DERIVATION_PATH_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
@@ -28,6 +27,8 @@ import com.tangem.domain.tokens.model.details.NavigationAction
 import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.test.mock.MockAccounts
 import com.tangem.utils.logging.TangemLogger
@@ -65,7 +66,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         mockkObject(TangemLogger)
         every { analyticsEventHandler.send(any()) } just Runs
         every { walletDeepLinkActionTrigger.selectWallet(any()) } just Runs
-        stack = listOf(AppRoute.Wallet)
+        stack = listOf(WalletFeatureEntry)
         every { router.navigate(any(), any()) } answers {
             stack = firstArg<(List<Route>) -> List<Route>>().invoke(stack)
             secondArg<(Boolean) -> Unit>().invoke(true)
@@ -96,7 +97,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         coVerify(exactly = 0) { resolveAndSelectUserWalletUseCase(any()) }
     }
 
@@ -144,7 +145,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
                 suffix = CryptoCurrency.ID.Suffix.RawID("321")
             )
         }
-        val expectedRoute = AppRoute.CurrencyDetails(
+        val expectedRoute = TokenDetailsFeatureEntry(
             userWalletId = userWalletId,
             currency = expectedCryptoCurrency,
         )
@@ -237,17 +238,12 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         }
     }
 
-    @Test
-    fun `GIVEN joint_tx type WHEN handle deeplink THEN pushed route carries joint operation navigation action`() =
+    @ParameterizedTest
+    @ValueSource(strings = ["joint_tx", "joint_tx_sent"])
+    fun `GIVEN joint operation push WHEN handle deeplink THEN pushed route opens the operation`(type: String) =
         runTest {
-            val queryParams = mapOf(
-                WALLET_ID_KEY to "011",
-                NETWORK_ID_KEY to "123",
-                TOKEN_ID_KEY to "321",
-                DERIVATION_PATH_KEY to "777",
-                TRANSACTION_ID_KEY to "000",
-                TYPE_KEY to "joint_tx",
-            )
+            // Arrange
+            val queryParams = defaultQueryParams() + (TRANSACTION_ID_KEY to "000") + (TYPE_KEY to type)
             val userWalletId = UserWalletId("011")
             val expectedCryptoCurrency = mockCryptoCurrency()
             mockMultiCurrencyWallet(userWalletId)
@@ -255,14 +251,17 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
                 userWalletId = userWalletId,
                 cryptoCurrencies = listOf(expectedCryptoCurrency),
             )
-            val expectedRoute = AppRoute.CurrencyDetails(
+            val expectedRoute = TokenDetailsFeatureEntry(
                 userWalletId = userWalletId,
                 currency = expectedCryptoCurrency,
                 navigationAction = NavigationAction.JointOperation(operationId = "000"),
             )
 
+            // Act
             createHandler(scope = this, queryParams)
             advanceUntilIdle()
+
+            // Assert
             assertThat(stack.last()).isEqualTo(expectedRoute)
             coVerify(exactly = 0) { tokenDetailsDeepLinkActionTrigger.trigger(any()) }
         }
@@ -277,9 +276,9 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             userWalletId = userWalletId,
             cryptoCurrencies = listOf(expectedCryptoCurrency),
         )
-        val openDetails = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = expectedCryptoCurrency)
-        stack = listOf(AppRoute.Wallet, openDetails)
-        val expectedRoute = AppRoute.CurrencyDetails(
+        val openDetails = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = expectedCryptoCurrency)
+        stack = listOf(WalletFeatureEntry, openDetails)
+        val expectedRoute = TokenDetailsFeatureEntry(
             userWalletId = userWalletId,
             currency = expectedCryptoCurrency,
             navigationAction = NavigationAction.JointOperation(operationId = "000"),
@@ -290,7 +289,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, expectedRoute).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, expectedRoute).inOrder()
     }
 
     @Test
@@ -303,28 +302,25 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             userWalletId = userWalletId,
             cryptoCurrencies = listOf(expectedCryptoCurrency),
         )
-        val expectedRoute = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = expectedCryptoCurrency)
-        val otherDetails: AppRoute.CurrencyDetails = mockk()
-        stack = listOf(AppRoute.Wallet, expectedRoute, otherDetails)
+        val expectedRoute = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = expectedCryptoCurrency)
+        val otherDetails: TokenDetailsFeatureEntry = mockk()
+        stack = listOf(WalletFeatureEntry, expectedRoute, otherDetails)
 
         // Act
         createHandler(scope = this, defaultQueryParams())
         advanceUntilIdle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, expectedRoute).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, expectedRoute).inOrder()
     }
 
-    @Test
-    fun `GIVEN non joint_tx type WHEN handle deeplink THEN pushed route carries no navigation action`() = runTest {
-        val queryParams = mapOf(
-            WALLET_ID_KEY to "011",
-            NETWORK_ID_KEY to "123",
-            TOKEN_ID_KEY to "321",
-            DERIVATION_PATH_KEY to "777",
-            TRANSACTION_ID_KEY to "000",
-            TYPE_KEY to "joint_tx_sent",
-        )
+    @ParameterizedTest
+    @ValueSource(strings = ["joint_tx", "joint_tx_sent"])
+    fun `GIVEN joint operation push without its id WHEN handle deeplink THEN pushed route carries no navigation action`(
+        type: String,
+    ) = runTest {
+        // Arrange
+        val extraParams = mapOf(TYPE_KEY to type)
         val userWalletId = UserWalletId("011")
         val expectedCryptoCurrency = mockCryptoCurrency()
         mockMultiCurrencyWallet(userWalletId)
@@ -332,16 +328,40 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             userWalletId = userWalletId,
             cryptoCurrencies = listOf(expectedCryptoCurrency),
         )
-        val expectedRoute = AppRoute.CurrencyDetails(
+        val expectedRoute = TokenDetailsFeatureEntry(
             userWalletId = userWalletId,
             currency = expectedCryptoCurrency,
             navigationAction = null,
         )
 
-        createHandler(scope = this, queryParams)
+        // Act
+        createHandler(scope = this, defaultQueryParams() + extraParams)
         advanceUntilIdle()
+
+        // Assert
         assertThat(stack.last()).isEqualTo(expectedRoute)
     }
+
+    @Test
+    fun `GIVEN transaction id of a non joint push WHEN handle deeplink THEN pushed route carries no navigation action`() =
+        runTest {
+            // Arrange
+            val queryParams = defaultQueryParams() + (TYPE_KEY to "income_transaction") + (TRANSACTION_ID_KEY to "000")
+            val userWalletId = UserWalletId("011")
+            val expectedCryptoCurrency = mockCryptoCurrency()
+            mockMultiCurrencyWallet(userWalletId)
+            coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns AccountList.empty(
+                userWalletId = userWalletId,
+                cryptoCurrencies = listOf(expectedCryptoCurrency),
+            )
+
+            // Act
+            createHandler(scope = this, queryParams)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat((stack.last() as TokenDetailsFeatureEntry).navigationAction).isNull()
+        }
 
     @ParameterizedTest
     @ValueSource(strings = ["income_transaction", "promo", "unknown", "joint_tx_sent", "support_message"])
@@ -539,7 +559,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         createHandler(scope = this, defaultQueryParams(), isFromOnNewIntent = true)
         advanceUntilIdle()
 
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
     }
 
     @Test
@@ -557,7 +577,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         every {
             cryptoCurrencyBalanceFetcher.invoke(userWalletId = userWalletId, currency = cryptoCurrency)
         } just Runs
-        val expectedRoute = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = cryptoCurrency)
+        val expectedRoute = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = cryptoCurrency)
 
         createHandler(scope = this, defaultQueryParams(), isFromOnNewIntent = true)
         advanceUntilIdle()
@@ -584,13 +604,13 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         every {
             cryptoCurrencyBalanceFetcher.invoke(userWalletId = userWalletId, currency = cryptoCurrency)
         } just Runs
-        val expectedRoute = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = cryptoCurrency)
+        val expectedRoute = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = cryptoCurrency)
 
         createHandler(scope = this, defaultQueryParams(), isFromOnNewIntent = true)
         advanceUntilIdle()
 
         assertThat(stack.last()).isEqualTo(expectedRoute)
-        verify(exactly = 0) { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify(exactly = 0) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
     }
 
     @Test
@@ -608,7 +628,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         coVerify(exactly = 0) { singleAccountListFetcher.invoke(any()) }
         verify(exactly = 0) { singleAccountListSupplier.invoke(any<UserWalletId>()) }
     }
@@ -632,7 +652,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+            verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
             verify(exactly = 0) { singleAccountListSupplier.invoke(any<UserWalletId>()) }
         }
 
@@ -658,7 +678,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+            verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
             verify(exactly = 0) { singleAccountListSupplier.invoke(any<UserWalletId>()) }
             coVerify(exactly = 0) { singleAccountListFetcher.invoke(any()) }
         }
@@ -677,7 +697,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         every {
             cryptoCurrencyBalanceFetcher.invoke(userWalletId = userWalletId, currency = cryptoCurrency)
         } just Runs
-        val expectedRoute = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = cryptoCurrency)
+        val expectedRoute = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = cryptoCurrency)
 
         createHandler(
             scope = this,
@@ -714,7 +734,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+            verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
             verify(exactly = 0) { router.navigate(any(), any()) }
         }
 
@@ -733,7 +753,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         )
         advanceUntilIdle()
 
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
     }
 
     @Test
@@ -753,7 +773,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
                 cryptoCurrencies = listOf(mainAccountCurrency, namedAccountCurrency),
             )
 
-            val expectedRoute = AppRoute.CurrencyDetails(
+            val expectedRoute = TokenDetailsFeatureEntry(
                 userWalletId = userWalletId,
                 currency = namedAccountCurrency,
             )
@@ -780,7 +800,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             cryptoCurrencies = listOf(cryptoCurrency),
         )
 
-        val expectedRoute = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = cryptoCurrency)
+        val expectedRoute = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = cryptoCurrency)
 
         // Act
         createHandler(scope = this, defaultQueryParams() - DERIVATION_PATH_KEY)

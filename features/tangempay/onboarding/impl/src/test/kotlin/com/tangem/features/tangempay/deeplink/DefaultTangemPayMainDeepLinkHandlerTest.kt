@@ -4,13 +4,12 @@ import android.net.Uri
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
@@ -28,6 +27,9 @@ import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.SelectWalletUseCase
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
@@ -99,7 +101,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
             moneyAccountStatusSupplier,
             analyticsEventHandler,
         )
-        every { router.popTo(any<AppRoute>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
+        every { router.popTo(any<FeatureEntry>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
         every { getUserWalletUseCase(any()) } returns unlockedWallet.right()
         coEvery { selectWalletUseCase(any()) } returns unlockedWallet.right()
         every { paymentAccountStatusSupplier(any<UserWalletId>()) } returns flowOf(ACTIVE_PAYMENT)
@@ -120,7 +122,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 1) { walletDeepLinkActionTrigger.selectWallet(USER_WALLET_ID) }
         assertThat(pushedRoutes).isEqualTo(listOfNotNull(model.expectedRoute))
     }
@@ -178,7 +180,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(TangemPayKycAdditionalInfoPushOpenedEvent()) }
-        verify(exactly = 1) { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 0) { router.push(any(), any()) }
     }
 
@@ -193,7 +195,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(TangemPayKycAdditionalInfoPushOpenedEvent()) }
-        verify(exactly = 1) { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 0) { router.push(any(), any()) }
     }
 
@@ -255,7 +257,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
 
     private fun kycPushParams(): Map<String, String> = mapOf(
         TYPE_KEY to "kyc_additional_info",
-        CUSTOMER_ID_KEY to "c1",
+        "customer_id" to "c1",
         CUSTOMER_WALLET_ID_KEY to USER_WALLET_ID.stringValue,
     )
 
@@ -263,7 +265,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
         val case: String,
         val payment: AccountStatus.Payment,
         val money: AccountStatus.Money?,
-        val expectedRoute: AppRoute?,
+        val expectedRoute: FeatureEntry?,
     ) {
         override fun toString(): String = case
     }
@@ -304,9 +306,9 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
             value = MoneyAccountStatusValue.Empty,
         )
 
-        val MONEY_ROUTE = AppRoute.MoneyAccountDetails(userWalletId = USER_WALLET_ID, isOpenedFromKycPush = true)
+        val MONEY_ROUTE = MoneyAccountDetailsFeatureEntry(userWalletId = USER_WALLET_ID, isOpenedFromKycPush = true)
 
-        fun paymentRoute(status: AccountStatus.Payment) = AppRoute.TangemPayDetails(
+        fun paymentRoute(status: AccountStatus.Payment) = TangemPayDetailsFeatureEntry(
             status = status,
             initialRoute = TangemPayDetailsInitialRoute.ACCOUNT_DETAILS,
             isOpenedFromKycPush = true,

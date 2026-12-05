@@ -415,6 +415,11 @@ fun BaseTestCase.assertTangemPayBankWithdrawSendingScreen(amount: String) {
     awaitSuccess { onTangemPayBankWithdrawSuccessScreen { title(sendingTitle).assertIsDisplayed() } }
 }
 
+fun BaseTestCase.assertMoneyAccountBankWithdrawSendingScreen(total: String) {
+    val sendingTitle = getResourceString(CoreResR.string.tangempay_withdraw_bank_success_title, total)
+    awaitSuccess { onTangemPayBankWithdrawSuccessScreen { title(sendingTitle).assertIsDisplayed() } }
+}
+
 fun BaseTestCase.assertTangemPayBankWithdrawSendingDateToday() {
     val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM d, yyyy")
     val today = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())

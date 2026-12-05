@@ -2,7 +2,6 @@ package com.tangem.features.moneyaccount.main.model
 
 import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -19,6 +18,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountActivationUM
 import com.tangem.features.tangempay.TangemPayConstants
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -56,7 +56,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
         )
 
     fun onDismiss() {
-        params.onDismiss()
+        params.callback.onActivationDismiss()
     }
 
     private fun onActivateClick() {
@@ -66,10 +66,10 @@ internal class MoneyAccountActivationModel @Inject constructor(
             uiState.update { it.copy(isActivationInProgress = true) }
             issueMoneyAccountUseCase(params.userWalletId)
                 .onRight {
-                    params.onDismiss()
+                    params.callback.onActivationDismiss()
                     router.push(
-                        AppRoute.TangemPayOnboardingSuccess(
-                            product = AppRoute.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                        TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
+                            product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
                         ),
                     )
                 }

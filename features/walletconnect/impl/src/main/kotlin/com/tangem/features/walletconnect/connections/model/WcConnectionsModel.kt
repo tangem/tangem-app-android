@@ -4,10 +4,10 @@ import android.net.Uri
 import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.USER_CODE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
+import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
@@ -25,6 +25,7 @@ import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.mcp.McpRequestService
 import com.tangem.domain.mcp.models.McpRequest
 import com.tangem.domain.mcp.models.McpSession
+import com.tangem.domain.mcp.models.analytics.analyticsAgentName
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.mcp.repository.McpSessionsLce
 import com.tangem.domain.qrscanning.models.QrResultSource
@@ -37,7 +38,10 @@ import com.tangem.domain.walletconnect.model.WcSession
 import com.tangem.domain.walletconnect.usecase.WcSessionsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.walletconnect.usecase.disconnect.WcDisconnectUseCase
+import com.tangem.feature.qrscanning.QrScanningFeatureEntry
 import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler
+import com.tangem.features.walletconnect.connections.components.McpIntentsHistoryComponent
+import com.tangem.features.walletconnect.connections.components.McpSessionInfoComponent
 import com.tangem.features.walletconnect.connections.components.WcConnectionsComponent
 import com.tangem.features.walletconnect.connections.entity.WcConnections
 import com.tangem.features.walletconnect.connections.entity.WcConnectionsState
@@ -69,7 +73,7 @@ internal class WcConnectionsModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val analytics: AnalyticsEventHandler,
     paramsContainer: ParamsContainer,
-) : Model() {
+) : Model(), McpSessionInfoComponent.ModelCallback, McpIntentsHistoryComponent.ModelCallback {
 
     private val params = paramsContainer.require<WcConnectionsComponent.Params>()
     val uiState: StateFlow<WcConnectionsState>
@@ -176,12 +180,28 @@ internal class WcConnectionsModel @Inject constructor(
         )
     }
 
+    override fun onOpenIntentsHistory(session: McpSession) {
+        bottomSheetNavigation.activate(
+            WcConnectionsBottomSheetConfig.McpIntentsHistory(
+                sessionId = session.id,
+                walletId = session.walletId,
+                agentName = session.clientName ?: session.clientOrigin ?: session.clientId,
+                analyticsAgentName = session.analyticsAgentName(),
+                connectedAtMillis = session.createdAtMillis,
+            ),
+        )
+    }
+
+    override fun onIntentsHistoryDismiss() {
+        bottomSheetNavigation.dismiss()
+    }
+
     private fun openAppInfoModal(session: WcSession) {
         bottomSheetNavigation.activate(WcConnectionsBottomSheetConfig.ConnectedApp(session.sdkModel.topic))
     }
 
     private fun openQrScanScreen() {
-        router.push(AppRoute.QrScanning(source = AppRoute.QrScanning.Source.WalletConnect))
+        router.push(QrScanningFeatureEntry(source = QrScanningFeatureEntry.Source.WalletConnect))
     }
 
     private fun showDisconnectAllDialog() {

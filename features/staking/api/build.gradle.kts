@@ -10,11 +10,10 @@ android {
 }
 
 dependencies {
-    /** Kotlin */
-    api(deps.kotlin.coroutines)
-
     /** Core */
+    api(projects.core.analytics.models)
     api(projects.core.decompose)
+    api(projects.core.navigation)
     api(projects.core.ui)
 
     /** Domain models */

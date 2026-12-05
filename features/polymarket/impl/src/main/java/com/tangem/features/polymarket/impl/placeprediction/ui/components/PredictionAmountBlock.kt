@@ -124,15 +124,6 @@ private fun AmountSection(
     isEnabled: Boolean,
     onAmountChange: (String) -> Unit,
 ) {
-    val amountColor by animateColorAsState(
-        targetValue = if (amountValue.isBlank()) {
-            TangemTheme.colors3.text.tertiary
-        } else {
-            TangemTheme.colors3.text.primary
-        },
-        label = "amountColor",
-    )
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -145,29 +136,55 @@ private fun AmountSection(
             style = TangemTheme.typography3.caption.medium,
             color = TangemTheme.colors3.text.secondary,
         )
-        AmountTextField(
+        PredictionAmountField(
             modifier = Modifier.padding(top = CAPTION_GAP),
-            value = amountValue,
-            decimals = PolymarketConst.COLLATERAL_DISPLAY_DECIMALS,
-            onValueChange = onAmountChange,
-            isValuePasted = isAmountFromFraction,
+            amountValue = amountValue,
+            isAmountFromFraction = isAmountFromFraction,
             isEnabled = isEnabled,
-            textStyle = TangemTheme.typography3.display.medium.copy(textAlign = TextAlign.Center),
-            colors = AmountTextFieldColors(
-                textColor = amountColor,
-                disabledTextColor = amountColor,
-                backgroundColor = Color.Transparent,
-            ),
-            isAutoResize = true,
-            visualTransformation = AmountVisualTransformation(
-                decimals = PolymarketConst.COLLATERAL_DISPLAY_DECIMALS,
-                symbol = PolymarketConst.USD_SYMBOL,
-                currencyCode = PolymarketConst.USD_CODE,
-                symbolColor = amountColor,
-            ),
+            onAmountChange = onAmountChange,
         )
-        AmountCaptionSlot(amountCaption = amountCaption, style = captionStyle)
+        PredictionAmountCaption(amountCaption = amountCaption, style = captionStyle)
     }
+}
+
+@Composable
+internal fun PredictionAmountField(
+    amountValue: String,
+    isAmountFromFraction: Boolean,
+    isEnabled: Boolean,
+    onAmountChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val amountColor by animateColorAsState(
+        targetValue = if (amountValue.isBlank()) {
+            TangemTheme.colors3.text.tertiary
+        } else {
+            TangemTheme.colors3.text.primary
+        },
+        label = "amountColor",
+    )
+
+    AmountTextField(
+        modifier = modifier,
+        value = amountValue,
+        decimals = PolymarketConst.COLLATERAL_DISPLAY_DECIMALS,
+        onValueChange = onAmountChange,
+        isValuePasted = isAmountFromFraction,
+        isEnabled = isEnabled,
+        textStyle = TangemTheme.typography3.display.medium.copy(textAlign = TextAlign.Center),
+        colors = AmountTextFieldColors(
+            textColor = amountColor,
+            disabledTextColor = amountColor,
+            backgroundColor = Color.Transparent,
+        ),
+        isAutoResize = true,
+        visualTransformation = AmountVisualTransformation(
+            decimals = PolymarketConst.COLLATERAL_DISPLAY_DECIMALS,
+            symbol = PolymarketConst.USD_SYMBOL,
+            currencyCode = PolymarketConst.USD_CODE,
+            symbolColor = amountColor,
+        ),
+    )
 }
 
 internal enum class PredictionAmountCaptionStyle {
@@ -176,7 +193,7 @@ internal enum class PredictionAmountCaptionStyle {
 }
 
 @Composable
-private fun AmountCaptionSlot(amountCaption: AmountCaptionUM?, style: PredictionAmountCaptionStyle) {
+internal fun PredictionAmountCaption(amountCaption: AmountCaptionUM?, style: PredictionAmountCaptionStyle) {
     when (style) {
         PredictionAmountCaptionStyle.Amount -> AmountScreenCaption(amountCaption = amountCaption)
         PredictionAmountCaptionStyle.Order -> OrderScreenCaption(amountCaption = amountCaption)

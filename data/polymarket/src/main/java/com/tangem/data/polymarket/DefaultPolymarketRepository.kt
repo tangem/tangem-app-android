@@ -22,9 +22,13 @@ import com.tangem.data.polymarket.error.PolymarketAuthErrorResolver
 import com.tangem.data.polymarket.error.PolymarketEventErrorResolver
 import com.tangem.data.polymarket.error.PolymarketWalletErrorResolver
 import com.tangem.data.polymarket.error.PredictionPlaceOrderErrorResolver
+import com.tangem.data.polymarket.error.ProblemDetailParser
 import com.tangem.data.polymarket.pagination.PolymarketEventsBatchFetcher
 import com.tangem.data.polymarket.pagination.PolymarketEventsUpdateFetcher
+import com.tangem.data.polymarket.pagination.PolymarketSearchPage
+import com.tangem.data.polymarket.pagination.PolymarketSearchUpdateFetcher
 import com.tangem.data.polymarket.signer.PolymarketL2HeaderBuilder
+import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -103,8 +107,10 @@ internal class DefaultPolymarketRepository @Inject constructor(
     private val authErrorResolver: PolymarketAuthErrorResolver,
     private val eventErrorResolver: PolymarketEventErrorResolver,
     private val placeOrderErrorResolver: PredictionPlaceOrderErrorResolver,
+    private val problemDetailParser: ProblemDetailParser,
     private val l2HeaderBuilder: PolymarketL2HeaderBuilder,
     private val serverClock: DefaultPolymarketServerClock,
+    private val networkConnectionManager: NetworkConnectionManager,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PolymarketRepository {
 
@@ -159,27 +165,46 @@ internal class DefaultPolymarketRepository @Inject constructor(
             batchFetcher = LimitOffsetBatchFetcher(
                 prefetchDistance = batchSize,
                 batchSize = batchSize,
-                subFetcher = { request, _, _ -> fetchSearchPage(userWalletId = userWalletId, request = request) },
+                subFetcher = { request, _, _ -> fetchSearchBatch(userWalletId = userWalletId, request = request) },
             ),
+            updateFetcher = PolymarketSearchUpdateFetcher(batchSize = batchSize) { config, page, limit ->
+                fetchSearchPage(userWalletId = userWalletId, query = config.query, page = page, limit = limit)
+            },
         ).toBatchFlow()
     }
 
     /** The BFF pages search with a 1-based page number; the fetcher speaks offsets, so translate. */
-    private suspend fun fetchSearchPage(
+    private suspend fun fetchSearchBatch(
         userWalletId: UserWalletId,
         request: LimitOffsetBatchFetcher.Request<PolymarketSearchConfig>,
     ): BatchFetchResult<List<PolymarketEvent>> {
+        val page = fetchSearchPage(
+            userWalletId = userWalletId,
+            query = request.params.query,
+            page = request.offset / request.limit + 1,
+            limit = request.limit,
+        )
+        return BatchFetchResult.Success(data = page.events, isEmpty = page.events.isEmpty(), isLast = !page.hasNext)
+    }
+
+    /** Throws on failure: the pagination turns the throwable into a fetch error of the batch. */
+    private suspend fun fetchSearchPage(
+        userWalletId: UserWalletId,
+        query: String,
+        page: Int,
+        limit: Int,
+    ): PolymarketSearchPage {
         val response = polymarketApi.searchEvents(
             walletId = userWalletId.stringValue,
-            query = request.params.query,
-            limit = request.limit,
-            page = request.offset / request.limit + 1,
+            query = query,
+            limit = limit,
+            page = page,
         )
         return when (response) {
-            is ApiResponse.Success -> BatchFetchResult.Success(
-                data = response.data.events.map(PolymarketEventConverter::convert),
-                isEmpty = response.data.events.isEmpty(),
-                isLast = !response.data.hasNext,
+            is ApiResponse.Success -> PolymarketSearchPage(
+                events = response.data.events.map(PolymarketEventConverter::convert),
+                page = response.data.page,
+                hasNext = response.data.hasNext,
             )
             is ApiResponse.Error -> throw response.cause
         }
@@ -255,6 +280,11 @@ internal class DefaultPolymarketRepository @Inject constructor(
             ).left()
         }
 
+        val orderHash = Either
+            .catch { PolymarketOrderTypedDataBuilder.orderHash(order = signedOrder.order, domain = signedOrder.domain) }
+            .mapLeft { PredictionPlaceOrderError.NotSent(detail = it.message) }
+            .getOrElse { return@withContext it.left() }
+
         val json = Either
             .catch { PolymarketPlaceOrderBodyBuilder.build(
                 signedOrder = signedOrder,
@@ -275,6 +305,8 @@ internal class DefaultPolymarketRepository @Inject constructor(
             .mapLeft { PredictionPlaceOrderError.NotSent(detail = it.message) }
             .getOrElse { return@withContext it.left() }
 
+        if (!networkConnectionManager.isOnlineSync) return@withContext PredictionPlaceOrderError.NoConnection.left()
+
         safeApiCall(
             call = {
                 val response = clobApi.placeOrder(
@@ -283,16 +315,22 @@ internal class DefaultPolymarketRepository @Inject constructor(
                 ).bind()
 
                 Either.catch { PredictionPlaceOrderConverter.convert(value = response) }
-                    .mapLeft { PredictionPlaceOrderError.Ambiguous(detail = it.message) }
+                    .mapLeft { PredictionPlaceOrderError.Ambiguous(detail = it.message, orderHash = orderHash) }
                     .flatMap { result ->
                         if (result.isSuccess) {
                             result.right()
                         } else {
-                            PredictionPlaceOrderError.Rejected(detail = result.errorMessage).left()
+                            placeOrderErrorResolver.resolveUnplaced(
+                                message = result.errorMessage,
+                                orderHash = orderHash,
+                            ).left()
                         }
                     }
+                    .onRight { result -> logForeignOrderId(returned = result.orderId, computed = orderHash) }
             },
-            onError = { placeOrderErrorResolver.resolve(error = it, identity = identity).left() },
+            onError = {
+                placeOrderErrorResolver.resolve(error = it, identity = identity, orderHash = orderHash).left()
+            },
         )
     }
 
@@ -643,12 +681,18 @@ internal class DefaultPolymarketRepository @Inject constructor(
             PredictionPriceError.Unknown(httpCode = null, detail = cause.message ?: message)
     }
 
+    private fun logForeignOrderId(returned: String?, computed: String) {
+        if (returned != null && !returned.equals(computed, ignoreCase = true)) {
+            TangemLogger.e("The exchange named the order $returned, while $computed was computed for it")
+        }
+    }
+
     private fun ApiResponseError.toOrderStateError(): PredictionOrderStateError = when (this) {
         is ApiResponseError.NetworkException -> PredictionOrderStateError.Network
         is ApiResponseError.TimeoutException -> PredictionOrderStateError.Timeout
-        is ApiResponseError.HttpException -> when (code) {
-            Code.UNAUTHORIZED -> PredictionOrderStateError.Unauthorized(detail = errorBody)
-            Code.NOT_FOUND -> PredictionOrderStateError.NotFound
+        is ApiResponseError.HttpException -> when {
+            code == Code.UNAUTHORIZED -> PredictionOrderStateError.Unauthorized(detail = errorBody)
+            code == Code.NOT_FOUND || code.numericCode in SUCCESS_CODES -> PredictionOrderStateError.NotFound
             else -> PredictionOrderStateError.Unknown(httpCode = code.numericCode, detail = errorBody)
         }
         is ApiResponseError.UnknownException ->
@@ -659,8 +703,11 @@ internal class DefaultPolymarketRepository @Inject constructor(
         is ApiResponseError.NetworkException,
         is ApiResponseError.TimeoutException,
         -> PredictionOrderQuoteError.Network
-        is ApiResponseError.HttpException ->
+        is ApiResponseError.HttpException -> if (problemDetailParser.isWalletNotAuthorized(this)) {
+            PredictionOrderQuoteError.WalletNotAuthorized
+        } else {
             PredictionOrderQuoteError.Unknown(httpCode = code.numericCode, detail = errorBody)
+        }
         is ApiResponseError.UnknownException ->
             PredictionOrderQuoteError.Unknown(httpCode = null, detail = cause.message ?: message)
     }
@@ -697,6 +744,7 @@ internal class DefaultPolymarketRepository @Inject constructor(
 
         val SYNC_BALANCE_ALLOWANCE_TIMEOUT = 5.seconds
         val ORDER_READ_TIMEOUT = 5.seconds
+        val SUCCESS_CODES = 200..299
 
         const val HTTP_METHOD_POST = "POST"
         val JSON_MEDIA_TYPE = "application/json".toMediaType()

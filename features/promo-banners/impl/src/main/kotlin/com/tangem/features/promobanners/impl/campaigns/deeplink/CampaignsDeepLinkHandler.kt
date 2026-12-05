@@ -1,6 +1,5 @@
 package com.tangem.features.promobanners.impl.campaigns.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
@@ -25,7 +24,7 @@ internal class CampaignsDeepLinkHandler @Inject constructor(
                 TangemLogger.e("Error on getting user wallet")
             },
             ifRight = { userWallet ->
-                val campaignId = request.queryParams[DeeplinkConst.CAMPAIGN_ID_KEY].orEmpty()
+                val campaignId = request.queryParams[CAMPAIGN_ID_KEY].orEmpty()
                 val userWalletId = userWallet.walletId
 
                 campaignsService.show(campaignId = campaignId, userWalletId = userWalletId)
@@ -37,3 +36,5 @@ internal class CampaignsDeepLinkHandler @Inject constructor(
         const val DEEPLINK_KEY = "tangem://campaigns"
     }
 }
+
+private const val CAMPAIGN_ID_KEY = "campaignId"

@@ -10,10 +10,12 @@ sealed interface PolymarketRedeemError : PolymarketError {
 
     data object Unauthorized : PolymarketRedeemError
 
+    data object WalletNotAuthorized : PolymarketRedeemError
+
     /** `404` — the id is unknown **or belongs to another wallet**; stop polling, never retry. */
     data object NotFound : PolymarketRedeemError
 
-    /** `409` on the call lookup — the position holds nothing to redeem, or its market's version is unsupported. */
+    /** `409` "Nothing to redeem" on the call lookup; any other `409` there is [Unexpected]. */
     data class NothingToRedeem(val detail: String?) : PolymarketRedeemError
 
     /** `422` — the relayer refused: not claimable, bad signature, expired deadline or a reused nonce. */

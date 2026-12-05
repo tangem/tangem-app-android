@@ -32,13 +32,17 @@ internal class BankWithdrawAmountValidatorTest {
     }
 
     @ParameterizedTest
-    @CsvSource("0.50, 1", "1, 1")
-    fun `GIVEN balance not covering fee WHEN maxInputAmount THEN whole balance`(
+    @CsvSource("0.50, -0.50", "1, 0")
+    fun `GIVEN balance not covering fees WHEN maxInputAmount THEN whole balance`(
         balance: BigDecimal,
-        fee: BigDecimal,
+        balanceAfterFees: BigDecimal,
     ) {
         // Act
-        val actual = BankWithdrawAmountValidator.maxInputAmount(maxAmount = maxAmount, balance = balance, fee = fee)
+        val actual = BankWithdrawAmountValidator.maxInputAmount(
+            maxAmount = maxAmount,
+            balance = balance,
+            balanceAfterFees = balanceAfterFees,
+        )
 
         // Assert
         assertThat(actual).isEqualTo(balance)
@@ -64,12 +68,12 @@ internal class BankWithdrawAmountValidatorTest {
     }
 
     @Test
-    fun `GIVEN no maximum WHEN maxInputAmount THEN balance minus fee uncapped`() {
+    fun `GIVEN no maximum WHEN maxInputAmount THEN balance after fees uncapped`() {
         // Act
         val actual = BankWithdrawAmountValidator.maxInputAmount(
             maxAmount = null,
             balance = BigDecimal("20000"),
-            fee = BigDecimal("1"),
+            balanceAfterFees = BigDecimal("19999"),
         )
 
         // Assert
@@ -77,12 +81,12 @@ internal class BankWithdrawAmountValidatorTest {
     }
 
     @Test
-    fun `GIVEN balance minus fee within limit WHEN maxInputAmount THEN balance minus fee`() {
+    fun `GIVEN balance after fees within limit WHEN maxInputAmount THEN balance after fees`() {
         // Act
         val actual = BankWithdrawAmountValidator.maxInputAmount(
             maxAmount = maxAmount,
             balance = BigDecimal("2325.55"),
-            fee = BigDecimal("1"),
+            balanceAfterFees = BigDecimal("2324.55"),
         )
 
         // Assert
@@ -90,12 +94,12 @@ internal class BankWithdrawAmountValidatorTest {
     }
 
     @Test
-    fun `GIVEN balance minus fee above limit WHEN maxInputAmount THEN limit`() {
+    fun `GIVEN balance after fees above limit WHEN maxInputAmount THEN limit`() {
         // Act
         val actual = BankWithdrawAmountValidator.maxInputAmount(
             maxAmount = maxAmount,
             balance = BigDecimal("20000"),
-            fee = BigDecimal("1"),
+            balanceAfterFees = BigDecimal("19999"),
         )
 
         // Assert

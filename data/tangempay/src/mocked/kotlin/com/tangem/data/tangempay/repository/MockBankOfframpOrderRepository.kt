@@ -154,7 +154,8 @@ internal class MockBankOfframpOrderRepository(
                 ),
             ).bind()
             ensure(amount >= MOCK_SPEI_MIN_AMOUNT) { BankOfframpError.AmountOutOfLimits }
-            amountTriggeredError(amountInCents = amount.movePointRight(2).toLong())?.let { raise(it) }
+            val enteredAmount = MOCK_SPEI_DESTINATION.fee.netAmountFor(amount)
+            amountTriggeredError(amountInCents = enteredAmount.movePointRight(2).toLong())?.let { raise(it) }
             quotes.getOrPut(idempotencyKey) { createMockQuote(amount = amount, recipient = recipient) }
         }
     }
