@@ -6,6 +6,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.share.ShareManager
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.TextReference
@@ -28,6 +29,7 @@ import com.tangem.domain.tangempay.model.BankDetails
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.DailyDepositLimitUM
+import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.ProcessingTimeUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.Status
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.isEmpty
@@ -71,6 +73,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     private val getOnrampFeesUseCase: GetOnrampFeesUseCase = mockk()
     private val clipboardManager: ClipboardManager = mockk(relaxed = true)
     private val shareManager: ShareManager = mockk(relaxed = true)
+    private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val getBankDetailsUseCase: GetBankDetailsUseCase = mockk()
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
 
@@ -79,7 +82,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     @BeforeEach
     fun resetMocks() {
         Locale.setDefault(Locale.US)
-        clearMocks(router, getOnrampFeesUseCase, clipboardManager, shareManager)
+        clearMocks(router, getOnrampFeesUseCase, clipboardManager, shareManager, urlOpener)
         clearMocks(analytics, getBankDetailsUseCase, moneyAccountFeatureToggles)
         every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         coEvery { getOnrampFeesUseCase(userWalletId, product) } returns emptyList<AccountFee>().right()
@@ -859,7 +862,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `GIVEN EUR account details loaded WHEN shown THEN SEPA details with fee, minimum, notes and disclaimer`(
+    fun `GIVEN EUR account details loaded WHEN shown THEN SEPA details, fees, limits, processing time and disclaimer`(
         isMxnEnabled: Boolean,
     ) = runTest {
         // Arrange
@@ -882,15 +885,80 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
                     "Bank address" to "Kaiserplatz, 60311 Frankfurt am Main, DE",
                 ),
                 requisitesNotes = listOf(FIRST_PARTY_NOTICE),
-                fees = TangemPayOnrampFeesUM.Content(rows = persistentListOf(SEPA_FEE_ROW)),
+                fees = TangemPayOnrampFeesUM.Content(rows = SEPA_FEE_ROWS),
                 isSwiftWarningShown = false,
+                limitsTitle = resourceReference(R.string.tangempay_bank_transfer_details_limits),
                 minimumDeposit = stringReference("€2"),
                 dailyDepositLimit = null,
                 limitNotice = resourceReference(R.string.tangempay_bank_transfer_details_eur_limit_notice),
-                disclaimer = resourceReference(R.string.money_account_eur_disclaimer),
+                processingTime = ProcessingTimeUM(
+                    rail = stringReference("SEPA"),
+                    value = resourceReference(R.string.tangempay_bank_transfer_details_processing_time_sepa),
+                ),
+                isMoonpayDisclaimerShown = true,
             ),
         )
     }
+
+    @ParameterizedTest
+    @MethodSource("provideSepaFeeModels")
+    fun `GIVEN SEPA deposit fee WHEN shown THEN banking fee is its fixed part and transaction fee its percentage`(
+        model: SepaFeeModel,
+    ) = runTest {
+        // Act
+        val detailsModel = createEurModel(MockBankCredentials.sepaBankCredentials(depositFee = model.depositFee))
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(detailsModel.uiState.value.fees).isEqualTo(TangemPayOnrampFeesUM.Content(rows = model.expectedRows))
+    }
+
+    @Test
+    fun `GIVEN EUR details shown WHEN a disclaimer link clicked THEN the link opened`() = runTest {
+        // Arrange
+        val model = createEurModel()
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.onDisclaimerLinkClick("https://www.moonpay.com/legal/risk")
+
+        // Assert
+        verify(exactly = 1) { urlOpener.openUrl("https://www.moonpay.com/legal/risk") }
+    }
+
+    private fun provideSepaFeeModels() = listOf(
+        SepaFeeModel(
+            depositFee = BankCredentials.DepositFee(
+                calculationType = FeeCalculationType.FIXED,
+                amount = BigDecimal("1.00"),
+                currency = "EUR",
+            ),
+            expectedRows = SEPA_FEE_ROWS,
+        ),
+        SepaFeeModel(
+            depositFee = BankCredentials.DepositFee(
+                calculationType = FeeCalculationType.PERCENTAGE,
+                amount = BigDecimal("1.5"),
+                fixedAmount = BigDecimal("0.50"),
+                currency = "EUR",
+            ),
+            expectedRows = sepaFeeRows(bankingFee = "€0.50", transactionFee = "1.5%"),
+        ),
+        SepaFeeModel(
+            depositFee = BankCredentials.DepositFee(
+                calculationType = FeeCalculationType.PERCENTAGE,
+                amount = BigDecimal("1"),
+                currency = "EUR",
+            ),
+            expectedRows = sepaFeeRows(bankingFee = "€0", transactionFee = "1%"),
+        ),
+        SepaFeeModel(depositFee = null, expectedRows = persistentListOf()),
+    )
+
+    data class SepaFeeModel(
+        val depositFee: BankCredentials.DepositFee?,
+        val expectedRows: ImmutableList<TangemPayOnrampFeesUM.FeeRow>,
+    )
 
     @Test
     fun `GIVEN MXN off and a SEPA route with a daily limit WHEN shown THEN only the static EUR limit line`() = runTest {
@@ -969,17 +1037,41 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
     @ParameterizedTest
     @MethodSource("provideNonEurRouteModels")
-    fun `GIVEN USD or MXN route WHEN shown THEN no EUR notes, limit line or disclaimer`(model: NonEurRouteModel) =
-        runTest {
-            // Act
-            val detailsModel = createModel(bankCredentials = model.credentials, product = model.product)
-            advanceUntilIdle()
+    fun `GIVEN USD or MXN route WHEN shown THEN no EUR notes, limits, processing time or disclaimer`(
+        model: NonEurRouteModel,
+    ) = runTest {
+        // Act
+        val detailsModel = createModel(bankCredentials = model.credentials, product = model.product)
+        advanceUntilIdle()
 
-            // Assert
-            val state = detailsModel.uiState.value
-            assertThat(Triple(state.requisitesNotes, state.limitNotice, state.disclaimer))
-                .isEqualTo(Triple(persistentListOf<TextReference>(), null, null))
-        }
+        // Assert
+        val state = detailsModel.uiState.value
+        assertThat(
+            EurSections(
+                requisitesNotes = state.requisitesNotes.toList(),
+                limitsTitle = state.limitsTitle,
+                limitNotice = state.limitNotice,
+                processingTime = state.processingTime,
+                isMoonpayDisclaimerShown = state.isMoonpayDisclaimerShown,
+            ),
+        ).isEqualTo(
+            EurSections(
+                requisitesNotes = emptyList(),
+                limitsTitle = resourceReference(R.string.tangempay_bank_transfer_details_limitations),
+                limitNotice = null,
+                processingTime = null,
+                isMoonpayDisclaimerShown = false,
+            ),
+        )
+    }
+
+    data class EurSections(
+        val requisitesNotes: List<TextReference>,
+        val limitsTitle: TextReference,
+        val limitNotice: TextReference?,
+        val processingTime: ProcessingTimeUM?,
+        val isMoonpayDisclaimerShown: Boolean,
+    )
 
     private fun provideNonEurRouteModels() = listOf(
         NonEurRouteModel(credentials = USD_ROUTE, product = TangemPayProduct.BANKING_ACCOUNT),
@@ -1007,10 +1099,12 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         requisitesNotes = requisitesNotes.toList(),
         fees = fees,
         isSwiftWarningShown = isSwiftWarningShown,
+        limitsTitle = limitsTitle,
         minimumDeposit = minimumDeposit,
         dailyDepositLimit = dailyDepositLimit,
         limitNotice = limitNotice,
-        disclaimer = disclaimer,
+        processingTime = processingTime,
+        isMoonpayDisclaimerShown = isMoonpayDisclaimerShown,
     )
 
     private fun provideLoadedDetailsModels() = listOf(
@@ -1083,10 +1177,12 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         val requisitesNotes: List<TextReference>,
         val fees: TangemPayOnrampFeesUM,
         val isSwiftWarningShown: Boolean,
+        val limitsTitle: TextReference,
         val minimumDeposit: TextReference?,
         val dailyDepositLimit: DailyDepositLimitUM?,
         val limitNotice: TextReference?,
-        val disclaimer: TextReference?,
+        val processingTime: ProcessingTimeUM?,
+        val isMoonpayDisclaimerShown: Boolean,
     )
 
     private fun TestScope.createModelWithRails(
@@ -1107,6 +1203,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         getOnrampFeesUseCase = getOnrampFeesUseCase,
         clipboardManager = clipboardManager,
         shareManager = shareManager,
+        urlOpener = urlOpener,
         moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     )
 
@@ -1155,7 +1252,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         ),
         RouteFeesModel(
             credentials = SEPA_CREDENTIALS,
-            expected = TangemPayOnrampFeesUM.Content(rows = persistentListOf(SEPA_FEE_ROW)),
+            expected = TangemPayOnrampFeesUM.Content(rows = SEPA_FEE_ROWS),
         ),
         RouteFeesModel(
             credentials = USD_ROUTE.copy(exchangeRate = SPEI_CREDENTIALS.exchangeRate),
@@ -1320,7 +1417,20 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         val EUR_CURRENCY = MoneyAccountAnalyticsEvents.DepositCurrency.EUR
         val SPEI_CREDENTIALS = MockBankCredentials.speiBankCredentials(transferMessage = "TNG7K2Q9")
         val SEPA_CREDENTIALS = MockBankCredentials.sepaBankCredentials()
-        val SEPA_FEE_ROW = TangemPayOnrampFeesUM.FeeRow(type = "SEPA", title = stringReference("SEPA"), value = "€1")
+        val SEPA_FEE_ROWS = sepaFeeRows(bankingFee = "€1", transactionFee = "0%")
+
+        fun sepaFeeRows(bankingFee: String, transactionFee: String) = persistentListOf(
+            TangemPayOnrampFeesUM.FeeRow(
+                type = "BANKING_FEE",
+                title = resourceReference(R.string.tangempay_bank_transfer_details_banking_fee),
+                value = bankingFee,
+            ),
+            TangemPayOnrampFeesUM.FeeRow(
+                type = "TRANSACTION_FEE",
+                title = resourceReference(R.string.tangempay_bank_transfer_details_transaction_fee),
+                value = transactionFee,
+            ),
+        )
         val FIRST_PARTY_NOTICE = resourceReference(R.string.tangempay_bank_transfer_details_first_party_notice)
         val USD_ROUTE = bankCredentials(
             depositFee = BankCredentials.DepositFee(
