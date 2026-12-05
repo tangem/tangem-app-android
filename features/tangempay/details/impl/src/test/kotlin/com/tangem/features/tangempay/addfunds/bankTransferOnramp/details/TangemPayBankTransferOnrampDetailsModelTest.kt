@@ -16,7 +16,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
@@ -43,7 +42,6 @@ import com.tangem.test.mock.tangempay.MockBankCredentials
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -60,7 +58,6 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.util.Locale
 
@@ -75,7 +72,6 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     private val shareManager: ShareManager = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val getBankDetailsUseCase: GetBankDetailsUseCase = mockk()
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
 
     private val defaultLocale = Locale.getDefault()
 
@@ -83,8 +79,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     fun resetMocks() {
         Locale.setDefault(Locale.US)
         clearMocks(router, getOnrampFeesUseCase, clipboardManager, shareManager, urlOpener)
-        clearMocks(analytics, getBankDetailsUseCase, moneyAccountFeatureToggles)
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        clearMocks(analytics, getBankDetailsUseCase)
         coEvery { getOnrampFeesUseCase(userWalletId, product) } returns emptyList<AccountFee>().right()
     }
 
@@ -449,43 +444,14 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     }
 
     @Test
-    fun `GIVEN MXN off and route credentials WHEN shown THEN the daily limit stays and no minimum deposit`() = runTest {
-        // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
-
-        // Act
-        val model = createModel(bankCredentials = USD_ROUTE, product = TangemPayProduct.BANKING_ACCOUNT)
-        advanceUntilIdle()
-
-        // Assert
-        val state = model.uiState.value
-        assertThat(state.minimumDeposit).isNull()
-        assertThat(state.dailyDepositLimit).isEqualTo(
-            DailyDepositLimitUM(
-                value = stringReference("$10,000"),
-                hint = resourceReference(
-                    id = R.string.tangempay_bank_transfer_details_daily_deposits_hint,
-                    formatArgs = wrappedList("$10,000"),
-                ),
-            ),
-        )
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideCatalogueLimitsModels")
-    fun `GIVEN Payment Account limits WHEN shown THEN minimum deposit follows MXN toggle and daily limit stays`(
-        model: CatalogueLimitsModel,
-    ) = runTest {
-        // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns model.isMxnEnabled
-
+    fun `GIVEN Payment Account limits WHEN shown THEN minimum deposit and daily limit shown`() = runTest {
         // Act
         val detailsModel = createModel(bankCredentials = USD_ROUTE, product = TangemPayProduct.PAYMENT_ACCOUNT)
         advanceUntilIdle()
 
         // Assert
         val state = detailsModel.uiState.value
-        assertThat(state.minimumDeposit).isEqualTo(model.expectedMinimumDeposit)
+        assertThat(state.minimumDeposit).isEqualTo(stringReference("$2"))
         assertThat(state.dailyDepositLimit).isEqualTo(
             DailyDepositLimitUM(
                 value = stringReference("$10,000"),
@@ -860,14 +826,8 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
             model.onDestroy()
         }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN EUR account details loaded WHEN shown THEN SEPA details, fees, limits, processing time and disclaimer`(
-        isMxnEnabled: Boolean,
-    ) = runTest {
-        // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns isMxnEnabled
-
+    @Test
+    fun `GIVEN EUR details loaded WHEN shown THEN rows, fees, limits, processing time and disclaimer`() = runTest {
         // Act
         val model = createEurModel()
         advanceUntilIdle()
@@ -961,9 +921,8 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     )
 
     @Test
-    fun `GIVEN MXN off and a SEPA route with a daily limit WHEN shown THEN only the static EUR limit line`() = runTest {
+    fun `GIVEN a SEPA route with a daily limit WHEN shown THEN only the static EUR limit line`() = runTest {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
         val credentials = SEPA_CREDENTIALS.copy(
             depositLimit = BankCredentials.DepositLimit(
                 amount = BigDecimal("10000"),
@@ -1204,7 +1163,6 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         clipboardManager = clipboardManager,
         shareManager = shareManager,
         urlOpener = urlOpener,
-        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     )
 
     private fun TangemTabItemUM.toTabState() = (this as TangemTabItemUM.Content).let { tab ->
@@ -1378,13 +1336,6 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     )
 
     data class MinimumDepositModel(val credentials: BankCredentials, val expected: TextReference?)
-
-    private fun provideCatalogueLimitsModels() = listOf(
-        CatalogueLimitsModel(isMxnEnabled = true, expectedMinimumDeposit = stringReference("$2")),
-        CatalogueLimitsModel(isMxnEnabled = false, expectedMinimumDeposit = null),
-    )
-
-    data class CatalogueLimitsModel(val isMxnEnabled: Boolean, val expectedMinimumDeposit: TextReference?)
 
     private fun provideTestModels() = listOf(
         HiddenLimitModel(depositLimit = null),

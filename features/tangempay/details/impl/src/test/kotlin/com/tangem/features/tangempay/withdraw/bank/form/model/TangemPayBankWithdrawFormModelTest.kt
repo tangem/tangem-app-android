@@ -8,7 +8,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
@@ -29,7 +28,6 @@ import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -47,9 +45,6 @@ import kotlin.reflect.KClass
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayBankWithdrawFormModelTest : TangemPayModelTestBase() {
 
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk {
-        every { isMxnEnabled } returns true
-    }
     private val onBack: (BankWithdrawFormResult) -> Unit = mockk(relaxed = true)
     private val onContinue: (BankWithdrawFormResult) -> Unit = mockk(relaxed = true)
     private val onOpenSelector: (CountrySelectorConfig) -> Unit = mockk(relaxed = true)
@@ -1663,7 +1658,7 @@ internal class TangemPayBankWithdrawFormModelTest : TangemPayModelTestBase() {
         ),
         dispatchers = dispatchers,
         router = router,
-        withdrawAnalyticsFactory = withdrawAnalyticsFactory(moneyAccountFeatureToggles),
+        withdrawAnalyticsFactory = withdrawAnalyticsFactory(),
     ).destroyAfterTest()
 
     data class RecipientFormOpenedModel(

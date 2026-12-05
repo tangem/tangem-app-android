@@ -10,7 +10,6 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
@@ -73,13 +72,11 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() {
 
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
     private val userWalletId = UserWalletId("011")
     private val sourceAccount = BankWithdrawSourceAccount.Payment(userWalletId)
     private val completion: BankWithdrawCompletion = mockk()
@@ -111,15 +108,12 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             analytics,
             onCloseFlow,
             callback,
-            moneyAccountFeatureToggles,
         )
         completedCount = 0
         outcomeUnknownCount = 0
         shownQuotes.clear()
         sendAttempts.clear()
         every { callback.onSendAttempted(capture(sendAttempts)) } returns Unit
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
-        every { moneyAccountFeatureToggles.isBankWithdrawFeeBreakdownEnabled } returns true
         every { getUserWalletUseCase(userWalletId) } returns mockk<UserWallet.Cold>().right()
         every { completionFactory.create(any(), any(), any()) } returns completion
         coEvery { completion.prepare(any(), any()) } returns Unit
@@ -149,19 +143,13 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             model.onDestroy()
         }
 
-        @ParameterizedTest
-        @ValueSource(booleans = [true, false])
-        fun `GIVEN money account ACH draft WHEN model created THEN fees block follows the fee breakdown toggle`(
-            isFeeBreakdownEnabled: Boolean,
-        ) {
-            // Arrange
-            every { moneyAccountFeatureToggles.isBankWithdrawFeeBreakdownEnabled } returns isFeeBreakdownEnabled
-
+        @Test
+        fun `GIVEN money account ACH draft WHEN model created THEN fees block shown`() {
             // Act
             val model = createModel(sourceAccount = MONEY_ACCOUNT)
 
             // Assert
-            assertThat(summary(model).transfer?.fees != null).isEqualTo(isFeeBreakdownEnabled)
+            assertThat(summary(model).transfer?.fees).isNotNull()
             model.onDestroy()
         }
 
@@ -1475,10 +1463,9 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             uiMessageSender = uiMessageSender,
             completionFactory = completionFactory,
             getUserWalletUseCase = getUserWalletUseCase,
-            withdrawAnalyticsFactory = withdrawAnalyticsFactory(moneyAccountFeatureToggles),
+            withdrawAnalyticsFactory = withdrawAnalyticsFactory(),
             getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(isBalanceHidden) },
             currentTimeProvider = currentTimeProvider,
-            moneyAccountFeatureToggles = moneyAccountFeatureToggles,
         ).destroyAfterTest().also { it.onScreenVisibilityChanged(isVisible = true) }
 
     private companion object {

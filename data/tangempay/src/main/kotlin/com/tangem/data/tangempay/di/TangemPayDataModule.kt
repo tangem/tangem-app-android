@@ -397,18 +397,10 @@ internal interface TangemPayDataModule {
         fun provideReissueTangemPayCardUseCase(
             reissueCardRepository: TangemPayReissueCardRepository,
             startOrderUseCase: StartOrderUseCase,
-            startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
-            appCoroutineScope: AppCoroutineScope,
         ): ReissueTangemPayCardUseCase {
             return ReissueTangemPayCardUseCase(
                 reissueCardRepository = reissueCardRepository,
                 startOrderUseCase = startOrderUseCase,
-                startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
-                appCoroutineScope = appCoroutineScope,
             )
         }
 
@@ -416,17 +408,11 @@ internal interface TangemPayDataModule {
         fun provideCloseTangemPayCardUseCase(
             closeCardRepository: TangemPayCloseCardRepository,
             startOrderUseCase: StartOrderUseCase,
-            startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
             appCoroutineScope: AppCoroutineScope,
         ): CloseTangemPayCardUseCase {
             return CloseTangemPayCardUseCase(
                 closeCardRepository = closeCardRepository,
                 startOrderUseCase = startOrderUseCase,
-                startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
                 appCoroutineScope = appCoroutineScope,
             )
         }

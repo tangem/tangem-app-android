@@ -13,7 +13,6 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -30,7 +29,6 @@ class UserTokensSaver(
     private val walletServerBinder: WalletServerBinder,
     private val pushTokensRetryerPool: RetryerPool,
     private val walletAccountsETags: WalletAccountsETags,
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles,
     private val walletTokensLocalStore: WalletTokensLocalStore,
     private val supportedAccountTypes: SupportedAccountTypes,
 ) {
@@ -131,8 +129,7 @@ class UserTokensSaver(
                     apiResponse = saveTokensWithETag(userWalletId = userWallet.walletId, response = response)
                 }
 
-                // The gate is belt and braces: without the toggle no If-Match is sent, so a 412 cannot arrive
-                val isRecoverableStaleWrite = jointAccountFeatureToggles.isJointAccountEnabled &&
+                val isRecoverableStaleWrite =
                     apiResponse.isError(code = ApiResponseError.HttpException.Code.PRECONDITION_FAILED)
 
                 when {
@@ -218,20 +215,14 @@ class UserTokensSaver(
     }
 
     private suspend fun getETagOrNull(userWalletId: UserWalletId): String? {
-        if (!jointAccountFeatureToggles.isJointAccountEnabled) return null
-
         return walletAccountsETags.getSyncOrNull(userWalletId = userWalletId)
     }
 
     private suspend fun refreshETag(userWalletId: UserWalletId, apiResponse: ApiResponse<*>) {
-        if (!jointAccountFeatureToggles.isJointAccountEnabled) return
-
         walletAccountsETags.refresh(userWalletId = userWalletId, apiResponse = apiResponse)
     }
 
     private suspend fun storeETag(userWalletId: UserWalletId, apiResponse: ApiResponse<*>) {
-        if (!jointAccountFeatureToggles.isJointAccountEnabled) return
-
         walletAccountsETags.store(userWalletId = userWalletId, apiResponse = apiResponse)
     }
 

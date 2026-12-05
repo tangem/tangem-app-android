@@ -14,7 +14,6 @@ import com.tangem.core.ui.message.ModalMessage
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.MainExpandedAccountsHolder
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.NoMailAppError
@@ -42,7 +41,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -62,7 +60,6 @@ internal class TangemPayAccountsBlockModelTest {
     private val onboardingRepository: OnboardingRepository = mockk()
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher = mockk()
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
-    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val router: Router = mockk(relaxUnitFun = true)
@@ -76,7 +73,6 @@ internal class TangemPayAccountsBlockModelTest {
             onboardingRepository,
             paymentAccountStatusFetcher,
             sendFeedbackEmailUseCase,
-            feedbackFeatureToggles,
             uiMessageSender,
             analyticsEventHandler,
             router,
@@ -138,9 +134,8 @@ internal class TangemPayAccountsBlockModelTest {
     inner class OnRegionUnavailableContactSupport {
 
         @Test
-        fun `GIVEN routing on WHEN region contact support clicked THEN l1 support event sent`() = runTest {
+        fun `GIVEN region unavailable WHEN region contact support clicked THEN l1 support event sent`() = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
             val model = createModel(scope = this)
             val onContactSupportClick = showRegionUnavailableModal(model)
             val event = slot<AnalyticsEvent>()
@@ -159,10 +154,9 @@ internal class TangemPayAccountsBlockModelTest {
         }
 
         @Test
-        fun `GIVEN routing on and no customer id WHEN region contact support clicked THEN email has context`() =
+        fun `GIVEN no customer id WHEN region contact support clicked THEN email has context`() =
             runTest {
                 // Arrange
-                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
                 val model = createModel(scope = this)
                 val onContactSupportClick = showRegionUnavailableModal(model)
 
@@ -187,33 +181,8 @@ internal class TangemPayAccountsBlockModelTest {
             }
 
         @Test
-        fun `GIVEN routing off WHEN region contact support clicked THEN plain email sent and no event`() = runTest {
-            // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
-            val model = createModel(scope = this)
-            val onContactSupportClick = showRegionUnavailableModal(model)
-
-            // Act
-            onContactSupportClick()
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 0) { analyticsEventHandler.send(any()) }
-            coVerify(exactly = 1) {
-                sendFeedbackEmailUseCase(
-                    type = FeedbackEmailType.DirectUserRequest(
-                        walletMetaInfo = WalletMetaInfo(userWalletId = MockAccounts.userWalletId),
-                    ),
-                    paySupportContext = null,
-                )
-            }
-            model.onDestroy()
-        }
-
-        @Test
         fun `GIVEN no mail app WHEN region contact support clicked THEN pay support sheet opened`() = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
             stubNoMailApp()
             val model = createModel(scope = this)
             val openedSheets = model.paySupportSlotNavigation.trackSlot()
@@ -402,7 +371,7 @@ internal class TangemPayAccountsBlockModelTest {
             onboardingRepository = onboardingRepository,
             paymentAccountStatusFetcher = paymentAccountStatusFetcher,
             sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
-            paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
+            paySupportRouting = PaySupportRouting(),
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
             router = router,

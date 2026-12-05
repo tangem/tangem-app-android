@@ -15,7 +15,6 @@ import com.tangem.domain.models.account.DerivationIndex
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
@@ -40,21 +39,18 @@ class AccountListConverterTest {
         every { create(userWallet) } returns cryptoPortfolioConverter
     }
     private val collectiblesFeatureToggles = mockk<CollectiblesFeatureToggles>()
-    private val jointAccountFeatureToggles = mockk<JointAccountFeatureToggles>()
     private val converter = AccountListConverter(
         userWallet = userWallet,
         cryptoPortfolioConverterFactory = cryptoPortfolioConverterFactory,
         supportedAccountTypes = SupportedAccountTypes(
-            jointAccountFeatureToggles = jointAccountFeatureToggles,
             collectiblesFeatureToggles = collectiblesFeatureToggles,
         ),
     )
 
     @BeforeEach
     fun setupEach() {
-        clearMocks(cryptoPortfolioConverter, collectiblesFeatureToggles, jointAccountFeatureToggles)
+        clearMocks(cryptoPortfolioConverter, collectiblesFeatureToggles)
         every { collectiblesFeatureToggles.isCollectiblesEnabled } returns false
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
     }
 
     @Nested
@@ -161,35 +157,6 @@ class AccountListConverterTest {
 
             // Assert
             Truth.assertThat(actual.accounts).containsExactly(mainAccount)
-        }
-
-        /** `api/v2` is in use for collectibles, so the joint rows arrive although joint accounts are off */
-        @Test
-        fun `GIVEN joint accounts disabled WHEN convert THEN joint records are left out`() {
-            // Arrange
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-            val response = createGetWalletAccountsResponse(userWallet.walletId)
-            val cryptoRow = response.accounts.single()
-            val jointRow = createWalletAccountDTO(
-                userWalletId = userWallet.walletId,
-                accountId = "4B2F1C8A9E7D6053A1B4C7E2F8D9A0B3C5E7F1A2D4B6C8E0F2A4B6C8D0E2F4A6",
-                derivationIndex = 0,
-                tokens = null,
-                type = WalletAccountDTO.Type.JOINT,
-            )
-            val mainAccount = Account.Personal.createMainAccount(userWalletId = userWallet.walletId)
-            every { cryptoPortfolioConverter.convert(cryptoRow) } returns mainAccount
-            val withJoint = response.copy(
-                wallet = response.wallet.copy(totalJointAccounts = 1),
-                accounts = listOf(cryptoRow, jointRow),
-            )
-
-            // Act
-            val actual = converter.convert(withJoint)
-
-            // Assert
-            Truth.assertThat(actual.accounts).containsExactly(mainAccount)
-            Truth.assertThat(actual.totalJointAccounts).isEqualTo(0)
         }
 
         @ParameterizedTest

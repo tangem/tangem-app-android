@@ -24,7 +24,6 @@ import com.tangem.domain.models.account.*
 import com.tangem.domain.models.account.Account.Personal
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.test.core.getEmittedValues
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
@@ -59,7 +58,6 @@ class DefaultAccountsCRUDRepositoryTest {
 
     private val resources: Resources = mockk()
 
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles = mockk()
     private val collectiblesFeatureToggles: CollectiblesFeatureToggles = mockk()
 
     private val repository = DefaultAccountsCRUDRepository(
@@ -72,7 +70,6 @@ class DefaultAccountsCRUDRepositoryTest {
         resources = resources,
         dispatchers = TestingCoroutineDispatcherProvider(),
         supportedAccountTypes = SupportedAccountTypes(
-            jointAccountFeatureToggles = jointAccountFeatureToggles,
             collectiblesFeatureToggles = collectiblesFeatureToggles,
         ),
     )
@@ -92,7 +89,6 @@ class DefaultAccountsCRUDRepositoryTest {
     @BeforeEach
     fun setupEach() {
         every { archivedAccountsStoreFactory.create(userWalletId) } returns archivedAccountsStore
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         every { collectiblesFeatureToggles.isCollectiblesEnabled } returns true
         every { walletAccountsApi.isV2Enabled } returns true
     }
@@ -618,41 +614,6 @@ class DefaultAccountsCRUDRepositoryTest {
         }
 
         @Test
-        fun `GIVEN joint accounts disabled WHEN fetchArchivedAccounts THEN an archived joint record is left out`() =
-            runTest {
-                // Arrange
-                every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-                val accountDTO = WalletAccountDTO(
-                    id = accountId.value,
-                    name = "Archived Account",
-                    derivationIndex = 0,
-                    icon = CryptoPortfolioIcon.Icon.Wallet.name,
-                    iconColor = CryptoPortfolioIcon.Color.DullLavender.name,
-                    totalNetworks = 0,
-                    totalTokens = 0,
-                )
-                val jointDTO = accountDTO.copy(
-                    id = "4B2F1C8A9E7D6053A1B4C7E2F8D9A0B3C5E7F1A2D4B6C8E0F2A4B6C8D0E2F4A6",
-                    name = "Archived Joint",
-                    type = WalletAccountDTO.Type.JOINT,
-                )
-                val apiResponse = mockk<GetWalletArchivedAccountsResponse> {
-                    every { this@mockk.accounts } returns listOf(accountDTO, jointDTO)
-                }
-                coEvery { archivedAccountsETagStore.getSyncOrNull() } returns emptyMap()
-                coEvery {
-                    walletAccountsApi.getArchivedAccounts(userWalletId.stringValue, null)
-                } returns ApiResponse.Success(apiResponse)
-
-                // Act
-                repository.fetchArchivedAccounts(userWalletId)
-
-                // Assert
-                Truth.assertThat(archivedAccountsStore.getSyncOrNull())
-                    .containsExactly(ArchivedAccountConverter(userWalletId).convert(accountDTO))
-            }
-
-        @Test
         fun `fetchArchivedAccounts should throw exception if API returns error`() = runTest {
             // Arrange
             val eTag = "etag123"
@@ -739,33 +700,9 @@ class DefaultAccountsCRUDRepositoryTest {
         }
 
         @Test
-        fun `GIVEN joint accounts disabled WHEN saveAccounts THEN the stored joint row is pushed back in its place`() =
-            runTest {
-                // Arrange
-                every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-                val mainAccount = Personal.createMainAccount(userWalletId = userWalletId)
-                val accountList = AccountList.empty(userWalletId = userWalletId)
-                accountsResponseStoreFlow.value = storedResponse(jointRow(), mainRow(mainAccount))
-                val bodySlot = slot<SaveWalletAccountsResponse>()
-                coEvery {
-                    walletAccountsSaver.push(userWalletId = userWalletId, body = capture(bodySlot))
-                } returns createGetWalletAccountsResponse(userWalletId)
-
-                // Act
-                repository.saveAccounts(accountList)
-
-                // Assert
-                Truth.assertThat(bodySlot.captured.accounts.map { it.id to it.type }).containsExactly(
-                    JOINT_ROW_ID to WalletAccountDTO.Type.JOINT,
-                    mainAccount.accountId.value to WalletAccountDTO.Type.CRYPTO,
-                ).inOrder()
-            }
-
-        @Test
         fun `GIVEN accounts API v1 WHEN saveAccounts THEN a stored joint row is not pushed`() = runTest {
             // Arrange
             every { walletAccountsApi.isV2Enabled } returns false
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
             every { collectiblesFeatureToggles.isCollectiblesEnabled } returns false
             val accountList = AccountList.empty(userWalletId = userWalletId)
             val expectedBody = SaveWalletAccountsResponseConverter.convert(value = accountList)
@@ -965,33 +902,6 @@ class DefaultAccountsCRUDRepositoryTest {
         fun setupConverter() {
             every { convertersContainer.createWalletAccountsResponseConverter(userWalletId) } returns responseConverter
         }
-
-        @Test
-        fun `GIVEN joint accounts disabled WHEN saveAccountsLocally THEN the joint row and its counter are kept`() =
-            runTest {
-                // Arrange
-                every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-                val mainAccount = Personal.createMainAccount(userWalletId = userWalletId)
-                val accountList = AccountList.empty(userWalletId = userWalletId)
-                val stored = storedResponse(mainRow(mainAccount), jointRow(), totalJointAccounts = 1)
-                val converted = storedResponse(mainRow(mainAccount))
-                accountsResponseStoreFlow.value = stored
-                every { responseConverter.convert(accountList) } returns converted
-
-                // Act
-                repository.saveAccountsLocally(accountList)
-
-                // Assert
-                coVerify(exactly = 1) {
-                    walletAccountsSaver.store(
-                        userWalletId = userWalletId,
-                        response = converted.copy(
-                            wallet = converted.wallet.copy(totalJointAccounts = 1),
-                            accounts = stored.accounts,
-                        ),
-                    )
-                }
-            }
 
         @Test
         fun `GIVEN all features enabled WHEN saveAccountsLocally THEN the list is stored as converted`() = runTest {

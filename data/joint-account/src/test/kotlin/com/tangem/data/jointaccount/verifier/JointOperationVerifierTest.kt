@@ -390,6 +390,59 @@ internal class JointOperationVerifierTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class BaseGas {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a base gas WHEN verify THEN only the values of the operation's network are allowed`(
+            model: BaseGasModel,
+        ) = runTest {
+            // Act
+            val actual = verifier.verify(
+                jointAccount = jointAccount(),
+                operation = operation(
+                    safeTx = nativeSafeTx().copy(baseGas = BigInteger.valueOf(model.baseGas)),
+                    chainId = model.chainId,
+                ),
+                displayed = JointOperationIntent.Transfer(
+                    transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+                ),
+                ownerAddress = ALICE,
+                refundBounds = refundBounds(),
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            BaseGasModel(chainId = POLYGON, baseGas = 110_000),
+            BaseGasModel(chainId = POLYGON, baseGas = 410_000),
+            BaseGasModel(chainId = POLYGON, baseGas = 210_000, expected = refundRefused),
+            BaseGasModel(chainId = POLYGON, baseGas = 510_000, expected = refundRefused),
+            BaseGasModel(chainId = OPTIMISM, baseGas = 210_000),
+            BaseGasModel(chainId = OPTIMISM, baseGas = 510_000),
+[REDACTED_AUTHOR]
+            BaseGasModel(chainId = OPTIMISM, baseGas = 110_000),
+            BaseGasModel(chainId = OPTIMISM, baseGas = 410_000),
+            BaseGasModel(chainId = OPTIMISM, baseGas = 310_000, expected = refundRefused),
+            BaseGasModel(chainId = BASE, baseGas = 210_000),
+            BaseGasModel(chainId = BASE, baseGas = 510_000),
+            BaseGasModel(chainId = BASE, baseGas = 110_000),
+            BaseGasModel(chainId = BASE, baseGas = 310_000, expected = refundRefused),
+        )
+
+        private val refundRefused = refused(VerificationFailed.Reason.REFUND_MISMATCH)
+    }
+
+    internal data class BaseGasModel(
+        val chainId: Long,
+        val baseGas: Long,
+        val expected: Either<JointOperationSignError, Unit> = Unit.right(),
+    )
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class YieldMode {
 
         @ParameterizedTest
@@ -550,6 +603,9 @@ internal class JointOperationVerifierTest {
     }
 
     private companion object {
+        const val POLYGON = 137L
+        const val OPTIMISM = 10L
+        const val BASE = 8453L
         const val ALICE = "0x7e5f4552091a69125d5DfCb7b8C2659029395Bdf"
         const val BOB = "0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF"
         const val MALLORY = "0x3333333333333333333333333333333333333333"
@@ -606,9 +662,9 @@ internal class JointOperationVerifierTest {
         )
 
         /** Carries the initiator's own approval, signed with the key behind [ALICE] over the very [safeTx] */
-        fun operation(safeTx: SafeTx): JointOperation = JointOperation(
+        fun operation(safeTx: SafeTx, chainId: Long = 137): JointOperation = JointOperation(
             operationId = "3f1a2b4c-5d6e-7f80-91a2-b3c4d5e6f708",
-            chainId = 137,
+            chainId = chainId,
             safeTx = safeTx,
             status = JointOperation.Status.AWAITING_SIGNATURES,
             initiator = ALICE.lowercase(),
@@ -617,15 +673,15 @@ internal class JointOperationVerifierTest {
                     address = ALICE.lowercase(),
                     state = JointOperation.MemberSignature.State.SIGNED,
                     at = "2026-09-07T10:00:00Z",
-                    signature = aliceSignature(safeTx),
+                    signature = aliceSignature(safeTx, chainId),
                 ),
             ),
         )
 
         /** A [SafeTx] no digest can be built for gets no signature either; the verifier refuses it before the votes */
-        private fun aliceSignature(safeTx: SafeTx): String? {
+        private fun aliceSignature(safeTx: SafeTx, chainId: Long): String? {
             val digest = runCatching {
-                SafeTxTypedDataBuilder.digest(safeTx = safeTx, chainId = 137, verifyingContract = COMPUTED_SAFE)
+                SafeTxTypedDataBuilder.digest(safeTx = safeTx, chainId = chainId, verifyingContract = COMPUTED_SAFE)
             }.getOrNull() ?: return null
             val signature = Sign.signMessage(digest, ECKeyPair.create(BigInteger.ONE), false)
             return "0x" + (signature.r + signature.s + signature.v).joinToString(separator = "") { "%02x".format(it) }

@@ -32,12 +32,6 @@ internal sealed class TangemPayCardNavigation {
     ) : TangemPayCardNavigation()
 
     @Serializable
-    data class CloseCard(
-        val userWalletId: UserWalletId,
-        val card: TangemPayCard,
-    ) : TangemPayCardNavigation()
-
-    @Serializable
     data class CloseCardConfirm(
         val userWalletId: UserWalletId,
         val card: TangemPayCard,

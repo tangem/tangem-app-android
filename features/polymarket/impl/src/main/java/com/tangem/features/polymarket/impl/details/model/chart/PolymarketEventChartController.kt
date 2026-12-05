@@ -26,7 +26,6 @@ internal class PolymarketEventChartController(
     private val scope: CoroutineScope,
     private val getHistory: GetPolymarketPriceHistoryUseCase,
     private val currentTimeProvider: CurrentTimeProvider,
-    private val isEnabled: Boolean,
 ) {
     val state: StateFlow<PolymarketEventChartSession.Snapshot?>
         field = MutableStateFlow(null)
@@ -50,7 +49,6 @@ internal class PolymarketEventChartController(
     }
 
     fun update(event: PolymarketEvent) {
-        if (!isEnabled) return clear()
         update(Source.Event(event))
     }
 
@@ -59,7 +57,6 @@ internal class PolymarketEventChartController(
         quotes: Map<String, PolymarketLiveQuote>,
         isRestUpdate: Boolean = true,
     ) {
-        if (!isEnabled) return clear()
         val now = currentTimeProvider.nowMillis()
         val previous = (source as? Source.Soccer)?.takeIf { it.value.id == event.id }
         val timestamp = event.dataFetchedAt?.toEpochMilli()
