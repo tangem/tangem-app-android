@@ -12,7 +12,10 @@ internal sealed class BankWithdrawEntry {
     @Serializable
     data object NewBusiness : BankWithdrawEntry()
 
-    /** [resumedOrderId] names a payout order waiting for its transfer, whose kept draft restores the amount. */
+    /**
+     * [resumedOrderId] names a payout order waiting for its transfer: its kept draft restores the amount, and while the
+     * recipient stays [bankAccountId] that order is paid instead of a new one.
+     */
     @Serializable
     data class Saved(val bankAccountId: String, val resumedOrderId: String? = null) : BankWithdrawEntry()
 

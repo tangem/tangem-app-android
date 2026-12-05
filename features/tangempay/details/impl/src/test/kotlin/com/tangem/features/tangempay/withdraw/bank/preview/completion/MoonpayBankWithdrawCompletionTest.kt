@@ -105,6 +105,9 @@ internal class MoonpayBankWithdrawCompletionTest {
         networkFee = NETWORK_FEE,
     )
     private val token = requireNotNull(draft.source).token
+    private val resumedDraft = draft.copy(
+        entry = BankWithdrawEntry.Saved(bankAccountId = BANK_ACCOUNT_ID, resumedOrderId = ORDER_ID),
+    )
     private val newRecipientDraft = draft.copy(
         entry = BankWithdrawEntry.NewPersonal,
         recipient = null,
@@ -593,6 +596,89 @@ internal class MoonpayBankWithdrawCompletionTest {
             ).inOrder()
             assertThat(draftStore.drafts).isEmpty()
         }
+
+        @Test
+        fun `GIVEN resumed order awaits the transfer WHEN prepare THEN tracked without new order or check report`() =
+            runTest {
+                // Arrange
+                draftStore.drafts += storedDraft()
+
+                // Act
+                createCompletion().prepare(resumedDraft, states::add)
+
+                // Assert
+                assertThat(launches).containsExactly(
+                    OrderLaunch.Track(orderId = ORDER_ID, status = TangemPayOrder.Status.PROCESSING),
+                )
+                assertThat(states).containsExactly(CompletionState.CheckingRecipient, CompletionState.Idle).inOrder()
+                assertThat(draftStore.drafts.single()).isEqualTo(storedDraft().copy(amount = BigDecimal("500.00")))
+                verify(exactly = 0) { analyticsEventHandler.send(any()) }
+            }
+
+        @Test
+        fun `GIVEN resumed order WHEN prepare for a new recipient THEN a new order is created`() = runTest {
+            // Act
+            createCompletion().prepare(newRecipientDraft.copy(entry = resumedDraft.entry), states::add)
+
+            // Assert
+            assertThat(launches.single()).isInstanceOf(OrderLaunch.Create::class.java)
+        }
+
+        @Test
+        fun `GIVEN resumed order named on 140140 WHEN prepare again THEN it is tracked without the blocking sheet`() =
+            runTest {
+                // Arrange
+                draftStore.drafts += storedDraft()
+                stubResumedOrderRefusedThen(
+                    TangemPayApiError.BankOfframpActiveOrderExists.left(),
+                    runningOrder(awaitingTransfer()).right(),
+                )
+                coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns listOf(order()).right()
+                val completion = createCompletion()
+                completion.prepare(resumedDraft, states::add)
+                states.clear()
+
+                // Act
+                completion.prepare(resumedDraft, states::add)
+
+                // Assert
+                assertThat(states).containsExactly(
+                    CompletionState.CheckingRecipient,
+                    CompletionState.CheckingRecipient,
+                    CompletionState.Idle,
+                ).inOrder()
+                assertThat(launches.last()).isEqualTo(
+                    OrderLaunch.Track(orderId = ORDER_ID, status = TangemPayOrder.Status.PROCESSING),
+                )
+            }
+
+        @Test
+        fun `GIVEN another order on 140140 WHEN resumed one prepared again THEN that order is offered as before`() =
+            runTest {
+                // Arrange
+                stubResumedOrderRefusedThen(TangemPayApiError.BankOfframpActiveOrderExists.left())
+                coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns
+                    listOf(order(id = SECOND_ORDER_ID)).right()
+                val completion = createCompletion()
+                completion.prepare(resumedDraft, states::add)
+                states.clear()
+
+                // Act
+                completion.prepare(resumedDraft, states::add)
+
+                // Assert
+                assertThat(states).containsExactly(
+                    CompletionState.CheckingRecipient,
+                    CompletionState.ActiveOrderFound(
+                        ActiveMoonpayOrder(orderId = SECOND_ORDER_ID, isAwaitingTransfer = true, draft = null),
+                    ),
+                ).inOrder()
+            }
+
+        private fun stubResumedOrderRefusedThen(vararg next: Either<TangemPayApiError, RunningOrder>) {
+            val refused: Either<TangemPayApiError, RunningOrder> = TangemPayApiError.BankOfframpAccountNotActive.left()
+            coEvery { startOrderUseCase(userWalletId, capture(launches)) } returnsMany listOf(refused) + next
+        }
     }
 
     @Nested
@@ -838,6 +924,36 @@ internal class MoonpayBankWithdrawCompletionTest {
             assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Idle).inOrder()
             coVerify(exactly = 0) { orderRepository.reportBankOfframpTransferSent(any(), any(), any()) }
         }
+
+        @Test
+        fun `GIVEN resumed order with another amount WHEN complete THEN that order is paid for the new amount`() =
+            runTest {
+                // Arrange
+                draftStore.drafts += storedDraft()
+                val completion = createCompletion()
+                completion.prepare(resumedDraft, states::add)
+
+                // Act
+                completion.complete(resumedDraft, states::add)
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    moneyAccountTransfer.send(
+                        userWalletId,
+                        token,
+                        BigDecimal("501.00"),
+                        DEPOSIT_ADDRESS,
+                        NETWORK_FEE,
+                        null,
+                        any(),
+                    )
+                }
+                coVerify(exactly = 1) {
+                    orderRepository.reportBankOfframpTransferSent(userWalletId, ORDER_ID, STORED_REPORT_KEY)
+                }
+                assertThat(launches.filterIsInstance<OrderLaunch.Create>()).isEmpty()
+            }
     }
 
     @Nested

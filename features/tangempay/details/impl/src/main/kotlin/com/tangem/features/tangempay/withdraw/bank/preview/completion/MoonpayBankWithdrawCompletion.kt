@@ -20,6 +20,7 @@ import com.tangem.domain.tangempay.model.bankofframp.toMoonpayOfframpState
 import com.tangem.domain.tangempay.order.OrderLaunch
 import com.tangem.domain.tangempay.order.OrderPollingState
 import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
+import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.recipientDetails
@@ -55,6 +56,8 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     private var attempt: OrderAttempt? = null
 
     private var blockingOrderId: String? = null
+
+    private var isResumedOrderTaken = false
 
     private val payment = MoonpayOrderPayment(
         userWalletId = userWalletId,
@@ -120,7 +123,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     private suspend fun checkRecipient(request: PayoutRequest, onState: (CompletionState) -> Unit) {
         onState(CompletionState.CheckingRecipient)
         cancelOrderOfOtherRecipient(request.recipient)
-        val current = attempt ?: OrderAttempt(recipient = request.recipient, idempotencyKey = newKey())
+        val current = attempt ?: request.newAttempt(resumedOrderId = takeResumedOrderId(request))
         attempt = current
         val launch = current.orderId?.let { orderId ->
             OrderLaunch.Track(orderId = orderId, status = TangemPayOrder.Status.PROCESSING)
@@ -135,7 +138,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             onOrderFailed(error = error, request = request, onState = onState)
             return
         }
-        var isOrderAccepted = current.orderId != null
+        var isOrderAccepted = current.withdrawDraft != null
         val outcome = withTimeoutOrNull(RECIPIENT_CHECK_WAIT) {
             runningOrder.state.mapNotNull { pollingState ->
                 val order = (pollingState as? OrderPollingState.Loaded)?.order
@@ -152,6 +155,9 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         onCheckOutcome(outcome = outcome, request = request, onState = onState)
     }
 
+    private fun takeResumedOrderId(request: PayoutRequest): String? =
+        request.resumedOrderId?.takeUnless { isResumedOrderTaken }?.also { isResumedOrderTaken = true }
+
     private suspend fun cancelOrderOfOtherRecipient(recipient: BankOfframpRecipient) {
         val previous = attempt?.takeIf { it.recipient != recipient } ?: return
         attempt = null
@@ -167,7 +173,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             orders.reportTransferSent(userWalletId = userWalletId, draft = stored)
             return CheckOutcome.AlreadyPaid
         }
-        logger.i("MoonPay payout order $orderId created")
+        logger.i("MoonPay payout order $orderId accepted")
         val withdrawDraft = stored?.withChargeOf(request) ?: request.toWithdrawDraft(orderId)
         attempt = attempt?.copy(orderId = orderId, withdrawDraft = withdrawDraft)
         orders.saveDraft(userWalletId = userWalletId, draft = withdrawDraft)
@@ -182,7 +188,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         logger.e("MoonPay payout order not created: $error")
         if (!error.isOutcomeUnknown()) attempt = null
         when (error) {
-            TangemPayApiError.BankOfframpActiveOrderExists -> onActiveOrderExists(onState)
+            TangemPayApiError.BankOfframpActiveOrderExists -> onActiveOrderExists(request, onState)
             TangemPayApiError.BankOfframpInvalidBankAccount -> {
                 request.newRecipientDetails?.let { newRecipientListener.onRejected(it, errorCode = error.errorCode) }
                 onState(CompletionState.Failed(PreviewFailure.RecipientRejected, errorCode = error.errorCode))
@@ -194,7 +200,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         }
     }
 
-    private suspend fun onActiveOrderExists(onState: (CompletionState) -> Unit) {
+    private suspend fun onActiveOrderExists(request: PayoutRequest, onState: (CompletionState) -> Unit) {
         val active = orders.findActiveOrder(userWalletId = userWalletId, productInstanceId = productInstanceId)
         val signedDraft = active?.draft?.takeIf(MoonpayWithdrawDraft::isTransferSigned)
         when {
@@ -203,6 +209,11 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
                 logger.e("MoonPay payout order ${active.orderId} blocks a new one after its transfer was signed")
                 orders.reportTransferSent(userWalletId = userWalletId, draft = signedDraft)
                 onState(CompletionState.WithdrawalInProgress)
+            }
+            active.orderId == request.resumedOrderId -> {
+                logger.i("MoonPay payout order ${active.orderId} is the resumed one, it is tracked again")
+                attempt = request.newAttempt(resumedOrderId = active.orderId)
+                checkRecipient(request = request, onState = onState)
             }
             else -> {
                 logger.i("MoonPay payout order ${active.orderId} blocks a new one")
@@ -235,8 +246,9 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             is CheckOutcome.Ready -> {
                 logger.i("MoonPay payout order ${outcome.order.id} awaits the transfer")
                 reportCheckFinished(
+                    attempt = current,
                     orderId = outcome.order.id,
-                    orderCreatedAtMillis = outcome.order.createdAtMillis ?: current.withdrawDraft?.createdAtMillis,
+                    orderCreatedAtMillis = outcome.order.createdAtMillis,
                     result = RecipientCheckResult.READY,
                     request = request,
                 )
@@ -247,8 +259,9 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             is CheckOutcome.Rejected -> {
                 logger.e("MoonPay payout order ${outcome.orderId} refused the recipient")
                 reportCheckFinished(
+                    attempt = current,
                     orderId = outcome.orderId,
-                    orderCreatedAtMillis = outcome.createdAtMillis ?: current.withdrawDraft?.createdAtMillis,
+                    orderCreatedAtMillis = outcome.createdAtMillis,
                     result = RecipientCheckResult.REFUSED,
                     request = request,
                 )
@@ -266,12 +279,14 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     }
 
     private fun reportCheckFinished(
+        attempt: OrderAttempt,
         orderId: String,
         orderCreatedAtMillis: Long?,
         result: RecipientCheckResult,
         request: PayoutRequest,
     ) {
-        val createdAtMillis = orderCreatedAtMillis ?: return
+        if (attempt.isResumed) return
+        val createdAtMillis = orderCreatedAtMillis ?: attempt.withdrawDraft?.createdAtMillis ?: return
         recipientCheckAnalytics.send(
             orderId = orderId,
             orderCreatedAtMillis = createdAtMillis,
@@ -324,8 +339,6 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         createdAtMillis = currentTimeProvider.nowMillis(),
         transferReportKey = newKey(),
     )
-
-    private fun newKey(): String = UUID.randomUUID().toString()
 
     @AssistedFactory
     interface Factory {
@@ -473,6 +486,15 @@ private fun PayoutRequest.newWithdrawDraft(
     transferReportKey = transferReportKey,
 )
 
+private fun PayoutRequest.newAttempt(resumedOrderId: String?) = OrderAttempt(
+    recipient = recipient,
+    idempotencyKey = newKey(),
+    orderId = resumedOrderId,
+    isResumed = resumedOrderId != null,
+)
+
+private fun newKey(): String = UUID.randomUUID().toString()
+
 private fun ReadyOrder.isPayableWith(token: CryptoCurrency.Token): Boolean =
     runCatching { token.network.toBlockchain().validateAddress(depositAddress) }.getOrDefault(false)
 
@@ -489,7 +511,13 @@ private fun BankWithdrawDraft.toPayoutRequest(): PayoutRequest? {
         destination = destination,
         token = token,
         networkFee = networkFee,
+        resumedOrderId = resumedOrderIdFor(recipient),
     )
+}
+
+private fun BankWithdrawDraft.resumedOrderIdFor(recipient: BankOfframpRecipient): String? {
+    val resumed = entry as? BankWithdrawEntry.Saved ?: return null
+    return resumed.resumedOrderId.takeIf { recipient == BankOfframpRecipient.Saved(resumed.bankAccountId) }
 }
 
 private fun MoonpayWithdrawDraft.withChargeOf(request: PayoutRequest) = copy(
@@ -505,6 +533,7 @@ private data class PayoutRequest(
     val destination: OfframpDestination,
     val token: CryptoCurrency.Token,
     val networkFee: BigDecimal,
+    val resumedOrderId: String?,
 ) {
     val newRecipientDetails: BankAccountDetails? get() = (recipient as? BankOfframpRecipient.New)?.details
 
@@ -517,6 +546,7 @@ private data class OrderAttempt(
     val orderId: String? = null,
     val withdrawDraft: MoonpayWithdrawDraft? = null,
     val ready: ReadyOrder? = null,
+    val isResumed: Boolean = false,
 )
 
 private data class ReadyOrder(
