@@ -47,6 +47,10 @@ internal data class VaultPlan(
             step.transaction.ethGasLimit?.let { total?.add(it) }
         }
 
+    /** [toWithdrawalAmount] leaves the amount out when the withdrawal takes the whole position */
+    val isEntireWithdrawal: Boolean
+        get() = batch is VerifiedVaultBatch.Withdrawal && amount == null
+
     /** The Smart Gas quote signs a gas limit per step, and a step given less gas than it needs reverts */
     val isGaslessQuoteShort: Boolean
         get() {

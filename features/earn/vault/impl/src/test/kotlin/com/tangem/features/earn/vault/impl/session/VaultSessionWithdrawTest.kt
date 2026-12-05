@@ -1,5 +1,11 @@
 package com.tangem.features.earn.vault.impl.session
 
+import kotlinx.coroutines.flow.first
+import io.mockk.verifyOrder
+import io.mockk.verify
+import com.tangem.features.earn.product.api.analytics.withOfferParams
+import com.tangem.features.earn.product.api.analytics.EarnTxAnalyticsEvent
+import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
 import app.cash.turbine.test
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
@@ -11,7 +17,6 @@ import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.transaction.error.SendTransactionError
-import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.session.EarnAmount
@@ -396,7 +401,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         val ref = (actual[1] as EarnSigningStep.Sent).ref
         assertThat(ref.id).isEqualTo("0xredeem")
         assertThat(actual).containsExactly(
-            EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
+            EarnSigningStep.AwaitingConfirmation(null, PARTIAL_WITHDRAW_TX),
             EarnSigningStep.Sent(ref),
             EarnSigningStep.Done(
                 ref,
@@ -404,6 +409,60 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             ),
         ).inOrder()
         coVerify(exactly = 1) { vaultFetcher(any()) }
+    }
+
+    @Test
+    fun `GIVEN entire amount WHEN execute THEN the withdrawal is reported as full`() = runTest {
+        // Arrange
+        val session = createSession()
+        val plan = session.prepare(withdraw, EarnAmount.Entire, feeSelection).getOrNull()!!
+        val verified = (session.verify(plan) as EarnVerification.Verified).plan
+        coEvery { sender.send(userWallet, currency.network, any(), any()) } returns Either.Right(
+            listOf(VaultSentTransaction(type = EarnVaultStepType.REDEEM, txHash = "0xredeem")),
+        )
+
+        // Act
+        val actual = session.execute(verified).first()
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            EarnSigningStep.AwaitingConfirmation(
+                stepLabel = null,
+                tx = EarnTxAnalytics(
+                    params = mapOf("Transaction Type" to "Withdraw"),
+                    confirmedParams = mapOf("Withdraw Type" to "Full"),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN withdrawal sent and its unwrap failed WHEN execute THEN Signed and Submitted go out once`() = runTest {
+        // Arrange
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, instantBatch, withdrawSteps) } returns Either.Left(
+            VaultSendError.StepFailed(
+                sent = listOf(VaultSentTransaction(type = EarnVaultStepType.REDEEM, txHash = "0xredeem")),
+                failedStep = EarnVaultStepType.UNWRAP,
+                error = SendTransactionError.NetworkError(message = "nonce too low", code = null),
+            ),
+        )
+
+        // Act
+        session.execute(verified).toList()
+
+        // Assert
+        verifyOrder {
+            analyticsEventHandler.send(
+                EarnTxAnalyticsEvent.TransactionSigned("Vault", PARTIAL_WITHDRAW_TX).withOfferParams(OFFER_ANALYTICS),
+            )
+            analyticsEventHandler.send(
+                EarnTxAnalyticsEvent.TransactionSubmitted("Vault", PARTIAL_WITHDRAW_TX)
+                    .withOfferParams(OFFER_ANALYTICS),
+            )
+        }
+        verify(exactly = 2) { analyticsEventHandler.send(any()) }
     }
 
     @Test
@@ -422,7 +481,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         // Act
         session.execute(verified).test {
             // Assert
-            assertThat(awaitItem()).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()))
+            assertThat(awaitItem()).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, PARTIAL_WITHDRAW_TX))
             val sent = awaitItem() as EarnSigningStep.Sent
             assertThat(sent.ref.id).isEqualTo("0xredeem")
             val done = awaitItem() as EarnSigningStep.Done
@@ -483,7 +542,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
 
         // Assert
         assertThat(actual).hasSize(2)
-        assertThat(actual[0]).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()))
+        assertThat(actual[0]).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, PARTIAL_WITHDRAW_TX))
         assertThat((actual[1] as EarnSigningStep.Failed).error)
             .isInstanceOf(SendTransactionError.UnknownError::class.java)
     }
@@ -504,7 +563,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         // Act
         session.execute(verified).test {
             // Assert
-            assertThat(awaitItem()).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()))
+            assertThat(awaitItem()).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, PARTIAL_WITHDRAW_TX))
             val failed = awaitItem() as EarnSigningStep.Failed
             assertThat(failed.error).isInstanceOf(SendTransactionError.UnknownError::class.java)
             awaitComplete()
@@ -530,7 +589,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
 
             // Assert
             assertThat(actual).containsExactly(
-                EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
+                EarnSigningStep.AwaitingConfirmation(null, PARTIAL_WITHDRAW_TX),
                 EarnSigningStep.PartlySent(
                     lastSentHash = "0xapprove",
                     title = stringReference("Withdrawal failed"),

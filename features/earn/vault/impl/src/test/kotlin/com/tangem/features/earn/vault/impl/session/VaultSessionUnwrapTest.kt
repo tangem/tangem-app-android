@@ -1,5 +1,6 @@
 package com.tangem.features.earn.vault.impl.session
 
+import io.mockk.verify
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.stringReference
@@ -163,7 +164,7 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
     }
 
     @Test
-    fun `GIVEN verified plan WHEN execute THEN unwrap batch sent and unwrapping result shown`() = runTest {
+    fun `GIVEN verified plan WHEN execute THEN unwrap sent, unwrapping result shown and nothing reported`() = runTest {
         // Arrange
         val session = createSession()
         val verified = verifiedPlan(session)
@@ -183,6 +184,7 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
             EarnSigningStep.Done(ref, vaultUnwrappingResult(held, currency)),
         ).inOrder()
         coVerify(exactly = 1) { vaultFetcher(any()) }
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
 
     @Test
