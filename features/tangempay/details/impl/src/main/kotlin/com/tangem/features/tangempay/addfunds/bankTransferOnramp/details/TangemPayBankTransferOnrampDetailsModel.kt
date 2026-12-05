@@ -13,7 +13,6 @@ import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.tangempay.TangemPayProduct
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.BankDetails
@@ -53,11 +52,10 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
     private val clipboardManager: ClipboardManager,
     private val shareManager: ShareManager,
     private val urlOpener: UrlOpener,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankTransferOnrampDetailsComponent.Params>()
-    private val analytics = params.product.toBankDetailsAnalytics(analyticsEventHandler, moneyAccountFeatureToggles)
+    private val analytics = params.product.toBankDetailsAnalytics(analyticsEventHandler)
 
     private val requisitesConverter = TangemPayBankTransferOnrampRequisitesUMConverter(onCopyClick = ::onCopyClick)
     private val dailyDepositLimitConverter = TangemPayDailyDepositLimitUMConverter()
@@ -171,7 +169,6 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
         index: Int,
     ): TangemPayBankTransferOnrampDetailsScreenUM {
         val credentials = bankCredentials[index]
-        val isMxnEnabled = moneyAccountFeatureToggles.isMxnEnabled
         val selected = copy(
             tabs = createTabs(selectedIndex = index),
             requisites = requisitesConverter.convert(credentials),
@@ -184,8 +181,7 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
                     R.string.tangempay_bank_transfer_details_limitations
                 },
             ),
-            minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials)
-                ?.takeIf { isMxnEnabled || credentials.isSepa },
+            minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials),
             limitNotice = resourceReference(R.string.tangempay_bank_transfer_details_eur_limit_notice)
                 .takeIf { credentials.isSepa },
             processingTime = credentials.toProcessingTime(),
@@ -195,8 +191,7 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
         }
         return selected.copy(
             fees = TangemPayRouteFeeUMConverter.convert(credentials),
-            dailyDepositLimit = dailyDepositLimitConverter.convert(credentials)
-                ?.takeUnless { isMxnEnabled || credentials.isSepa },
+            dailyDepositLimit = null,
         )
     }
 

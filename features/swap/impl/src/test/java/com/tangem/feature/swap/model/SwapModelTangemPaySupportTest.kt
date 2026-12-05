@@ -5,7 +5,6 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.error.UniversalError
 import com.tangem.core.ui.extensions.stringReference
@@ -25,7 +24,6 @@ import com.tangem.feature.swap.models.states.ProviderState
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
-import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -41,7 +39,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
 import java.io.File
 import java.math.BigDecimal
 
@@ -66,13 +63,9 @@ internal class SwapModelTangemPaySupportTest : SwapModelTestBase() {
         every { getTangemPayCustomerIdUseCase(userWalletId) } returns CUSTOMER_ID.right()
     }
 
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN routing toggle WHEN withdrawal error support clicked THEN email context and event follow it`(
-        model: TangemPaySupportModel,
-    ) = runTest {
+    @Test
+    fun `GIVEN withdrawal error WHEN support clicked THEN routed email context and support event sent`() = runTest {
         // Arrange
-        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns model.isRoutingEnabled
         val swapModel = createModelFailingTangemPayWithdrawal()
         swapModel.uiState.swapButton.onClick()
         runCurrent()
@@ -86,15 +79,24 @@ internal class SwapModelTangemPaySupportTest : SwapModelTestBase() {
         // Assert
         val sentEvents = mutableListOf<AnalyticsEvent>()
         verify { analyticsEventHandler.send(capture(sentEvents)) }
-        assertThat(sentEvents.filterIsInstance<Basic.ButtonSupport>()).containsExactly(model.expectedEvent)
-        coVerify(exactly = 1) { sendFeedbackEmailUseCase(withdrawalEmail(), model.expectedContext) }
+        assertThat(sentEvents.filterIsInstance<Basic.ButtonSupport>())
+            .containsExactly(Basic.ButtonSupport(sourceId = "withdrawal_error", destination = "l1"))
+        coVerify(exactly = 1) {
+            sendFeedbackEmailUseCase(
+                withdrawalEmail(),
+                PaySupportContext(
+                    source = PaySupportSource.WITHDRAWAL_ERROR,
+                    customerId = CUSTOMER_ID,
+                    details = emptyList(),
+                ),
+            )
+        }
         swapModel.onDestroy()
     }
 
     @Test
     fun `GIVEN no mail app WHEN withdrawal error support clicked THEN pay support sheet opened`() = runTest {
         // Arrange
-        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
         coEvery { sendFeedbackEmailUseCase(any(), any()) } returns
             NoMailAppError(address = SUPPORT_ADDRESS, attachment = File("log.zip")).left()
         val swapModel = createModelFailingTangemPayWithdrawal()
@@ -197,33 +199,9 @@ internal class SwapModelTangemPaySupportTest : SwapModelTestBase() {
         onProviderClick = {},
     )
 
-    data class TangemPaySupportModel(
-        val isRoutingEnabled: Boolean,
-        val expectedEvent: Basic.ButtonSupport,
-        val expectedContext: PaySupportContext?,
-    )
-
     private companion object {
         const val CUSTOMER_ID = "customer-id"
         const val TX_ID = "tx-external-id"
         const val SUPPORT_ADDRESS = "support@tangempay.com"
-
-        @JvmStatic
-        fun provideTestModels() = listOf(
-            TangemPaySupportModel(
-                isRoutingEnabled = true,
-                expectedEvent = Basic.ButtonSupport(sourceId = "withdrawal_error", destination = "l1"),
-                expectedContext = PaySupportContext(
-                    source = PaySupportSource.WITHDRAWAL_ERROR,
-                    customerId = CUSTOMER_ID,
-                    details = emptyList(),
-                ),
-            ),
-            TangemPaySupportModel(
-                isRoutingEnabled = false,
-                expectedEvent = Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.Swap),
-                expectedContext = null,
-            ),
-        )
     }
 }

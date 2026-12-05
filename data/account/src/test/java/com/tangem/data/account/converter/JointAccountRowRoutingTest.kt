@@ -49,7 +49,6 @@ internal class JointAccountRowRoutingTest {
         userWallet = userWallet,
         cryptoPortfolioConverterFactory = cryptoPortfolioConverterFactory,
         supportedAccountTypes = SupportedAccountTypes(
-            jointAccountFeatureToggles = mockk { every { isJointAccountEnabled } returns true },
             collectiblesFeatureToggles = mockk { every { isCollectiblesEnabled } returns false },
         ),
     )

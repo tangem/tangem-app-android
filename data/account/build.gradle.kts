@@ -73,7 +73,6 @@ dependencies {
     // region Test
     testImplementation(deps.kotlin.serialization)
     testImplementation(projects.features.collectibles.api)
-    testImplementation(projects.features.jointAccount.api)
     testImplementation(deps.test.turbine)
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)

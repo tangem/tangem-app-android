@@ -49,13 +49,11 @@ internal class MoneyAccountAddFundsOptionsModel @Inject constructor(
     private val isBankDetailsLoadedOnScreen =
         isEurAccount || moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled
 
-    private val isSpeiOffered = !isEurAccount && moneyAccountFeatureToggles.isMxnEnabled
-
-    private var input = Input(hasSpei = isBankDetailsLoadedOnScreen && isSpeiOffered)
+    private var input = Input(hasSpei = isBankDetailsLoadedOnScreen && !isEurAccount)
 
     @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val prefetchedBankCredentials: Deferred<Either<TangemPayApiError, List<BankCredentials>>>? =
-        if (isSpeiOffered && !isBankDetailsLoadedOnScreen) {
+        if (!isBankDetailsLoadedOnScreen) {
             modelScope.async { loadBankCredentials() }
         } else {
             null
@@ -98,17 +96,14 @@ internal class MoneyAccountAddFundsOptionsModel @Inject constructor(
     @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private fun loadBankDetailsBeforeOpening() {
         if (input.isBankTransferLoading) return
-        val prefetch = prefetchedBankCredentials
-        if (prefetch == null) sendMethodSelected(MoneyAccountAnalyticsEvents.AddFundsMethod.BANK_TRANSFER)
+        val prefetch = prefetchedBankCredentials ?: return
         updateInput { current -> current.copy(isBankTransferLoading = true) }
         modelScope.launch {
-            val credentials = prefetch?.await()?.takeIf { it.isRight() } ?: loadBankCredentials()
-            if (prefetch != null) {
-                sendMethodSelected(
-                    method = MoneyAccountAnalyticsEvents.AddFundsMethod.BANK_TRANSFER,
-                    currency = credentials.getOrNull()?.let(MoneyAccountAnalyticsEvents.DepositCurrency::singleOf),
-                )
-            }
+            val credentials = prefetch.await().takeIf { it.isRight() } ?: loadBankCredentials()
+            sendMethodSelected(
+                method = MoneyAccountAnalyticsEvents.AddFundsMethod.BANK_TRANSFER,
+                currency = credentials.getOrNull()?.let(MoneyAccountAnalyticsEvents.DepositCurrency::singleOf),
+            )
             credentials
                 .onRight(params.listener::onBankDetailsLoaded)
                 .onLeft {

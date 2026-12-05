@@ -6,12 +6,10 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -26,7 +24,6 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.getJavaCurrencyByCode
 import com.tangem.core.ui.format.bigdecimal.optionalDecimals
 import com.tangem.core.ui.message.SnackbarMessage
-import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_gear_24
@@ -56,7 +53,6 @@ import com.tangem.domain.tangempay.TangemPayCurrencyFactory
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.model.TangemPayTopUpData
-import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.repository.TangemPayCardDetailsRepository
 import com.tangem.domain.tangempay.model.CashbackSummary
 import com.tangem.domain.tangempay.usecase.ChangeCardFrozenStateUseCase
@@ -65,11 +61,9 @@ import com.tangem.domain.tangempay.usecase.ObserveCashbackSummaryUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.CloseCardClicked.Source as CloseCardSource
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
 import com.tangem.features.tangempay.addfunds.AddFundsListener
 import com.tangem.features.tangempay.card.closure.CloseCardConfirmListener
-import com.tangem.features.tangempay.card.closure.CloseCardListener
 import com.tangem.features.tangempay.card.closure.TangemPayCardCloseCoordinator
 import com.tangem.features.tangempay.card.gpay.AddToGoogleWalletButtonState
 import com.tangem.features.tangempay.card.gpay.AddToWalletBlockState
@@ -79,7 +73,6 @@ import com.tangem.features.tangempay.card.pin.ViewPinListener
 import com.tangem.features.tangempay.card.reissue.ReissueCardListener
 import com.tangem.features.tangempay.common.PayMenuItems
 import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
-import com.tangem.features.tangempay.common.TangemPayDropDownItemUM
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.common.availableForWithdrawalOrZero
 import com.tangem.features.tangempay.common.balanceOrNull
@@ -127,10 +120,8 @@ internal class TangemPayCardPageModel @Inject constructor(
     private val cardDetailsEventListener: CardDetailsEventListener,
     private val cardDetailsControllerFactory: TangemPayCardDetailsController.Factory,
     private val cardAuthenticator: TangemPayCardAuthenticator,
-    private val onboardingRepository: OnboardingRepository,
     @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase,
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     private val closeCoordinator: TangemPayCardCloseCoordinator,
     private val paySupportRouting: PaySupportRouting,
     observeCashbackSummaryUseCase: ObserveCashbackSummaryUseCase,
@@ -139,7 +130,6 @@ internal class TangemPayCardPageModel @Inject constructor(
     ViewPinListener,
     ReissueCardListener,
     AddFundsListener,
-    CloseCardListener,
     CloseCardConfirmListener,
     ChooseNetworkListener {
 
@@ -148,18 +138,13 @@ internal class TangemPayCardPageModel @Inject constructor(
     private val addFundsJobHolder = JobHolder()
     private val reloadLimitsJobHolder = JobHolder()
     private val viewPinAuthJobHolder = JobHolder()
-    private val deliveryEmailJobHolder = JobHolder()
 
     private val currentStatus = MutableStateFlow(params.initialStatus)
     private val userWalletId = currentStatus.value.userWalletId
 
-    private val deliveryEmail = MutableStateFlow(onboardingRepository.getSavedCustomerInfo(userWalletId)?.email)
-
     private val frozenStateChangingCardIds = MutableStateFlow<Set<String>>(emptySet())
 
     private var isDeliveryDetailsShown = false
-
-    private var isCloseUnavailableShownSent = false
 
     private var closingCardIds: Set<String> = emptySet()
 
@@ -191,13 +176,6 @@ internal class TangemPayCardPageModel @Inject constructor(
                 onBackClick = router::pop,
                 dailyLimitState = TangemPayDailyLimitBlockState.Loading,
                 settings = persistentListOf(),
-                menuItems = buildTopMenuItems(
-                    isLastCard = params.initialStatus.ifLoadedOrNull { it.cards.isLastCard() } ?: false,
-                    isAwaitingActivation = params.initialStatus
-                        .ifLoadedOrNull { it.findCardWithId(params.cardId) }
-                        ?.state
-                        ?.isAwaitingActivation == true,
-                ),
             ),
         )
 
@@ -214,24 +192,22 @@ internal class TangemPayCardPageModel @Inject constructor(
 
         modelScope.launch { subscribeOnDetailsState() }
 
-        if (tangemPayFeatureToggles.isCardActionsEnabled) {
-            closeCoordinator.closedCards
-                .filter { it.userWalletId == userWalletId }
-                .onEach { onCardClosed(it.cardId) }
-                .launchIn(modelScope)
+        closeCoordinator.closedCards
+            .filter { it.userWalletId == userWalletId }
+            .onEach { onCardClosed(it.cardId) }
+            .launchIn(modelScope)
 
-            closeCoordinator.noMailAppCards
-                .filter { it.userWalletId == userWalletId }
-                .onEach { openPaySupportAddress(error = it.error, sourceId = PaySupportSource.CLOSE_CARD_ERROR.id) }
-                .launchIn(modelScope)
+        closeCoordinator.noMailAppCards
+            .filter { it.userWalletId == userWalletId }
+            .onEach { openPaySupportAddress(error = it.error, sourceId = PaySupportSource.CLOSE_CARD_ERROR.id) }
+            .launchIn(modelScope)
 
-            combine(
-                flow = currentStatus,
-                flow2 = observeCashbackSummaryUseCase(userWalletId).onStart { emit(null) },
-            ) { status, cashbackSummary -> buildPayMenu(status = status, cashbackSummary = cashbackSummary) }
-                .onEach { payMenu -> uiState.update { it.copy(payMenu = payMenu) } }
-                .launchIn(modelScope)
-        }
+        combine(
+            flow = currentStatus,
+            flow2 = observeCashbackSummaryUseCase(userWalletId).onStart { emit(null) },
+        ) { status, cashbackSummary -> buildPayMenu(status = status, cashbackSummary = cashbackSummary) }
+            .onEach { payMenu -> uiState.update { it.copy(payMenu = payMenu) } }
+            .launchIn(modelScope)
 
         combine(googleWalletController.entry, shouldShowGooglePayBanner) { entry, shouldShowBanner ->
             updateAddToWalletBlocks(entry = entry, shouldShowBanner = shouldShowBanner)
@@ -247,14 +223,12 @@ internal class TangemPayCardPageModel @Inject constructor(
         combine(
             flow = currentStatus,
             flow2 = selectedCardId,
-            flow3 = deliveryEmail,
-            flow4 = isDetailsShown,
-            flow5 = frozenStateChangingCardIds,
-        ) { status, selectedId, email, isDetailsShown, frozenStateChangingCardIds ->
+            flow3 = isDetailsShown,
+            flow4 = frozenStateChangingCardIds,
+        ) { status, selectedId, isDetailsShown, frozenStateChangingCardIds ->
             updateSelectedCardUi(
                 state = status,
                 selectedId = selectedId,
-                email = email,
                 isDetailsShown = isDetailsShown,
                 frozenStateChangingCardIds = frozenStateChangingCardIds,
             )
@@ -351,14 +325,13 @@ internal class TangemPayCardPageModel @Inject constructor(
 
     private fun isSelectedCardClosed(cardIds: Set<String>): Boolean {
         val selectedId = selectedCardId.value
-        if (!tangemPayFeatureToggles.isCardActionsEnabled || selectedId in cardIds) return false
+        if (selectedId in cardIds) return false
         return selectedId in closingCardIds || closeCoordinator.isClosingOrClosed(selectedId)
     }
 
     private fun updateSelectedCardUi(
         state: AccountStatus.Payment,
         selectedId: String,
-        email: String?,
         isDetailsShown: Boolean,
         frozenStateChangingCardIds: Set<String>,
     ) {
@@ -373,21 +346,13 @@ internal class TangemPayCardPageModel @Inject constructor(
                 card.frozenState
             }
             googleWalletController.updateFrozenState(frozenState)
-            if (card.state == TangemPayCardState.Delivering && !tangemPayFeatureToggles.isPlasticOnItsWayEnabled) {
-                loadDeliveryEmail()
-            }
             uiState.update { uiState ->
                 uiState.copy(
                     dailyLimitState = buildDailyLimitState(state),
                     settings = status.buildSettings(frozenState, isDetailsShown),
                     actionsMenu = status.buildActionsMenu(card = card, frozenState = frozenState),
-                    menuItems = buildTopMenuItems(
-                        isLastCard = status.cards.isLastCard(),
-                        isAwaitingActivation = card.state.isAwaitingActivation,
-                    ),
                     cardState = card.state,
-                    delivery = buildDeliveryState(card = card, email = email),
-                    isProgressStatusUnderCard = tangemPayFeatureToggles.isPlasticOnItsWayEnabled,
+                    delivery = buildDeliveryState(card = card),
                 )
             }
             sendDeliveryDetailsAnalytics(card = card)
@@ -397,31 +362,17 @@ internal class TangemPayCardPageModel @Inject constructor(
         }
     }
 
-    private fun buildDeliveryState(card: TangemPayCard, email: String?): TangemPayCardDeliveryUM? {
+    private fun buildDeliveryState(card: TangemPayCard): TangemPayCardDeliveryUM? {
         if (card.state != TangemPayCardState.Delivering) return null
-        if (!tangemPayFeatureToggles.isPlasticOnItsWayEnabled) {
-            return TangemPayCardDeliveryUM.Legacy(
-                email = email.orEmpty(),
-                onContactSupportClick = ::onContactSupportClicked,
-                onActivateCardClick = ::onClickActivateCard,
-            )
-        }
-        val onContactSupportClick = ::onContactSupportClicked.takeUnless {
-            tangemPayFeatureToggles.isCardActionsEnabled
-        }
         return if (card.isPlaceholder) {
-            TangemPayCardDeliveryUM.Issuing(onContactSupportClick = onContactSupportClick)
+            TangemPayCardDeliveryUM.Issuing
         } else {
-            TangemPayCardDeliveryUM.OnItsWay(
-                onContactSupportClick = onContactSupportClick,
-                onGotCardClick = ::onClickActivateCard,
-            )
+            TangemPayCardDeliveryUM.OnItsWay(onGotCardClick = ::onClickActivateCard)
         }
     }
 
     private fun sendDeliveryDetailsAnalytics(card: TangemPayCard) {
-        val isIssuingPlaceholder = tangemPayFeatureToggles.isPlasticOnItsWayEnabled && card.isPlaceholder
-        val isShown = card.state == TangemPayCardState.Delivering && !isIssuingPlaceholder
+        val isShown = card.state == TangemPayCardState.Delivering && !card.isPlaceholder
 
         if (isShown == isDeliveryDetailsShown) return
         isDeliveryDetailsShown = isShown
@@ -440,14 +391,6 @@ internal class TangemPayCardPageModel @Inject constructor(
         val card = (status.value as? PaymentAccountStatusValue.Loaded)?.findCardWithId(params.cardId) ?: return
         isPendingActivationOpen = false
         router.push(TangemPayCardDetailsInnerRoute.ActivateCard(card = card))
-    }
-
-    private fun loadDeliveryEmail() {
-        if (deliveryEmail.value != null || deliveryEmailJobHolder.isActive) return
-        modelScope.launch {
-            onboardingRepository.getCustomerInfo(userWalletId)
-                .onRight { info -> deliveryEmail.value = info.email.orEmpty() }
-        }.saveIn(deliveryEmailJobHolder)
     }
 
     private fun selectedCard(): TangemPayCard? {
@@ -484,42 +427,7 @@ internal class TangemPayCardPageModel @Inject constructor(
         isDetailsShown: Boolean,
     ): ImmutableList<TangemPayCardPageSetting> {
         val card = findCardWithId(selectedCardId.value) ?: return persistentListOf()
-        if (tangemPayFeatureToggles.isCardActionsEnabled) {
-            return buildCardActionsSettings(card = card, frozenState = frozenState, isDetailsShown = isDetailsShown)
-        }
-        return persistentListOf(
-            TangemPayCardPageSetting(
-                id = TangemPayCardPageSetting.Id.Details,
-                title = TextReference.Res(R.string.tangempay_card_details_title),
-                onClick = ::onClickViewDetails,
-                iconRes = CoreUiR.drawable.ic_tangem_pay_card_details_24,
-                testTag = TangemPayTestTags.SHOW_DETAILS_ROW,
-                isEnabled = frozenState == TangemPayCardFrozenState.Unfrozen && !isDetailsShown,
-            ),
-            TangemPayCardPageSetting(
-                id = TangemPayCardPageSetting.Id.Freeze,
-                title = TextReference.Res(
-                    if (card.isFrozen) {
-                        R.string.tangem_pay_freeze_card_unfreeze
-                    } else {
-                        R.string.tangem_pay_freeze_card_freeze
-                    },
-                ),
-                onClick = { onClickFreezeOrUnfreezeCard(card) },
-                iconRes = CoreUiR.drawable.ic_freeze_24,
-                testTag = TangemPayTestTags.FREEZE_CARD_ROW,
-                isLoading = frozenState == TangemPayCardFrozenState.Pending,
-                isEnabled = frozenState != TangemPayCardFrozenState.Pending,
-            ),
-            TangemPayCardPageSetting(
-                id = TangemPayCardPageSetting.Id.ChangePin,
-                title = TextReference.Res(R.string.tangempay_card_details_change_pin),
-                onClick = { onClickChangePIN(card.hasPinCode) },
-                iconRes = CoreUiR.drawable.ic_card_pin_24,
-                testTag = TangemPayTestTags.CHANGE_PIN_ROW,
-                isEnabled = frozenState == TangemPayCardFrozenState.Unfrozen,
-            ),
-        )
+        return buildCardActionsSettings(card = card, frozenState = frozenState, isDetailsShown = isDetailsShown)
     }
 
     private fun buildCardActionsSettings(
@@ -546,7 +454,7 @@ internal class TangemPayCardPageModel @Inject constructor(
         TangemPayCardPageSetting(
             id = TangemPayCardPageSetting.Id.Actions,
             title = TextReference.Res(R.string.tangempay_card_actions_more),
-            onClick = ::onActionsMenuOpened,
+            onClick = {},
             iconRes = CoreUiR.drawable.ic_gear_24,
             iconVector = Icons.ic_gear_24,
             testTag = TangemPayTestTags.CARD_ACTIONS_BUTTON,
@@ -557,9 +465,7 @@ internal class TangemPayCardPageModel @Inject constructor(
     private fun PaymentAccountStatusValue.Loaded.buildActionsMenu(
         card: TangemPayCard,
         frozenState: TangemPayCardFrozenState,
-    ): TangemMenu.UiState? {
-        if (!tangemPayFeatureToggles.isCardActionsEnabled) return null
-        val isCloseBlocked = cards.isCloseBlockedAsLastCard()
+    ): TangemMenu.UiState {
         return tangemMenuUi {
             item(
                 label = resourceReference(
@@ -582,27 +488,12 @@ internal class TangemPayCardPageModel @Inject constructor(
                 divider()
                 item(
                     label = resourceReference(R.string.tangempay_card_close),
-                    description = resourceReference(R.string.tangempay_card_close_last_card_disabled)
-                        .takeIf { isCloseBlocked },
                     iconStart = Icons.ic_trash_bin_20,
                     variant = TangemMenu.ItemVariant.Error,
-                    isEnabled = !isCloseBlocked,
                     onClick = ::onClickCloseCard,
                 )
             }
         }
-    }
-
-    private fun List<TangemPayCard>.isCloseBlockedAsLastCard(): Boolean =
-        isLastCard() && !tangemPayFeatureToggles.isCloseOnlyCardEnabled
-
-    private fun onActionsMenuOpened() {
-        if (isCloseUnavailableShownSent) return
-        val status = currentStatus.value.value as? PaymentAccountStatusValue.Loaded ?: return
-        val card = status.findCardWithId(selectedCardId.value) ?: return
-        if (card.state.isAwaitingActivation || !status.cards.isCloseBlockedAsLastCard()) return
-        isCloseUnavailableShownSent = true
-        analytics.send(TangemPayAnalyticsEvents.CloseCardUnavailableShown())
     }
 
     private fun buildPayMenu(status: AccountStatus.Payment, cashbackSummary: CashbackSummary?): TangemMenu.UiState =
@@ -625,54 +516,6 @@ internal class TangemPayCardPageModel @Inject constructor(
     private fun onClickCashback() {
         analytics.send(TangemPayAnalyticsEvents.Cashback.ButtonInSettingsClicked())
         router.push(TangemPayAccountDetailsInnerRoute.Cashback)
-    }
-
-    private fun buildTopMenuItems(
-        isLastCard: Boolean,
-        isAwaitingActivation: Boolean,
-    ): ImmutableList<TangemPayDropDownItemUM> = if (tangemPayFeatureToggles.isCardActionsEnabled) {
-        persistentListOf()
-    } else {
-        buildMenuItems(isLastCard = isLastCard, isAwaitingActivation = isAwaitingActivation)
-    }
-
-    private fun buildMenuItems(
-        isLastCard: Boolean,
-        isAwaitingActivation: Boolean,
-    ): ImmutableList<TangemPayDropDownItemUM> {
-        if (isAwaitingActivation) return persistentListOf()
-        return persistentListOf(
-            TangemPayDropDownItemUM(
-                title = TextReference.Res(R.string.tangempay_card_details_reissue_card),
-                onClick = ::onClickReissueCard,
-                icon = TangemIconUM.Icon(
-                    imageVector = Icons.ic_arrow_refresh_20,
-                    tintReference = {
-                        TangemTheme.colors3.icon.primary
-                    },
-                ),
-            ),
-            TangemPayDropDownItemUM(
-                title = TextReference.Res(R.string.tangem_pay_close_card_popup_primary_button_title),
-                onClick = ::onClickCloseCard,
-                icon = TangemIconUM.Icon(
-                    iconRes = CoreUiR.drawable.ic_trash_24,
-                    tintReference = {
-                        if (isLastCard) {
-                            TangemTheme.colors3.icon.tertiary
-                        } else {
-                            TangemTheme.colors3.icon.primary
-                        }
-                    },
-                ),
-                subtitle = if (isLastCard) {
-                    TextReference.Res(R.string.tangem_pay_close_card_disabled_last_card)
-                } else {
-                    null
-                },
-                isEnabled = !isLastCard,
-            ),
-        )
     }
 
     private fun onClickViewDetails() {
@@ -770,23 +613,7 @@ internal class TangemPayCardPageModel @Inject constructor(
         bottomSheetNavigation.dismiss()
     }
 
-    override fun onDismissCloseCard() {
-        bottomSheetNavigation.dismiss()
-    }
-
     private fun onClickCloseCard() {
-        if (tangemPayFeatureToggles.isCardActionsEnabled) {
-            openCloseCardConfirm()
-            return
-        }
-        analytics.send(TangemPayAnalyticsEvents.CloseCardClicked())
-        val card = selectedCard() ?: return
-        bottomSheetNavigation.activate(
-            TangemPayCardNavigation.CloseCard(userWalletId = userWalletId, card = card),
-        )
-    }
-
-    private fun openCloseCardConfirm() {
         analytics.send(TangemPayAnalyticsEvents.CloseCardClicked(CloseCardSource.ActionsMenu))
         val card = selectedCard() ?: return
         bottomSheetNavigation.activate(
@@ -796,8 +623,7 @@ internal class TangemPayCardPageModel @Inject constructor(
                 customerId = currentStatus.value.ifLoadedOrNull { it.customerId },
                 cardName = card.displayName?.value?.takeIf { it.isNotBlank() },
                 canFreeze = !card.isFrozen,
-                isOnlyCard = tangemPayFeatureToggles.isCloseOnlyCardEnabled &&
-                    currentStatus.value.ifLoadedOrNull { it.cards.isLastCard() } == true,
+                isOnlyCard = currentStatus.value.ifLoadedOrNull { it.cards.isLastCard() } == true,
             ),
         )
     }
@@ -899,10 +725,6 @@ internal class TangemPayCardPageModel @Inject constructor(
         onShowVirtualAccountRequisites(bankCredentials)
     }
 
-    fun onContactSupportClicked() {
-        sendSupportEmail(source = PaySupportSource.CARD_SCREEN_FOOTER)
-    }
-
     private fun onPayMenuSupportClicked() {
         sendSupportEmail(source = PaySupportSource.CARD_SCREEN_MENU)
     }
@@ -918,10 +740,7 @@ internal class TangemPayCardPageModel @Inject constructor(
             status = currentStatus.value.value,
             card = selectedCard(),
         )
-        analytics.send(
-            paySupportContext?.toRequestSupportEvent()
-                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-        )
+        analytics.send(paySupportContext.toRequestSupportEvent())
         val customerId = currentStatus.value.ifLoadedOrNull { it.customerId } ?: return
         modelScope.launch {
             sendFeedbackEmailUseCase.invoke(

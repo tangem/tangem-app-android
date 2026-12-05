@@ -27,7 +27,6 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelecto
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.AddAccountBlockComponent
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -49,7 +48,6 @@ internal class AddAccountBlockModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
     private val messageSender: UiMessageSender,
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles,
     private val analyticsEventHandler: AnalyticsEventHandler,
     userWalletsListRepository: UserWalletsListRepository,
     multiAccountListSupplier: MultiAccountListSupplier,
@@ -140,7 +138,7 @@ internal class AddAccountBlockModel @Inject constructor(
         val walletsWithRoom = knownWallets.filter { (_, accounts) -> accounts.hasRoomForAnyAccount() }
         when (walletsWithRoom.size) {
             0 -> {
-                if (jointAccountFeatureToggles.isJointAccountEnabled) sendJointLimitReached()
+                sendJointLimitReached()
                 messageSender.send(accountLimitReachedDialog(limit = AccountList.MAX_CRYPTO_PORTFOLIO_ACCOUNTS_COUNT))
             }
             1 -> openAccountTypeChoice(walletsWithRoom.single().first.walletId)
@@ -149,8 +147,7 @@ internal class AddAccountBlockModel @Inject constructor(
     }
 
     /** A wallet at the crypto cap is still worth offering while it can take a joint account. */
-    private fun AccountList.hasRoomForAnyAccount(): Boolean = canAddMoreCryptoAccounts ||
-        jointAccountFeatureToggles.isJointAccountEnabled && canAddMoreJointAccounts
+    private fun AccountList.hasRoomForAnyAccount(): Boolean = canAddMoreCryptoAccounts || canAddMoreJointAccounts
 
     private fun openWalletChooser(eligibleWallets: Set<UserWalletId>) {
         // The chooser lists every multi-currency wallet; the ones already at the cap stay disabled
@@ -159,19 +156,12 @@ internal class AddAccountBlockModel @Inject constructor(
     }
 
     /**
-     * Which kind of account to create. With joint accounts not shipped there is nothing to choose, so
-     * the sheet is skipped entirely and crypto creation opens straight away.
+     * Which kind of account to create.
      *
      * A kind the wallet has no room for is still offered and explains itself in a dialog, as it does in
      * wallet settings — the caps are per kind, and silently dropping an option reads as a bug.
      */
     private fun openAccountTypeChoice(walletId: UserWalletId) {
-        if (!jointAccountFeatureToggles.isJointAccountEnabled) {
-            bottomSheetNavigation.dismiss()
-            openCryptoAccountCreation(walletId)
-            return
-        }
-
         val accounts = accountLists.value.firstOrNull { it.userWalletId == walletId } ?: return
         bottomSheetNavigation.activate(
             AddAccountBlockComponent.BottomSheetConfig.AccountType(

@@ -88,7 +88,6 @@ internal sealed class TangemPayDetailsBalanceBlockState {
         val onAddCardClick: () -> Unit,
         val isAddCardEnabled: Boolean,
         val progressBanner: CardsProgressBannerUM? = null,
-        val isCardRemovalAnimated: Boolean = false,
     )
 
     data class Card(
@@ -117,10 +116,7 @@ internal sealed interface CardsProgressBannerUM {
 
     data object Activating : CardsProgressBannerUM
 
-    data class Delivering(
-        val onActivateClick: (() -> Unit)?,
-        val isGotCardButton: Boolean = false,
-    ) : CardsProgressBannerUM
+    data class Delivering(val onActivateClick: () -> Unit) : CardsProgressBannerUM
 
     data object DeliveringMultiple : CardsProgressBannerUM
 

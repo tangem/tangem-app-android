@@ -241,12 +241,12 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
             customerId = customerId,
             residency = customerResidency,
         )
-        if (context != null) analyticsEventHandler.send(context.toRequestSupportEvent())
+        analyticsEventHandler.send(context.toRequestSupportEvent())
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = kycRequiredFeedbackEmailType(userWalletId, customerId),
                 paySupportContext = context,
-            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }
         }
     }
 

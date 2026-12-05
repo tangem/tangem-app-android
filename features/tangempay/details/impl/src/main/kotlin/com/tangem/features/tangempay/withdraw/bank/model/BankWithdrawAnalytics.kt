@@ -1,7 +1,6 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientType
@@ -18,7 +17,6 @@ import java.math.BigDecimal
 internal class BankWithdrawAnalytics @AssistedInject constructor(
     @Assisted private val sourceAccount: BankWithdrawSourceAccount,
     private val analytics: AnalyticsEventHandler,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) {
 
     fun onRecipientListOpened() = send(
@@ -28,23 +26,22 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
 
     fun onRecipientSelected(rail: BankRail?) = send(
         paymentAccountEvent = TangemPayAnalyticsEvents.Offramp.SavedContactOnContactsScreenClicked(),
-        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = rail.ifMxnEnabled()),
+        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = rail),
     )
 
     fun onSavedRecipientPicked(rail: BankRail?) = send(
         paymentAccountEvent = null,
-        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = rail).ifMxnEnabled(),
+        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = rail),
     )
 
     fun onAmountScreenOpened(rail: BankRail?) = send(
         paymentAccountEvent = null,
-        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = rail.ifMxnEnabled()),
+        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = rail),
     )
 
     fun onAmountErrorShown(rail: BankRail, reason: AmountErrorReason) = send(
         paymentAccountEvent = null,
-        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(rail = rail, reason = reason)
-            .ifMxnEnabled(),
+        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(rail = rail, reason = reason),
     )
 
     fun onRecipientFormOpened(draft: BankWithdrawDraft) {
@@ -54,7 +51,7 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
             moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientFormOpened(
                 rail = rail,
                 recipientType = draft.recipientType(),
-            ).ifMxnEnabled(),
+            ),
         )
     }
 
@@ -63,19 +60,18 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
         moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientSaved(
             rail = rail,
             recipientType = draft.recipientType(),
-        ).ifMxnEnabled(),
+        ),
     )
 
     fun onRecipientSaveFailed(rail: BankRail, errorCode: Int?) = send(
         paymentAccountEvent = null,
-        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientSaveFailed(rail = rail, errorCode = errorCode)
-            .ifMxnEnabled(),
+        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientSaveFailed(rail = rail, errorCode = errorCode),
     )
 
     fun onConfirmationScreenOpened(draft: BankWithdrawDraft) = send(
         paymentAccountEvent = TangemPayAnalyticsEvents.Offramp.ConfirmationScreenOpened(),
         moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpConfirmationScreenOpened(
-            rail = draft.destination?.rail.ifMxnEnabled(),
+            rail = draft.destination?.rail,
         ),
     )
 
@@ -84,7 +80,7 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
         moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpQuoteShown(
             rail = rail,
             amountBand = MoneyAccountAnalyticsEvents.AmountBand.of(amount),
-        ).ifMxnEnabled(),
+        ),
     )
 
     fun onSendClicked() = sendPaymentAccountOnly(TangemPayAnalyticsEvents.Offramp.SendOnConfirmationClicked())
@@ -92,7 +88,7 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
     fun onTransferConfirmed(draft: BankWithdrawDraft) = send(
         paymentAccountEvent = null,
         moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(
-            rail = draft.destination?.rail.ifMxnEnabled(),
+            rail = draft.destination?.rail,
         ),
     )
 
@@ -103,14 +99,14 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
         paymentAccountEvent = TangemPayAnalyticsEvents.Offramp.SendErrorScreenOpened(),
         moneyAccountEvent = MoneyAccountAnalyticsEvents.SendFailed(
             errorCode = errorCode,
-            method = rail.ifMxnEnabled()?.let(SendMethod::of),
+            method = rail?.let(SendMethod::of),
         ),
     )
 
     fun onSendSucceeded(rail: BankRail?) = send(
         paymentAccountEvent = TangemPayAnalyticsEvents.Offramp.SendSuccessScreenShowed(rail = rail),
         moneyAccountEvent = MoneyAccountAnalyticsEvents.SendSucceeded(
-            method = rail.ifMxnEnabled()?.let(SendMethod::of),
+            method = rail?.let(SendMethod::of),
         ),
     )
 
@@ -125,12 +121,9 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
         event?.let(analytics::send)
     }
 
-    private fun <T> T.ifMxnEnabled(): T? = takeIf { moneyAccountFeatureToggles.isMxnEnabled }
-
     private fun BankWithdrawDraft.toSendConfirmed(): MoneyAccountAnalyticsEvents.SendConfirmed? {
         val amount = amount ?: return null
         val rail = destination?.rail ?: return null
-        if (rail == BankRail.SPEI && !moneyAccountFeatureToggles.isMxnEnabled) return null
         return MoneyAccountAnalyticsEvents.SendConfirmed(
             amountBand = MoneyAccountAnalyticsEvents.AmountBand.of(amount),
             method = SendMethod.of(rail),

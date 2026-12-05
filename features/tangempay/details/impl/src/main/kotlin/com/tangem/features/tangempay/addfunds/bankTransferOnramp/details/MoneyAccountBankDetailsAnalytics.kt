@@ -1,7 +1,6 @@
 package com.tangem.features.tangempay.addfunds.bankTransferOnramp.details
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositRail
@@ -9,15 +8,13 @@ import com.tangem.domain.tangempay.model.BankCredentials
 
 internal class MoneyAccountBankDetailsAnalytics(
     private val analytics: AnalyticsEventHandler,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : BankDetailsAnalytics {
 
     override fun onDetailsShown(credentials: BankCredentials) {
-        val currency = credentials.reportedCurrency()
         analytics.send(
             MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened(
-                currency = currency,
-                rail = DepositRail.of(credentials).takeIf { currency != null },
+                currency = DepositCurrency.of(credentials),
+                rail = DepositRail.of(credentials),
             ),
         )
     }
@@ -25,7 +22,7 @@ internal class MoneyAccountBankDetailsAnalytics(
     override fun onDetailsLoaded(credentials: List<BankCredentials>) {
         analytics.send(
             MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(
-                currency = DepositCurrency.singleOf(credentials)?.takeIfReported(),
+                currency = DepositCurrency.singleOf(credentials),
             ),
         )
     }
@@ -42,19 +39,14 @@ internal class MoneyAccountBankDetailsAnalytics(
         analytics.send(
             MoneyAccountAnalyticsEvents.DetailsFieldCopied(
                 field = field.toFieldName(),
-                currency = credentials.reportedCurrency(),
+                currency = DepositCurrency.of(credentials),
             ),
         )
     }
 
     override fun onShareClicked(credentials: BankCredentials) {
-        analytics.send(MoneyAccountAnalyticsEvents.DetailsShared(currency = credentials.reportedCurrency()))
+        analytics.send(MoneyAccountAnalyticsEvents.DetailsShared(currency = DepositCurrency.of(credentials)))
     }
-
-    private fun BankCredentials.reportedCurrency(): DepositCurrency? = DepositCurrency.of(this).takeIfReported()
-
-    private fun DepositCurrency.takeIfReported(): DepositCurrency? =
-        takeIf { this == DepositCurrency.EUR || moneyAccountFeatureToggles.isMxnEnabled }
 
     private fun RequisiteField.toFieldName(): String = when (this) {
         RequisiteField.ACCOUNT_NUMBER -> "account_number"

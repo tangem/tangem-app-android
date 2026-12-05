@@ -30,7 +30,6 @@ internal class MoneyAccountDetailsStateFactory(
     private val onRefresh: () -> Unit,
     private val onTxHistoryReload: () -> Unit,
     private val onRenewSession: () -> Unit,
-    private val isYieldModeEnabled: Boolean,
     private val onProvideKycInformationClick: () -> Unit,
     private val isColdWallet: Boolean,
 ) {
@@ -95,7 +94,7 @@ internal class MoneyAccountDetailsStateFactory(
                 )
             },
             txHistoryCurrency = account.cryptoCurrency,
-            yieldSupplyCurrency = account.cryptoCurrency.takeIf { isYieldModeEnabled },
+            yieldSupplyCurrency = account.cryptoCurrency,
             isBalanceUnavailable = account.isBalanceUnavailable,
             isAddFundsEnabled = isActionAvailable,
             isSendEnabled = isActionAvailable,

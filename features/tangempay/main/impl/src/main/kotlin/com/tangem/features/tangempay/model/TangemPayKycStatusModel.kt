@@ -6,8 +6,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -176,9 +174,7 @@ internal class TangemPayKycStatusModel @Inject constructor(
 
     private fun contactSupport(customerId: String) {
         val context = paySupportRouting.context(source = PaySupportSource.KYC_REJECTED_POPUP, customerId = customerId)
-        analyticsEventHandler.send(
-            context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-        )
+        analyticsEventHandler.send(context.toRequestSupportEvent())
         analyticsEventHandler.send(
             TangemPayAnalyticsEvents.KycContactSupportClicked(
                 source = KycSource.REJECTED_SHEET,
@@ -193,7 +189,6 @@ internal class TangemPayKycStatusModel @Inject constructor(
                 ),
                 paySupportContext = context,
             ).onLeft { error ->
-                context ?: return@onLeft
                 isPaySupportShown = true
                 paySupportSlotNavigation.activate(
                     PaySupportAddressComponent.Params(

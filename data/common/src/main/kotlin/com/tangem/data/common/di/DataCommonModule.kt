@@ -21,7 +21,6 @@ import com.tangem.domain.demo.models.DemoConfig
 import com.tangem.domain.jointaccount.address.JointAccountSafeAddressResolver
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.domain.wallets.repository.WalletsRepository
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.retryer.RetryerPool
 import dagger.Lazy
@@ -80,7 +79,6 @@ internal object DataCommonModule {
         walletServerBinder: WalletServerBinder,
         appScope: AppCoroutineScope,
         walletAccountsETags: WalletAccountsETags,
-        jointAccountFeatureToggles: JointAccountFeatureToggles,
         walletTokensLocalStore: WalletTokensLocalStore,
         supportedAccountTypes: SupportedAccountTypes,
     ): UserTokensSaver {
@@ -94,7 +92,6 @@ internal object DataCommonModule {
             ),
             walletServerBinder = walletServerBinder,
             walletAccountsETags = walletAccountsETags,
-            jointAccountFeatureToggles = jointAccountFeatureToggles,
             walletTokensLocalStore = walletTokensLocalStore,
             supportedAccountTypes = supportedAccountTypes,
         )
