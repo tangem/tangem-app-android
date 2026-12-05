@@ -17,6 +17,7 @@ import com.tangem.features.tangempay.withdraw.bank.amount.model.NetworkFeeState
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.Content
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.Unreachable
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.Loading
+import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.PartnerDisclaimerUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SheetUM
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
@@ -51,6 +52,7 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
     private val onSourceClick: () -> Unit = {}
     private val onRouteClick: () -> Unit = {}
     private val onRetryClick: () -> Unit = {}
+    private val onPartnerLinkClick: (String) -> Unit = {}
     private val callbacks = TangemPayBankWithdrawAmountUMFactory.Callbacks(
         onBackClick = onBackClick,
         onCloseClick = onCloseClick,
@@ -63,6 +65,7 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
         onSheetDismiss = {},
         onContinueClick = {},
         onRetryClick = onRetryClick,
+        onPartnerLinkClick = onPartnerLinkClick,
     )
     private val draft = BankWithdrawDraft(entry = BankWithdrawEntry.NewPersonal)
     private val header = BankWithdrawHeaderFactory.create(
@@ -261,6 +264,7 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
                 header = header,
                 from = moneyAccountFrom,
                 currencySymbol = "$",
+                partnerDisclaimer = null,
                 onBackClick = onBackClick,
             ),
         ),
@@ -277,6 +281,48 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
     internal data class PlaceholderModel(
         val networkFee: NetworkFeeState,
         val expected: TangemPayBankWithdrawAmountUM,
+    )
+
+    @ParameterizedTest
+    @MethodSource("providePartnerDisclaimerModels")
+    fun `GIVEN source account WHEN create THEN only the EUR account shows the partner disclaimer`(
+        model: PartnerDisclaimerModel,
+    ) {
+        // Arrange
+        val factory = createFactory(model.account)
+
+        // Act
+        val actual = when (val state = factory.createWith(networkFee = model.networkFee)) {
+            is Content -> state.partnerDisclaimer
+            is Loading -> state.partnerDisclaimer
+            is Unreachable -> error("Unexpected state $state")
+        }
+
+        // Assert
+        assertThat(actual).isEqualTo(model.expected)
+    }
+
+    private fun providePartnerDisclaimerModels(): List<PartnerDisclaimerModel> {
+        val eurDisclaimer = PartnerDisclaimerUM(onLinkClick = onPartnerLinkClick)
+        val loading = NetworkFeeState.Loading
+        val loaded = NetworkFeeState.Loaded(BigDecimal.ZERO)
+        return listOf(
+            PartnerDisclaimerModel(account = EUR_ACCOUNT, networkFee = loading, expected = eurDisclaimer),
+            PartnerDisclaimerModel(account = EUR_ACCOUNT, networkFee = loaded, expected = eurDisclaimer),
+            PartnerDisclaimerModel(account = moneyAccount, networkFee = loading, expected = null),
+            PartnerDisclaimerModel(account = moneyAccount, networkFee = loaded, expected = null),
+            PartnerDisclaimerModel(
+                account = BankWithdrawSourceAccount.Payment(userWalletId),
+                networkFee = loaded,
+                expected = null,
+            ),
+        )
+    }
+
+    internal data class PartnerDisclaimerModel(
+        val account: BankWithdrawSourceAccount,
+        val networkFee: NetworkFeeState,
+        val expected: PartnerDisclaimerUM?,
     )
 
     private fun createFactory(account: BankWithdrawSourceAccount) = TangemPayBankWithdrawAmountUMFactory(
@@ -307,5 +353,10 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
 
     private companion object {
         val SPEI_DESTINATION = speiDestination()
+        val EUR_ACCOUNT = BankWithdrawSourceAccount.Money(
+            userWalletId = UserWalletId("011"),
+            productInstanceId = "instance-eur",
+            currency = MoneyAccountCurrency.EUR,
+        )
     }
 }

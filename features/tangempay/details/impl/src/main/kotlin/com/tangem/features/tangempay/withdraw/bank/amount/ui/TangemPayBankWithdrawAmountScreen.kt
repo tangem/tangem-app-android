@@ -69,9 +69,11 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.core.ui.utils.rememberDecimalFormat
+import com.tangem.features.tangempay.common.MoonpayEurDisclaimer
 import com.tangem.features.tangempay.common.TangemPayReloadContent
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM
+import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.PartnerDisclaimerUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.RouteRowUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SheetUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SourceRowUM
@@ -137,6 +139,7 @@ private fun ColumnScope.AmountContent(state: TangemPayBankWithdrawAmountUM.Conte
             route = state.route,
             onClick = state.route.onClick?.let { onRouteClick -> { dismissKeyboardThen(onRouteClick) } },
         )
+        state.partnerDisclaimer?.let { disclaimer -> PartnerDisclaimer(disclaimer = disclaimer) }
     }
     TangemFooter(
         windowInsets = WindowInsets(0),
@@ -158,6 +161,7 @@ private fun ColumnScope.AmountLoading(state: TangemPayBankWithdrawAmountUM.Loadi
         modifier = Modifier
             .weight(1f)
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
             .padding(top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -172,7 +176,18 @@ private fun ColumnScope.AmountLoading(state: TangemPayBankWithdrawAmountUM.Loadi
             sourceSlot = { SourceRowShimmer() },
         )
         RouteRowShimmer()
+        state.partnerDisclaimer?.let { disclaimer -> PartnerDisclaimer(disclaimer = disclaimer) }
     }
+}
+
+@Composable
+private fun PartnerDisclaimer(disclaimer: PartnerDisclaimerUM) {
+    MoonpayEurDisclaimer(
+        onLinkClick = disclaimer.onLinkClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 16.dp),
+    )
 }
 
 @Composable
@@ -417,7 +432,9 @@ private class AmountPreviewProvider : PreviewParameterProvider<TangemPayBankWith
         TangemPayBankWithdrawAmountPreviewData.content,
         TangemPayBankWithdrawAmountPreviewData.contentWithError,
         TangemPayBankWithdrawAmountPreviewData.moneyAccount,
+        TangemPayBankWithdrawAmountPreviewData.eurAccount,
         TangemPayBankWithdrawAmountPreviewData.loading,
+        TangemPayBankWithdrawAmountPreviewData.eurAccountLoading,
         TangemPayBankWithdrawAmountPreviewData.feeUnreachable,
     )
 }
