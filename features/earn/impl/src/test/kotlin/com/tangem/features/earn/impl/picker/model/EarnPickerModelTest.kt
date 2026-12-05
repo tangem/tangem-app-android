@@ -69,6 +69,7 @@ import com.tangem.features.earn.product.api.product.EarnBlock
 import com.tangem.features.earn.product.api.product.EarnFreshness
 import com.tangem.features.earn.product.api.product.EarnHorizon
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProductSummary
@@ -143,10 +144,13 @@ internal class EarnPickerModelTest {
     private lateinit var staking: PickerProduct
     private lateinit var vault: PickerProduct
 
+    private var isProductHeroVideosEnabled = false
+
     @BeforeEach
     fun setUp() {
         clearMocks(router, uiMessageSender, urlOpener, analyticsEventHandler, overviewFetcher, summarySupplier, accountStatusListSupplier, accountStatusList)
         clearMocks(videoFactory, heroVideo, depositCapacity)
+        isProductHeroVideosEnabled = false
         coEvery { depositCapacity.availableMax(any(), any(), any(), any()) } returns BigDecimal.ONE.right()
         mockkObject(CryptoCurrencyStatusOperations)
         mockkObject(TangemLogger)
@@ -2182,7 +2186,7 @@ internal class EarnPickerModelTest {
                 verify(exactly = 1) {
                     videoFactory.createRemote(
                         scope = any(),
-                        url = EarnPickerHeroVideo.URL,
+                        url = EarnPickerHeroVideo.COMMON.url,
                         cache = heroClipCache,
                         frameSize = VideoFrameSize(width = 720, height = 1280),
                         diagnosticsSubject = "Earn picker hero video",
@@ -2193,18 +2197,34 @@ internal class EarnPickerModelTest {
             }
 
         @Test
-        fun `GIVEN the hero clip WHEN the state is read THEN it is the controller state`() = runTest {
+        fun `GIVEN the hero clip WHEN its state is emitted THEN the hero state follows it`() = runTest {
             // Arrange
-            val state = MutableStateFlow(LOOPING_STATE)
-            every { heroVideo.state } returns state
+            val clipState = MutableStateFlow(LOOPING_STATE)
+            every { heroVideo.state } returns clipState
             val model = createModel(frames = MutableStateFlow(frame()))
 
             // Act
-            val actual = model.heroVideoState
+            clipState.value = LOOPING_STATE.copy(isRunning = true)
+            advanceUntilIdle()
 
             // Assert
-            assertThat(actual).isSameInstanceAs(state)
+            assertThat(model.heroVideoState.value).isEqualTo(LOOPING_STATE.copy(isRunning = true))
             model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a shown hero clip WHEN the model is destroyed THEN the hero keeps its surface`() = runTest {
+            // Arrange
+            every { heroVideo.state } returns MutableStateFlow(LOOPING_STATE)
+            val model = createModel(frames = MutableStateFlow(frame()))
+            advanceUntilIdle()
+
+            // Act
+            model.onDestroy()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.heroVideoState.value).isEqualTo(LOOPING_STATE)
         }
 
         @ParameterizedTest
@@ -2305,6 +2325,188 @@ internal class EarnPickerModelTest {
             }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ProductHeroVideo {
+
+        private val clips = mutableMapOf<String, LoopingVideoController>()
+
+        private lateinit var lendingWithVideo: PickerProduct
+        private lateinit var vaultWithVideo: PickerProduct
+
+        @BeforeEach
+        fun setUpClips() {
+            clips.clear()
+            isProductHeroVideosEnabled = true
+            every { videoFactory.createRemote(any(), any(), any(), any(), any(), any()) } answers {
+                clips.getOrPut(secondArg()) { mockk(relaxed = true) }
+            }
+            lendingWithVideo = PickerProduct(
+                delegate = createFakeEarnProduct(FakeEarnProductPreset.Lending),
+                initialState = readyState(FakeEarnProductPreset.Lending),
+                heroVideo = LENDING_VIDEO,
+            )
+            vaultWithVideo = PickerProduct(
+                delegate = createFakeEarnProduct(FakeEarnProductPreset.Vault),
+                initialState = readyState(FakeEarnProductPreset.Vault),
+                heroVideo = VAULT_VIDEO,
+            )
+        }
+
+        @Test
+        fun `GIVEN the theme not reported yet WHEN a product is selected THEN no clip is requested`() = runTest {
+            // Arrange
+            val model = createProductModel()
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { videoFactory.createRemote(any(), any(), any(), any(), any(), any()) }
+            assertThat(model.heroVideoState.value).isNull()
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN a selected product WHEN the theme is reported THEN the product clip of that theme is requested`(
+            isDarkTheme: Boolean,
+        ) = runTest {
+            // Arrange
+            val model = createProductModel()
+            val expectedUrl = if (isDarkTheme) LENDING_VIDEO.darkUrl else LENDING_VIDEO.lightUrl
+
+            // Act
+            model.onThemeChanged(isDarkTheme)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                videoFactory.createRemote(
+                    scope = any(),
+                    url = expectedUrl,
+                    cache = heroClipCache,
+                    frameSize = VideoFrameSize(width = 1080, height = 1920),
+                    diagnosticsSubject = "Earn picker hero video",
+                    onFailed = any(),
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a product clip WHEN another card is picked THEN the clip is released and the card clip requested`() =
+            runTest {
+                // Arrange
+                val model = createProductModel()
+                model.onThemeChanged(isDarkTheme = true)
+                advanceUntilIdle()
+
+                // Act
+                model.onProductClick(vaultWithVideo.id)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { clips.getValue(LENDING_VIDEO.darkUrl).release() }
+                assertThat(clips.keys).containsExactly(LENDING_VIDEO.darkUrl, VAULT_VIDEO.darkUrl).inOrder()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a dark clip WHEN the theme turns light THEN the light clip replaces it`() = runTest {
+            // Arrange
+            val model = createProductModel()
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+
+            // Act
+            model.onThemeChanged(isDarkTheme = false)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { clips.getValue(LENDING_VIDEO.darkUrl).release() }
+            assertThat(clips.keys).containsExactly(LENDING_VIDEO.darkUrl, LENDING_VIDEO.lightUrl).inOrder()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a product without a clip WHEN it is picked THEN the poster stays`() = runTest {
+            // Arrange
+            val model = createProductModel(products = listOf(lending, vaultWithVideo), preselected = lending.id)
+
+            // Act
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { videoFactory.createRemote(any(), any(), any(), any(), any(), any()) }
+            assertThat(model.heroVideoState.value).isNull()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a product clip WHEN a card without a clip is picked THEN the clip is released and the poster shown`() =
+            runTest {
+                // Arrange
+                val model = createProductModel(products = listOf(lendingWithVideo, vault))
+                model.onThemeChanged(isDarkTheme = true)
+                advanceUntilIdle()
+
+                // Act
+                model.onProductClick(vault.id)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { clips.getValue(LENDING_VIDEO.darkUrl).release() }
+                assertThat(model.heroVideoState.value).isNull()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a running clip WHEN another card is picked THEN the new clip runs`() = runTest {
+            // Arrange
+            val model = createProductModel()
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+            model.setScreenResumed(isResumed = true)
+
+            // Act
+            model.onProductClick(vaultWithVideo.id)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { clips.getValue(VAULT_VIDEO.darkUrl).setRunning(isRunning = true) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the toggle off WHEN a product with a clip is selected THEN the common clip is requested`() = runTest {
+            // Arrange
+            isProductHeroVideosEnabled = false
+            val model = createProductModel()
+
+            // Act
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(clips.keys).containsExactly(EarnPickerHeroVideo.COMMON.url)
+            model.onDestroy()
+        }
+
+        private fun TestScope.createProductModel(
+            products: List<EarnProduct> = listOf(lendingWithVideo, vaultWithVideo),
+            preselected: EarnProductId? = lendingWithVideo.id,
+        ): EarnPickerModel {
+            val summaries = products.map { summary(it) }.toTypedArray()
+            return createModel(
+                frames = MutableStateFlow(frame(*summaries)),
+                products = products,
+                preselected = preselected,
+            )
+        }
+    }
+
     private fun TestScope.createModel(
         frames: Flow<EarnProductSummaries>,
         products: List<EarnProduct> = listOf(lending, vault),
@@ -2315,6 +2517,10 @@ internal class EarnPickerModelTest {
         every { summarySupplier(USER_WALLET_ID) } returns frames
         val registry = EarnProductsRegistry(products = products.toSet(), rateSources = emptySet())
         val cta = EarnPickerCta()
+        val toggles = object : EarnFeatureToggles {
+            override val isGauntletVaultEnabled = false
+            override val isProductHeroVideosEnabled = this@EarnPickerModelTest.isProductHeroVideosEnabled
+        }
 
         return EarnPickerModel(
             dispatchers = createTestingCoroutineDispatcherProvider(),
@@ -2337,9 +2543,7 @@ internal class EarnPickerModelTest {
             converter = EarnPickerConverter(
                 registry = registry,
                 cta = cta,
-                toggles = object : EarnFeatureToggles {
-                    override val isGauntletVaultEnabled = false
-                },
+                toggles = toggles,
             ),
             singleAccountStatusListSupplier = accountStatusListSupplier,
             overviewFetcher = overviewFetcher,
@@ -2352,6 +2556,7 @@ internal class EarnPickerModelTest {
             cta = cta,
             analyticsEventHandler = analyticsEventHandler,
             depositCapacity = depositCapacity,
+            toggles = toggles,
         )
     }
 
@@ -2408,6 +2613,7 @@ internal class EarnPickerModelTest {
         private val customState: Flow<EarnProductState>? = null,
         private val stateFactory: (() -> Flow<EarnProductState>)? = null,
         override val hasVariants: Boolean = false,
+        override val heroVideo: EarnHeroVideo? = null,
     ) : EarnProduct by delegate {
 
         val stateFlow = MutableStateFlow(initialState)
@@ -2462,6 +2668,16 @@ internal class EarnPickerModelTest {
         const val ESTIMATE_TIMEOUT_MILLIS = 10_000L
 
         val OTHER_CURRENCY_ID = CryptoCurrency.ID.fromValue("coin⟨BNB⟩binancecoin")
+
+        val LENDING_VIDEO = EarnHeroVideo(
+            lightUrl = "https://clips/lending-light.mp4",
+            darkUrl = "https://clips/lending-dark.mp4",
+        )
+
+        val VAULT_VIDEO = EarnHeroVideo(
+            lightUrl = "https://clips/vault-light.mp4",
+            darkUrl = "https://clips/vault-dark.mp4",
+        )
 
         val LOOPING_STATE = LoopingVideoState(
             surface = VideoSurfaceState(

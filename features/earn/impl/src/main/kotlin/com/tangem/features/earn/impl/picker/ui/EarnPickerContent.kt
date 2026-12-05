@@ -588,6 +588,7 @@ private object PreviewData {
         cta = EarnPickerCta(),
         toggles = object : EarnFeatureToggles {
             override val isGauntletVaultEnabled = isCardsLayout
+            override val isProductHeroVideosEnabled = false
         },
     )
 

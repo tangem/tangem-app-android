@@ -44,6 +44,10 @@ interface EarnProduct {
     val howItWorks: EarnHowItWorks?
         get() = null
 
+    /** The looping clip the Yield Picker plays above the product's card; `null` leaves the plain poster */
+    val heroVideo: EarnHeroVideo?
+        get() = null
+
     /** A flow action opened from outside the product screens, e.g. from a notice on the token page */
     fun flowAction(id: String): EarnFlowAction? = null
 
@@ -84,5 +88,10 @@ data class EarnSummaries(
 )
 
 data class EarnProvider(val title: TextReference, val icon: ImageReference)
+
+data class EarnHeroVideo(val lightUrl: String, val darkUrl: String) {
+
+    fun url(isDarkTheme: Boolean): String = if (isDarkTheme) darkUrl else lightUrl
+}
 
 data class EarnLegal(val termsOfUseUrl: String, val privacyPolicyUrl: String)

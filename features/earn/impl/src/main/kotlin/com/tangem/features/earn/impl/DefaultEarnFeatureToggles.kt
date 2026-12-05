@@ -10,4 +10,7 @@ internal class DefaultEarnFeatureToggles(
 
     override val isGauntletVaultEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1869_GAUNTLET_VAULT_ENABLED)
+
+    override val isProductHeroVideosEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20504_EARN_PRODUCT_HERO_VIDEOS_ENABLED)
 }

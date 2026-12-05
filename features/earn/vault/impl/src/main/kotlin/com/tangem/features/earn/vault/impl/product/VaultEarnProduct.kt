@@ -21,6 +21,7 @@ import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
 import com.tangem.features.earn.product.api.navigation.EarnRoute
 import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnApyHistory
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
 import com.tangem.features.earn.product.api.product.EarnPeriod
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
@@ -86,6 +87,13 @@ internal class VaultEarnProduct @Inject constructor(
     override val analytics: EarnProductAnalytics = EarnProductAnalytics(category = "Vault", product = "Vault")
 
     override val hasVariants: Boolean = true
+
+    override val heroVideo: EarnHeroVideo = EarnHeroVideo(
+        lightUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-gauntlet-vault-light-1796399780844-2d71f3296902.mp4",
+        darkUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-gauntlet-vault-dark-1796399764513-d2c48847d180.mp4",
+    )
 
     /** The registry feeds the overview headline, so a switched-off product must stay silent */
     private val isOffered: Boolean

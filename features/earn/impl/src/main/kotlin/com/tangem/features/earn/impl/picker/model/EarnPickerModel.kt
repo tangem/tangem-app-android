@@ -13,6 +13,7 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.CryptoCurrencyStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.models.earn.EarnProductId
+import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.api.overview.EarnOverviewFetcher
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.ui.EarnRowInfoUM
@@ -29,6 +30,7 @@ import com.tangem.features.earn.impl.overview.EarnHeadlineSelector
 import com.tangem.features.earn.impl.overview.EarnProductSummaries
 import com.tangem.features.earn.impl.overview.EarnProductSummarySupplier
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
+import com.tangem.features.earn.impl.picker.EarnPickerHeroClip
 import com.tangem.features.earn.impl.picker.EarnPickerHeroVideo
 import com.tangem.features.earn.impl.picker.EarnYieldPickerComponent
 import com.tangem.features.earn.impl.picker.ui.state.EarnPickerTab
@@ -105,6 +107,7 @@ internal class EarnPickerModel @Inject constructor(
     private val cta: EarnPickerCta,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val depositCapacity: EarnDepositCapacity,
+    private val toggles: EarnFeatureToggles,
 ) : Model(), EarnPickerClickIntents, EarnCalculatorComponent.ModelCallback {
 
     private val params: EarnYieldPickerComponent.Params = paramsContainer.require()
@@ -173,16 +176,13 @@ internal class EarnPickerModel @Inject constructor(
     val uiState: StateFlow<EarnPickerUM>
         field = MutableStateFlow(converter.initial(intents = this))
 
-    private val heroVideo = videoFactory.createRemote(
-        scope = modelScope,
-        url = EarnPickerHeroVideo.URL,
-        cache = heroClipCache,
-        frameSize = EarnPickerHeroVideo.FRAME_SIZE,
-        diagnosticsSubject = EarnPickerHeroVideo.DIAGNOSTICS_SUBJECT,
-    )
+    private val heroPlayer =
+        EarnPickerHeroPlayer(scope = modelScope, videoFactory = videoFactory, cache = heroClipCache)
 
-    val heroVideoState: StateFlow<LoopingVideoState>
-        get() = heroVideo.state
+    private val isDarkTheme = MutableStateFlow<Boolean?>(null)
+
+    val heroVideoState: StateFlow<LoopingVideoState?>
+        get() = heroPlayer.state
 
     val rowInfo: StateFlow<EarnRowInfoUM?>
         field = MutableStateFlow(null)
@@ -194,6 +194,14 @@ internal class EarnPickerModel @Inject constructor(
         summaries
             .onEach(::onSummariesFrame)
             .launchIn(modelScope)
+
+        if (toggles.isProductHeroVideosEnabled) {
+            combine(selectedId, isDarkTheme, ::heroClipOf)
+                .onEach(heroPlayer::show)
+                .launchIn(modelScope)
+        } else {
+            heroPlayer.show(EarnPickerHeroVideo.COMMON)
+        }
 
         combine(
             flow = summaries,
@@ -220,13 +228,26 @@ internal class EarnPickerModel @Inject constructor(
         updateHeroVideoRunning()
     }
 
+    fun onThemeChanged(isDarkTheme: Boolean) {
+        this.isDarkTheme.value = isDarkTheme
+    }
+
     override fun onDestroy() {
-        heroVideo.release()
+        heroPlayer.release()
         super.onDestroy()
     }
 
     private fun updateHeroVideoRunning() {
-        heroVideo.setRunning(isRunning = isScreenResumed && isHeroVisible)
+        heroPlayer.setRunning(isRunning = isScreenResumed && isHeroVisible)
+    }
+
+    private fun heroClipOf(offerId: EarnProductId?, isDarkTheme: Boolean?): EarnPickerHeroClip? {
+        isDarkTheme ?: return null
+        val video = offerId?.let(registry::find)?.heroVideo ?: return null
+        return EarnPickerHeroClip(
+            url = video.url(isDarkTheme),
+            frameSize = EarnPickerHeroVideo.PRODUCT_FRAME_SIZE,
+        )
     }
 
     private fun onSummariesFrame(frame: EarnProductSummaries) {

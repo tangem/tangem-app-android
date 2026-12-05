@@ -50,6 +50,7 @@ internal class EarnPickerConverterTest {
     private val vault = createFakeEarnProduct(FakeEarnProductPreset.Vault)
     private val toggles = object : EarnFeatureToggles {
         override var isGauntletVaultEnabled: Boolean = false
+        override val isProductHeroVideosEnabled: Boolean = false
     }
     private val converter = EarnPickerConverter(
         registry = EarnProductsRegistry(products = setOf(lending, vault), rateSources = emptySet()),
