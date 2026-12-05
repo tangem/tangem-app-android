@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -125,7 +124,7 @@ private fun ColumnScope.AmountContent(state: TangemPayBankWithdrawAmountUM.Conte
     ) {
         AmountCard(
             from = state.from,
-            amountSlot = { AmountInput(amount = state.amount, modifier = Modifier.weight(1f)) },
+            amountSlot = { AmountInput(amount = state.amount) },
             sourceSlot = {
                 SourceRow(
                     source = state.source,
@@ -164,11 +163,7 @@ private fun ColumnScope.AmountLoading(state: TangemPayBankWithdrawAmountUM.Loadi
     ) {
         AmountCard(
             from = state.from,
-            amountSlot = {
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    AmountPlaceholder(currencySymbol = state.currencySymbol)
-                }
-            },
+            amountSlot = { AmountPlaceholder(currencySymbol = state.currencySymbol) },
             sourceSlot = { SourceRowShimmer() },
         )
         RouteRowShimmer()
@@ -215,25 +210,28 @@ private const val KEYBOARD_HIDE_TIMEOUT_MILLIS = 500L
 @Composable
 private fun AmountCard(
     from: BankWithdrawFromUM,
-    amountSlot: @Composable ColumnScope.() -> Unit,
+    amountSlot: @Composable () -> Unit,
     sourceSlot: @Composable () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(268.dp)
+            .heightIn(min = 268.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(TangemTheme.colors3.bg.secondary),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         BankFromRow(from = from, balance = null)
         amountSlot()
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            thickness = 1.dp,
-            color = TangemTheme.colors3.border.secondary,
-        )
-        sourceSlot()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                thickness = 1.dp,
+                color = TangemTheme.colors3.border.secondary,
+            )
+            sourceSlot()
+        }
     }
 }
 
@@ -275,14 +273,13 @@ private fun AmountInput(amount: TangemPayBankWithdrawAmountUM.AmountFieldUM, mod
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
         AmountField(amount = amount)
         val error = amount.error
         if (error != null) {
-            AmountError(error = error, modifier = Modifier.withoutLayoutHeight())
+            AmountError(error = error)
         }
     }
 }
@@ -339,11 +336,6 @@ private fun AmountError(error: TextReference, modifier: Modifier = Modifier) {
         color = TangemTheme.colors3.text.status.error,
         textAlign = TextAlign.Center,
     )
-}
-
-private fun Modifier.withoutLayoutHeight(): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(width = placeable.width, height = 0) { placeable.place(x = 0, y = 0) }
 }
 
 @Composable
@@ -408,6 +400,14 @@ private fun TangemPayBankWithdrawAmountScreenPreview(
 ) {
     TangemThemePreviewRedesign {
         TangemPayBankWithdrawAmountScreen(state = state)
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 780, fontScale = 2f)
+@Composable
+private fun TangemPayBankWithdrawAmountScreenLargeFontPreview() {
+    TangemThemePreviewRedesign {
+        TangemPayBankWithdrawAmountScreen(state = TangemPayBankWithdrawAmountPreviewData.contentWithError)
     }
 }
 

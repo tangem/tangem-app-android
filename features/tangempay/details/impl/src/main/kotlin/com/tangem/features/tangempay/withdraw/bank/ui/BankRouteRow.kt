@@ -2,7 +2,8 @@ package com.tangem.features.tangempay.withdraw.bank.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.image.TangemIcon
@@ -24,7 +26,9 @@ import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.resolveReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chevron_down_20
 import com.tangem.core.ui.test.TangemPayTestTags
@@ -58,18 +62,23 @@ internal fun BankRouteRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BankRailIcon(rail = rail, size = 20.dp)
-        Text(
-            text = title.resolveReference(),
-            style = TangemTheme.typography3.body.medium,
-            color = TangemTheme.colors3.text.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Box(
+        FlowRow(
             modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterEnd,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            TangemBadge(text = eta, size = TangemBadge.Size.X6, maxLines = Int.MAX_VALUE)
+            // The gap to the badge is the title's padding: FlowRow breaks lines by its arrangement spacing,
+            // and SpaceBetween has none.
+            Text(
+                modifier = Modifier.padding(end = 12.dp),
+                text = title.resolveReference(),
+                style = TangemTheme.typography3.body.medium,
+                color = TangemTheme.colors3.text.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            TangemBadge(text = eta, size = TangemBadge.Size.X6)
         }
         if (fee == null) {
             BankWithdrawValueShimmer()
@@ -101,4 +110,32 @@ internal fun ChevronDownIcon(modifier: Modifier = Modifier) {
             tintReference = { TangemTheme.colors3.icon.secondary },
         ),
     )
+}
+
+@Preview(widthDp = 360)
+@Preview(widthDp = 360, fontScale = 2f)
+@Composable
+private fun BankRouteRowPreview() {
+    TangemThemePreviewRedesign {
+        Column(
+            modifier = Modifier
+                .background(TangemTheme.colors3.bg.primary)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BankRouteRow(
+                rail = BankRail.ACH,
+                title = stringReference("ACH"),
+                eta = stringReference("1–3 business days"),
+                fee = "$1",
+                onClick = {},
+            )
+            BankRouteRow(
+                rail = BankRail.WIRE,
+                title = stringReference("FedWire"),
+                eta = stringReference("Same day"),
+                fee = "~$25.50",
+            )
+        }
+    }
 }
