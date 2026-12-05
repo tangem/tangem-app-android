@@ -15,7 +15,12 @@ import com.tangem.core.ui.res.TangemTheme
 internal data class LegalLink(val title: String, val onClick: () -> Unit)
 
 @Composable
-internal fun TangemPayLegalLinksText(fullText: String, links: List<LegalLink>, modifier: Modifier = Modifier) {
+internal fun TangemPayLegalLinksText(
+    fullText: String,
+    links: List<LegalLink>,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Center,
+) {
     val linkStyle = SpanStyle(color = TangemTheme.colors3.text.primary)
 
     // Locate each link title in the resolved (localized) string and splice them in appearance order.
@@ -43,6 +48,6 @@ internal fun TangemPayLegalLinksText(fullText: String, links: List<LegalLink>, m
         text = text,
         style = TangemTheme.typography3.caption.medium,
         color = TangemTheme.colors3.text.secondary,
-        textAlign = TextAlign.Center,
+        textAlign = textAlign,
     )
 }
