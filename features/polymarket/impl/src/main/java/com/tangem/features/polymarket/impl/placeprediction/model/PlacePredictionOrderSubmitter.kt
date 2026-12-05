@@ -43,6 +43,7 @@ import com.tangem.features.polymarket.impl.placeprediction.model.transformers.Se
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetPositionTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetSellPositionStateTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetSubmitTransformer
+import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetWindowEndedTransformer
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.transformer.update
@@ -55,7 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 
-@Suppress("LongParameterList", "TooManyFunctions")
+@Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
 internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     @Assisted private val params: PlacePredictionComponent.Params,
     @Assisted private val uiState: MutableStateFlow<PlacePredictionUM>,
@@ -85,13 +86,22 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         preference: PredictionOrderSigningPreference?,
         onKeyLost: () -> Unit,
     ): PlaceResultUM? {
-        if (uiState.value.submit !is SubmitUM.Idle || !uiState.value.isReadyToPlace) return null
-        uiState.update(SetSubmitTransformer(submit = SubmitUM.Signing))
-        preference ?: return onSessionKeyLost(onKeyLost)
         val result = place(prepared = prepared, preference = preference, onKeyLost = onKeyLost) ?: return null
         isAwaitingResultDate = true
         prepared.awaitLiveResolutionDateMillis()
         return result
+    }
+
+    /** [submit] without the wait for the date the result screen shows. */
+    suspend fun place(
+        prepared: PreparedPrediction,
+        preference: PredictionOrderSigningPreference?,
+        onKeyLost: () -> Unit,
+    ): PlaceResultUM? {
+        if (uiState.value.submit !is SubmitUM.Idle || !uiState.value.isReadyToPlace) return null
+        uiState.update(SetSubmitTransformer(submit = SubmitUM.Signing))
+        preference ?: return onSessionKeyLost(onKeyLost)
+        return placeSigned(prepared = prepared, preference = preference, onKeyLost = onKeyLost)
     }
 
     fun isSubmitting(): Boolean = isAwaitingResultDate || when (uiState.value.submit) {
@@ -104,7 +114,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         -> false
     }
 
-    private suspend fun place(
+    private suspend fun placeSigned(
         prepared: PreparedPrediction,
         preference: PredictionOrderSigningPreference,
         onKeyLost: () -> Unit,
@@ -142,6 +152,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                     assetId = frozen.assetId,
                     side = params.side,
                     isNegRisk = prepared.isNegRisk,
+                    closesAtMillis = prepared.closesAtMillis,
                 ),
                 preference = preference,
                 onStep = ::onSubmitStep,
@@ -154,6 +165,11 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 }
                 is PredictionSubmitOrderError.NotPlaced -> onPlaceError(error = error.error)
                 PredictionSubmitOrderError.SessionKeyUnavailable -> onSessionKeyLost(onKeyLost)
+                PredictionSubmitOrderError.MarketClosed -> onWindowEnded()
+                is PredictionSubmitOrderError.Unanswered -> {
+                    logger.e("Order ${error.orderHash} was sent and its outcome is unknown: ${error.detail}")
+                    showResult(result = PlaceResultUM.StillProcessing(placedAt = System.currentTimeMillis()))
+                }
             }
         }
 
@@ -169,6 +185,14 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             quote = frozen.quote,
             route = submitted.route,
         )
+    }
+
+    /** Nothing reached the exchange, so there is nothing to report as a failure: the form closes instead. */
+    private fun onWindowEnded(): PlaceResultUM? {
+        logger.i("The window ended before the order was signed or sent, the order is dropped")
+        uiState.update(SetWindowEndedTransformer(liveWindowEventId = null))
+        returnToIdle()
+        return null
     }
 
     private fun onSessionKeyLost(onKeyLost: () -> Unit): PlaceResultUM? {
@@ -254,10 +278,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
 
     private fun onPlaceError(error: PredictionPlaceOrderError): PlaceResultUM? {
         when (error) {
-            is PredictionPlaceOrderError.Ambiguous -> {
-                refreshBalanceAndPositions()
-                showPlaceFailure(reason = "Order outcome unknown: $error")
-            }
             is PredictionPlaceOrderError.NoLiquidity -> {
                 logger.e("The exchange found no match for the order: $error")
                 return showResult(result = PlaceResultUM.NotFilled(placedAt = System.currentTimeMillis()))
@@ -321,6 +341,10 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 quote = quote,
                 route = route,
             )
+            is DelayedPredictionOrderOutcome.NotFilled -> {
+                logger.e("Delayed order $orderId was canceled without a fill")
+                return showResult(result = PlaceResultUM.NotFilled(placedAt = placedAt))
+            }
             is DelayedPredictionOrderOutcome.Failed -> {
                 showPlaceFailure(reason = "Delayed order $orderId did not fill: ${outcome.detail}")
             }
@@ -349,7 +373,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private fun PlaceResultUM.movesBalance(): Boolean = when (this) {
         is PlaceResultUM.Filled,
         is PlaceResultUM.PartiallyFilled,
-        is PlaceResultUM.Submitted,
         is PlaceResultUM.StillProcessing,
         -> true
         is PlaceResultUM.NotFilled -> false

@@ -105,6 +105,128 @@ internal class SubmitPredictionClaimInteractorTest {
     }
 
     @Test
+    fun `GIVEN the call lookup refuses an unlinked wallet WHEN claimed THEN it fails as not authorized and nothing is signed`() =
+        runTest {
+            // Arrange
+            coEvery { redeemRepository.getCalls(any(), any(), any()) } returns
+                PolymarketRedeemError.WalletNotAuthorized.left()
+
+            // Act
+            val actual = interactor.claim(params())
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.WalletNotAuthorized.left())
+            coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the submit refuses an unlinked wallet WHEN claimed THEN the signed batch is returned after one signature`() =
+        runTest {
+            // Arrange
+            val submitted = slot<PredictionClaimBatch>()
+            coEvery { redeemRepository.submit(any(), capture(submitted)) } returns
+                PolymarketRedeemError.WalletNotAuthorized.left()
+
+            // Act
+            val actual = interactor.claim(params())
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.SignedNotAuthorized(submitted.captured).left())
+            coVerify(exactly = 1) { signer.signRelayedBatch(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN a signed batch WHEN resubmitted THEN the same batch is sent and nothing is signed`() = runTest {
+        // Arrange
+        val batch = signedBatch()
+
+        // Act
+        val actual = interactor.resubmit(params(), batch)
+
+        // Assert
+        assertThat(actual).isEqualTo(receipt(PredictionClaimState.CONFIRMED).right())
+        coVerify(exactly = 1) { redeemRepository.submit(WALLET_ID, batch) }
+        coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
+        coVerify(exactly = 0) { redeemRepository.getCalls(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN a signed batch in progress WHEN resubmitted THEN the polled receipt is returned`() = runTest {
+        // Arrange
+        coEvery { redeemRepository.submit(any(), any()) } returns receipt(PredictionClaimState.IN_PROGRESS).right()
+        coEvery { redeemRepository.getState(any(), any()) } returns receipt(PredictionClaimState.CONFIRMED).right()
+
+        // Act
+        val actual = interactor.resubmit(params(), signedBatch())
+
+        // Assert
+        assertThat(actual).isEqualTo(receipt(PredictionClaimState.CONFIRMED).right())
+    }
+
+    @Test
+    fun `GIVEN an expired batch WHEN resubmitted THEN Expired is raised and nothing is submitted`() = runTest {
+        // Arrange
+        val batch = signedBatch(deadline = (NOW_MILLIS / 1000 - 1).toString())
+
+        // Act
+        val actual = interactor.resubmit(params(), batch)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionClaimFailure.Expired.left())
+        coVerify(exactly = 0) { redeemRepository.submit(any(), any()) }
+        coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the submit refuses an unlinked wallet again WHEN resubmitted THEN the same batch is returned`() =
+        runTest {
+            // Arrange
+            val batch = signedBatch()
+            coEvery { redeemRepository.submit(any(), any()) } returns PolymarketRedeemError.WalletNotAuthorized.left()
+
+            // Act
+            val actual = interactor.resubmit(params(), batch)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.SignedNotAuthorized(batch).left())
+            coVerify(exactly = 1) { redeemRepository.submit(WALLET_ID, batch) }
+        }
+
+    @Test
+    fun `GIVEN the connection is lost WHEN resubmitted THEN the same batch is sent once more`() = runTest {
+        // Arrange
+        val batch = signedBatch()
+        coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+            PolymarketRedeemError.Network.left(),
+            receipt(PredictionClaimState.CONFIRMED).right(),
+        )
+
+        // Act
+        val actual = interactor.resubmit(params(), batch)
+
+        // Assert
+        assertThat(actual).isEqualTo(receipt(PredictionClaimState.CONFIRMED).right())
+        coVerify(exactly = 2) { redeemRepository.submit(WALLET_ID, batch) }
+    }
+
+    @Test
+    fun `GIVEN a session key operation holds the wallet WHEN resubmitted THEN WalletBusy and nothing is submitted`() =
+        runTest {
+            // Arrange
+            val operating = CompletableDeferred<Unit>()
+            launch { depositWalletLock.withSessionKeyOperation(USER_WALLET_ID) { operating.await() } }
+            runCurrent()
+
+            // Act
+            val actual = interactor.resubmit(params(), signedBatch())
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy.left())
+            coVerify(exactly = 0) { redeemRepository.submit(any(), any()) }
+            operating.complete(Unit)
+        }
+
+    @Test
     fun `GIVEN served calls that do not redeem the position WHEN claimed THEN nothing is signed and they are refused`() =
         runTest {
             // Arrange
@@ -470,6 +592,15 @@ internal class SubmitPredictionClaimInteractorTest {
             isNegRisk = true,
             version = version,
         )
+
+    private fun signedBatch(deadline: String = (NOW_MILLIS / 1000 + 600).toString()) = PredictionClaimBatch(
+        ownerAddress = OWNER,
+        depositWalletAddress = DEPOSIT_WALLET,
+        nonce = "9",
+        deadline = deadline,
+        calls = CALLS.calls,
+        signature = SIGNATURE,
+    )
 
     private fun receipt(state: PredictionClaimState) = PredictionClaimReceipt(
         transactionId = TX_ID,

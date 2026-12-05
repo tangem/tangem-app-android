@@ -26,7 +26,7 @@ class CheckHotWalletBalanceThresholdUseCase(
         }
 
         val quote = findConversionQuote(currencies) ?: return@catch false
-        // Multiplied first: a rounded rate would put a balance of exactly $5,000 a fraction below it
+        // Multiplied first: a rounded rate would put a balance of exactly $100 a fraction below it
         val usdBalance = totalFiatBalance.amount.multiply(quote.fiatRateUSD).divide(quote.fiatRate, USD_MATH_CONTEXT)
 
         val isReached = usdBalance >= THRESHOLD_USD
@@ -61,7 +61,7 @@ class CheckHotWalletBalanceThresholdUseCase(
     }
 
     companion object {
-        val THRESHOLD_USD: BigDecimal = BigDecimal(5_000)
+        val THRESHOLD_USD: BigDecimal = BigDecimal(100)
 
         private val USD_MATH_CONTEXT = MathContext.DECIMAL128
     }

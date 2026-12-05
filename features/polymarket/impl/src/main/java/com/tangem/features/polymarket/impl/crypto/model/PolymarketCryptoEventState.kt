@@ -4,6 +4,7 @@ import com.tangem.domain.polymarket.model.PolymarketCryptoPricePoint
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
 import com.tangem.domain.polymarket.model.PolymarketCryptoWinner
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
+import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.cryptoWinner
 
 /** What the crypto Up/Down screen has to show, before any formatting. */
@@ -22,6 +23,9 @@ internal sealed interface PolymarketCryptoEventState {
      * @property points the coin's recent prices, oldest first, none later than the end of the shown window
      * @property isPriceUnavailable no live price is to be had: the event names no feed, or the stream refused it
      * @property quotes live quotes of the shown market's outcomes by asset id; none once the window has ended
+     * @property positions what the user holds in the shown market's outcomes by asset id; none once the window
+     *  has ended
+     * @property confirming outcomes of the shown market with an order placed here that [positions] do not show yet
      */
     data class Content(
         val windows: PolymarketCryptoWindows,
@@ -29,6 +33,8 @@ internal sealed interface PolymarketCryptoEventState {
         val points: List<PolymarketCryptoPricePoint>,
         val isPriceUnavailable: Boolean,
         val quotes: Map<String, PolymarketLiveQuote>,
+        val positions: Map<String, PolymarketPosition.Open> = emptyMap(),
+        val confirming: Set<String> = emptySet(),
     ) : PolymarketCryptoEventState {
 
         val phase: PolymarketCryptoWindowPhase get() = windows.phaseAt(nowMillis)

@@ -1,5 +1,6 @@
 package com.tangem.domain.feedback.repository
 
+import arrow.core.Either
 import com.tangem.domain.feedback.models.*
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.scan.ScanResponse
@@ -26,7 +27,7 @@ interface FeedbackRepository {
 
     fun getLogFile(): File?
 
-    suspend fun getZipLogFile(infoLogs: String? = null): File?
+    suspend fun getZipLogFile(infoLogs: String? = null, includeAppLog: Boolean = true): File?
 
-    fun sendEmail(feedbackEmail: FeedbackEmail)
+    fun sendEmail(feedbackEmail: FeedbackEmail): Either<NoMailAppError, Unit>
 }

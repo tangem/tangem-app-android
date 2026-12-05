@@ -4,9 +4,9 @@ import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.TANGEM_PAY_ELIGIBILITY_SCENARIO
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.extensions.clickNearScreenBottom
-import com.tangem.common.utils.assertUrlOpened
+import com.tangem.common.utils.assertUrlOpenedStartingWith
 import com.tangem.common.utils.setWireMockScenarioState
-import com.tangem.common.utils.stubUrlOpening
+import com.tangem.common.utils.stubExternalUrlOpening
 import com.tangem.core.res.R as CoreResR
 import com.tangem.scenarios.assertMoneyAccountMenuHasTermsAndSupportOnly
 import com.tangem.scenarios.openMoneyAccount
@@ -82,7 +82,7 @@ class MoneyAccountMenuTest : BaseTestCase() {
     @Test
     fun termsOpensAccountTermsTest() {
         val accountActiveState = "AccountActive"
-        val accountTermsUrl = "https://tangem.com/docs/en/virtual-account-terms.pdf"
+        val accountTermsUrl = "https://paera.com/tangempay"
 
         setupHooks().run {
             step("Set WireMock scenario '$TANGEM_PAY_ELIGIBILITY_SCENARIO' to '$eligibilityState'") {
@@ -91,14 +91,14 @@ class MoneyAccountMenuTest : BaseTestCase() {
             step("Set WireMock scenario '$moneyAccountScenario' to '$accountActiveState'") {
                 setWireMockScenarioState(moneyAccountScenario, accountActiveState)
             }
-            step("Stub opening '$accountTermsUrl'") { stubUrlOpening(accountTermsUrl) }
+            step("Stub opening external URLs") { stubExternalUrlOpening() }
             step("Open 'Money account' screen") { openMoneyAccount() }
             step("Click on 'Menu' button") { onMoneyAccountScreen { menuButton.performClick() } }
             step("Click on '$termsTitle' menu item") {
                 onMoneyAccountScreen { menuItem(termsTitle).performClick() }
             }
             step("Assert '$accountTermsUrl' is opened") {
-                flakySafely(WAIT_UNTIL_TIMEOUT) { assertUrlOpened(accountTermsUrl) }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { assertUrlOpenedStartingWith(accountTermsUrl) }
             }
             step("Assert menu is not displayed") {
                 onMoneyAccountScreen { menuItem(termsTitle).assertDoesNotExist() }

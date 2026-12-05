@@ -30,6 +30,8 @@ import com.tangem.common.ui.account.getResId
 import com.tangem.common.ui.account.getUiColor
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds.image.DeviceIconUM
+import com.tangem.core.ui.ds.image.TangemDeviceIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.loader.TangemLoader
 import com.tangem.core.ui.ds2.loader.TangemLoaderSize
@@ -360,11 +362,9 @@ private fun WalletRow(wallet: JointAccountInvitePreviewUM.Content.WalletUM) {
         },
         valueSlot = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(
+                TangemDeviceIcon(
+                    state = wallet.deviceIcon,
                     modifier = Modifier.size(20.dp),
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_key_card_20),
-                    tint = TangemTheme.colors3.icon.secondary,
-                    contentDescription = null,
                 )
 
                 ValueText(text = stringReference(value = wallet.name))
@@ -443,7 +443,11 @@ private fun Preview_JointAccountInvitePreviewScreen_InvalidLink() {
 private class JointAccountInvitePreviewStateProvider : CollectionPreviewParameterProvider<JointAccountInvitePreviewUM>(
     collection = listOf(
         createPreviewState(
-            wallet = JointAccountInvitePreviewUM.Content.WalletUM(name = "My wallet", onClick = {}),
+            wallet = JointAccountInvitePreviewUM.Content.WalletUM(
+                name = "My wallet",
+                deviceIcon = DeviceIconUM.Stub(cardsCount = 1),
+                onClick = {},
+            ),
         ),
         createPreviewState(wallet = null),
     ),

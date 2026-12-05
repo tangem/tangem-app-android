@@ -35,20 +35,25 @@ import com.tangem.domain.networks.single.SingleNetworkStatusSupplier
 import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
+import com.tangem.domain.tangempay.repository.TangemPayWithdrawRepository
 import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
+import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
+import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
 import com.tangem.domain.moneyaccount.repository.MoneyAccountActivationRepository
 import com.tangem.domain.moneyaccount.usecase.ActivateMoneyAccountUseCase
+import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBalanceUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBankCredentialsUseCase
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountCryptoCurrencyStatusUseCase
 import com.tangem.domain.moneyaccount.usecase.GetTangemPayProductsAvailabilityUseCase
 import com.tangem.domain.moneyaccount.usecase.IsMoneyAccountPathOccupiedUseCase
 import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.moneyaccount.usecase.PollTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.RenewTangemPaySessionUseCase
+import com.tangem.domain.moneyaccount.usecase.RunTangemPayMainSyncUseCase
 import com.tangem.domain.moneyaccount.usecase.StartTangemPayOnboardingUseCase
 import com.tangem.domain.tangempay.usecase.CreateOnboardingOrderUseCase
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -200,38 +205,55 @@ internal interface MoneyAccountDataModule {
         }
 
         @Provides
-        fun providePollTangemPayAccountStatusesUseCase(
-            getCustomerSummaryUseCase: GetCustomerSummaryUseCase,
+        fun provideFetchTangemPayAccountStatusesUseCase(
             paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
             moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
+        ): FetchTangemPayAccountStatusesUseCase {
+            return FetchTangemPayAccountStatusesUseCase(
+                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+            )
+        }
+
+        @Provides
+        fun providePollTangemPayAccountStatusesUseCase(
+            getCustomerSummaryUseCase: GetCustomerSummaryUseCase,
+            fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
         ): PollTangemPayAccountStatusesUseCase {
             return PollTangemPayAccountStatusesUseCase(
                 getCustomerSummaryUseCase = getCustomerSummaryUseCase,
-                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-                moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+                fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
                 timeSource = TimeSource.Monotonic,
+            )
+        }
+
+        @Suppress("LongParameterList")
+        @Provides
+        fun provideRunTangemPayMainSyncUseCase(
+            tangemPayWithdrawRepository: TangemPayWithdrawRepository,
+            restoreActiveCardOrdersUseCase: RestoreActiveCardOrdersUseCase,
+            restoreOrdersUseCase: RestoreOrdersUseCase,
+            pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
+        ): RunTangemPayMainSyncUseCase {
+            return RunTangemPayMainSyncUseCase(
+                tangemPayWithdrawRepository = tangemPayWithdrawRepository,
+                restoreActiveCardOrdersUseCase = restoreActiveCardOrdersUseCase,
+                restoreOrdersUseCase = restoreOrdersUseCase,
+                pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                paymentAccountStatusSupplier = paymentAccountStatusSupplier,
             )
         }
 
         @Provides
         fun provideRenewTangemPaySessionUseCase(
             produceTangemPayInitialDataUseCase: ProduceTangemPayInitialDataUseCase,
-            paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-            moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
+            fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
         ): RenewTangemPaySessionUseCase {
             return RenewTangemPaySessionUseCase(
                 produceTangemPayInitialDataUseCase = produceTangemPayInitialDataUseCase,
-                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-                moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+                fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
             )
-        }
-
-        @Provides
-        @Singleton
-        fun provideGetMoneyAccountCryptoCurrencyStatusUseCase(
-            moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
-        ): GetMoneyAccountCryptoCurrencyStatusUseCase {
-            return GetMoneyAccountCryptoCurrencyStatusUseCase(moneyAccountStatusSupplier = moneyAccountStatusSupplier)
         }
 
         @Provides

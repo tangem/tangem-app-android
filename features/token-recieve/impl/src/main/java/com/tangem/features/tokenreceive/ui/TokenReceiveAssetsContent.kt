@@ -16,7 +16,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -29,6 +28,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastForEach
+import com.tangem.common.ui.notifications.MessageBanner
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerH
@@ -38,11 +38,11 @@ import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds.TangemPagerIndicator
 import com.tangem.core.ui.ds.image.TangemIconUM
-import com.tangem.core.ui.ds.message.TangemMessage
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.loader.TangemLoader
 import com.tangem.core.ui.ds2.loader.TangemLoaderSize
+import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.res.LocalTopSnackbarHostState
@@ -404,13 +404,15 @@ private fun Info(
         notificationConfigs.fastForEach { notificationConfig ->
             key(notificationConfig.hashCode()) {
                 if (notificationConfig is NotificationUM.Warning.YieldSupplyIsActive) {
-                    TangemMessage(
+                    TangemMessageBanner(
                         title = resourceReference(
                             id = R.string.yield_module_balance_info_sheet_title,
                             formatArgs = wrappedList(notificationConfig.tokenName),
                         ),
-                        subtitle = resourceReference(R.string.yield_module_balance_info_sheet_subtitle),
-                        leadingContent = {
+                        description = resourceReference(R.string.yield_module_balance_info_sheet_subtitle),
+                        variant = TangemMessageBanner.Variant.Default,
+                        showGlowRing = false,
+                        slotStart = {
                             Box(
                                 modifier = Modifier
                                     .height(22.dp)
@@ -438,9 +440,9 @@ private fun Info(
                         },
                     )
                 } else {
-                    TangemMessage(
+                    MessageBanner(
                         config = notificationConfig.config,
-                        contentColor = Color.Transparent,
+                        variant = TangemMessageBanner.Variant.Default,
                     )
                 }
             }

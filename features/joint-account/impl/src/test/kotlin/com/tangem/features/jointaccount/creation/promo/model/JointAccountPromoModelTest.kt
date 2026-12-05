@@ -1,7 +1,6 @@
 package com.tangem.features.jointaccount.creation.promo.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.accountLimitReachedDialog
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -14,6 +13,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.commonfeatures.api.portfolioselector.AccountWalletPicker
 import com.tangem.features.commonfeatures.api.portfolioselector.AccountWalletPicker.Pick
 import com.tangem.features.commonfeatures.api.portfolioselector.AccountWalletPicker.Resolution
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
 import com.tangem.features.jointaccount.creation.model.JointAccountCreationChildParams
@@ -48,7 +48,7 @@ internal class JointAccountPromoModelTest {
     @Test
     fun `GIVEN opened from main screen WHEN model created THEN intro event carries that source`() = runTest {
         // Arrange
-        val source = AppRoute.JointAccountCreation.Source.MainScreen
+        val source = JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen
 
         // Act
         createModel(source = source, draftHolder = JointAccountCreationDraftHolder())
@@ -191,7 +191,7 @@ internal class JointAccountPromoModelTest {
 
     private fun TestScope.createModel(
         draftHolder: JointAccountCreationDraftHolder,
-        source: AppRoute.JointAccountCreation.Source = AppRoute.JointAccountCreation.Source.AllServices,
+        source: JointAccountFeatureEntry.JointAccountCreation.Source = JointAccountFeatureEntry.JointAccountCreation.Source.AllServices,
     ) = JointAccountPromoModel(
         dispatchers = createTestingCoroutineDispatcherProvider(),
         paramsContainer = MutableParamsContainer(

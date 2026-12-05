@@ -5,7 +5,7 @@ import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.supplier.SingleAccountStatusSupplier
 import com.tangem.domain.account.status.usecase.IsAccountsModeEnabledUseCase
 import com.tangem.domain.account.status.utils.MainExpandedAccountsHolder
-import com.tangem.features.wallet.WalletFeatureToggles
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import javax.inject.Inject
 
 @ModelScoped
@@ -14,5 +14,5 @@ internal class AccountDependencies @Inject constructor(
     val expandedAccountsHolder: MainExpandedAccountsHolder,
     val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
     val singleAccountStatusSupplier: SingleAccountStatusSupplier,
-    val walletFeatureToggles: WalletFeatureToggles,
+    val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 )

@@ -4,6 +4,7 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ENS
+import com.tangem.core.analytics.models.AnalyticsParam.Key.EXCHANGE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
@@ -30,13 +31,15 @@ sealed class TokenReceiveNewAnalyticsEvent(
         token: String,
         blockchainName: String,
         tokenReceiveSource: TokenReceiveCopyActionSource,
+        exchange: String? = null,
     ) : TokenReceiveNewAnalyticsEvent(
         event = "Button - Copy Address",
-        params = mapOf(
-            TOKEN_PARAM to token,
-            BLOCKCHAIN to blockchainName,
-            SOURCE to tokenReceiveSource.value,
-        ),
+        params = buildMap {
+            put(TOKEN_PARAM, token)
+            put(BLOCKCHAIN, blockchainName)
+            put(SOURCE, tokenReceiveSource.value)
+            exchange?.let { put(EXCHANGE, it) }
+        },
     ), AppsFlyerIncludedEvent
 
     class ButtonCopyEns(
@@ -63,6 +66,43 @@ sealed class TokenReceiveNewAnalyticsEvent(
         ),
     )
 
+    class ButtonHowToReceive(
+        token: String,
+        blockchainName: String,
+    ) : TokenReceiveNewAnalyticsEvent(
+        event = "Button - How To Receive",
+        params = mapOf(
+            TOKEN_PARAM to token,
+            BLOCKCHAIN to blockchainName,
+        ),
+    )
+
+    class InstructionOpened(
+        token: String,
+        blockchainName: String,
+        exchange: String,
+    ) : TokenReceiveNewAnalyticsEvent(
+        event = "Instruction Opened",
+        params = mapOf(
+            TOKEN_PARAM to token,
+            BLOCKCHAIN to blockchainName,
+            EXCHANGE to exchange,
+        ),
+    )
+
+    class ButtonNeedHelp(
+        token: String,
+        blockchainName: String,
+        exchange: String,
+    ) : TokenReceiveNewAnalyticsEvent(
+        event = "Button - Need Help",
+        params = mapOf(
+            TOKEN_PARAM to token,
+            BLOCKCHAIN to blockchainName,
+            EXCHANGE to exchange,
+        ),
+    )
+
     class QrScreenOpened(
         token: String,
         blockchainName: String,
@@ -82,4 +122,5 @@ enum class TokenReceiveCopyActionSource(val value: String) {
     QR("QR"),
     CopyButton("Copy button"),
     QrCode("QR code"),
+    Instruction("Instruction"),
 }

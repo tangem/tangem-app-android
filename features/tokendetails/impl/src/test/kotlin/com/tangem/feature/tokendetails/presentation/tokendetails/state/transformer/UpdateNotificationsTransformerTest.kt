@@ -1,9 +1,9 @@
 package com.tangem.feature.tokendetails.presentation.tokendetails.state.transformer
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.ui.notifications.MessageBannerUM
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
-import com.tangem.core.ui.ds.message.TangemMessageEffect
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -83,7 +83,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("balance_not_enough_for_fee")
-        assertThat(result.notifications.first().buttonsUM).hasSize(1)
+        assertThat(result.notifications.first().buttons).hasSize(1)
     }
 
     @Test
@@ -108,7 +108,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("custom_token_not_enough_for_fee")
-        assertThat(result.notifications.first().buttonsUM).isEmpty()
+        assertThat(result.notifications.first().buttons).isEmpty()
     }
 
     @Test
@@ -154,7 +154,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("migration_clore")
-        assertThat(result.notifications.first().buttonsUM).hasSize(1)
+        assertThat(result.notifications.first().buttons).hasSize(1)
     }
 
     @Test
@@ -171,7 +171,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("hedera_associate")
-        assertThat(result.notifications.first().buttonsUM).hasSize(1)
+        assertThat(result.notifications.first().buttons).hasSize(1)
     }
 
     @Test
@@ -195,7 +195,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("hedera_associate_fee")
-        assertThat(result.notifications.first().buttonsUM).hasSize(1)
+        assertThat(result.notifications.first().buttons).hasSize(1)
     }
 
     @Test
@@ -219,7 +219,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("required_trustline")
-        assertThat(result.notifications.first().buttonsUM).hasSize(1)
+        assertThat(result.notifications.first().buttons).hasSize(1)
     }
 
     @Test
@@ -243,9 +243,9 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("kaspa_incomplete")
-        assertThat(result.notifications.first().buttonsUM).hasSize(2)
+        assertThat(result.notifications.first().buttons).hasSize(2)
         assertThat(result.notifications.first().onCloseClick).isNull()
-        assertThat(result.notifications.first().messageEffect).isEqualTo(TangemMessageEffect.Warning)
+        assertThat(result.notifications.first().shouldShowGlowRing).isTrue()
     }
 
     // endregion
@@ -270,7 +270,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("existential_deposit")
-        assertThat(result.notifications.first().buttonsUM).isEmpty()
+        assertThat(result.notifications.first().buttons).isEmpty()
     }
 
     @Test
@@ -293,7 +293,7 @@ class UpdateNotificationsTransformerTest {
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("rent_info")
         assertThat(result.notifications.first().onCloseClick).isNull()
-        assertThat(result.notifications.first().buttonsUM).hasSize(1)
+        assertThat(result.notifications.first().buttons).hasSize(1)
     }
 
     @Test
@@ -311,7 +311,7 @@ class UpdateNotificationsTransformerTest {
 
         // WHEN
         val result = transformer.transform(initialState())
-        result.notifications.first().buttonsUM.first().onClick()
+        result.notifications.first().buttons.first().onClick()
 
         // THEN
         verify(exactly = 1) { clickIntents.onCloseRentInfoNotification() }
@@ -342,7 +342,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("networks_no_account")
-        assertThat(result.notifications.first().buttonsUM).isEmpty()
+        assertThat(result.notifications.first().buttons).isEmpty()
     }
 
     @Test
@@ -358,7 +358,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("top_up_without_reserve")
-        assertThat(result.notifications.first().buttonsUM).isEmpty()
+        assertThat(result.notifications.first().buttons).isEmpty()
     }
 
     @Test
@@ -379,7 +379,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("fee_resource_info")
-        assertThat(result.notifications.first().buttonsUM).isEmpty()
+        assertThat(result.notifications.first().buttons).isEmpty()
     }
 
     @Test
@@ -419,10 +419,10 @@ class UpdateNotificationsTransformerTest {
 
     // endregion
 
-    // region Message effect
+    // region Glow ring
 
     @Test
-    fun `GIVEN SomeNetworksUnreachable WHEN transform THEN messageEffect is None`() {
+    fun `GIVEN SomeNetworksUnreachable WHEN transform THEN glow ring is hidden`() {
         // GIVEN
         val transformer = createTransformer(
             warnings = setOf(CryptoCurrencyWarning.SomeNetworksUnreachable),
@@ -432,11 +432,11 @@ class UpdateNotificationsTransformerTest {
         val result = transformer.transform(initialState())
 
         // THEN
-        assertThat(result.notifications.first().messageEffect).isEqualTo(TangemMessageEffect.None)
+        assertThat(result.notifications.first().shouldShowGlowRing).isFalse()
     }
 
     @Test
-    fun `GIVEN MigrationClore WHEN transform THEN messageEffect is Warning`() {
+    fun `GIVEN MigrationClore WHEN transform THEN glow ring is shown`() {
         // GIVEN
         val transformer = createTransformer(
             warnings = setOf(CryptoCurrencyWarning.MigrationClore),
@@ -446,7 +446,7 @@ class UpdateNotificationsTransformerTest {
         val result = transformer.transform(initialState())
 
         // THEN
-        assertThat(result.notifications.first().messageEffect).isEqualTo(TangemMessageEffect.Warning)
+        assertThat(result.notifications.first().shouldShowGlowRing).isTrue()
     }
 
     // endregion
@@ -464,7 +464,7 @@ class UpdateNotificationsTransformerTest {
         val result = transformer.transform(initialState())
 
         // THEN
-        assertThat(result.notifications.first().iconUM).isNotNull()
+        assertThat(result.notifications.first().icon).isNotNull()
     }
 
     // endregion
@@ -510,7 +510,7 @@ class UpdateNotificationsTransformerTest {
 
         // WHEN
         val result = transformer.transform(initialState())
-        result.notifications.first().buttonsUM.first().onClick()
+        result.notifications.first().buttons.first().onClick()
 
         // THEN
         verify(exactly = 1) { clickIntents.onAssociateClick() }
@@ -532,7 +532,7 @@ class UpdateNotificationsTransformerTest {
 
         // WHEN
         val result = transformer.transform(initialState())
-        result.notifications.first().buttonsUM.first().onClick()
+        result.notifications.first().buttons.first().onClick()
 
         // THEN
         verify(exactly = 1) { clickIntents.onOpenTrustlineClick() }
@@ -554,7 +554,7 @@ class UpdateNotificationsTransformerTest {
 
         // WHEN
         val result = transformer.transform(initialState())
-        result.notifications.first().buttonsUM[1].onClick()
+        result.notifications.first().buttons[1].onClick()
 
         // THEN
         verify(exactly = 1) { clickIntents.onRetryIncompleteTransactionClick() }
@@ -576,7 +576,7 @@ class UpdateNotificationsTransformerTest {
 
         // WHEN
         val result = transformer.transform(initialState())
-        result.notifications.first().buttonsUM.first().onClick()
+        result.notifications.first().buttons.first().onClick()
 
         // THEN
         verify(exactly = 1) { clickIntents.onDismissIncompleteTransactionClick() }
@@ -595,7 +595,7 @@ class UpdateNotificationsTransformerTest {
         // THEN
         assertThat(result.notifications).hasSize(1)
         assertThat(result.notifications.first().id).isEqualTo("dynamic_addresses_funds_found")
-        assertThat(result.notifications.first().buttonsUM).hasSize(1)
+        assertThat(result.notifications.first().buttons).hasSize(1)
     }
 
     @Test
@@ -607,7 +607,7 @@ class UpdateNotificationsTransformerTest {
 
         // WHEN
         val result = transformer.transform(initialState())
-        result.notifications.first().buttonsUM.first().onClick()
+        result.notifications.first().buttons.first().onClick()
 
         // THEN
         verify(exactly = 1) { clickIntents.onDynamicAddressesFundsFoundLearnMoreClick() }
@@ -622,7 +622,7 @@ class UpdateNotificationsTransformerTest {
 
         // WHEN
         val result = transformer.transform(initialState())
-        result.notifications.first().buttonsUM.first().onClick()
+        result.notifications.first().buttons.first().onClick()
 
         // THEN
         verify(exactly = 1) { clickIntents.onCloreMigrationClick() }
@@ -649,7 +649,7 @@ class UpdateNotificationsTransformerTest {
 
         // WHEN
         val result = transformer.transform(initialState())
-        result.notifications.first().buttonsUM.first().onClick()
+        result.notifications.first().buttons.first().onClick()
 
         // THEN
         verify(exactly = 1) { clickIntents.onBuyCoinClick(coinCurrency) }
@@ -832,3 +832,6 @@ class UpdateNotificationsTransformerTest {
         zeroBalanceActionsUM = ZeroBalanceActionsUM.Loading,
     )
 }
+
+private val MessageBannerUM.buttons: List<TangemMessageBanner.Button>
+    get() = listOfNotNull(secondaryButton, primaryButton)

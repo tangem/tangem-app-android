@@ -164,6 +164,7 @@ internal class AllOffersStateFactory(
             paymentMethod = quote.paymentMethod,
             providerId = quote.provider.id,
             providerName = quote.provider.info.name,
+            providerImageUrl = quote.provider.info.imageLarge,
             rate = formatCryptoAmount(quote.toAmount),
             diff = formatRateDiff(offer.rateDif),
             onBuyClicked = {
@@ -197,6 +198,7 @@ internal class AllOffersStateFactory(
             paymentMethod = quote.paymentMethod,
             providerId = quote.provider.id,
             providerName = quote.provider.info.name,
+            providerImageUrl = quote.provider.info.imageLarge,
             rate = formatRequiredAmount(quote, currencyCode),
             diff = formatRateDiff(offer.rateDif),
             onBuyClicked = {},
@@ -210,6 +212,7 @@ internal class AllOffersStateFactory(
             paymentMethod = quote.paymentMethod,
             providerId = quote.provider.id,
             providerName = quote.provider.info.name,
+            providerImageUrl = quote.provider.info.imageLarge,
             rate = formatCryptoAmount(quote.toAmount),
             diff = null,
             onBuyClicked = {},

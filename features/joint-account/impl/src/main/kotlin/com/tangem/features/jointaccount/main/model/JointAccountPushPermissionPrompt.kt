@@ -9,10 +9,13 @@ import com.tangem.core.navigation.settings.SettingsManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
+import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.notifications.GetIsHuaweiDeviceWithoutGoogleServicesUseCase
 import com.tangem.domain.notifications.SetShouldShowNotificationUseCase
 import com.tangem.domain.notifications.ShouldShowNotificationUseCase
+import com.tangem.domain.notifications.repository.NotificationsRepository
+import com.tangem.domain.wallets.usecase.ApplyPushNotificationFirstActivationUseCase
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.features.pushnotifications.api.utils.getPushPermissionOrNull
 import kotlinx.coroutines.channels.Channel
@@ -33,6 +36,9 @@ internal class JointAccountPushPermissionPrompt @Inject constructor(
     private val settingsManager: SettingsManager,
     private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val notificationsRepository: NotificationsRepository,
+    private val userWalletsListRepository: UserWalletsListRepository,
+    private val applyPushNotificationFirstActivation: ApplyPushNotificationFirstActivationUseCase,
 ) {
 
     private val systemRequestChannel = Channel<Unit>(Channel.BUFFERED)
@@ -54,17 +60,28 @@ internal class JointAccountPushPermissionPrompt @Inject constructor(
         }
     }
 
-    fun onSystemRequestResult(result: PushPermissionResult) {
+    suspend fun onSystemRequestResult(result: PushPermissionResult) {
         analyticsEventHandler.send(
             PushNotificationAnalyticEvents.PermissionStatus(
                 isAllowed = result == PushPermissionResult.Granted,
                 source = AnalyticsParam.ScreensSources.JointAccount,
             ),
         )
-        val isBlockedInSystem = result == PushPermissionResult.Granted &&
-            !systemNotificationsStateProvider.areNotificationsEnabled()
-        if (result == PushPermissionResult.Blocked || isBlockedInSystem) showEnableNotificationsDialog()
+        val areNotificationsEnabled = systemNotificationsStateProvider.areNotificationsEnabled()
+        when {
+            result == PushPermissionResult.Granted && areNotificationsEnabled -> {
+                notificationsRepository.setUserAllowToSubscribeOnPushNotifications(true)
+                walletIds().forEach { applyPushNotificationFirstActivation(it) }
+            }
+            // A refusal stores nothing: the consent stays unset here, so the wallet-screen sheet can still ask,
+            // and a flag fixed now would leave all categories off after that later grant.
+            result == PushPermissionResult.Denied -> Unit
+            else -> showEnableNotificationsDialog()
+        }
     }
+
+    private suspend fun walletIds(): List<UserWalletId> =
+        userWalletsListRepository.userWalletsSync().map { it.walletId }
 
     private fun showEnableNotificationsDialog() {
         uiMessageSender.send(

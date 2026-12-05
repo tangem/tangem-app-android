@@ -16,6 +16,7 @@ import com.tangem.tap.domain.tasks.PreparingSignHashesTask
 import com.tangem.tap.domain.tasks.SignHashesTask
 import com.tangem.tap.domain.tasks.TangemSignHashesResponse
 import com.tangem.tap.domain.tasks.product.RegisterColdWalletRunnable
+import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
 import com.tangem.tap.domain.walletregistration.WalletRegistrationLauncher
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
@@ -35,7 +36,7 @@ class TangemSigner(
     // Cold registration piggybacks on the signing tap (best-effort — the launcher skips twin and walletless cards).
     // It runs on the card session's own scope inside [RegisterColdWalletRunnable], so it's bound to the tap.
     private fun <T> withColdRegistration(task: CardSessionRunnable<T>): CardSessionRunnable<T> =
-        RegisterColdWalletRunnable(inner = task, launcher = walletRegistrationLauncher)
+        RegisterColdWalletRunnable(inner = task, launcher = walletRegistrationLauncher, source = Source.Sign)
 
     override suspend fun sign(
         hashes: List<ByteArray>,

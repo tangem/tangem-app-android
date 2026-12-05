@@ -28,8 +28,8 @@ import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
 import com.tangem.core.ui.components.topFade
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.extensions.conditional
 import com.tangem.core.ui.extensions.stringReference
@@ -353,7 +353,7 @@ private fun previewActionButton(): TangemButtonUM = TangemButtonUM(
     text = stringReference(""),
     onClick = { },
     isEnabled = true,
-    type = TangemButtonType.Secondary,
+    variant = TangemButton.Variant.Material,
 )
 
 private val PreviewJointCosignRequestsComponent = object : JointCosignRequestsComponent {

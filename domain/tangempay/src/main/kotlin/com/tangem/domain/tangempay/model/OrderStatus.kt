@@ -21,3 +21,10 @@ enum class OrderStatus {
         val terminalStatuses: Set<OrderStatus> = setOf(COMPLETED, CANCELED)
     }
 }
+
+fun OrderStatus.toTangemPayOrderStatus(): TangemPayOrder.Status = when (this) {
+    OrderStatus.NEW -> TangemPayOrder.Status.NEW
+    OrderStatus.PROCESSING -> TangemPayOrder.Status.PROCESSING
+    OrderStatus.COMPLETED -> TangemPayOrder.Status.COMPLETED
+    OrderStatus.CANCELED -> TangemPayOrder.Status.CANCELED
+}

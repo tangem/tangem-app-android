@@ -6,6 +6,7 @@ data class RatingUM(
     val state: RatingState,
     val feedbackBottomSheet: TangemBottomSheetConfig,
     val onRatingSelected: (Int) -> Unit,
+    val onRateExperienceClick: () -> Unit,
 ) {
     sealed interface RatingState {
         data object Loading : RatingState

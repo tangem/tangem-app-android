@@ -8,7 +8,6 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.wallet.child.organizetokens.model.OrganizeTokensModel
-import com.tangem.feature.wallet.child.organizetokens.ui.OrganizeTokensContent
 import com.tangem.feature.wallet.child.organizetokens.ui.OrganizeTokensModalContent
 
 internal class OrganizeTokensComponent(
@@ -26,19 +25,11 @@ internal class OrganizeTokensComponent(
     override fun BottomSheet() {
         val uiState by model.uiState.collectAsStateWithLifecycle()
 
-        if (model.isRedesignedTokenRowsEnabled) {
-            OrganizeTokensModalContent(
-                organizeTokensUM = uiState,
-                dragAndDropIntents = model.dragAndDropAdapter,
-                onDismiss = ::dismiss,
-            )
-        } else {
-            OrganizeTokensContent(
-                organizeTokensUM = uiState,
-                dragAndDropIntents = model.dragAndDropAdapter,
-                onDismiss = ::dismiss,
-            )
-        }
+        OrganizeTokensModalContent(
+            organizeTokensUM = uiState,
+            dragAndDropIntents = model.dragAndDropAdapter,
+            onDismiss = ::dismiss,
+        )
     }
 
     interface Callback {

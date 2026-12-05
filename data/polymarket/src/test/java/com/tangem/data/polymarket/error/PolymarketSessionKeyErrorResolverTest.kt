@@ -8,6 +8,9 @@ import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PolymarketSessionKeyErrorResolverTest {
@@ -24,6 +27,35 @@ internal class PolymarketSessionKeyErrorResolverTest {
         assertThat(actual).isEqualTo(model.expected)
     }
 
+    @ParameterizedTest
+    @MethodSource("provideRetryAfterModels")
+    fun `GIVEN WALLET_BUSY conflict WHEN resolve THEN maps retry after header`(model: RetryAfterModel) {
+        // Arrange
+        val error = http(Code.CONFLICT, problem("WALLET_BUSY"))
+
+        // Act
+        val actual = resolver.resolve(error, model.header)
+
+        // Assert
+        assertThat(actual).isEqualTo(PolymarketSessionKeyError.WalletBusy(model.expected))
+    }
+
+    private fun provideRetryAfterModels() = listOf(
+        RetryAfterModel(header = "5", expected = 5.seconds),
+        RetryAfterModel(header = " 7 ", expected = 7.seconds),
+        RetryAfterModel(header = "120", expected = 120.seconds),
+        RetryAfterModel(header = "3600", expected = 3600.seconds),
+        RetryAfterModel(header = "1.5", expected = 1.5.seconds),
+        RetryAfterModel(header = null, expected = null),
+        RetryAfterModel(header = "", expected = null),
+        RetryAfterModel(header = "0", expected = null),
+        RetryAfterModel(header = "-3", expected = null),
+        RetryAfterModel(header = "abc", expected = null),
+        RetryAfterModel(header = "NaN", expected = null),
+        RetryAfterModel(header = "Infinity", expected = null),
+        RetryAfterModel(header = "Wed, 21 Oct 2015 07:28:00 GMT", expected = null),
+    )
+
     private fun provideTestModels() = listOf(
         reason(Code.BAD_REQUEST, "INVALID_WALLET_ID", PolymarketSessionKeyError.InvalidWalletId),
         reason(Code.BAD_REQUEST, "MALFORMED_REQUEST", PolymarketSessionKeyError.MalformedRequest),
@@ -32,6 +64,12 @@ internal class PolymarketSessionKeyErrorResolverTest {
         reason(Code.BAD_REQUEST, "INVALID_CALL", PolymarketSessionKeyError.InvalidCall),
         reason(Code.BAD_REQUEST, "INVALID_SIGNATURE", PolymarketSessionKeyError.InvalidSignature),
         reason(Code.FORBIDDEN, "WALLET_NOT_OWNED", PolymarketSessionKeyError.WalletNotOwned),
+        ResolveModel(http(Code.FORBIDDEN, WALLET_NOT_AUTHORIZED), PolymarketSessionKeyError.WalletNotAuthorized),
+        ResolveModel(http(Code.UNAUTHORIZED, WALLET_NOT_AUTHORIZED), PolymarketSessionKeyError.Unauthorized),
+        ResolveModel(
+            error = http(Code.FORBIDDEN, body = null),
+            expected = PolymarketSessionKeyError.Unknown(httpCode = 403, reason = null, detail = null),
+        ),
         reason(Code.NOT_FOUND, "SESSION_KEY_NOT_FOUND", PolymarketSessionKeyError.SessionKeyNotFound),
         reason(Code.CONFLICT, "WALLET_NOT_READY", PolymarketSessionKeyError.WalletNotReady),
         reason(
@@ -84,9 +122,12 @@ internal class PolymarketSessionKeyErrorResolverTest {
     private fun problem(reason: String) =
         """{"type":"about:blank","title":"t","status":0,"detail":"$DETAIL","reason":"$reason","instance":"/x"}"""
 
+    data class RetryAfterModel(val header: String?, val expected: Duration?)
+
     data class ResolveModel(val error: ApiResponseError, val expected: PolymarketSessionKeyError)
 
     private companion object {
         const val DETAIL = "relayer said no"
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
     }
 }

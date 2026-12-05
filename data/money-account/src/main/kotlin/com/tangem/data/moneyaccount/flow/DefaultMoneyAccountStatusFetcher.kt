@@ -2,6 +2,7 @@ package com.tangem.data.moneyaccount.flow
 
 import arrow.core.Either
 import arrow.core.getOrElse
+import arrow.core.right
 import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.data.moneyaccount.contribution.MoneyAccountContributionsFetcher
 import com.tangem.data.moneyaccount.store.MoneyAccountStatusesStore
@@ -15,21 +16,22 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBalanceUseCase
+import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.CachePolicy
 import com.tangem.domain.tangempay.model.CustomerInfo
-import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
 import com.tangem.domain.tangempay.usecase.ResolveMoneyAccountStatusFromSummaryUseCase
 import com.tangem.domain.tangempay.utils.isKycAdditionalInfoRequested
-import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.security.DeviceSecurityInfoProvider
 import com.tangem.security.isSecurityExposed
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
-import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 @Suppress("LongParameterList")
@@ -46,7 +48,22 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
     private val contributionsFetcher: MoneyAccountContributionsFetcher,
 ) : MoneyAccountStatusFetcher {
 
+    private val mutexMap = ConcurrentHashMap<UserWalletId, Mutex>()
+
     override suspend fun invoke(params: MoneyAccountStatusFetcher.Params): Either<Throwable, Unit> {
+        val mutex = mutexMap.getOrPut(params.userWalletId, ::Mutex)
+        if (!mutex.tryLock()) {
+            mutex.withLock {}
+            return Unit.right()
+        }
+        return try {
+            runFetching(params)
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    private suspend fun runFetching(params: MoneyAccountStatusFetcher.Params): Either<Throwable, Unit> {
         val account = Account.Money(userWalletId = params.userWalletId)
         return Either.catchOn(dispatchers.default) {
             moneyAccountStatusesStore.store(
@@ -56,10 +73,9 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
                     value = fetch(params.userWalletId),
                 ),
             )
-        }.onLeft { throwable ->
-            TangemLogger.e("Money account status fetch ${params.userWalletId} threw, falling back to cache", throwable)
+        }.onLeft {
             runSuspendCatching {
-                val cached = getCachedAccountOrNull(
+                val cached = getCachedStatusOrNull(
                     userWalletId = params.userWalletId,
                     error = MoneyAccountStatusValue.Error.Unavailable,
                 )
@@ -77,72 +93,81 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
     private suspend fun fetch(userWalletId: UserWalletId): MoneyAccountStatusValue {
         if (deviceSecurity.isSecurityExposed()) return MoneyAccountStatusValue.Error.ExposedDevice
 
-        val summary = getCustomerSummaryUseCase.invoke(userWalletId, CachePolicy.REFRESH)
-            .getOrElse { error -> return error.toCachedStatusOrEmpty(userWalletId) }
-            ?: return MoneyAccountStatusValue.Empty
+        return onboardingRepository.hasTangemPayInWallet(userWalletId)
+            .fold(
+                ifLeft = { error ->
+                    when (error) {
+                        is TangemPayApiError.NotFound -> MoneyAccountStatusValue.Empty
+                        else -> error.toCachedStatusOrDefault(
+                            userWalletId = userWalletId,
+                            defaultStatus = MoneyAccountStatusValue.Empty,
+                        )
+                    }
+                },
+                ifRight = { hasCustomer ->
+                    if (!hasCustomer) return MoneyAccountStatusValue.Empty
 
-        resolveMoneyAccountStatusFromSummaryUseCase(summary)?.let { return it }
+                    val summary = getCustomerSummaryUseCase.invoke(userWalletId, CachePolicy.REFRESH)
+                        .getOrElse { error ->
+                            return error.toCachedStatusOrDefault(
+                                userWalletId = userWalletId,
+                                defaultStatus = MoneyAccountStatusValue.Empty,
+                            )
+                        }
 
-        return fetchAccount(userWalletId, summary)
+                    when (val status = resolveMoneyAccountStatusFromSummaryUseCase(summary)) {
+                        null -> fetchAccount(userWalletId)
+                        else -> return status
+                    }
+                },
+            )
     }
 
-    private suspend fun fetchAccount(userWalletId: UserWalletId, summary: CustomerSummary): MoneyAccountStatusValue =
-        coroutineScope {
-            val cryptoCurrency = moneyAccountCurrencyFactory.create(userWalletId)
-            val balanceDeferred = async { getMoneyAccountBalanceUseCase.invoke(userWalletId, cryptoCurrency) }
-            val contributionsDeferred = async { contributionsFetcher.fetch(userWalletId, cryptoCurrency) }
-            val channelsDeferred = async { onboardingRepository.fetchCustomerEligibility(userWalletId) }
-            val customerInfo = onboardingRepository.getCustomerInfo(userWalletId).getOrElse { error ->
-                balanceDeferred.cancel()
-                contributionsDeferred.cancel()
-                channelsDeferred.cancel()
-                return@coroutineScope error.toCachedStatusOrEmpty(userWalletId)
-            }
-            val balance = balanceDeferred.await().getOrNull()
-            val channels = channelsDeferred.await().getOrNull()
-            val instance = customerInfo.moneyAccountProductInstance
-            val isFormer = customerInfo.state == CustomerInfo.State.FORMER
+    private suspend fun fetchAccount(userWalletId: UserWalletId): MoneyAccountStatusValue = coroutineScope {
+        val cryptoCurrency = moneyAccountCurrencyFactory.create(userWalletId)
+        val balanceDeferred = async { getMoneyAccountBalanceUseCase.invoke(userWalletId, cryptoCurrency) }
+        val contributionsDeferred = async { contributionsFetcher.fetch(userWalletId, cryptoCurrency) }
+        val channelsDeferred = async { onboardingRepository.fetchCustomerEligibility(userWalletId) }
+        val customerInfo = onboardingRepository.getCustomerInfo(userWalletId).getOrElse { error ->
+            balanceDeferred.cancel()
+            contributionsDeferred.cancel()
+            channelsDeferred.cancel()
+            return@coroutineScope error.toCachedStatusOrDefault(userWalletId, MoneyAccountStatusValue.Error.Unavailable)
+        }
+        val balance = balanceDeferred.await().getOrNull()
+        val channels = channelsDeferred.await().getOrNull()
+        val instance = customerInfo.moneyAccountProductInstance
+        val isFormer = customerInfo.state == CustomerInfo.State.FORMER
 
-            when {
-                isFormer || instance?.status == CustomerInfo.ProductInstance.Status.DEACTIVATED -> {
-                    MoneyAccountStatusValue.Empty
-                }
-                instance?.status == CustomerInfo.ProductInstance.Status.ACTIVE -> {
-                    MoneyAccountStatusValue.Account.Active(
-                        source = StatusSource.ACTUAL,
-                        cryptoCurrency = cryptoCurrency,
-                        balance = balance,
-                        customerId = customerInfo.customerId,
-                        productInstanceId = instance.id,
-                        error = null,
-                        isBankOfframpAvailable = channels?.contains(TangemPayEligibilityType.BANK_OFFRAMP),
-                        isKycAdditionalInfoRequired = isKycAdditionalInfoRequired(userWalletId, summary, customerInfo),
-                    )
-                }
-                else -> MoneyAccountStatusValue.Onboarding.Activating(
+        when {
+            isFormer || instance?.status == CustomerInfo.ProductInstance.Status.DEACTIVATED -> {
+                MoneyAccountStatusValue.Empty
+            }
+            instance?.status == CustomerInfo.ProductInstance.Status.ACTIVE -> {
+                MoneyAccountStatusValue.Account.Active(
                     source = StatusSource.ACTUAL,
+                    cryptoCurrency = cryptoCurrency,
+                    balance = balance,
                     customerId = customerInfo.customerId,
-                    step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
+                    productInstanceId = instance.id,
+                    error = null,
+                    isBankOfframpAvailable = channels?.contains(TangemPayEligibilityType.BANK_OFFRAMP),
+                    isKycAdditionalInfoRequired = customerInfo.isKycAdditionalInfoRequested,
                 )
             }
-        }
-
-    private fun isKycAdditionalInfoRequired(
-        userWalletId: UserWalletId,
-        summary: CustomerSummary,
-        customerInfo: CustomerInfo,
-    ): Boolean {
-        if (summary.isKycAdditionalInfoRequested != customerInfo.isKycAdditionalInfoRequested) {
-            TangemLogger.e(
-                "Money account status $userWalletId: summary and customer info disagree on KYC additional info",
+            else -> MoneyAccountStatusValue.Onboarding.Activating(
+                source = StatusSource.ACTUAL,
+                customerId = customerInfo.customerId,
+                step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
             )
         }
-        return customerInfo.isKycAdditionalInfoRequested
     }
 
-    private suspend fun TangemPayApiError.toCachedStatusOrEmpty(userWalletId: UserWalletId): MoneyAccountStatusValue {
-        return getCachedAccountOrNull(userWalletId = userWalletId, error = toAccountError())
-            ?: MoneyAccountStatusValue.Empty
+    private suspend fun TangemPayApiError.toCachedStatusOrDefault(
+        userWalletId: UserWalletId,
+        defaultStatus: MoneyAccountStatusValue,
+    ): MoneyAccountStatusValue {
+        return getCachedStatusOrNull(userWalletId = userWalletId, error = toAccountError()) ?: defaultStatus
     }
 
     private fun TangemPayApiError.toAccountError(): MoneyAccountStatusValue.Error {
@@ -154,11 +179,15 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
         }
     }
 
-    private suspend fun getCachedAccountOrNull(
+    private suspend fun getCachedStatusOrNull(
         userWalletId: UserWalletId,
         error: MoneyAccountStatusValue.Error,
-    ): MoneyAccountStatusValue.Account? {
-        val cached = moneyAccountStatusesStore.getSyncOrNull(userWalletId)?.value as? MoneyAccountStatusValue.Account
-        return cached?.copySealed(source = StatusSource.ONLY_CACHE, error = error)
+    ): MoneyAccountStatusValue? {
+        return when (val cached = moneyAccountStatusesStore.getSyncOrNull(userWalletId)?.value) {
+            is MoneyAccountStatusValue.Account -> cached.copySealed(source = StatusSource.ONLY_CACHE, error = error)
+            is MoneyAccountStatusValue.Onboarding -> cached.copySealed(source = StatusSource.ONLY_CACHE)
+            is MoneyAccountStatusValue.Error -> null
+            null, is MoneyAccountStatusValue.Empty -> cached
+        }
     }
 }

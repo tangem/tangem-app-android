@@ -48,7 +48,7 @@ internal class PredictionSupportChatInfoProviderTest {
             )
 
             // Act
-            val actual = provider.getInfo(WALLET_ID)
+            val actual = provider.getInfo(WALLET_ID, subject = null)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -69,7 +69,7 @@ internal class PredictionSupportChatInfoProviderTest {
             every { statusSupplier(WALLET_ID) } returns flowOf(activeStatus(depositAddress = null))
 
             // Act
-            val actual = provider.getInfo(WALLET_ID)
+            val actual = provider.getInfo(WALLET_ID, subject = null)
 
             // Assert
             assertThat(actual).contains("Polymarket total balance: [positions value unknown]")
@@ -83,7 +83,7 @@ internal class PredictionSupportChatInfoProviderTest {
         coEvery { deriveAddresses.stored(WALLET_ID) } returns null
 
         // Act
-        val actual = provider.getInfo(WALLET_ID)
+        val actual = provider.getInfo(WALLET_ID, subject = null)
 
         // Assert
         assertThat(actual).isEqualTo(
@@ -107,7 +107,7 @@ internal class PredictionSupportChatInfoProviderTest {
         )
 
         // Act
-        val actual = provider.getInfo(WALLET_ID)
+        val actual = provider.getInfo(WALLET_ID, subject = null)
 
         // Assert
         assertThat(actual).contains("Polymarket account state: onboarding (DEPLOYED), source CACHE")
@@ -119,7 +119,7 @@ internal class PredictionSupportChatInfoProviderTest {
         every { statusSupplier(WALLET_ID) } returns emptyFlow()
 
         // Act
-        val actual = provider.getInfo(WALLET_ID)
+        val actual = provider.getInfo(WALLET_ID, subject = null)
 
         // Assert
         assertThat(actual).contains("Polymarket account state: [not loaded]")

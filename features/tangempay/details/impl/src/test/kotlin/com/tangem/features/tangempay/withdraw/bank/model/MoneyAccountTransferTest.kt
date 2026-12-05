@@ -1,20 +1,20 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
 import arrow.core.Either
-import arrow.core.None
 import arrow.core.left
 import arrow.core.right
-import arrow.core.some
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessProtocolData
@@ -46,17 +46,17 @@ internal class MoneyAccountTransferTest {
 
     private val userWalletId = UserWalletId("011")
     private val userWallet: UserWallet = mockk()
-    private val token = paymentToken()
+    private val token = paymentToken(networkId = "polygon-pos")
     private val transaction: TransactionData.Uncompiled = mockk()
     private val feeTransaction: TransactionData.Uncompiled = mockk()
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
-    private val getMoneyAccountCryptoCurrencyStatusUseCase: GetMoneyAccountCryptoCurrencyStatusUseCase = mockk()
+    private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier = mockk()
     private val createTransferTransactionUseCase: CreateTransferTransactionUseCase = mockk()
     private val getFeeForTokenUseCase: GetFeeForTokenUseCase = mockk()
     private val createAndSendGaslessTransactionUseCase: CreateAndSendGaslessTransactionUseCase = mockk()
     private val transfer = MoneyAccountTransfer(
         getUserWalletUseCase = getUserWalletUseCase,
-        getMoneyAccountCryptoCurrencyStatusUseCase = getMoneyAccountCryptoCurrencyStatusUseCase,
+        moneyAccountStatusSupplier = moneyAccountStatusSupplier,
         createTransferTransactionUseCase = createTransferTransactionUseCase,
         getFeeForTokenUseCase = getFeeForTokenUseCase,
         createAndSendGaslessTransactionUseCase = createAndSendGaslessTransactionUseCase,
@@ -66,7 +66,7 @@ internal class MoneyAccountTransferTest {
     fun resetMocks() {
         clearMocks(
             getUserWalletUseCase,
-            getMoneyAccountCryptoCurrencyStatusUseCase,
+            moneyAccountStatusSupplier,
             createTransferTransactionUseCase,
             getFeeForTokenUseCase,
             createAndSendGaslessTransactionUseCase,
@@ -81,14 +81,14 @@ internal class MoneyAccountTransferTest {
 
         @BeforeEach
         fun stubBalanceTransfer() {
-            transferBuiltTo(destination = ACCOUNT_ADDRESS, amount = BALANCE)
+            transferBuiltTo(destination = POLYGON_ESTIMATION_ADDRESS, amount = BALANCE)
             coEvery { getFeeForTokenUseCase(userWallet, token, transaction, BALANCE) } returns
                 feeOf(BigDecimal("0.0123")).right()
         }
 
         @ParameterizedTest
         @MethodSource("provideEstimateModels")
-        fun `GIVEN account balance WHEN estimateFee THEN USDC fee of sending it to the account rounded up to the cent`(
+        fun `GIVEN account balance WHEN estimateFee THEN USDC fee of sending it to the estimation address rounded up`(
             model: EstimateModel,
         ) = runTest {
             // Arrange
@@ -105,7 +105,7 @@ internal class MoneyAccountTransferTest {
                 createTransferTransactionUseCase(
                     amount = match { it.value == BALANCE },
                     memo = null,
-                    destination = ACCOUNT_ADDRESS,
+                    destination = POLYGON_ESTIMATION_ADDRESS,
                     userWalletId = userWalletId,
                     network = token.network,
                 )
@@ -143,7 +143,7 @@ internal class MoneyAccountTransferTest {
             EstimateFailureModel(
                 name = "account token status missing",
                 arrange = {
-                    coEvery { getMoneyAccountCryptoCurrencyStatusUseCase.invokeSync(userWalletId, token) } returns None
+                    coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId) } returns null
                 },
                 expected = GetFeeError.UnknownError,
             ),
@@ -154,7 +154,7 @@ internal class MoneyAccountTransferTest {
                         createTransferTransactionUseCase(
                             amount = any(),
                             memo = null,
-                            destination = ACCOUNT_ADDRESS,
+                            destination = POLYGON_ESTIMATION_ADDRESS,
                             userWalletId = userWalletId,
                             network = token.network,
                         )
@@ -307,7 +307,7 @@ internal class MoneyAccountTransferTest {
             PreSignFailureModel(
                 name = "account token not found",
                 arrange = {
-                    coEvery { getMoneyAccountCryptoCurrencyStatusUseCase.invokeSync(userWalletId, token) } returns None
+                    coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId) } returns null
                 },
             ),
             PreSignFailureModel(
@@ -318,8 +318,12 @@ internal class MoneyAccountTransferTest {
                         every { yieldSupplyStatus } returns null
                         every { contributions } returns emptyList()
                     }
-                    coEvery { getMoneyAccountCryptoCurrencyStatusUseCase.invokeSync(userWalletId, token) } returns
-                        (Account.Money(userWalletId) to CryptoCurrencyStatus(currency = token, value = value)).some()
+                    val accountValue: MoneyAccountStatusValue.Account.Active = mockk {
+                        every { cryptoCurrency } returns token
+                        every { cryptoCurrencyStatus } returns CryptoCurrencyStatus(currency = token, value = value)
+                    }
+                    coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId) } returns
+                        moneyAccountStatus(accountValue)
                 },
             ),
         )
@@ -343,15 +347,17 @@ internal class MoneyAccountTransferTest {
     }
 
     private fun accountTokenStatus(balance: BigDecimal = BALANCE, fiatRate: BigDecimal? = BigDecimal.ONE) {
-        val status: CryptoCurrencyStatus = requireNotNull(
-            activeMoneyAccount(
-                token = token,
-                balance = moneyAccountBalance(cryptoAmount = balance, fiatRate = fiatRate),
-            ).cryptoCurrencyStatus,
+        val accountValue = activeMoneyAccount(
+            token = token,
+            balance = moneyAccountBalance(cryptoAmount = balance, fiatRate = fiatRate),
         )
-        coEvery { getMoneyAccountCryptoCurrencyStatusUseCase.invokeSync(userWalletId, token) } returns
-            (Account.Money(userWalletId) to status).some()
+        coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId) } returns moneyAccountStatus(accountValue)
     }
+
+    private fun moneyAccountStatus(value: MoneyAccountStatusValue) = AccountStatus.Money(
+        account = Account.Money(userWalletId),
+        value = value,
+    )
 
     private fun transferBuiltTo(destination: String, amount: BigDecimal) {
         coEvery {
@@ -398,7 +404,7 @@ internal class MoneyAccountTransferTest {
     }
 
     private companion object {
-        const val ACCOUNT_ADDRESS = "0xaccount"
+        const val POLYGON_ESTIMATION_ADDRESS = "0x52bb4012854f808CF9BAbd855e44E506dAf6C077"
         const val DEPOSIT_ADDRESS = "0x0000000000000000000000000000000000000003"
         const val TX_HASH = "0xhash"
         val BALANCE = BigDecimal("2325.55")

@@ -35,7 +35,7 @@ features/swap/
 | `SwapModel` | Central coordinator (~2100 lines). State holder + fee-selector bridge | `impl/.../feature/swap/model/SwapModel.kt` |
 | `SwapProcessDataState` | Live domain state for the session (tokens, pairs, providers, `swapDataModel`, amount) | `impl/.../feature/swap/model/SwapProcessDataState.kt` |
 | `StateBuilder` | Pure builder: `SwapProcessDataState` → `SwapStateHolder` (Compose UI state) | `impl/.../feature/swap/ui/StateBuilder.kt` |
-| `SwapRouter` | Wraps `AppRouter` + `StackNavigation<SwapRoute>`; custom `back()` per route | `impl/.../feature/swap/router/SwapRoute.kt` |
+| `SwapRoute` | Screens of the swap `childStack`, navigated by an `InnerRouter<SwapRoute>`; back goes through `onChildBack()` | `impl/.../feature/swap/router/SwapRoute.kt` |
 | `SwapInteractor` | Domain API; `loadSwapFee` / `applySwapFee` are the unified fee entry points | `domain/.../feature/swap/domain/SwapInteractor.kt` |
 | `SwapInteractorImpl` | ~28 deps; `findBestQuote` dispatches per-provider via `supervisorScope + async` | `domain/.../feature/swap/domain/SwapInteractorImpl.kt` |
 
@@ -44,7 +44,7 @@ crypto portfolio — resolved by `InitialCurrenciesResolver` (matched by token i
 preferring the FROM account's instance). If the token isn't in the wallet, the TO slot stays empty. Used by
 Send-with-Swap's "Swap token" notice when a pair is available only in the regular Swap flow.
 
-`intentId` (set only by the MCP intent flow, `AppRoute.Swap.intentId`) binds a swap session to an agent's exchange
+`intentId` (set only by the MCP intent flow, `SwapFeatureEntry.intentId`) binds a swap session to an agent's exchange
 intent. It is read from the immutable `params` and sent as `intentId` with every V1 `exchange-data` request: the DEX
 quote-time prefetch (`findBestQuote`, repeated every `UPDATE_DELAY`) and the CEX call at confirm (`onSwap`). It is
 never kept in `SwapProcessDataState`, and Send-with-Swap (`swap-v2`) does not send it.
@@ -56,7 +56,7 @@ send-v2 fee selector to `SwapInteractor.loadSwapFee`/`applySwapFee`.
 ## Navigation
 
 ```
-AppRoute.Swap → DefaultSwapComponent
+SwapFeatureEntry → DefaultSwapComponent
   ├─ childStack(SwapRoute)
   │    ├─ Main        → SwapScreen
   │    ├─ Success     → SwapSuccessScreen
@@ -79,7 +79,8 @@ inside GiveApproval.
 
 `TangemModal` sizes its card from `minIntrinsicHeight`: route contents must not contain a `SubcomposeLayout`
 (lazy lists, `BoxWithConstraints`, scaffolds, `EllipsisText`). GiveApproval's legacy fee row (it uses
-`EllipsisText`) is wrapped in `intrinsicsFromLastMeasure()` in `ApprovalModalContent.kt` for that reason.
+`EllipsisText`) is wrapped in `modalHeightFromMeasure()` (`core/ui/ds2/modal`) in `ApprovalModalContent.kt` for that
+reason.
 
 Sheet contents are DS3 (`colors3`/`typography3`): the provider list (`ui/ChooseProviderBottomSheet.kt`,
 `ProviderSheetItem` — the main screen keeps the old `ProviderItem`) and both approval sheets

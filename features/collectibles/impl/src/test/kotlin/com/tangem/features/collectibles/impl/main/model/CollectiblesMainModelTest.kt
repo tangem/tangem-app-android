@@ -9,6 +9,8 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.StringsSigns.THREE_STARS
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -28,20 +30,25 @@ import com.tangem.test.mock.collectibles.MockCollectibles
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.common.routing.AppRoute
+import com.tangem.domain.tokens.GetViewedTokenReceiveWarningUseCase
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.addfunds.CollectiblesReceiveConfigFactory
 import com.tangem.features.collectibles.impl.main.CollectiblesMainBottomSheetConfig
 import com.tangem.features.collectibles.impl.main.CollectiblesMainComponent
 import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesBalanceConverter
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
+import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.StringsSigns.DASH_SIGN
-import com.tangem.core.res.R
-import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
+import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
+import com.tangem.test.core.ProvideTestModels
+import com.tangem.utils.CountryNames
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -63,7 +70,6 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CollectiblesMainModelTest {
@@ -80,6 +86,10 @@ internal class CollectiblesMainModelTest {
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
     private val getPendingPacksUseCase: GetCollectiblePendingPacksUseCase = mockk()
     private val dismissPendingPackUseCase: DismissCollectiblePendingPackUseCase = mockk(relaxed = true)
+    private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory = mockk()
+    private val storiesPreloader: CollectiblesStoriesPreloader = mockk(relaxUnitFun = true)
+    private val getViewedTokenReceiveWarningUseCase: GetViewedTokenReceiveWarningUseCase = mockk()
+    private val supportChatRoute: UsedeskFeatureEntry = mockk()
 
     private val coldWallet = MockUserWalletFactory.create()
 
@@ -106,8 +116,13 @@ internal class CollectiblesMainModelTest {
             getPendingPacksUseCase,
             dismissPendingPackUseCase,
             getRegionStatusUseCase,
+            supportChatRouteFactory,
+            storiesPreloader,
+            getViewedTokenReceiveWarningUseCase,
         )
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
+        coEvery { getViewedTokenReceiveWarningUseCase() } returns emptySet()
+        coEvery { supportChatRouteFactory.create(any(), any()) } returns supportChatRoute
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         pendingPacksFlow = MutableSharedFlow(replay = 1)
         walletsFlow = MutableStateFlow(listOf(coldWallet, selectedWallet))
         statusFlow = MutableStateFlow(CollectiblesAccountStatusValue.Loading)
@@ -227,7 +242,7 @@ internal class CollectiblesMainModelTest {
 
             // Assert
             assertThat(model.uiState.value.menu.items.map { it.id })
-                .containsExactly("activity_log", "deliveries", "how_it_works", "get_assistance")
+                .containsExactly("activity_log", "how_it_works", "get_assistance")
                 .inOrder()
             model.onDestroy()
         }
@@ -260,6 +275,16 @@ internal class CollectiblesMainModelTest {
         }
 
         @Test
+        fun `GIVEN main screen WHEN model created THEN the story clips are preloaded`() = runTest {
+            // Act
+            val model = createModel(testScope = this)
+
+            // Assert
+            verify(exactly = 1) { storiesPreloader.preload() }
+            model.onDestroy()
+        }
+
+        @Test
         fun `GIVEN menu shown WHEN how it works clicked THEN stories open`() = runTest {
             // Arrange
             val model = createModel(testScope = this)
@@ -270,6 +295,23 @@ internal class CollectiblesMainModelTest {
 
             // Assert
             verify(exactly = 1) { router.push(CollectiblesRoute.Stories, onComplete = any()) }
+            assertThat(model.uiState.value.menu.isShown).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN menu shown WHEN get assistance clicked THEN the support chat opens for every purchase`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            model.uiState.value.menu.onMenuClick()
+
+            // Act
+            model.uiState.value.menu.items.single { it.id == "get_assistance" }.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { supportChatRouteFactory.create(coldWallet.walletId, failedTxId = null) }
+            verify(exactly = 1) { router.push(supportChatRoute, onComplete = any()) }
             assertThat(model.uiState.value.menu.isShown).isFalse()
             model.onDestroy()
         }
@@ -297,7 +339,35 @@ internal class CollectiblesMainModelTest {
                     config = CollectiblesReceiveConfigFactory.create(
                         vault = requireNotNull(PRICED_VAULT.balance),
                         userWalletId = coldWallet.walletId,
+                        viewedWarnings = emptySet(),
                     ),
+                )
+                assertThat(slot.configuration).isEqualTo(expected)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the receive warning was acknowledged WHEN from another wallet clicked THEN the warning is skipped`() =
+            runTest {
+                // Arrange
+                val vault = requireNotNull(PRICED_VAULT.balance)
+                coEvery { getViewedTokenReceiveWarningUseCase() } returns setOf(vault.usdcToken.name)
+                val model = createModel(testScope = this)
+                val slot = FakeSlotHost(model.bottomSheetNavigation)
+                statusFlow.value = PRICED_VAULT
+                advanceUntilIdle()
+
+                // Act
+                model.onFromAnotherWalletClick()
+                advanceUntilIdle()
+
+                // Assert
+                val expected = CollectiblesMainBottomSheetConfig.Receive(
+                    config = CollectiblesReceiveConfigFactory.create(
+                        vault = vault,
+                        userWalletId = coldWallet.walletId,
+                        viewedWarnings = emptySet(),
+                    ).copy(shouldShowWarning = false),
                 )
                 assertThat(slot.configuration).isEqualTo(expected)
                 model.onDestroy()
@@ -334,7 +404,7 @@ internal class CollectiblesMainModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    match<AppRoute.Swap> { it.fromCryptoCurrency == MockCollectibles.usdc },
+                    match<SwapFeatureEntry> { it.fromCryptoCurrency == MockCollectibles.usdc },
                     onComplete = any(),
                 )
             }
@@ -347,32 +417,50 @@ internal class CollectiblesMainModelTest {
     inner class Region {
 
         @ParameterizedTest
-        @ValueSource(booleans = [true, false])
-        fun `GIVEN the region verdict WHEN the screen opens THEN the banner follows it`(isBlocked: Boolean) = runTest {
+        @ProvideTestModels
+        fun `GIVEN the region verdict WHEN the screen opens THEN the banner follows it`(model: BannerModel) = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns
-                if (isBlocked) CollectiblesRegionStatus.RESTRICTED else CollectiblesRegionStatus.ALLOWED
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns model.status
 
             // Act
-            val model = createModel(testScope = this)
+            val mainModel = createModel(testScope = this)
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.isRegionRestricted).isEqualTo(isBlocked)
-            model.onDestroy()
+            assertThat(mainModel.uiState.value.regionRestrictionDescription).isEqualTo(model.expected)
+            mainModel.onDestroy()
         }
+
+        private fun provideTestModels() = listOf(
+            BannerModel(status = CollectiblesRegionStatus.Allowed, expected = null),
+            BannerModel(
+                status = CollectiblesRegionStatus.Restricted(countryCode = null),
+                expected = resourceReference(R.string.collectibles_region_restrictions_subtitle),
+            ),
+            BannerModel(
+                status = CollectiblesRegionStatus.Restricted(countryCode = "US"),
+                expected = resourceReference(
+                    R.string.collectibles_region_restrictions_description_region,
+                    wrappedList(CountryNames.getDisplayName("US")),
+                ),
+            ),
+            BannerModel(
+                status = CollectiblesRegionStatus.Restricted(countryCode = "ZZ"),
+                expected = resourceReference(R.string.collectibles_region_restrictions_subtitle),
+            ),
+        )
 
         @Test
         fun `GIVEN the region check fails WHEN the screen opens THEN no banner is shown`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.UNKNOWN
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Unknown
 
             // Act
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.isRegionRestricted).isFalse()
+            assertThat(model.uiState.value.regionRestrictionDescription).isNull()
             model.onDestroy()
         }
 
@@ -380,8 +468,8 @@ internal class CollectiblesMainModelTest {
         fun `GIVEN a restricted region WHEN refreshed in an allowed one THEN the banner is gone`() = runTest {
             // Arrange
             coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returnsMany listOf(
-                CollectiblesRegionStatus.RESTRICTED,
-                CollectiblesRegionStatus.ALLOWED,
+                CollectiblesRegionStatus.Restricted(countryCode = null),
+                CollectiblesRegionStatus.Allowed,
             )
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -391,17 +479,17 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.isRegionRestricted).isFalse()
+            assertThat(model.uiState.value.regionRestrictionDescription).isNull()
             coVerify(exactly = 2) { getRegionStatusUseCase(coldWallet.walletId, skipCache = true) }
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN a restricted region WHEN the refresh check fails THEN the banner stays`() = runTest {
+        fun `GIVEN a restricted region WHEN the refresh check fails THEN the banner is gone`() = runTest {
             // Arrange
             coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returnsMany listOf(
-                CollectiblesRegionStatus.RESTRICTED,
-                CollectiblesRegionStatus.UNKNOWN,
+                CollectiblesRegionStatus.Restricted(countryCode = null),
+                CollectiblesRegionStatus.Unknown,
             )
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -411,7 +499,7 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.isRegionRestricted).isTrue()
+            assertThat(model.uiState.value.regionRestrictionDescription).isNull()
             model.onDestroy()
         }
 
@@ -419,7 +507,7 @@ internal class CollectiblesMainModelTest {
         fun `GIVEN a restricted region WHEN add funds clicked THEN the restriction is shown instead of the sheet`() =
             runTest {
                 // Arrange
-                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.RESTRICTED
+                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = "US")
                 val model = createModel(testScope = this)
                 val slot = FakeSlotHost(model.bottomSheetNavigation)
                 statusFlow.value = PRICED_VAULT
@@ -430,7 +518,7 @@ internal class CollectiblesMainModelTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(slot.configuration).isEqualTo(CollectiblesMainBottomSheetConfig.RegionRestricted)
+                assertThat(slot.configuration).isEqualTo(CollectiblesMainBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 model.onDestroy()
             }
 
@@ -452,32 +540,27 @@ internal class CollectiblesMainModelTest {
         }
 
         @Test
-        fun `GIVEN the region is unknown WHEN add funds clicked THEN it is asked again and the failure reported`() =
-            runTest {
-                // Arrange
-                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.UNKNOWN
-                val model = createModel(testScope = this)
-                val slot = FakeSlotHost(model.bottomSheetNavigation)
-                statusFlow.value = PRICED_VAULT
-                advanceUntilIdle()
+        fun `GIVEN the region check fails WHEN add funds clicked THEN the top up sheet opens`() = runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Unknown
+            val model = createModel(testScope = this)
+            val slot = FakeSlotHost(model.bottomSheetNavigation)
+            statusFlow.value = PRICED_VAULT
+            advanceUntilIdle()
 
-                // Act
-                model.uiState.value.actions.first().onClick()
-                advanceUntilIdle()
+            // Act
+            model.uiState.value.actions.first().onClick()
+            advanceUntilIdle()
 
-                // Assert
-                assertThat(slot.configuration).isNull()
-                coVerify(exactly = 1) { getRegionStatusUseCase(coldWallet.walletId, skipCache = false) }
-                verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
-                }
-                model.onDestroy()
-            }
+            // Assert
+            assertThat(slot.configuration).isEqualTo(CollectiblesMainBottomSheetConfig.TopUp)
+            model.onDestroy()
+        }
 
         @Test
         fun `GIVEN a restricted region WHEN withdrawal clicked THEN the swap still opens`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.RESTRICTED
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = null)
             val model = createModel(testScope = this)
             statusFlow.value = PRICED_VAULT
             advanceUntilIdle()
@@ -487,7 +570,7 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { router.push(any<AppRoute.Swap>(), onComplete = any()) }
+            verify(exactly = 1) { router.push(any<SwapFeatureEntry>(), onComplete = any()) }
             model.onDestroy()
         }
     }
@@ -818,6 +901,22 @@ internal class CollectiblesMainModelTest {
             }
 
         @Test
+        fun `GIVEN a failed pack banner WHEN get assistance clicked THEN the support chat opens for that pack`() =
+            runTest {
+                // Arrange
+                val model = createResumedModel(packs = listOf(OPEN_FAILED))
+
+                // Act
+                requireNotNull(model.uiState.value.pendingPacks.single().button).onClick()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { supportChatRouteFactory.create(coldWallet.walletId, failedTxId = "failed") }
+                verify(exactly = 1) { router.push(supportChatRoute, onComplete = any()) }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN a failed pack banner WHEN it is closed THEN the pack is dismissed`() = runTest {
             // Arrange
             val model = createResumedModel(packs = listOf(OPEN_FAILED))
@@ -859,6 +958,9 @@ internal class CollectiblesMainModelTest {
             getCollectiblePendingPacksUseCase = getPendingPacksUseCase,
             dismissCollectiblePendingPackUseCase = dismissPendingPackUseCase,
             getRegionStatusUseCase = getRegionStatusUseCase,
+            supportChatRouteFactory = supportChatRouteFactory,
+            storiesPreloader = storiesPreloader,
+            getViewedTokenReceiveWarningUseCase = getViewedTokenReceiveWarningUseCase,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         )
     }
@@ -903,4 +1005,6 @@ internal class CollectiblesMainModelTest {
             vaultBalance = MockCollectibles.vaultBalance(amount = BigDecimal("25.5"), fiatRate = BigDecimal.ONE),
         )
     }
+
+    data class BannerModel(val status: CollectiblesRegionStatus, val expected: TextReference?)
 }

@@ -219,10 +219,12 @@ internal class TxHistoryInfoFieldConverterRowTest {
             status = ExpressExchangeStatus.Exchanging,
             createdAtMillis = TIMESTAMP,
             provider = null,
+            providerId = "provider-id",
             payinHash = null,
             payoutHash = null,
             fromAddress = "from-addr",
             payoutAddress = "payout-addr",
+            refundAddress = null,
             fromAsset = ExpressTransactionAsset(
                 id = ExpressAssetId(networkId = "ethereum", contractAddress = "0"),
                 amount = BigDecimal("1.5"),

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -22,7 +23,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +41,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.ds2.DsVersion
@@ -55,7 +62,7 @@ import kotlinx.coroutines.flow.filter
 /**
  * Design-system v2 shtorka: a persistent, non-modal bottom sheet
  *
- * Version: 1.0.0
+ * Version: 1.0.1
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=8289-6388&m=dev)
  *
@@ -85,7 +92,8 @@ import kotlinx.coroutines.flow.filter
  * @param windowInsets system insets the card respects: at partial detents the floating card keeps
  *   clear of the bottom inset (navigation bar), and [TangemShtorka.Detent.Full] stops below the
  *   top inset (status bar). Pass [WindowInsets.Companion.systemBars] (default) for edge-to-edge
- *   screens or zero insets if the parent already applies padding
+ *   screens or zero insets if the parent already applies padding. A top inset already consumed by an
+ *   ancestor (`consumeWindowInsets`, e.g. a banner drawn over the status bar) is excluded
  * @param maxWidth widest the card is laid out; it is centered in the parent once the parent is
  *   wider. Pass [Dp.Unspecified] to let the card span the full parent width
  * @param showDragHandle whether the grabber pill is shown at the top of the card
@@ -125,11 +133,13 @@ fun TangemShtorka(
         }
     }
 
+    val availableInsets = remember(windowInsets) { UnconsumedTopInsets(windowInsets) }
+
     DetentHaptics(state = state)
 
     TangemSurface(
         modifier = modifier
-            .shtorkaLayout(state = state, windowInsets = windowInsets, maxWidth = maxWidth)
+            .shtorkaLayoutBelowConsumedTop(state = state, insets = availableInsets, maxWidth = maxWidth)
             .graphicsLayer {
                 translationY = rubberBandOffset(raw = state.rawOverdrag, limit = ShtorkaOverdragLimit.toPx())
             }
@@ -187,7 +197,7 @@ fun TangemShtorka(
 /** Public namespace of the shtorka component. */
 object TangemShtorka {
 
-    val version = DsVersion(major = 1, minor = 0, patch = 0)
+    val version = DsVersion(major = 1, minor = 0, patch = 1)
 
     /**
      * Default cap on the card's width, matching the Material bottom-sheet cap. Keeps the card a
@@ -239,6 +249,35 @@ private fun BoxScope.ShtorkaChrome(
         }
         header?.invoke(this)
     }
+}
+
+/**
+ * [windowInsets] minus the top inset an ancestor already consumed. Only the top: a consumed top (a banner over the
+ * status bar) means the space above is taken, while an ancestor consuming the bottom inset doesn't necessarily keep
+ * the card clear of the navigation bar.
+ */
+private fun Modifier.shtorkaLayoutBelowConsumedTop(
+    state: TangemShtorkaState,
+    insets: UnconsumedTopInsets,
+    maxWidth: Dp,
+): Modifier = onConsumedWindowInsetsChanged { insets.consumed = it }
+    .shtorkaLayout(state = state, windowInsets = insets, maxWidth = maxWidth)
+
+@Stable
+private class UnconsumedTopInsets(private val windowInsets: WindowInsets) : WindowInsets {
+
+    var consumed: WindowInsets by mutableStateOf(WindowInsets(left = 0, top = 0, right = 0, bottom = 0))
+
+    override fun getTop(density: Density): Int =
+        (windowInsets.getTop(density) - consumed.getTop(density)).coerceAtLeast(0)
+
+    override fun getBottom(density: Density): Int = windowInsets.getBottom(density)
+
+    override fun getLeft(density: Density, layoutDirection: LayoutDirection): Int =
+        windowInsets.getLeft(density, layoutDirection)
+
+    override fun getRight(density: Density, layoutDirection: LayoutDirection): Int =
+        windowInsets.getRight(density, layoutDirection)
 }
 
 @Composable

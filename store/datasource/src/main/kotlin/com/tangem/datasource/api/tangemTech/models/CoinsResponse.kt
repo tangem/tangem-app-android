@@ -29,6 +29,8 @@ data class CoinsResponse(
             @Json(name = "contractAddress") val contractAddress: String? = null,
             @Json(name = "decimalCount") val decimalCount: BigDecimal? = null,
             @Json(name = "exchangeable") val exchangeable: Boolean? = false,
+            @Json(name = "featured") val featured: Boolean? = false,
+            @Json(name = "popular") val popular: Boolean? = false,
         )
     }
 }

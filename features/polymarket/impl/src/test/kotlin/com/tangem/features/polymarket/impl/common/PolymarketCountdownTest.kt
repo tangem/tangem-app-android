@@ -1,6 +1,9 @@
 package com.tangem.features.polymarket.impl.common
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.coroutines.flow.take
@@ -85,5 +88,27 @@ internal class PolymarketCountdownTest {
 
     private companion object {
         const val START = 10_250L
+    }
+
+    @Nested
+    inner class TimeLeft {
+
+        @Test
+        fun `GIVEN a window ending in a while WHEN polymarketTimeLeft THEN the countdown is put into the time-left text`() {
+            // Act
+            val actual = polymarketTimeLeft(endMillis = 273_400L, nowMillis = 0L)
+
+            // Assert
+            assertThat(actual).isEqualTo(resourceReference(R.string.prediction_crypto_time_left, wrappedList("4:34")))
+        }
+
+        @Test
+        fun `GIVEN a window that has ended WHEN polymarketTimeLeft THEN nothing is left`() {
+            // Act
+            val actual = polymarketTimeLeft(endMillis = 1_000L, nowMillis = 5_000L)
+
+            // Assert
+            assertThat(actual).isEqualTo(resourceReference(R.string.prediction_crypto_time_left, wrappedList("0:00")))
+        }
     }
 }

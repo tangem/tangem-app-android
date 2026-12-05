@@ -36,13 +36,14 @@ import com.tangem.features.commonfeatures.api.choosetoken.ChooseTokenComponent
 import com.tangem.features.marketing.api.MarketingBannerComponent
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.swap.SwapComponent
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.utils.isNullOrZero
 import com.tangem.utils.logging.TangemLogger
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 
-@Suppress("UnusedPrivateMember")
+@Suppress("UnusedPrivateMember", "LongParameterList")
 internal class DefaultSwapComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
     @Assisted private val params: SwapComponent.Params,
@@ -50,6 +51,7 @@ internal class DefaultSwapComponent @AssistedInject constructor(
     private val swapBottomSheetComponentFactory: SwapBottomSheetComponent.Factory,
     private val chooseTokenComponentFactory: ChooseTokenComponent.Factory,
     private val marketingBannerComponentFactory: MarketingBannerComponent.Factory,
+    private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
 ) : SwapComponent, AppComponentContext by appComponentContext {
 
     private val stackNavigation = StackNavigation<SwapRoute>()
@@ -107,6 +109,20 @@ internal class DefaultSwapComponent @AssistedInject constructor(
         },
     )
 
+    private val paySupportSlot = childSlot(
+        key = PAY_SUPPORT_SLOT_KEY,
+        source = model.paySupportSlotNavigation,
+        serializer = null,
+        handleBackButton = false,
+        childFactory = { config, factoryContext ->
+            paySupportAddressComponentFactory.create(
+                context = childByContext(factoryContext),
+                params = config,
+                onDismiss = model.paySupportSlotNavigation::dismiss,
+            )
+        },
+    )
+
     init {
         lifecycle.subscribe(
             onStart = model::onStart,
@@ -144,7 +160,7 @@ internal class DefaultSwapComponent @AssistedInject constructor(
         return swapFeeSelectorBlockComponentFactory.create(
             context = context,
             params = SwapFeeSelectorBlockComponent.Params(
-                repository = model.feeSelectorRepository,
+                repository = model.createFeeSelectorRepository(),
                 userWalletId = params.userWalletId,
                 sendingCryptoCurrencyStatus = config.sendingCurrencyStatus,
                 feeCryptoCurrencyStatus = config.feeCurrencyStatus,
@@ -153,6 +169,7 @@ internal class DefaultSwapComponent @AssistedInject constructor(
                     analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.Swap,
                 ),
                 isTransferMode = config.isTransferMode,
+                isSmartGasInitiallyPicked = model.feeSelectorRepository.isSmartGasPicked,
             ),
         )
     }
@@ -245,6 +262,9 @@ internal class DefaultSwapComponent @AssistedInject constructor(
         // Glass sheets (approvals) open above the flat provider sheet.
         val glassSheetState by glassSheetSlot.subscribeAsState()
         glassSheetState.child?.instance?.BottomSheet()
+
+        val paySupportSheetState by paySupportSlot.subscribeAsState()
+        paySupportSheetState.child?.instance?.BottomSheet()
     }
 
     private inner class SwapMainChild : ComposableContentComponent {
@@ -304,5 +324,6 @@ internal class DefaultSwapComponent @AssistedInject constructor(
         const val FEE_SELECTOR_SLOT_KEY = "feeSelectorSlot"
         const val FLAT_SHEET_SLOT_KEY = "flatSheetSlot"
         const val GLASS_SHEET_SLOT_KEY = "glassSheetSlot"
+        const val PAY_SUPPORT_SLOT_KEY = "paySupportSlot"
     }
 }

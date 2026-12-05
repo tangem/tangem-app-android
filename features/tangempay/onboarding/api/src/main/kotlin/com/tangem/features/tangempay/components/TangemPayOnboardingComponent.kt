@@ -24,6 +24,8 @@ interface TangemPayOnboardingComponent : ComposableContentComponent {
 
         data object FromBannerInSettings : Params()
 
+        data object FromAllServices : Params()
+
         /** Like [Deeplink] but for the `tpay_mobileonboard` AppsFlyer link: skips backend deeplink validation. */
         data object MobileOnboardingDeeplink : Params()
     }

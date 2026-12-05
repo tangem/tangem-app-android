@@ -14,9 +14,10 @@ dependencies {
     /** Api */
     api(projects.features.commonFeatures.api)
     implementation(projects.features.jointAccount.api)
-    implementation(projects.features.onramp.api)
     api(projects.features.tokenRecieve.api)
     api(projects.features.wallet.api)
+    implementation(projects.features.manageTokens.api)
+    implementation(projects.features.tokendetails.api)
 
     /** Core modules */
     api(projects.core.analytics)
@@ -36,6 +37,7 @@ dependencies {
     implementation(projects.domain.jointAccount)
     implementation(projects.domain.onramp)
     implementation(projects.domain.onramp.models)
+    implementation(projects.domain.manageTokens.models)
     api(projects.domain.markets.models)
     api(projects.domain.models)
     api(projects.domain.transaction)
@@ -90,4 +92,5 @@ dependencies {
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
+    testImplementation(tangemDeps.hot.core)
 }

@@ -57,11 +57,15 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkDeclines
+import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
@@ -111,9 +115,14 @@ internal abstract class PlacePredictionModelTestBase {
     protected val getUserWalletUseCase: GetUserWalletUseCase = mockk {
         every { this@mockk(any()) } returns coldWallet().right()
     }
+    protected val walletDeviceLinkRepository: WalletDeviceLinkRepository = mockk()
+    protected val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
     protected val refreshRequisites: RefreshPredictionDepositRequisitesInteractor = mockk()
     protected var nowMillis = START_MILLIS
     private val currentTimeProvider = CurrentTimeProvider { nowMillis }
+
+    /** The backend's clock; a test of a crypto window ties it to its scheduler. */
+    protected var serverNowMillis: () -> Long = { nowMillis }
 
     protected val statusFlow = MutableStateFlow<PredictionAccountStatusValue>(value = activeStatus())
     protected val isFundingOpen = MutableStateFlow(false)
@@ -145,9 +154,12 @@ internal abstract class PlacePredictionModelTestBase {
             statusSupplier,
             balancePoller,
             refreshRequisites,
+            walletDeviceLinkRepository,
+            ensureWalletLinkedUseCase,
         )
 
         nowMillis = START_MILLIS
+        serverNowMillis = { nowMillis }
         statusFlow.value = activeStatus()
         isFundingOpen.value = false
         every { statusSupplier(userWalletId = USER_WALLET_ID) } returns statusFlow
@@ -166,6 +178,7 @@ internal abstract class PlacePredictionModelTestBase {
         coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult().right()
         every { featureToggles.isPolymarketFastOrdersEnabled } returns false
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
+        every { featureToggles.isPolymarketCryptoUpDownEnabled } returns false
         coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
         coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
             createPosition().right()
@@ -215,10 +228,18 @@ internal abstract class PlacePredictionModelTestBase {
                 predictionAccountStatusSupplier = statusSupplier,
                 predictionBalancePoller = balancePoller,
                 currentTimeProvider = currentTimeProvider,
+                serverClock = { serverNowMillis() },
+                featureToggles = featureToggles,
                 refreshPredictionDepositRequisitesInteractor = refreshRequisites,
                 receiveSheetFactory = PolymarketReceiveSheetFactory(
                     featureToggles = featureToggles,
                     collateralCurrencyFactory = mockk(relaxed = true),
+                ),
+                walletLinkRetry = PolymarketWalletLinkRetry(
+                    getUserWalletUseCase = getUserWalletUseCase,
+                    walletDeviceLinkRepository = walletDeviceLinkRepository,
+                    ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
+                    declines = PolymarketWalletLinkDeclines(),
                 ),
             )
         }
@@ -288,6 +309,7 @@ internal abstract class PlacePredictionModelTestBase {
                 placeOrder = placeOrderUseCase,
                 router = signingRouter,
                 stateService = mockk(relaxed = true),
+                clock = { serverNowMillis() },
             ),
             awaitDelayedPredictionOrderUseCase = awaitDelayedOrderUseCase,
             positionsRepository = positionsRepository,
@@ -316,12 +338,12 @@ internal abstract class PlacePredictionModelTestBase {
         quoteFreshness = createQuoteFreshness(),
     ).also(models::add)
 
-    private fun createQuoteFreshness() = PlacePredictionQuoteFreshness(
+    protected fun createQuoteFreshness() = PlacePredictionQuoteFreshness(
         currentTimeProvider = currentTimeProvider,
         messageSender = messageSender,
     )
 
-    private fun createButtonStyleFactory(dispatchers: CoroutineDispatcherProvider) =
+    protected fun createButtonStyleFactory(dispatchers: CoroutineDispatcherProvider) =
         object : PlacePredictionButtonStyle.Factory {
             override fun create(
                 userWalletId: UserWalletId,
@@ -498,6 +520,7 @@ internal abstract class PlacePredictionModelTestBase {
         )
 
         const val ORDER_ID = "0x6b2e"
+        const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
 
         const val DEPOSIT_ADDRESS = "0xdeposit"
         const val REQUISITES_ADDRESS = "0xbridge"

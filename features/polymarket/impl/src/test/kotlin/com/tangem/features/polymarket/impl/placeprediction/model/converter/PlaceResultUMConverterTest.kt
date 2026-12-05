@@ -159,7 +159,7 @@ internal class PlaceResultUMConverterTest {
     ) {
         val actual = convert(result = result(side = side, collateral = null), side = side)
 
-        assertThat(actual).isEqualTo(PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)))
+        assertThat(actual).isEqualTo(PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)))
     }
 
     @Test
@@ -230,11 +230,11 @@ internal class PlaceResultUMConverterTest {
         ),
         ConvertModel(
             result = result(shares = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(shares = QUOTED_SHARES.half(), collateral = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(shares = QUOTED_SHARES + BigDecimal.ONE),
@@ -250,19 +250,19 @@ internal class PlaceResultUMConverterTest {
         ),
         ConvertModel(
             result = result(status = "delayed", orderId = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(status = "delayed", orderId = " "),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(status = "live"),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(status = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             side = PredictionOrderSide.SELL,
@@ -294,12 +294,12 @@ internal class PlaceResultUMConverterTest {
         ConvertModel(
             side = PredictionOrderSide.SELL,
             result = result(side = PredictionOrderSide.SELL, shares = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             side = PredictionOrderSide.SELL,
             result = result(side = PredictionOrderSide.SELL, shares = QUOTED_SHARES.half(), collateral = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             side = PredictionOrderSide.SELL,
@@ -332,6 +332,23 @@ internal class PlaceResultUMConverterTest {
     }
 
     private fun provideReadBackModels() = listOf(
+        ReadBackModel(
+            name = "a matched order as the exchange sent it is a full fill",
+            order = readBack(
+                sizeMatched = BigDecimal("6.993007"),
+                originalSize = BigDecimal("6.75675"),
+                price = BigDecimal("0.148"),
+            ),
+            expected = PlaceOutcome.Reportable(
+                result = PlaceResultUM.Filled(
+                    placedAt = PLACED_AT,
+                    collateralAmount = BigDecimal("1.03"),
+                    shares = BigDecimal("6.993007"),
+                    fee = QUOTED_FEE,
+                    total = BigDecimal("2.44"),
+                ),
+            ),
+        ),
         ReadBackModel(
             name = "the whole size matched is a full fill spent at the order's price",
             order = readBack(sizeMatched = ORDERED_SHARES),

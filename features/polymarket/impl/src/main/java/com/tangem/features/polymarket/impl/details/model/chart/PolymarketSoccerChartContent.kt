@@ -58,13 +58,15 @@ internal object PolymarketSoccerChartContent {
             lifetime = lifetime,
             isComplementaryPair = false,
             candidateKeys = outcomes.map { it.key }.toSet(),
-            moneylineConditions = null,
+            isMoneyline = true,
             localizedTitles = mapOf(outcomes.last().key.seriesId to resourceReference(R.string.prediction_sports_draw)),
         )
     }
-    private fun PolymarketSoccerCard.Button.title(event: PolymarketSoccerEvent): String = when (side) {
-        PolymarketSoccerCard.ButtonSide.LEFT -> event.teams.getOrNull(0)?.name ?: label
-        PolymarketSoccerCard.ButtonSide.RIGHT -> event.teams.getOrNull(1)?.name ?: label
-        else -> label
+    private fun PolymarketSoccerCard.Button.title(event: PolymarketSoccerEvent): String = label.ifBlank {
+        when (side) {
+            PolymarketSoccerCard.ButtonSide.LEFT -> event.teams.getOrNull(0)?.name
+            PolymarketSoccerCard.ButtonSide.RIGHT -> event.teams.getOrNull(1)?.name
+            else -> null
+        }.orEmpty()
     }
 }

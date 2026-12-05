@@ -1,10 +1,9 @@
 package com.tangem.features.collectibles.impl.main.model.converter
 
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_24
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_24
@@ -23,21 +22,17 @@ internal class CollectiblesActionsConverter(
         return persistentListOf(
             TangemButtonUM(
                 text = TextReference.Res(R.string.common_add_funds),
-                tangemIconUM = TangemIconUM.Icon(
-                    imageVector = Icons.ic_arrow_down_24,
-                    tintReference = { TangemTheme.colors3.icon.primary },
-                ),
-                type = TangemButtonType.Secondary,
+                iconStart = TangemIconUM.Icon(imageVector = Icons.ic_arrow_down_24),
+                variant = TangemButton.Variant.Material,
+                size = TangemButton.Size.X14,
                 isEnabled = value.cryptoCurrencyStatus != null,
                 onClick = onAddFundsClick,
             ),
             TangemButtonUM(
                 text = TextReference.Res(R.string.common_withdrawal),
-                tangemIconUM = TangemIconUM.Icon(
-                    imageVector = Icons.ic_arrow_up_24,
-                    tintReference = { TangemTheme.colors3.icon.primary },
-                ),
-                type = TangemButtonType.Secondary,
+                iconStart = TangemIconUM.Icon(imageVector = Icons.ic_arrow_up_24),
+                variant = TangemButton.Variant.Material,
+                size = TangemButton.Size.X14,
                 isEnabled = value.cryptoCurrencyStatus != null,
                 onClick = onWithdrawalClick,
             ),

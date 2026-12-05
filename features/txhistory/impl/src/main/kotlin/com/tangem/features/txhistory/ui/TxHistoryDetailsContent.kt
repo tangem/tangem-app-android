@@ -6,8 +6,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,7 @@ internal fun TxHistoryDetailsContent(
     state: TxHistoryDetailsUM,
     modifier: Modifier = Modifier,
     ratingContent: (@Composable (Modifier) -> Unit)? = null,
+    isRatingInActionsRow: Boolean = false,
 ) {
     when (state) {
         is TxHistoryDetailsUM.SingleAsset -> SingleAssetContent(state = state, modifier = modifier)
@@ -38,6 +41,7 @@ internal fun TxHistoryDetailsContent(
             state = state,
             modifier = modifier,
             ratingContent = ratingContent,
+            isRatingInActionsRow = isRatingInActionsRow,
         )
     }
 }
@@ -60,6 +64,14 @@ private fun SingleAssetContent(state: TxHistoryDetailsUM.SingleAsset, modifier: 
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            )
+        }
+        state.explanation?.let { explanation ->
+            TxHistoryDetailsExplanation(
+                state = explanation,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
             )
         }
         TxHistoryDetailsStatusBanner(
@@ -140,6 +152,7 @@ private fun TwoAssetsContent(
     state: TxHistoryDetailsUM.TwoAssets,
     modifier: Modifier = Modifier,
     ratingContent: (@Composable (Modifier) -> Unit)? = null,
+    isRatingInActionsRow: Boolean = false,
 ) {
     val from = state.from
     val to = state.to
@@ -169,7 +182,7 @@ private fun TwoAssetsContent(
         // already-rated deal, which draws nothing, costs no gap. The last card stays composed for the exit animation.
         val lastRatingContent = rememberLastNonNull(ratingContent)
         AnimatedVisibility(
-            visible = ratingContent != null,
+            visible = ratingContent != null && !isRatingInActionsRow,
             enter = fadeIn(animationSpec = tween(delayMillis = 300)) + expandVertically(expandFrom = Alignment.Top),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -187,6 +200,10 @@ private fun TwoAssetsContent(
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         )
+        val ratingButton = ratingContent.takeIf { isRatingInActionsRow }
+        if (state.getHelpButton == null && isRatingInActionsRow) {
+            ActionsRow(ratingContent = ratingButton, getHelpButton = null)
+        }
         // Bottom "Go to provider" / "Go to verification" CTA — only on a provider-actionable terminal with a link.
         state.providerButton?.let { providerButton ->
             TangemButton(
@@ -196,6 +213,38 @@ private fun TwoAssetsContent(
                 variant = TangemButton.Variant.Primary,
                 text = providerButton.text,
                 onClick = providerButton.onClick,
+            )
+        }
+        state.getHelpButton?.let { helpButton ->
+            ActionsRow(ratingContent = ratingButton, getHelpButton = helpButton)
+        }
+    }
+}
+
+@Composable
+private fun ActionsRow(
+    ratingContent: (@Composable (Modifier) -> Unit)?,
+    getHelpButton: TxHistoryDetailsUM.GetHelpButtonUM?,
+) {
+    val lastRatingContent = rememberLastNonNull(ratingContent)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AnimatedVisibility(
+            visible = ratingContent != null,
+            modifier = Modifier.weight(1f),
+            enter = fadeIn(animationSpec = tween(delayMillis = 300)) + expandVertically(expandFrom = Alignment.Top),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            lastRatingContent?.invoke(Modifier.fillMaxWidth().padding(top = 16.dp))
+        }
+        getHelpButton?.let { button ->
+            TangemButton(
+                modifier = Modifier.weight(1f).padding(top = 16.dp),
+                variant = TangemButton.Variant.Secondary,
+                text = button.text,
+                onClick = button.onClick,
             )
         }
     }

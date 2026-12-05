@@ -13,7 +13,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 
 internal class TangemPayCardActivationComponent(
     private val appComponentContext: AppComponentContext,
-    params: Params,
+    private val params: Params,
 ) : AppComponentContext by appComponentContext, ComposableContentComponent {
 
     private val model: TangemPayCardActivationModel = getOrCreateModel(params)
@@ -22,11 +22,12 @@ internal class TangemPayCardActivationComponent(
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
         BackHandler(onBack = router::pop)
-        TangemPayCardActivationScreen(state = state, modifier = modifier)
+        TangemPayCardActivationScreen(state = state, modifier = modifier, isRedesigned = params.isRedesigned)
     }
 
     data class Params(
         val card: TangemPayCard,
         val userWalletId: UserWalletId,
+        val isRedesigned: Boolean = false,
     )
 }

@@ -88,6 +88,7 @@ internal class DefaultYieldSupplyEntryComponent @AssistedInject constructor(
                 apy = configuration.apy,
                 account = params.account,
                 isPromoEnabled = configuration.isPromoEnabled,
+                source = params.source,
             ),
         )
         is YieldSupplyEntryRoute.Active -> yieldSupplyActiveComponentFactory.create(

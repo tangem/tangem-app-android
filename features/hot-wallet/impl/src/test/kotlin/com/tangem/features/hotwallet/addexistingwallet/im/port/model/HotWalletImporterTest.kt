@@ -11,6 +11,7 @@ import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.crypto.bip39.Mnemonic
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
+import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.error.SaveWalletError
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -22,7 +23,6 @@ import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
 import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
 import com.tangem.hot.sdk.model.HotAuth
@@ -63,7 +63,6 @@ internal class HotWalletImporterTest {
     private val isWalletAlreadySavedUseCase: IsWalletAlreadySavedUseCase = mockk()
     private val getHotWalletAdditionRestrictionUseCase: GetHotWalletAdditionRestrictionUseCase = mockk()
     private val discardUnsavedHotWalletUseCase: DiscardUnsavedHotWalletUseCase = mockk()
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
     private val mnemonic: Mnemonic = mockk()
 
     private val importer = HotWalletImporter(
@@ -77,7 +76,6 @@ internal class HotWalletImporterTest {
         isWalletAlreadySavedUseCase = isWalletAlreadySavedUseCase,
         getHotWalletAdditionRestrictionUseCase = getHotWalletAdditionRestrictionUseCase,
         discardUnsavedHotWalletUseCase = discardUnsavedHotWalletUseCase,
-        hotWalletFeatureToggles = hotWalletFeatureToggles,
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 
@@ -87,7 +85,6 @@ internal class HotWalletImporterTest {
             tangemHotSdk,
             hotUserWalletBuilderFactory,
             hotUserWalletBuilder,
-            hotWalletFeatureToggles,
             saveUserWalletUseCase,
             syncWalletWithRemoteUseCase,
             isWalletAlreadySavedUseCase,
@@ -103,7 +100,6 @@ internal class HotWalletImporterTest {
         coEvery { hotUserWalletBuilder.build(any()) } returns USER_WALLET
         coEvery { discardUnsavedHotWalletUseCase(any()) } returns false
         coEvery { syncWalletWithRemoteUseCase(any()) } returns WalletSyncResult.AlreadyExists
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
     }
 
     @Nested
@@ -149,19 +145,6 @@ internal class HotWalletImporterTest {
             // Assert
             assertThat(actual).isEqualTo(HotWalletImportError.Unknown().left())
             coVerify(exactly = 0) { tangemHotSdk.importWallet(any(), any(), any()) }
-        }
-
-        @Test
-        fun `GIVEN toggle off AND already saved check fails WHEN materialize THEN import goes on`() = runTest {
-            // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            coEvery { isWalletAlreadySavedUseCase(mnemonic, null) } returns SaveWalletError.DataError(null).left()
-
-            // Act
-            val actual = importer.materialize(mnemonic, passphrase = null)
-
-            // Assert
-            assertThat(actual).isEqualTo(USER_WALLET.right())
         }
 
         @Test
@@ -220,19 +203,6 @@ internal class HotWalletImporterTest {
         }
 
         @Test
-        fun `GIVEN toggle off AND the limit check throws WHEN materialize THEN import goes on`() = runTest {
-            // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            coEvery { getHotWalletAdditionRestrictionUseCase() } throws IllegalStateException("wallets not loaded")
-
-            // Act
-            val actual = importer.materialize(mnemonic, passphrase = null)
-
-            // Assert
-            assertThat(actual).isEqualTo(USER_WALLET.right())
-        }
-
-        @Test
         fun `GIVEN new wallet below limit WHEN materialize THEN returns built wallet`() = runTest {
             // Act
             val actual = importer.materialize(mnemonic, passphrase = null, name = WALLET_NAME)
@@ -252,7 +222,7 @@ internal class HotWalletImporterTest {
         @ProvideTestModels
         fun `GIVEN save fails for unlisted wallet WHEN save THEN wallet discarded AND error mapped`(model: SaveErrorModel) = runTest {
             // Arrange
-            coEvery { saveUserWalletUseCase(any(), any(), any()) } returns model.saveError.left()
+            coEvery { saveUserWalletUseCase(any(), any(), any(), any()) } returns model.saveError.left()
 
             // Act
             val actual = importer.save(backgroundScope, USER_WALLET, isSeedPhraseBackedUp = true)
@@ -282,7 +252,7 @@ internal class HotWalletImporterTest {
         fun `GIVEN save throws for unlisted wallet WHEN save THEN wallet discarded AND Unknown`() = runTest {
             // Arrange
             val cause = IllegalStateException("save failed")
-            coEvery { saveUserWalletUseCase(any(), any(), any()) } throws cause
+            coEvery { saveUserWalletUseCase(any(), any(), any(), any()) } throws cause
 
             // Act
             val actual = importer.save(backgroundScope, USER_WALLET, isSeedPhraseBackedUp = true)
@@ -296,7 +266,7 @@ internal class HotWalletImporterTest {
         @Test
         fun `GIVEN DataError after wallet got listed WHEN save THEN Unknown AND no remote sync`() = runTest {
             // Arrange
-            coEvery { saveUserWalletUseCase(any(), any(), any()) } returns SaveWalletError.DataError(null).left()
+            coEvery { saveUserWalletUseCase(any(), any(), any(), any()) } returns SaveWalletError.DataError(null).left()
             coEvery { discardUnsavedHotWalletUseCase(HOT_WALLET_ID) } returns true
 
             // Act
@@ -308,16 +278,23 @@ internal class HotWalletImporterTest {
         }
 
         @Test
-        fun `GIVEN save succeeds WHEN save THEN wallet kept AND remote sync started`() = runTest {
+        fun `GIVEN save succeeds WHEN save THEN wallet kept as imported AND remote sync started`() = runTest {
             // Arrange
-            coEvery { saveUserWalletUseCase(any(), any(), any()) } returns Unit.right()
+            coEvery { saveUserWalletUseCase(any(), any(), any(), any()) } returns Unit.right()
 
             // Act
             val actual = importer.save(backgroundScope, USER_WALLET, isSeedPhraseBackedUp = true)
 
             // Assert
             assertThat(actual).isEqualTo(Unit.right())
-            coVerify(exactly = 1) { saveUserWalletUseCase(USER_WALLET.copy(isBackedUp = true), any(), any()) }
+            coVerify(exactly = 1) {
+                saveUserWalletUseCase(
+                    userWallet = USER_WALLET.copy(isBackedUp = true),
+                    canOverride = any(),
+                    analyticsSource = any(),
+                    mobileWalletOrigin = MobileWalletOrigin.Imported,
+                )
+            }
             coVerify(exactly = 1) { syncWalletWithRemoteUseCase(USER_WALLET.walletId) }
             coVerify(exactly = 0) { discardUnsavedHotWalletUseCase(any()) }
         }
@@ -330,7 +307,7 @@ internal class HotWalletImporterTest {
         @Test
         fun `GIVEN save cancelled WHEN import THEN imported wallet discarded`() = runTest {
             // Arrange
-            coEvery { saveUserWalletUseCase(any(), any(), any()) } throws CancellationException("left the screen")
+            coEvery { saveUserWalletUseCase(any(), any(), any(), any()) } throws CancellationException("left the screen")
 
             // Act
             val actual = runCatching {
@@ -347,7 +324,7 @@ internal class HotWalletImporterTest {
         fun `GIVEN the caller leaves during a save WHEN the save completes THEN wallet kept AND synced AND no result`() =
             runTest {
                 // Arrange
-                coEvery { saveUserWalletUseCase(any(), any(), any()) } coAnswers {
+                coEvery { saveUserWalletUseCase(any(), any(), any(), any()) } coAnswers {
                     delay(SAVE_DURATION_MS)
                     Unit.right()
                 }
@@ -376,7 +353,7 @@ internal class HotWalletImporterTest {
             // Arrange
             every { mnemonic.mnemonicComponents } returns List(SEED_PHRASE_LENGTH) { "word$it" }
             coEvery { appsFlyerRepository.getConversionData() } returns null
-            coEvery { saveUserWalletUseCase(any(), any(), any()) } returns Unit.right()
+            coEvery { saveUserWalletUseCase(any(), any(), any(), any()) } returns Unit.right()
             val sentEvents = mutableListOf<AnalyticsEvent>()
             every { analyticsEventHandler.send(capture(sentEvents)) } just runs
 

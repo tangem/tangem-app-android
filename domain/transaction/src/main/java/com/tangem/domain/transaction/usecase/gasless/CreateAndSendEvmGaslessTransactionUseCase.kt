@@ -48,6 +48,7 @@ import com.tangem.domain.transaction.models.GaslessFeePlan
 import com.tangem.domain.transaction.models.GaslessTransactionData
 import com.tangem.domain.transaction.models.GaslessYieldWithdraw
 import com.tangem.domain.transaction.models.TransactionFeeExtended
+import com.tangem.domain.transaction.usecase.TransactionSignerProvider
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import java.math.BigInteger
 
@@ -56,7 +57,7 @@ class CreateAndSendEvmGaslessTransactionUseCase(
     private val singleAccountListSupplier: SingleAccountListSupplier,
     private val nonPortfolioCurrenciesProvider: NonPortfolioCurrenciesProvider,
     private val gaslessTransactionRepository: GaslessTransactionRepository,
-    private val gaslessSignerProvider: GaslessSignerProvider,
+    private val signerProvider: TransactionSignerProvider,
 ) {
 
     suspend operator fun invoke(
@@ -301,7 +302,7 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         walletManager: WalletManager,
         hashesToOperate: HashesToOperate,
     ): HashesToOperate {
-        val signer = gaslessSignerProvider(userWallet)
+        val signer = signerProvider(userWallet)
         val hashesToSign = listOf(hashesToOperate.eip712Hash, hashesToOperate.eip7702Hash)
 
         return when (val signerResult = signer.sign(hashesToSign, walletManager.wallet.publicKey)) {

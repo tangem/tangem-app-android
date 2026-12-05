@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.presentation.wallet.state.transformers
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.ds.image.DeviceIconUM
-import com.tangem.core.ui.ds.message.TangemMessageEffect
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.wallet.presentation.wallet.domain.NotificationsBalanceState
@@ -479,7 +478,7 @@ internal class SetWarningsTransformerTest {
         val devCard = WalletNotificationUM.DevCard
         val usedOutdatedData = WalletNotificationUM.UsedOutdatedData
         val finishWalletActivation = WalletNotificationUM.FinishWalletActivation(
-            messageEffect = TangemMessageEffect.None,
+            isCritical = false,
             isBackupExists = false,
             onClick = {},
         )

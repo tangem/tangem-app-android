@@ -1,14 +1,18 @@
 package com.tangem.core.navigation.impl.share
 
 import android.app.PendingIntent
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.core.content.FileProvider
 import com.tangem.core.decompose.utils.ForegroundActivityProvider
 import com.tangem.core.decompose.utils.withForegroundActivity
 import com.tangem.core.navigation.share.ShareManager
+import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,6 +38,21 @@ internal class IntentShareManager @Inject constructor(
                 shareResultSender(context = activity, text = text).intentSender,
             )
             activity.startActivity(chooser)
+        }
+    }
+
+    override fun shareFile(file: File, mimeType: String) {
+        foregroundActivityProvider.withForegroundActivity { activity ->
+            runCatching {
+                val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file)
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = mimeType
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newRawUri(file.name, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                activity.startActivity(Intent.createChooser(intent, null))
+            }.onFailure { TangemLogger.e("Failed to share file ${file.name}", it) }
         }
     }
 

@@ -72,6 +72,7 @@ internal fun createPolymarketMarket(
     orderIndex: Int = 0,
     outcomes: List<PolymarketOutcome> = listOf(createPolymarketOutcome()),
     version: PolymarketMarketVersion = PolymarketMarketVersion.V1,
+    sportsMarketType: String? = null,
 ): PolymarketMarket = PolymarketMarket(
     id = id,
     conditionId = conditionId,
@@ -95,6 +96,7 @@ internal fun createPolymarketMarket(
     orderIndex = orderIndex,
     outcomes = outcomes,
     version = version,
+    sportsMarketType = sportsMarketType,
 )
 
 internal fun createPolymarketOutcome(

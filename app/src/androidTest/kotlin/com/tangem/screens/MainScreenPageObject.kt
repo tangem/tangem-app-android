@@ -127,6 +127,19 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
         }
     }
 
+    fun expandHeader() {
+        if (isActionButtonsRowDisplayed()) return
+        screenContainer {
+            performTouchInput { swipeDown(startY = visibleSize.height * 0.3f, endY = visibleSize.height * 0.8f) }
+        }
+    }
+
+    private fun isActionButtonsRowDisplayed(): Boolean = runCatching {
+        semanticsProvider.onAllNodes(withTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON), useUnmergedTree = true)
+            .onFirst()
+            .assertIsDisplayed()
+    }.isSuccess
+
     /** Scrolls to [accountName] via ScrollToIndex semantics, not a touch swipe — a bottom-edge drag is stolen by the Markets sheet's nested scroll. The account row is clickable, so it merges its title: match the row's own text, not a descendant. */
     @OptIn(ExperimentalTestApi::class)
     fun scrollToAccount(accountName: String) {
@@ -778,6 +791,15 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
         return lazyList.child {
             hasTestTag(MainScreenTestTags.ACCOUNT_LIST_ITEM)
             hasAnyDescendant(withText(accountName))
+            useUnmergedTree = true
+        }
+    }
+
+    fun findAccountSectionByNameAndDescription(accountName: String, description: String): KNode {
+        return lazyList.child {
+            hasTestTag(MainScreenTestTags.ACCOUNT_LIST_ITEM)
+            hasAnyDescendant(withText(accountName))
+            hasAnyDescendant(withText(description))
             useUnmergedTree = true
         }
     }

@@ -1,0 +1,54 @@
+plugins {
+    alias(deps.plugins.android.library)
+    alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.hilt.android)
+    id("configuration")
+}
+
+android {
+    namespace = "com.tangem.features.earn.vault.impl"
+}
+
+dependencies {
+    /** Feature */
+    implementation(projects.features.earn.api)
+    implementation(projects.features.earn.product.api)
+
+    /** Libs */
+    implementation(projects.libs.blockchainSdk)
+
+    /** Core */
+    implementation(projects.core.res)
+    implementation(projects.core.ui)
+    implementation(projects.core.utils)
+
+    /** Domain */
+    implementation(projects.domain.account)
+    implementation(projects.domain.core)
+    implementation(projects.domain.earnVault)
+    implementation(projects.domain.earnVault.models)
+    implementation(projects.domain.models)
+    implementation(projects.domain.networks)
+    implementation(projects.domain.quotes)
+    implementation(projects.domain.transaction)
+    implementation(projects.domain.transaction.models)
+    implementation(projects.domain.wallets)
+
+    /** SDK */
+    implementation(tangemDeps.blockchain)
+
+    /** Kotlin */
+    implementation(deps.arrow.core)
+    implementation(deps.kotlin.coroutines)
+    implementation(deps.kotlin.datetime)
+
+    /** DI */
+    implementation(deps.hilt.android)
+    kapt(deps.hilt.kapt)
+
+    /** Tests */
+    testImplementation(projects.test.core)
+    testImplementation(projects.common.test)
+    testImplementation(tangemDeps.card.core)
+}

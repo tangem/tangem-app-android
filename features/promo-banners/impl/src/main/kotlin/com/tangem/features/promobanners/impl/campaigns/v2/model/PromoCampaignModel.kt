@@ -51,7 +51,6 @@ import com.tangem.features.promobanners.impl.campaigns.v2.entity.PromoCampaignSt
 import com.tangem.features.promobanners.impl.campaigns.v2.entity.PromoCampaignUM
 import com.tangem.features.promobanners.impl.campaigns.v2.entity.PromoSelectedAccountUM
 import com.tangem.features.promobanners.impl.repository.PromoBannersRepository
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -80,7 +79,6 @@ internal class PromoCampaignModel @Inject constructor(
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     @GlobalUiMessageSender private val messageSender: UiMessageSender,
-    private val walletFeatureToggles: WalletFeatureToggles,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
@@ -354,18 +352,14 @@ internal class PromoCampaignModel @Inject constructor(
                     )
                 },
             ).convert(result.currency)
-            val selectedTokenRow = if (walletFeatureToggles.isRedesignedTokenRowsEnabled) {
-                TokenRowStateConverter(appCurrency).convert(
-                    currencyStatus = result.currency,
-                    onClick = null,
-                    subtitle = resourceReference(
-                        R.string.domain_receive_assets_onboarding_network_name,
-                        wrappedList(result.currency.currency.network.name),
-                    ),
-                )
-            } else {
-                null
-            }
+            val selectedTokenRow = TokenRowStateConverter(appCurrency).convert(
+                currencyStatus = result.currency,
+                onClick = null,
+                subtitle = resourceReference(
+                    R.string.domain_receive_assets_onboarding_network_name,
+                    wrappedList(result.currency.currency.network.name),
+                ),
+            )
 
             uiState.update { state ->
                 state.copy(

@@ -1,11 +1,10 @@
 package com.tangem.features.tangempay.deeplink
 
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.account.MoneyAccountStatusValue
@@ -22,6 +21,9 @@ import com.tangem.domain.tangempay.model.TangemPayPushNotificationType
 import com.tangem.domain.tangempay.model.action
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.SelectWalletUseCase
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.firstOrNull
@@ -53,23 +55,23 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
 
         scope.launch {
             val userWalletId = walletId?.let(UserWalletId::fromHexOrNull) ?: run {
-                router.popTo(AppRoute.Wallet)
+                router.popTo(WalletFeatureEntry)
                 return@launch
             }
             val userWallet = getUserWalletUseCase(userWalletId).getOrNull()
             if (userWallet == null || userWallet.isLocked) {
-                router.popTo(AppRoute.Wallet)
+                router.popTo(WalletFeatureEntry)
                 return@launch
             }
             if (selectWalletUseCase(userWalletId).getOrNull() == null) {
-                router.popTo(AppRoute.Wallet)
+                router.popTo(WalletFeatureEntry)
                 return@launch
             }
 
             val pushAction = pushType?.let { buildPushAction(type = it, payload = payload) }
 
             router.popTo(
-                route = AppRoute.Wallet,
+                route = WalletFeatureEntry,
                 onComplete = {
                     walletDeepLinkActionTrigger.selectWallet(userWalletId)
                     when (pushAction) {
@@ -142,7 +144,7 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
                 .firstOrNull()
                 ?: return@launch
             router.push(
-                route = AppRoute.TangemPayDetails(
+                route = TangemPayDetailsFeatureEntry(
                     status = paymentAccountStatus,
                     initialRoute = initialRoute,
                 ),
@@ -157,15 +159,15 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
         }
     }
 
-    private suspend fun resolveKycAdditionalInfoRoute(walletId: UserWalletId): AppRoute? {
+    private suspend fun resolveKycAdditionalInfoRoute(walletId: UserWalletId): FeatureEntry? {
         paymentAccountStatusFetcher(PaymentAccountStatusFetcher.Params(walletId))
         val payment = paymentAccountSupplier(userWalletId = walletId).firstOrNull()
         val loadedPayment = payment?.value as? PaymentAccountStatusValue.Loaded
-        val paymentRoute = payment?.let { AppRoute.TangemPayDetails(status = it, isOpenedFromKycPush = true) }
+        val paymentRoute = payment?.let { TangemPayDetailsFeatureEntry(status = it, isOpenedFromKycPush = true) }
 
         return when {
             loadedPayment?.isPaymentAccountIssuing == false -> paymentRoute
-            refreshAndCheckMoneyAccount(walletId) -> AppRoute.MoneyAccountDetails(
+            refreshAndCheckMoneyAccount(walletId) -> MoneyAccountDetailsFeatureEntry(
                 userWalletId = walletId,
                 isOpenedFromKycPush = true,
             )
@@ -179,3 +181,5 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
         return moneyAccountStatusSupplier(walletId).firstOrNull()?.value is MoneyAccountStatusValue.Account
     }
 }
+
+private const val CUSTOMER_ID_KEY = "customer_id"

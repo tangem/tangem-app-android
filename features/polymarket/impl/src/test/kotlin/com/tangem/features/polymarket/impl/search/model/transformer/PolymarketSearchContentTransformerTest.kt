@@ -36,7 +36,9 @@ internal class PolymarketSearchContentTransformerTest {
     ): PolymarketSearchUM = PolymarketSearchContentTransformer(
         batchListState = state,
         isQueryActive = isQueryActive,
-        eventUMConverter = PolymarketEventUMConverter(onEventClick = {}, onOutcomeClick = { _, _, _ -> }, isPhaseTwoEnabled = false),
+        eventUMConverter = PolymarketEventUMConverter(
+            onEventClick = {}, onOutcomeClick = { _, _, _ -> }, isPhaseTwoEnabled = false, isSportsEnabled = false,
+        ),
         onReloadClick = { reloadClicks++ },
         onNextPageRetryClick = { nextPageRetryClicks++ },
     ).transform(prevState = PREV_STATE)

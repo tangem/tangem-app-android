@@ -1,7 +1,6 @@
 package com.tangem.features.jointaccount.creation.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -19,10 +18,12 @@ import com.tangem.domain.jointaccount.usecase.CreateJointAccountUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
@@ -100,6 +101,7 @@ internal class JointAccountCreationModel @Inject constructor(
             // Dismissing the card session is not a failure: the form stays as it was
             JointAccountFlowError.UserCancelled -> Unit
             JointAccountCreationError.ExistingAccountNotFound,
+            JointAccountCreationError.IndexTakenByAnotherAccount,
             is JointAccountFlowError.InvalidDerivationIndex,
             -> {
                 logger.e(messageString = "Joint account creation failed: $error")
@@ -116,8 +118,11 @@ internal class JointAccountCreationModel @Inject constructor(
     /** The wallet stays under the members screen, so closing it lands on the wallet instead of leaving the app */
     private fun openMembers(userWalletId: UserWalletId, cryptoAccountId: String) {
         router.replaceAll(
-            AppRoute.Wallet,
-            AppRoute.JointAccountMembers(userWalletId = userWalletId, cryptoAccountId = cryptoAccountId),
+            WalletFeatureEntry,
+            JointAccountFeatureEntry.JointAccountMembers(
+                userWalletId = userWalletId,
+                cryptoAccountId = cryptoAccountId,
+            ),
         )
     }
 
