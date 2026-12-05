@@ -17,6 +17,7 @@ import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWi
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.DetailRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeeRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeesUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.PoweredByUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RateLockUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCardUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RouteUM
@@ -249,10 +250,12 @@ internal object TangemPayBankWithdrawPreviewData {
             ),
             fees = FeesUM(
                 rows = persistentListOf(
-                    FeeRowUM(label = stringReference("SEPA"), value = "€1.00"),
-                    FeeRowUM(label = stringReference("Base network"), value = "~€0.03"),
+                    FeeRowUM(label = stringReference("Transaction Fee (0%)"), value = "€0"),
+                    FeeRowUM(label = stringReference("Banking Fee (SEPA)"), value = "€1"),
+                    FeeRowUM(label = stringReference("Network Fee"), value = "~€0.03"),
                 ),
                 total = "€1.03",
+                poweredBy = PoweredByUM(provider = "MoonPay", onClick = {}),
             ),
             sendingSummary = stringReference("Fees include SEPA service charge and estimated network fee"),
         ),

@@ -82,6 +82,13 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
     data class FeesUM(
         val rows: ImmutableList<FeeRowUM>,
         val total: String?,
+        val poweredBy: PoweredByUM? = null,
+    )
+
+    @Immutable
+    data class PoweredByUM(
+        val provider: String,
+        val onClick: () -> Unit,
     )
 
     /** [Hidden] when the device clock cannot be trusted to time the lock, so the quote shows without a countdown. */
