@@ -3,6 +3,7 @@ package com.tangem.data.moneyaccount.repository
 import arrow.core.Either
 import arrow.core.raise.either
 import com.tangem.common.core.TangemSdkError
+import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncStrict
 import com.tangem.domain.models.wallet.UserWalletId
@@ -27,11 +28,15 @@ internal class DefaultMoneyAccountActivationRepository @Inject constructor(
 
     override suspend fun activateMoneyAccount(
         userWalletId: UserWalletId,
+        derivationPath: DerivationPath,
     ): Either<MoneyAccountActivationError, MoneyAccountDepositCredentials> = withContext(dispatchers.io) {
         either {
             val userWallet = runSuspendCatching { userWalletsListRepository.getSyncStrict(userWalletId) }
                 .getOrElse { raise(it.toActivationError()) }
-            val activationData = authDataSource.produceMoneyAccountData(userWallet)
+            val activationData = authDataSource.produceMoneyAccountData(
+                userWallet = userWallet,
+                derivationPath = derivationPath,
+            )
                 .mapLeft { it.toActivationError() }
                 .bind()
 

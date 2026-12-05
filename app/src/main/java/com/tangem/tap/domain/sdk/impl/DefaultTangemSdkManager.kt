@@ -68,7 +68,7 @@ internal class DefaultTangemSdkManager(
     private val cardSdkConfigRepository: CardSdkConfigRepository,
     private val resources: Resources,
     private val tangemPayChallengeTask: TangemPayGenerateAddressAndSignChallengeTask,
-    private val tangemPayMoneyAccountTask: TangemPayGenerateMoneyAccountAddressTask,
+    private val tangemPayMoneyAccountTaskFactory: TangemPayGenerateMoneyAccountAddressTask.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val analyticsErrorHandler: AnalyticsErrorHandler,
     private val cardContextInterceptorFactory: CardContextInterceptor.Factory,
@@ -640,10 +640,11 @@ internal class DefaultTangemSdkManager(
     }
 
     override suspend fun tangemPayProduceMoneyAccountData(
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, MoneyAccountActivationData> {
         val result = runTaskAsyncReturnOnMain(
-            runnable = tangemPayMoneyAccountTask,
+            runnable = tangemPayMoneyAccountTaskFactory.create(moneyAccountDerivationPath = derivationPath),
             cardId = null,
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
             preflightReadFilter = preflightReadFilter,

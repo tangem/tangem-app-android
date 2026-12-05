@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.model.IssueMoneyAccountError
 import com.tangem.domain.moneyaccount.model.MoneyAccountActivationError
@@ -50,7 +51,7 @@ internal class IssueMoneyAccountUseCaseTest {
     @Test
     fun `GIVEN activation succeeds WHEN invoke THEN banking account issue order is created and status polling started`() = runTest {
         // Arrange
-        coEvery { activateMoneyAccountUseCase(USER_WALLET_ID) } returns CREDENTIALS.right()
+        coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns CREDENTIALS.right()
         coEvery { orderRepository.createOrder(USER_WALLET_ID, any(), any()) } returns mockk<TangemPayOrder>().right()
 
         // Act
@@ -73,7 +74,7 @@ internal class IssueMoneyAccountUseCaseTest {
     fun `GIVEN activation fails WHEN invoke THEN mapped error and no order created`(model: ActivationErrorModel) =
         runTest {
             // Arrange
-            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID) } returns model.activationError.left()
+            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns model.activationError.left()
 
             // Act
             val actual = useCase(USER_WALLET_ID)
@@ -86,7 +87,7 @@ internal class IssueMoneyAccountUseCaseTest {
     @Test
     fun `GIVEN order creation fails WHEN invoke THEN failed`() = runTest {
         // Arrange
-        coEvery { activateMoneyAccountUseCase(USER_WALLET_ID) } returns CREDENTIALS.right()
+        coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns CREDENTIALS.right()
         coEvery {
             orderRepository.createOrder(USER_WALLET_ID, any(), any())
         } returns TangemPayApiError.Unspecified.left()

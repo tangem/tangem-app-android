@@ -171,6 +171,7 @@ interface TangemSdkManager {
     ): Either<Throwable, TangemPayInitialData>
 
     suspend fun tangemPayProduceMoneyAccountData(
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, MoneyAccountActivationData>
 
