@@ -130,7 +130,7 @@ private fun statusRows(
 } else {
     {
         rows.fastForEachIndexed { index, row ->
-            BankWithdrawStatusRow(label = row.label, value = row.value, divider = index < rows.lastIndex)
+            BankWithdrawStatusRow(label = row.label, value = row.value.orEmpty(), divider = index < rows.lastIndex)
         }
     }
 }
