@@ -16,7 +16,6 @@ import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import com.tangem.utils.retryer.Retryer
 import com.tangem.utils.retryer.RetryerPool
@@ -37,7 +36,6 @@ class UserTokensSaverTest {
     private val enricher: UserTokensResponseAddressesEnricher = mockk()
     private val walletServerBinder: WalletServerBinder = mockk()
     private val eTagsStore: ETagsStore = mockk(relaxUnitFun = true)
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles = mockk()
     private val walletTokensLocalStore: WalletTokensLocalStore = mockk(relaxUnitFun = true)
     private val supportedAccountTypes: SupportedAccountTypes = mockk { every { query } returns SUPPORTED_TYPES }
     private val pushTokensRetryerPool: RetryerPool = mockk(relaxed = true)
@@ -50,7 +48,6 @@ class UserTokensSaverTest {
         walletServerBinder = walletServerBinder,
         pushTokensRetryerPool = pushTokensRetryerPool,
         walletAccountsETags = WalletAccountsETags(eTagsStore = eTagsStore),
-        jointAccountFeatureToggles = jointAccountFeatureToggles,
         walletTokensLocalStore = walletTokensLocalStore,
         supportedAccountTypes = supportedAccountTypes,
     )
@@ -63,11 +60,9 @@ class UserTokensSaverTest {
             enricher,
             walletServerBinder,
             eTagsStore,
-            jointAccountFeatureToggles,
             walletTokensLocalStore,
             pushTokensRetryerPool,
         )
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
         coEvery { eTagsStore.getSyncOrNull(any(), any()) } returns null
     }
 
@@ -143,12 +138,11 @@ class UserTokensSaverTest {
     }
 
     @Test
-    fun `GIVEN joint toggle on and stored etag WHEN push THEN if-match sent and refreshed from the response`() =
+    fun `GIVEN stored etag WHEN push THEN if-match sent and refreshed from the response`() =
         runTest {
             // Arrange
             val userWalletId = UserWalletId("1234567890abcdef")
             stubUserWallet(userWalletId)
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
             coEvery {
                 eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts)
             } returns STALE_ETAG
@@ -175,7 +169,6 @@ class UserTokensSaverTest {
         // Arrange
         val userWalletId = UserWalletId("1234567890abcdef")
         stubUserWallet(userWalletId)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns STALE_ETAG
 
         val response = createResponse(tokens = listOf(createToken()))
@@ -195,7 +188,6 @@ class UserTokensSaverTest {
         // Arrange
         val userWalletId = UserWalletId("1234567890abcdef")
         stubUserWallet(userWalletId)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery {
             eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts)
         } returnsMany listOf(STALE_ETAG, FRESH_ETAG)
@@ -227,32 +219,10 @@ class UserTokensSaverTest {
     }
 
     @Test
-    fun `GIVEN joint toggle off WHEN write returns 412 THEN no recovery and the push fails`() = runTest {
-        // Arrange
-        val userWalletId = UserWalletId("1234567890abcdef")
-        stubUserWallet(userWalletId)
-
-        val response = createResponse(tokens = listOf(createToken()))
-        var onFailSendCalled = false
-        coEvery { enricher(userWalletId, response) } returns response
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returns preconditionFailed()
-
-        // Act
-        userTokensSaver.push(userWalletId = userWalletId, response = response, onFailSend = { onFailSendCalled = true })
-
-        // Assert
-        coVerify(exactly = 0) {
-            tangemTechApi.getWalletAccountsV2(walletId = any(), eTag = any(), supportedAccountTypes = any())
-        }
-        assert(onFailSendCalled) { "onFailSend callback should be called when 412 recovery is disabled" }
-    }
-
-    @Test
     fun `GIVEN wallet rebound after 404 WHEN retry hits 412 THEN merge recovery still applies`() = runTest {
         // Arrange
         val userWalletId = UserWalletId("1234567890abcdef")
         stubUserWallet(userWalletId)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns STALE_ETAG
 
         val token = createToken()
@@ -289,7 +259,6 @@ class UserTokensSaverTest {
             // Arrange
             val userWalletId = UserWalletId("1234567890abcdef")
             stubUserWallet(userWalletId)
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
             coEvery {
                 eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts)
             } returnsMany listOf(STALE_ETAG, FRESH_ETAG)
@@ -321,7 +290,6 @@ class UserTokensSaverTest {
         // Arrange
         val userWalletId = UserWalletId("1234567890abcdef")
         stubUserWallet(userWalletId)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns STALE_ETAG
 
         val response = createResponse(tokens = listOf(createToken()))
@@ -347,7 +315,6 @@ class UserTokensSaverTest {
         // Arrange
         val userWalletId = UserWalletId("1234567890abcdef")
         stubUserWallet(userWalletId)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns STALE_ETAG
 
         val response = createResponse(tokens = listOf(createToken()))
@@ -478,7 +445,6 @@ class UserTokensSaverTest {
         // Arrange
         val userWalletId = UserWalletId("1234567890abcdef")
         stubUserWallet(userWalletId)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns FRESH_ETAG
         val response = createResponse(tokens = listOf(createToken()))
         coEvery { enricher(userWalletId, response) } returns response
@@ -497,7 +463,6 @@ class UserTokensSaverTest {
             // Arrange
             val userWalletId = UserWalletId("1234567890abcdef")
             stubUserWallet(userWalletId)
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
             coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns STALE_ETAG
             val response = createResponse(tokens = listOf(createToken()))
             coEvery { enricher(userWalletId, response) } returns response
@@ -527,7 +492,6 @@ class UserTokensSaverTest {
         mergedWriteResult: ApiResponse<Unit>,
     ): UserTokensResponse {
         stubUserWallet(userWalletId)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery {
             eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts)
         } returnsMany listOf(STALE_ETAG, FRESH_ETAG)

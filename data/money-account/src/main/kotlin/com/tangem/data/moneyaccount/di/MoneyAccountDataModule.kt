@@ -26,7 +26,6 @@ import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
 import com.tangem.domain.models.currency.balance.BalanceContributionProvider
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceFetcher
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceProvider
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusProducer
@@ -280,12 +279,10 @@ internal interface MoneyAccountDataModule {
         fun provideGetBankDetailsUseCase(
             onboardingRepository: OnboardingRepository,
             getOnrampFeesUseCase: GetOnrampFeesUseCase,
-            moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
         ): GetBankDetailsUseCase {
             return GetBankDetailsUseCase(
                 onboardingRepository = onboardingRepository,
                 getOnrampFeesUseCase = getOnrampFeesUseCase,
-                moneyAccountFeatureToggles = moneyAccountFeatureToggles,
             )
         }
 

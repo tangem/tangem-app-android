@@ -8,7 +8,6 @@ import com.tangem.core.navigation.Router
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
-import com.tangem.features.callprotection.impl.CallProtectionFeatureToggles
 import com.tangem.features.callprotection.impl.analytics.CallProtectionAnalyticsEvent
 import com.tangem.features.callprotection.impl.detector.ActiveCallDetector
 import com.tangem.features.callprotection.impl.ui.state.CallProtectionUM
@@ -21,8 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -35,7 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 internal class CallProtectionModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val activeCallDetector: ActiveCallDetector,
-    private val featureToggles: CallProtectionFeatureToggles,
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase,
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
     private val router: Router,
@@ -54,10 +50,7 @@ internal class CallProtectionModel @Inject constructor(
         ),
     )
 
-    // The toggle is re-read on every subscription, so the Tester Menu switch applies once the app is reopened
-    private val isCallActive: Flow<Boolean> = flow {
-        if (featureToggles.isCallProtectionEnabled) emitAll(activeCallDetector.isCallActive) else emit(false)
-    }
+    private val isCallActive: Flow<Boolean> = activeCallDetector.isCallActive
         .distinctUntilChanged()
         .onEach { isCallActive ->
             if (isCallActive) {

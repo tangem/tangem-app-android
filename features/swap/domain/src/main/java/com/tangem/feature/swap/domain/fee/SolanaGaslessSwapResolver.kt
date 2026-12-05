@@ -25,7 +25,6 @@ import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
 import com.tangem.feature.swap.domain.models.domain.SwapDataModel
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
-import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.lib.crypto.BlockchainUtils.SOLANA_TRANSACTION_SIZE_THRESHOLD_BYTES
 import com.tangem.lib.crypto.BlockchainUtils.isSolana
 import com.tangem.utils.logging.TangemLogger
@@ -39,12 +38,10 @@ import javax.inject.Inject
  * Decides whether the fee of a Solana swap can be sponsored, and by whom.
  * Calling the fee-payer route doubles as the availability check: it fails while the service has Solana switched off
  * or rejects the api key. The sponsored tx is then simulated, because the backend rejects a tx it cannot carry only
- * after the user has signed. Rent for a new token account comes from the user unless the sponsor is allowed to pay it
- * (`isSolanaGaslessRentEnabled`); the simulation catches what the user cannot fund. A swap worth less than
- * [MIN_SPONSORED_AMOUNT_USD] is never sponsored (`isSolanaGaslessMinSwapAmountEnabled`).
+ * after the user has signed. The sponsor pays the rent for a new token account of a DEX swap; the simulation catches
+ * what the user cannot fund. A swap worth less than [MIN_SPONSORED_AMOUNT_USD] is never sponsored.
  */
 internal class SolanaGaslessSwapResolver @Inject constructor(
-    private val swapFeatureToggles: SwapFeatureToggles,
     private val solanaGaslessTransactionRepository: SolanaGaslessTransactionRepository,
     private val getFeePaidCryptoCurrencyStatusSyncUseCase: GetFeePaidCryptoCurrencyStatusSyncUseCase,
     private val quotesRepository: QuotesRepository,
@@ -85,7 +82,6 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
         // The sponsor pays only the network fee: a bridge fee would still come from the user's SOL, behind a $0 fee
         if (dexTransaction.otherNativeFeeWei?.signum() == 1) return null
         val txData = dexTransaction.txData
-        val isRentSponsored = swapFeatureToggles.isSolanaGaslessRentEnabled
 
         // A single fee load asks several times for the same quote; each ask would re-parse and log it, and the
         // simulation is a node round trip
@@ -93,8 +89,6 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
             val key = Resolution.Key(
                 userWalletId = fromSwapCurrencyStatus.userWalletId,
                 txData = txData,
-                isRentSponsored = isRentSponsored,
-                isMinAmountRequired = swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled,
             )
             // Cached per quote, so a rate move after the sponsored fee was picked does not refuse it at send
             lastResolution?.takeIf { it.key == key }?.let { return@withLock it.sponsorship }
@@ -113,7 +107,7 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
             GaslessProtocolData.Solana(
                 feePayer = feePayer,
                 network = fromSwapCurrencyStatus.currency.network,
-                isRentSponsored = isRentSponsored,
+                isRentSponsored = true,
             )
                 .takeIf { simulates(fromSwapCurrencyStatus, transaction, it) }
                 .also { lastResolution = Resolution(key = key, sponsorship = it) }
@@ -150,13 +144,11 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
         }
 
     // Swapping from SOL itself means wrapping it into a rent-paying wSOL account the user cannot fund
-    private fun isSponsorable(fromCurrency: CryptoCurrency): Boolean = swapFeatureToggles.isSolanaGaslessEnabled &&
-        fromCurrency is CryptoCurrency.Token &&
-        isSolana(fromCurrency.network.rawId)
+    private fun isSponsorable(fromCurrency: CryptoCurrency): Boolean =
+        fromCurrency is CryptoCurrency.Token && isSolana(fromCurrency.network.rawId)
 
     /** Null without a USD rate, as then the amount cannot be shown to reach the minimum. */
     private suspend fun reachesMinSponsoredAmount(fromCurrency: CryptoCurrency, fromAmount: BigDecimal): Boolean? {
-        if (!swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled) return true
         val rawCurrencyId = fromCurrency.id.rawCurrencyId
         val quote = rawCurrencyId?.let { quotesRepository.getMultiQuoteSyncOrNull(setOf(it)) }
             ?.firstOrNull()?.value as? QuoteStatus.Data
@@ -224,12 +216,7 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
     }
 
     private data class Resolution(val key: Key, val sponsorship: GaslessProtocolData.Solana?) {
-        data class Key(
-            val userWalletId: UserWalletId,
-            val txData: String,
-            val isRentSponsored: Boolean,
-            val isMinAmountRequired: Boolean,
-        )
+        data class Key(val userWalletId: UserWalletId, val txData: String)
     }
 
     private companion object {

@@ -10,7 +10,6 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -1384,29 +1383,6 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
             ErrorHoldModel(holdMillis = 1_000, expectedEvents = 1),
         )
 
-        @Test
-        fun `GIVEN MXN toggle off WHEN saved entry opens and an error is held THEN legacy screen event only`() =
-            runTest {
-                // Arrange
-                val model = createModel(
-                    draft = BankWithdrawDraft(entry = BankWithdrawEntry.Saved("acc-1")),
-                    sourceAccount = moneyAccount,
-                    options = bankWithdrawOptions(),
-                    dispatchers = createTestingCoroutineDispatcherProvider(),
-                    isMxnEnabled = false,
-                )
-                runCurrent()
-
-                // Act
-                model.content().amount.onValueChange("0.5")
-                advanceTimeBy(ERROR_HOLD_MILLIS)
-                runCurrent()
-
-                // Assert
-                verifySequence { analytics.send(MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = null)) }
-                model.onDestroy()
-            }
-
         @ParameterizedTest
         @MethodSource("amountErrorCases")
         fun `GIVEN money account WHEN typed amounts stay on screen THEN each error entry reported with its reason`(
@@ -1604,15 +1580,11 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
         isBalanceHidden: Boolean = false,
         sourceAccount: BankWithdrawSourceAccount = paymentAccount,
         dispatchers: TestingCoroutineDispatcherProvider = this.dispatchers,
-        isMxnEnabled: Boolean = true,
         isSavedAccountsLoaded: Boolean = true,
     ): TangemPayBankWithdrawAmountModel {
         draftFlow = MutableStateFlow(draft)
         optionsFlow = MutableStateFlow(options)
         savedAccountsLoadedFlow = MutableStateFlow(isSavedAccountsLoaded)
-        val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk {
-            every { this@mockk.isMxnEnabled } returns isMxnEnabled
-        }
         return TangemPayBankWithdrawAmountModel(
             paramsContainer = MutableParamsContainer(
                 TangemPayBankWithdrawAmountComponent.Params(
@@ -1627,10 +1599,9 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
             ),
             dispatchers = dispatchers,
             router = router,
-            withdrawAnalyticsFactory = withdrawAnalyticsFactory(moneyAccountFeatureToggles),
+            withdrawAnalyticsFactory = withdrawAnalyticsFactory(),
             getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(isBalanceHidden) },
             networkFeeLoader = networkFeeLoader,
-            moneyAccountFeatureToggles = moneyAccountFeatureToggles,
         ).destroyAfterTest().also { it.onScreenVisibilityChanged(isVisible = true) }
     }
 

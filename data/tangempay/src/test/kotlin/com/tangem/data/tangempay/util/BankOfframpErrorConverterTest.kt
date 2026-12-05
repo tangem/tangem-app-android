@@ -7,7 +7,6 @@ import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class BankOfframpErrorConverterTest {
@@ -19,7 +18,7 @@ internal class BankOfframpErrorConverterTest {
     ) {
         // Act
         val actual = BankOfframpErrorConverter.convert(
-            BankOfframpErrorConverter.Input(error = model.error, operation = "createQuote", isMxnEnabled = true),
+            BankOfframpErrorConverter.Input(error = model.error, operation = "createQuote"),
         )
 
         // Assert
@@ -27,34 +26,13 @@ internal class BankOfframpErrorConverterTest {
         assertThat(actual.errorCode).isEqualTo(model.expectedCode)
     }
 
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN MXN off and an error named for MXN WHEN converted THEN unknown error keeping the universal code`(
-        model: NamedErrorModel,
-    ) {
-        // Act
-        val actual = BankOfframpErrorConverter.convert(
-            BankOfframpErrorConverter.Input(error = model.error, operation = "createRoute", isMxnEnabled = false),
-        )
-
-        // Assert
-        val unknown = actual as BankOfframpError.Unknown
-        assertThat(unknown.cause).hasMessageThat().isEqualTo("Bank off-ramp createRoute failed: ${model.error}")
-        assertThat(unknown.isOutcomeUnknown).isFalse()
-        assertThat(unknown.errorCode).isEqualTo(model.expectedCode)
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN unsupported configuration code WHEN converted THEN unsupported configuration error`(
-        isMxnEnabled: Boolean,
-    ) {
+    @Test
+    fun `GIVEN unsupported configuration code WHEN converted THEN unsupported configuration error`() {
         // Act
         val actual = BankOfframpErrorConverter.convert(
             BankOfframpErrorConverter.Input(
                 error = TangemPayApiError.BankOfframpUnsupportedConfiguration,
                 operation = "createOrder",
-                isMxnEnabled = isMxnEnabled,
             ),
         )
 
@@ -63,34 +41,17 @@ internal class BankOfframpErrorConverterTest {
     }
 
     @Test
-    fun `GIVEN MXN on and the bad request code WHEN converted THEN bad request error keeping the code`() {
+    fun `GIVEN the bad request code WHEN converted THEN bad request error keeping the code`() {
         // Act
         val actual = BankOfframpErrorConverter.convert(
             BankOfframpErrorConverter.Input(
                 error = TangemPayApiError.Unknown(errorCode = 104130100),
                 operation = "createQuote",
-                isMxnEnabled = true,
             ),
         )
 
         // Assert
         assertThat(actual).isEqualTo(BankOfframpError.BadRequest)
-        assertThat(actual.errorCode).isEqualTo(104130100)
-    }
-
-    @Test
-    fun `GIVEN MXN off and the bad request code WHEN converted THEN unknown error keeping the code`() {
-        // Act
-        val actual = BankOfframpErrorConverter.convert(
-            BankOfframpErrorConverter.Input(
-                error = TangemPayApiError.Unknown(errorCode = 104130100),
-                operation = "createQuote",
-                isMxnEnabled = false,
-            ),
-        )
-
-        // Assert
-        assertThat(actual).isInstanceOf(BankOfframpError.Unknown::class.java)
         assertThat(actual.errorCode).isEqualTo(104130100)
     }
 
@@ -101,7 +62,6 @@ internal class BankOfframpErrorConverterTest {
             BankOfframpErrorConverter.Input(
                 error = TangemPayApiError.CustomerIsBlocked,
                 operation = "cancelOrder",
-                isMxnEnabled = true,
             ),
         )
 
@@ -122,7 +82,6 @@ internal class BankOfframpErrorConverterTest {
             BankOfframpErrorConverter.Input(
                 error = TangemPayApiError.ServerUnavailable,
                 operation = "createOrder",
-                isMxnEnabled = true,
             ),
         )
 

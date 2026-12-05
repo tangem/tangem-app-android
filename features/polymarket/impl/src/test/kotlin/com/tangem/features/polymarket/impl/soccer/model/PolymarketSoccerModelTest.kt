@@ -843,15 +843,12 @@ internal class PolymarketSoccerModelTest {
         model.onDestroy()
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN the soccer match toggle on WHEN a match loads THEN the chart and its history follow the event charts toggle`(
-        chartsEnabled: Boolean,
-    ) = runTest {
+    @Test
+    fun `GIVEN the soccer match toggle on WHEN a match loads THEN the chart and its history are loaded`() = runTest {
         // Arrange
         val card = threeWayCard().let { it.copy(markets = it.markets.map { m -> m.copy(volume = null) }) }
         coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
-        val model = createModel(chartsEnabled = chartsEnabled)
+        val model = createModel()
 
         // Act
         model.onResume()
@@ -862,8 +859,8 @@ internal class PolymarketSoccerModelTest {
 
         // Assert
         assertThat(state).isInstanceOf(PolymarketSoccerUM.Content::class.java)
-        assertThat(isChartShown).isEqualTo(chartsEnabled)
-        coVerify(exactly = if (chartsEnabled) 1 else 0) { getHistory.getSoccerHistory(any(), any(), any()) }
+        assertThat(isChartShown).isTrue()
+        coVerify(exactly = 1) { getHistory.getSoccerHistory(any(), any(), any()) }
     }
 
     @Test
@@ -1001,7 +998,6 @@ internal class PolymarketSoccerModelTest {
 
     private fun TestScope.createModel(
         enabled: Boolean = true,
-        chartsEnabled: Boolean = true,
         sport: PolymarketMatchSport = PolymarketMatchSport.SOCCER,
         fastOrders: Boolean = false,
         analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
@@ -1032,7 +1028,6 @@ internal class PolymarketSoccerModelTest {
             val isSoccer = sport == PolymarketMatchSport.SOCCER
             every { isPolymarketSoccerMatchEnabled } returns (enabled && isSoccer)
             every { isPolymarketAmericanFootballMatchEnabled } returns (enabled && !isSoccer)
-            every { isPolymarketEventChartsEnabled } returns chartsEnabled
             every { isPolymarketFastOrdersEnabled } returns fastOrders
         },
         analyticsEventHandler = analyticsEventHandler,

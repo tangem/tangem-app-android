@@ -14,7 +14,6 @@ import com.tangem.core.ui.ds2.modal.TangemModalContentUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.NoMailAppError
@@ -32,7 +31,6 @@ import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.features.tangempay.component.TangemPayKycStatusComponent
 import com.tangem.features.tangempay.component.TangemPayKycStatusComponent.Status
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
-import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
@@ -50,8 +48,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.params.ParameterizedTest
 import java.io.File
 
 internal class TangemPayKycStatusModelTest {
@@ -59,7 +55,6 @@ internal class TangemPayKycStatusModelTest {
     private val onboardingRepository: OnboardingRepository = mockk()
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher = mockk()
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
-    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
     private val uiMessageSender: UiMessageSender = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val callback: TangemPayKycStatusComponent.ModelCallback = mockk(relaxUnitFun = true)
@@ -71,14 +66,12 @@ internal class TangemPayKycStatusModelTest {
             onboardingRepository,
             paymentAccountStatusFetcher,
             sendFeedbackEmailUseCase,
-            feedbackFeatureToggles,
             uiMessageSender,
             analyticsEventHandler,
             callback,
         )
         messages.clear()
         every { uiMessageSender.send(capture(messages)) } just runs
-        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
         coEvery { onboardingRepository.disableTangemPay(any()) } returns TangemPayApiError.UnknownWithoutCode.left()
     }
 
@@ -170,7 +163,6 @@ internal class TangemPayKycStatusModelTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Rejected {
 
         @Test
@@ -219,13 +211,9 @@ internal class TangemPayKycStatusModelTest {
             model.onDestroy()
         }
 
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN pay support routing toggle WHEN go to support clicked THEN support events sent and email routed`(
-            supportModel: SupportModel,
-        ) = runTest {
+        @Test
+        fun `GIVEN rejected kyc WHEN go to support clicked THEN support events sent and email routed`() = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns supportModel.isRoutingEnabled
             val model = createModel(this, Status.Rejected(CUSTOMER_ID))
 
             // Act
@@ -235,7 +223,10 @@ internal class TangemPayKycStatusModelTest {
             // Assert
             verify(exactly = 1) {
                 analyticsEventHandler.send(
-                    match { it.id == "[Basic] Request Support" && it.params == supportModel.expectedParams },
+                    match {
+                        it.id == "[Basic] Request Support" &&
+                            it.params == mapOf("Source" to "kyc_rejected_popup", "Destination" to "desk")
+                    },
                 )
             }
             verify(exactly = 1) {
@@ -253,7 +244,11 @@ internal class TangemPayKycStatusModelTest {
                         walletMetaInfo = WalletMetaInfo(userWalletId = MockAccounts.userWalletId),
                         customerId = CUSTOMER_ID,
                     ),
-                    paySupportContext = supportModel.expectedContext,
+                    paySupportContext = PaySupportContext(
+                        source = PaySupportSource.KYC_REJECTED_POPUP,
+                        customerId = CUSTOMER_ID,
+                        details = emptyList(),
+                    ),
                 )
             }
             verify(exactly = 1) { callback.onKycStatusClosed() }
@@ -264,7 +259,6 @@ internal class TangemPayKycStatusModelTest {
         fun `GIVEN no mail app WHEN go to support clicked THEN pay support sheet opened and closed only after it`() =
             runTest {
                 // Arrange
-                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
                 coEvery { sendFeedbackEmailUseCase(any(), any()) } returns
                     NoMailAppError(address = SUPPORT_ADDRESS, attachment = File("log.zip")).left()
                 val model = createModel(this, Status.Rejected(CUSTOMER_ID))
@@ -290,23 +284,6 @@ internal class TangemPayKycStatusModelTest {
                 verify(exactly = 1) { callback.onKycStatusClosed() }
                 model.onDestroy()
             }
-
-        private fun provideTestModels() = listOf(
-            SupportModel(
-                isRoutingEnabled = true,
-                expectedParams = mapOf("Source" to "kyc_rejected_popup", "Destination" to "desk"),
-                expectedContext = PaySupportContext(
-                    source = PaySupportSource.KYC_REJECTED_POPUP,
-                    customerId = CUSTOMER_ID,
-                    details = emptyList(),
-                ),
-            ),
-            SupportModel(
-                isRoutingEnabled = false,
-                expectedParams = mapOf("Source" to "Tangem Pay"),
-                expectedContext = null,
-            ),
-        )
     }
 
     @Test
@@ -345,15 +322,9 @@ internal class TangemPayKycStatusModelTest {
         onboardingRepository = onboardingRepository,
         paymentAccountStatusFetcher = paymentAccountStatusFetcher,
         sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
-        paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
+        paySupportRouting = PaySupportRouting(),
         uiMessageSender = uiMessageSender,
         analyticsEventHandler = analyticsEventHandler,
-    )
-
-    data class SupportModel(
-        val isRoutingEnabled: Boolean,
-        val expectedParams: Map<String, String>,
-        val expectedContext: PaySupportContext?,
     )
 
     private companion object {

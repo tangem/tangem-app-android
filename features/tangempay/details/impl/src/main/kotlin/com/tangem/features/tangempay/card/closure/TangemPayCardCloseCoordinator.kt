@@ -2,8 +2,6 @@ package com.tangem.features.tangempay.card.closure
 
 import arrow.core.Either
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.TextReference
@@ -77,10 +75,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
             customerId = card.customerId,
             card = card.card,
         )
-        analytics.send(
-            paySupportContext?.toRequestSupportEvent()
-                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-        )
+        analytics.send(paySupportContext.toRequestSupportEvent())
         val customerId = card.customerId ?: return
         appCoroutineScope.launch {
             sendFeedbackEmailUseCase(

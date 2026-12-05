@@ -28,7 +28,6 @@ internal class MoneyAccountContributionsResolver @Inject constructor(
     private val contributionProviders: List<@JvmSuppressWildcards BalanceContributionProvider>,
     private val multiNetworkStatusSupplier: MultiNetworkStatusSupplier,
     private val userWalletsListRepository: UserWalletsListRepository,
-    private val policy: MoneyAccountContributionPolicy,
 ) {
 
     /**
@@ -40,7 +39,7 @@ internal class MoneyAccountContributionsResolver @Inject constructor(
         val balance = account?.balance
         val userWallet = userWalletsListRepository.getSyncOrNull(userWalletId)
 
-        if (!policy.isEnabled || balance == null || userWallet == null) return flowOf(value)
+        if (balance == null || userWallet == null) return flowOf(value)
 
         val currency = account.cryptoCurrency
 

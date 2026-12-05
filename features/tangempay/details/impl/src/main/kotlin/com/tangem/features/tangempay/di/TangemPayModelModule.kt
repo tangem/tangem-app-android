@@ -10,7 +10,6 @@ import com.tangem.features.tangempay.addfunds.va.bank.TangemPayBankingDetailsErr
 import com.tangem.features.tangempay.campaign.TangemPayCampaignIssueCardModel
 import com.tangem.features.tangempay.card.activation.TangemPayCardActivationModel
 import com.tangem.features.tangempay.card.closure.TangemPayCloseCardConfirmModel
-import com.tangem.features.tangempay.card.closure.TangemPayCloseCardModel
 import com.tangem.features.tangempay.card.details.TangemPayCardPageModel
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToWalletModel
 import com.tangem.features.tangempay.card.issue.TangemPayIssueAdditionalCardModel
@@ -132,11 +131,6 @@ internal interface TangemPayModelModule {
     @IntoMap
     @ClassKey(TangemPayReissueCardModel::class)
     fun bindTangemPayReissueCardModel(model: TangemPayReissueCardModel): Model
-
-    @Binds
-    @IntoMap
-    @ClassKey(TangemPayCloseCardModel::class)
-    fun bindTangemPayCloseCardModel(model: TangemPayCloseCardModel): Model
 
     @Binds
     @IntoMap

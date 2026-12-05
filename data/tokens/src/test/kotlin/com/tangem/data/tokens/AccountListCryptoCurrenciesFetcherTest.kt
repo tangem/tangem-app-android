@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import arrow.core.right
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class AccountListCryptoCurrenciesFetcherTest {
@@ -27,31 +26,27 @@ internal class AccountListCryptoCurrenciesFetcherTest {
     private val userWalletsListRepository: UserWalletsListRepository = mockk(relaxUnitFun = true)
     private val walletAccountsFetcher: WalletAccountsFetcher = mockk(relaxUnitFun = true)
     private val singleJointAccountListFetcher: SingleJointAccountListFetcher = mockk()
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles = mockk()
     private val dispatchers = TestingCoroutineDispatcherProvider()
 
     private val fetcher = AccountListCryptoCurrenciesFetcher(
         userWalletsListRepository = userWalletsListRepository,
         walletAccountsFetcher = walletAccountsFetcher,
         singleJointAccountListFetcher = singleJointAccountListFetcher,
-        jointAccountFeatureToggles = jointAccountFeatureToggles,
         dispatchers = dispatchers,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(userWalletsListRepository, walletAccountsFetcher, singleJointAccountListFetcher, jointAccountFeatureToggles)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
+        clearMocks(userWalletsListRepository, walletAccountsFetcher, singleJointAccountListFetcher)
+        coEvery { singleJointAccountListFetcher(any<SingleJointAccountListFetcher.Params>()) } returns Unit.right()
     }
 
     @Test
-    fun `GIVEN joint accounts enabled WHEN invoke THEN the joint accounts are fetched along with the accounts`() = runTest {
+    fun `GIVEN multi-currency wallet WHEN invoke THEN the joint accounts are fetched along with the accounts`() = runTest {
         // Arrange
         val params = MultiWalletAccountListFetcher.Params(userWalletId = userWalletId)
         givenMultiCurrencyWallet()
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery { walletAccountsFetcher.fetch(userWalletId = userWalletId) } returns mockk(relaxed = true)
-        coEvery { singleJointAccountListFetcher(SingleJointAccountListFetcher.Params(userWalletId)) } returns Unit.right()
 
         // Act
         val actual = fetcher(params)
@@ -69,7 +64,6 @@ internal class AccountListCryptoCurrenciesFetcherTest {
         // Arrange
         val params = MultiWalletAccountListFetcher.Params(userWalletId = userWalletId)
         givenMultiCurrencyWallet()
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery { walletAccountsFetcher.fetch(userWalletId = userWalletId) } returns mockk(relaxed = true)
         coEvery {
             singleJointAccountListFetcher(SingleJointAccountListFetcher.Params(userWalletId))
@@ -80,20 +74,6 @@ internal class AccountListCryptoCurrenciesFetcherTest {
 
         // Assert
         assertEitherRight(actual)
-    }
-
-    @Test
-    fun `GIVEN joint accounts disabled WHEN invoke THEN the joint accounts are not fetched`() = runTest {
-        // Arrange
-        val params = MultiWalletAccountListFetcher.Params(userWalletId = userWalletId)
-        givenMultiCurrencyWallet()
-        coEvery { walletAccountsFetcher.fetch(userWalletId = userWalletId) } returns mockk(relaxed = true)
-
-        // Act
-        fetcher(params)
-
-        // Assert
-        verify { singleJointAccountListFetcher wasNot Called }
     }
 
     private fun givenMultiCurrencyWallet() {

@@ -7,21 +7,18 @@ import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.BankDetails
 import com.tangem.domain.tangempay.model.CustomerInfo
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.usecase.GetOnrampFeesUseCase
-import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 class GetBankDetailsUseCase(
     private val onboardingRepository: OnboardingRepository,
     private val getOnrampFeesUseCase: GetOnrampFeesUseCase,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) {
 
     suspend operator fun invoke(
@@ -45,20 +42,8 @@ class GetBankDetailsUseCase(
 
     private suspend fun Raise<TangemPayApiError>.getMoneyAccountDetails(userWalletId: UserWalletId): BankDetails {
         val productInstanceId = getProductInstanceId(userWalletId) { it.moneyAccountProductInstance }
-        val credentials = if (moneyAccountFeatureToggles.isMxnEnabled) {
-            onboardingRepository.getAllBankCredentials(userWalletId, productInstanceId).bind()
-        } else {
-            getSingleRailCredentials(userWalletId, productInstanceId)
-        }
+        val credentials = onboardingRepository.getAllBankCredentials(userWalletId, productInstanceId).bind()
         return BankDetails(credentials = credentials, onrampFees = null)
-    }
-
-    @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED")
-    private suspend fun Raise<TangemPayApiError>.getSingleRailCredentials(
-        userWalletId: UserWalletId,
-        productInstanceId: String,
-    ): List<BankCredentials> {
-        return listOf(onboardingRepository.getBankCredentials(userWalletId, productInstanceId).bind())
     }
 
     private suspend fun Raise<TangemPayApiError>.getPaymentAccountDetails(userWalletId: UserWalletId): BankDetails {
