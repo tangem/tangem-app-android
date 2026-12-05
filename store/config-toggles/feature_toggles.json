@@ -8,10 +8,6 @@
         "version": "undefined"
     },
     {
-        "name": "TWI_1611_JOINT_ACCOUNT_ENABLED",
-        "version": "6.11"
-    },
-    {
         "name": "TWI_1785_JOINT_ACCOUNT_YIELD_MODE_ENABLED",
         "version": "undefined"
     },
@@ -36,24 +32,12 @@
         "version": "undefined"
     },
     {
-        "name": "TWI_1958_ADD_FUNDS_RECEIVE_STAGE_1_ENABLED",
-        "version": "6.11"
-    },
-    {
-        "name": "TWI_1958_ADD_FUNDS_RECEIVE_STAGE_2_ENABLED",
-        "version": "6.11"
-    },
-    {
         "name": "TWI_1898_NPS_SURVEY_ENABLED",
         "version": "undefined"
     },
     {
         "name": "TWI_1961_SHTORKA_AUTO_OPEN_ENABLED",
         "version": "undefined"
-    },
-    {
-        "name": "TWI_1821_PERMANENT_UPGRADE_BANNER_ENABLED",
-        "version": "6.11"
     },
     {
         "name": "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
@@ -82,10 +66,6 @@
     {
         "name": "AND_19401_XRPL_ACCOUNT_ACTIVATION_ENABLED",
         "version": "undefined"
-    },
-    {
-        "name": "TWI_1999_CALL_PROTECTION_ENABLED",
-        "version": "6.11"
     },
     {
         "name": "TWI_1975_MARKETS_CHARTS_CHANGE_BUTTON_ADD_FUNDS_ENABLED",

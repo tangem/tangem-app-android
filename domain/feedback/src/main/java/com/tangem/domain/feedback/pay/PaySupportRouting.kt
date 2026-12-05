@@ -1,6 +1,5 @@
 package com.tangem.domain.feedback.pay
 
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.tangempay.TangemPayCardState
@@ -9,7 +8,7 @@ import com.tangem.domain.models.tangempay.isAwaitingActivation
 import com.tangem.domain.models.tangempay.isFrozen
 import java.util.Locale
 
-class PaySupportRouting(private val featureToggles: FeedbackFeatureToggles) {
+class PaySupportRouting {
 
     @Suppress("LongParameterList")
     fun context(
@@ -20,9 +19,7 @@ class PaySupportRouting(private val featureToggles: FeedbackFeatureToggles) {
         plan: String? = null,
         isAccountDeactivated: Boolean = false,
         residency: TangemPayCustomerResidency? = null,
-    ): PaySupportContext? {
-        if (!featureToggles.isPaySupportRoutingEnabled) return null
-
+    ): PaySupportContext {
         val details = buildList {
             addAll(cardLines(card = card, cards = cards))
             if (plan != null) add("Plan: $plan")
@@ -36,7 +33,7 @@ class PaySupportRouting(private val featureToggles: FeedbackFeatureToggles) {
         source: PaySupportSource,
         status: PaymentAccountStatusValue,
         card: TangemPayCard? = null,
-    ): PaySupportContext? = when (status) {
+    ): PaySupportContext = when (status) {
         is PaymentAccountStatusValue.Loaded -> context(
             source = source,
             customerId = status.customerId,

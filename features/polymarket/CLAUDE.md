@@ -20,9 +20,6 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   socket or polling running. With a toggle off its part keeps the D1 REST presentation and the outcome click
   targets. Test both values at each integration boundary; reusable data and socket code may stay
   flag-independent and cold.
-- `TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED` alone switches the probability chart and its price-history requests
-  on the event and match screens, with D2 off too, as on iOS. The match screen itself stays under its sport's
-  toggle.
 - `TWI_1996_POLYMARKET_CRYPTO_UP_DOWN_ENABLED` alone switches the crypto Up/Down event screen with its price
   stream and quotes, as on iOS. An event is Up/Down by its `cryptoWindow`, never by `eventType`, which is
   `crypto` for every crypto event.

@@ -59,7 +59,6 @@ internal abstract class BasicAccountListSubscriber : BasicWalletSubscriber() {
                 isAccountsModeEnabled = isAccountMode,
                 isHotBackedUp = isHotBackedUp,
                 jointPendingOperations = jointPendingOperations,
-                isMoneyAccountYieldModeEnabled = accountDependencies.moneyAccountFeatureToggles.isYieldModeEnabled,
             ),
         )
     }

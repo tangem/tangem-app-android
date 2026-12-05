@@ -16,7 +16,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
@@ -35,7 +34,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,7 +47,6 @@ class DefaultJointAccountDeepLinkHandlerTest {
     private val expandedAccountsHolder: MainExpandedAccountsHolder = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
     private val walletDeepLinkActionTrigger: WalletDeepLinkActionTrigger = mockk()
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles = mockk()
     private val jointAccountCompromisedAlert: JointAccountCompromisedAlert = mockk {
         coEvery { showIfCompromised(userWalletId = any(), accountId = any()) } returns false
     }
@@ -58,11 +55,6 @@ class DefaultJointAccountDeepLinkHandlerTest {
 
     /** A well-formed (64-char hex) account id that never matches any created account. */
     private val notFoundAccountId = "f".repeat(64)
-
-    @BeforeEach
-    fun setUp() {
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
-    }
 
     @Test
     fun `GIVEN entry members WHEN handle deeplink THEN push JointAccountMembers`() = runTest {
@@ -351,29 +343,6 @@ class DefaultJointAccountDeepLinkHandlerTest {
     }
 
     @Test
-    fun `GIVEN feature toggle disabled WHEN handle deeplink THEN redirect to main without resolving wallet`() =
-        runTest {
-            // Arrange
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-            every { router.popTo(any<FeatureEntry>(), any()) } just Runs
-
-            // Act
-            createHandler(
-                scope = this,
-                queryParams = mapOf(
-                    "user_wallet_id" to "011",
-                    "account_id" to "account123",
-                    "entry" to JointAccountDeepLinkHandler.ENTRY_OVERVIEW,
-                ),
-            )
-            advanceUntilIdle()
-
-            // Assert
-            verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
-            coVerify(exactly = 0) { resolveAndSelectUserWalletUseCase(any()) }
-        }
-
-    @Test
     fun `GIVEN non-hex wallet id WHEN handle deeplink THEN pop to Wallet without resolving wallet`() = runTest {
         // Arrange
         every { router.popTo(any<FeatureEntry>(), any()) } just Runs
@@ -462,21 +431,6 @@ class DefaultJointAccountDeepLinkHandlerTest {
             verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
         }
 
-    @Test
-    fun `GIVEN feature toggle disabled WHEN handle the creation link THEN redirect to main`() = runTest {
-        // Arrange
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
-
-        // Act
-        createHandler(scope = this, queryParams = emptyMap(), host = CREATION_HOST, path = CREATION_PATH)
-        advanceUntilIdle()
-
-        // Assert
-        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
-        verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
-    }
-
     private fun mockUserWallet(userWalletId: UserWalletId) {
         val userWallet: UserWallet = mockk { every { walletId } returns userWalletId }
         coEvery { resolveAndSelectUserWalletUseCase(userWalletId) } returns userWallet
@@ -497,7 +451,6 @@ class DefaultJointAccountDeepLinkHandlerTest {
             expandedAccountsHolder = expandedAccountsHolder,
             analyticsEventHandler = analyticsEventHandler,
             walletDeepLinkActionTrigger = walletDeepLinkActionTrigger,
-            jointAccountFeatureToggles = jointAccountFeatureToggles,
             jointAccountCompromisedAlert = jointAccountCompromisedAlert,
         ).handle(
             request = DeepLinkRequest(

@@ -136,21 +136,6 @@ internal class PolymarketSoccerChartTest {
     }
 
     @Test
-    fun `GIVEN disabled toggle WHEN soccer loads THEN history is not requested`() = runTest {
-        // Arrange
-        val controller = controller(enabled = false)
-
-        // Act
-        controller.onResume()
-        controller.updateSoccer(event, emptyMap())
-        runCurrent()
-
-        // Assert
-        assertThat(controller.state.value).isNull()
-        coVerify(exactly = 0) { getHistory.getSoccerHistory(any(), any(), any()) }
-    }
-
-    @Test
     fun `GIVEN partial history failure WHEN quotes arrive THEN available series remain without retry storm`() = runTest {
         // Arrange
         coEvery { getHistory.getSoccerHistory(any(), any(), any()) } coAnswers {
@@ -636,8 +621,8 @@ internal class PolymarketSoccerChartTest {
         }
     }
 
-    private fun TestScope.controller(enabled: Boolean = true) = PolymarketEventChartController(
-        backgroundScope, getHistory, { NOW + testScheduler.currentTime }, enabled,
+    private fun TestScope.controller() = PolymarketEventChartController(
+        backgroundScope, getHistory, { NOW + testScheduler.currentTime },
     )
 
     private companion object { const val NOW = 1_790_000_000_000L }

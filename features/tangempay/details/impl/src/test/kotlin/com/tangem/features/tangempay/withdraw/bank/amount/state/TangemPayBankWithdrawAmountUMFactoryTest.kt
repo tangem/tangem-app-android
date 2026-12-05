@@ -30,7 +30,6 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -133,11 +132,10 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
         assertThat(sheet.networkFeeNote).isEqualTo(model.expectedNote)
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN route sheet WHEN create THEN the transfer method title only with MXN`(isMxnEnabled: Boolean) {
+    @Test
+    fun `GIVEN route sheet WHEN create THEN the transfer method title shown`() {
         // Arrange
-        val factory = createFactory(account = moneyAccount, isMxnEnabled = isMxnEnabled)
+        val factory = createFactory(account = moneyAccount)
 
         // Act
         val actual = factory.createWith(
@@ -146,12 +144,8 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
         ) as Content
 
         // Assert
-        val expectedTitle = if (isMxnEnabled) {
-            R.string.tangempay_withdraw_bank_choose_transfer_method
-        } else {
-            R.string.tangempay_withdraw_bank_select_route
-        }
-        assertThat((actual.sheet as SheetUM.Routes).title).isEqualTo(resourceReference(expectedTitle))
+        assertThat((actual.sheet as SheetUM.Routes).title)
+            .isEqualTo(resourceReference(R.string.tangempay_withdraw_bank_choose_transfer_method))
     }
 
     private fun provideRailFeeModels() = listOf(
@@ -268,14 +262,10 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
         val expected: TangemPayBankWithdrawAmountUM,
     )
 
-    private fun createFactory(
-        account: BankWithdrawSourceAccount,
-        isMxnEnabled: Boolean = true,
-    ) = TangemPayBankWithdrawAmountUMFactory(
+    private fun createFactory(account: BankWithdrawSourceAccount) = TangemPayBankWithdrawAmountUMFactory(
         step = TangemPayBankWithdrawInnerRoute.Amount,
         sourceAccount = account,
         callbacks = callbacks,
-        isMxnEnabled = isMxnEnabled,
     )
 
     private fun TangemPayBankWithdrawAmountUMFactory.createWith(

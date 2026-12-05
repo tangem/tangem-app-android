@@ -17,7 +17,7 @@ import java.math.BigDecimal
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class BankCredentialsConverterTest {
 
-    private val converter = BankCredentialsConverter(isDepositFeeRead = true)
+    private val converter = BankCredentialsConverter
 
     @Test
     fun `GIVEN full response WHEN convert THEN all fields mapped`() {
@@ -121,12 +121,9 @@ internal class BankCredentialsConverterTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN deposit fee or legacy fee WHEN convert THEN MXN reads only the deposit fee and off reads the legacy one`(
-        model: FeeModel,
-    ) {
+    fun `GIVEN deposit fee or legacy fee WHEN convert THEN only the deposit fee is read`(model: FeeModel) {
         // Act
-        val actual = BankCredentialsConverter(isDepositFeeRead = model.isMxnEnabled)
-            .convert(result(fee = model.fee, depositFee = model.depositFee))
+        val actual = converter.convert(result(fee = model.fee, depositFee = model.depositFee))
 
         // Assert
         assertThat(actual.depositFee).isEqualTo(model.expected)
@@ -273,40 +270,6 @@ internal class BankCredentialsConverterTest {
     )
 
     private fun provideTestModels() = listOf(
-        FeeModel(fee = legacyFee(type = "flat", amount = "1.00"), expected = fixedFee("1.00"), isMxnEnabled = false),
-        FeeModel(
-            fee = legacyFee(type = "PERCENTAGE", amount = "1"),
-            expected = percentageFee("1"),
-            isMxnEnabled = false,
-        ),
-        FeeModel(
-            fee = legacyFee(type = "variable", amount = "1.00"),
-            expected = percentageFee("1.00"),
-            isMxnEnabled = false,
-        ),
-        FeeModel(fee = legacyFee(type = "tiered", amount = "1.00"), expected = null, isMxnEnabled = false),
-        FeeModel(fee = legacyFee(type = null, amount = "1.00"), expected = null, isMxnEnabled = false),
-        FeeModel(fee = legacyFee(type = "flat", amount = null), expected = null, isMxnEnabled = false),
-        FeeModel(fee = legacyFee(type = "flat", amount = "n/a"), expected = null, isMxnEnabled = false),
-        FeeModel(fee = legacyFee(type = "ACH_ONRAMP", amount = "0.00"), expected = null, isMxnEnabled = false),
-        FeeModel(
-            fee = legacyFee(type = "variable", amount = "1.00"),
-            depositFee = sharedFee(
-                type = "ACH_ONRAMP",
-                calculationType = "PERCENTAGE",
-                amount = "1.00",
-                fixedAmount = "0.50",
-                currency = "USD",
-            ),
-            expected = percentageFee("1.00"),
-            isMxnEnabled = false,
-        ),
-        FeeModel(
-            fee = null,
-            depositFee = sharedFee(type = "ACH_ONRAMP", calculationType = "FIXED", amount = "0", currency = "USD"),
-            expected = null,
-            isMxnEnabled = false,
-        ),
         FeeModel(
             fee = legacyFee(type = "variable", amount = "1.00"),
             depositFee = sharedFee(
@@ -513,7 +476,6 @@ internal class BankCredentialsConverterTest {
         val fee: BankCredentialsResponse.LegacyFee?,
         val depositFee: FeesResponse.Fee? = null,
         val expected: BankCredentials.DepositFee?,
-        val isMxnEnabled: Boolean = true,
     )
 
     data class ExchangeRateModel(

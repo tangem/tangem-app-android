@@ -33,7 +33,6 @@ import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.tangempay.id
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
 import com.tangem.domain.tangempay.model.AccountFee
 import com.tangem.domain.tangempay.model.AccountFeeGroupType
@@ -73,7 +72,6 @@ internal class DefaultOnboardingRepository @Inject constructor(
     private val userPropertiesSender: TangemPayUserPropertiesSender,
     private val orderPoller: Lazy<OrderPoller>,
     private val ordersStore: OrdersStore,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
     private val kycAnalyticsSender: TangemPayKycAnalyticsSender,
 ) : OnboardingRepository {
 
@@ -158,7 +156,7 @@ internal class DefaultOnboardingRepository @Inject constructor(
             tangemPayApi.getBankCredentials(authHeader = authHeader, productInstanceId = productInstanceId)
         }.flatMap { response ->
             val result = response.result ?: return@flatMap TangemPayApiError.UnknownWithoutCode.left()
-            bankCredentialsConverter().convert(result).right()
+            BankCredentialsConverter.convert(result).right()
         }
     }
 
@@ -173,10 +171,11 @@ internal class DefaultOnboardingRepository @Inject constructor(
                 rails = ALL_RAILS,
             )
         }.flatMap { response ->
-            val converter = BankCredentialsConverter(isDepositFeeRead = true)
-            val credentials = response.result.orEmpty()
+            val credentials = response.result.orEmpty().asSequence()
                 .filter { result -> BANK_CREDENTIALS_TYPES.any { it.equals(result.type, ignoreCase = true) } }
-                .mapNotNull { result -> converter.convert(result).takeIf(BankCredentials::canTakeDeposits) }
+                .map(BankCredentialsConverter::convert)
+                .filter(BankCredentials::canTakeDeposits)
+                .toList()
             if (credentials.isEmpty()) TangemPayApiError.UnknownWithoutCode.left() else credentials.right()
         }
     }
@@ -194,7 +193,7 @@ internal class DefaultOnboardingRepository @Inject constructor(
             )
         }.flatMap { response ->
             val result = response.result ?: return@flatMap TangemPayApiError.UnknownWithoutCode.left()
-            result.mapNotNull(accountFeeConverter()::convert).right()
+            result.mapNotNull(AccountFeeConverter::convert).right()
         }
     }
 
@@ -308,11 +307,6 @@ internal class DefaultOnboardingRepository @Inject constructor(
             tangemPayStorage.storeVirtualAccountOrderFailed(customerWalletAddress, isFailed)
         }
     }
-
-    private fun bankCredentialsConverter() =
-        BankCredentialsConverter(isDepositFeeRead = moneyAccountFeatureToggles.isMxnEnabled)
-
-    private fun accountFeeConverter() = AccountFeeConverter(isFixedAmountRead = moneyAccountFeatureToggles.isMxnEnabled)
 
     private fun getUserWallet(userWalletId: UserWalletId): UserWallet {
         return userWalletsListRepository.userWallets.value?.firstOrNull { it.walletId == userWalletId }

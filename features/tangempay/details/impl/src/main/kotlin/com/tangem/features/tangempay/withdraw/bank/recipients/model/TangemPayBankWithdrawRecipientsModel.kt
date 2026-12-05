@@ -12,8 +12,8 @@ import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
+import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAnalytics
-import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSpeiAvailability
 import com.tangem.features.tangempay.withdraw.bank.recipients.TangemPayBankWithdrawRecipientsComponent
 import com.tangem.features.tangempay.withdraw.bank.recipients.state.TangemPayBankWithdrawRecipientsUM
 import com.tangem.features.tangempay.withdraw.bank.recipients.state.TangemPayBankWithdrawRecipientsUMFactory
@@ -36,7 +36,6 @@ internal class TangemPayBankWithdrawRecipientsModel @Inject constructor(
     private val router: Router,
     private val uiMessageSender: UiMessageSender,
     private val getBankAccountsUseCase: GetBankAccountsUseCase,
-    private val speiAvailability: BankWithdrawSpeiAvailability,
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
 ) : Model() {
 
@@ -72,7 +71,7 @@ internal class TangemPayBankWithdrawRecipientsModel @Inject constructor(
         modelScope.launch {
             getBankAccountsUseCase(
                 userWalletId = params.userWalletId,
-                includeSpeiRecipients = speiAvailability.isOffered(params.sourceAccount),
+                includeSpeiRecipients = params.sourceAccount is BankWithdrawSourceAccount.Money,
             ).fold(
                 ifLeft = ::closeOnLoadFailure,
                 ifRight = { accounts ->
