@@ -91,7 +91,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             recipientCards = draft.recipientDetails()?.let { details ->
                 createRecipientCards(
                     details = details,
-                    displayNames = draft.newRecipient.displayNames,
+                    values = draft.shownRecipientValues(details = details, countryNames = state.countryNames),
                     isEditable = draft.recipient == null && !state.isSending,
                 )
             } ?: persistentListOf(),
@@ -248,10 +248,9 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
 
     private fun createRecipientCards(
         details: BankAccountDetails,
-        displayNames: Map<BankWithdrawFormField, String>,
+        values: Map<BankWithdrawFormField, String>,
         isEditable: Boolean,
     ): ImmutableList<RecipientCardUM> {
-        val values = details.toFormValues()
         val recipientFields = BankWithdrawFormFields.recipientDetails(
             isBusiness = details.beneficiary is Beneficiary.Business,
             rail = details.rail,
@@ -266,10 +265,8 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         )
         return cards.mapNotNull { (fields, target) ->
             val rows = fields.mapNotNull { field ->
-                // Only a recipient added here carries names; a saved one comes back with codes and keeps them.
-                val shown = displayNames[field]?.takeIf(String::isNotBlank) ?: values[field]
                 // A saved recipient can come back missing a value, and an empty row reads as missing data.
-                shown
+                values[field]
                     ?.takeIf(String::isNotBlank)
                     ?.let { value -> DetailRowUM(label = field.label, value = value) }
             }
@@ -284,6 +281,35 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 },
             )
         }.toImmutableList()
+    }
+
+    /** A recipient added here shows the names picked in the form; a saved one comes back with codes instead. */
+    private fun BankWithdrawDraft.shownRecipientValues(
+        details: BankAccountDetails,
+        countryNames: Map<String, String>,
+    ): Map<BankWithdrawFormField, String> {
+        val values = details.toFormValues()
+        if (recipient == null) return values + newRecipient.displayNames.filterValues(String::isNotBlank)
+        return savedRecipientValues(values = values, rail = details.rail, countryNames = countryNames)
+    }
+
+    /**
+     * The country is named from the country picker's list. A SEPA holder's region outside the US is left out: it is
+     * typed in by hand, and the backend keeps a short code of its own for it ("Berlin" -> "BE", Ile-de-France -> "J")
+     * that no list names reliably, so the code would read as the region's name.
+     */
+    private fun savedRecipientValues(
+        values: Map<BankWithdrawFormField, String>,
+        rail: BankRail?,
+        countryNames: Map<String, String>,
+    ): Map<BankWithdrawFormField, String> {
+        val countryName = values[BankWithdrawFormField.Country]?.let { code -> countryNames[code.uppercase()] }
+        val isRegionCodeUnnamed = rail == BankRail.SEPA && !BankWithdrawFormFields.isUsRecipientCountry(values)
+        return buildMap {
+            putAll(values)
+            countryName?.let { put(BankWithdrawFormField.Country, it) }
+            if (isRegionCodeUnnamed) remove(BankWithdrawFormField.Region)
+        }
     }
 
     private fun createFailed(failure: PreviewFailure): TangemPayBankWithdrawPreviewUM.Failed = when (failure) {

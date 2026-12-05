@@ -10,6 +10,7 @@ import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.isColdWallet
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
@@ -63,6 +64,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     private val currentTimeProvider: CurrentTimeProvider,
+    private val getTangemPayCountriesUseCase: GetTangemPayCountriesUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawPreviewComponent.Params>()
@@ -125,6 +127,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
             .onEach(params.onQuoteShown)
             .launchIn(modelScope)
         requoteWhenLockRunsOut()
+        loadCountryNames()
         withdrawAnalytics.onConfirmationScreenOpened(params.draft.value)
         params.draft
             .map(BankWithdrawDraft::toOrderRequest)
@@ -141,6 +144,19 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         },
         ifRight = { wallet -> wallet.isColdWallet },
     )
+
+    /** Without the list a saved recipient's country stays a code: still true, only less readable. */
+    private fun loadCountryNames() {
+        modelScope.launch {
+            getTangemPayCountriesUseCase().fold(
+                ifLeft = { error -> TangemLogger.withTag(TAG).e("Failed to load country names: $error") },
+                ifRight = { countries ->
+                    val names = countries.associate { country -> country.code.uppercase() to country.name }
+                    state.update { it.copy(countryNames = names) }
+                },
+            )
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun lockedQuotes(): Flow<LockedQuote?> = completion.quote.flatMapLatest { quote ->

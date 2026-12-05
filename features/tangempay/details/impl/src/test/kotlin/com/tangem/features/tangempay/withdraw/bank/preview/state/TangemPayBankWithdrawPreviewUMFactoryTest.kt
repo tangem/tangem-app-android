@@ -15,6 +15,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
+import com.tangem.domain.tangempay.model.bankofframp.PostalAddress
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
@@ -578,6 +579,94 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             .inOrder()
     }
 
+    @ParameterizedTest
+    @MethodSource("provideSavedAddressModels")
+    fun `GIVEN saved recipient and country names WHEN create THEN country named and SEPA region code left out`(
+        model: SavedAddressModel,
+    ) {
+        // Arrange
+        val recipient = bankAccount(id = "acc-1", rail = model.rail).let { account ->
+            account.copy(
+                details = account.details.copy(
+                    beneficiaryAddress = PostalAddress(
+                        line1 = "Unter den Linden 1",
+                        line2 = null,
+                        city = "Berlin",
+                        region = model.region,
+                        postalCode = "10117",
+                        countryCode = model.countryCode,
+                    ),
+                ),
+            )
+        }
+
+        // Act
+        val actual = factory.create(
+            draft = savedDraft().copy(recipient = recipient),
+            state = PreviewState(countryNames = model.countryNames),
+        ) as Summary
+
+        // Assert
+        val addressLabels = setOf(BankWithdrawFormField.Country.label, BankWithdrawFormField.Region.label)
+        assertThat(actual.recipientCards.flatMap(RecipientCardUM::rows).filter { it.label in addressLabels })
+            .containsExactlyElementsIn(model.expected)
+            .inOrder()
+    }
+
+    private fun provideSavedAddressModels() = listOf(
+        SavedAddressModel(
+            rail = BankRail.SEPA,
+            countryCode = "DE",
+            region = "BE",
+            countryNames = mapOf("DE" to "Germany"),
+            expected = listOf(DetailRowUM(BankWithdrawFormField.Country.label, "Germany")),
+        ),
+        SavedAddressModel(
+            rail = BankRail.SEPA,
+            countryCode = "fr",
+            region = "J",
+            countryNames = mapOf("FR" to "France"),
+            expected = listOf(DetailRowUM(BankWithdrawFormField.Country.label, "France")),
+        ),
+        SavedAddressModel(
+            rail = BankRail.SEPA,
+            countryCode = "ES",
+            region = "MD",
+            countryNames = emptyMap(),
+            expected = listOf(DetailRowUM(BankWithdrawFormField.Country.label, "ES")),
+        ),
+        SavedAddressModel(
+            rail = BankRail.SEPA,
+            countryCode = "US",
+            region = "NY",
+            countryNames = mapOf("US" to "United States"),
+            expected = listOf(
+                DetailRowUM(BankWithdrawFormField.Country.label, "United States"),
+                DetailRowUM(BankWithdrawFormField.Region.label, "NY"),
+            ),
+        ),
+        SavedAddressModel(
+            rail = BankRail.ACH,
+            countryCode = "US",
+            region = "NY",
+            countryNames = mapOf("US" to "United States"),
+            expected = listOf(
+                DetailRowUM(BankWithdrawFormField.Country.label, "United States"),
+                DetailRowUM(BankWithdrawFormField.Region.label, "NY"),
+            ),
+        ),
+        SavedAddressModel(
+            rail = BankRail.WIRE,
+            countryCode = "DE",
+            region = "Bavaria",
+            countryNames = mapOf("DE" to "Germany"),
+            expected = listOf(
+                DetailRowUM(BankWithdrawFormField.Country.label, "Germany"),
+                DetailRowUM(BankWithdrawFormField.Region.label, "Bavaria"),
+            ),
+        ),
+    )
+
     @Test
     fun `GIVEN new recipient with a typed region WHEN create THEN the typed text shown`() {
         // Arrange
@@ -911,6 +1000,14 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         amount = BigDecimal("500"),
         source = bankWithdrawSource(),
         destination = offrampDestination(),
+    )
+
+    internal data class SavedAddressModel(
+        val rail: BankRail,
+        val countryCode: String,
+        val region: String,
+        val countryNames: Map<String, String>,
+        val expected: List<DetailRowUM>,
     )
 
     private companion object {
