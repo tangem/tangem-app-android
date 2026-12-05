@@ -13,11 +13,13 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
@@ -235,10 +237,14 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         removeFromInventoryUseCase(userWalletId = params.userWalletId, nftAddress = params.nftAddress)
             .onLeft { error -> TangemLogger.e("Unable to remove a sold collectible", error.cause) }
 
-        showSnackbar(
-            resourceReference(
-                id = R.string.collectibles_open_pack_sell_back_success,
-                formatArgs = wrappedList(offer.amount.formatUsd()),
+        messageSender.send(
+            TangemToastMessage(
+                label = resourceReference(
+                    id = R.string.collectibles_open_pack_sell_back_success,
+                    formatArgs = wrappedList(offer.amount.formatUsd()),
+                ),
+                appearance = TangemToast.Appearance.Success,
+                isClosable = false,
             ),
         )
         router.pop()
