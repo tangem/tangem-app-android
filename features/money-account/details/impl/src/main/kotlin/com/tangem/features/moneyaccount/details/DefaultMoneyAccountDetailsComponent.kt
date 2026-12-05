@@ -97,6 +97,7 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
                 sourceAccount = BankWithdrawSourceAccount.Money(
                     userWalletId = params.userWalletId,
                     productInstanceId = config.productInstanceId,
+                    currency = params.currency,
                 ),
             ),
         )

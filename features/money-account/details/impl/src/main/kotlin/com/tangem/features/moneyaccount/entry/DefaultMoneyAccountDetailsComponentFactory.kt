@@ -20,6 +20,7 @@ internal class DefaultMoneyAccountDetailsComponentFactory @Inject constructor(
             params = MoneyAccountDetailsComponent.Params(
                 userWalletId = entry.userWalletId,
                 isOpenedFromKycPush = entry.isOpenedFromKycPush,
+                currency = entry.currency,
             ),
         )
     }

@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.withdraw.bank.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -147,7 +148,11 @@ internal class BankWithdrawAnalyticsTest {
     inner class MoneyAccount {
 
         private val withdrawAnalytics = BankWithdrawAnalytics(
-            sourceAccount = BankWithdrawSourceAccount.Money(USER_WALLET_ID, productInstanceId = "instance-1"),
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                USER_WALLET_ID,
+                productInstanceId = "instance-1",
+                currency = MoneyAccountCurrency.USD,
+            ),
             analytics = analytics,
         )
 
