@@ -28,6 +28,8 @@ import com.tangem.features.earn.product.api.product.EarnProvider
 import com.tangem.features.earn.product.api.product.EarnSummaries
 import com.tangem.features.earn.product.api.session.EarnAction
 import com.tangem.features.earn.product.api.session.EarnFlowAction
+import com.tangem.features.earn.vault.impl.analytics.VAULT_ANALYTICS
+import com.tangem.features.earn.vault.impl.analytics.vaultAnalytics
 import com.tangem.features.earn.vault.impl.apy.VaultApyHistoryLoader
 import com.tangem.features.earn.vault.impl.session.VaultUnwrap
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
@@ -83,13 +85,15 @@ internal class VaultEarnProduct @Inject constructor(
         icon = ImageReference.Res(CoreUiR.drawable.ic_yield_32),
     )
 
-    override val analytics: EarnProductAnalytics = EarnProductAnalytics(category = "Vault", product = "Vault")
+    override val analytics: EarnProductAnalytics = VAULT_ANALYTICS
 
     override val hasVariants: Boolean = true
 
     /** The registry feeds the overview headline, so a switched-off product must stay silent */
     private val isOffered: Boolean
         get() = toggles.isGauntletVaultEnabled
+
+    override fun analytics(params: EarnProduct.Params): EarnProductAnalytics = vaultAnalytics(params)
 
     override fun flowAction(id: String): EarnFlowAction? = VaultUnwrap.takeIf { isOffered && id == it.id }
 

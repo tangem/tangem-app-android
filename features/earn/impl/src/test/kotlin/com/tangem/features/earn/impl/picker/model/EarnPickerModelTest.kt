@@ -10,14 +10,14 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.navigation.Route
-import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.media.RemoteClipCache
 import com.tangem.core.media.VideoFrameSize
 import com.tangem.core.media.VideoSurfaceState
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -37,6 +37,7 @@ import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.api.ui.EarnRowInfoUM
 import com.tangem.features.earn.flow.api.EarnDepositCapacity
 import com.tangem.features.earn.impl.R
+import com.tangem.features.earn.impl.VAULT_OFFER_ANALYTICS
 import com.tangem.features.earn.impl.analytics.EarnAddFundsSource
 import com.tangem.features.earn.impl.analytics.EarnPickerAnalyticsEvent
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
@@ -61,6 +62,8 @@ import com.tangem.features.earn.impl.picker.ui.state.EarnPickerUM
 import com.tangem.features.earn.impl.picker.ui.state.EarnPickerUM.ContentUM
 import com.tangem.features.earn.impl.picker.ui.state.EarnProductCardUM
 import com.tangem.features.earn.impl.widgets.calculator.EarnCalculatorComponent
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
 import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
@@ -1649,6 +1652,92 @@ internal class EarnPickerModelTest {
             }
 
         @Test
+        fun `GIVEN vault preselected WHEN first visible frame THEN Screen Opened carries the vault and its network`() =
+            runTest {
+                // Arrange
+                val vault = vaultWithOfferParams()
+                val frames = MutableStateFlow(frame(summary(lending), summary(vault, rate = "0.07")))
+
+                // Act
+                val model = createModel(frames = frames, products = listOf(lending, vault), preselected = vault.id)
+                advanceUntilIdle()
+
+                // Assert
+                val expected = EarnPickerAnalyticsEvent.ScreenOpened(
+                    source = EarnEntrySource.TokenPage,
+                    token = currency.symbol,
+                    product = "Vault",
+                    currentApy = "7.00",
+                    products = 2,
+                )
+                verify(exactly = 1) { analyticsEventHandler.send(expected.withOfferParams(VAULT_OFFER_ANALYTICS)) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN Lending chosen WHEN clicking Vault then Lending THEN only the Vault chip carries the vault params`() =
+            runTest {
+                // Arrange
+                val vault = vaultWithOfferParams()
+                val frames = MutableStateFlow(frame(summary(lending), summary(vault, rate = "0.07")))
+                val model = createModel(frames = frames, products = listOf(lending, vault), preselected = lending.id)
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.card("vault").onClick()
+                advanceUntilIdle()
+                model.uiState.value.card("lending").onClick()
+                advanceUntilIdle()
+
+                // Assert
+                verifyOrder {
+                    analyticsEventHandler.send(
+                        EarnPickerAnalyticsEvent.ProductChip(product = "Vault", position = 2, currentApy = "7.00")
+                            .withOfferParams(VAULT_OFFER_ANALYTICS),
+                    )
+                    analyticsEventHandler.send(
+                        EarnPickerAnalyticsEvent.ProductChip(product = "Lending", position = 1, currentApy = "5.00"),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN vault chosen WHEN onActionClick and onTabClick THEN Start Earning and Tab carry the vault params`() =
+            runTest {
+                // Arrange
+                val vault = vaultWithOfferParams()
+                val frames = MutableStateFlow(frame(summary(lending), summary(vault, rate = "0.07")))
+                val model = createModel(frames = frames, products = listOf(lending, vault), preselected = vault.id)
+                advanceUntilIdle()
+
+                // Act
+                model.onActionClick(vault.id, vault.readyState().primary.action)
+                model.uiState.value.ready().onTabClick(EarnPickerTab.Details)
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        EarnPickerAnalyticsEvent.StartEarning(product = "Vault", currentApy = "7.00")
+                            .withOfferParams(VAULT_OFFER_ANALYTICS),
+                    )
+                }
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        EarnPickerAnalyticsEvent.Tab(product = "Vault", tab = EarnPickerTab.Details)
+                            .withOfferParams(VAULT_OFFER_ANALYTICS),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        private fun vaultWithOfferParams() = PickerProduct(
+            delegate = createFakeEarnProduct(FakeEarnProductPreset.Vault),
+            initialState = readyState(FakeEarnProductPreset.Vault),
+            offerParams = VAULT_OFFER_ANALYTICS.params,
+        )
+
+        @Test
         fun `GIVEN Lending chosen WHEN clicking Lending THEN no ProductChip`() = runTest {
             // Arrange
             val frames = MutableStateFlow(frame(summary(lending), summary(vault)))
@@ -2408,7 +2497,11 @@ internal class EarnPickerModelTest {
         private val customState: Flow<EarnProductState>? = null,
         private val stateFactory: (() -> Flow<EarnProductState>)? = null,
         override val hasVariants: Boolean = false,
+        private val offerParams: Map<String, String> = emptyMap(),
     ) : EarnProduct by delegate {
+
+        override fun analytics(params: EarnProduct.Params): EarnProductAnalytics =
+            delegate.analytics.copy(params = offerParams)
 
         val stateFlow = MutableStateFlow(initialState)
 
