@@ -78,7 +78,7 @@ internal fun BankRouteRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            TangemBadge(text = eta, size = TangemBadge.Size.X6)
+            TangemBadge(text = eta, size = TangemBadge.Size.X6, maxLines = Int.MAX_VALUE)
         }
         if (fee == null) {
             BankWithdrawValueShimmer()
