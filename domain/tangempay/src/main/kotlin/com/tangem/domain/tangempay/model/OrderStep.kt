@@ -20,6 +20,7 @@ enum class OrderStep {
     ;
 
     companion object {
+        @Suppress("CyclomaticComplexMethod")
         fun fromString(value: String?) = when (value?.uppercase(Locale.US)) {
             "AWAITING_DEPOSIT" -> AWAITING_DEPOSIT
             "AWAITING_SIGNATURE" -> AWAITING_SIGNATURE
