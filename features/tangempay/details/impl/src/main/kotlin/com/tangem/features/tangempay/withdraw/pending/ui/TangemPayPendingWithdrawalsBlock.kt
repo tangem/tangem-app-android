@@ -41,6 +41,7 @@ import com.tangem.features.tangempay.withdraw.pending.state.TangemPayPendingWith
 import kotlinx.collections.immutable.persistentListOf
 
 private val BANNER_CORNER_RADIUS = 24.dp
+private const val RECIPIENT_MAX_LINES = 2
 
 @Composable
 internal fun TangemPayPendingWithdrawalsBlock(state: TangemPayPendingWithdrawalsUM, modifier: Modifier = Modifier) {
@@ -80,6 +81,7 @@ private fun PendingWithdrawalBanner(banner: PendingWithdrawalBannerUM, onDetails
                     text = banner.title.resolveReference(),
                     role = TangemRowTextRole.Title,
                     modifier = Modifier.weight(1f, fill = false),
+                    maxLines = Int.MAX_VALUE,
                 )
                 if (banner.isRecipientCheck) {
                     TangemLoader(
@@ -92,7 +94,13 @@ private fun PendingWithdrawalBanner(banner: PendingWithdrawalBannerUM, onDetails
                 }
             },
             subtitleSlot = banner.recipient?.let { recipient ->
-                { TangemRowText(text = recipient.resolveReference(), role = TangemRowTextRole.Subtitle) }
+                {
+                    TangemRowText(
+                        text = recipient.resolveReference(),
+                        role = TangemRowTextRole.Subtitle,
+                        maxLines = RECIPIENT_MAX_LINES,
+                    )
+                }
             },
             endSlot = { PendingWithdrawalTrailing(banner = banner, onDetailsClick = onDetailsClick) },
         )
