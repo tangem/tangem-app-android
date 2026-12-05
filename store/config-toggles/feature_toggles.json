@@ -17,15 +17,15 @@
     },
     {
         "name": "AND_19454_MCP_INTENTS_HISTORY_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_19455_MCP_WALLET_LINKING_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "TWI_1720_ALL_SERVICES_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_19514_CATEGORY_FILTERS_REDESIGN_ENABLED",
@@ -33,11 +33,11 @@
     },
     {
         "name": "TWI_1898_NPS_SURVEY_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "TWI_1961_SHTORKA_AUTO_OPEN_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
@@ -49,7 +49,7 @@
     },
     {
         "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "TWI_1940_SHOP_EXTRA_PROMO_CODES_ENABLED",

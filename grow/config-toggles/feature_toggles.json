@@ -33,7 +33,7 @@
     },
     {
         "name": "TWI_1881_POLYMARKET_FAST_ORDERS_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED",
@@ -57,23 +57,23 @@
     },
     {
         "name": "AND_19144_SWAP_RATE_EXPERIENCE_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_19145_SWAP_GET_HELP_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_19147_SWAP_FROM_AMOUNT_BEFORE_TO_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_19148_SWAP_LIQUIDITY_IMPACT_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_16208_SEND_WITH_SWAP_FEE_FOR_SENT_AMOUNT_ENABLED",
