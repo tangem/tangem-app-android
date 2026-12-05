@@ -22,7 +22,6 @@ import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tokens.model.details.NavigationAction
 import com.tangem.domain.yield.supply.models.YieldMarketToken
 import com.tangem.domain.yield.supply.models.YieldSupplyPendingStatus
@@ -59,7 +58,6 @@ internal class YieldSupplyEntryModelTest {
     private val accountStatusListSupplier: SingleAccountStatusListSupplier = mockk()
     private val isPromoEnabledUseCase: IsYieldBoostPromoEnabledForTokenUseCase = mockk()
     private val getTokenStatusUseCase: YieldSupplyGetTokenStatusUseCase = mockk()
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
 
     private val accountStatusList: AccountStatusList = mockk()
 
@@ -67,9 +65,8 @@ internal class YieldSupplyEntryModelTest {
     fun setUp() {
         clearMocks(
             router, enterStatusUseCase, accountStatusListSupplier,
-            isPromoEnabledUseCase, getTokenStatusUseCase, moneyAccountFeatureToggles,
+            isPromoEnabledUseCase, getTokenStatusUseCase,
         )
-        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns true
         mockkObject(CryptoCurrencyStatusOperations)
         coEvery { accountStatusListSupplier.getSyncOrNull(USER_WALLET_ID) } returns accountStatusList
     }
@@ -90,40 +87,6 @@ internal class YieldSupplyEntryModelTest {
         // Assert
         verify(exactly = 1) { router.pop(any()) }
         verify(exactly = 0) { router.replaceCurrent(any(), any()) }
-    }
-
-    @Test
-    fun `GIVEN a Money flow and Money yield off WHEN created THEN closes without reading the currency`() = runTest {
-        // Arrange
-        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns false
-        val currencyStatusResolver: YieldSupplyCurrencyStatusResolver = mockk()
-
-        // Act
-        createModel(
-            currency = token(),
-            currencyStatusResolver = currencyStatusResolver,
-            account = AccountKind.Money,
-        )
-
-        // Assert
-        verify(exactly = 1) { router.pop(any()) }
-        verify(exactly = 0) { router.replaceCurrent(any(), any()) }
-        coVerify(exactly = 0) { currencyStatusResolver.getSync(any(), any<CryptoCurrency>(), any()) }
-    }
-
-    @Test
-    fun `GIVEN a portfolio flow and Money yield off WHEN created THEN opens as usual`() = runTest {
-        // Arrange
-        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns false
-        stubStatusLookup(status(isActive = true).some())
-        coEvery { enterStatusUseCase(USER_WALLET_ID, any()) } returns null.right()
-
-        // Act
-        createModel(currency = token())
-
-        // Assert
-        verify(exactly = 0) { router.pop(any()) }
-        assertThat(captureReplacedRoute()).isEqualTo(YieldSupplyEntryRoute.Active(cryptoCurrency = token()))
     }
 
     @Test
@@ -351,7 +314,6 @@ internal class YieldSupplyEntryModelTest {
         currencyStatusResolver = currencyStatusResolver,
         isYieldBoostPromoEnabledForTokenUseCase = isPromoEnabledUseCase,
         yieldSupplyGetTokenStatusUseCase = getTokenStatusUseCase,
-        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     )
 
     private fun pendingEnter(): YieldSupplyPendingStatus = YieldSupplyPendingStatus.Enter(txIds = listOf("0xTx"))

@@ -33,7 +33,6 @@ import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM.Footer.AddAccountUM
 import com.tangem.feature.walletsettings.impl.R
 import com.tangem.features.account.AccountFeatureEntry
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -50,7 +49,6 @@ internal class AccountItemsDelegate @Inject constructor(
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
     private val accountListSortingSaver: AccountListSortingSaver,
     private val analyticsEventHandler: AnalyticsEventHandler,
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles,
     private val jointAccountCompromisedAlert: JointAccountCompromisedAlert,
 ) {
 
@@ -152,8 +150,7 @@ internal class AccountItemsDelegate @Inject constructor(
         addAll(accountItems.applySortingOrder(order = accountsOrder))
 
         val isAddCryptoAccountEnabled = accounts.size < AccountList.MAX_CRYPTO_PORTFOLIO_ACCOUNTS_COUNT
-        val isAddJointAccountEnabled = jointAccountFeatureToggles.isJointAccountEnabled &&
-            jointAccounts.size < AccountList.MAX_JOINT_ACCOUNTS_COUNT
+        val isAddJointAccountEnabled = jointAccounts.size < AccountList.MAX_JOINT_ACCOUNTS_COUNT
         val isAddAccountEnabled = isAddCryptoAccountEnabled || isAddJointAccountEnabled
         val shouldShowDescription = accountItems.size > 1
         val isArchivedAccountsEnabled = accounts.size != accountStatusList.totalAccounts ||

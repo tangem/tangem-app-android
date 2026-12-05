@@ -22,6 +22,10 @@ object MockBankCredentials {
         depositLimit: BankCredentials.DepositLimit? = null,
         exchangeRate: BankCredentials.ExchangeRate? = null,
         amountLimits: AmountLimits? = null,
+        iban: String? = null,
+        bic: String? = null,
+        paymentReference: String? = null,
+        status: BankCredentials.Status? = null,
     ) = BankCredentials(
         type = type,
         beneficiaryName = beneficiaryName,
@@ -36,6 +40,38 @@ object MockBankCredentials {
         depositLimit = depositLimit,
         exchangeRate = exchangeRate,
         amountLimits = amountLimits,
+        iban = iban,
+        bic = bic,
+        paymentReference = paymentReference,
+        status = status,
+    )
+
+    fun sepaBankCredentials(
+        iban: String? = "DE89370400440532013000",
+        bic: String? = "COBADEFFXXX",
+        paymentReference: String? = null,
+        status: BankCredentials.Status? = BankCredentials.Status.ACTIVE,
+        depositFee: BankCredentials.DepositFee? = BankCredentials.DepositFee(
+            calculationType = FeeCalculationType.FIXED,
+            amount = BigDecimal("1.00"),
+            currency = "EUR",
+        ),
+        amountLimits: AmountLimits? = AmountLimits(min = BigDecimal("2"), max = null, currency = "EUR"),
+    ) = bankCredentials(
+        type = "sepa",
+        beneficiaryName = "Ivan Ivanov",
+        beneficiaryAddress = "",
+        beneficiaryBankName = "Commerzbank",
+        beneficiaryBankAddress = "Kaiserplatz, 60311 Frankfurt am Main, DE",
+        accountNumber = "",
+        routingNumber = "",
+        rail = "SEPA",
+        depositFee = depositFee,
+        amountLimits = amountLimits,
+        iban = iban,
+        bic = bic,
+        paymentReference = paymentReference,
+        status = status,
     )
 
     fun speiBankCredentials(

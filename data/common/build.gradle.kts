@@ -63,7 +63,6 @@ dependencies {
     // endregion
 
     implementation(projects.features.collectibles.api)
-    implementation(projects.features.jointAccount.api)
 
     // region Test
     testImplementation(projects.common.test)

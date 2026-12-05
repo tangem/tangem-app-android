@@ -81,6 +81,7 @@ class SafeTxGasBuilder(
         val estimate = payload.estimate().bind()
 
         val gasPrice = networkReader.getGasPrice(userWalletId = userWalletId, network = network).bind()
+        val baseGas = baseGas(chainId = networkReader.getChainId(network = network).bind())
 
         SafeTx(
             to = payload.call.to,
@@ -88,7 +89,7 @@ class SafeTxGasBuilder(
             data = payload.call.data,
             operation = payload.operation,
             safeTxGas = estimate.withSafeTxGasMargin(),
-            baseGas = if (isDeployed) SAFE_BASE_GAS else SAFE_BASE_GAS + DEPLOY_GAS,
+            baseGas = if (isDeployed) baseGas else baseGas + DEPLOY_GAS,
             gasPrice = gasToken.gasPriceInTokenCurrency(coinGasPrice = gasPrice.withGasPriceMargin()),
             gasToken = gasToken.address,
             refundReceiver = refundReceiver,
@@ -153,6 +154,19 @@ class SafeTxGasBuilder(
          */
         val SAFE_BASE_GAS: BigInteger = BigInteger.valueOf(110_000)
 
+        private const val OPTIMISM_CHAIN_ID = 10L
+        private const val BASE_CHAIN_ID = 8453L
+
+        /**
+         * Networks whose `baseGas` differs from [SAFE_BASE_GAS], by chain id. Executing in these costs the executor
+         * more than the gas of the execution accounts for, and with the shared value the refund falls short of what
+         * the executor paid.
+         */
+        private val BASE_GAS_BY_CHAIN_ID: Map<Long, BigInteger> = mapOf(
+            OPTIMISM_CHAIN_ID to BigInteger.valueOf(210_000),
+            BASE_CHAIN_ID to BigInteger.valueOf(210_000),
+        )
+
         /** Added to `baseGas` when the first operation in the network also deploys the Safe */
         val DEPLOY_GAS: BigInteger = BigInteger.valueOf(300_000)
 
@@ -174,5 +188,8 @@ class SafeTxGasBuilder(
 
         private const val EMPTY_CODE = "0x"
         private val EVM_ADDRESS = Regex(pattern = "^0x[0-9a-f]{40}$")
+
+        /** `baseGas` of an operation in the network of [chainId], the deployment of the Safe not included */
+        fun baseGas(chainId: Long): BigInteger = BASE_GAS_BY_CHAIN_ID[chainId] ?: SAFE_BASE_GAS
     }
 }

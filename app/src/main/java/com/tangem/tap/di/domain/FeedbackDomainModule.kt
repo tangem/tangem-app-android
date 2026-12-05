@@ -53,8 +53,8 @@ internal object FeedbackDomainModule {
 
     @Provides
     @Singleton
-    fun providePaySupportRouting(feedbackFeatureToggles: FeedbackFeatureToggles): PaySupportRouting {
-        return PaySupportRouting(featureToggles = feedbackFeatureToggles)
+    fun providePaySupportRouting(): PaySupportRouting {
+        return PaySupportRouting()
     }
 
     @Provides

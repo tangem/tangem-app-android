@@ -27,6 +27,13 @@ data class BankCredentialsResponse(
         @SerialName("deposit_limit") val depositLimit: DepositLimit?,
         @SerialName("amount_limits") val amountLimits: AmountLimitsResponse?,
         @SerialName("exchange_rate") val exchangeRate: ExchangeRate?,
+        @SerialName("status") val status: String? = null,
+        @SerialName("currency") val currency: String? = null,
+        @SerialName("iban") val iban: String? = null,
+        @SerialName("bic") val bic: String? = null,
+        @SerialName("bank_name") val bankName: String? = null,
+        @SerialName("bank_address") val bankAddress: String? = null,
+        @SerialName("payment_reference") val paymentReference: String? = null,
     )
 
     @Serializable

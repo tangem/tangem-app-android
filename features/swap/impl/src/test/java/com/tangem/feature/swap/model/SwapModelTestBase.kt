@@ -25,7 +25,6 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SaveBlockchainErrorUseCase
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -107,7 +106,6 @@ internal abstract class SwapModelTestBase {
     protected val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk(relaxed = true)
     protected val saveBlockchainErrorUseCase: SaveBlockchainErrorUseCase = mockk(relaxed = true)
     protected val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
-    protected val feedbackFeatureToggles: FeedbackFeatureToggles = mockk(relaxed = true)
     protected val swapFeatureToggles: SwapFeatureToggles = mockk(relaxed = true)
     protected val getMinimumTransactionAmountSyncUseCase: GetMinimumTransactionAmountSyncUseCase =
         mockk(relaxed = true)
@@ -274,7 +272,7 @@ internal abstract class SwapModelTestBase {
         getWalletMetaInfoUseCase = getWalletMetaInfoUseCase,
         saveBlockchainErrorUseCase = saveBlockchainErrorUseCase,
         sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
-        paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
+        paySupportRouting = PaySupportRouting(),
         getMinimumTransactionAmountSyncUseCase = getMinimumTransactionAmountSyncUseCase,
         getExplorerTransactionUrlUseCase = getExplorerTransactionUrlUseCase,
         shouldShowStoriesInteractor = shouldShowStoriesInteractor,

@@ -4,8 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
-import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
@@ -21,7 +19,6 @@ import io.mockk.just
 import io.mockk.mockk
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
@@ -30,8 +27,6 @@ internal class BankWithdrawAnalyticsTest {
 
     private val analytics: AnalyticsEventHandler = mockk()
     private val sentEvents = mutableListOf<AnalyticsEvent>()
-    private val mxnEnabled: MoneyAccountFeatureToggles = mockk { every { isMxnEnabled } returns true }
-    private val mxnDisabled: MoneyAccountFeatureToggles = mockk { every { isMxnEnabled } returns false }
 
     @BeforeEach
     fun resetMocks() {
@@ -47,7 +42,6 @@ internal class BankWithdrawAnalyticsTest {
         private val withdrawAnalytics = BankWithdrawAnalytics(
             sourceAccount = BankWithdrawSourceAccount.Payment(USER_WALLET_ID),
             analytics = analytics,
-            moneyAccountFeatureToggles = mxnEnabled,
         )
 
         @ParameterizedTest
@@ -155,7 +149,6 @@ internal class BankWithdrawAnalyticsTest {
         private val withdrawAnalytics = BankWithdrawAnalytics(
             sourceAccount = BankWithdrawSourceAccount.Money(USER_WALLET_ID, productInstanceId = "instance-1"),
             analytics = analytics,
-            moneyAccountFeatureToggles = mxnEnabled,
         )
 
         @ParameterizedTest
@@ -418,120 +411,6 @@ internal class BankWithdrawAnalyticsTest {
 
         private fun transferEvent(event: String, params: Map<String, String> = emptyMap()) =
             SentEvent(category = "VA Transfer", event = event, params = params)
-    }
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class MoneyAccountWithMxnOff {
-
-        private val withdrawAnalytics = BankWithdrawAnalytics(
-            sourceAccount = BankWithdrawSourceAccount.Money(USER_WALLET_ID, productInstanceId = "instance-1"),
-            analytics = analytics,
-            moneyAccountFeatureToggles = mxnDisabled,
-        )
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN MXN toggle off WHEN wizard step reported THEN events go out without MXN params`(
-            model: MoneyAccountModel,
-        ) {
-            // Act
-            model.report(withdrawAnalytics)
-
-            // Assert
-            val actual = sentEvents.map { SentEvent(category = it.category, event = it.event, params = it.params) }
-            assertThat(actual).containsExactlyElementsIn(model.expectedEvents).inOrder()
-        }
-
-        private fun provideTestModels() = listOf(
-            MoneyAccountModel(
-                step = "recipient selected",
-                report = { onRecipientSelected(rail = BankRail.ACH) },
-                expectedEvents = listOf(transferEvent("VA Offramp Recipient Selected")),
-            ),
-            MoneyAccountModel(
-                step = "amount screen opened",
-                report = { onAmountScreenOpened(rail = BankRail.WIRE) },
-                expectedEvents = listOf(transferEvent("VA Offramp Amount Screen Opened")),
-            ),
-            MoneyAccountModel(
-                step = "confirmation screen opened",
-                report = { onConfirmationScreenOpened(savedRecipientDraft()) },
-                expectedEvents = listOf(transferEvent("VA Offramp Confirmation Screen Opened")),
-            ),
-            MoneyAccountModel(
-                step = "send clicked",
-                report = { onSendClicked() },
-                expectedEvents = emptyList(),
-            ),
-            MoneyAccountModel(
-                step = "transfer confirmed",
-                report = { onTransferConfirmed(savedRecipientDraft()) },
-                expectedEvents = listOf(transferEvent("VA Offramp Recipient Transfer Confirmed")),
-            ),
-            MoneyAccountModel(
-                step = "send attempted over ACH",
-                report = { onSendAttempted(savedRecipientDraft()) },
-                expectedEvents = listOf(
-                    transferEvent(
-                        event = "VA Send Confirmed",
-                        params = mapOf("amount_band" to "100-1k", "method" to "bank_transfer_ach"),
-                    ),
-                ),
-            ),
-            MoneyAccountModel(
-                step = "send attempted over SPEI",
-                report = {
-                    onSendAttempted(savedRecipientDraft().copy(destination = offrampDestination(rail = BankRail.SPEI)))
-                },
-                expectedEvents = emptyList(),
-            ),
-            MoneyAccountModel(
-                step = "send failed",
-                report = { onSendFailed(errorCode = FORBIDDEN_ERROR_CODE, rail = BankRail.ACH) },
-                expectedEvents = listOf(
-                    transferEvent(event = "VA Send failed", params = mapOf("error_code" to "104120100")),
-                ),
-            ),
-            MoneyAccountModel(
-                step = "send succeeded",
-                report = { onSendSucceeded(rail = BankRail.ACH) },
-                expectedEvents = listOf(transferEvent("VA Send succesfull")),
-            ),
-            MoneyAccountModel(
-                step = "new MXN-only events",
-                report = {
-                    onAmountErrorShown(rail = BankRail.ACH, reason = AmountErrorReason.BELOW_MINIMUM)
-                    onRecipientFormOpened(newRecipientDraft(rail = BankRail.ACH))
-                    onRecipientSaved(rail = BankRail.ACH, draft = newRecipientDraft(rail = BankRail.ACH))
-                    onRecipientSaveFailed(rail = BankRail.ACH, errorCode = FORBIDDEN_ERROR_CODE)
-                    onQuoteShown(rail = BankRail.SPEI, amount = BigDecimal("50"))
-                    onSavedRecipientPicked(rail = BankRail.ACH)
-                },
-                expectedEvents = emptyList(),
-            ),
-        )
-
-        private fun transferEvent(event: String, params: Map<String, String> = emptyMap()) =
-            SentEvent(category = "VA Transfer", event = event, params = params)
-    }
-
-    @Test
-    fun `GIVEN MXN toggle turned on after creation WHEN step reported THEN the rail is sent`() {
-        // Arrange
-        val toggles: MoneyAccountFeatureToggles = mockk { every { isMxnEnabled } returns false }
-        val withdrawAnalytics = BankWithdrawAnalytics(
-            sourceAccount = BankWithdrawSourceAccount.Money(USER_WALLET_ID, productInstanceId = "instance-1"),
-            analytics = analytics,
-            moneyAccountFeatureToggles = toggles,
-        )
-        every { toggles.isMxnEnabled } returns true
-
-        // Act
-        withdrawAnalytics.onAmountScreenOpened(rail = BankRail.SPEI)
-
-        // Assert
-        assertThat(sentEvents).containsExactly(MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.SPEI))
     }
 
     data class PaymentAccountModel(

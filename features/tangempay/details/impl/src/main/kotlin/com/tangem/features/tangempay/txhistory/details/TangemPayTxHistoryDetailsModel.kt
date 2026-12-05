@@ -4,8 +4,6 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -173,10 +171,7 @@ internal class TangemPayTxHistoryDetailsModel @Inject constructor(
                 source = PaySupportSource.TRANSACTION_DETAILS,
                 customerId = customerId,
             )
-            analytics.send(
-                paySupportContext?.toRequestSupportEvent()
-                    ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-            )
+            analytics.send(paySupportContext.toRequestSupportEvent())
             val walletMetaInfo = getWalletMetaInfoUseCase.invoke(params.userWalletId).getOrNull() ?: return@launch
 
             sendFeedbackEmailUseCase.invoke(
@@ -186,9 +181,7 @@ internal class TangemPayTxHistoryDetailsModel @Inject constructor(
                     customerId = customerId.orEmpty(),
                 ),
                 paySupportContext = paySupportContext,
-            ).onLeft { error ->
-                paySupportContext?.let { openPaySupportAddress(error = error, sourceId = it.source.id) }
-            }
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = paySupportContext.source.id) }
         }
     }
 

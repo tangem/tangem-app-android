@@ -52,7 +52,6 @@ internal class RestoreOrdersUseCaseTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(orderRepository, ordersStore, orderPoller, onboardingRepository, tangemPayFeatureToggles)
-        every { tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled } returns false
         every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns false
         coEvery { onboardingRepository.isTangemPayInitialDataProduced(USER_WALLET_ID) } returns true
         coEvery { ordersStore.getAll(USER_WALLET_ID) } returns emptyList()
@@ -126,9 +125,6 @@ internal class RestoreOrdersUseCaseTest {
         model: RequestedTypesModel,
     ) = runTest {
         // Arrange
-        every {
-            tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled
-        } returns model.isCardCloseReissueEnabled
         every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns model.isPlasticEnabled
 
         // Act
@@ -207,12 +203,6 @@ internal class RestoreOrdersUseCaseTest {
 
     private fun provideRequestedTypesModels() = listOf(
         RequestedTypesModel(
-            isCardCloseReissueEnabled = false,
-            isPlasticEnabled = false,
-            expectedTypes = setOf(TangemPayOrder.Type.CARD_FREEZE, TangemPayOrder.Type.CARD_UNFREEZE),
-        ),
-        RequestedTypesModel(
-            isCardCloseReissueEnabled = true,
             isPlasticEnabled = false,
             expectedTypes = setOf(
                 TangemPayOrder.Type.CARD_FREEZE,
@@ -222,17 +212,6 @@ internal class RestoreOrdersUseCaseTest {
             ),
         ),
         RequestedTypesModel(
-            isCardCloseReissueEnabled = false,
-            isPlasticEnabled = true,
-            expectedTypes = setOf(
-                TangemPayOrder.Type.CARD_FREEZE,
-                TangemPayOrder.Type.CARD_UNFREEZE,
-                TangemPayOrder.Type.CARD_ACTIVATION_PLASTIC,
-                TangemPayOrder.Type.CARD_REISSUE_PLASTIC,
-            ),
-        ),
-        RequestedTypesModel(
-            isCardCloseReissueEnabled = true,
             isPlasticEnabled = true,
             expectedTypes = setOf(
                 TangemPayOrder.Type.CARD_FREEZE,
@@ -246,7 +225,6 @@ internal class RestoreOrdersUseCaseTest {
     )
 
     internal data class RequestedTypesModel(
-        val isCardCloseReissueEnabled: Boolean,
         val isPlasticEnabled: Boolean,
         val expectedTypes: Set<TangemPayOrder.Type>,
     )
