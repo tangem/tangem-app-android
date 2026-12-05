@@ -16,6 +16,7 @@ import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.networks.multi.MultiNetworkStatusFetcher
 import com.tangem.domain.tangempay.TangemPayCurrencyFactory
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
@@ -200,9 +201,16 @@ class WalletBalanceFetcher internal constructor(
         sources: Set<WalletFetchingSource>,
         userWalletId: UserWalletId,
     ) {
-        if (sources.any { it is WalletFetchingSource.TangemPay || it is WalletFetchingSource.Money }) {
+        val accountQuoteIds = buildSet {
+            if (WalletFetchingSource.TangemPay in sources) add(TangemPayCurrencyFactory.TOKEN_ID)
+            if (WalletFetchingSource.Money in sources) {
+                add(MoneyAccountCurrencyFactory.USD_TOKEN_ID)
+                add(MoneyAccountCurrencyFactory.EUR_TOKEN_ID)
+            }
+        }
+        if (accountQuoteIds.isNotEmpty()) {
             launch {
-                balanceFetchingOperations.fetchQuotes(rawCurrencyIds = setOf(TangemPayCurrencyFactory.TOKEN_ID))
+                balanceFetchingOperations.fetchQuotes(rawCurrencyIds = accountQuoteIds)
                 fetchTangemPayAccountStatusesUseCase(userWalletId)
             }
         }
