@@ -61,7 +61,7 @@ internal class IssueMoneyAccountUseCaseTest {
         coVerify(exactly = 1) {
             orderRepository.createOrder(
                 userWalletId = USER_WALLET_ID,
-                request = CustomerOrderRequest.AccountIssueBanking(depositCredentials = CREDENTIALS),
+                request = CustomerOrderRequest.AccountIssueBankingUsd(depositCredentials = CREDENTIALS),
                 idempotencyKey = any(),
             )
         }

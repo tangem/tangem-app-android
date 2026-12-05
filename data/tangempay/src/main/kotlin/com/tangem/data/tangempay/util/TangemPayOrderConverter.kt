@@ -70,12 +70,26 @@ internal object TangemPayOrderConverter : Converter<TangemPayOrderResponse.Resul
             paymentAccountId = data.paymentAccountId,
             automationId = data.automationId,
         )
-        is OrderDataResponse.AccountIssueBanking -> OrderDetails.AccountIssueBanking(
+        is OrderDataResponse.AccountIssueBankingRain -> OrderDetails.AccountIssueBankingRain(
             specificationName = data.specificationName,
             depositAddress = data.depositAddress,
             productInstanceId = data.productInstanceId,
             paymentAccountId = data.paymentAccountId,
             automationId = data.automationId,
+        )
+        is OrderDataResponse.AccountIssueBankingMoonpay -> OrderDetails.AccountIssueBankingMoonpay(
+            specificationName = data.specificationName,
+            depositAddress = data.depositAddress,
+            productInstanceId = data.productInstanceId,
+            paymentAccountId = data.paymentAccountId,
+            termsDocuments = data.termsDocuments.map { document ->
+                OrderDetails.AccountIssueBankingMoonpay.TermsDocument(
+                    id = document.id,
+                    displayName = document.displayName,
+                    url = document.url,
+                )
+            },
+            verificationUrl = data.verificationUrl,
         )
         is OrderDataResponse.Withdrawal -> OrderDetails.Withdrawal(
             chainId = data.chainId,

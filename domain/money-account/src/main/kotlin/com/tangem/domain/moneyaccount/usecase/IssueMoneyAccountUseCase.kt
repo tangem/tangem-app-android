@@ -37,7 +37,7 @@ class IssueMoneyAccountUseCase(
 
         orderRepository.createOrder(
             userWalletId = userWalletId,
-            request = CustomerOrderRequest.AccountIssueBanking(depositCredentials = depositCredentials),
+            request = CustomerOrderRequest.AccountIssueBankingUsd(depositCredentials = depositCredentials),
             idempotencyKey = UUID.randomUUID().toString(),
         )
             .mapLeft { IssueMoneyAccountError.Failed }

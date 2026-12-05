@@ -230,12 +230,43 @@ internal class TangemPayOrderResponseParsingTest {
                   "deposit_address": "0xdep"
                 }
             """.trimIndent(),
-            expected = OrderDataResponse.AccountIssueBanking(
+            expected = OrderDataResponse.AccountIssueBankingRain(
                 specificationName = "SP_2",
                 depositAddress = "0xdep",
                 productInstanceId = null,
                 paymentAccountId = null,
                 automationId = null,
+            ),
+        ),
+        DataModel(
+            raw = """
+                {
+                  "type": "ACCOUNT_ISSUE_BANKING_MOONPAY",
+                  "specification_name": "SP_000013",
+                  "deposit_address": "0xdep",
+                  "terms_documents": [
+                    {
+                      "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                      "display_name": "Terms and Conditions",
+                      "url": "https://www.moonpay.com/en-gb/legal/terms"
+                    }
+                  ],
+                  "verification_url": "https://www.moonpay.com/verify"
+                }
+            """.trimIndent(),
+            expected = OrderDataResponse.AccountIssueBankingMoonpay(
+                specificationName = "SP_000013",
+                depositAddress = "0xdep",
+                productInstanceId = null,
+                paymentAccountId = null,
+                termsDocuments = listOf(
+                    OrderDataResponse.AccountIssueBankingMoonpay.TermsDocument(
+                        id = "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                        displayName = "Terms and Conditions",
+                        url = "https://www.moonpay.com/en-gb/legal/terms",
+                    ),
+                ),
+                verificationUrl = "https://www.moonpay.com/verify",
             ),
         ),
         DataModel(

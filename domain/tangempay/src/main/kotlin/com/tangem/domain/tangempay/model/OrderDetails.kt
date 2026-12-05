@@ -20,69 +20,69 @@ sealed interface OrderDetails {
         val embossName: String?,
     ) : OrderDetails
 
-    sealed interface CardIssue : OrderDetails {
-        val specificationName: String
-        val customerWalletAddress: String
-        val embossName: String?
-        val productInstanceId: String?
-        val paymentAccountId: String?
-    }
-
     data class CardIssueVirtual(
-        override val specificationName: String,
-        override val customerWalletAddress: String,
-        override val embossName: String?,
-        override val productInstanceId: String?,
-        override val paymentAccountId: String?,
-    ) : CardIssue
+        val specificationName: String,
+        val customerWalletAddress: String,
+        val embossName: String?,
+        val productInstanceId: String?,
+        val paymentAccountId: String?,
+    ) : OrderDetails
 
     data class CardIssueVirtualKyc(
-        override val specificationName: String,
-        override val customerWalletAddress: String,
-        override val embossName: String?,
-        override val productInstanceId: String?,
-        override val paymentAccountId: String?,
-    ) : CardIssue
+        val specificationName: String,
+        val customerWalletAddress: String,
+        val embossName: String?,
+        val productInstanceId: String?,
+        val paymentAccountId: String?,
+    ) : OrderDetails
 
     data class CardIssueVirtualKycV2(
-        override val specificationName: String,
-        override val customerWalletAddress: String,
-        override val embossName: String?,
-        override val productInstanceId: String?,
-        override val paymentAccountId: String?,
-    ) : CardIssue
+        val specificationName: String,
+        val customerWalletAddress: String,
+        val embossName: String?,
+        val productInstanceId: String?,
+        val paymentAccountId: String?,
+    ) : OrderDetails
 
     data class CardIssuePlastic(
-        override val specificationName: String,
-        override val customerWalletAddress: String,
-        override val embossName: String?,
-        override val productInstanceId: String?,
-        override val paymentAccountId: String?,
-    ) : CardIssue
-
-    sealed interface AccountIssue : OrderDetails {
-        val specificationName: String
-        val depositAddress: String
-        val productInstanceId: String?
-        val paymentAccountId: String?
-        val automationId: String?
-    }
+        val specificationName: String,
+        val customerWalletAddress: String,
+        val embossName: String?,
+        val productInstanceId: String?,
+        val paymentAccountId: String?,
+    ) : OrderDetails
 
     data class AccountIssueVirtual(
-        override val specificationName: String,
-        override val depositAddress: String,
-        override val productInstanceId: String?,
-        override val paymentAccountId: String?,
-        override val automationId: String?,
-    ) : AccountIssue
+        val specificationName: String,
+        val depositAddress: String,
+        val productInstanceId: String?,
+        val paymentAccountId: String?,
+        val automationId: String?,
+    ) : OrderDetails
 
-    data class AccountIssueBanking(
-        override val specificationName: String,
-        override val depositAddress: String,
-        override val productInstanceId: String?,
-        override val paymentAccountId: String?,
-        override val automationId: String?,
-    ) : AccountIssue
+    data class AccountIssueBankingRain(
+        val specificationName: String,
+        val depositAddress: String,
+        val productInstanceId: String?,
+        val paymentAccountId: String?,
+        val automationId: String?,
+    ) : OrderDetails
+
+    data class AccountIssueBankingMoonpay(
+        val specificationName: String,
+        val depositAddress: String,
+        val productInstanceId: String?,
+        val paymentAccountId: String?,
+        val termsDocuments: List<TermsDocument>,
+        val verificationUrl: String?,
+    ) : OrderDetails {
+
+        data class TermsDocument(
+            val id: String,
+            val displayName: String,
+            val url: String,
+        )
+    }
 
     data class Withdrawal(
         val chainId: Int,

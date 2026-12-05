@@ -242,19 +242,49 @@ internal class TangemPayOrderConverterTest {
             ),
         ),
         DetailsModel(
-            data = OrderDataResponse.AccountIssueBanking(
+            data = OrderDataResponse.AccountIssueBankingRain(
                 specificationName = "SP_2",
                 depositAddress = "0xdep",
                 productInstanceId = "pi-1",
                 paymentAccountId = "pa-1",
                 automationId = null,
             ),
-            expected = OrderDetails.AccountIssueBanking(
+            expected = OrderDetails.AccountIssueBankingRain(
                 specificationName = "SP_2",
                 depositAddress = "0xdep",
                 productInstanceId = "pi-1",
                 paymentAccountId = "pa-1",
                 automationId = null,
+            ),
+        ),
+        DetailsModel(
+            data = OrderDataResponse.AccountIssueBankingMoonpay(
+                specificationName = "SP_000013",
+                depositAddress = "0xdep",
+                productInstanceId = "pi-1",
+                paymentAccountId = "pa-1",
+                termsDocuments = listOf(
+                    OrderDataResponse.AccountIssueBankingMoonpay.TermsDocument(
+                        id = "doc-1",
+                        displayName = "Terms and Conditions",
+                        url = "https://www.moonpay.com/en-gb/legal/terms",
+                    ),
+                ),
+                verificationUrl = "https://www.moonpay.com/verify",
+            ),
+            expected = OrderDetails.AccountIssueBankingMoonpay(
+                specificationName = "SP_000013",
+                depositAddress = "0xdep",
+                productInstanceId = "pi-1",
+                paymentAccountId = "pa-1",
+                termsDocuments = listOf(
+                    OrderDetails.AccountIssueBankingMoonpay.TermsDocument(
+                        id = "doc-1",
+                        displayName = "Terms and Conditions",
+                        url = "https://www.moonpay.com/en-gb/legal/terms",
+                    ),
+                ),
+                verificationUrl = "https://www.moonpay.com/verify",
             ),
         ),
         DetailsModel(data = UNKNOWN_DATA, expected = OrderDetails.Unknown),
