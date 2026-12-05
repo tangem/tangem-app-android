@@ -39,6 +39,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -56,6 +57,7 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
     private val getBankAccountsUseCase: GetBankAccountsUseCase = mockk()
     private val callback: TangemPayPendingWithdrawalsComponent.ModelCallback = mockk(relaxed = true)
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
+    private val refreshRequests = MutableSharedFlow<Unit>()
 
     @BeforeEach
     fun setUp() {
@@ -161,6 +163,40 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
         runCurrent()
         model.onVisibilityChanged(isVisible = false)
         advanceTimeBy(POLL_INTERVAL_MILLIS * 3)
+
+        // Assert
+        coVerify(exactly = 1) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
+    }
+
+    @Test
+    fun `GIVEN order of another session WHEN host refreshes THEN orders are read again and it gets a banner`() =
+        runTest {
+            // Arrange
+            coEvery { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) } returnsMany listOf(
+                emptyList(),
+                listOf(MoonpayPayout(order = order(), draft = null)),
+            )
+            val model = visibleModel()
+
+            // Act
+            refreshRequests.emit(Unit)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
+            assertThat(model.uiState.value.banners.map { it.orderId }).containsExactly(ORDER_ID)
+        }
+
+    @Test
+    fun `GIVEN banners hidden WHEN host refreshes THEN orders are not read again`() = runTest {
+        // Arrange
+        stubPayouts()
+        val model = visibleModel()
+        model.onVisibilityChanged(isVisible = false)
+
+        // Act
+        refreshRequests.emit(Unit)
+        advanceUntilIdle()
 
         // Assert
         coVerify(exactly = 1) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
@@ -307,6 +343,7 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
             TangemPayPendingWithdrawalsComponent.Params(
                 userWalletId = USER_WALLET_ID,
                 productInstanceId = PRODUCT_INSTANCE_ID,
+                refreshRequests = refreshRequests,
                 callback = callback,
             ),
         ),

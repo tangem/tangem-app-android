@@ -65,6 +65,8 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
 
     private var isCancelling = false
 
+    private var isVisible = false
+
     val uiState: StateFlow<TangemPayPendingWithdrawalsUM>
         field = MutableStateFlow(TangemPayPendingWithdrawalsUM())
 
@@ -82,14 +84,19 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
         }
             .onEach { uiState.value = it }
             .launchIn(modelScope)
+        params.refreshRequests
+            .onEach { if (isVisible) startPolling() }
+            .launchIn(modelScope)
     }
 
     fun onVisibilityChanged(isVisible: Boolean) {
-        if (isVisible && moneyAccountFeatureToggles.isEurEnabled) {
-            modelScope.launch { poll() }.saveIn(pollingJobHolder)
-        } else {
-            pollingJobHolder.cancel()
-        }
+        this.isVisible = isVisible
+        if (isVisible) startPolling() else pollingJobHolder.cancel()
+    }
+
+    private fun startPolling() {
+        if (!moneyAccountFeatureToggles.isEurEnabled) return
+        modelScope.launch { poll() }.saveIn(pollingJobHolder)
     }
 
     private suspend fun poll() {
