@@ -586,7 +586,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         FooterModel(
             account = MONEY_ACCOUNT,
             networkFee = BigDecimal("0.03"),
-            expectedRailFee = "$1.03",
+            expectedRailFee = "~$1.03",
             expectedSummary = resourceReference(
                 R.string.money_account_send_fees_footer,
                 wrappedList(resourceReference(R.string.tangempay_bank_transfer_fee_ach)),
@@ -922,7 +922,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
         // Assert
         val transfer = requireNotNull(actual.transfer)
-        assertThat(transfer.route.fee).isEqualTo("$5.59")
+        assertThat(transfer.route.fee).isEqualTo("~$5.59")
         assertThat(transfer.conversion).isEqualTo(
             ConversionUM(
                 rate = "1 USD = 18.7 MXN",
@@ -932,7 +932,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                 ),
             ),
         )
-        assertThat(transfer.fees).isEqualTo(speiFees(railFee = "$5.56", total = "$5.59"))
+        assertThat(transfer.fees).isEqualTo(speiFees(railFee = "$5.56", total = "~$5.59"))
         assertThat(transfer.sendingSummary).isEqualTo(
             resourceReference(R.string.money_account_send_fees_footer, wrappedList(stringReference("SPEI"))),
         )
@@ -1075,19 +1075,19 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             destination = offrampDestination(),
             expectedRailLabel = resourceReference(R.string.tangempay_bank_transfer_fee_ach),
             expectedRailFee = "$1",
-            expectedTotal = "$1.03",
+            expectedTotal = "~$1.03",
         ),
         FeeBreakdownModel(
             destination = offrampDestination(rail = BankRail.WIRE, fee = BigDecimal("11.00")),
             expectedRailLabel = resourceReference(R.string.tangempay_bank_transfer_fee_fedwire),
             expectedRailFee = "$11",
-            expectedTotal = "$11.03",
+            expectedTotal = "~$11.03",
         ),
         FeeBreakdownModel(
             destination = offrampDestination(rail = BankRail.WIRE, fee = BigDecimal("11.00"), feeName = "FedWire"),
             expectedRailLabel = stringReference("FedWire"),
             expectedRailFee = "$11",
-            expectedTotal = "$11.03",
+            expectedTotal = "~$11.03",
         ),
     )
 
@@ -1095,6 +1095,45 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         val destination: OfframpDestination,
         val expectedRailLabel: TextReference,
         val expectedRailFee: String,
+        val expectedTotal: String,
+    )
+
+    @ParameterizedTest
+    @MethodSource("provideEstimatedTotalModels")
+    fun `GIVEN exact rail fee and estimated network fee WHEN create THEN fees total is approximate`(
+        model: EstimatedTotalModel,
+    ) {
+        // Arrange
+        val accountFactory = factoryFor(account = model.account)
+
+        // Act
+        val actual = accountFactory.create(draft = model.draft, state = PreviewState()) as Summary
+
+        // Assert
+        val fees = requireNotNull(actual.transfer?.fees)
+        assertThat(fees.rows.map { it.value }).containsExactlyElementsIn(model.expectedRowValues).inOrder()
+        assertThat(fees.total).isEqualTo(model.expectedTotal)
+    }
+
+    private fun provideEstimatedTotalModels() = listOf(
+        EstimatedTotalModel(
+            account = EUR_ACCOUNT,
+            draft = sepaDraft().copy(networkFee = BigDecimal("0.02")),
+            expectedRowValues = listOf("€0", "€1", "~€0.02"),
+            expectedTotal = "~€1.02",
+        ),
+        EstimatedTotalModel(
+            account = MONEY_ACCOUNT,
+            draft = savedDraft().copy(networkFee = BigDecimal("0.02")),
+            expectedRowValues = listOf("$1", "~$0.02"),
+            expectedTotal = "~$1.02",
+        ),
+    )
+
+    internal data class EstimatedTotalModel(
+        val account: BankWithdrawSourceAccount,
+        val draft: BankWithdrawDraft,
+        val expectedRowValues: List<String>,
         val expectedTotal: String,
     )
 
@@ -1227,9 +1266,9 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         // Assert
         val transfer = requireNotNull(actual.transfer)
         assertThat(transfer.fees).isEqualTo(
-            moonpayFees(percentage = "0%", transactionFee = "€0", bankingFee = "€1", total = "€1.03"),
+            moonpayFees(percentage = "0%", transactionFee = "€0", bankingFee = "€1", total = "~€1.03"),
         )
-        assertThat(transfer.route.fee).isEqualTo("€1.03")
+        assertThat(transfer.route.fee).isEqualTo("~€1.03")
         assertThat(transfer.sendingSummary).isEqualTo(
             resourceReference(R.string.money_account_send_fees_footer, wrappedList(stringReference("SEPA"))),
         )
@@ -1254,7 +1293,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     private fun provideSepaTariffModels() = listOf(
         SepaTariffModel(
             destination = sepaDestination(),
-            expected = moonpayFees(percentage = "0%", transactionFee = "€0", bankingFee = "€1", total = "€1.03"),
+            expected = moonpayFees(percentage = "0%", transactionFee = "€0", bankingFee = "€1", total = "~€1.03"),
         ),
         SepaTariffModel(
             destination = offrampDestination(
@@ -1264,7 +1303,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                 feeCurrency = "EUR",
                 fixedFeeAmount = BigDecimal("0.50"),
             ),
-            expected = moonpayFees(percentage = "1%", transactionFee = "€5.06", bankingFee = "€0.50", total = "€5.59"),
+            expected = moonpayFees(percentage = "1%", transactionFee = "€5.06", bankingFee = "€0.50", total = "~€5.59"),
         ),
     )
 

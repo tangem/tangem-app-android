@@ -129,13 +129,13 @@ internal object TangemPayBankWithdrawPreviewData {
                     icon = AccountIconUM.Money,
                 ),
             ),
-            route = transfer.route.copy(fee = "$1.03"),
+            route = transfer.route.copy(fee = "~$1.03"),
             fees = FeesUM(
                 rows = persistentListOf(
                     FeeRowUM(label = resourceReference(R.string.tangempay_bank_transfer_fee_ach), value = "$1"),
                     FeeRowUM(label = stringReference("Polygon network"), value = "~$0.03"),
                 ),
-                total = "$1.03",
+                total = "~$1.03",
             ),
             sendingSummary = stringReference("Fees include ACH service charge and estimated network fee"),
         ),
@@ -153,7 +153,7 @@ internal object TangemPayBankWithdrawPreviewData {
             FeeRowUM(label = stringReference("SPEI $0.50 + 1%"), value = "$5.56"),
             FeeRowUM(label = stringReference("Polygon network"), value = "~$0.01"),
         ),
-        total = "$5.57",
+        total = "~$5.57",
     )
 
     val summarySpeiQuoted = summaryMoneyAccount.copy(
@@ -162,7 +162,7 @@ internal object TangemPayBankWithdrawPreviewData {
                 rail = BankRail.SPEI,
                 title = stringReference("SPEI"),
                 eta = resourceReference(R.string.tangempay_withdraw_bank_eta_within_minutes),
-                fee = "$5.57",
+                fee = "~$5.57",
             ),
             conversion = speiConversion,
             fees = speiFees,
@@ -246,7 +246,7 @@ internal object TangemPayBankWithdrawPreviewData {
                 rail = BankRail.SEPA,
                 title = stringReference("SEPA"),
                 eta = stringReference("1–2 business days"),
-                fee = "€1.03",
+                fee = "~€1.03",
             ),
             fees = FeesUM(
                 rows = persistentListOf(
@@ -254,7 +254,7 @@ internal object TangemPayBankWithdrawPreviewData {
                     FeeRowUM(label = stringReference("Banking Fee (SEPA)"), value = "€1"),
                     FeeRowUM(label = stringReference("Network Fee"), value = "~€0.03"),
                 ),
-                total = "€1.03",
+                total = "~€1.03",
                 poweredBy = PoweredByUM(provider = "MoonPay", onClick = {}),
             ),
             sendingSummary = stringReference("Fees include SEPA service charge and estimated network fee"),

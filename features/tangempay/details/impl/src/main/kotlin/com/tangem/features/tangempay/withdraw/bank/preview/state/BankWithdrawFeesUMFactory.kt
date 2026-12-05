@@ -35,8 +35,8 @@ internal class BankWithdrawFeesUMFactory(private val onProviderClick: () -> Unit
         railTitle: TextReference,
     ): FeesUM {
         val currency = Currency.getInstance(destination.fee.currency)
-        val networkFeeText = networkFee.formatFiat(currency).approximateUnless(isExact = false)
-        val total = charge?.feesTotalText(networkFee = networkFee, currency = currency)
+        val networkFeeText = networkFee.estimatedFiat(currency)
+        val total = charge?.totalFee(networkFee)?.estimatedFiat(currency)
         if (destination.rail == BankRail.SEPA) {
             return FeesUM(
                 rows = createMoonpayFeeRows(
@@ -101,9 +101,6 @@ internal class BankWithdrawFeesUMFactory(private val onProviderClick: () -> Unit
     }
 }
 
-private fun BankWithdrawCharge.feesTotalText(networkFee: BigDecimal, currency: Currency): String =
-    totalFee(networkFee).formatFiat(currency).approximateUnless(isRailFeeExact)
-
 private val BankWithdrawCharge.isRailFeeExact: Boolean
     get() = when (this) {
         is BankWithdrawCharge.Scheduled -> true
@@ -111,6 +108,8 @@ private val BankWithdrawCharge.isRailFeeExact: Boolean
     }
 
 private fun String.approximateUnless(isExact: Boolean): String = if (isExact) this else TILDE_SIGN + this
+
+private fun BigDecimal.estimatedFiat(currency: Currency): String = TILDE_SIGN + formatFiat(currency)
 
 private val OfframpFee.percentage: BigDecimal
     get() = when (calculationType) {
