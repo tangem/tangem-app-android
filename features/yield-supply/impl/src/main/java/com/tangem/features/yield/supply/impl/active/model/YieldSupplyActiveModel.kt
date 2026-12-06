@@ -24,6 +24,7 @@ import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.currency.isJoint
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -114,6 +115,9 @@ internal class YieldSupplyActiveModel @Inject constructor(
 
     private val userWalletId = params.userWalletId
     private val cryptoCurrency = cryptoCurrencyStatusFlow.value.currency
+
+    // The sheets send a transaction of a single signer; a joint account creates a request for signatures instead
+    private val isSingleSignerFlowUnavailable = cryptoCurrency.isJoint
 
     private var wasClaimOfferedBeforeWithdrawal = false
 
@@ -218,6 +222,7 @@ internal class YieldSupplyActiveModel @Inject constructor(
     }
 
     fun onApprove() {
+        if (isSingleSignerFlowUnavailable) return
         slotNavigation.activate(YieldSupplyActiveRoute.Approve)
     }
 
@@ -227,6 +232,7 @@ internal class YieldSupplyActiveModel @Inject constructor(
      * through to the withdrawal whatever the owner chose.
      */
     fun onStopEarning() {
+        if (isSingleSignerFlowUnavailable) return
         if (YieldSupplyWithdrawalClaimBatching.isSupported(cryptoCurrency.network)) {
             slotNavigation.activate(YieldSupplyActiveRoute.Exit)
         } else {
@@ -278,6 +284,7 @@ internal class YieldSupplyActiveModel @Inject constructor(
     }
 
     fun onClaimRewardsClick(chainId: Int, userAddress: String) {
+        if (isSingleSignerFlowUnavailable) return
         slotNavigation.activate(YieldSupplyActiveRoute.Claim(chainId = chainId, userAddress = userAddress))
     }
 

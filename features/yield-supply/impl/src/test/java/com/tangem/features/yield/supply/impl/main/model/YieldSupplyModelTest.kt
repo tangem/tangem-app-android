@@ -579,6 +579,27 @@ internal class YieldSupplyModelTest {
     }
 
     @Test
+    fun `GIVEN active status of a joint account token WHEN model created THEN protocol status not sent`() = runTest {
+        // Arrange
+        val jointPath = Network.DerivationPath.Joint(value = "m/44'/60'/888888'/0/0")
+        val jointToken = token.copy(
+            network = token.network.copy(
+                id = Network.ID(value = "ethereum", derivationPath = jointPath),
+                derivationPath = jointPath,
+            ),
+        )
+        stubStatus(status(currency = jointToken, isActive = true, effectiveProtocolBalance = BigDecimal.TEN).some())
+
+        // Act
+        createModel(currency = jointToken)
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
+    }
+
+    @Test
     fun `GIVEN inactive yield on first emission WHEN model created THEN protocol status not sent`() = runTest {
         // Act
         createModel()
