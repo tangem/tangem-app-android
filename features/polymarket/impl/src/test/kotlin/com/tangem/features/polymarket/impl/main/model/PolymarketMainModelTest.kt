@@ -178,7 +178,7 @@ internal class PolymarketMainModelTest {
         value = activeStatus(depositAddress = DEPOSIT_ADDRESS),
     )
 
-    private val isFundingOpen = MutableStateFlow(false)
+    private val awaitingFundsFlow = MutableStateFlow(false)
 
     private val batchState = MutableStateFlow(
         BatchListState<Int, PolymarketEventsBatch>(data = emptyList(), status = PaginationStatus.InitialLoading),
@@ -201,8 +201,8 @@ internal class PolymarketMainModelTest {
         clearMocks(balancePoller)
         every { balancePoller.subscribe(any()) } returns emptyFlow()
         clearMocks(fundingWindow)
-        isFundingOpen.value = false
-        every { fundingWindow.isOpen(USER_WALLET_ID) } returns isFundingOpen
+        awaitingFundsFlow.value = false
+        every { fundingWindow.isAwaitingFunds(USER_WALLET_ID) } returns awaitingFundsFlow
         clearMocks(walletLinkGate)
         coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns true
         clearMocks(analyticsEventHandler)
@@ -1804,17 +1804,17 @@ internal class PolymarketMainModelTest {
         }
 
     @Test
-    fun `GIVEN funding window opens WHEN state observed THEN awaiting funds banner shown and hidden with it`() =
+    fun `GIVEN funds are awaited WHEN state observed THEN awaiting funds banner shown and hidden with it`() =
         runTest {
             // Arrange
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
             // Act
-            isFundingOpen.value = true
+            awaitingFundsFlow.value = true
             advanceUntilIdle()
             val whileOpen = model.uiState.value.isAwaitingFunds
-            isFundingOpen.value = false
+            awaitingFundsFlow.value = false
             advanceUntilIdle()
 
             // Assert

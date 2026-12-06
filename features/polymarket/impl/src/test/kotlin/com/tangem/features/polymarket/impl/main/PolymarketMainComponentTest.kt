@@ -85,7 +85,7 @@ internal class PolymarketMainComponentTest {
         every { observeCredentialsPresence(any()) } returns flowOf(true)
         every { predictionAccountStatusSupplier(any<UserWalletId>()) } returns
             flowOf(PredictionAccountStatusValue.Loading)
-        every { fundingWindow.isOpen(any()) } returns MutableStateFlow(false)
+        every { fundingWindow.isAwaitingFunds(any()) } returns MutableStateFlow(false)
         every { getPolymarketEventsBatchFlowUseCase(any(), any(), any()) } returns object : PolymarketEventsBatchFlow {
             override val state = MutableStateFlow(
                 BatchListState<Int, PolymarketEventsBatch>(

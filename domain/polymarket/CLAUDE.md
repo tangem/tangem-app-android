@@ -150,7 +150,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - Requisites are written after the deposit address: requisites available ⇒ the address is confirmed.
 - `syncBalanceAllowance` before `getBalanceAllowance` — the CLOB caches the figure; a SELL syncs its shares first
   (best-effort).
-- Funding window (5 s polling, up to 90 s) opens only on a send this app made.
+- Funding window (5 s polling, up to 90 s) opens only on a send this app made. Only a top-up awaits funds (shows
+  "Awaiting funds" and reconciles deposits); an order only speeds up polling.
 - Positions value is read beside the collateral and persisted with the status; one failed read never hides the
   other's answer (deviation from iOS). `PredictionTotalBalance.of` is the only place they are added.
 - Withdraw: USDC · Polygon only, no minimum; the tracker starts from the withdraw flow only (known gap).
