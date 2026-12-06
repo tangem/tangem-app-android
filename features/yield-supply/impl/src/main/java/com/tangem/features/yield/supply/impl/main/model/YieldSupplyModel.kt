@@ -18,6 +18,8 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.jointaccount.model.JointYieldSwitch
+import com.tangem.domain.jointaccount.usecase.GetJointYieldSwitchUseCase
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -51,6 +53,7 @@ import com.tangem.features.yield.supply.impl.main.model.transformers.YieldSupply
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.transformer.update
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -85,6 +88,7 @@ internal class YieldSupplyModel @Inject constructor(
     private val getBoostedApyUseCase: GetBoostedApyUseCase,
     private val boostStoryPreloader: YieldBoostStoryPreloader,
     private val getYieldModeButtonVariantUseCase: GetYieldModeButtonVariantUseCase,
+    private val getJointYieldSwitchUseCase: GetJointYieldSwitchUseCase,
 ) : Model(), YieldSupplyClickIntents {
 
     private val params = paramsContainer.require<YieldSupplyComponent.Params>()
@@ -179,19 +183,20 @@ internal class YieldSupplyModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 cryptoCurrency = cryptoCurrency,
             ),
-        ) { maybeCryptoCurrency, pendingStatus ->
-            maybeCryptoCurrency to pendingStatus
+            flow3 = observeJointYieldSwitch(),
+        ) { maybeCryptoCurrency, pendingStatus, switch ->
+            Triple(maybeCryptoCurrency, pendingStatus, switch)
         }
             .flowOn(dispatchers.io)
             .distinctUntilChanged()
-            .onEach { (maybeCryptoCurrency, _) ->
+            .onEach { (maybeCryptoCurrency, _, switch) ->
                 maybeCryptoCurrency.fold(
                     ifSome = { cryptoCurrencyStatus ->
                         latestCryptoCurrencyStatus = cryptoCurrencyStatus
                         if (isFirstCryptoCurrencyStatusEmission.get()) {
                             sendInfoAboutProtocolStatus(cryptoCurrencyStatus)
                         }
-                        onCryptoCurrencyStatusUpdated(cryptoCurrencyStatus)
+                        onCryptoCurrencyStatusUpdated(cryptoCurrencyStatus, switch)
                     },
                     ifEmpty = {
                         TangemLogger.w("Unable to get crypto currency status: ${cryptoCurrency.id}")
@@ -199,6 +204,24 @@ internal class YieldSupplyModel @Inject constructor(
                 )
             }
             .launchIn(modelScope)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeJointYieldSwitch(): Flow<JointYieldSwitch?> {
+        val token = cryptoCurrency as? CryptoCurrency.Token
+        if (token == null || !token.isJoint) return flowOf(null)
+
+        return currencyStatusResolver.observeJointAccount(userWalletId = params.userWalletId, currency = token)
+            .flatMapLatest { account ->
+                if (account == null) flowOf(null) else getJointYieldSwitchUseCase(account = account, token = token)
+            }
+            .distinctUntilChanged()
+            .withIndex()
+            .onEach { (index, switch) ->
+                // There is no push about the result, so once a sent switch is gone its outcome is read from the network
+                if (index > 0 && switch == null) fetchOriginAccount()
+            }
+            .map { it.value }
     }
 
     private suspend fun loadTokenStatus() {
@@ -261,7 +284,16 @@ internal class YieldSupplyModel @Inject constructor(
         )
     }
 
-    private suspend fun onCryptoCurrencyStatusUpdated(cryptoCurrencyStatus: CryptoCurrencyStatus) {
+    private suspend fun onCryptoCurrencyStatusUpdated(
+        cryptoCurrencyStatus: CryptoCurrencyStatus,
+        jointYieldSwitch: JointYieldSwitch?,
+    ) {
+        when (jointYieldSwitch) {
+            JointYieldSwitch.ENABLING -> return uiStateLegacy.update { YieldSupplyUM.Processing.Enter }
+            JointYieldSwitch.DISABLING -> return uiStateLegacy.update { YieldSupplyUM.Processing.Exit }
+            null -> Unit
+        }
+
         val isCryptoCurrencyStatusFromCache = cryptoCurrencyStatus.value.sources.networkSource != StatusSource.ACTUAL
         val isProcessing = uiStateLegacy.value is YieldSupplyUM.Processing
         if (isCryptoCurrencyStatusFromCache && isProcessing) {
