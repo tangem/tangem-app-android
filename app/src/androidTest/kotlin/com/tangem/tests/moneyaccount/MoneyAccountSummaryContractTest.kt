@@ -15,7 +15,6 @@ import com.tangem.scenarios.refreshMainUntilMoneyAccountBalance
 import com.tangem.scenarios.waitForMoneyAccountRowWithText
 import com.tangem.screens.moneyaccount.onMoneyAccountScreen
 import com.tangem.screens.onMainScreen
-import com.tangem.screens.onWarningBottomSheet
 import com.tangem.screens.tangempay.onTangemPayMainScreen
 import com.tangem.screens.tangempay.onTangemPayVerifiedScreen
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -319,7 +318,7 @@ class MoneyAccountSummaryContractTest : BaseTestCase() {
             step("Click on 'Money account' row") { onMoneyAccountScreen { clickMainRow() } }
             step("Assert '$creatingAccountSheetTitle' sheet is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
-                    onWarningBottomSheet { title(creatingAccountSheetTitle).assertIsDisplayed() }
+                    onMoneyAccountScreen { modalStatusTitle(creatingAccountSheetTitle).assertIsDisplayed() }
                 }
             }
         }
