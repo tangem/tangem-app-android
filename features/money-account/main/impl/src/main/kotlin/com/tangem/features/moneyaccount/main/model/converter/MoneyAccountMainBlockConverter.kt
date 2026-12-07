@@ -66,9 +66,12 @@ internal class MoneyAccountMainBlockConverter(
             MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification -> {
                 moneyAccountIntents::onMoneyAccountCompleteVerificationClicked
             }
-            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
-            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc,
-            -> moneyAccountIntents::onMoneyAccountActivatingClicked
+            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc -> {
+                { moneyAccountIntents.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId) }
+            }
+            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage -> {
+                moneyAccountIntents::onMoneyAccountActivatingClicked
+            }
         }
     }
 

@@ -31,8 +31,11 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
@@ -183,6 +186,78 @@ internal class MoneyAccountRowModelTest {
 
         // Act
         model.onMoneyAccountCompleteVerificationClicked()
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
+        assertThat(content.title)
+            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle on WHEN complete additional kyc clicked THEN action required modal sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId)
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val modal = (message.captured as ModalMessage).messageModalUM
+        assertThat(modal.content).isEqualTo(
+            TangemModalContentUM.Status(
+                variant = TangemModalStatus.Variant.Warning,
+                title = resourceReference(R.string.money_account_main_status_dialog_action_required_title),
+                description = resourceReference(R.string.money_account_main_status_dialog_action_required_description),
+                asset = TangemModalContentUM.Status.Asset.Glyph(Icons.ic_lightning_28),
+            ),
+        )
+        assertThat(modal.buttons.map { it.text to it.variant }).containsExactly(
+            resourceReference(R.string.tangempay_kyc_additional_info_button) to TangemButton.Variant.Primary,
+        )
+        verify(exactly = 0) { router.push(any(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN action required modal WHEN provide information clicked THEN kyc opened`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+        model.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId)
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val provideInformationButton = (message.captured as ModalMessage).messageModalUM.buttons.single()
+
+        // Act
+        provideInformationButton.onClick { }
+
+        // Assert
+        verify(exactly = 1) {
+            router.push(
+                KycFeatureEntry(
+                    userWalletId = userWalletId,
+                    origin = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null),
+                ),
+                any(),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle off WHEN complete additional kyc clicked THEN activating modal sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns false
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId)
 
         // Assert
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }

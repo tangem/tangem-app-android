@@ -27,8 +27,11 @@ import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
@@ -123,6 +126,23 @@ internal class MoneyAccountRowModel @Inject constructor(
     }
 
     override fun onMoneyAccountCompleteVerificationClicked() {
+        showActionRequiredModal(onProvideInformationClick = {})
+    }
+
+    override fun onMoneyAccountCompleteAdditionalKycClicked(userWalletId: UserWalletId) {
+        showActionRequiredModal(
+            onProvideInformationClick = {
+                router.push(
+                    KycFeatureEntry(
+                        userWalletId = userWalletId,
+                        origin = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null),
+                    ),
+                )
+            },
+        )
+    }
+
+    private fun showActionRequiredModal(onProvideInformationClick: () -> Unit) {
         if (!moneyAccountFeatureToggles.isEurEnabled) {
             onMoneyAccountActivatingClicked()
             return
@@ -137,7 +157,10 @@ internal class MoneyAccountRowModel @Inject constructor(
             }
             primaryButton {
                 text = resourceReference(R.string.tangempay_kyc_additional_info_button)
-                onClick { }
+                onClick {
+                    onProvideInformationClick()
+                    dismiss()
+                }
             }
         }
 

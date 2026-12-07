@@ -11,6 +11,8 @@ internal interface MoneyAccountMainBlockIntents {
 
     fun onMoneyAccountCompleteVerificationClicked()
 
+    fun onMoneyAccountCompleteAdditionalKycClicked(userWalletId: UserWalletId)
+
     fun onMoneyAccountAcceptTermsClicked(
         userWalletId: UserWalletId,
         orderId: String,

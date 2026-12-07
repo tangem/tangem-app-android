@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class IssueMoneyAccountUseCaseTest {
@@ -48,21 +49,24 @@ internal class IssueMoneyAccountUseCaseTest {
         every { pollTangemPayAccountStatusesUseCase(any()) } returns emptyFlow()
     }
 
-    @Test
-    fun `GIVEN activation succeeds WHEN invoke THEN banking account issue order is created and status polling started`() = runTest {
+    @ParameterizedTest
+    @MethodSource("provideCurrencyModels")
+    fun `GIVEN activation succeeds WHEN invoke THEN currency order is created and status polling started`(
+        model: CurrencyModel,
+    ) = runTest {
         // Arrange
-        coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns CREDENTIALS.right()
+        coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, model.currency) } returns CREDENTIALS.right()
         coEvery { orderRepository.createOrder(USER_WALLET_ID, any(), any()) } returns mockk<TangemPayOrder>().right()
 
         // Act
-        val actual = useCase(USER_WALLET_ID)
+        val actual = useCase(USER_WALLET_ID, model.currency)
 
         // Assert
         assertThat(actual).isEqualTo(Unit.right())
         coVerify(exactly = 1) {
             orderRepository.createOrder(
                 userWalletId = USER_WALLET_ID,
-                request = CustomerOrderRequest.AccountIssueBankingUsd(depositCredentials = CREDENTIALS),
+                request = model.expectedRequest,
                 idempotencyKey = any(),
             )
         }
@@ -77,7 +81,7 @@ internal class IssueMoneyAccountUseCaseTest {
             coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns model.activationError.left()
 
             // Act
-            val actual = useCase(USER_WALLET_ID)
+            val actual = useCase(USER_WALLET_ID, MoneyAccountCurrency.USD)
 
             // Assert
             assertThat(actual).isEqualTo(model.expected.left())
@@ -93,12 +97,23 @@ internal class IssueMoneyAccountUseCaseTest {
         } returns TangemPayApiError.Unspecified.left()
 
         // Act
-        val actual: Either<IssueMoneyAccountError, Unit> = useCase(USER_WALLET_ID)
+        val actual: Either<IssueMoneyAccountError, Unit> = useCase(USER_WALLET_ID, MoneyAccountCurrency.USD)
 
         // Assert
         assertThat(actual).isEqualTo(IssueMoneyAccountError.Failed.left())
         verify(exactly = 0) { pollTangemPayAccountStatusesUseCase(any()) }
     }
+
+    private fun provideCurrencyModels() = listOf(
+        CurrencyModel(
+            currency = MoneyAccountCurrency.USD,
+            expectedRequest = CustomerOrderRequest.AccountIssueBankingUsd(depositCredentials = CREDENTIALS),
+        ),
+        CurrencyModel(
+            currency = MoneyAccountCurrency.EUR,
+            expectedRequest = CustomerOrderRequest.AccountIssueBankingEur(depositCredentials = CREDENTIALS),
+        ),
+    )
 
     private fun provideTestModels() = listOf(
         ActivationErrorModel(MoneyAccountActivationError.UserCancelled, IssueMoneyAccountError.UserCancelled),
@@ -109,6 +124,11 @@ internal class IssueMoneyAccountUseCaseTest {
     internal data class ActivationErrorModel(
         val activationError: MoneyAccountActivationError,
         val expected: IssueMoneyAccountError,
+    )
+
+    internal data class CurrencyModel(
+        val currency: MoneyAccountCurrency,
+        val expectedRequest: CustomerOrderRequest,
     )
 
     private companion object {
