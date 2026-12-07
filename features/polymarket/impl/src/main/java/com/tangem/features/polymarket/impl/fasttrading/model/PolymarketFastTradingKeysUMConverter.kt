@@ -275,7 +275,7 @@ internal class PolymarketFastTradingKeysUMConverter(
             until == null || !until.isAfter(now) -> FastTradingKeyStatusUM.Expired(
                 at = until?.let(dateFormatter::format),
             )
-            address in missingOnExchange -> FastTradingKeyStatusUM.ReconnectNeeded
+            PolymarketSessionKeyAssessor.isOutOfSync(this, missingOnExchange) -> FastTradingKeyStatusUM.ReconnectNeeded
             !isEnabled -> FastTradingKeyStatusUM.Paused(activeUntil = dateFormatter.format(until))
             else -> FastTradingKeyStatusUM.Active(until = dateFormatter.format(until))
         }
