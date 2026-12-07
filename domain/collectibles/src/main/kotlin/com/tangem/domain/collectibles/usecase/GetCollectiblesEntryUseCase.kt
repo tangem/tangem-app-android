@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * A locked wallet is never offered, even when it holds an account: its accounts cannot be read until it is
  * unlocked. A wallet whose account waits for the address sync ([CollectiblesAccountStatusValue.MissedDerivation])
- * is offered disabled, since the owner key is not on this device yet.
+ * cannot be entered, since the owner key is not on this device yet: it is never opened and does not count as a choice.
  */
 private val BACKEND_DOCUMENT_TIMEOUT = 5.seconds
 private val STATUS_LOADING_TIMEOUT = 2.seconds
@@ -54,7 +54,7 @@ class GetCollectiblesEntryUseCase @Inject constructor(
 
         return options.firstOrNull { it.userWalletId == preferredWalletId } ?: when {
             options.isEmpty() -> Entry.None
-            statuses.size == 1 -> options.single()
+            options.size == 1 -> options.single()
             else -> Entry.ChooseWallet(options = options)
         }
     }

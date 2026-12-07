@@ -41,8 +41,9 @@ import javax.inject.Inject
  * Entry into the collectibles on a tap — the wallet and the screen are settled by [GetCollectiblesEntryUseCase].
  *
  * The picker lives here rather than in the feature because collectibles are a full-screen entry of the root stack,
- * so a sheet raised inside it would scrim an empty screen. The block hides when every wallet's account waits for
- * the address sync ([CollectiblesAccountStatusValue.MissedDerivation]).
+ * so a sheet raised inside it would scrim an empty screen. The block hides when there is no multi-currency wallet
+ * (the vault owner key cannot be derived on a single-currency one) or every unlocked one's account waits for the
+ * address sync ([CollectiblesAccountStatusValue.MissedDerivation]). Locked wallets alone keep it shown.
  */
 @Stable
 @ModelScoped
@@ -78,7 +79,7 @@ internal class CollectiblesBlockModel @Inject constructor(
     /** Lazy: reading every wallet's balances is only worth it once the chooser is actually opened. */
     val portfolioFetcher: PortfolioFetcher by lazy {
         portfolioFetcherFactory.create(
-            mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = false),
+            mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true),
             scope = modelScope,
         )
     }
@@ -112,19 +113,23 @@ internal class CollectiblesBlockModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeEnterableWallet(): StateFlow<Boolean> = userWalletsListRepository.userWallets
-        .map { wallets -> wallets.orEmpty().filter(::isEligible).map(UserWallet::walletId) }
+        .map { wallets -> wallets?.filter(UserWallet::isMultiCurrency) }
         .distinctUntilChanged()
-        .flatMapLatest { walletIds ->
-            if (walletIds.isEmpty()) return@flatMapLatest flowOf(true)
+        .flatMapLatest { multiCurrencyWallets ->
+            val unlockedWalletIds = multiCurrencyWallets.orEmpty()
+                .filterNot(UserWallet::isLocked)
+                .map(UserWallet::walletId)
 
-            combine(walletIds.map(collectiblesAccountStatusSupplier::invoke)) { statuses ->
-                statuses.any { it !is CollectiblesAccountStatusValue.MissedDerivation }
+            when {
+                multiCurrencyWallets.isNullOrEmpty() -> flowOf(false)
+                unlockedWalletIds.isEmpty() -> flowOf(true)
+                else -> combine(unlockedWalletIds.map(collectiblesAccountStatusSupplier::invoke)) { statuses ->
+                    statuses.any { it !is CollectiblesAccountStatusValue.MissedDerivation }
+                }
             }
         }
         .distinctUntilChanged()
         .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = true)
-
-    private fun isEligible(wallet: UserWallet): Boolean = !wallet.isLocked && wallet.isMultiCurrency
 
     private fun showWalletSelector(enterable: Set<UserWalletId>) {
         portfolioSelectorController.isEnabled.value = { wallet, _ -> wallet.walletId in enterable }

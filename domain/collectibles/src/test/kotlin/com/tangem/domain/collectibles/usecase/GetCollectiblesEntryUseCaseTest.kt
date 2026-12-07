@@ -169,12 +169,21 @@ internal class GetCollectiblesEntryUseCaseTest {
             expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_A), main(WALLET_B))),
         ),
         EntryModel(
-            name = "several eligible wallets, one awaiting the address sync",
+            name = "two eligible wallets, one awaiting the address sync",
             wallets = listOf(
                 WalletSpec(id = WALLET_A, status = CollectiblesAccountStatusValue.MissedDerivation),
                 WalletSpec(id = WALLET_B),
             ),
-            expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_B))),
+            expected = Entry.Open(userWalletId = WALLET_B, isOnboardingRequired = true),
+        ),
+        EntryModel(
+            name = "three eligible wallets, one awaiting the address sync",
+            wallets = listOf(
+                WalletSpec(id = WALLET_A, status = CollectiblesAccountStatusValue.MissedDerivation),
+                WalletSpec(id = WALLET_B),
+                WalletSpec(id = WALLET_C, status = ONBOARDED),
+            ),
+            expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_B), main(WALLET_C))),
         ),
         EntryModel(
             name = "several eligible wallets and an enterable preferred one",
@@ -203,9 +212,10 @@ internal class GetCollectiblesEntryUseCaseTest {
             wallets = listOf(
                 WalletSpec(id = WALLET_A),
                 WalletSpec(id = WALLET_B, status = CollectiblesAccountStatusValue.MissedDerivation),
+                WalletSpec(id = WALLET_C),
             ),
             preferredWalletId = WALLET_B,
-            expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_A))),
+            expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_A), onboarding(WALLET_C))),
         ),
         EntryModel(
             name = "the vault of a wallet without an account is still being read",
