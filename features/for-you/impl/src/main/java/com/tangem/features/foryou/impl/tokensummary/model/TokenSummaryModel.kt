@@ -80,9 +80,7 @@ internal class TokenSummaryModel @Inject constructor(
 
     private val iconConverter = CryptoCurrencyToIconStateConverter()
     private val selectedTokenPeriodId = MutableStateFlow(value = params.selectedTokenPeriodId)
-    private val isAssignmentReady = MutableStateFlow(value = false)
-    private val isVariantB: Boolean
-        get() = isAssignmentReady.value && tokenOutlookVariantSupplier.isVariantB
+    private val isVariantB = MutableStateFlow(value = false)
 
     val bottomSheetNavigation: SlotNavigation<TokenSummaryBottomSheetConfig> = SlotNavigation()
 
@@ -132,23 +130,23 @@ internal class TokenSummaryModel @Inject constructor(
 
         modelScope.launch {
             tokenOutlookVariantSupplier.awaitAssignment()
-            isAssignmentReady.value = true
+            isVariantB.value = tokenOutlookVariantSupplier.isVariantB
         }
 
         combine(
             flow = getCoinIndicatorsUpdatesUseCase().map { it[tokenSymbol.uppercase()] }.distinctUntilChanged(),
             flow2 = selectedTokenPeriodId,
             flow3 = isIndicatorsRequestPending,
-            flow4 = isAssignmentReady,
-        ) { coinIndicators, periodId, isRequestPending, _ ->
-            uiState.update { it.copy(isCardLayout = isVariantB) }
+            flow4 = isVariantB,
+        ) { coinIndicators, periodId, isRequestPending, isTreatment ->
+            uiState.update { it.copy(isCardLayout = isTreatment) }
             uiState.update(
                 SetTokenSentimentTransformer(
                     coinIndicators = coinIndicators,
                     periodId = periodId,
                     isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
                     isRequestPending = isRequestPending,
-                    isPickerRequired = isVariantB,
+                    isPickerRequired = isTreatment,
                     onPeriodClick = ::onPeriodClick,
                 ),
             )
@@ -184,7 +182,6 @@ internal class TokenSummaryModel @Inject constructor(
         )
     }
 
-    /** The variant is re-read on every period change, so the block follows the toggle while the screen is open. */
     private fun observePriceBlock() {
         val rawId = params.token.rawCurrencyId ?: return
         // Quotes have no L2 coin ids: ETH held on Arbitrum, Optimism and the like is priced as Ethereum
@@ -193,11 +190,8 @@ internal class TokenSummaryModel @Inject constructor(
         modelScope.launch {
             var loaded: Pair<AppCurrency, TokenQuotes>? = null
             var isShownReported = false
-            combine(selectedTokenPeriodId, isAssignmentReady) { periodId, _ -> periodId }.collect { periodId ->
-                if (!isVariantB) {
-                    uiState.update { it.copy(priceBlock = null) }
-                    return@collect
-                }
+            combine(selectedTokenPeriodId, isVariantB, ::Pair).collect { (periodId, isTreatment) ->
+                if (!isTreatment) return@collect
 
                 if (loaded == null) {
                     val appCurrency = getSelectedAppCurrencyUseCase.invokeSync().getOrElse { AppCurrency.Default }

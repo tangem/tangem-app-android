@@ -400,39 +400,6 @@ internal class TokenSummaryModelTest {
                 assertThat(model.uiState.value.isCardLayout).isTrue()
                 verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.PriceBlockShown>()) }
             }
-
-        @Test
-        fun `GIVEN variant A at start WHEN variant becomes B and period clicked THEN price block appears`() =
-            runTest {
-                // Arrange
-                val model = createModel(testScope = this, token = portfolioToken(ethereum))
-                advanceUntilIdle()
-                every { tokenOutlookVariantSupplier.isVariantB } returns true
-
-                // Act
-                model.uiState.value.periodItems()[1].onClick()
-                advanceUntilIdle()
-
-                // Assert
-                assertThat(model.uiState.value.priceBlock).isNotNull()
-            }
-
-        @Test
-        fun `GIVEN variant B at start WHEN variant becomes A and period clicked THEN price block is hidden`() =
-            runTest {
-                // Arrange
-                every { tokenOutlookVariantSupplier.isVariantB } returns true
-                val model = createModel(testScope = this, token = portfolioToken(ethereum))
-                advanceUntilIdle()
-                every { tokenOutlookVariantSupplier.isVariantB } returns false
-
-                // Act
-                model.uiState.value.periodItems()[1].onClick()
-                advanceUntilIdle()
-
-                // Assert
-                assertThat(model.uiState.value.priceBlock).isNull()
-            }
     }
 
     @Nested
