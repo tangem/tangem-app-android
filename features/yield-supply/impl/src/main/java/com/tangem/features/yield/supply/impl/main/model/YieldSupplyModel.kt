@@ -291,6 +291,8 @@ internal class YieldSupplyModel @Inject constructor(
         jointYieldSwitch: JointYieldSwitch?,
     ) {
         when (jointYieldSwitch) {
+            // The slot of the network is taken by the request, so there is nothing to offer until it is settled
+            JointYieldSwitch.ENABLE_REQUESTED -> return uiStateLegacy.update { YieldSupplyUM.Unavailable }
             JointYieldSwitch.ENABLING -> return uiStateLegacy.update { YieldSupplyUM.Processing.Enter }
             JointYieldSwitch.DISABLING -> return uiStateLegacy.update { YieldSupplyUM.Processing.Exit }
             null -> Unit

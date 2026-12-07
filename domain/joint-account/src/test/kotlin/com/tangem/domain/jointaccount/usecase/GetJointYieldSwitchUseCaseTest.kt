@@ -75,9 +75,35 @@ internal class GetJointYieldSwitchUseCaseTest {
         }
 
     @Test
-    fun `GIVEN an operation awaiting signatures WHEN invoke THEN nothing is switching yet`() = runTest {
+    fun `GIVEN an enabling awaiting signatures WHEN invoke THEN the enabling is requested`() = runTest {
         // Arrange
         stubJointAccount(operation = operation(status = JointOperation.Status.AWAITING_SIGNATURES))
+        coEvery { subjectResolver.resolve(any(), any(), any(), any(), any()) } returns enabling(token)
+
+        // Act
+        val actual = useCase(account = account, token = token).first()
+
+        // Assert
+        assertThat(actual).isEqualTo(JointYieldSwitch.ENABLE_REQUESTED)
+    }
+
+    @Test
+    fun `GIVEN a disabling awaiting signatures WHEN invoke THEN nothing is switching yet`() = runTest {
+        // Arrange
+        stubJointAccount(operation = operation(status = JointOperation.Status.AWAITING_SIGNATURES))
+        coEvery { subjectResolver.resolve(any(), any(), any(), any(), any()) } returns disabling(token)
+
+        // Act
+        val actual = useCase(account = account, token = token).first()
+
+        // Assert
+        assertThat(actual).isNull()
+    }
+
+    @Test
+    fun `GIVEN an operation of an unknown status WHEN invoke THEN nothing is switching`() = runTest {
+        // Arrange
+        stubJointAccount(operation = operation(status = JointOperation.Status.UNKNOWN))
 
         // Act
         val actual = useCase(account = account, token = token).first()
@@ -100,23 +126,8 @@ internal class GetJointYieldSwitchUseCaseTest {
     }
 
     private fun provideTestModels() = listOf(
-        SubjectModel(name = "enable", expected = JointYieldSwitch.ENABLING) { token ->
-            JointOperationYield(
-                currency = token,
-                intent = JointYieldIntent.Enable(
-                    tokenContract = TOKEN_CONTRACT,
-                    moduleAddress = MODULE_ADDRESS,
-                    maxNetworkFee = BigInteger.ONE,
-                    activation = JointYieldIntent.Activation.Init,
-                ),
-            )
-        },
-        SubjectModel(name = "disable", expected = JointYieldSwitch.DISABLING) { token ->
-            JointOperationYield(
-                currency = token,
-                intent = JointYieldIntent.Disable(tokenContract = TOKEN_CONTRACT, moduleAddress = MODULE_ADDRESS),
-            )
-        },
+        SubjectModel(name = "enable", expected = JointYieldSwitch.ENABLING, subject = ::enabling),
+        SubjectModel(name = "disable", expected = JointYieldSwitch.DISABLING, subject = ::disabling),
         SubjectModel(name = "approve", expected = null) { token ->
             JointOperationYield(
                 currency = token,
@@ -130,6 +141,21 @@ internal class GetJointYieldSwitchUseCaseTest {
             )
         },
         SubjectModel(name = "unresolved", expected = null) { null },
+    )
+
+    private fun enabling(token: CryptoCurrency.Token) = JointOperationYield(
+        currency = token,
+        intent = JointYieldIntent.Enable(
+            tokenContract = TOKEN_CONTRACT,
+            moduleAddress = MODULE_ADDRESS,
+            maxNetworkFee = BigInteger.ONE,
+            activation = JointYieldIntent.Activation.Init,
+        ),
+    )
+
+    private fun disabling(token: CryptoCurrency.Token) = JointOperationYield(
+        currency = token,
+        intent = JointYieldIntent.Disable(tokenContract = TOKEN_CONTRACT, moduleAddress = MODULE_ADDRESS),
     )
 
     private fun stubJointAccount(operation: JointOperation?) {

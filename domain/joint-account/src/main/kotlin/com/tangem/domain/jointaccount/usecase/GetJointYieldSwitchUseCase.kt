@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * The switch of Yield Mode of a token of [Account.Joint] that has collected its signatures and is being sent,
+ * The switch of Yield Mode of a token of [Account.Joint] that is being sent, or its enabling that awaits signatures;
  * `null` when there is none.
  */
 class GetJointYieldSwitchUseCase(
@@ -39,10 +39,12 @@ class GetJointYieldSwitchUseCase(
             .firstOrNull { it.cryptoAccountId.equals(account.accountId.value, ignoreCase = true) }
             ?: return null
         val chainId = networkReader.getChainId(network = token.network).getOrNull() ?: return null
-        // An operation that still awaits signatures may be declined, so it switches nothing yet
-        val operation = jointAccount.inFlightOperations[chainId]
-            ?.takeIf { it.status == JointOperation.Status.PENDING }
-            ?: return null
+        val operation = jointAccount.inFlightOperations[chainId] ?: return null
+        val isSent = when (operation.status) {
+            JointOperation.Status.PENDING -> true
+            JointOperation.Status.AWAITING_SIGNATURES -> false
+            JointOperation.Status.UNKNOWN -> return null
+        }
 
         val subject = subjectResolver.resolve(
             account = account,
@@ -53,8 +55,9 @@ class GetJointYieldSwitchUseCase(
         ) as? JointOperationYield
 
         return when (subject?.intent) {
-            is JointYieldIntent.Enable -> JointYieldSwitch.ENABLING
-            is JointYieldIntent.Disable -> JointYieldSwitch.DISABLING
+            is JointYieldIntent.Enable -> if (isSent) JointYieldSwitch.ENABLING else JointYieldSwitch.ENABLE_REQUESTED
+            // Until it is sent, a disabling may be declined and Yield Mode is still on
+            is JointYieldIntent.Disable -> JointYieldSwitch.DISABLING.takeIf { isSent }
             is JointYieldIntent.Approve,
             is JointYieldIntent.Send,
             is JointYieldIntent.Withdraw,

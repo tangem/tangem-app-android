@@ -603,7 +603,7 @@ internal class YieldSupplyModelTest {
 
     @ParameterizedTest
     @EnumSource(JointYieldSwitch::class)
-    fun `GIVEN a sent switch of Yield Mode of a joint account token WHEN model created THEN the block shows it`(
+    fun `GIVEN a switch of Yield Mode of a joint account token WHEN model created THEN the block shows it`(
         switch: JointYieldSwitch,
     ) = runTest {
         // Arrange
@@ -617,6 +617,7 @@ internal class YieldSupplyModelTest {
 
         // Assert
         val expected = when (switch) {
+            JointYieldSwitch.ENABLE_REQUESTED -> YieldSupplyUM.Unavailable
             JointYieldSwitch.ENABLING -> YieldSupplyUM.Processing.Enter
             JointYieldSwitch.DISABLING -> YieldSupplyUM.Processing.Exit
         }
