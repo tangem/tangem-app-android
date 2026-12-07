@@ -204,6 +204,25 @@ internal class WalletJointAccountItemConverterTest {
     }
 
     @Test
+    fun `GIVEN no address status WHEN convert THEN no address text, no balance and not clickable`() {
+        // Arrange
+        val status = createStatus(JointAccountStatusValue.Error.NoAddress)
+
+        // Act
+        val state = converter.convert(status).state
+
+        // Assert
+        assertThat(state).isEqualTo(
+            TangemAccountRow.State.NotActive(
+                id = account.accountId.value,
+                title = stringReference("Joint #0"),
+                titleIcon = Icons.ic_users_16_filled,
+                description = resourceReference(R.string.common_no_address),
+            ),
+        )
+    }
+
+    @Test
     fun `GIVEN compromised status WHEN convert THEN one paused text instead of the counts and the badge as balance`() {
         // Arrange
         val status = createStatus(
