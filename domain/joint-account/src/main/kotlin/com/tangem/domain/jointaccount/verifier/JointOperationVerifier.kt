@@ -90,15 +90,25 @@ class JointOperationVerifier(
 
         checkSafeAddress(jointAccount = jointAccount, safeAddress = safeAddress)
         checkMembership(ownerAddress = ownerAddress, jointAccount = jointAccount)
+        val feeWithdraw = displayed.feeWithdraw
+        if (feeWithdraw != null) {
+            checkFeeWithdraw(safeTx = operation.safeTx, feeWithdraw = feeWithdraw, bounds = yieldBounds)
+        }
         when (displayed) {
-            is JointOperationIntent.Transfer -> checkTransfer(
-                safeTx = operation.safeTx,
-                displayed = displayed.transfer,
-                safeAddress = safeAddress,
-            )
+            is JointOperationIntent.Transfer -> if (feeWithdraw == null) {
+                checkTransfer(safeTx = operation.safeTx, displayed = displayed.transfer, safeAddress = safeAddress)
+            } else {
+                checkCarriedCalls(
+                    safeTx = operation.safeTx,
+                    ownCalls = payloadCodec.encode(displayed.transfer)?.let { call -> listOf(call) },
+                    feeWithdraw = feeWithdraw,
+                    safeAddress = safeAddress,
+                )
+            }
             is JointOperationIntent.Yield -> checkYield(
                 safeTx = operation.safeTx,
                 displayed = displayed.yield,
+                feeWithdraw = feeWithdraw,
                 safeAddress = safeAddress,
                 bounds = yieldBounds,
             )
@@ -117,13 +127,18 @@ class JointOperationVerifier(
     }
 
     private fun JointOperationIntent.maxCalldataLength(): Int = when (this) {
-        is JointOperationIntent.Transfer -> TRANSFER_CALLDATA_LENGTH
-        is JointOperationIntent.Yield -> YIELD_CALLDATA_LENGTH
+        is JointOperationIntent.Transfer -> {
+            if (feeWithdraw == null) TRANSFER_CALLDATA_LENGTH else TRANSFER_WITH_FEE_WITHDRAW_CALLDATA_LENGTH
+        }
+        is JointOperationIntent.Yield -> {
+            if (feeWithdraw == null) YIELD_CALLDATA_LENGTH else YIELD_WITH_FEE_WITHDRAW_CALLDATA_LENGTH
+        }
     }
 
     private fun Raise<JointOperationSignError>.checkYield(
         safeTx: SafeTx,
         displayed: JointYieldIntent,
+        feeWithdraw: JointYieldIntent.Withdraw?,
         safeAddress: String,
         bounds: YieldBounds?,
     ) {
@@ -134,10 +149,50 @@ class JointOperationVerifier(
         ensure(displayed !is JointYieldIntent.Withdraw) { forbiddenForm }
         checkYieldBounds(displayed = displayed, safeAddress = safeAddress, bounds = bounds)
 
+        checkCarriedCalls(
+            safeTx = safeTx,
+            ownCalls = yieldCodec.encode(displayed),
+            feeWithdraw = feeWithdraw,
+            safeAddress = safeAddress,
+        )
+    }
+
+    /**
+     * The withdraw is not on the screen, so nothing but these bounds stands between a co-signer and a call that
+     * moves the position: the module is the account's own, the token is the one the refund is paid in, and the
+     * amount is no more than that refund.
+     */
+    private fun Raise<JointOperationSignError>.checkFeeWithdraw(
+        safeTx: SafeTx,
+        feeWithdraw: JointYieldIntent.Withdraw,
+        bounds: YieldBounds?,
+    ) {
+        ensureNotNull(bounds) { VerificationFailed(reason = VerificationFailed.Reason.FORBIDDEN_FORM) }
+        ensure(feeWithdraw.moduleAddress.equals(bounds.moduleAddress, ignoreCase = true)) {
+            VerificationFailed(reason = VerificationFailed.Reason.YIELD_MODULE_MISMATCH)
+        }
+
+        val isRefundCovered = normalized(feeWithdraw.tokenContract) == normalized(safeTx.gasToken) &&
+            normalized(safeTx.gasToken) != ZERO_ADDRESS &&
+            feeWithdraw.amountWei.signum() > 0 &&
+            feeWithdraw.amountWei <= safeTx.maxRefund
+        ensure(isRefundCovered) { VerificationFailed(reason = VerificationFailed.Reason.REFUND_MISMATCH) }
+    }
+
+    /** @param ownCalls the calls of the operation itself; the withdraw of the fee follows them */
+    private fun Raise<JointOperationSignError>.checkCarriedCalls(
+        safeTx: SafeTx,
+        ownCalls: List<SafeInnerCall>?,
+        feeWithdraw: JointYieldIntent.Withdraw?,
+        safeAddress: String,
+    ) {
+        val forbiddenForm = VerificationFailed(reason = VerificationFailed.Reason.FORBIDDEN_FORM)
+
         val carriedCalls = ensureNotNull(readCalls(safeTx)) { forbiddenForm }
         ensure(carriedCalls.none { call -> call.to.equals(safeAddress, ignoreCase = true) }) { forbiddenForm }
 
-        val expected = yieldCodec.encode(displayed)?.let(::pack)
+        val feeWithdrawCalls = if (feeWithdraw == null) emptyList() else yieldCodec.encode(feeWithdraw)
+        val expected = if (ownCalls == null || feeWithdrawCalls == null) null else pack(ownCalls + feeWithdrawCalls)
         val isMatching = expected != null &&
             safeTx.operation == expected.operation &&
             safeTx.to.equals(expected.call.to, ignoreCase = true) &&
@@ -318,11 +373,21 @@ class JointOperationVerifier(
         const val TRANSFER_CALLDATA_LENGTH = 2 + 8 + 64 + 64
 
         /**
+         * A batch of the transfer and the withdraw of the fee: "0x", the `multiSend` selector, the offset and
+         * length words, and the two packed calls (85 bytes of header and 68 bytes of calldata each) padded to
+         * whole words.
+         */
+        const val TRANSFER_WITH_FEE_WITHDRAW_CALLDATA_LENGTH = 2 + 8 + 64 + 64 + 320 * 2
+
+        /**
          * The longest Yield Mode payload is the batch of the deployment and the approval: "0x", the `multiSend`
          * selector, the offset and length words, and the two packed calls (85 bytes of header each, 100 and 68
          * bytes of calldata) padded to whole words.
          */
         const val YIELD_CALLDATA_LENGTH = 2 + 8 + 64 + 64 + 352 * 2
+
+        /** The same batch with the withdraw of the fee as the third call: 85 more bytes of header and 68 of calldata */
+        const val YIELD_WITH_FEE_WITHDRAW_CALLDATA_LENGTH = 2 + 8 + 64 + 64 + 512 * 2
 
         /**
          * Creation prices `gasPrice` at ×2 of the network price. An operation collecting signatures for hours

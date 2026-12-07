@@ -18,6 +18,7 @@ import com.tangem.domain.jointaccount.safe.JointOperationSubjectResolver
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
 import com.tangem.domain.jointaccount.safe.JointOperationYieldResolver
 import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointOperationCallsReader
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointYieldIntentFactory
 import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
@@ -49,7 +50,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 @Module
 @InstallIn(SingletonComponent::class)
 internal object JointAccountDomainModule {
@@ -174,6 +175,7 @@ internal object JointAccountDomainModule {
         payloadCodec: JointTransferPayloadCodec,
         batchCodec: JointBatchPayloadCodec,
         yieldCodec: JointYieldPayloadCodec,
+        callsReader: JointOperationCallsReader,
         blockaidGate: JointOperationBlockaidGate,
         ownerAddressResolver: JointOwnerAddressResolver,
         supportedNetworksRepository: JointAccountSupportedNetworksRepository,
@@ -189,6 +191,7 @@ internal object JointAccountDomainModule {
             payloadCodec = payloadCodec,
             batchCodec = batchCodec,
             yieldCodec = yieldCodec,
+            callsReader = callsReader,
             blockaidGate = blockaidGate,
             ownerAddressResolver = ownerAddressResolver,
             supportedNetworksRepository = supportedNetworksRepository,
@@ -247,16 +250,26 @@ internal object JointAccountDomainModule {
 
     @Provides
     @Singleton
+    fun provideJointOperationCallsReader(
+        batchCodec: JointBatchPayloadCodec,
+        yieldCodec: JointYieldPayloadCodec,
+    ): JointOperationCallsReader = JointOperationCallsReader(batchCodec = batchCodec, yieldCodec = yieldCodec)
+
+    @Provides
+    @Singleton
     fun provideJointOperationTransferResolver(
         payloadCodec: JointTransferPayloadCodec,
-    ): JointOperationTransferResolver = JointOperationTransferResolver(payloadCodec = payloadCodec)
+        callsReader: JointOperationCallsReader,
+    ): JointOperationTransferResolver {
+        return JointOperationTransferResolver(payloadCodec = payloadCodec, callsReader = callsReader)
+    }
 
     @Provides
     @Singleton
     fun provideJointOperationYieldResolver(
-        batchCodec: JointBatchPayloadCodec,
+        callsReader: JointOperationCallsReader,
         yieldCodec: JointYieldPayloadCodec,
-    ): JointOperationYieldResolver = JointOperationYieldResolver(batchCodec = batchCodec, yieldCodec = yieldCodec)
+    ): JointOperationYieldResolver = JointOperationYieldResolver(callsReader = callsReader, yieldCodec = yieldCodec)
 
     @Provides
     @Singleton

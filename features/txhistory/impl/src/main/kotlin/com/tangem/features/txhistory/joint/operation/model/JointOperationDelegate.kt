@@ -306,10 +306,11 @@ internal class JointOperationDelegate @Inject constructor(
     }
 
     private fun JointOperationSubject.toDisplayedIntent(): JointOperationIntent? = when (this) {
-        is JointOperationTransfer -> JointOperationIntent.Transfer(transfer = intent)
+        is JointOperationTransfer -> JointOperationIntent.Transfer(transfer = intent, feeWithdraw = feeWithdraw)
         // Only a token sent through its module has a sheet so far: it reads as a transfer. The sheets of switching
         // the mode wait for their texts
-        is JointOperationYield -> JointOperationIntent.Yield(yield = intent).takeIf { intent is JointYieldIntent.Send }
+        is JointOperationYield -> JointOperationIntent.Yield(yield = intent, feeWithdraw = feeWithdraw)
+            .takeIf { intent is JointYieldIntent.Send }
     }
 
     private fun feeCurrency(account: Account.Joint, network: Network, gasToken: String): CryptoCurrency? {

@@ -18,9 +18,10 @@ data class TokenMarketParams(
     val isRestrictedForCountry: Boolean = false,
 ) {
 
+    /** @property currentPrice `null` when the caller has no price yet: the token screen loads it itself */
     @Serializable
     data class Quotes(
-        val currentPrice: SerializedBigDecimal,
+        val currentPrice: SerializedBigDecimal?,
         val h24Percent: SerializedBigDecimal?,
         val weekPercent: SerializedBigDecimal?,
         val monthPercent: SerializedBigDecimal?,

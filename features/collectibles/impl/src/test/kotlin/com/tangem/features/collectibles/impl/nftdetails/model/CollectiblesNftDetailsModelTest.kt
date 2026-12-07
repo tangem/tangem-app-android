@@ -566,6 +566,22 @@ internal class CollectiblesNftDetailsModelTest {
         }
 
         @Test
+        fun `GIVEN an owned card WHEN physical delivery tapped THEN get physical delivery is sent`() = runTest {
+            // Arrange
+            val model = startModel()
+
+            // Act
+            model.onPhysicalDeliveryClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.GetPhysicalDeliveryClicked(CollectiblesCardAnalyticsParams.from(NFT)),
+                )
+            }
+        }
+
+        @Test
         fun `GIVEN a sale in progress WHEN physical delivery tapped THEN no sheet is shown`() = runTest {
             // Arrange
             coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
@@ -580,6 +596,9 @@ internal class CollectiblesNftDetailsModelTest {
 
             // Assert
             assertThat(shownSheet).isNull()
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it is CollectiblesAnalyticsEvent.GetPhysicalDeliveryClicked })
+            }
         }
 
         @Test

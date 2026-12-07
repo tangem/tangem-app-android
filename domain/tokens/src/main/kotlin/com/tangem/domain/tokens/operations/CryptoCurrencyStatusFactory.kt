@@ -9,7 +9,6 @@ import com.tangem.domain.models.currency.balance.withSpendableContributions
 import com.tangem.domain.models.network.NetworkStatus
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.quote.QuoteStatus
-import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import java.math.BigDecimal
 
 /**
@@ -32,8 +31,7 @@ object CryptoCurrencyStatusFactory {
 
      * @param maybeNetworkStatus An optional network status containing blockchain information.
      * @param maybeQuoteStatus An optional quote status containing price information.
-     * @param contributions Extra balances collected generically at the seam; the only source of staking and
-     * yield-supply balances; yield reaches readers only as a [YieldSupplyContribution].
+     * @param contributions Extra balances collected generically at the seam;
      */
     fun create(
         currency: CryptoCurrency,

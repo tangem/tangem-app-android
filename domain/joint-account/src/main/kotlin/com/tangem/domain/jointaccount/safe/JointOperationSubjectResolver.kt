@@ -38,6 +38,9 @@ class JointOperationSubjectResolver(
             safeAddress = safeAddress,
         )
         if (transfer != null) {
+            // The withdraw of the fee is a Yield Mode call, so it is read under the same toggle
+            if (transfer.feeWithdraw != null && !isYieldModeEnabled()) return null
+
             val isShown = displayGate.isShown(
                 account = account,
                 jointAccount = jointAccount,

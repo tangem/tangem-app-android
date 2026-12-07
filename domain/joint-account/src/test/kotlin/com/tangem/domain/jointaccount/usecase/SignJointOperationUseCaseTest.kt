@@ -650,6 +650,50 @@ internal class SignJointOperationUseCaseTest {
         }
 
     @Test
+    fun `GIVEN a transfer closed by a withdraw of the fee WHEN prepare THEN it is verified against the module`() =
+        runTest {
+            // Arrange
+            val transfer = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = ALICE, amountWei = BigInteger.ONE),
+                feeWithdraw = JointYieldIntent.Withdraw(
+                    tokenContract = USDC,
+                    moduleAddress = YIELD_MODULE,
+                    amountWei = BigInteger.TEN,
+                ),
+            )
+            coEvery { networkReader.getYieldModuleAddress(MockAccounts.userWalletId, network) } returns
+                YIELD_MODULE.right()
+            coEvery { networkReader.getYieldFactoryAddress(MockAccounts.userWalletId, network) } returns
+                YIELD_FACTORY.right()
+            coEvery { verifier.verify(any(), any(), any(), any(), any(), any()) } returns Unit.right()
+
+            // Act
+            val actual = useCase.prepare(
+                account = account,
+                network = network,
+                operationId = OPERATION_ID,
+                displayed = transfer,
+            )
+
+            // Assert
+            assertThat(actual.isRight()).isTrue()
+            coVerify(exactly = 1) {
+                verifier.verify(
+                    jointAccount = jointAccount(),
+                    operation = operation(),
+                    displayed = transfer,
+                    ownerAddress = ALICE,
+                    refundBounds = any(),
+                    yieldBounds = JointOperationVerifier.YieldBounds(
+                        moduleAddress = YIELD_MODULE,
+                        factoryAddress = YIELD_FACTORY,
+                        maxNetworkFee = null,
+                    ),
+                )
+            }
+        }
+
+    @Test
     fun `GIVEN the module cannot be read WHEN prepare a Yield Mode operation THEN Failed and nothing is verified`() =
         runTest {
             // Arrange

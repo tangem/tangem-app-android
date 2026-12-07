@@ -89,6 +89,10 @@ internal class FeedTopBlocksComponent(
         CollectiblesBlockComponent(
             context = child(key = CollectiblesBlockComponent.KEY),
             portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
+            shtorkaExpansion = blocksAnalytics.shtorkaExpansion,
+            isOnScreen = blocksOnScreen.map { keys -> CollectiblesBlockComponent.KEY in keys },
+            isRowSettled = isRowSettled,
+            blocksAnalytics = blocksAnalytics,
         ),
     )
 

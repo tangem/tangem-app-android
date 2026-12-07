@@ -359,8 +359,10 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     }
 
     private fun observeFundingWindow() {
-        predictionFundingWindow.isOpen(userWalletId = params.userWalletId)
-            .onEach { isOpen -> uiState.update(SetAwaitingFundsTransformer(isAwaitingFunds = isOpen)) }
+        predictionFundingWindow.isAwaitingFunds(userWalletId = params.userWalletId)
+            .onEach { isAwaitingFunds ->
+                uiState.update(SetAwaitingFundsTransformer(isAwaitingFunds = isAwaitingFunds))
+            }
             .flowOn(dispatchers.default)
             .launchIn(scope)
     }

@@ -67,7 +67,7 @@ internal class PolymarketOrderSigningRouterTest {
             operationRunner,
         )
         isOperationInFlight = false
-        coEvery { operationRunner.isInFlight(any()) } answers { isOperationInFlight }
+        coEvery { operationRunner.isInFlight(any(), any()) } answers { isOperationInFlight }
     }
 
     @Nested
@@ -91,6 +91,19 @@ internal class PolymarketOrderSigningRouterTest {
 
             // Assert
             assertThat(actual).isEqualTo(PredictionOrderSigningRoute.Session(identity = SESSION_IDENTITY))
+        }
+
+        @Test
+        fun `GIVEN an operation runs WHEN route THEN asks the runner about the held key only`() = runTest {
+            // Arrange
+            coEvery { operationRunner.isInFlight(USER_WALLET_ID, any()) } answers { secondArg<String>() != SESSION_KEY }
+
+            // Act
+            val actual = router.route(addresses = ADDRESSES)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionOrderSigningRoute.Session(identity = SESSION_IDENTITY))
+            coVerify { operationRunner.isInFlight(USER_WALLET_ID, SESSION_KEY) }
         }
 
         @Test
@@ -393,7 +406,7 @@ internal class PolymarketOrderSigningRouterTest {
             isOperationInFlight = true
 
             // Act
-            val actual = router.isOperationInFlight(userWalletId = USER_WALLET_ID)
+            val actual = router.isOperationInFlight(userWalletId = USER_WALLET_ID, sessionKeyAddress = SESSION_KEY)
 
             // Assert
             assertThat(actual).isTrue()
@@ -402,7 +415,7 @@ internal class PolymarketOrderSigningRouterTest {
         @Test
         fun `GIVEN no own operation runs WHEN isOperationInFlight THEN nothing is in flight`() = runTest {
             // Act
-            val actual = router.isOperationInFlight(userWalletId = USER_WALLET_ID)
+            val actual = router.isOperationInFlight(userWalletId = USER_WALLET_ID, sessionKeyAddress = SESSION_KEY)
 
             // Assert
             assertThat(actual).isFalse()

@@ -12,6 +12,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
@@ -31,10 +32,12 @@ internal class DefaultTangemPayAccountsBlockComponent @AssistedInject constructo
 
     private val model: TangemPayAccountsBlockModel = getOrCreateModel(params = params)
 
-    private val moneyAccountComponent = moneyAccountMainBlockComponentFactory.create(
-        context = child(key = "moneyAccountMainBlock"),
-        params = MoneyAccountRowComponent.Params(callback = model),
-    )
+    private val moneyAccountComponents = MoneyAccountCurrency.entries.associateWith { currency ->
+        moneyAccountMainBlockComponentFactory.create(
+            context = child(key = "moneyAccountRow_${currency.name}"),
+            params = MoneyAccountRowComponent.Params(currency = currency, callback = model),
+        )
+    }
 
     private val paySupportSlot = childSlot(
         source = model.paySupportSlotNavigation,
@@ -73,7 +76,8 @@ internal class DefaultTangemPayAccountsBlockComponent @AssistedInject constructo
             state = model.state(userWalletId),
             isBalanceHidden = isBalanceHidden,
             modifier = modifier,
-            moneyAccountRow = { isGrouped, rowModifier ->
+            moneyAccountRow = { currency, isGrouped, rowModifier ->
+                val moneyAccountComponent = moneyAccountComponents.getValue(currency)
                 if (isGrouped) {
                     moneyAccountComponent.GroupedRow(
                         userWalletId = userWalletId,
@@ -95,7 +99,7 @@ internal class DefaultTangemPayAccountsBlockComponent @AssistedInject constructo
     override fun BottomSheets() {
         val kycStatusSheet by kycStatusSlot.subscribeAsState()
         kycStatusSheet.child?.instance?.BottomSheet()
-        moneyAccountComponent.BottomSheet()
+        moneyAccountComponents.values.forEach { it.BottomSheet() }
         val paySupportSheet by paySupportSlot.subscribeAsState()
         paySupportSheet.child?.instance?.BottomSheet()
     }

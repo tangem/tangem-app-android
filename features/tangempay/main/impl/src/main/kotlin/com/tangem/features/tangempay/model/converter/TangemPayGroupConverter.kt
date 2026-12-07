@@ -12,6 +12,7 @@ import com.tangem.core.ui.format.bigdecimal.getJavaCurrencyByCode
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
@@ -25,22 +26,25 @@ internal class TangemPayGroupConverter(
 
     fun convert(
         paymentStatus: AccountStatus.Payment?,
-        moneyStatus: AccountStatus.Money?,
+        moneyStatuses: List<AccountStatus.Money>,
         tangemPayMainUM: TangemPayMainUM,
     ): TangemPayGroupUM {
-        if (paymentStatus == null || moneyStatus == null) {
-            return TangemPayGroupUM.Hidden
-        }
-        if (tangemPayMainUM is TangemPayMainUM.Empty || moneyStatus.value.isHiddenOnMain()) {
+        val visibleMoneyStatuses = moneyStatuses.filterNot { it.value.isHiddenOnMain() }
+
+        if (paymentStatus == null || visibleMoneyStatuses.isEmpty() || tangemPayMainUM is TangemPayMainUM.Empty) {
             return TangemPayGroupUM.Hidden
         }
 
         val groupAccountId = paymentStatus.account.accountId
         val isExpanded = expandedAccounts.contains(groupAccountId)
-        val paymentBalance = paymentStatus.value.availableBalance()
-        val moneyBalance = moneyStatus.value.availableBalance()
-        val balances = listOfNotNull(paymentBalance, moneyBalance)
-        val isActionRequired = tangemPayMainUM.isActionRequired() || moneyStatus.value.isActionRequired()
+
+        val balances = listOfNotNull(paymentStatus.value.availableBalance()) +
+            visibleMoneyStatuses.mapNotNull { it.value.availableBalance() }
+
+        val shouldShowBalance = balances.isNotEmpty() && visibleMoneyStatuses.none { it.hasNonUsdBalance() }
+
+        val isActionRequired = tangemPayMainUM.isActionRequired() ||
+            visibleMoneyStatuses.any { it.value.isActionRequired() }
 
         return TangemPayGroupUM.Content(
             id = "TangemPayGroup",
@@ -48,15 +52,17 @@ internal class TangemPayGroupConverter(
             label = if (isActionRequired) {
                 resourceReference(R.string.tangempay_action_required_title)
             } else {
+                val accountsCount = 1 + visibleMoneyStatuses.size
                 pluralReference(
                     id = R.plurals.tangempay_main_group_subtitle,
-                    count = 2,
-                    formatArgs = wrappedList(2),
+                    count = accountsCount,
+                    formatArgs = wrappedList(accountsCount),
                 )
             },
-            balance = if (balances.isEmpty()) null else formatUsd(balances.fold(BigDecimal.ZERO, BigDecimal::add)),
+            balance = if (shouldShowBalance) formatUsd(balances.fold(BigDecimal.ZERO, BigDecimal::add)) else null,
             balanceCaption = stringReference(USD_CURRENCY_CODE),
-            isBalanceFlickering = paymentStatus.value.isRefreshing() || moneyStatus.value.isRefreshing(),
+            isBalanceFlickering = paymentStatus.value.isRefreshing() ||
+                visibleMoneyStatuses.any { it.value.isRefreshing() },
             isExpanded = isExpanded,
             isActionRequired = isActionRequired,
             onClick = { intents.onGroupClick(accountId = groupAccountId, isExpanded = isExpanded) },
@@ -86,10 +92,10 @@ internal class TangemPayGroupConverter(
         else -> null
     }
 
-    private fun TangemPayMainUM.isActionRequired(): Boolean = this is TangemPayMainUM.Content && isActionRequired
+    private fun AccountStatus.Money.hasNonUsdBalance(): Boolean =
+        account.currency != MoneyAccountCurrency.USD && value is MoneyAccountStatusValue.Account.Active
 
-    private fun MoneyAccountStatusValue.isHiddenOnMain(): Boolean =
-        this is MoneyAccountStatusValue.Empty || this is MoneyAccountStatusValue.Error
+    private fun TangemPayMainUM.isActionRequired(): Boolean = this is TangemPayMainUM.Content && isActionRequired
 
     private fun MoneyAccountStatusValue.isActionRequired(): Boolean =
         this is MoneyAccountStatusValue.Account.Active && isKycAdditionalInfoRequired
@@ -103,3 +109,6 @@ internal class TangemPayGroupConverter(
         const val USD_CURRENCY_CODE = "USD"
     }
 }
+
+internal fun MoneyAccountStatusValue.isHiddenOnMain(): Boolean =
+    this is MoneyAccountStatusValue.Empty || this is MoneyAccountStatusValue.Error

@@ -56,6 +56,10 @@ class DefaultPredictionFundingWindow(
         return states.map { it[userWalletId] is State.Counting }.distinctUntilChanged()
     }
 
+    override fun isAwaitingFunds(userWalletId: UserWalletId): Flow<Boolean> {
+        return states.map { (it[userWalletId] as? State.Counting)?.isDeposit == true }.distinctUntilChanged()
+    }
+
     override suspend fun watch(userWalletId: UserWalletId) {
         states.map { it[userWalletId] }
             .distinctUntilChanged()

@@ -57,6 +57,9 @@ import java.math.BigDecimal
  *    applied via [patchEthGasLimitForSwap]** for parity with `loadFeeForSwapTransaction` overload 2.
  *    The bump is a no-op for non-Ethereum fees, so this is safe across chains.
  *
+ * A native-paid swap of a yield-active token takes the 40% bump of [patchEthGasLimitForYieldSwap] instead of the
+ * 5% one: the send to the deposit address withdraws from the lending protocol first.
+ *
  * This is the single CEX fee path: `SwapInteractorImpl.loadSwapFee` delegates here for CEX swaps.
  */
 @Suppress("LongParameterList")
@@ -70,6 +73,7 @@ class CexSwapFeeCalculator(
     private val getFeePaidCryptoCurrencyStatusSyncUseCase: GetFeePaidCryptoCurrencyStatusSyncUseCase,
     private val swapFeatureToggles: SwapFeatureToggles,
     private val patchEthGasLimitForSwap: PatchEthGasLimitForSwap,
+    private val patchEthGasLimitForYieldSwap: PatchEthGasLimitForSwap,
 ) {
 
     private val estimationFeeAddressFactory by lazy { EstimationFeeAddressFactory() }
@@ -83,6 +87,12 @@ class CexSwapFeeCalculator(
     ): Either<GetFeeError, CexFeeResult> = either {
         if (amount.signum() == 0) {
             raise(GetFeeError.UnknownError)
+        }
+
+        val patchNativeFee = if (fromSwapCurrencyStatus.isYieldSupplyActive) {
+            patchEthGasLimitForYieldSwap
+        } else {
+            patchEthGasLimitForSwap
         }
 
         val transactionFeeResult: TransactionFeeResult = if (isGasless) {
@@ -99,7 +109,7 @@ class CexSwapFeeCalculator(
                         amount = amount,
                         userWallet = userWallet,
                         sendingTokenCurrencyStatus = fromSwapCurrencyStatus.status,
-                    ).bind().patchIfNativeEthereumFee()
+                    ).bind().patchIfNativeEthereumFee(patchNativeFee)
                     TransactionFeeResult.LoadedExtended(feeExtended)
                 }
                 selectedFeeToken.currency is CryptoCurrency.Token &&
@@ -123,23 +133,23 @@ class CexSwapFeeCalculator(
                     TransactionFeeResult.LoadedExtended(feeExtended)
                 }
                 else -> {
-                    // Explicit native fee path — overload 2 in SwapInteractorImpl. Apply 5% bump.
+                    // Explicit native fee path — overload 2 in SwapInteractorImpl. Apply the native-fee bump.
                     val fee = estimateFeeUseCase(
                         amount = amount,
                         userWallet = userWallet,
                         cryptoCurrencyStatus = fromSwapCurrencyStatus.status,
                     ).bind()
-                    TransactionFeeResult.Loaded(patchEthGasLimitForSwap(fee))
+                    TransactionFeeResult.Loaded(patchNativeFee(fee))
                 }
             }
         } else {
-            // Explicit native fee path — overload 2 in SwapInteractorImpl. Apply 5% bump.
+            // Explicit native fee path — overload 2 in SwapInteractorImpl. Apply the native-fee bump.
             val fee = estimateFeeUseCase(
                 amount = amount,
                 userWallet = userWallet,
                 cryptoCurrencyStatus = fromSwapCurrencyStatus.status,
             ).bind()
-            TransactionFeeResult.Loaded(patchEthGasLimitForSwap(fee))
+            TransactionFeeResult.Loaded(patchNativeFee(fee))
         }
 
         CexFeeResult(transactionFee = transactionFeeResult)
@@ -243,12 +253,14 @@ class CexSwapFeeCalculator(
      * ([Fee.Ethereum.TokenCurrency]) and non-Ethereum fees are returned unchanged: the former carries
      * its own safety margins, the latter would be a no-op for the patch anyway.
      */
-    private fun TransactionFeeExtended.patchIfNativeEthereumFee(): TransactionFeeExtended {
+    private fun TransactionFeeExtended.patchIfNativeEthereumFee(
+        patchNativeFee: PatchEthGasLimitForSwap,
+    ): TransactionFeeExtended {
         return when (transactionFee.normal) {
             is Fee.Ethereum.EIP1559,
             is Fee.Ethereum.Legacy,
             -> {
-                val patched = patchEthGasLimitForSwap(transactionFee)
+                val patched = patchNativeFee(transactionFee)
                 copy(transactionFee = patched, nativeFee = patched)
             }
             else -> this
