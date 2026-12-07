@@ -133,7 +133,7 @@ internal abstract class PlacePredictionModelTestBase {
     protected var serverNowMillis: () -> Long = { nowMillis }
 
     protected val statusFlow = MutableStateFlow<PredictionAccountStatusValue>(value = activeStatus())
-    protected val isFundingOpen = MutableStateFlow(false)
+    protected val awaitingFundsFlow = MutableStateFlow(false)
 
     protected val models = mutableListOf<Model>()
 
@@ -171,10 +171,10 @@ internal abstract class PlacePredictionModelTestBase {
         nowMillis = START_MILLIS
         serverNowMillis = { nowMillis }
         statusFlow.value = activeStatus()
-        isFundingOpen.value = false
+        awaitingFundsFlow.value = false
         every { statusSupplier(userWalletId = USER_WALLET_ID) } returns statusFlow
         every { balancePoller.subscribe(userWalletId = any()) } returns emptyFlow()
-        every { fundingWindow.isOpen(USER_WALLET_ID) } returns isFundingOpen
+        every { fundingWindow.isAwaitingFunds(USER_WALLET_ID) } returns awaitingFundsFlow
         coEvery { refreshRequisites(USER_WALLET_ID) } returns REQUISITES.right()
 
         coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent().right()
@@ -190,7 +190,7 @@ internal abstract class PlacePredictionModelTestBase {
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns false
         coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
-        coEvery { signingRouter.isOperationInFlight(userWalletId = any()) } returns false
+        coEvery { signingRouter.isOperationInFlight(userWalletId = any(), sessionKeyAddress = any()) } returns false
         coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
             createPosition().right()
     }

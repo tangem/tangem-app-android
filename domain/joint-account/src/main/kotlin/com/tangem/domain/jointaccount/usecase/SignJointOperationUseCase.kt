@@ -278,7 +278,7 @@ class SignJointOperationUseCase(
         network: Network,
         displayed: JointOperationIntent,
     ): JointOperationVerifier.YieldBounds? {
-        if (displayed !is JointOperationIntent.Yield) return null
+        if (displayed !is JointOperationIntent.Yield && displayed.feeWithdraw == null) return null
 
         return JointOperationVerifier.YieldBounds(
             moduleAddress = networkReader.getYieldModuleAddress(userWalletId = userWalletId, network = network)

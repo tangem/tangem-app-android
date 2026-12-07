@@ -84,7 +84,6 @@ internal abstract class YieldSupplyActionModelTestBase {
                 network = any(),
                 sentCurrencyStatus = any(),
                 nativeFeeAmount = any(),
-                enteringYieldTokenId = any(),
             )
         } returns AvailableFeeTokens(tokens = listOf(statusOf(coin), cryptoCurrencyStatus)).right()
     }

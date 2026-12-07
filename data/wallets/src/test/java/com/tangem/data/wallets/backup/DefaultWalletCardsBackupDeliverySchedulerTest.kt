@@ -11,8 +11,8 @@ import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -33,7 +33,7 @@ internal class DefaultWalletCardsBackupDeliverySchedulerTest {
         clearMocks(workManager, networkConnectionManager)
         enqueuedRequests.clear()
         isOnlineFlow.value = false
-        mockkStatic(WorkManager::class)
+        mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any()) } returns workManager
         every { networkConnectionManager.isOnline } returns isOnlineFlow
         every { networkConnectionManager.isOnlineSync } answers { isOnlineFlow.value }
@@ -44,7 +44,7 @@ internal class DefaultWalletCardsBackupDeliverySchedulerTest {
 
     @AfterEach
     fun tearDown() {
-        unmockkStatic(WorkManager::class)
+        unmockkObject(WorkManager.Companion)
     }
 
     @Test

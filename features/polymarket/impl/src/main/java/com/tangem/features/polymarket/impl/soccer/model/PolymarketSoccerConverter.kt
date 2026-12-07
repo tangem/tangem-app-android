@@ -6,6 +6,7 @@ import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
 import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting
 import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
+import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
 import com.tangem.features.polymarket.impl.common.toResolutionSourceUM
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
 import kotlinx.collections.immutable.toImmutableList
@@ -13,7 +14,11 @@ import kotlinx.collections.immutable.toImmutableList
 internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSoccerTab.Key) -> Unit) {
     private val cards = PolymarketSoccerCardConverter
 
-    fun convert(event: PolymarketSoccerEvent, selection: PolymarketSoccerSelection): PolymarketSoccerUM.Content {
+    fun convert(
+        event: PolymarketSoccerEvent,
+        selection: PolymarketSoccerSelection,
+        held: PolymarketHeldOutcomes = PolymarketHeldOutcomes(),
+    ): PolymarketSoccerUM.Content {
         return PolymarketSoccerUM.Content(
             title = stringReference(event.title),
             league = stringReference(event.league.name),
@@ -38,6 +43,7 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
                         tab = tab.key,
                         card = card,
                         selectedMarketId = selection.positions[card.id(tab.key)],
+                        held = held,
                     )
                 }
             }.orEmpty().distinctBy { it.id }.toImmutableList(),

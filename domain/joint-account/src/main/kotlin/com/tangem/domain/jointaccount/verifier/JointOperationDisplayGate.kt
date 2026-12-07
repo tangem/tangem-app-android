@@ -42,7 +42,7 @@ class JointOperationDisplayGate(
         jointAccount = jointAccount,
         operation = operation,
         network = network,
-        displayed = JointOperationIntent.Transfer(transfer = transfer.intent),
+        displayed = JointOperationIntent.Transfer(transfer = transfer.intent, feeWithdraw = transfer.feeWithdraw),
     )
 
     suspend fun isYieldShown(
@@ -56,7 +56,7 @@ class JointOperationDisplayGate(
         jointAccount = jointAccount,
         operation = operation,
         network = network,
-        displayed = JointOperationIntent.Yield(yield = yield.intent),
+        displayed = JointOperationIntent.Yield(yield = yield.intent, feeWithdraw = yield.feeWithdraw),
     )
 
     private suspend fun isShown(
@@ -91,7 +91,7 @@ class JointOperationDisplayGate(
             return false
         }
 
-        val yieldBounds = if (displayed is JointOperationIntent.Yield) {
+        val yieldBounds = if (displayed is JointOperationIntent.Yield || displayed.feeWithdraw != null) {
             val bounds = yieldBounds(
                 userWalletId = account.accountId.userWalletId,
                 network = network,

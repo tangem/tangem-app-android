@@ -3,6 +3,9 @@ package com.tangem.data.jointaccount.usecase
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.data.jointaccount.safe.DefaultJointTransferPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointOperationCallsReader
+import com.tangem.data.jointaccount.safe.DefaultJointBatchPayloadCodec
+import com.tangem.data.jointaccount.safe.DefaultJointYieldPayloadCodec
 import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
@@ -49,7 +52,13 @@ internal class GetPendingJointOperationsUseCaseTest {
     private val useCase = GetPendingJointOperationsUseCase(
         jointAccountListSupplier = supplier,
         subjectResolver = JointOperationSubjectResolver(
-            transferResolver = JointOperationTransferResolver(payloadCodec = DefaultJointTransferPayloadCodec()),
+            transferResolver = JointOperationTransferResolver(
+                payloadCodec = DefaultJointTransferPayloadCodec(),
+                callsReader = JointOperationCallsReader(
+                    batchCodec = DefaultJointBatchPayloadCodec(),
+                    yieldCodec = DefaultJointYieldPayloadCodec(),
+                ),
+            ),
             yieldResolver = mockk(),
             displayGate = displayGate,
             isYieldModeEnabled = { false },

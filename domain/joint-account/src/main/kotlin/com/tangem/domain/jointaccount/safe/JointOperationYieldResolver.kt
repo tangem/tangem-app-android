@@ -1,7 +1,6 @@
 package com.tangem.domain.jointaccount.safe
 
 import com.tangem.domain.jointaccount.model.JointOperationYield
-import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
@@ -12,7 +11,7 @@ import com.tangem.domain.models.network.Network
  * [JointOperationTransferResolver] treats what it cannot name.
  */
 class JointOperationYieldResolver(
-    private val batchCodec: JointBatchPayloadCodec,
+    private val callsReader: JointOperationCallsReader,
     private val yieldCodec: JointYieldPayloadCodec,
 ) {
 
@@ -22,21 +21,16 @@ class JointOperationYieldResolver(
         network: Network,
         safeAddress: String,
     ): JointOperationYield? {
-        val calls = readCalls(safeTx) ?: return null
-        if (calls.any { call -> call.to.equals(safeAddress, ignoreCase = true) }) return null
+        val calls = callsReader.read(safeTx) ?: return null
+        if (calls.own.any { call -> call.to.equals(safeAddress, ignoreCase = true) }) return null
 
-        val intent = yieldCodec.decode(calls) ?: return null
+        val intent = yieldCodec.decode(calls.own) ?: return null
 
         return currencies
             .filterIsInstance<CryptoCurrency.Token>()
             .firstOrNull { token ->
                 token.network == network && token.contractAddress.equals(intent.tokenContract, ignoreCase = true)
             }
-            ?.let { token -> JointOperationYield(currency = token, intent = intent) }
-    }
-
-    private fun readCalls(safeTx: SafeTx): List<SafeInnerCall>? = when (safeTx.operation) {
-        SafeTx.OPERATION_CALL -> listOf(SafeInnerCall(to = safeTx.to, value = safeTx.value, data = safeTx.data))
-        else -> batchCodec.decode(safeTx)?.takeIf { calls -> calls.size > 1 }
+            ?.let { token -> JointOperationYield(currency = token, intent = intent, feeWithdraw = calls.feeWithdraw) }
     }
 }

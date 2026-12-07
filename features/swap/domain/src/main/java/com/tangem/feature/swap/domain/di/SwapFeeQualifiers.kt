@@ -25,3 +25,14 @@ annotation class SwapDexGasLimit
 @MustBeDocumented
 @Retention(AnnotationRetention.RUNTIME)
 annotation class SwapSendGasLimit
+
+/**
+ * Qualifier for the yield-module `PatchEthGasLimitForSwap` (40% gas-limit bump).
+ *
+ * A swap out of the yield module withdraws from the lending protocol first, so it takes the same margin as a
+ * yield module send: with the DEX or CEX bump it runs out of gas on chain.
+ */
+@Qualifier
+@MustBeDocumented
+@Retention(AnnotationRetention.RUNTIME)
+annotation class SwapYieldGasLimit
