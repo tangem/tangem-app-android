@@ -306,7 +306,9 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
             true,
         )
 
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.O) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
     }
 
     private fun createAppThemeModeFlow(): SharedFlow<AppThemeMode> {
