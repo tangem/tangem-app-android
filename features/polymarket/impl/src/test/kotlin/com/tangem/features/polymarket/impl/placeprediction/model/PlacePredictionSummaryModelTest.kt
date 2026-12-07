@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
+import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -11,38 +12,40 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.interactor.PredictionSignRequest
-import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
-import com.tangem.domain.polymarket.model.PolymarketMarketVersion
-import com.tangem.domain.polymarket.model.PolymarketPositionsError
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
+import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketEventError
+import com.tangem.domain.polymarket.model.PolymarketMarketVersion
+import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
+import com.tangem.domain.polymarket.model.PolymarketPositionsError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
-import com.tangem.domain.polymarket.model.PredictionOrderValidationError
+import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionOrderState
 import com.tangem.domain.polymarket.model.PredictionOrderStatus
+import com.tangem.domain.polymarket.model.PredictionOrderValidationError
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
-import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.DEFAULT_SLIPPAGE_PERCENT
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionFeeSheetUM
-import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
-import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceedsUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionNotificationUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceedsUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SlippageUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.placeprediction.model.converter.PredictionFeeSheetUMConverter
-import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
-import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -51,24 +54,23 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
-import arrow.core.Either
-import com.tangem.domain.polymarket.model.PolymarketEvent
-import com.tangem.domain.polymarket.model.PolymarketEventError
-import kotlinx.coroutines.CompletableDeferred
 import java.time.Instant
-import kotlinx.coroutines.test.runCurrent
 
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -1451,7 +1453,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
         fun `GIVEN a usable session key WHEN the summary resumes THEN the button is plain`() = runTest {
             // Arrange
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+            sessionKeyWindow.value = SIGNING_WINDOW
             val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
 
             // Act
@@ -1463,29 +1465,27 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
         }
 
         @Test
-        fun `GIVEN a paused summary WHEN a key operation finishes THEN the session key is not checked`() = runTest {
+        fun `GIVEN a paused summary WHEN the signing window opens THEN the card is still asked`() = runTest {
             // Arrange
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-            sessionKeyOperation.value = REVOKING_OPERATION
-            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
             val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
             model.onResume()
             runCurrent()
 
             // Act
             model.onPause()
-            sessionKeyOperation.value = null
+            sessionKeyWindow.value = SIGNING_WINDOW
             runCurrent()
 
             // Assert
-            coVerify(exactly = 1) { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) }
+            assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
         }
 
         @Test
         fun `GIVEN a plain summary button WHEN the signing window elapses THEN the card is asked`() = runTest {
             // Arrange
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+            sessionKeyWindow.value = SIGNING_WINDOW
             val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
             model.onResume()
             runCurrent()
@@ -1505,13 +1505,11 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             runTest {
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
                 model.onResume()
                 runCurrent()
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } coAnswers {
-                    awaitCancellation()
-                }
+                every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns flow { awaitCancellation() }
 
                 // Act
                 model.onResume()
@@ -1526,7 +1524,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             runTest {
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns SESSION_ROUTE
                 val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
 
@@ -1545,7 +1543,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
         fun `GIVEN no usable session key WHEN the summary resumes THEN the card is asked`() = runTest {
             // Arrange
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+            sessionKeyWindow.value = null
             val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
 
             // Act
@@ -1560,8 +1558,8 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
         fun `GIVEN the session key expired meanwhile WHEN the summary resumes THEN the card is asked`() = runTest {
             // Arrange
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returnsMany
-                listOf(SIGNING_WINDOW, null)
+            every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returnsMany
+                listOf(flowOf(SIGNING_WINDOW), flowOf(null))
             val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
             model.onResume()
             runCurrent()
