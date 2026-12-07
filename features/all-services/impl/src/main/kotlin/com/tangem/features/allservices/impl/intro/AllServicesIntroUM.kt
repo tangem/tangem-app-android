@@ -5,8 +5,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.res.generated.assets.il_account_crypto
-import com.tangem.core.ui.res.generated.assets.il_banking
+import com.tangem.core.ui.res.generated.assets.il_account_cryptocurrencies
+import com.tangem.core.ui.res.generated.assets.il_account_real_world_assets
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_chart_ascending_20
@@ -36,8 +36,8 @@ internal data class AllServicesIntroUM(
 
 internal val AllServicesMarket.illustration: ImageVector
     get() = when (this) {
-        AllServicesMarket.Crypto -> Icons.il_account_crypto
-        AllServicesMarket.RealWorldAssets -> Icons.il_banking
+        AllServicesMarket.Crypto -> Icons.il_account_cryptocurrencies
+        AllServicesMarket.RealWorldAssets -> Icons.il_account_real_world_assets
     }
 
 internal val AllServicesMarket.title: TextReference
