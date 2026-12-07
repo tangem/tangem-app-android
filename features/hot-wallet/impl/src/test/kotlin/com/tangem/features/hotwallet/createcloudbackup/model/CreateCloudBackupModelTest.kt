@@ -6,7 +6,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
@@ -35,10 +34,12 @@ import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.features.hotwallet.CreateCloudBackupComponent
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.createcloudbackup.entity.CreateCloudBackupUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.hot.sdk.model.SeedPhrasePrivateInfo
 import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -61,6 +62,7 @@ internal class CreateCloudBackupModelTest {
     private val router: Router = mockk(relaxUnitFun = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxUnitFun = true)
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val exportSeedPhraseUseCase: ExportSeedPhraseUseCase = mockk()
@@ -793,6 +795,7 @@ internal class CreateCloudBackupModelTest {
             router = router,
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
+            onboardingAnalyticsEvents = onboardingAnalyticsEvents,
             trackingContextProxy = trackingContextProxy,
             getUserWalletUseCase = getUserWalletUseCase,
             exportSeedPhraseUseCase = exportSeedPhraseUseCase,

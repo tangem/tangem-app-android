@@ -52,6 +52,10 @@ sealed interface MoneyAccountStatusValueDM {
             @Serializable
             @SerialName("sign_wallet_message")
             data object SignWalletMessage : ActionDM
+
+            @Serializable
+            @SerialName("complete_additional_kyc")
+            data object CompleteAdditionalKyc : ActionDM
         }
 
         @Serializable

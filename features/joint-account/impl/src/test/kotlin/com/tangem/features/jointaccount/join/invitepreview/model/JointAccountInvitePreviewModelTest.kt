@@ -22,6 +22,7 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletIcon
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.wallets.extension.isAccountsSupported
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
@@ -41,6 +42,8 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -51,6 +54,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.IOException
@@ -73,8 +77,9 @@ internal class JointAccountInvitePreviewModelTest {
         every { this@mockk.invoke(any()) } returns UserWalletIcon.Hot
     }
 
-    private val wallet: UserWallet = mockWallet(id = WALLET_ID, locked = false)
+    private val wallet: UserWallet by lazy { mockWallet(id = WALLET_ID, locked = false) }
     private val portfolioData = MutableSharedFlow<PortfolioFetcher.Data>(replay = 1)
+    private val isWalletEnabled = MutableStateFlow<(UserWallet, AccountStatus) -> Boolean> { _, _ -> true }
 
     @BeforeEach
     fun resetMocks() {
@@ -94,7 +99,15 @@ internal class JointAccountInvitePreviewModelTest {
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(null)
         every { userWalletsListRepository.selectedUserWallet } returns MutableStateFlow(null)
         every { portfolioSelectorController.selectedAccountSync } returns null
+        every { portfolioSelectorController.isEnabled } returns isWalletEnabled
+        mockkStatic(WALLET_EXTENSIONS)
+        every { any<UserWallet>().isAccountsSupported } returns true
         coEvery { ensureWalletLinkedUseCase(any()) } returns true
+    }
+
+    @AfterEach
+    fun tearDown() {
+        unmockkStatic(WALLET_EXTENSIONS)
     }
 
     @Test
@@ -544,6 +557,64 @@ internal class JointAccountInvitePreviewModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN app's wallet has no accounts support WHEN model created THEN invite is previewed for an eligible one`() =
+        runTest {
+            // Arrange
+            val twin = mockWallet(id = OTHER_WALLET_ID, locked = false, accountsSupported = false)
+            every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(twin, wallet))
+            every { userWalletsListRepository.selectedUserWallet } returns MutableStateFlow(twin)
+            coEvery { getJointAccountInvitePreviewUseCase(any(), INVITE_ID) } returns preview().right()
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            val content = model.uiState.value as JointAccountInvitePreviewUM.Content
+            assertThat(content.wallet).isNull()
+            coVerify(exactly = 1) { getJointAccountInvitePreviewUseCase(WALLET_ID, INVITE_ID) }
+            coVerify(exactly = 0) { getJointAccountInvitePreviewUseCase(OTHER_WALLET_ID, any()) }
+            coVerify(exactly = 0) { ensureWalletLinkedUseCase(twin) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN only wallets without accounts support WHEN model created THEN state is Failed`() = runTest {
+        // Arrange
+        val twin = mockWallet(id = WALLET_ID, locked = false, accountsSupported = false)
+        every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(twin))
+        every { userWalletsListRepository.selectedUserWallet } returns MutableStateFlow(twin)
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value).isInstanceOf(JointAccountInvitePreviewUM.Failed::class.java)
+        coVerify(exactly = 0) { getJointAccountInvitePreviewUseCase(any(), any()) }
+        verify(exactly = 1) {
+            analyticsEventHandler.send(JointAccountError(source = ErrorSource.Join, errorMessage = "No wallet"))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN wallet without accounts support WHEN model created THEN the selector disables it`() = runTest {
+        // Arrange
+        val twin = mockWallet(id = OTHER_WALLET_ID, locked = false, accountsSupported = false)
+        every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(wallet, twin))
+
+        // Act
+        val model = createModel(testScope = this)
+        val isEnabled = isWalletEnabled.value
+
+        // Assert
+        assertThat(isEnabled(wallet, mockk())).isTrue()
+        assertThat(isEnabled(twin, mockk())).isFalse()
+        model.onDestroy()
+    }
+
     private fun createModel(testScope: TestScope): JointAccountInvitePreviewModel = JointAccountInvitePreviewModel(
         paramsContainer = MutableParamsContainer(
             JointAccountJoinChildParams(inviteId = INVITE_ID, draftHolder = JointAccountJoinDraftHolder()),
@@ -582,14 +653,19 @@ internal class JointAccountInvitePreviewModelTest {
         creator = JointAccountInvitePreview.Creator(name = "Alice", address = "0xOwner"),
     )
 
-    private fun mockWallet(id: UserWalletId, locked: Boolean): UserWallet = mockk<UserWallet.Cold> {
-        every { walletId } returns id
-        every { isLocked } returns locked
-        every { name } returns "Wallet ${id.stringValue}"
+    private fun mockWallet(id: UserWalletId, locked: Boolean, accountsSupported: Boolean = true): UserWallet {
+        val wallet = mockk<UserWallet.Cold> {
+            every { walletId } returns id
+            every { isLocked } returns locked
+            every { name } returns "Wallet ${id.stringValue}"
+        }
+        every { wallet.isAccountsSupported } returns accountsSupported
+        return wallet
     }
 
     private companion object {
         const val INVITE_ID = "invite-id"
+        const val WALLET_EXTENSIONS = "com.tangem.domain.wallets.extension.UserWalletExtensionsKt"
         val WALLET_ID = UserWalletId("aabbcc")
         val OTHER_WALLET_ID = UserWalletId("ddeeff")
     }

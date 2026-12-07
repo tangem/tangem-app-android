@@ -426,7 +426,6 @@ class TangemPayRegionUnavailableTest : BaseTestCase() {
             step("Assert 'Not available in your region yet' sheet is displayed") {
                 flakySafely {
                     onTangemPayRegionUnavailableSheet {
-                        icon.assertIsDisplayed()
                         title.assertIsDisplayed()
                         message.assertIsDisplayed()
                         selectAnotherRegionButton.assertIsDisplayed()

@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.main.model
 
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -54,6 +55,7 @@ import com.tangem.features.polymarket.impl.common.feed.model.converter.Polymarke
 import com.tangem.features.polymarket.impl.common.feed.model.converter.isBrowsedBySubcategories
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketCategoryFilterUMConverter
 import com.tangem.features.polymarket.impl.main.model.converter.PredictionBalanceUMConverter
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedOrders
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMainUM
@@ -116,6 +118,7 @@ internal class PolymarketMainModel @Inject constructor(
     fastTradingBannerFactory: PolymarketFastTradingBannerController.Factory,
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     observePolymarketSportsStateUseCase: ObservePolymarketSportsStateUseCase,
     observePolymarketLiveQuotesUseCase: ObservePolymarketLiveQuotesUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
@@ -168,6 +171,7 @@ internal class PolymarketMainModel @Inject constructor(
                         mode = PredictionBalanceMode.AVAILABLE,
                     ),
                 ),
+                isBalanceHidden = false,
                 categories = persistentListOf(),
                 content = PolymarketFeedContentUM.Loading,
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = { onRefresh() }),
@@ -179,12 +183,24 @@ internal class PolymarketMainModel @Inject constructor(
     private val isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled
     private val isCryptoUpDownEnabled = polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled
 
+    private val feedOrders = PolymarketFeedOrders(
+        userWalletId = params.userWalletId,
+        router = router,
+        messageSender = messageSender,
+        regionAccess = regionAccess,
+        toggles = polymarketFeatureToggles,
+        orderOrigin = { PredictionsAnalytics.OrderOrigin.feed(selectedFeedCategory().toAnalyticsCategory()) },
+    )
+
+    val quickOrderNavigation = feedOrders.quickOrderNavigation
+
     private val eventUMConverter = PolymarketEventUMConverter(
         onEventClick = ::onEventClick,
-        onOutcomeClick = ::onOutcomeClick,
+        onOutcomeClick = feedOrders::buy,
         isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
         isSportsEnabled = isSportsEnabled,
         cryptoWindowClock = serverClock.takeIf { isCryptoUpDownEnabled },
+        onGameOutcomeClick = feedOrders::buyInGame,
     )
 
     private val categoryTabConverter = PolymarketCategoryTabUMConverter(onCategoryClick = ::onCategorySelected)
@@ -214,6 +230,10 @@ internal class PolymarketMainModel @Inject constructor(
         )
             .onEach { balance -> uiState.update { it.copy(balance = balance) } }
             .flowOn(dispatchers.default)
+            .launchIn(modelScope)
+
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
             .launchIn(modelScope)
 
         regionAccess.status
@@ -659,19 +679,5 @@ internal class PolymarketMainModel @Inject constructor(
 
     override fun onDismissAddFunds() {
         fundingSheetNavigation.dismissIfShown(PolymarketFundingSheetConfig.AddFunds)
-    }
-
-    private fun onOutcomeClick(eventId: String, marketId: String, assetId: String) {
-        if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
-
-        router.push(
-            PolymarketRoute.PlacePrediction(
-                eventId = eventId,
-                userWalletId = params.userWalletId,
-                marketId = marketId,
-                assetId = assetId,
-                orderOrigin = PredictionsAnalytics.OrderOrigin.feed(selectedFeedCategory().toAnalyticsCategory()),
-            ),
-        )
     }
 }

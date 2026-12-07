@@ -5,10 +5,9 @@ import com.tangem.blockchain.common.Token
 import com.tangem.common.card.EllipticCurve
 import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.card.WalletData
-import com.tangem.domain.card.common.TapWorkarounds.getTangemNoteBlockchain
-import com.tangem.domain.card.common.TapWorkarounds.isStart2Coin
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
-import com.tangem.domain.card.common.TapWorkarounds.isWallet2
+import com.tangem.domain.card.common.extensions.isStart2Coin
+import com.tangem.domain.card.common.extensions.isTestCard
+import com.tangem.domain.card.common.extensions.isWallet2
 import com.tangem.domain.card.common.getTwinCardIdForUser
 import com.tangem.domain.demo.models.DemoConfig
 import com.tangem.domain.models.scan.CardDTO
@@ -124,6 +123,9 @@ internal class TangemCardTypesResolver(
         }
     }
 
+    // Note cards carry their blockchain in wallet data now; previously saved Note wallets without it rely on the batch
+    private fun CardDTO.getTangemNoteBlockchain(): Blockchain? = tangemNoteBatches[batchId]
+
     private fun Blockchain.Companion.fromBlockchainName(blockchainName: String): Blockchain {
         // workaround for BSC (BNB) notes cards
         return when (blockchainName) {
@@ -145,5 +147,20 @@ internal class TangemCardTypesResolver(
     private companion object {
 
         const val DEV_KIT_CARD_BATCH_ID = "CB83"
+
+        val tangemNoteBatches = mapOf(
+            "AB01" to Blockchain.Bitcoin,
+            "AB02" to Blockchain.Ethereum,
+            "AB03" to Blockchain.Cardano,
+            "AB04" to Blockchain.Dogecoin,
+            "AB05" to Blockchain.BSC,
+            "AB06" to Blockchain.XRP,
+            "AB07" to Blockchain.Bitcoin,
+            "AB08" to Blockchain.Ethereum,
+            "AB09" to Blockchain.Bitcoin,
+            "AB10" to Blockchain.Ethereum,
+            "AB11" to Blockchain.Bitcoin,
+            "AB12" to Blockchain.Ethereum,
+        )
     }
 }

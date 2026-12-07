@@ -168,6 +168,42 @@ internal class JointAccountCompositionVerifierTest {
     }
 
     @Test
+    fun `GIVEN owner key not derived WHEN isOwnerKeyMissing THEN missing`() = runTest {
+        // Arrange
+        coEvery { ownerAddressResolver.resolve(userWalletId, ownerKeyIndex) } returns null.right()
+
+        // Act
+        val actual = verifier.isOwnerKeyMissing(userWalletId, ownerKeyIndex)
+
+        // Assert
+        assertThat(actual).isTrue()
+    }
+
+    @Test
+    fun `GIVEN owner key derived WHEN isOwnerKeyMissing THEN not missing and the address is not derived again`() =
+        runTest {
+            // Act
+            val actual = verifier.isOwnerKeyMissing(userWalletId, ownerKeyIndex)
+            verifier.isVerified(account, jointAccount())
+
+            // Assert
+            assertThat(actual).isFalse()
+            coVerify(exactly = 1) { ownerAddressResolver.resolve(userWalletId, ownerKeyIndex) }
+        }
+
+    @Test
+    fun `GIVEN owner address fails to resolve WHEN isOwnerKeyMissing THEN not missing`() = runTest {
+        // Arrange
+        coEvery { ownerAddressResolver.resolve(userWalletId, ownerKeyIndex) } returns IllegalStateException().left()
+
+        // Act
+        val actual = verifier.isOwnerKeyMissing(userWalletId, ownerKeyIndex)
+
+        // Assert
+        assertThat(actual).isFalse()
+    }
+
+    @Test
     fun `GIVEN repeated checks WHEN verify THEN own address derived once`() = runTest {
         // Act
         repeat(times = 3) { verifier.isVerified(account, jointAccount()) }

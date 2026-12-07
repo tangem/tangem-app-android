@@ -184,6 +184,10 @@ internal class MoneyAccountStatusValueDMConverterTest {
             action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
             actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.SignWalletMessage,
         ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc,
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteAdditionalKyc,
+        ),
     )
 
     data class ActionRequiredModel(

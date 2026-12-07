@@ -52,6 +52,7 @@ internal fun PolymarketQuickOrderAmount(
             selected = state.order.amountValue.toBigDecimalOrNull() ?: BigDecimal.ZERO,
             position = order.position,
             proceeds = order.proceeds,
+            isBalanceHidden = state.order.isBalanceHidden,
             isEnabled = isAdjustable,
             isCalculatorDivided = true,
             onAmountChange = intents::onAmountChange,

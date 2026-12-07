@@ -7,7 +7,6 @@ import arrow.core.right
 import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -37,6 +36,7 @@ import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.features.hotwallet.CreateCloudBackupComponent
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.createcloudbackup.entity.CreateCloudBackupUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
@@ -55,6 +55,7 @@ internal class CreateCloudBackupModel @Inject constructor(
     private val router: Router,
     private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val trackingContextProxy: TrackingContextProxy,
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val exportSeedPhraseUseCase: ExportSeedPhraseUseCase,
@@ -339,7 +340,7 @@ internal class CreateCloudBackupModel @Inject constructor(
             ),
         )
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.Backup.Finished(backupType = AnalyticsParam.BackupType.Cloud),
+            event = onboardingAnalyticsEvents.backupFinished(backupType = AnalyticsParam.BackupType.Cloud),
         )
     }
 

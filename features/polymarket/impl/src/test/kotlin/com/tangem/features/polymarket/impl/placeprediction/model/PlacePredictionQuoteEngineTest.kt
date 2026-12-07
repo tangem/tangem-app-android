@@ -60,6 +60,22 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
     }
 
     @Test
+    fun `GIVEN balances shown WHEN the user hides them THEN the order state is marked hidden`() = runTest {
+        // Arrange
+        val (_, uiState) = createEngine()
+        advanceUntilIdle()
+        val wasHidden = uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(uiState.value.isBalanceHidden).isTrue()
+    }
+
+    @Test
     fun `GIVEN engine held WHEN resumed THEN no source is re-read`() = runTest {
         // Arrange
         stubFailedResumeSources()

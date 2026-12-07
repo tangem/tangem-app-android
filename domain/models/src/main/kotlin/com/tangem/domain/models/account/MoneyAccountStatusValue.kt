@@ -93,6 +93,10 @@ sealed class MoneyAccountStatusValue {
                 @Serializable
                 @SerialName("sign_wallet_message")
                 data object SignWalletMessage : Action()
+
+                @Serializable
+                @SerialName("complete_additional_kyc")
+                data object CompleteAdditionalKyc : Action()
             }
 
             @Serializable

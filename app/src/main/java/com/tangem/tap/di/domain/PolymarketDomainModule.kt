@@ -76,6 +76,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingBannerUs
 import com.tangem.domain.polymarket.usecase.DismissPolymarketFastTradingBannerUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationStateUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
+import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
@@ -448,6 +449,16 @@ internal object PolymarketDomainModule {
         sessionKeyStore = sessionKeyStore,
         stateService = stateService,
         tradingStore = tradingStore,
+    )
+
+    @Provides
+    @Singleton
+    fun provideObservePredictionOrderSessionKeyWindowUseCase(
+        observeSessionKeyOperationUseCase: ObservePolymarketSessionKeyOperationUseCase,
+        getPredictionOrderSessionKeyWindowUseCase: GetPredictionOrderSessionKeyWindowUseCase,
+    ): ObservePredictionOrderSessionKeyWindowUseCase = ObservePredictionOrderSessionKeyWindowUseCase(
+        observeSessionKeyOperationUseCase = observeSessionKeyOperationUseCase,
+        getPredictionOrderSessionKeyWindowUseCase = getPredictionOrderSessionKeyWindowUseCase,
     )
 
     @Provides

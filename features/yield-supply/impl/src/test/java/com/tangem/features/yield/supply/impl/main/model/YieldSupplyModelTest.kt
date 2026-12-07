@@ -577,6 +577,27 @@ internal class YieldSupplyModelTest {
         coVerify { activateUseCase(userWalletId, token, SOURCE_ADDRESS) }
     }
 
+    @Test
+    fun `GIVEN active status of a joint account token WHEN model created THEN protocol status not sent`() = runTest {
+        // Arrange
+        val jointPath = Network.DerivationPath.Joint(value = "m/44'/60'/888888'/0/0")
+        val jointToken = token.copy(
+            network = token.network.copy(
+                id = Network.ID(value = "ethereum", derivationPath = jointPath),
+                derivationPath = jointPath,
+            ),
+        )
+        stubStatus(status(currency = jointToken, isActive = true, effectiveProtocolBalance = BigDecimal.TEN).some())
+
+        // Act
+        createModel(currency = jointToken)
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
+    }
+
     @ParameterizedTest
     @MethodSource("protocolStatusModels")
     fun `GIVEN position on first emission WHEN model created THEN its state is mirrored to the backend`(

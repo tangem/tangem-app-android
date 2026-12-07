@@ -6,7 +6,6 @@ import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -18,10 +17,12 @@ import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.onboarding.WasTwinsOnboardingShownUseCase
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.tap.features.onboarding.OnboardingHelper
 import com.tangem.test.core.TestAppCoroutineScope
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.CapturingSlot
 import io.mockk.clearMocks
@@ -52,6 +53,7 @@ internal class DefaultScanCardProcessorTest {
 
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxed = true)
     private val scanFailsCounter: ScanFailsCounter = mockk(relaxed = true)
     private val router: Router = mockk()
@@ -257,7 +259,7 @@ internal class DefaultScanCardProcessorTest {
             coVerify(exactly = 0) { callback.onCardVerificationFailed() }
             verify(exactly = 1) { uiMessageSender.send(any<DialogMessage>()) }
             verify(exactly = 1) {
-                analyticsEventHandler.send(OnboardingAnalyticsEvent.Error.OfflineAttestationFailed(source))
+                analyticsEventHandler.send(onboardingAnalyticsEvents.offlineAttestationFailed(source))
             }
         }
 
@@ -404,6 +406,7 @@ internal class DefaultScanCardProcessorTest {
         return DefaultScanCardProcessor(
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
+            onboardingAnalyticsEvents = onboardingAnalyticsEvents,
             trackingContextProxy = trackingContextProxy,
             scanFailsCounter = scanFailsCounter,
             router = router,

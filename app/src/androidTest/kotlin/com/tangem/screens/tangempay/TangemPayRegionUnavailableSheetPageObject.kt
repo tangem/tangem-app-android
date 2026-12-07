@@ -3,6 +3,7 @@ package com.tangem.screens.tangempay
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
 import com.tangem.core.res.R as CoreResR
+import com.tangem.core.ui.test.ModalStatusTestTags
 import com.tangem.core.ui.test.WarningBottomSheetTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
@@ -13,19 +14,14 @@ import androidx.compose.ui.test.hasText as withText
 class TangemPayRegionUnavailableSheetPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<TangemPayRegionUnavailableSheetPageObject>(semanticsProvider = semanticsProvider) {
 
-    val icon: KNode = child {
-        hasTestTag(WarningBottomSheetTestTags.ICON)
-        useUnmergedTree = true
-    }
-
     val title: KNode = child {
-        hasTestTag(WarningBottomSheetTestTags.TITLE)
+        hasTestTag(ModalStatusTestTags.TITLE)
         hasText(getResourceString(CoreResR.string.money_account_main_status_dialog_country_not_supported_title))
         useUnmergedTree = true
     }
 
     val message: KNode = child {
-        hasTestTag(WarningBottomSheetTestTags.MESSAGE)
+        hasTestTag(ModalStatusTestTags.DESCRIPTION)
         hasText(
             getResourceString(
                 CoreResR.string.money_account_main_status_dialog_country_not_supported_description_template,

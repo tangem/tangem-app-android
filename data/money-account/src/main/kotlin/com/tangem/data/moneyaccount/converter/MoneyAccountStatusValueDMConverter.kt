@@ -115,6 +115,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             )
             RequiredAction.CompleteVerification -> RequiredActionDM.CompleteVerification
             RequiredAction.SignWalletMessage -> RequiredActionDM.SignWalletMessage
+            RequiredAction.CompleteAdditionalKyc -> RequiredActionDM.CompleteAdditionalKyc
         }
     }
 
@@ -127,6 +128,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             )
             RequiredActionDM.CompleteVerification -> RequiredAction.CompleteVerification
             RequiredActionDM.SignWalletMessage -> RequiredAction.SignWalletMessage
+            RequiredActionDM.CompleteAdditionalKyc -> RequiredAction.CompleteAdditionalKyc
         }
     }
 

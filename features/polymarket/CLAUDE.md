@@ -80,13 +80,16 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 - Three presentations share the quote engine, the submitter and the button style, so a change there reaches all
   of them. Two are screens, chosen once per opening by the fast-orders toggle and ending in the shared result
   screen: the single-step Order (on) and the legacy Amount → Summary (off). The third is the quick order
-  (`quickorder/`): a sheet with a model of its own, over the crypto Up/Down screen whatever that toggle says, and
-  over the match screen and live generic event screen (with sports on) only with fast orders on. It ends in a toast and the screen underneath; only an order whose
-  fill is not known yet is reported inside the sheet. A market without a window has no countdown or expiry: a
+  (`quickorder/`): a sheet with a model of its own, over the crypto Up/Down screen whatever that toggle says. With
+  fast orders on it also opens over the match screen and, with sports on too, over the generic screen of a live
+  event and from a feed's live game card (Main, Category): one of a match-screen sport, or live and not ended. It
+  ends in a toast and the screen underneath; only an order whose fill is not known yet is reported inside the
+  sheet. A market without a window has no countdown or expiry: a
   closed one shows MarketClosed, as the order screens do.
 - The button shows the signer: card/hold signs with the owner only, plain with the session key only. A plain
   button that cannot sign falls back to the owner button and signs nothing.
 - The place button stays disabled until the signer is known, so its style never changes under a finger.
+- The signer is re-checked only while the screen is resumed: on resume and when a key operation starts or ends.
 - Signing uses the `PreparedPrediction` frozen at the tap, never the live screen: nothing may requote or reload
   the position under the signature, NFC pause/resume included.
 - REST quotes expire 30 s after receipt. Quick buys price the entered amount from the Market WebSocket

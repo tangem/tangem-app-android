@@ -5,7 +5,6 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -28,6 +27,7 @@ import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.createmobilewallet.entity.CreateMobileWalletUM
 import com.tangem.features.hotwallet.createmobilewallet.importoptions.ImportOptionsBottomSheetConfig
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
@@ -51,6 +51,7 @@ internal class CreateMobileWalletModel @Inject constructor(
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported,
     private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val appsFlyerRepository: AppsFlyerRepository,
     private val hotWalletFeatureToggles: HotWalletFeatureToggles,
 ) : Model() {
@@ -73,10 +74,10 @@ internal class CreateMobileWalletModel @Inject constructor(
     init {
         trackingContextProxy.addHotWalletContext()
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.Onboarding.Started(source = params.source),
+            event = onboardingAnalyticsEvents.onboardingStarted(source = params.source),
         )
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.SeedPhrase.CreateMobileScreenOpened(source = params.source),
+            event = onboardingAnalyticsEvents.createMobileScreenOpened(source = params.source),
         )
     }
 
@@ -86,12 +87,12 @@ internal class CreateMobileWalletModel @Inject constructor(
     }
 
     private fun onImportClick() {
-        analyticsEventHandler.send(OnboardingAnalyticsEvent.SeedPhrase.ButtonImportWallet())
+        analyticsEventHandler.send(onboardingAnalyticsEvents.buttonImportWallet())
         checkHotWalletCreationSupported(notSupported = { return })
 
         if (hotWalletFeatureToggles.isGoogleDriveBackupEnabled) {
             analyticsEventHandler.send(
-                event = OnboardingAnalyticsEvent.Backup.ImportWalletRequest(
+                event = onboardingAnalyticsEvents.importWalletRequest(
                     cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
                 ),
             )
@@ -120,7 +121,7 @@ internal class CreateMobileWalletModel @Inject constructor(
     }
 
     private fun onCreateClick() {
-        analyticsEventHandler.send(OnboardingAnalyticsEvent.CreateWallet.ButtonCreateWallet())
+        analyticsEventHandler.send(onboardingAnalyticsEvents.buttonCreateWallet())
         checkHotWalletCreationSupported(notSupported = { return })
 
         modelScope.launch {
@@ -130,10 +131,10 @@ internal class CreateMobileWalletModel @Inject constructor(
 
             createHotWalletUseCase(auth = HotAuth.NoAuth, mnemonicType = MnemonicType.Words12).onRight {
                 analyticsEventHandler.send(
-                    OnboardingAnalyticsEvent.Onboarding.Finished(source = params.source),
+                    onboardingAnalyticsEvents.onboardingFinished(source = params.source),
                 )
                 analyticsEventHandler.send(
-                    event = OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
+                    event = onboardingAnalyticsEvents.walletCreatedSuccessfully(
                         source = params.source,
                         creationType = AnalyticsParam.WalletCreationType.NewSeed,
                         seedPhraseLength = SEED_PHRASE_LENGTH,

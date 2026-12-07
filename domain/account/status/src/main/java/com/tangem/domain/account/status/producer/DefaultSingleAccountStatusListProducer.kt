@@ -117,6 +117,13 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
             tokenList = TokenList.Empty,
             priceChangeLce = emptyPriceChangeLce,
         )
+    private val Account.Joint.noAddressJointAccountStatus: AccountStatus.Joint
+        get() = AccountStatus.Joint(
+            account = this,
+            value = JointAccountStatusValue.Error.NoAddress,
+            tokenList = TokenList.Empty,
+            priceChangeLce = emptyPriceChangeLce,
+        )
     private val Account.Joint.loadingJointAccountStatus: AccountStatus.Joint
         get() = AccountStatus.Joint(
             account = this,
@@ -259,6 +266,12 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
     ): AccountStatus.Joint {
         val loadedAccounts = jointAccounts ?: return account.loadingJointAccountStatus
         val jointAccount = loadedAccounts[account.accountId.value] ?: return account.errorJointAccountStatus
+
+        val isOwnerKeyMissing = jointAccountCompositionVerifier.isOwnerKeyMissing(
+            userWalletId = account.userWalletId,
+            ownerKeyIndex = account.ownerKeyIndex,
+        )
+        if (isOwnerKeyMissing) return account.noAddressJointAccountStatus
 
         val isVerified = jointAccountCompositionVerifier.isVerified(account = account, jointAccount = jointAccount)
         if (!isVerified) {

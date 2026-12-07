@@ -10,10 +10,11 @@ import com.tangem.domain.yield.supply.isWrappedNative
 class YieldSupplyIsAvailableUseCase(
     private val yieldSupplyRepository: YieldSupplyRepository,
     private val wrappedNativeFactory: YieldSupplyWrappedNativeFactory,
+    private val isJointAccountYieldModeEnabled: () -> Boolean,
 ) {
 
     suspend operator fun invoke(userWalletId: UserWalletId, cryptoCurrency: CryptoCurrency): Boolean {
-        if (cryptoCurrency.isJoint) return false
+        if (cryptoCurrency.isJoint && !isJointAccountYieldModeEnabled()) return false
 
         if (wrappedNativeFactory.isWrappedNative(cryptoCurrency)) return false
 

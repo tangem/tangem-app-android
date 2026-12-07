@@ -12,6 +12,7 @@ import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.introduction.impl.ui.state.HaveWalletUM
 import com.tangem.features.introduction.impl.ui.state.WalletOptionUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import kotlinx.coroutines.CoroutineScope
 import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
@@ -22,6 +23,7 @@ internal class HaveWalletSheetController(
     scope: CoroutineScope,
     router: Router,
     analyticsEventHandler: AnalyticsEventHandler,
+    onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     hotWalletFeatureToggles: HotWalletFeatureToggles,
     resolveCloudRestoreBackups: ResolveCloudRestoreBackupsUseCase,
     private val socialLoginProvider: () -> SocialLoginProvider?,
@@ -32,6 +34,7 @@ internal class HaveWalletSheetController(
     scope = scope,
     router = router,
     analyticsEventHandler = analyticsEventHandler,
+    onboardingAnalyticsEvents = onboardingAnalyticsEvents,
     hotWalletFeatureToggles = hotWalletFeatureToggles,
     resolveCloudRestoreBackups = resolveCloudRestoreBackups,
     isLocked = isSigningInSocially,
