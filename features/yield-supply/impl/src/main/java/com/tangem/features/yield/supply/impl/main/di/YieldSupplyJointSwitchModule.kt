@@ -1,4 +1,4 @@
-package com.tangem.tap.di.domain
+package com.tangem.features.yield.supply.impl.main.di
 
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.safe.JointOperationSubjectResolver
@@ -12,7 +12,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-internal object JointAccountYieldDomainModule {
+internal object YieldSupplyJointSwitchModule {
 
     @Provides
     @Singleton
