@@ -13,6 +13,7 @@ import com.tangem.features.tangempay.withdraw.bank.amount.model.AmountSheet
 import com.tangem.features.tangempay.withdraw.bank.amount.model.BankWithdrawAmountValidator.Result
 import com.tangem.features.tangempay.withdraw.bank.amount.model.NetworkFeeState
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.AmountFieldUM
+import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.PartnerDisclaimerUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.RouteItemUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.RouteRowUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SheetUM
@@ -45,6 +46,9 @@ internal class TangemPayBankWithdrawAmountUMFactory(
 
     private val isNetworkFeeCharged = sourceAccount.isNetworkFeeCharged
 
+    private val partnerDisclaimer = PartnerDisclaimerUM(onLinkClick = callbacks.onPartnerLinkClick)
+        .takeIf { sourceAccount.isEurAccount }
+
     fun create(
         draft: BankWithdrawDraft,
         selection: AmountSelection,
@@ -58,6 +62,7 @@ internal class TangemPayBankWithdrawAmountUMFactory(
                 header = header,
                 from = from,
                 currencySymbol = selection.currency.symbol,
+                partnerDisclaimer = partnerDisclaimer,
                 onBackClick = callbacks.onBackClick,
             )
             NetworkFeeState.Unreachable -> TangemPayBankWithdrawAmountUM.Unreachable(
@@ -79,6 +84,7 @@ internal class TangemPayBankWithdrawAmountUMFactory(
                 route = createRouteRow(selection = selection, isRailLocked = draft.isRailLocked),
                 isContinueEnabled = selection.isContinueEnabled,
                 sheet = createSheet(sheet = sheet, selection = selection, isBalanceHidden = isBalanceHidden),
+                partnerDisclaimer = partnerDisclaimer,
                 onBackClick = callbacks.onBackClick,
                 onContinueClick = callbacks.onContinueClick,
             )
@@ -210,5 +216,6 @@ internal class TangemPayBankWithdrawAmountUMFactory(
         val onSheetDismiss: () -> Unit,
         val onContinueClick: () -> Unit,
         val onRetryClick: () -> Unit,
+        val onPartnerLinkClick: (url: String) -> Unit,
     )
 }

@@ -10,8 +10,8 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
@@ -30,6 +30,7 @@ import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourcesObserver
+import com.tangem.features.tangempay.withdraw.bank.model.recipientsRail
 import com.tangem.features.tangempay.withdraw.buildWithdrawSwapRoute
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUMFactory
@@ -72,18 +73,16 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter,
     private val analytics: AnalyticsEventHandler,
+    moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<Params>()
 
-    private val product: TangemPayProduct = when (params.sourceAccount) {
-        is BankWithdrawSourceAccount.Payment -> TangemPayProduct.PAYMENT_ACCOUNT
-        is BankWithdrawSourceAccount.Money -> TangemPayProduct.BANKING_ACCOUNT
-    }
-
     private val isBankTransferOffered: Boolean = when (val account = params.sourceAccount) {
         is BankWithdrawSourceAccount.Payment -> true
-        is BankWithdrawSourceAccount.Money -> account.productInstanceId != null
+        is BankWithdrawSourceAccount.Money -> {
+            account.productInstanceId != null && (!account.isEurAccount || moneyAccountFeatureToggles.isEurEnabled)
+        }
     }
 
     private val cryptoCurrency: CryptoCurrency.Token = when (val account = params.sourceAccount) {
@@ -155,6 +154,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
             val recents = getRecentBankAccountsUseCase(
                 userWalletId = params.userWalletId,
                 includeSpeiRecipients = params.sourceAccount is BankWithdrawSourceAccount.Money,
+                rail = params.sourceAccount.recipientsRail,
             ).fold(
                 ifLeft = { RecentsState.Failed },
                 ifRight = { RecentsState.Loaded(accounts = it.recents, hasMoreAccounts = it.hasMoreAccounts) },
@@ -166,7 +166,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     private fun loadOptions() {
         state.update { it.copy(options = OptionsState.Loading) }
         modelScope.launch {
-            getBankOfframpOptionsUseCase(params.userWalletId, product).fold(
+            getBankOfframpOptionsUseCase(params.userWalletId, params.sourceAccount.product).fold(
                 ifLeft = { error ->
                     TangemLogger.withTag(TAG).e("Failed to load bank offramp options: $error")
                     state.update { it.copy(options = OptionsState.Unavailable) }

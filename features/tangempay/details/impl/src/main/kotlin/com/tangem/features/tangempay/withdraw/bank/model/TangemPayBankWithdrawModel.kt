@@ -50,7 +50,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     private val withdrawAnalytics = withdrawAnalyticsFactory.create(sourceAccount = params.sourceAccount)
 
     val draft: StateFlow<BankWithdrawDraft>
-        field = MutableStateFlow(BankWithdrawDraft(entry = params.entry))
+        field = MutableStateFlow(BankWithdrawDraft(entry = params.entry, destination = eurAccountDestination()))
 
     /** Every saved account the withdrawal can pay: the recipient forms suggest from it as a number is typed. */
     val savedAccounts: StateFlow<List<BankAccount>>
@@ -173,6 +173,12 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         isSuccessShown.value = true
     }
 
+    private fun eurAccountDestination(): OfframpDestination? {
+        if (!params.sourceAccount.isEurAccount) return null
+        val options = params.options.value
+        return options.destinations.singleOrNull()
+    }
+
     /** The wizard's address steps open two pickers; warming them here keeps the first tap instant. */
     private fun prefetchResidency() {
         if (TangemPayBankWithdrawInnerRoute.RecipientDetails !in BankWithdrawFlow.steps(params.entry)) return
@@ -188,6 +194,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
             getBankAccountsUseCase(
                 userWalletId = params.userWalletId,
                 includeSpeiRecipients = params.sourceAccount is BankWithdrawSourceAccount.Money,
+                rail = params.sourceAccount.recipientsRail,
             ).fold(
                 ifLeft = { error -> TangemLogger.withTag(TAG).e("Failed to load saved bank accounts: $error") },
                 ifRight = { accounts ->

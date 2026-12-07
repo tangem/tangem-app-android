@@ -318,6 +318,19 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("rail" to "spei"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.SEPA),
+                expectedId = "[VA Transfer] VA Offramp Amount Screen Opened",
+                expectedParams = mapOf("rail" to "sepa"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(
+                    rail = BankRail.SEPA,
+                    reason = AmountErrorReason.BELOW_MINIMUM,
+                ),
+                expectedId = "[VA Transfer] VA Offramp Amount Error Shown",
+                expectedParams = mapOf("rail" to "sepa", "reason" to "below_minimum"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.OfframpConfirmationScreenOpened(rail = BankRail.WIRE),
                 expectedId = "[VA Transfer] VA Offramp Confirmation Screen Opened",
                 expectedParams = mapOf("rail" to "wire"),

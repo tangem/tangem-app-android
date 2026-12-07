@@ -298,6 +298,14 @@ internal class BankWithdrawChargeTest {
             fixedFeeAmount = BigDecimal("0.50"),
             expected = BigDecimal("9899.50"),
         ),
+        LimitModel(rail = BankRail.SEPA, expected = BigDecimal("9999.00")),
+        LimitModel(
+            rail = BankRail.SEPA,
+            railFee = BigDecimal("1"),
+            calculationType = FeeCalculationType.PERCENTAGE,
+            fixedFeeAmount = BigDecimal("0.50"),
+            expected = BigDecimal("9899.50"),
+        ),
     )
 
     private fun provideSourceAccountModels() = listOf(
