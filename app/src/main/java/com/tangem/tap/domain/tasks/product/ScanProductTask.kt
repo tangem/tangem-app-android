@@ -12,11 +12,9 @@ import com.tangem.common.extensions.*
 import com.tangem.common.tlv.Tlv
 import com.tangem.common.tlv.TlvDecoder
 import com.tangem.crypto.CryptoUtils
-import com.tangem.domain.card.common.TapWorkarounds.isExcluded
-import com.tangem.domain.card.common.TapWorkarounds.isNotSupportedInThatRelease
-import com.tangem.domain.card.common.TapWorkarounds.isStart2Coin
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
 import com.tangem.domain.card.common.TwinsHelper
+import com.tangem.domain.card.common.extensions.isStart2Coin
+import com.tangem.domain.card.common.extensions.isTangemTwins
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.scan.ProductType
@@ -29,6 +27,7 @@ import com.tangem.operations.files.ReadFilesTask
 import com.tangem.operations.issuerAndUserData.ReadIssuerDataCommand
 import com.tangem.tap.domain.TapSdkError
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 internal class ScanProductTask(
     private val card: Card?,
@@ -110,7 +109,6 @@ internal class ScanProductTask(
 
     private fun getErrorIfExcludedCard(cardDto: CardDTO, card: Card): TangemError? {
         if (cardDto.isExcluded) return TapSdkError.CardForDifferentApp()
-        if (cardDto.isNotSupportedInThatRelease) return TapSdkError.CardNotSupportedByRelease()
         // according ios decline card lower Ed25519Slip0010Available version and contains imported wallets
         if (card.firmwareVersion < FirmwareVersion.Ed25519Slip0010Available &&
             card.wallets.any { it.isImported }
@@ -302,3 +300,10 @@ private class ScanTwinProcessor : ProductCommandProcessor<ScanResponse> {
         }
     }
 }
+
+// TODO try remove if it's possible because we can configure on init sdk com.tangem.common.core.Config
+private val excludedBatches = setOf("0027", "0030", "0031", "0035", "DA88", "AF56")
+private val excludedIssuers = setOf("TTM BANK")
+
+private val CardDTO.isExcluded: Boolean
+    get() = batchId in excludedBatches || issuer.name.uppercase(Locale.ROOT) in excludedIssuers
