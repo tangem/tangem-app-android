@@ -116,12 +116,28 @@ internal class EarnInfoConverter @Inject constructor(
                 EarnInfoLayout.Strategy -> ready.description
             },
             lastUpdate = staleSince?.let(::lastUpdateText),
+            earned = position.earnedText(status, appCurrency, isBalanceHidden),
         )
     }
 
     /** The older of the stale reads, as the screen is only as fresh as its oldest part */
     private fun staleSinceOf(ready: EarnProductState.Ready, position: EarnPosition): Instant? =
         listOfNotNull(ready.freshness, position.freshness).filter { it.isStale }.minOfOrNull { it.asOf }
+
+    private fun EarnPosition.earnedText(
+        status: CryptoCurrencyStatus,
+        appCurrency: AppCurrency,
+        isBalanceHidden: Boolean,
+    ): TextReference? {
+        val earned = earned?.takeIf { isEarnedShown } ?: return null
+        val rate = status.value.fiatRate
+        val amount = if (rate != null) {
+            getFiatString(earned, rate, appCurrency)
+        } else {
+            earned.format { crypto(status.currency) }
+        }
+        return resourceReference(R.string.earn_vault_earned, wrappedList(amount.orMaskWithStars(isBalanceHidden)))
+    }
 
     private fun button(
         item: EarnActionItem,

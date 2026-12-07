@@ -29,6 +29,7 @@ internal data class EarnInfoUM(
     val footerNotice: TextReference? = null,
     val strategyDescription: TextReference? = null,
     val lastUpdate: TextReference? = null,
+    val earned: TextReference? = null,
 ) {
 
     /** @property onHowItWorksClick `null` when the product has no "How it works" explanation */

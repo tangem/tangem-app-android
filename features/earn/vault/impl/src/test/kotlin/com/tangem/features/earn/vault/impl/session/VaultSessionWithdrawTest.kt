@@ -130,7 +130,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             batch = queued,
             transactions = withdrawSteps,
             preparedAt = now,
-            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD),
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD, isQueued = true),
         )
         assertThat(actual).isEqualTo(Either.Right(expected))
     }
@@ -155,7 +155,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         )
         assertThat(actual.notice).isNull()
         assertThat(actual.withdrawal)
-            .isEqualTo(VaultWithdrawalInfo(expectedBy = null, fee = fee, period = INSTANT_PERIOD))
+            .isEqualTo(VaultWithdrawalInfo(expectedBy = null, fee = fee, period = INSTANT_PERIOD, isQueued = true))
     }
 
     @Test
@@ -213,7 +213,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             isEstimate = true,
             batch = queued,
             preparedAt = plan.preparedAt + 61.seconds,
-            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD),
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD, isQueued = true),
         )
         assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
     }
@@ -251,7 +251,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
                 wrappedList(LONGER_HOURS),
             ),
             preparedAt = plan.preparedAt + 61.seconds,
-            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = longerPeriod),
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = longerPeriod, isQueued = true),
         )
         assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
     }

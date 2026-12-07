@@ -541,6 +541,71 @@ internal class EarnInfoConverterTest {
         }
 
         @Test
+        fun `GIVEN earned and rate WHEN convert THEN earned shows its fiat value`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            val expected = resourceReference(
+                R.string.earn_vault_earned,
+                wrappedList(fiatText(BigDecimal("0.01").multiply(RATE))),
+            )
+            assertThat(actual.earned).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN earned and no rate WHEN convert THEN earned shows its crypto value`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state, status = status(fiatRate = null)))
+
+            // Assert
+            val expected = resourceReference(R.string.earn_vault_earned, wrappedList(cryptoText(BigDecimal("0.01"))))
+            assertThat(actual.earned).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN earned the product does not show WHEN convert THEN no earned`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = false))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.earned).isNull()
+        }
+
+        @Test
+        fun `GIVEN no earned WHEN convert THEN no earned`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = null))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.earned).isNull()
+        }
+
+        @Test
+        fun `GIVEN earned and hidden balance WHEN convert THEN earned is masked`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state, isBalanceHidden = true))
+
+            // Assert
+            assertThat(actual.earned).isEqualTo(resourceReference(R.string.earn_vault_earned, wrappedList("***")))
+        }
+
+        @Test
         fun `GIVEN hidden balance WHEN convert THEN balance and rewards amounts are masked`() {
             // Act
             val actual = requireNotNull(convert(isBalanceHidden = true))

@@ -46,7 +46,7 @@ internal class VaultResultsTest {
     private val currency = MockCryptoCurrencyFactory().createCoin(Blockchain.Ethereum)
     private val planned = BigDecimal("1.5")
     private val formattedPlanned = planned.format { crypto(currency) }
-    private val expectedBy = Instant.fromEpochSeconds(1_800_000_000)
+    private val expectedBy = EXPECTED_BY
     private val rate = BigDecimal("0.0509")
     private val apyChip = combinedReference(
         resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
@@ -61,7 +61,7 @@ internal class VaultResultsTest {
     @ProvideTestModels
     fun toTxStatus(model: ToTxStatusModel) {
         // Arrange
-        val transaction = transaction(model.type, model.status, model.receivedAmount, model.errorCode)
+        val transaction = transaction(model.type, model.status, model.receivedAmount, model.errorCode, model.expectedBy)
 
         // Act
         val actual = transaction.toTxStatus(currency, VaultTxContext(vaultName = VAULT_NAME, rate = rate))
@@ -140,8 +140,8 @@ internal class VaultResultsTest {
     private val queuedPeriod =
         pluralReference(R.plurals.earn_vault_withdrawal_period_up_to, WITHDRAWAL_HOURS, wrappedList(WITHDRAWAL_HOURS))
 
-    private fun withdrawalInfo(period: TextReference, expectedBy: Instant?) =
-        VaultWithdrawalInfo(expectedBy = expectedBy, fee = fee, period = period)
+    private fun withdrawalInfo(period: TextReference, expectedBy: Instant?, isQueued: Boolean = false) =
+        VaultWithdrawalInfo(expectedBy = expectedBy, fee = fee, period = period, isQueued = isQueued)
     private val formattedFee = fee.amount.value.format { crypto("ETH", 18).fee() }
 
     private fun transaction(
@@ -149,6 +149,7 @@ internal class VaultResultsTest {
         status: EarnVaultTransactionStatus,
         receivedAmount: BigDecimal?,
         errorCode: EarnVaultTransactionErrorCode,
+        expectedBy: Instant? = this.expectedBy,
     ) = EarnVaultTransaction(
         id = "id",
         vaultId = "gteth",
@@ -196,10 +197,12 @@ internal class VaultResultsTest {
         asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Info),
     )
 
-    private fun withdrawDone(amount: BigDecimal) = EarnResult(
+    private fun withdrawDone(amount: BigDecimal, symbol: String? = null) = EarnResult(
         title = resourceReference(
             R.string.earn_withdrawal_result_withdrawn,
-            wrappedList(amount.format { crypto(currency) }),
+            wrappedList(
+                amount.format { if (symbol == null) crypto(currency) else crypto(symbol, currency.decimals) },
+            ),
         ),
         subtitle = null,
         chip = null,
@@ -280,6 +283,7 @@ internal class VaultResultsTest {
                 type = wd,
                 status = EarnVaultTransactionStatus.COMPLETED,
                 receivedAmount = received,
+                expectedBy = null,
                 expected = EarnTxStatus(
                     status = TxInfo.TransactionStatus.Confirmed,
                     detail = EarnStatusDetail.Received(received),
@@ -289,6 +293,17 @@ internal class VaultResultsTest {
             ToTxStatusModel(
                 type = wd,
                 status = EarnVaultTransactionStatus.COMPLETED,
+                receivedAmount = received,
+                expected = EarnTxStatus(
+                    status = TxInfo.TransactionStatus.Confirmed,
+                    detail = EarnStatusDetail.Received(received),
+                    result = withdrawDone(received, symbol = "WETH"),
+                ),
+            ),
+            ToTxStatusModel(
+                type = wd,
+                status = EarnVaultTransactionStatus.COMPLETED,
+                expectedBy = null,
                 expected = EarnTxStatus(
                     status = TxInfo.TransactionStatus.Confirmed,
                     detail = EarnStatusDetail.Received(planned),
@@ -378,6 +393,7 @@ internal class VaultResultsTest {
         val status: EarnVaultTransactionStatus,
         val receivedAmount: BigDecimal? = null,
         val errorCode: EarnVaultTransactionErrorCode = EarnVaultTransactionErrorCode.UNKNOWN,
+        val expectedBy: Instant? = EXPECTED_BY,
         val expected: EarnTxStatus,
     )
 
@@ -422,6 +438,57 @@ internal class VaultResultsTest {
         }
 
         @Test
+        fun `GIVEN queued coin withdrawal WHEN vaultWithdrawingResult THEN approximate amount in the wrapped token`() {
+            // Arrange
+            val info = withdrawalInfo(period = queuedPeriod, expectedBy = null, isQueued = true)
+
+            // Act
+            val actual = vaultWithdrawingResult(planned, currency, info)
+
+            // Assert
+            val amount = planned.format { crypto("WETH", currency.decimals) }
+            assertThat(actual.title).isEqualTo(
+                resourceReference(R.string.earn_withdrawal_result_in_progress, wrappedList("≈ $amount")),
+            )
+        }
+
+        @Test
+        fun `GIVEN queued token withdrawal WHEN vaultWithdrawingResult THEN approximate amount in the token`() {
+            // Arrange
+            val token = MockCryptoCurrencyFactory().createToken(Blockchain.Ethereum)
+            val info = withdrawalInfo(period = queuedPeriod, expectedBy = null, isQueued = true)
+
+            // Act
+            val actual = vaultWithdrawingResult(planned, token, info)
+
+            // Assert
+            val amount = planned.format { crypto(token) }
+            assertThat(actual.title).isEqualTo(
+                resourceReference(R.string.earn_withdrawal_result_in_progress, wrappedList("≈ $amount")),
+            )
+        }
+
+        @Test
+        fun `GIVEN queued withdrawal sent here WHEN completed THEN received amount in the wrapped token`() {
+            // Arrange
+            val received = BigDecimal("0.25")
+            val info = withdrawalInfo(period = queuedPeriod, expectedBy = null, isQueued = true)
+            val transaction = transaction(
+                type = EarnVaultTransactionType.WITHDRAW,
+                status = EarnVaultTransactionStatus.COMPLETED,
+                receivedAmount = received,
+                errorCode = EarnVaultTransactionErrorCode.UNKNOWN,
+                expectedBy = null,
+            )
+
+            // Act
+            val actual = transaction.toTxStatus(currency, VaultTxContext(withdrawal = info))
+
+            // Assert
+            assertThat(actual.result?.title).isEqualTo(withdrawDone(received, symbol = "WETH").title)
+        }
+
+        @Test
         fun `GIVEN no withdrawal info WHEN vaultWithdrawingResult THEN no rows`() {
             // Act
             val actual = vaultWithdrawingResult(planned, currency, info = null)
@@ -440,6 +507,7 @@ internal class VaultResultsTest {
                 status = EarnVaultTransactionStatus.COMPLETED,
                 receivedAmount = received,
                 errorCode = EarnVaultTransactionErrorCode.UNKNOWN,
+                expectedBy = null,
             )
 
             // Act
@@ -484,5 +552,6 @@ internal class VaultResultsTest {
     private companion object {
         const val VAULT_NAME = "ETH Enhanced Yield"
         const val WITHDRAWAL_HOURS = 48
+        val EXPECTED_BY: Instant = Instant.fromEpochSeconds(1_800_000_000)
     }
 }

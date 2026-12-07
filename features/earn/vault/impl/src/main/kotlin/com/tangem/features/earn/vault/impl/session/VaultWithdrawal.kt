@@ -66,7 +66,12 @@ internal fun vaultWithdrawalPlan(
         batch = preparation.batch,
         transactions = steps,
         preparedAt = preparation.preparedAt,
-        withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = confirmation.period),
+        withdrawal = VaultWithdrawalInfo(
+            expectedBy = null,
+            fee = fee,
+            period = confirmation.period,
+            isQueued = mode == EarnVaultMode.QUEUED,
+        ),
         gaslessFee = gaslessFee,
     )
 }

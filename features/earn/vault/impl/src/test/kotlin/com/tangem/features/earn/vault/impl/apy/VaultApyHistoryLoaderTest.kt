@@ -76,7 +76,7 @@ internal class VaultApyHistoryLoaderTest {
     }
 
     @Test
-    fun `GIVEN fee WHEN load THEN positive points and average before fee and negative as is`() = runTest {
+    fun `GIVEN fee WHEN load THEN positive points before fee, negative as is and average of the shown points`() = runTest {
         // Arrange
         repository.apyHistory = history(
             points = listOf(
@@ -101,7 +101,7 @@ internal class VaultApyHistoryLoaderTest {
                     rate = EarnProductRate(fraction = BigDecimal("-0.01"), type = EarnRateType.APY),
                 ),
             ),
-            average = BigDecimal("0.05882352941176471"),
+            average = BigDecimal("0.024411764705882355"),
         )
         assertThat(actual.getOrNull()).isEqualTo(expected)
     }

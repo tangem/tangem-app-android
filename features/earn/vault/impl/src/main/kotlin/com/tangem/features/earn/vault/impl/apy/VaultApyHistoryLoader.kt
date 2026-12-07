@@ -18,6 +18,7 @@ import com.tangem.utils.logging.TangemLogger
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import java.math.BigDecimal
+import java.math.MathContext
 import javax.inject.Inject
 
 internal class VaultApyHistoryLoader @Inject constructor(
@@ -34,15 +35,22 @@ internal class VaultApyHistoryLoader @Inject constructor(
         .map { history -> history.toEarnHistory(performanceFee, timeZone) }
         .mapLeft { IllegalStateException("Earn vault APY history: $it") }
 
-    private fun EarnVaultApyHistory.toEarnHistory(performanceFee: BigDecimal, timeZone: TimeZone) = EarnApyHistory(
-        points = points.map { point ->
+    /**
+     * The average is taken over the shown points rather than the backend's: that one is after fee and counts negative
+     * days differently, so its line would not sit among the bars it labels
+     */
+    private fun EarnVaultApyHistory.toEarnHistory(performanceFee: BigDecimal, timeZone: TimeZone): EarnApyHistory {
+        val shown = points.map { point ->
             EarnApyPoint(
                 at = point.date.atStartOfDayIn(timeZone),
                 rate = EarnProductRate(fraction = beforeFee(point.apy, performanceFee), type = EarnRateType.APY),
             )
-        },
-        average = averageApy?.let { beforeFee(it, performanceFee) },
-    )
+        }
+        val average = shown.takeIf { it.isNotEmpty() }
+            ?.sumOf { it.rate.fraction }
+            ?.divide(BigDecimal(shown.size), MathContext.DECIMAL128)
+        return EarnApyHistory(points = shown, average = average)
+    }
 }
 
 /** @property months the period length shown on its chip */

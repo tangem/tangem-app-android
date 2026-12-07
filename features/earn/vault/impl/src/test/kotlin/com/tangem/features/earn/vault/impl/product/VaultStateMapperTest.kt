@@ -378,10 +378,10 @@ internal class VaultStateMapperTest {
         }
 
         @Test
-        fun `GIVEN negative earned WHEN map THEN earned is kept`() {
+        fun `GIVEN negative earned WHEN map THEN earned is zero`() {
             // Arrange
             val market = baseMarket()
-            val position = basePosition(earned = BigDecimal("-0.003"))
+            val position = basePosition(earned = BigDecimal("-0.000000000000000001"))
             val state = loadedState(market, position)
 
             // Act
@@ -392,7 +392,7 @@ internal class VaultStateMapperTest {
                 expectedReady(
                     primary = addFunds(),
                     secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true))),
-                    position = expectedPosition(position, earned = BigDecimal("-0.003")),
+                    position = expectedPosition(position, earned = BigDecimal.ZERO),
                 ),
             )
         }
@@ -774,6 +774,7 @@ internal class VaultStateMapperTest {
             rows = emptyList(),
             rewards = null,
             freshness = freshness,
+            isEarnedShown = true,
         ),
     )
 

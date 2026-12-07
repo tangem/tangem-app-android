@@ -82,6 +82,21 @@ internal class EarnCalculatorConverterTest {
         }
 
         @Test
+        fun `GIVEN a negative rate WHEN convert THEN earned carries a minus and no plus`() {
+            // Arrange
+            val input = CalculatorInput.Default.copy(initialFiat = BigDecimal(2500), monthlyTopUpFiat = BigDecimal.ZERO)
+            val result = DefaultEarnProjection(netRate = BigDecimal("-0.12"))
+                .project(input.initialFiat, input.monthlyTopUpFiat, EarnHorizon.Year1)
+
+            // Act
+            val actual = convert(input = input.copy(horizon = EarnHorizon.Year1), result = result)
+
+            // Assert
+            assertThat(actual.earned).isEqualTo(stringReference("-$300.00"))
+            assertThat(actual.total).isEqualTo(stringReference("$2,200.00"))
+        }
+
+        @Test
         fun `GIVEN second currency WHEN convert THEN amounts use its symbol`() {
             // Arrange
             val euro = AppCurrency.Default.copy(code = "EUR", symbol = "€")
@@ -343,6 +358,32 @@ internal class EarnCalculatorConverterTest {
 
             // Assert
             assertThat(actual.map { it.height }.toSet()).containsExactly(0f)
+        }
+
+        @Test
+        fun `GIVEN a negative rate WHEN convert THEN every bar is empty`() {
+            // Arrange
+            val input = CalculatorInput.Default
+            val result = projectionOf("-0.12").project(input.initialFiat, input.monthlyTopUpFiat, input.horizon)
+
+            // Act
+            val actual = convert(input = input, result = result).bars
+
+            // Assert
+            assertThat(actual.map { it.height }.toSet()).containsExactly(0f)
+        }
+
+        @Test
+        fun `GIVEN a negative rate WHEN convert THEN bar earned texts carry a minus`() {
+            // Arrange
+            val input = CalculatorInput.Default.copy(initialFiat = BigDecimal(2500), monthlyTopUpFiat = BigDecimal.ZERO)
+            val result = projectionOf("-0.12").project(input.initialFiat, input.monthlyTopUpFiat, EarnHorizon.Year1)
+
+            // Act
+            val actual = convert(input = input.copy(horizon = EarnHorizon.Year1), result = result).bars
+
+            // Assert
+            assertThat(actual.last().earned).isEqualTo(stringReference("-$300.00"))
         }
 
         @Test

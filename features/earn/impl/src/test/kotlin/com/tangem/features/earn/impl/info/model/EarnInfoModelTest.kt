@@ -851,6 +851,20 @@ internal class EarnInfoModelTest {
             }
 
         @Test
+        fun `GIVEN chartParams WHEN created THEN the average stays out of the header`() = runTest {
+            // Arrange
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            val params = model.chartParams()
+
+            // Assert
+            assertThat(params.isAverageInHeader).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
         fun `GIVEN chartParams WHEN the product rate changes THEN the chart rate follows it`() = runTest {
             // Arrange
             val model = createModel()

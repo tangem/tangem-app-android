@@ -437,6 +437,18 @@ internal class EarnFlowConverterTest {
         }
 
         @Test
+        fun `GIVEN estimated plan WHEN confirm THEN crypto amount is approximate`() {
+            // Arrange
+            val exact = confirm(plan = TestPlan(isEstimate = false)).amountCrypto
+
+            // Act
+            val actual = confirm(plan = TestPlan(isEstimate = true)).amountCrypto
+
+            // Assert
+            assertThat(actual).isEqualTo(stringReference("≈ ${(exact as TextReference.Str).value}"))
+        }
+
+        @Test
         fun `GIVEN wallet icon WHEN confirm THEN primary ends with it`() {
             // Act
             val actual = confirm(walletIcon = CoreUiR.drawable.ic_tangem_24).primary
