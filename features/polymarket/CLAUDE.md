@@ -6,9 +6,9 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 ## Toggles
 
 - `TWI_1700_POLYMARKET_PHASE_TWO_ENABLED` (`isPolymarketPhaseTwoEnabled`) gates the rest of D2: abbreviated
-  outcome labels on the feed cards and the generic event screen, Games/Questions filters and See all on Main,
+  outcome labels on the feed cards and the generic event screen, the subcategory row and See all on Main,
   the price animation, the network choice on Add funds. A category browsed by subcategories (crypto with
-  Up/Down on) opens its screen without it.
+  Up/Down on) shows its subcategories and opens its screen without it.
 - `TWI_1880_POLYMARKET_SPORTS_ENABLED` (`isPolymarketSportsEnabled`) alone switches live sports on the feed and
   the category screen: the scores socket, the score cards and live quotes of live events. Search has no live
   data. The match screen opens per sport (`isMatchScreenEnabled`): `TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED`
@@ -72,8 +72,10 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   as on iOS ([REDACTED_TASK_KEY]).
 - Add funds needs a confirmed deposit address; without one, report an unknown error rather than offer an address
   that may be wrong.
-- Games/Questions exist only on categories that advertise them: the general feed answers `filter` with a `400`,
-  so don't emulate them by classifying events locally.
+- Main shows only subcategories (plus `All`, except on Crypto with Up/Down on) and never passes `filter` to
+  `/events`. Filters (`Games`/`Questions`, crypto periods) live only on the Category screen for categories that
+  advertise them: the general feed answers `filter` with a `400`, so don't emulate them by classifying events
+  locally.
 
 ## Order flow
 

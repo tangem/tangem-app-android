@@ -105,7 +105,7 @@ private val ScrollRestoreTimeout = 2.seconds
 /** Fixed height of the category tab band: 36dp pills + 8dp vertical padding. */
 private val TabBandHeight = 52.dp
 
-private val FilterTabBandHeight = 48.dp
+private val SubcategoryTabBandHeight = 48.dp
 
 private val TabBandPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 
@@ -141,7 +141,7 @@ internal fun PolymarketMainScreen(
     val tabRowState = rememberScrollState()
 
     val selectedCategoryId = state.categories.firstOrNull { it.isSelected }?.id
-    val filterRowState = key(selectedCategoryId) { rememberScrollState() }
+    val subcategoryRowState = key(selectedCategoryId) { rememberScrollState() }
 
     PolymarketLoadMoreEffect(listState = listState, onLoadMore = onLoadMore)
     PolymarketVisibleEventsEffect(
@@ -172,7 +172,7 @@ internal fun PolymarketMainScreen(
                     listState = listState,
                     headerBehavior = headerBehavior,
                     tabRowState = tabRowState,
-                    filterRowState = filterRowState,
+                    subcategoryRowState = subcategoryRowState,
                     onBackClick = onBackClick,
                     onHowItWorksClick = onHowItWorksClick,
                     onHistoryClick = onHistoryClick,
@@ -202,7 +202,7 @@ private fun PolymarketMainScaffold(
     listState: LazyListState,
     headerBehavior: TangemCollapsingAppBarBehavior,
     tabRowState: ScrollState,
-    filterRowState: ScrollState,
+    subcategoryRowState: ScrollState,
     onBackClick: () -> Unit,
     onHowItWorksClick: () -> Unit,
     onHistoryClick: () -> Unit,
@@ -210,8 +210,8 @@ private fun PolymarketMainScaffold(
     onFastTradingSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val hasFilters = state.filters.isNotEmpty() || state.onSeeAllClick != null
-    val tabBandHeight = TabBandHeight + if (hasFilters) FilterTabBandHeight else 0.dp
+    val hasSubcategories = state.subcategories.isNotEmpty()
+    val tabBandHeight = TabBandHeight + if (hasSubcategories) SubcategoryTabBandHeight else 0.dp
     TangemTopBarScaffold(
         modifier = modifier,
         topBar = {
@@ -252,9 +252,9 @@ private fun PolymarketMainScaffold(
             )
             CategoryTabBar(
                 categories = state.categories,
-                filters = state.filters,
+                subcategories = state.subcategories,
                 onSeeAllClick = state.onSeeAllClick,
-                filterRowState = filterRowState,
+                subcategoryRowState = subcategoryRowState,
                 isLoading = state.isCategoriesLoading,
                 state = tabRowState,
                 isShown = isTabBandPinned,
@@ -272,7 +272,7 @@ private fun PolymarketMainScaffold(
                 listState = listState,
                 headerBehavior = headerBehavior,
                 tabRowState = tabRowState,
-                filterRowState = filterRowState,
+                subcategoryRowState = subcategoryRowState,
                 contentPadding = contentPadding,
             )
         }
@@ -287,7 +287,7 @@ private fun CollapsingFeed(
     listState: LazyListState,
     headerBehavior: TangemCollapsingAppBarBehavior,
     tabRowState: ScrollState,
-    filterRowState: ScrollState,
+    subcategoryRowState: ScrollState,
     contentPadding: PaddingValues,
 ) {
     val headerState = headerBehavior.state
@@ -297,8 +297,8 @@ private fun CollapsingFeed(
     val topPadding = contentPadding.calculateTopPadding()
     val tabTop = maxOf(visibleHeaderHeight, topPadding)
     val hasTabs = state.isCategoriesLoading || state.categories.isNotEmpty()
-    val hasFilters = state.filters.isNotEmpty() || state.onSeeAllClick != null
-    val tabHeight = if (hasTabs) TabBandHeight + if (hasFilters) FilterTabBandHeight else 0.dp else 0.dp
+    val hasSubcategories = state.subcategories.isNotEmpty()
+    val tabHeight = if (hasTabs) TabBandHeight + if (hasSubcategories) SubcategoryTabBandHeight else 0.dp else 0.dp
     Box(Modifier.fillMaxSize().nestedScroll(headerBehavior.nestedScrollConnection)) {
         TangemCollapsingTopBar(
             state = headerState,
@@ -335,9 +335,9 @@ private fun CollapsingFeed(
                     if (hasTabs) {
                         CategoryTabBar(
                             categories = state.categories,
-                            filters = state.filters,
+                            subcategories = state.subcategories,
                             onSeeAllClick = state.onSeeAllClick,
-                            filterRowState = filterRowState,
+                            subcategoryRowState = subcategoryRowState,
                             isLoading = state.isCategoriesLoading,
                             state = tabRowState,
                             isShown = headerState.heightOffsetLimit == 0f || visibleHeaderHeight > topPadding,
@@ -418,9 +418,9 @@ private fun CategorySwitchEffect(
 @Composable
 private fun CategoryTabBar(
     categories: ImmutableList<PolymarketCategoryTabUM>,
-    filters: ImmutableList<TangemTabItemUM.Content>,
+    subcategories: ImmutableList<PolymarketCategoryTabUM>,
     onSeeAllClick: (() -> Unit)?,
-    filterRowState: ScrollState,
+    subcategoryRowState: ScrollState,
     isLoading: Boolean,
     state: ScrollState,
     isShown: Boolean,
@@ -428,6 +428,9 @@ private fun CategoryTabBar(
 ) {
     val tabs = remember(categories, isLoading) {
         if (isLoading) loadingTabs() else categories.map { it.toTangemTabItemUM() }.toImmutableList()
+    }
+    val subcategoryTabs = remember(subcategories) {
+        subcategories.map { it.toTangemTabItemUM() }.toImmutableList()
     }
     val variant = if (isShown) TangemTabItem.Variant.Material else TangemTabItem.Variant.Transparent
     Column(modifier = modifier.placedOnlyWhen(isShown)) {
@@ -438,14 +441,14 @@ private fun CategoryTabBar(
             contentPadding = TabBandPadding,
             modifier = Modifier.height(TabBandHeight),
         )
-        if (filters.isNotEmpty() || onSeeAllClick != null) {
+        if (subcategoryTabs.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TangemTabNavigation(
-                    tabs = filters,
-                    scrollState = filterRowState,
+                    tabs = subcategoryTabs,
+                    scrollState = subcategoryRowState,
                     variant = variant,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-                    modifier = Modifier.weight(1f).height(FilterTabBandHeight),
+                    modifier = Modifier.weight(1f).height(SubcategoryTabBandHeight),
                 )
                 onSeeAllClick?.let { onClick ->
                     TangemButton(
