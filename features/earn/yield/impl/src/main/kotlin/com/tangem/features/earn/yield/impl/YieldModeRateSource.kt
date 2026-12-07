@@ -6,6 +6,7 @@ import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.yield.supply.usecase.YieldSupplyApyFlowUseCase
 import com.tangem.features.earn.api.overview.EarnBadgeAccent
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
 import com.tangem.features.earn.product.api.product.EarnRateEntry
 import com.tangem.features.earn.product.api.product.EarnRateSource
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,13 @@ internal class YieldModeRateSource @Inject constructor(
     override val rank: Int = 3
 
     override val badgeAccent: EarnBadgeAccent = EarnBadgeAccent.Success
+
+    override val heroVideo: EarnHeroVideo = EarnHeroVideo(
+        lightUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-yield-mode-light-1796640842576-bcc28313cc3a.mp4",
+        darkUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-yield-mode-dark-1796640790984-b972bcd0c5ee.mp4",
+    )
 
     override fun rates(userWalletId: UserWalletId): Flow<Map<CryptoCurrency.ID, EarnRateEntry>> = combine(
         flow = accountStatusListSupplier(userWalletId).map { it.flattenCurrencies() },
