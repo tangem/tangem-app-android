@@ -235,7 +235,11 @@ internal class PolymarketFastTradingKeysUMConverter(
             is FastTradingKeyStatusUM.Paused,
             -> listOfNotNull(FastTradingKeyActionUM.Extend.takeIf { isExpiringSoon }, revoke)
             is FastTradingKeyStatusUM.Expired -> listOfNotNull(reactivate ?: revokeIfListed)
-            FastTradingKeyStatusUM.ReconnectNeeded -> listOfNotNull(reactivate, revoke)
+            FastTradingKeyStatusUM.ReconnectNeeded -> if (reactivate == null) {
+                listOf(revoke)
+            } else {
+                listOfNotNull(reactivate, revokeIfListed)
+            }
             FastTradingKeyStatusUM.Unknown -> listOfNotNull(reactivate, revokeIfListed)
             else -> actionsFor(revoke = revoke, status = status, isListed = isListed)
         }
