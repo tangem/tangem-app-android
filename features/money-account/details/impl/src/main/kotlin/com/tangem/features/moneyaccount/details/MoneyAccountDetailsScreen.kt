@@ -118,8 +118,10 @@ internal fun MoneyAccountDetailsScreen(
                     state = state,
                     listState = listState,
                     txHistory = txHistory,
-                    yieldSupplyComponent = yieldSupplyComponent,
-                    pendingWithdrawalsComponent = pendingWithdrawalsComponent,
+                    childBlocks = ChildBlocks(
+                        yieldSupply = yieldSupplyComponent,
+                        pendingWithdrawals = pendingWithdrawalsComponent,
+                    ),
                     buttonsHazeState = buttonsHazeState,
                 )
             }
@@ -137,8 +139,7 @@ private fun LazyListScope.body(
     state: MoneyAccountDetailsUM,
     listState: LazyListState,
     txHistory: TxHistory?,
-    yieldSupplyComponent: YieldSupplyComponent?,
-    pendingWithdrawalsComponent: ComposableContentComponent?,
+    childBlocks: ChildBlocks,
     buttonsHazeState: HazeState,
 ) {
     val balanceAlpha = if (state.isBalanceUnavailable) UNAVAILABLE_BALANCE_ALPHA else 1f
@@ -160,9 +161,9 @@ private fun LazyListScope.body(
             ActionBlock(state = state, modifier = Modifier.alpha(balanceAlpha))
         }
     }
-    if (pendingWithdrawalsComponent != null) {
+    childBlocks.pendingWithdrawals?.let { pendingWithdrawals ->
         item("pendingWithdrawalsBlock") {
-            pendingWithdrawalsComponent.Content(
+            pendingWithdrawals.Content(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
@@ -171,10 +172,10 @@ private fun LazyListScope.body(
         }
     }
     state.kycAdditionalInfoBanner?.let { banner -> messageBannerItem(key = "kycAdditionalInfoBanner", state = banner) }
-    if (yieldSupplyComponent != null) {
+    childBlocks.yieldSupply?.let { yieldSupply ->
         item("yieldSupplyBlock") {
             SpacerH24()
-            yieldSupplyComponent.Content(
+            yieldSupply.Content(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
@@ -214,6 +215,8 @@ private fun LazyListScope.messageBannerItem(key: String, state: TangemMessageBan
 }
 
 private class TxHistory(val component: TxHistoryComponent, val state: TxHistoryItemsUM)
+
+private class ChildBlocks(val yieldSupply: YieldSupplyComponent?, val pendingWithdrawals: ComposableContentComponent?)
 
 @Composable
 private fun collectTxHistory(component: TxHistoryComponent): TxHistory {
