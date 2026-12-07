@@ -122,6 +122,11 @@ internal class TangemPayApiErrorTest {
         Case(TangemPayApiError.BankOfframpConflict, isOutcomeUnknown = false),
         Case(TangemPayApiError.BankOfframpAmountOutOfLimits, isOutcomeUnknown = false),
         Case(TangemPayApiError.BankOfframpRejected, isOutcomeUnknown = false),
+        Case(TangemPayApiError.BankOfframpInvalidBankAccount, isOutcomeUnknown = false),
+        Case(TangemPayApiError.BankOfframpPartnerVerificationFailed, isOutcomeUnknown = false),
+        Case(TangemPayApiError.BankOfframpActiveOrderExists, isOutcomeUnknown = false),
+        Case(TangemPayApiError.BankOfframpAccountNotActive, isOutcomeUnknown = false),
+        Case(TangemPayApiError.BankOfframpSepaPayoutDisabled, isOutcomeUnknown = false),
         Case(TangemPayApiError.WithdrawalDataError, isOutcomeUnknown = false),
         Case(TangemPayApiError.SignWithdrawError, isOutcomeUnknown = false),
         Case(TangemPayApiError.WithdrawError, isOutcomeUnknown = false),
@@ -137,6 +142,11 @@ internal class TangemPayApiErrorTest {
         BackendCodeModel(140167, 104140167, TangemPayApiError.BankOfframpConflict),
         BackendCodeModel(140168, 104140168, TangemPayApiError.BankOfframpAmountOutOfLimits),
         BackendCodeModel(140169, 104140169, TangemPayApiError.BankOfframpRejected),
+        BackendCodeModel(140137, 104140137, TangemPayApiError.BankOfframpInvalidBankAccount),
+        BackendCodeModel(140138, 104140138, TangemPayApiError.BankOfframpPartnerVerificationFailed),
+        BackendCodeModel(140140, 104140140, TangemPayApiError.BankOfframpActiveOrderExists),
+        BackendCodeModel(140172, 104140172, TangemPayApiError.BankOfframpAccountNotActive),
+        BackendCodeModel(140173, 104140173, TangemPayApiError.BankOfframpSepaPayoutDisabled),
     )
 
     data class BackendCodeModel(val backendCode: Int, val universalCode: Int, val expected: TangemPayApiError)

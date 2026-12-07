@@ -16,6 +16,8 @@ data class TangemPayOrderResponse(
         @SerialName("status") val status: String,
         @SerialName("step") val step: String?,
         @SerialName("data") val data: OrderDataResponse,
+        @SerialName("error_code") val errorCode: String? = null,
+        @SerialName("created_at") val createdAt: String? = null,
     )
 }
 
@@ -163,6 +165,14 @@ sealed interface OrderDataResponse {
             @SerialName("structured_data") val structuredData: SerializedRawJson,
         )
     }
+
+    @Serializable
+    @SerialName("BANK_OFFRAMP_ROUTE_MOONPAY")
+    data class BankOfframpMoonpay(
+        @SerialName("product_instance_id") val productInstanceId: String,
+        @SerialName("bank_account_id") val bankAccountId: String? = null,
+        @SerialName("deposit_address") val depositAddress: String? = null,
+    ) : OrderDataResponse
 
     @Serializable
     @SerialName("SMART_CONTRACT_ISSUE_RAIN")
