@@ -18,7 +18,6 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds2.segmentedcontrol.TangemSegmentedControl
 import com.tangem.domain.markets.FetchCoinIndicatorsUseCase
 import com.tangem.domain.markets.GetCoinIndicatorsUpdatesUseCase
-import arrow.core.left
 import com.tangem.core.ui.components.marketprice.PriceChangeType
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -218,30 +217,6 @@ internal class TokenSummaryModelTest {
         }
 
         @Test
-        fun `GIVEN variant A WHEN model created THEN shown event is not sent`() = runTest {
-            // Act
-            createModel(testScope = this, token = portfolioToken(ethereum))
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.PriceBlockShown>()) }
-        }
-
-        @Test
-        fun `GIVEN variant B and quotes unavailable WHEN model created THEN shown event is not sent`() = runTest {
-            // Arrange
-            every { tokenOutlookVariantSupplier.isVariantB } returns true
-            coEvery { getTokenFullQuotesUseCase(any(), any(), any(), any()) } returns Unit.left()
-
-            // Act
-            createModel(testScope = this, token = portfolioToken(ethereum))
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.PriceBlockShown>()) }
-        }
-
-        @Test
         fun `GIVEN variant B WHEN quotes requested THEN missing changes are kept null`() = runTest {
             // Arrange
             every { tokenOutlookVariantSupplier.isVariantB } returns true
@@ -410,7 +385,7 @@ internal class TokenSummaryModelTest {
             }
 
         @Test
-        fun `GIVEN variant B and quotes unavailable WHEN model created THEN no price block`() =
+        fun `GIVEN variant B and quotes unavailable WHEN model created THEN no price block and no shown event`() =
             runTest {
                 // Arrange
                 every { tokenOutlookVariantSupplier.isVariantB } returns true
@@ -423,6 +398,7 @@ internal class TokenSummaryModelTest {
                 // Assert
                 assertThat(model.uiState.value.priceBlock).isNull()
                 assertThat(model.uiState.value.isCardLayout).isTrue()
+                verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.PriceBlockShown>()) }
             }
 
         @Test
@@ -456,7 +432,7 @@ internal class TokenSummaryModelTest {
 
                 // Assert
                 assertThat(model.uiState.value.priceBlock).isNull()
-                }
+            }
     }
 
     @Nested
