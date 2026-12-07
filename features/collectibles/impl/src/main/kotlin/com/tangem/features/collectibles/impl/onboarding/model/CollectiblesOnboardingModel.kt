@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
@@ -159,10 +160,17 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
     private fun enterOnlyWallet(userWalletId: UserWalletId) {
         TangemLogger.i("onboarding: the only wallet $userWalletId is taken without a choice")
+        enterWallet(userWalletId)
+    }
+
+    /** Decides on a read status only: a `Loading` one would pass for "no account" and sign for an existing vault. */
+    private fun enterWallet(userWalletId: UserWalletId) {
         uiState.update { it.copy(isCreatingAccount = true) }
 
         modelScope.launch {
-            val status = accountStatuses.first { userWalletId in it }[userWalletId]
+            val status = accountStatuses
+                .mapNotNull { statuses -> statuses[userWalletId] }
+                .first { it !is CollectiblesAccountStatusValue.Loading }
             uiState.update { it.copy(isCreatingAccount = false) }
 
             when {
@@ -247,12 +255,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
         if (uiState.value.isCreatingAccount) return
 
-        if (accountStatuses.value[userWalletId].isAccountCreated) {
-            TangemLogger.d("onboarding: the chosen wallet already has an account, going to Main")
-            router.replaceAll(CollectiblesRoute.Main(userWalletId = userWalletId))
-        } else {
-            createAccount(userWalletId)
-        }
+        enterWallet(userWalletId)
     }
 
     private suspend fun isRegionAllowed(userWalletId: UserWalletId): Boolean {

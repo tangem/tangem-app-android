@@ -732,6 +732,55 @@ internal class CollectiblesOnboardingModelTest {
             }
 
         @Test
+        fun `GIVEN the only wallet status still loading WHEN create account clicked THEN it waits and opens its account`() =
+            runTest {
+                // Arrange
+                val status = MutableStateFlow<CollectiblesAccountStatusValue>(CollectiblesAccountStatusValue.Loading)
+                walletsFlow.value = listOf(addedWallet)
+                every { accountStatusSupplier(addedWalletId) } returns status
+                val model = createModel(testScope = this, params = chooseWalletParams)
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.onCreateAccountClick()
+                advanceUntilIdle()
+                status.value = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.ACTUAL)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    router.replaceAll(CollectiblesRoute.Main(userWalletId = addedWalletId), onComplete = any())
+                }
+                coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a chosen wallet status still loading WHEN chosen THEN nothing is created before the status is read`() =
+            runTest {
+                // Arrange
+                val status = MutableStateFlow<CollectiblesAccountStatusValue>(CollectiblesAccountStatusValue.Loading)
+                every { accountStatusSupplier(addedWalletId) } returns status
+                val model = createModel(testScope = this, params = chooseWalletParams)
+                advanceUntilIdle()
+
+                // Act
+                selectedAccount.emit(AccountId.forMainCryptoPortfolio(addedWalletId))
+                advanceUntilIdle()
+                val isCreatingWhileLoading = model.uiState.value.isCreatingAccount
+                status.value = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.ACTUAL)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(isCreatingWhileLoading).isTrue()
+                verify(exactly = 1) {
+                    router.replaceAll(CollectiblesRoute.Main(userWalletId = addedWalletId), onComplete = any())
+                }
+                coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN the wallet selector shown WHEN dismissed THEN the onboarding stays`() = runTest {
             // Arrange
             val model = createModel(testScope = this, params = chooseWalletParams)

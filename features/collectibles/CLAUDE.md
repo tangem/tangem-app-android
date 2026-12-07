@@ -154,7 +154,7 @@ draws only the active child, so a modal sheet raised inside this feature scrims 
 `Onboarding(userWalletId = null)`, on every entry, account or not. "Create account" (a plain tap button: no
 wallet, nothing signed yet) raises the `PortfolioSelectorComponent` in the onboarding's own slot — here it sits over
 the onboarding, not an empty screen. Unlocked multi-currency wallets are enabled except `MissedDerivation`;
-`isAccountCreated` puts an "Added" badge. An added wallet → `replaceAll(Main(id))`; any other runs the usual
+`isAccountCreated` puts an "Added" badge. Once its status is read (never on `Loading`), an added wallet → `replaceAll(Main(id))`; any other runs the usual
 creation for it. The screens above Main take the wallet from the Main below them (`activeWalletId` in
 `DefaultCollectiblesEntryComponent`), never from the entry. Other features gate their entry point on
 `CollectiblesFeatureToggles.isCollectiblesEnabled`.
