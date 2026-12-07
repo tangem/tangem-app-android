@@ -1,4 +1,4 @@
-package com.tangem.features.send.send.joint
+package com.tangem.domain.transaction.usecase.joint
 
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.Token
@@ -17,7 +17,7 @@ import java.math.BigInteger
  * There is one figure, so the selector shows it as a fixed row. A token refund is the gasless token fee type, which
  * the confirm step already reads as "the fee is paid in the selected token".
  */
-internal class JointSendFeeConverter(
+internal class JointOperationFeeConverter(
     private val network: Network,
     private val feeToken: CryptoCurrency.Token? = null,
     private val gasToken: SafeGasToken = SafeGasToken.Coin,
