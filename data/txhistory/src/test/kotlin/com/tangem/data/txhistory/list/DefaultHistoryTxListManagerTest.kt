@@ -116,7 +116,9 @@ internal class DefaultHistoryTxListManagerTest {
 
         // Defaults: not a crypto portfolio, not a money account, not a payment account, express available.
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns none()
-        coEvery { moneyAccountStatusSupplier.getSyncOrNull(any(), any()) } returns null
+        coEvery {
+            moneyAccountStatusSupplier.getSyncOrNull(any<UserWalletId>(), any<MoneyAccountCurrency>())
+        } returns null
         coEvery { paymentAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns null
         coEvery { txHistoryItemsCountUseCase(any(), any()) } returns 5.right()
         coEvery { expressServiceFetcher.getOrFetch(any(), any()) } returns asset(exchange = true, onramp = false).right()
