@@ -1,8 +1,8 @@
-package com.tangem.core.analytics.models.event
+package com.tangem.features.onboarding.v2.common.analytics
 
 import com.tangem.core.analytics.models.*
 
-sealed class OnboardingAnalyticsEvent(
+internal sealed class OnboardingAnalyticsEvent(
     category: String,
     event: String,
     params: Map<String, String> = emptyMap(),

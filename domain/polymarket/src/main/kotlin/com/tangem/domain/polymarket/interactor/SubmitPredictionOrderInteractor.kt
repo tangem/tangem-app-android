@@ -57,7 +57,10 @@ class SubmitPredictionOrderInteractor(
             return PredictionSubmitOrderError.SessionKeyUnavailable.left()
         }
         if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
-        val isOperationInFlight = router.isOperationInFlight(userWalletId = request.addresses.userWalletId)
+        val isOperationInFlight = router.isOperationInFlight(
+            userWalletId = request.addresses.userWalletId,
+            sessionKeyAddress = route.identity.address,
+        )
         if (isOperationInFlight) return PredictionSubmitOrderError.SessionKeyUnavailable.left()
 
         onStep(PredictionOrderSubmitStep.POSTING)

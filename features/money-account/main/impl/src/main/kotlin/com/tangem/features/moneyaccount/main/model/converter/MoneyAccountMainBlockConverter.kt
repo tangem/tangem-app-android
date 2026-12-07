@@ -8,6 +8,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.getJavaCurrencyByCode
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.yieldSupply
@@ -33,7 +34,7 @@ internal class MoneyAccountMainBlockConverter(
             )
             is MoneyAccountStatusValue.Onboarding.ActionRequired -> MoneyAccountMainUM.Onboarding(
                 subtitle = resourceReference(R.string.money_account_main_status_activating),
-                onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
+                onClick = statusValue.action.onClick(),
             )
             is MoneyAccountStatusValue.Onboarding.Failed -> MoneyAccountMainUM.Failed(
                 subtitle = resourceReference(R.string.money_account_main_status_failed),
@@ -44,8 +45,20 @@ internal class MoneyAccountMainBlockConverter(
                     )
                 },
             )
-            is MoneyAccountStatusValue.Account.Active -> statusValue.toUM(userWalletId)
+            is MoneyAccountStatusValue.Account.Active -> statusValue.toUM(
+                userWalletId = userWalletId,
+                currency = value.account.currency,
+            )
         }
+    }
+
+    private fun MoneyAccountStatusValue.Onboarding.ActionRequired.Action.onClick(): () -> Unit = when (this) {
+        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.COMPLETE_VERIFICATION -> {
+            moneyAccountIntents::onMoneyAccountCompleteVerificationClicked
+        }
+        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.ACCEPT_TERMS,
+        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE,
+        -> moneyAccountIntents::onMoneyAccountActivatingClicked
     }
 
     private fun MoneyAccountStatusValue.Onboarding.Activating.Step.subtitleRes(): Int = when (this) {
@@ -55,9 +68,13 @@ internal class MoneyAccountMainBlockConverter(
         }
     }
 
-    private fun MoneyAccountStatusValue.Account.Active.toUM(userWalletId: UserWalletId): MoneyAccountMainUM {
+    private fun MoneyAccountStatusValue.Account.Active.toUM(
+        userWalletId: UserWalletId,
+        currency: MoneyAccountCurrency,
+    ): MoneyAccountMainUM {
         val subtitleRes = when {
             isKycAdditionalInfoRequired -> R.string.tangempay_action_required_title
+            currency == MoneyAccountCurrency.EUR -> currency.transferRailRes()
             cryptoCurrencyStatus?.value?.yieldSupply != null -> R.string.money_account_main_status_yield_mode_enabled
             else -> R.string.money_account_main_status_yield_mode_disabled
         }

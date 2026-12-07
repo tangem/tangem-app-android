@@ -95,7 +95,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         every { deviceSecurity.isRooted } returns false
         coEvery { moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns null
         coEvery { moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID, MoneyAccountCurrency.EUR) } returns null
-        every { moneyAccountCurrencyFactory.create(USER_WALLET_ID) } returns cryptoCurrency
+        every { moneyAccountCurrencyFactory.create(USER_WALLET_ID, any()) } returns cryptoCurrency
         coEvery { getMoneyAccountBalanceUseCase(USER_WALLET_ID, cryptoCurrency) } returns IllegalStateException().left()
         coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH) } returns summary.right()
         every { resolveMoneyAccountStatusFromSummaryUseCase(summary) } returns null

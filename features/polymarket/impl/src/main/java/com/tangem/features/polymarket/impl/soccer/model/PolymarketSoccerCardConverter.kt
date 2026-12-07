@@ -10,6 +10,9 @@ import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetConverter
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
+import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
 import com.tangem.features.polymarket.impl.common.toOutcomeAccent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.common.ui.counter.PolymarketCounter
@@ -23,6 +26,7 @@ internal object PolymarketSoccerCardConverter {
         tab: PolymarketSoccerTab.Key,
         card: PolymarketSoccerCard,
         selectedMarketId: String? = null,
+        held: PolymarketHeldOutcomes = PolymarketHeldOutcomes(),
     ): PolymarketSoccerCardUM? {
         val position = card.selectedPosition(selectedMarketId)
         val buttons = when (val content = card.content) {
@@ -35,7 +39,7 @@ internal object PolymarketSoccerCardConverter {
         }
         val title = title(event, card) ?: return null
         val outcomes = buttons.map { button ->
-            outcome(card, button, position?.pickerLabel) ?: return null
+            outcome(card = card, button = button, lineLabel = position?.pickerLabel, held = held) ?: return null
         }.toImmutableList()
         val rulesMarket = if (position == null) {
             card.markets.firstOrNull()
@@ -52,7 +56,33 @@ internal object PolymarketSoccerCardConverter {
             rules = rulesMarket?.description?.takeIf(String::isNotBlank)
                 ?.let { PolymarketSoccerCardUM.Rules(title, it) },
             content = content(card, position, outcomes),
+            bets = bets(card, held),
         )
+    }
+
+    private fun bets(card: PolymarketSoccerCard, held: PolymarketHeldOutcomes): ImmutableList<PolymarketBetUM> {
+        val lines = card.pickerPositions().orEmpty().flatMap { position ->
+            position.buttons.map { button -> button to position.pickerLabel }
+        }
+        val buttons = when (val content = card.content) {
+            is PolymarketSoccerCard.Content.ThreeWay -> content.buttons.map { it to null }
+            is PolymarketSoccerCard.Content.TwoWay -> content.buttons.map { it to null }
+            is PolymarketSoccerCard.Content.YesNo -> content.buttons.map { it to null }
+            is PolymarketSoccerCard.Content.Rows -> content.rows.map { it to null }
+            is PolymarketSoccerCard.Content.SidePicker, is PolymarketSoccerCard.Content.OverUnderPicker -> lines
+        }
+        return buttons.filter { (button, _) -> held.hasPrediction(button.assetId) }
+            .distinctBy { (button, _) -> button.assetId }
+            .mapNotNull { (button, lineLabel) ->
+                val market = card.markets.find { it.id == button.marketId } ?: return@mapNotNull null
+                PolymarketBetConverter.convert(
+                    market = market,
+                    assetId = button.assetId,
+                    outcome = outcomeTitle(card, button, lineLabel),
+                    accent = button.side.toOutcomeAccent(),
+                    held = held,
+                )
+            }.toImmutableList()
     }
 
     /** A picker with a single line has nothing to pick: only its buttons are shown. */
@@ -77,19 +107,27 @@ internal object PolymarketSoccerCardConverter {
         card: PolymarketSoccerCard,
         button: PolymarketSoccerCard.Button,
         lineLabel: String?,
+        held: PolymarketHeldOutcomes,
     ): PolymarketSoccerCardUM.Outcome? {
         val market = card.markets.find { it.id == button.marketId } ?: return null
         val outcome = market.outcomes.find { it.assetId == button.assetId } ?: return null
         return PolymarketSoccerCardUM.Outcome(
             target = PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId),
-            title = if (card.content is PolymarketSoccerCard.Content.Rows) {
-                stringReference(button.label)
-            } else {
-                buttonTitle(card.key, button, lineLabel)
-            },
+            title = outcomeTitle(card, button, lineLabel),
             price = stringReference(outcome.probability.formatPolymarketPrice()),
             appearance = button.side.toOutcomeAccent(),
+            hasPrediction = held.hasPrediction(button.assetId),
         )
+    }
+
+    private fun outcomeTitle(
+        card: PolymarketSoccerCard,
+        button: PolymarketSoccerCard.Button,
+        lineLabel: String?,
+    ): TextReference = if (card.content is PolymarketSoccerCard.Content.Rows) {
+        stringReference(button.label)
+    } else {
+        buttonTitle(card.key, button, lineLabel)
     }
 
     private fun buttonTitle(

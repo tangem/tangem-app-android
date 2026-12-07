@@ -17,8 +17,10 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.features.hotwallet.MnemonicRepository
 import com.tangem.features.hotwallet.addexistingwallet.im.port.AddExistingWalletImportComponent
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -41,6 +43,7 @@ internal class AddExistingWalletImportModelTest {
     private val hotWalletImporter: HotWalletImporter = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val callbacks: AddExistingWalletImportComponent.ModelCallbacks = mockk(relaxed = true)
     private val mnemonic: Mnemonic = mockk()
 
@@ -193,6 +196,7 @@ internal class AddExistingWalletImportModelTest {
             hotWalletImporter = hotWalletImporter,
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
+            onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         )
         advanceUntilIdle()
         return model

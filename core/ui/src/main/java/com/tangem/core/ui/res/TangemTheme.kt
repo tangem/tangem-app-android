@@ -90,11 +90,7 @@ fun TangemTheme(
     // we don't want to override system bar colors in case of fragment bottom sheets for example
     if (overrideSystemBarColors) {
         SideEffect {
-            systemUiController.setSystemBarsColor(
-                color = Color.Transparent,
-                darkIcons = !isDark,
-                isNavigationBarContrastEnforced = false,
-            )
+            systemBarsIconsController.applyTheme(isDarkTheme = isDark)
         }
     }
 

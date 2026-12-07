@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
+import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.createPolymarketEvent
@@ -14,8 +15,12 @@ import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceedsUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
+import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetPositionTransformer
+import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetWindowEndedTransformer
 import com.tangem.features.polymarket.impl.soccer.model.soccerEvent
 import com.tangem.features.polymarket.impl.soccer.model.soccerPickerCard
 import com.tangem.features.polymarket.impl.soccer.model.threeWayCard
@@ -323,7 +328,7 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
 
         // Act
         val isAwaitingFunds = engine.holdDuring {
-            isFundingOpen.value = true
+            awaitingFundsFlow.value = true
             advanceUntilIdle()
             uiState.value.isAwaitingFunds
         }
@@ -535,6 +540,83 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
             assertThat(uiState.value.market.outcomeTitle).isEqualTo("HOM +1.5")
             assertThat(uiState.value.market.outcomeAccent).isEqualTo(PolymarketOutcomeAccent.Info)
         }
+
+    @Test
+    fun `GIVEN sell engine WHEN funding window opens THEN awaiting funds is not applied`() = runTest {
+        // Arrange
+        awaitingFundsFlow.value = true
+
+        // Act
+        val (_, uiState) = createEngine(params = SELL_PARAMS)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(uiState.value.isAwaitingFunds).isFalse()
+        assertThat(uiState.value.notifications).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN sell engine while position is loading WHEN opened THEN proceeds stays loading with no banners`() =
+        runTest {
+            // Arrange
+            coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } coAnswers {
+                awaitCancellation()
+            }
+
+            // Act
+            val (_, uiState) = createEngine(params = SELL_PARAMS)
+            runCurrent()
+
+            // Assert
+            val order = uiState.value.order as OrderSideUM.Sell
+            assertThat(order.position).isEqualTo(SellPositionUM.Loading)
+            assertThat(order.proceeds).isEqualTo(SharesProceedsUM.Loading)
+            assertThat(uiState.value.notifications).isEmpty()
+        }
+
+    @Test
+    fun `GIVEN sell engine WHEN position loads THEN quote moves straight to loading without dropping proceeds`() =
+        runTest {
+            // Arrange
+            val (_, uiState) = createEngine(params = SELL_PARAMS)
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            val order = uiState.value.order as OrderSideUM.Sell
+            assertThat(order.position).isInstanceOf(SellPositionUM.Held::class.java)
+            assertThat(uiState.value.quote).isEqualTo(QuoteUM.Loading)
+            assertThat(order.proceeds).isEqualTo(SharesProceedsUM.Loading)
+        }
+
+    @Test
+    fun `GIVEN loading quote WHEN window ends THEN quote is cleared so proceeds stops shimmering`() {
+        // Arrange
+        val state = SetPositionTransformer(position = createPosition())
+            .transform(PlacePredictionUM.initial(side = PredictionOrderSide.SELL))
+
+        // Act
+        val ended = SetWindowEndedTransformer(liveWindowEventId = null).transform(state)
+
+        // Assert
+        assertThat(ended.quote).isEqualTo(QuoteUM.Empty)
+        assertThat((ended.order as OrderSideUM.Sell).proceeds).isEqualTo(SharesProceedsUM.Unavailable)
+    }
+
+    @Test
+    fun `GIVEN window already ended WHEN sell position arrives THEN quote stays empty`() {
+        // Arrange
+        val ended = SetWindowEndedTransformer(liveWindowEventId = null)
+            .transform(PlacePredictionUM.initial(side = PredictionOrderSide.SELL))
+
+        // Act
+        val updated = SetPositionTransformer(position = createPosition()).transform(ended)
+
+        // Assert
+        assertThat(updated.quote).isEqualTo(QuoteUM.Empty)
+        assertThat((updated.order as OrderSideUM.Sell).proceeds).isEqualTo(SharesProceedsUM.Unavailable)
+    }
 
     private fun stubFailedResumeSources() {
         coEvery { checkGeoblockUseCase() } returns PolymarketOnboardingError.Network.left()

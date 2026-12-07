@@ -37,6 +37,7 @@ import com.tangem.features.earn.impl.picker.ui.state.EarnPickerUM
 import com.tangem.features.earn.impl.redirect
 import com.tangem.features.earn.impl.showReason
 import com.tangem.features.earn.impl.widgets.calculator.EarnCalculatorComponent
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.analytics.toAnalyticsApy
 import com.tangem.features.earn.product.api.navigation.EarnFlowOpener
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
@@ -407,14 +408,15 @@ internal class EarnPickerModel @Inject constructor(
         lastShown = shown
         if (!isScreenOpenedSent) {
             isScreenOpenedSent = true
+            val analytics = shown.product.analytics(paramsOf(shown.offerId))
             analyticsEventHandler.send(
                 EarnPickerAnalyticsEvent.ScreenOpened(
                     source = params.source,
                     token = params.cryptoCurrency.symbol,
-                    product = shown.product.analytics.product,
+                    product = analytics.product,
                     currentApy = shown.summaries.apyOf(shown.offerId),
                     products = shown.summaries.size,
-                ),
+                ).withOfferParams(analytics),
             )
         }
 
@@ -424,7 +426,7 @@ internal class EarnPickerModel @Inject constructor(
             EarnPickerCta.Kind.AddFunds -> noFundsNotice.onCta(
                 EarnNoFundsNoticeAnalytics.Notice(
                     token = params.cryptoCurrency.symbol,
-                    product = shown.product.analytics.product,
+                    analytics = shown.product.analytics(paramsOf(shown.offerId)),
                 ),
             )
             else -> noFundsNotice.onCta(null)
@@ -435,22 +437,23 @@ internal class EarnPickerModel @Inject constructor(
         firstOrNull { it.productId == id }?.rate?.toAnalyticsApy()
 
     private fun sendForSelectedProduct(event: (product: String) -> EarnPickerAnalyticsEvent) {
-        val product = selectedId.value?.let(registry::find)?.analytics?.product ?: return
-        analyticsEventHandler.send(event(product))
+        val offerId = selectedId.value ?: return
+        val analytics = registry.find(offerId)?.analytics(paramsOf(offerId)) ?: return
+        analyticsEventHandler.send(event(analytics.product).withOfferParams(analytics))
     }
 
     private fun sendProductChip(id: EarnProductId) {
         val summaries = lastShown?.summaries ?: return
         val position = summaries.indexOfFirst { it.productId == id }
-        val product = registry.find(id)?.analytics?.product
-        if (position < 0 || product == null) return
+        val analytics = registry.find(id)?.analytics(paramsOf(id))
+        if (position < 0 || analytics == null) return
 
         analyticsEventHandler.send(
             EarnPickerAnalyticsEvent.ProductChip(
-                product = product,
+                product = analytics.product,
                 position = position + 1,
                 currentApy = summaries.apyOf(id),
-            ),
+            ).withOfferParams(analytics),
         )
     }
 
@@ -467,11 +470,12 @@ internal class EarnPickerModel @Inject constructor(
             TangemLogger.e("Earn picker: no product for ${offerId.value}, action ${action.id} dropped")
             return
         }
+        val analytics = product.analytics(paramsOf(offerId))
         analyticsEventHandler.send(
             EarnPickerAnalyticsEvent.StartEarning(
-                product = product.analytics.product,
+                product = analytics.product,
                 currentApy = lastShown?.summaries?.apyOf(offerId),
-            ),
+            ).withOfferParams(analytics),
         )
         handlers
             .getOrPut(offerId) { product.actionHandler(paramsOf(offerId), navigator) }

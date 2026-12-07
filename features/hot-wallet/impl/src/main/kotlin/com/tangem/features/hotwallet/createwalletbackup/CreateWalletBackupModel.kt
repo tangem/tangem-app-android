@@ -5,7 +5,6 @@ import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.push
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -23,11 +22,13 @@ import com.tangem.features.hotwallet.manualbackup.check.ManualBackupCheckCompone
 import com.tangem.features.hotwallet.manualbackup.completed.ManualBackupCompletedComponent
 import com.tangem.features.hotwallet.manualbackup.phrase.ManualBackupPhraseComponent
 import com.tangem.features.hotwallet.manualbackup.start.ManualBackupStartComponent
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import javax.inject.Inject
 
+@Suppress("LongParameterList")
 @ModelScoped
 internal class CreateWalletBackupModel @Inject constructor(
     paramsContainer: ParamsContainer,
@@ -35,6 +36,7 @@ internal class CreateWalletBackupModel @Inject constructor(
     private val router: Router,
     private val trackingContextProxy: TrackingContextProxy,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val clearHotWalletContextualUnlockUseCase: ClearHotWalletContextualUnlockUseCase,
 ) : Model() {
 
@@ -109,7 +111,7 @@ internal class CreateWalletBackupModel @Inject constructor(
             ),
         )
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.Backup.Finished(backupType = AnalyticsParam.BackupType.Manual),
+            event = onboardingAnalyticsEvents.backupFinished(backupType = AnalyticsParam.BackupType.Manual),
         )
         stackNavigation.push(
             configuration = CreateWalletBackupRoute.BackupCompleted(

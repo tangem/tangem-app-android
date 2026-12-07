@@ -2,7 +2,6 @@ package com.tangem.features.introduction.impl.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.navigation.Router
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.extensions.resourceReference
@@ -16,6 +15,7 @@ import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.cloudrestore.CloudRestoreErrorMessage
 import com.tangem.features.introduction.impl.ui.state.HaveWalletUM
 import com.tangem.features.introduction.impl.ui.state.WalletOptionUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -33,6 +33,7 @@ internal abstract class WalletOptionsSheetController(
     private val scope: CoroutineScope,
     private val router: Router,
     protected val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val hotWalletFeatureToggles: HotWalletFeatureToggles,
     private val resolveCloudRestoreBackups: ResolveCloudRestoreBackupsUseCase,
     protected val isLocked: () -> Boolean,
@@ -85,7 +86,7 @@ internal abstract class WalletOptionsSheetController(
 
     protected fun openImportStep() {
         analyticsEventHandler.send(
-            OnboardingAnalyticsEvent.Backup.ImportWalletRequest(
+            onboardingAnalyticsEvents.importWalletRequest(
                 cloudBackup = cloudBackupAvailability(),
                 isSelectedWalletUnrelated = isSelectedWalletUnrelated,
             ),

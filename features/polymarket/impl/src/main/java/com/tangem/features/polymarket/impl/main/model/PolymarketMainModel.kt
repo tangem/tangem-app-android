@@ -222,8 +222,8 @@ internal class PolymarketMainModel @Inject constructor(
             }
             .launchIn(modelScope)
 
-        predictionFundingWindow.isOpen(userWalletId = params.userWalletId)
-            .onEach { isOpen -> uiState.update { it.copy(isAwaitingFunds = isOpen) } }
+        predictionFundingWindow.isAwaitingFunds(userWalletId = params.userWalletId)
+            .onEach { isAwaitingFunds -> uiState.update { it.copy(isAwaitingFunds = isAwaitingFunds) } }
             .flowOn(dispatchers.default)
             .launchIn(modelScope)
 

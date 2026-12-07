@@ -30,6 +30,19 @@ sealed interface PolymarketSessionKeyOperationRequest {
     data class SetEnabled(val sessionKeyAddress: String, val isEnabled: Boolean) : PolymarketSessionKeyOperationRequest
 }
 
+internal fun PolymarketSessionKeyOperationRequest.affects(sessionKeyAddress: String): Boolean {
+    val targetAddress = when (this) {
+        PolymarketSessionKeyOperationRequest.Activate,
+        is PolymarketSessionKeyOperationRequest.ActivateSigned,
+        PolymarketSessionKeyOperationRequest.Reactivate,
+        PolymarketSessionKeyOperationRequest.Extend,
+        -> null
+        is PolymarketSessionKeyOperationRequest.Revoke -> this.sessionKeyAddress
+        is PolymarketSessionKeyOperationRequest.SetEnabled -> this.sessionKeyAddress
+    }
+    return targetAddress == null || targetAddress.equals(sessionKeyAddress, ignoreCase = true)
+}
+
 enum class PolymarketSessionKeyOperationStage {
     SIGNING,
     REVOKING,

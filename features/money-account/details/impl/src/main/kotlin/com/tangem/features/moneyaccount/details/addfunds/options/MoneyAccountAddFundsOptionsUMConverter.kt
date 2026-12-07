@@ -8,6 +8,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_government_20
 import com.tangem.core.ui.res.generated.icons.ic_grid_20
+import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
@@ -15,10 +16,13 @@ import kotlinx.collections.immutable.toImmutableList
 
 internal class MoneyAccountAddFundsOptionsUMConverter(
     private val depositAddress: String?,
+    product: TangemPayProduct,
     private val onSwapClick: () -> Unit,
     private val onReceiveClick: (depositAddress: String) -> Unit,
     private val onBankTransferClick: () -> Unit,
 ) : Converter<MoneyAccountAddFundsOptionsUMConverter.Input, MoneyAccountAddFundsOptionsUM> {
+
+    private val isEurAccount = product == TangemPayProduct.BANKING_ACCOUNT_EUR
 
     data class Input(
         @RemoveWithToggle(
@@ -42,7 +46,11 @@ internal class MoneyAccountAddFundsOptionsUMConverter(
         return MoneyAccountAddFundsOptionUM(
             icon = brandIcon(Icons.ic_arrow_refresh_20),
             title = resourceReference(R.string.tangempay_topup_swap_title),
-            description = resourceReference(R.string.money_account_add_funds_swap_description),
+            description = if (isEurAccount) {
+                resourceReference(R.string.money_account_add_funds_eur_swap_description)
+            } else {
+                resourceReference(R.string.money_account_add_funds_swap_description)
+            },
             onClick = onSwapClick,
         )
     }
@@ -52,7 +60,11 @@ internal class MoneyAccountAddFundsOptionsUMConverter(
         return MoneyAccountAddFundsOptionUM(
             icon = brandIcon(Icons.ic_grid_20),
             title = resourceReference(R.string.tangempay_topup_receive_title),
-            description = resourceReference(R.string.money_account_add_funds_receive_description),
+            description = if (isEurAccount) {
+                resourceReference(R.string.money_account_add_funds_eur_receive_description)
+            } else {
+                resourceReference(R.string.money_account_add_funds_receive_description)
+            },
             onClick = { onReceiveClick(depositAddress) },
         )
     }
@@ -60,10 +72,10 @@ internal class MoneyAccountAddFundsOptionsUMConverter(
     private fun bankTransferItem(isLoading: Boolean, hasSpei: Boolean) = MoneyAccountAddFundsOptionUM(
         icon = brandIcon(Icons.ic_government_20),
         title = resourceReference(R.string.tangempay_topup_bank_transfer_title),
-        description = if (hasSpei) {
-            resourceReference(R.string.money_account_add_funds_bank_description)
-        } else {
-            resourceReference(R.string.tangempay_topup_bank_transfer_body)
+        description = when {
+            isEurAccount -> resourceReference(R.string.money_account_add_funds_eur_bank_description)
+            hasSpei -> resourceReference(R.string.money_account_add_funds_bank_description)
+            else -> resourceReference(R.string.tangempay_topup_bank_transfer_body)
         },
         onClick = if (isLoading) null else onBankTransferClick,
         isLoading = isLoading,

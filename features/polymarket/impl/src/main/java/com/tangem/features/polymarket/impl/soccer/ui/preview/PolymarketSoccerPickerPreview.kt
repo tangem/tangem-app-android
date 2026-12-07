@@ -94,6 +94,7 @@ private fun PickerCardPreview(title: String, items: ImmutableList<PolymarketCoun
         onOutcomeClick = { lastAction = it.assetId },
         onRulesClick = { lastAction = it.description },
         onPositionChange = { selectedId = it },
+        onCashOutClick = {},
     )
     Text(
         text = "Selection: $selectedId $lastAction",

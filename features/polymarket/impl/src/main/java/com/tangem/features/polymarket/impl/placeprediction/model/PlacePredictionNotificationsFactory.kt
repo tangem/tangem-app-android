@@ -23,7 +23,7 @@ import java.math.BigDecimal
 internal object PlacePredictionNotificationsFactory {
 
     fun build(state: PlacePredictionUM): ImmutableList<PredictionNotificationUM> = buildList {
-        if (state.isAwaitingFunds) add(PredictionNotificationUM.AwaitingFunds)
+        if (state.isAwaitingFunds && state.order is OrderSideUM.Buy) add(PredictionNotificationUM.AwaitingFunds)
 
         if (!state.isMarketAcceptingOrders || state.isWindowEnded) add(PredictionNotificationUM.MarketClosed)
 
@@ -149,10 +149,11 @@ private fun PlacePredictionUM.pricedSell(order: OrderSideUM.Sell): PlacePredicti
     amountCaption = null,
 )
 
-private fun PlacePredictionUM.sharesProceeds(): SharesProceedsUM = when (quote) {
-    is QuoteUM.Loading -> SharesProceedsUM.Loading
-    is QuoteUM.Content -> SharesProceedsUM.Content(expected = quote.expected)
-    is QuoteUM.Unavailable -> quote.expected?.let(SharesProceedsUM::Content) ?: SharesProceedsUM.Unavailable
+private fun PlacePredictionUM.sharesProceeds(): SharesProceedsUM = when {
+    (order as? OrderSideUM.Sell)?.position is SellPositionUM.Loading -> SharesProceedsUM.Loading
+    quote is QuoteUM.Loading -> SharesProceedsUM.Loading
+    quote is QuoteUM.Content -> SharesProceedsUM.Content(expected = quote.expected)
+    quote is QuoteUM.Unavailable -> quote.expected?.let(SharesProceedsUM::Content) ?: SharesProceedsUM.Unavailable
     else -> SharesProceedsUM.Unavailable
 }
 

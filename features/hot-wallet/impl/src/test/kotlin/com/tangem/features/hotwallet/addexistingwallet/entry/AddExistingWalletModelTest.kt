@@ -1,7 +1,6 @@
 package com.tangem.features.hotwallet.addexistingwallet.entry
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
@@ -9,7 +8,9 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.hotwallet.SetAccessCodeSkippedUseCase
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.features.hotwallet.AddExistingWalletComponent
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -28,6 +29,7 @@ internal class AddExistingWalletModelTest {
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxUnitFun = true)
     private val setAccessCodeSkippedUseCase: SetAccessCodeSkippedUseCase = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val paramsContainer: ParamsContainer = mockk()
 
     @BeforeEach
@@ -52,7 +54,7 @@ internal class AddExistingWalletModelTest {
             // Assert
             verifyOrder {
                 trackingContextProxy.addHotWalletContext()
-                analyticsEventHandler.send(OnboardingAnalyticsEvent.Onboarding.Started())
+                analyticsEventHandler.send(onboardingAnalyticsEvents.onboardingStarted())
             }
         }
 
@@ -62,7 +64,7 @@ internal class AddExistingWalletModelTest {
         createModel(testScope = this, shouldSendOnboardingStarted = false)
 
         // Assert
-        verify(exactly = 0) { analyticsEventHandler.send(any<OnboardingAnalyticsEvent.Onboarding.Started>()) }
+        verify(exactly = 0) { analyticsEventHandler.send(onboardingAnalyticsEvents.onboardingStarted()) }
     }
 
     private fun createModel(testScope: TestScope, shouldSendOnboardingStarted: Boolean): AddExistingWalletModel {
@@ -78,6 +80,7 @@ internal class AddExistingWalletModelTest {
             trackingContextProxy = trackingContextProxy,
             setAccessCodeSkippedUseCase = setAccessCodeSkippedUseCase,
             analyticsEventHandler = analyticsEventHandler,
+            onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         )
     }
 }

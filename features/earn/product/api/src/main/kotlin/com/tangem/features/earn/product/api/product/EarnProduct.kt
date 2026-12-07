@@ -48,6 +48,9 @@ interface EarnProduct {
     val heroVideo: EarnHeroVideo?
         get() = null
 
+    /** The analytics of the offer [Params.productId]: hosts send every event about the offer with its params */
+    fun analytics(params: Params): EarnProductAnalytics = analytics
+
     /** A flow action opened from outside the product screens, e.g. from a notice on the token page */
     fun flowAction(id: String): EarnFlowAction? = null
 

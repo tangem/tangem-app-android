@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
@@ -16,16 +17,21 @@ import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.AccountFee
 import com.tangem.domain.tangempay.model.AccountFeeGroupType
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.OrderType
-import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.tangempay.model.TangemPayAuthTokens
+import com.tangem.domain.tangempay.model.TangemPayInitialCredentials
+import com.tangem.domain.tangempay.model.TangemPayInitialData
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.repository.TangemPayKycStore
+import com.tangem.domain.wallets.derivations.DerivationsRepository
+import com.tangem.operations.derivation.ExtendedPublicKeysMap
 import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
 import com.tangem.spend.datasource.tangempay.TangemPayApi
 import com.tangem.spend.datasource.tangempay.models.request.OrderRequest
@@ -43,6 +49,7 @@ import dagger.Lazy
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -65,6 +72,7 @@ internal class DefaultOnboardingRepositoryTest {
     private val orderPoller: OrderPoller = mockk(relaxed = true)
     private val ordersStore: OrdersStore = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
+    private val derivationsRepository: DerivationsRepository = mockk(relaxed = true)
     private val kycStore = DefaultTangemPayKycStore(
         prefs = createAppPreferencesStore(
             dispatchers = TestingCoroutineDispatcherProvider(),
@@ -87,7 +95,7 @@ internal class DefaultOnboardingRepositoryTest {
         txHistoryItemsStore = mockk(relaxed = true),
         cashbackSummaryStore = cashbackSummaryStore,
         customerInfoStore = mockk(relaxed = true),
-        derivationsRepository = mockk(relaxed = true),
+        derivationsRepository = derivationsRepository,
         userPropertiesSender = userPropertiesSender,
         orderPoller = Lazy { orderPoller },
         ordersStore = ordersStore,
@@ -105,6 +113,7 @@ internal class DefaultOnboardingRepositoryTest {
             orderPoller,
             ordersStore,
             analytics,
+            derivationsRepository,
         )
 
         coEvery {
@@ -121,6 +130,36 @@ internal class DefaultOnboardingRepositoryTest {
         coEvery { tangemPayStorage.isCampaignOrder(WALLET_ADDRESS) } returns false
         coEvery { tangemPayApi.createOrder(any(), any(), any()) } returns
             ApiResponse.Success(orderResponse(NEW_ORDER_ID))
+    }
+
+    @Nested
+    inner class StoreInitialData {
+
+        @Test
+        fun `GIVEN initial data WHEN storeInitialData THEN stores money account key before credentials`() =
+            runTest {
+                // Arrange
+                val authTokens: TangemPayAuthTokens = mockk()
+                val moneyAccountKeys = mapOf(ByteArrayKey(byteArrayOf(1)) to ExtendedPublicKeysMap(emptyMap()))
+                val initialData = TangemPayInitialData(
+                    initialCredentials = TangemPayInitialCredentials(
+                        customerWalletAddress = WALLET_ADDRESS,
+                        authTokens = authTokens,
+                    ),
+                    moneyAccountDerivedKeys = moneyAccountKeys,
+                )
+
+                // Act
+                repository.storeInitialData(userWalletId = USER_WALLET_ID, initialData = initialData)
+
+                // Assert
+                coVerifyOrder {
+                    derivationsRepository.storeDerivedKeys(USER_WALLET_ID, moneyAccountKeys)
+                    tangemPayStorage.storeCheckCustomerWalletResult(USER_WALLET_ID, true)
+                    tangemPayStorage.storeCustomerWalletAddress(USER_WALLET_ID, WALLET_ADDRESS)
+                    tangemPayStorage.storeAuthTokens(WALLET_ADDRESS, authTokens)
+                }
+            }
     }
 
     @Nested
@@ -164,6 +203,83 @@ internal class DefaultOnboardingRepositoryTest {
             // Assert
             verify(exactly = 0) { userPropertiesSender.onCustomerInfoFetched(any(), any()) }
         }
+
+        @Test
+        fun `GIVEN active customer and all instances deactivated WHEN getCustomerInfo THEN not marked deactivated`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(
+                    state = "ACTIVE",
+                    productInstances = listOf(
+                        productInstance(
+                            id = "pi_card",
+                            cardId = "card_1",
+                            specificationDataType = CustomerMeResponse.ProductInstance.SpecificationDataType.CARD,
+                        ),
+                        productInstance(
+                            id = "pi_account",
+                            cardId = null,
+                            specificationDataType = CustomerMeResponse.ProductInstance.SpecificationDataType.ACCOUNT,
+                        ),
+                    ),
+                )
+
+                // Act
+                repository.getCustomerInfo(USER_WALLET_ID)
+
+                // Assert
+                coVerify(exactly = 0) { tangemPayStorage.storeIsTangemPayDeactivated(any()) }
+            }
+
+        @Test
+        fun `GIVEN former customer WHEN getCustomerInfo THEN marked deactivated`() = runTest {
+            // Arrange
+            coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(
+                state = "FORMER",
+                productInstances = emptyList(),
+            )
+
+            // Act
+            repository.getCustomerInfo(USER_WALLET_ID)
+
+            // Assert
+            coVerify(exactly = 1) { tangemPayStorage.storeIsTangemPayDeactivated(USER_WALLET_ID) }
+        }
+
+        private fun customerMeResponse(
+            state: String,
+            productInstances: List<CustomerMeResponse.ProductInstance>,
+        ): ApiResponse<CustomerMeResponse> = ApiResponse.Success(
+            CustomerMeResponse(
+                result = CustomerMeResponse.Result(
+                    id = "customer",
+                    state = state,
+                    createdAt = "2026-10-29T10:00:00Z",
+                    paymentAccount = null,
+                    kyc = null,
+                    balance = null,
+                    productInstances = productInstances,
+                    cards = emptyList(),
+                ),
+            ),
+        )
+
+        private fun productInstance(
+            id: String,
+            cardId: String?,
+            specificationDataType: CustomerMeResponse.ProductInstance.SpecificationDataType,
+            status: CustomerMeResponse.ProductInstance.Status = CustomerMeResponse.ProductInstance.Status.DEACTIVATED,
+        ) = CustomerMeResponse.ProductInstance(
+            id = id,
+            cardId = cardId,
+            status = status,
+            updatedAt = "2026-10-29T10:00:00Z",
+            paymentAccountId = "pa_1",
+            displayName = null,
+            actualCardLimit = null,
+            adminCardLimit = null,
+            specificationDataType = specificationDataType,
+        )
     }
 
     @Nested

@@ -173,6 +173,7 @@ internal class GaslessGachaVaultTransactionSenderTest {
             every { walletId } returns WALLET_ID
             every { scanResponse } returns mockk {
                 every { productType } returns ProductType.Wallet2
+                every { walletData } returns null
                 every { card } returns mockk {
                     every { cardId } returns CARD_ID
                     every { backupStatus } returns CardDTO.BackupStatus.NoBackup

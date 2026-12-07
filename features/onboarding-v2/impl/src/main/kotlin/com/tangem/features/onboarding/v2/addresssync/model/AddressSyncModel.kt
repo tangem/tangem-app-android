@@ -22,10 +22,10 @@ import com.tangem.domain.tokens.MultiWalletAccountListFetcher
 import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
 import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.usecase.DerivationOutcome
-import com.tangem.domain.wallets.usecase.DeriveCurrencyAndOwnerKeysUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
+import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor
 import com.tangem.features.onboarding.v2.addresssync.navigation.AddressSyncStep
 import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
@@ -52,7 +52,7 @@ internal class AddressSyncModel @Inject constructor(
     private val shouldAskPermissionUseCase: ShouldAskPermissionUseCase,
     private val multiWalletAccountListFetcher: MultiWalletAccountListFetcher,
     private val singleAccountListSupplier: SingleAccountListSupplier,
-    private val deriveCurrencyAndOwnerKeysUseCase: DeriveCurrencyAndOwnerKeysUseCase,
+    private val syncWalletOnDeviceInteractor: SyncWalletOnDeviceInteractor,
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val getWalletLinkStatusUseCase: GetWalletLinkStatusUseCase,
     private val linkWalletToDeviceUseCase: LinkWalletToDeviceUseCase,
@@ -167,13 +167,7 @@ internal class AddressSyncModel @Inject constructor(
     }
 
     private suspend fun isSyncRequired(currencies: List<CryptoCurrency>): Boolean {
-        val hasMissingKeys = deriveCurrencyAndOwnerKeysUseCase.hasMissingKeys(walletId, currencies)
-            .getOrElse { throwable ->
-                TangemLogger.e("Unable to check the wallet's missing keys", throwable)
-                true
-            }
-
-        return hasMissingKeys || !isLinked()
+        return syncWalletOnDeviceInteractor.hasSomethingToSync(walletId, currencies) || !isLinked()
     }
 
     private suspend fun isLinked(): Boolean = getWalletLinkStatusUseCase(walletId).first()
@@ -194,7 +188,7 @@ internal class AddressSyncModel @Inject constructor(
     }
 
     private suspend fun sync(currencies: List<CryptoCurrency>): Boolean {
-        return deriveCurrencyAndOwnerKeysUseCase(userWalletId = walletId, currencies = currencies).fold(
+        return syncWalletOnDeviceInteractor(userWalletId = walletId, currencies = currencies).fold(
             ifLeft = { throwable ->
                 handleDerivationError(throwable)
                 false

@@ -286,6 +286,26 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
+        @Singleton
+        fun provideIsTangemPaySyncRequiredUseCase(
+            paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
+            paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
+        ): IsTangemPaySyncRequiredUseCase {
+            return IsTangemPaySyncRequiredUseCase(
+                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideStoreTangemPayInitialDataUseCase(
+            repository: OnboardingRepository,
+        ): StoreTangemPayInitialDataUseCase {
+            return StoreTangemPayInitialDataUseCase(repository = repository)
+        }
+
+        @Provides
         fun provideChangeCardFrozenStateUseCase(
             cardDetailsRepository: TangemPayCardDetailsRepository,
             startOrderUseCase: StartOrderUseCase,

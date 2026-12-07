@@ -8,6 +8,8 @@ internal interface MoneyAccountMainBlockIntents {
 
     fun onMoneyAccountActivatingClicked()
 
+    fun onMoneyAccountCompleteVerificationClicked()
+
     fun onMoneyAccountFailedClicked(userWalletId: UserWalletId, customerId: String)
 
     fun onMoneyAccountClicked(userWalletId: UserWalletId)

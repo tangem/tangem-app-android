@@ -6,7 +6,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.DialogMessage
@@ -17,9 +16,11 @@ import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.Called
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -41,6 +42,7 @@ internal class IntroductionMobileWalletCreatorTest {
     private val createHotWalletUseCase: CreateHotWalletUseCase = mockk()
     private val appsFlyerRepository: AppsFlyerRepository = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val onFailed: () -> Unit = mockk(relaxed = true)
@@ -51,6 +53,7 @@ internal class IntroductionMobileWalletCreatorTest {
         createHotWalletUseCase = createHotWalletUseCase,
         referral = IntroductionReferral(appsFlyerRepository),
         analyticsEventHandler = analyticsEventHandler,
+        onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         router = router,
         messageSender = messageSender,
     )
@@ -76,10 +79,10 @@ internal class IntroductionMobileWalletCreatorTest {
 
         // Assert
         assertThat(sentEvents).containsExactly(
-            OnboardingAnalyticsEvent.Onboarding.Started(source = SOURCE),
-            OnboardingAnalyticsEvent.SeedPhrase.CreateMobileScreenOpened(source = SOURCE),
-            OnboardingAnalyticsEvent.CreateWallet.ButtonCreateWallet(),
-            OnboardingAnalyticsEvent.Onboarding.Finished(source = SOURCE),
+            onboardingAnalyticsEvents.onboardingStarted(source = SOURCE),
+            onboardingAnalyticsEvents.createMobileScreenOpened(source = SOURCE),
+            onboardingAnalyticsEvents.buttonCreateWallet(),
+            onboardingAnalyticsEvents.onboardingFinished(source = SOURCE),
             walletCreated(referralId = null),
         ).inOrder()
         verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
@@ -114,9 +117,9 @@ internal class IntroductionMobileWalletCreatorTest {
         verify(exactly = 1) { onFailed() }
         verify { router wasNot Called }
         assertThat(sentEvents).containsExactly(
-            OnboardingAnalyticsEvent.Onboarding.Started(source = SOURCE),
-            OnboardingAnalyticsEvent.SeedPhrase.CreateMobileScreenOpened(source = SOURCE),
-            OnboardingAnalyticsEvent.CreateWallet.ButtonCreateWallet(),
+            onboardingAnalyticsEvents.onboardingStarted(source = SOURCE),
+            onboardingAnalyticsEvents.createMobileScreenOpened(source = SOURCE),
+            onboardingAnalyticsEvents.buttonCreateWallet(),
         ).inOrder()
     }
 
@@ -135,9 +138,9 @@ internal class IntroductionMobileWalletCreatorTest {
             assertThat(message.captured.message).isEqualTo(Dialogs.hotWalletsLimitReachedDialog().message)
             assertThat(message.captured.title).isEqualTo(Dialogs.hotWalletsLimitReachedDialog().title)
             assertThat(sentEvents).containsExactly(
-                OnboardingAnalyticsEvent.Onboarding.Started(source = SOURCE),
-                OnboardingAnalyticsEvent.SeedPhrase.CreateMobileScreenOpened(source = SOURCE),
-                OnboardingAnalyticsEvent.CreateWallet.ButtonCreateWallet(),
+                onboardingAnalyticsEvents.onboardingStarted(source = SOURCE),
+                onboardingAnalyticsEvents.createMobileScreenOpened(source = SOURCE),
+                onboardingAnalyticsEvents.buttonCreateWallet(),
                 NoticeMobileWalletLimit(
                     type = NoticeMobileWalletLimit.Type.Create,
                     limit = NoticeMobileWalletLimit.Limit.MobileWallets,
@@ -177,7 +180,7 @@ internal class IntroductionMobileWalletCreatorTest {
         verify { onFailed wasNot Called }
     }
 
-    private fun walletCreated(referralId: String?) = OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
+    private fun walletCreated(referralId: String?) = onboardingAnalyticsEvents.walletCreatedSuccessfully(
         source = SOURCE,
         creationType = AnalyticsParam.WalletCreationType.NewSeed,
         seedPhraseLength = 12,

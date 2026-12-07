@@ -7,7 +7,6 @@ import arrow.core.raise.either
 import arrow.fx.coroutines.onCancel
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.crypto.bip39.Mnemonic
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
@@ -23,6 +22,7 @@ import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
 import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
 import com.tangem.hot.sdk.model.HotAuth
@@ -70,6 +70,7 @@ internal class HotWalletImporter @Inject constructor(
     private val syncWalletWithRemoteUseCase: SyncWalletWithRemoteUseCase,
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val appsFlyerRepository: AppsFlyerRepository,
     private val isWalletAlreadySavedUseCase: IsWalletAlreadySavedUseCase,
     private val getHotWalletAdditionRestrictionUseCase: GetHotWalletAdditionRestrictionUseCase,
@@ -215,10 +216,10 @@ internal class HotWalletImporter @Inject constructor(
         analyticsSource: AnalyticsParam.ScreensSources,
     ) {
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.Onboarding.Finished(source = analyticsSource),
+            event = onboardingAnalyticsEvents.onboardingFinished(source = analyticsSource),
         )
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
+            event = onboardingAnalyticsEvents.walletCreatedSuccessfully(
                 source = analyticsSource,
                 creationType = creationType,
                 seedPhraseLength = mnemonic.mnemonicComponents.size,

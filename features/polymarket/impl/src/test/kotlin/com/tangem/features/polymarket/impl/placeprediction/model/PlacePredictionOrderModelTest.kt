@@ -1235,7 +1235,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                     side = PredictionOrderSide.SELL,
                     userWalletId = USER_WALLET_ID,
                     positionId = null,
-                    isPositionClosed = true,
+                    shouldReturnToMainOnClose = false,
                 )
                 assertThat(status.captured).isEqualTo(expectedRoute)
                 coVerify(exactly = 1) {
@@ -1245,6 +1245,26 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 }
                 coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
                 verify(exactly = 0) { router.push(any<PlacePredictionRoute.Summary>(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a sell returning to main on full close WHEN whole position fills THEN status returns to main`() =
+            runOrderTest {
+                // Arrange
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    createSellQuote(shares = HELD).right()
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
+                    createPlaceResult(makingAmount = HELD, takingAmount = BigDecimal("11.01")).right()
+                val model = createQuotedModel(params = SELL_PARAMS.copy(shouldReturnToMainOnFullClose = true))
+                val status = slot<PlacePredictionRoute.Status>()
+                every { router.replaceAll(capture(status), onComplete = any()) } returns Unit
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                assertThat(status.captured.shouldReturnToMainOnClose).isTrue()
             }
 
         @Test

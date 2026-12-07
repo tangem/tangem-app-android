@@ -29,7 +29,11 @@ sealed interface CustomerOrderRequest {
 
     data class SmartContractIssue(val chainId: Long) : CustomerOrderRequest
 
-    data class AccountIssueBanking(val depositCredentials: MoneyAccountDepositCredentials) : CustomerOrderRequest
+    data class AccountIssueBankingUsd(val depositCredentials: MoneyAccountDepositCredentials) : CustomerOrderRequest
+
+    data class AccountIssueBankingEur(
+        val depositCredentials: MoneyAccountDepositCredentials,
+    ) : CustomerOrderRequest
 
     data class Onboarding(
         val tariffPlanTransition: TariffPlanTransition?,

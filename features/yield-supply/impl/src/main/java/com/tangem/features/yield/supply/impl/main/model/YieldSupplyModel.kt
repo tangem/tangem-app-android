@@ -21,9 +21,11 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.currency.balance.contributionOrNull
 import com.tangem.domain.models.currency.hasNotSuppliedAmount
 import com.tangem.domain.models.currency.shouldShowNotSuppliedNotification
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.domain.models.yield.supply.yieldSupplySource
@@ -73,6 +75,7 @@ internal class YieldSupplyModel @Inject constructor(
     private val yieldSupplyGetTokenStatusUseCase: YieldSupplyGetTokenStatusUseCase,
     private val yieldSupplyIsAvailableUseCase: YieldSupplyIsAvailableUseCase,
     private val yieldSupplyActivateUseCase: YieldSupplyActivateUseCase,
+    private val yieldSupplyDeactivateUseCase: YieldSupplyDeactivateUseCase,
     private val yieldSupplyEnterStatusUseCase: YieldSupplyEnterStatusUseCase,
     private val yieldSupplyRepository: YieldSupplyRepository,
     private val yieldSupplyEnterStatusFlowUseCase: YieldSupplyEnterStatusFlowUseCase,
@@ -402,7 +405,10 @@ internal class YieldSupplyModel @Inject constructor(
         // The yield status comes from the Yield Module position, which has its own freshness
         val yieldSupplySource = cryptoCurrencyStatus.value.yieldSupplySource
         if (yieldSupplySource != null && yieldSupplySource != StatusSource.ACTUAL) return
-        if (cryptoCurrencyStatus.value.yieldSupply == null) return
+        // Read the raw position, as `yieldSupply` hides an inactive one. `initialized` is never reset on-chain, so an
+        // inactive initialized token was entered and left, while an uninitialized one was never entered
+        val position = cryptoCurrencyStatus.value.contributionOrNull<YieldSupplyContribution>()?.status ?: return
+        if (!position.isActive && !position.isInitialized) return
 
         modelScope.launch(dispatchers.default) {
             // Activation dispatches the backend relayer, which deposits the same funds as a yield transaction
@@ -417,11 +423,15 @@ internal class YieldSupplyModel @Inject constructor(
 
             isFirstCryptoCurrencyStatusEmission.set(false)
 
-            yieldSupplyActivateUseCase(
-                userWalletId = userWallet.walletId,
-                cryptoCurrency = token,
-                address = address,
-            )
+            if (position.isActive) {
+                yieldSupplyActivateUseCase(
+                    userWalletId = userWallet.walletId,
+                    cryptoCurrency = token,
+                    address = address,
+                )
+            } else {
+                yieldSupplyDeactivateUseCase(token, address)
+            }
         }
     }
 }

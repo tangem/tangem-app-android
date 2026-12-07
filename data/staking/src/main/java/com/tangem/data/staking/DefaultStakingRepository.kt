@@ -1,7 +1,7 @@
 package com.tangem.data.staking
 
 import com.tangem.data.staking.store.StakeKitBalancesStore
-import com.tangem.domain.card.common.TapWorkarounds.isWallet2
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.scan.ProductType
@@ -128,7 +128,7 @@ internal class DefaultStakingRepository(
         val blockchainId = cryptoCurrency.network.rawId
         return when {
             isSolana(blockchainId) -> INVALID_BATCHES_FOR_SOLANA.contains(userWallet.scanResponse.card.batchId)
-            isCardano(blockchainId) -> !userWallet.scanResponse.card.isWallet2
+            isCardano(blockchainId) -> !userWallet.cardTypesResolver.isWallet2()
             else -> false
         }
     }

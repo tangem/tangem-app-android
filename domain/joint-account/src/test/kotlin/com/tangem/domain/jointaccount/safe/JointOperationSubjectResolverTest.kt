@@ -39,6 +39,11 @@ internal class JointOperationSubjectResolverTest {
         currency = token,
         intent = JointTransferIntent.Native(recipient = "0xrecipient", amountWei = BigInteger.ONE),
     )
+    private val feeWithdraw = JointYieldIntent.Withdraw(
+        tokenContract = "0xtoken",
+        moduleAddress = "0xmodule",
+        amountWei = BigInteger.TEN,
+    )
     private val disable = JointOperationYield(
         currency = token,
         intent = JointYieldIntent.Disable(tokenContract = "0xtoken", moduleAddress = "0xmodule"),
@@ -157,11 +162,7 @@ internal class JointOperationSubjectResolverTest {
         // Arrange
         every { yieldResolver.resolve(any(), any(), any(), any()) } returns JointOperationYield(
             currency = token,
-            intent = JointYieldIntent.Withdraw(
-                tokenContract = "0xtoken",
-                moduleAddress = "0xmodule",
-                amountWei = BigInteger.TEN,
-            ),
+            intent = feeWithdraw,
         )
 
         // Act
@@ -171,6 +172,36 @@ internal class JointOperationSubjectResolverTest {
         assertThat(actual).isNull()
         coVerify(exactly = 0) { displayGate.isYieldShown(any(), any(), any(), any(), any()) }
     }
+
+    @Test
+    fun `GIVEN a transfer closed by a withdraw of the fee WHEN resolve THEN the transfer with that withdraw`() =
+        runTest {
+            // Arrange
+            val expected = transfer.copy(feeWithdraw = feeWithdraw)
+            every { transferResolver.resolve(any(), any(), any(), any()) } returns expected
+
+            // Act
+            val actual = resolve()
+
+            // Assert
+            assertThat(actual).isEqualTo(expected)
+        }
+
+    @Test
+    fun `GIVEN the Yield Mode toggle is off WHEN resolve THEN a transfer closed by a withdraw is not read`() =
+        runTest {
+            // Arrange
+            isYieldModeEnabled = false
+            every { transferResolver.resolve(any(), any(), any(), any()) } returns
+                transfer.copy(feeWithdraw = feeWithdraw)
+
+            // Act
+            val actual = resolve()
+
+            // Assert
+            assertThat(actual).isNull()
+            coVerify(exactly = 0) { displayGate.isShown(any(), any(), any(), any(), any()) }
+        }
 
     @Test
     fun `GIVEN an account without a Safe address WHEN resolve THEN null`() = runTest {

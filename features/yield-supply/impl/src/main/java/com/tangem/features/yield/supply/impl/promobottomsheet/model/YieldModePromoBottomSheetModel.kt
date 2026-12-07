@@ -101,7 +101,7 @@ internal class YieldModePromoBottomSheetModel @Inject constructor(
 
     private companion object {
         // Fixed by design: the asset icons don't depend on the wallet or the offer
-        val TOKEN_ICON_URLS = listOf("tether", "usd-coin", "dai")
+        val TOKEN_ICON_URLS = listOf("usd-coin", "dai", "tether")
             .map { id -> "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/$id.png" }
             .toPersistentList()
     }

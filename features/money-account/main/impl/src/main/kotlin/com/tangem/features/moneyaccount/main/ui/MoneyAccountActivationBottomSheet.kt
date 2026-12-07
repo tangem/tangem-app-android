@@ -1,14 +1,17 @@
 package com.tangem.features.moneyaccount.main.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -26,7 +29,9 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.appendWithStyledPlaceholder
+import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -52,20 +57,14 @@ internal fun MoneyAccountActivationBottomSheet(state: MoneyAccountActivationUM) 
             )
         },
         content = {
-            Header()
-            Footer(
-                isColdWallet = state.isColdWallet,
-                isActivationInProgress = state.isActivationInProgress,
-                onActivateClick = state.onActivateClick,
-                onLaterClick = state.onDismiss,
-                onTermsClick = state.onTermsClick,
-            )
+            Header(header = state.header)
+            Footer(state = state)
         },
     )
 }
 
 @Composable
-private fun Header() {
+private fun Header(header: MoneyAccountActivationUM.HeaderUM) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -73,10 +72,7 @@ private fun Header() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(32.dp),
     ) {
-        TangemAvatar(
-            state = TangemAvatar.UiState.Account(kind = TangemAvatar.AccountKind.Money),
-            size = TangemAvatar.Size.X72,
-        )
+        HeaderIcon(icon = header.icon)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -85,13 +81,13 @@ private fun Header() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = stringResourceSafe(R.string.money_account_main_name),
+                text = header.title.resolveReference(),
                 style = TangemTheme.typography3.heading.small,
                 color = TangemTheme.colors3.text.primary,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = stringResourceSafe(R.string.money_account_main_status_dialog_not_started_description),
+                text = header.description.resolveReference(),
                 style = TangemTheme.typography3.subheading.medium,
                 color = TangemTheme.colors3.text.secondary,
                 textAlign = TextAlign.Center,
@@ -101,13 +97,22 @@ private fun Header() {
 }
 
 @Composable
-private fun Footer(
-    isColdWallet: Boolean,
-    isActivationInProgress: Boolean,
-    onActivateClick: () -> Unit,
-    onLaterClick: () -> Unit,
-    onTermsClick: () -> Unit,
-) {
+private fun HeaderIcon(icon: MoneyAccountActivationUM.IconUM) {
+    when (icon) {
+        MoneyAccountActivationUM.IconUM.MoneyAvatar -> TangemAvatar(
+            state = TangemAvatar.UiState.Account(kind = TangemAvatar.AccountKind.Money),
+            size = TangemAvatar.Size.X72,
+        )
+        is MoneyAccountActivationUM.IconUM.Flag -> Image(
+            modifier = Modifier.size(72.dp),
+            painter = painterResource(id = icon.res),
+            contentDescription = null,
+        )
+    }
+}
+
+@Composable
+private fun Footer(state: MoneyAccountActivationUM) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -120,20 +125,20 @@ private fun Footer(
                 modifier = Modifier.fillMaxWidth(),
                 variant = TangemButton.Variant.Primary,
                 size = TangemButton.Size.X12,
-                text = resourceReference(R.string.common_activate),
-                iconEnd = if (isColdWallet) TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24) else null,
-                isLoading = isActivationInProgress,
-                onClick = onActivateClick,
+                text = state.activateButtonText,
+                iconEnd = if (state.isColdWallet) TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24) else null,
+                isLoading = state.isActivationInProgress,
+                onClick = state.onActivateClick,
             )
             TangemButton(
                 modifier = Modifier.fillMaxWidth(),
                 variant = TangemButton.Variant.Secondary,
                 size = TangemButton.Size.X12,
                 text = resourceReference(R.string.common_later),
-                onClick = onLaterClick,
+                onClick = state.onDismiss,
             )
         }
-        TermsNotice(onTermsClick = onTermsClick)
+        TermsNotice(onTermsClick = state.onTermsClick)
     }
 }
 
@@ -170,16 +175,66 @@ private fun TermsNotice(onTermsClick: () -> Unit) {
 @Preview(widthDp = 402, heightDp = 874, showBackground = true)
 @Preview(widthDp = 402, heightDp = 874, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun MoneyAccountActivationBottomSheet_Preview() {
+private fun MoneyAccountActivationBottomSheet_Usd_Preview() {
     TangemThemePreviewRedesign(alwaysShowBottomSheets = true) {
         MoneyAccountActivationBottomSheet(
-            state = MoneyAccountActivationUM(
-                isColdWallet = true,
-                isActivationInProgress = false,
-                onActivateClick = {},
-                onTermsClick = {},
-                onDismiss = {},
+            state = previewState(
+                header = MoneyAccountActivationUM.HeaderUM(
+                    icon = MoneyAccountActivationUM.IconUM.MoneyAvatar,
+                    title = resourceReference(R.string.money_account_main_name),
+                    description = resourceReference(R.string.money_account_main_status_dialog_not_started_description),
+                ),
+                activateButtonText = resourceReference(R.string.common_activate),
             ),
         )
     }
 }
+
+@Preview(widthDp = 402, heightDp = 874, showBackground = true)
+@Preview(widthDp = 402, heightDp = 874, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MoneyAccountActivationBottomSheet_UsdWithFlag_Preview() {
+    TangemThemePreviewRedesign(alwaysShowBottomSheets = true) {
+        MoneyAccountActivationBottomSheet(
+            state = previewState(
+                header = MoneyAccountActivationUM.HeaderUM(
+                    icon = MoneyAccountActivationUM.IconUM.Flag(res = R.drawable.img_flag_usa_40),
+                    title = resourceReference(R.string.money_account_main_name),
+                    description = resourceReference(R.string.money_account_main_status_dialog_not_started_description),
+                ),
+                activateButtonText = resourceReference(R.string.common_activate),
+            ),
+        )
+    }
+}
+
+@Preview(widthDp = 402, heightDp = 874, showBackground = true)
+@Preview(widthDp = 402, heightDp = 874, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MoneyAccountActivationBottomSheet_Eur_Preview() {
+    TangemThemePreviewRedesign(alwaysShowBottomSheets = true) {
+        MoneyAccountActivationBottomSheet(
+            state = previewState(
+                header = MoneyAccountActivationUM.HeaderUM(
+                    icon = MoneyAccountActivationUM.IconUM.Flag(res = R.drawable.img_flag_eu_40),
+                    title = resourceReference(R.string.money_account_eur_main_name),
+                    description = resourceReference(
+                        R.string.money_account_eur_main_status_dialog_not_started_description,
+                    ),
+                ),
+                activateButtonText = resourceReference(R.string.common_get_started),
+            ),
+        )
+    }
+}
+
+private fun previewState(header: MoneyAccountActivationUM.HeaderUM, activateButtonText: TextReference) =
+    MoneyAccountActivationUM(
+        header = header,
+        activateButtonText = activateButtonText,
+        isColdWallet = true,
+        isActivationInProgress = false,
+        onActivateClick = {},
+        onTermsClick = {},
+        onDismiss = {},
+    )

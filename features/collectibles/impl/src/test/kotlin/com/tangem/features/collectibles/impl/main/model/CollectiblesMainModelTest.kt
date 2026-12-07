@@ -927,6 +927,28 @@ internal class CollectiblesMainModelTest {
             }
 
         @Test
+        fun `GIVEN a failed pack banner WHEN get assistance clicked THEN it is reported as a failed open pack`() =
+            runTest {
+                // Arrange
+                val model = createResumedModel(packs = listOf(OPEN_FAILED))
+
+                // Act
+                requireNotNull(model.uiState.value.pendingPacks.single().button).onClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        CollectiblesAnalyticsEvent.GetAssistanceScreenOpened(
+                            source = CollectiblesAnalyticsEvent.SupportSource.FailedOpenPack,
+                            type = CollectiblesAnalyticsEvent.ActivityType.PurchasePack,
+                        ),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN a failed pack banner WHEN it is closed THEN the pack is dismissed`() = runTest {
             // Arrange
             val model = createResumedModel(packs = listOf(OPEN_FAILED))

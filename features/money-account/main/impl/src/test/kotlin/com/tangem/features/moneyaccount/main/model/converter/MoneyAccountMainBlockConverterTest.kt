@@ -63,6 +63,55 @@ internal class MoneyAccountMainBlockConverterTest {
         verify(exactly = 1) { moneyAccountIntents.onMoneyAccountActivatingClicked() }
     }
 
+    @ParameterizedTest
+    @MethodSource("provideActionRequiredModels")
+    fun `GIVEN action required WHEN clicked THEN action specific dialog opened`(model: ActionRequiredModel) {
+        // Arrange
+        val status = moneyAccount(
+            MoneyAccountStatusValue.Onboarding.ActionRequired(
+                source = StatusSource.ACTUAL,
+                customerId = "customer",
+                orderId = "order",
+                action = model.action,
+            ),
+        )
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Onboarding
+        result.onClick()
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_activating))
+        verify(exactly = if (model.isCompleteVerification) 1 else 0) {
+            moneyAccountIntents.onMoneyAccountCompleteVerificationClicked()
+        }
+        verify(exactly = if (model.isCompleteVerification) 0 else 1) {
+            moneyAccountIntents.onMoneyAccountActivatingClicked()
+        }
+    }
+
+    private fun provideActionRequiredModels() = listOf(
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.COMPLETE_VERIFICATION,
+            isCompleteVerification = true,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.ACCEPT_TERMS,
+            isCompleteVerification = false,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE,
+            isCompleteVerification = false,
+        ),
+    )
+
+    data class ActionRequiredModel(
+        val action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action,
+        val isCompleteVerification: Boolean,
+    ) {
+        override fun toString(): String = action.name
+    }
+
     @Test
     fun `GIVEN not started onboarding WHEN details clicked THEN activation opened`() {
         // Arrange
@@ -89,6 +138,21 @@ internal class MoneyAccountMainBlockConverterTest {
         assertThat(content.subtitle).isEqualTo(resourceReference(R.string.tangempay_action_required_title))
         assertThat(content.isActionRequired).isTrue()
         assertThat(content.balance).isNotNull()
+    }
+
+    @Test
+    fun `GIVEN active eur account WHEN convert THEN content with sepa subtitle`() {
+        // Arrange
+        val status = moneyAccount(
+            value = activeValue(isKycAdditionalInfoRequired = false),
+            currency = MoneyAccountCurrency.EUR,
+        )
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_eur_main_status_active))
     }
 
     @ParameterizedTest
@@ -221,8 +285,14 @@ internal class MoneyAccountMainBlockConverterTest {
         effectiveProtocolBalance = null,
     )
 
-    private fun moneyAccount(value: MoneyAccountStatusValue): AccountStatus.Money {
-        return AccountStatus.Money(account = Account.Money(USER_WALLET_ID, MoneyAccountCurrency.USD), value = value)
+    private fun moneyAccount(
+        value: MoneyAccountStatusValue,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ): AccountStatus.Money {
+        return AccountStatus.Money(
+            account = Account.Money(userWalletId = USER_WALLET_ID, currency = currency),
+            value = value,
+        )
     }
 
     private fun activeValue(

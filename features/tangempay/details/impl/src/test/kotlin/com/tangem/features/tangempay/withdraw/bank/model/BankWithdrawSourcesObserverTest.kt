@@ -236,7 +236,11 @@ internal class BankWithdrawSourcesObserverTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class MoneyAccount {
 
-        private val account = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1")
+        private val account = BankWithdrawSourceAccount.Money(
+            userWalletId,
+            productInstanceId = "instance-1",
+            currency = USD,
+        )
 
         @ParameterizedTest
         @MethodSource("provideFiatRateModels")

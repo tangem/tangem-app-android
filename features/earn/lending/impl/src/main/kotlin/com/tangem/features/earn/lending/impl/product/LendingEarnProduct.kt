@@ -57,7 +57,7 @@ internal class LendingEarnProduct @Inject constructor(
 
     override val provider: EarnProvider = lendingProvider.info
 
-    override val analytics: EarnProductAnalytics = EarnProductAnalytics(category = "ETH Lending", product = "Lending")
+    override val analytics: EarnProductAnalytics = LENDING_ANALYTICS
 
     override val legal: EarnLegal = lendingProvider.legal
 
@@ -126,3 +126,5 @@ internal class LendingEarnProduct @Inject constructor(
         private val NO_APY_HISTORY = EarnApyHistory(points = emptyList(), average = null)
     }
 }
+
+internal val LENDING_ANALYTICS = EarnProductAnalytics(category = "ETH Lending", product = "Lending")

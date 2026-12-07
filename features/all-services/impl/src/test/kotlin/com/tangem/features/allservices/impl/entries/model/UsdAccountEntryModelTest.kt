@@ -31,7 +31,10 @@ internal class UsdAccountEntryModelTest {
             val model = UsdAccountEntryModel(
                 dispatchers = createTestingCoroutineDispatcherProvider(),
                 router = router,
-                analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
+                analyticsSender = AllServicesAnalyticsSender(
+                    analyticsEventHandler = analyticsEventHandler,
+                    signInAnalyticsEvents = mockk(),
+                ),
             )
 
             // Act

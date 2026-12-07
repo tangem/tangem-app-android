@@ -59,7 +59,7 @@ internal data class PlacePredictionUM(
                 PredictionOrderSide.BUY -> OrderSideUM.Buy(balance = null, hasSufficientBalance = false)
                 PredictionOrderSide.SELL -> OrderSideUM.Sell(
                     position = SellPositionUM.Loading,
-                    proceeds = SharesProceedsUM.Unavailable,
+                    proceeds = SharesProceedsUM.Loading,
                     balance = null,
                 )
             },
