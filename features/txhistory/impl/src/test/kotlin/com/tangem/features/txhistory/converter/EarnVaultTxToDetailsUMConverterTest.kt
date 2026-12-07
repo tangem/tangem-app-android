@@ -296,6 +296,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
         val vaultTx = vaultTx(
             type = EarnVaultOperation.Type.WITHDRAW,
             status = EarnVaultOperation.Status.COMPLETED,
+            settlementTxHash = SETTLEMENT_HASH,
             legs = listOf(
                 leg(hash = TX_HASH, fee = BigDecimal("0.001")),
                 leg(hash = SETTLEMENT_HASH, fee = BigDecimal("0.004"), isOutgoing = false),
@@ -315,6 +316,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
         val vaultTx = vaultTx(
             type = EarnVaultOperation.Type.WITHDRAW,
             status = EarnVaultOperation.Status.COMPLETED,
+            settlementTxHash = SETTLEMENT_HASH,
             legs = listOf(leg(hash = SETTLEMENT_HASH, fee = BigDecimal("0.004"), isOutgoing = false)),
         )
 
@@ -371,6 +373,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
         val vaultTx = vaultTx(
             type = EarnVaultOperation.Type.WITHDRAW,
             status = EarnVaultOperation.Status.COMPLETED,
+            settlementTxHash = SETTLEMENT_HASH,
             legs = listOf(leg(hash = SETTLEMENT_HASH, fee = BigDecimal("0.004"), isOutgoing = false)),
         )
 
@@ -453,6 +456,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
         receivedAmount: BigDecimal? = null,
         expectedByMillis: Long? = null,
         isQueued: Boolean = expectedByMillis != null,
+        settlementTxHash: String? = null,
         legs: List<OnChainTx.BSDK> = emptyList(),
     ) = EarnVaultTx(
         operation = MockEarnVault.createEarnVaultOperation(
@@ -462,6 +466,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
             receivedAmount = receivedAmount,
             txHash = TX_HASH,
             stepTxHashes = listOf(APPROVE_HASH),
+            settlementTxHash = settlementTxHash,
             isQueued = isQueued,
             submittedAtMillis = SUBMITTED_AT,
             expectedByMillis = expectedByMillis,
