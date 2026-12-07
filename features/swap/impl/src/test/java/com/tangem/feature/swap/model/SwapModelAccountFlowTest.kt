@@ -1035,33 +1035,35 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             model.onDestroy()
         }
 
-    @Test
-    fun `GIVEN a money withdraw WHEN the state is built THEN the account is a locked source titled Withdraw`() =
-        runTest {
-            // Arrange
-            stubResolvedAccountPair(
-                fromAccount = Account.Money(userWalletId),
-                toAccount = Account.Personal.createMainAccount(userWalletId),
-            )
+    @ParameterizedTest
+    @MethodSource("provideMoneyWithdrawTitles")
+    fun `GIVEN a money withdraw WHEN the state is built THEN the account is a locked source titled Withdraw`(
+        title: MoneyWithdrawTitle,
+    ) = runTest {
+        // Arrange
+        stubResolvedAccountPair(
+            fromAccount = Account.Money(userWalletId, title.currency),
+            toAccount = Account.Personal.createMainAccount(userWalletId),
+        )
 
-            // Act
-            val model = createModel(accountFlow = USD_MONEY_WITHDRAW)
-            advanceUntilIdle()
+        // Act
+        val model = createModel(accountFlow = AccountFlow.MoneyWithdraw(title.currency))
+        advanceUntilIdle()
 
-            // Assert
-            val sendCard = model.uiState.sendCardData as SwapCardState.SwapCardData
-            assertThat(sendCard.isSelectionLocked).isTrue()
-            assertThat(sendCard.type.accountTitleUM).isEqualTo(
-                AccountTitleUM.Account(
-                    prefixText = resourceReference(R.string.swapping_from_account_title),
-                    name = resourceReference(R.string.money_account_main_name),
-                    icon = AccountIconUM.Money,
-                ),
-            )
-            assertThat(model.uiState.titleId).isEqualTo(R.string.tangempay_card_details_withdraw)
-            assertThat(model.uiState.changeCardsButtonState).isEqualTo(ChangeCardsButtonState.HIDDEN)
-            model.onDestroy()
-        }
+        // Assert
+        val sendCard = model.uiState.sendCardData as SwapCardState.SwapCardData
+        assertThat(sendCard.isSelectionLocked).isTrue()
+        assertThat(sendCard.type.accountTitleUM).isEqualTo(
+            AccountTitleUM.Account(
+                prefixText = resourceReference(R.string.swapping_from_account_title),
+                name = resourceReference(title.nameId),
+                icon = AccountIconUM.Money,
+            ),
+        )
+        assertThat(model.uiState.titleId).isEqualTo(R.string.tangempay_card_details_withdraw)
+        assertThat(model.uiState.changeCardsButtonState).isEqualTo(ChangeCardsButtonState.HIDDEN)
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN a money withdraw WHEN the tokens resolve THEN the fee is paid in the account token`() = runTest {
@@ -2527,6 +2529,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         onProviderClick = {},
     )
 
+    data class MoneyWithdrawTitle(val currency: MoneyAccountCurrency, val nameId: Int)
+
     class AccountTopUp(
         val accountFlow: AccountFlow,
         val nameId: Int,
@@ -3076,6 +3080,12 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
                 expectedTypes = listOf(ExchangeProviderType.CEX),
                 isPairSourceMatched = false,
             ),
+        )
+
+        @JvmStatic
+        fun provideMoneyWithdrawTitles() = listOf(
+            MoneyWithdrawTitle(currency = MoneyAccountCurrency.USD, nameId = R.string.money_account_main_name),
+            MoneyWithdrawTitle(currency = MoneyAccountCurrency.EUR, nameId = R.string.money_account_eur_main_name),
         )
 
         @JvmStatic
