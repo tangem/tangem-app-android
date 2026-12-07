@@ -106,9 +106,10 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
     )
 
     @Immutable
+    /** [value] is null while it still loads, and the row shows a shimmer in its place. */
     data class DetailRowUM(
         val label: TextReference,
-        val value: String,
+        val value: String?,
     )
 
     /** One rounded card of the recipient summary; [onClick] is null when the recipient cannot be edited here. */

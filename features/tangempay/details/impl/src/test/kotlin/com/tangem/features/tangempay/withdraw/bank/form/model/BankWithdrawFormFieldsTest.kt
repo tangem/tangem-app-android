@@ -52,6 +52,30 @@ internal class BankWithdrawFormFieldsTest {
     }
 
     @Test
+    fun `GIVEN SEPA recipient WHEN recipient details fields THEN IBAN, bank name, person and address`() {
+        // Arrange
+        val expected = listOf(
+            BankWithdrawFormField.Iban,
+            BankWithdrawFormField.BankName,
+            BankWithdrawFormField.FirstName,
+            BankWithdrawFormField.LastName,
+            BankWithdrawFormField.Country,
+            BankWithdrawFormField.Region,
+            BankWithdrawFormField.City,
+            BankWithdrawFormField.AddressLine1,
+            BankWithdrawFormField.PostalCode,
+        )
+
+        // Act
+        val personal = BankWithdrawFormFields.recipientDetails(isBusiness = false, rail = BankRail.SEPA)
+        val business = BankWithdrawFormFields.recipientDetails(isBusiness = true, rail = BankRail.SEPA)
+
+        // Assert
+        assertThat(personal).containsExactlyElementsIn(expected).inOrder()
+        assertThat(business).containsExactlyElementsIn(expected).inOrder()
+    }
+
+    @Test
     fun `GIVEN business recipient WHEN recipient details fields THEN business name instead of first and last name`() {
         // Act
         val actual = BankWithdrawFormFields.recipientDetails(isBusiness = true, rail = BankRail.ACH)

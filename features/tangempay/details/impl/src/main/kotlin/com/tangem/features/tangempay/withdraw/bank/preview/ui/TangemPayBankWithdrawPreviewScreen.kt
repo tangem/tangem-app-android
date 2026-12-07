@@ -41,8 +41,6 @@ import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.row.TangemRow
-import com.tangem.core.ui.ds2.row.TangemRowText
-import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
@@ -233,12 +231,7 @@ private fun DetailCard(card: TangemPayBankWithdrawPreviewUM.RecipientCardUM) {
             ),
     ) {
         rows.fastForEachIndexed { index, row ->
-            // Figma puts the caption label above the body value, so the row roles are swapped on purpose.
-            TangemRow(
-                divider = index < rows.lastIndex,
-                titleSlot = { TangemRowText(text = row.label, role = TangemRowTextRole.Subtitle) },
-                subtitleSlot = { TangemRowText(text = row.value, role = TangemRowTextRole.Title) },
-            )
+            CaptionedRow(label = row.label, value = row.value, divider = index < rows.lastIndex)
         }
     }
 }

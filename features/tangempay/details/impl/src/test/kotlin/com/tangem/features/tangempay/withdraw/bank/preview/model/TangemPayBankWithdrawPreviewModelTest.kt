@@ -9,6 +9,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.account.MoneyAccountCurrency
+import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
@@ -17,6 +18,8 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
@@ -27,6 +30,7 @@ import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.bankOfframpQuote
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
+import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.navigation.BankWithdrawEditTarget
@@ -83,6 +87,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
     private val completion: BankWithdrawCompletion = mockk()
     private val completionFactory: BankWithdrawCompletionFactory = mockk()
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
+    private val getTangemPayCountriesUseCase: GetTangemPayCountriesUseCase = mockk()
     private val dispatchers = TestingCoroutineDispatcherProvider()
     private val onOrderCreated: (BankOfframpOrderResult) -> Unit = {}
     private val onTransferSent: (BankOfframpTransfer) -> Unit = {}
@@ -106,6 +111,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             completion,
             completionFactory,
             getUserWalletUseCase,
+            getTangemPayCountriesUseCase,
             analytics,
             onCloseFlow,
             callback,
@@ -116,6 +122,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         sendAttempts.clear()
         every { callback.onSendAttempted(capture(sendAttempts)) } returns Unit
         every { getUserWalletUseCase(userWalletId) } returns mockk<UserWallet.Cold>().right()
+        coEvery { getTangemPayCountriesUseCase() } returns emptyList<TangemPayCountry>().right()
         every { completionFactory.create(any(), any(), any()) } returns completion
         coEvery { completion.prepare(any(), any()) } returns Unit
         coEvery { completion.acknowledgeOutcome() } returns Unit
@@ -143,6 +150,40 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             assertThat(state.isSending).isFalse()
             model.onDestroy()
         }
+
+        @ParameterizedTest
+        @MethodSource("provideCountryNameModels")
+        fun `GIVEN country list lookup WHEN model created THEN saved recipient country row follows it`(
+            model: CountryNameModel,
+        ) {
+            // Arrange
+            val countries = model.countries
+            if (countries == null) {
+                coEvery { getTangemPayCountriesUseCase() } coAnswers { awaitCancellation() }
+            } else {
+                coEvery { getTangemPayCountriesUseCase() } returns countries
+            }
+
+            // Act
+            val previewModel = createModel()
+
+            // Assert
+            val countryRows = summary(previewModel).recipientCards
+                .flatMap(RecipientCardUM::rows)
+                .filter { it.label == BankWithdrawFormField.Country.label }
+                .map { it.value }
+            assertThat(countryRows).containsExactly(model.expectedCountry)
+            previewModel.onDestroy()
+        }
+
+        private fun provideCountryNameModels() = listOf(
+            CountryNameModel(
+                countries = listOf(country(code = "us", name = "United States")).right(),
+                expectedCountry = "United States",
+            ),
+            CountryNameModel(countries = TangemPayApiError.ServerUnavailable.left(), expectedCountry = "US"),
+            CountryNameModel(countries = null, expectedCountry = null),
+        )
 
         @Test
         fun `GIVEN money account ACH draft WHEN model created THEN fees block shown`() {
@@ -1423,6 +1464,14 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
 
     private fun summary(model: TangemPayBankWithdrawPreviewModel): Summary = model.uiState.value as Summary
 
+    private fun country(code: String, name: String) =
+        TangemPayCountry(code = code, name = name, flagUrl = null, isSuggested = false, hasRegions = false)
+
+    data class CountryNameModel(
+        val countries: Either<TangemPayApiError, List<TangemPayCountry>>?,
+        val expectedCountry: String?,
+    )
+
     private fun newRecipientDraft() = BankWithdrawDraft(
         entry = BankWithdrawEntry.NewPersonal,
         recipient = null,
@@ -1471,6 +1520,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             withdrawAnalyticsFactory = withdrawAnalyticsFactory(),
             getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(isBalanceHidden) },
             currentTimeProvider = currentTimeProvider,
+            getTangemPayCountriesUseCase = getTangemPayCountriesUseCase,
         ).destroyAfterTest().also { it.onScreenVisibilityChanged(isVisible = true) }
 
     private companion object {
