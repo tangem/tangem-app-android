@@ -31,6 +31,7 @@ class UserTokensSaver(
     private val walletAccountsETags: WalletAccountsETags,
     private val walletTokensLocalStore: WalletTokensLocalStore,
     private val supportedAccountTypes: SupportedAccountTypes,
+    private val userTokensFeatureToggles: UserTokensFeatureToggles,
 ) {
 
     suspend fun push(
@@ -160,11 +161,21 @@ class UserTokensSaver(
         userWalletId: UserWalletId,
         response: UserTokensResponse,
     ): ApiResponse<Unit> {
-        val apiResponse = tangemTechApi.saveTokens(
-            userId = userWalletId.stringValue,
-            userTokens = response,
-            eTag = getETagOrNull(userWalletId = userWalletId),
-        )
+        val eTag = getETagOrNull(userWalletId = userWalletId)
+
+        val apiResponse = if (userTokensFeatureToggles.isUserTokensV2Enabled) {
+            tangemTechApi.saveTokensV2(
+                walletId = userWalletId.stringValue,
+                userTokens = response.copy(notifyStatus = null),
+                eTag = eTag,
+            )
+        } else {
+            tangemTechApi.saveTokens(
+                userId = userWalletId.stringValue,
+                userTokens = response,
+                eTag = eTag,
+            )
+        }
 
         if (apiResponse is ApiResponse.Success) {
             refreshETag(userWalletId = userWalletId, apiResponse = apiResponse)

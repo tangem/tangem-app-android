@@ -3,6 +3,7 @@
 package com.tangem.store.datasource.serialization
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.datasource.api.promotion.addPromotionEnumFallbackAdapters
 import com.tangem.datasource.api.promotion.models.PromotionsV3Response
@@ -30,6 +31,7 @@ import com.tangem.test.core.network.assertFailsToDecodeLikeMoshi
 import com.tangem.test.core.network.assertWireNamesLikeMoshi
 import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.annotations.RemoveWithToggle
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -246,6 +248,25 @@ internal class StoreApisMoshiParityTest {
 
             // Assert
             assertThat(errors).containsExactly(null, null)
+        }
+
+        @Test
+        fun `GIVEN user tokens without notifyStatus WHEN encode THEN neither codec writes the nullable keys`() {
+            // Arrange
+            val body = UserTokensResponse(
+                group = UserTokensResponse.GroupType.NONE,
+                sort = UserTokensResponse.SortType.MANUAL,
+                tokens = emptyList(),
+                notifyStatus = null,
+            )
+
+            // Act
+            val parityError = runCatching { assertEncodesLikeMoshi(body) }.exceptionOrNull()
+            val encoded = NetworkJsonFactory.create().encodeToJsonElement(UserTokensResponse.serializer(), body)
+
+            // Assert
+            assertThat(parityError).isNull()
+            assertThat(encoded.jsonObject.keys).containsExactly("version", "group", "sort", "tokens")
         }
 
         @Test

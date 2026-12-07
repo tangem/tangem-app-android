@@ -16,6 +16,8 @@ import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.test.core.ProvideTestModels
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import com.tangem.utils.retryer.Retryer
 import com.tangem.utils.retryer.RetryerPool
@@ -25,8 +27,10 @@ import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class UserTokensSaverTest {
@@ -40,6 +44,9 @@ class UserTokensSaverTest {
     private val supportedAccountTypes: SupportedAccountTypes = mockk { every { query } returns SUPPORTED_TYPES }
     private val pushTokensRetryerPool: RetryerPool = mockk(relaxed = true)
 
+    @RemoveWithToggle("AND_19990_USER_TOKENS_V2_ENABLED")
+    private val userTokensFeatureToggles: UserTokensFeatureToggles = mockk()
+
     private val userTokensSaver: UserTokensSaver = UserTokensSaver(
         tangemTechApi = tangemTechApi,
         userWalletsListRepository = userWalletsListRepository,
@@ -50,6 +57,7 @@ class UserTokensSaverTest {
         walletAccountsETags = WalletAccountsETags(eTagsStore = eTagsStore),
         walletTokensLocalStore = walletTokensLocalStore,
         supportedAccountTypes = supportedAccountTypes,
+        userTokensFeatureToggles = userTokensFeatureToggles,
     )
 
     @BeforeEach
@@ -62,8 +70,10 @@ class UserTokensSaverTest {
             eTagsStore,
             walletTokensLocalStore,
             pushTokensRetryerPool,
+            userTokensFeatureToggles,
         )
         coEvery { eTagsStore.getSyncOrNull(any(), any()) } returns null
+        every { userTokensFeatureToggles.isUserTokensV2Enabled } returns false
     }
 
     @Test
@@ -484,6 +494,142 @@ class UserTokensSaverTest {
             }
             coVerify(exactly = 0) { walletTokensLocalStore.addRemoteTokens(any(), any()) }
         }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class EndpointVersion {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN enriched list with notifyStatus WHEN push THEN it goes to the endpoint the toggle picks`(
+            model: EndpointModel,
+        ) = runTest {
+            // Arrange
+            val userWalletId = UserWalletId("1234567890abcdef")
+            stubUserWallet(userWalletId)
+            every { userTokensFeatureToggles.isUserTokensV2Enabled } returns model.isV2Enabled
+            coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns STALE_ETAG
+            val response = createResponse(tokens = listOf(createToken()))
+            val enriched = response.copy(notifyStatus = true)
+            coEvery { enricher(userWalletId, response) } returns enriched
+            val writes = stubWrites(
+                ApiResponse.Success(data = Unit, headers = mapOf(ETAG_HEADER to listOf(FRESH_ETAG))),
+            )
+
+            // Act
+            userTokensSaver.push(userWalletId = userWalletId, response = response)
+
+            // Assert
+            val expectedBody = enriched.copy(notifyStatus = model.expectedNotifyStatus)
+            assertThat(writes).containsExactly(
+                Write(endpoint = model.expectedEndpoint, body = expectedBody, eTag = STALE_ETAG),
+            )
+            coVerify(exactly = 1) { eTagsStore.store(userWalletId, ETagsStore.Key.WalletAccounts, FRESH_ETAG) }
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN write rejected with 412 WHEN push THEN merged list goes to the same endpoint`(
+            model: EndpointModel,
+        ) = runTest {
+            // Arrange
+            val userWalletId = UserWalletId("1234567890abcdef")
+            stubUserWallet(userWalletId)
+            every { userTokensFeatureToggles.isUserTokensV2Enabled } returns model.isV2Enabled
+            coEvery {
+                eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts)
+            } returnsMany listOf(STALE_ETAG, FRESH_ETAG)
+            val pushedToken = createToken()
+            val peerToken = createPeerToken()
+            val response = createResponse(tokens = listOf(pushedToken))
+            val enriched = response.copy(notifyStatus = true)
+            coEvery { enricher(userWalletId, response) } returns enriched
+            val writes = stubWrites(preconditionFailed(), ApiResponse.Success(Unit))
+            coEvery { tangemTechApi.getFilteredAccounts(userWalletId) } returns ApiResponse.Success(
+                data = createAccountsV2Response(tokens = listOf(pushedToken, peerToken)),
+                headers = mapOf(ETAG_HEADER to listOf(FRESH_ETAG)),
+            )
+
+            // Act
+            userTokensSaver.push(userWalletId = userWalletId, response = response)
+
+            // Assert
+            val expectedBody = enriched.copy(notifyStatus = model.expectedNotifyStatus)
+            val expectedMergedBody = expectedBody.copy(tokens = listOf(pushedToken, peerToken))
+            assertThat(writes).containsExactly(
+                Write(endpoint = model.expectedEndpoint, body = expectedBody, eTag = STALE_ETAG),
+                Write(endpoint = model.expectedEndpoint, body = expectedMergedBody, eTag = FRESH_ETAG),
+            ).inOrder()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN wallet unknown to the backend WHEN push THEN list goes to the same endpoint after the bind`(
+            model: EndpointModel,
+        ) = runTest {
+            // Arrange
+            val userWalletId = UserWalletId("1234567890abcdef")
+            stubUserWallet(userWalletId)
+            every { userTokensFeatureToggles.isUserTokensV2Enabled } returns model.isV2Enabled
+            val response = createResponse(tokens = listOf(createToken()))
+            val enriched = response.copy(notifyStatus = true)
+            coEvery { enricher(userWalletId, response) } returns enriched
+            coEvery { walletServerBinder.bind(any<UserWallet>()) } returns ApiResponse.Success(Unit)
+            val writes = stubWrites(notFound(), ApiResponse.Success(Unit))
+
+            // Act
+            userTokensSaver.push(userWalletId = userWalletId, response = response)
+
+            // Assert
+            val expectedWrite = Write(
+                endpoint = model.expectedEndpoint,
+                body = enriched.copy(notifyStatus = model.expectedNotifyStatus),
+                eTag = null,
+            )
+            assertThat(writes).containsExactly(expectedWrite, expectedWrite).inOrder()
+            coVerify(exactly = 1) { walletServerBinder.bind(any<UserWallet>()) }
+        }
+
+        private fun provideTestModels() = listOf(
+            EndpointModel(isV2Enabled = false, expectedEndpoint = Endpoint.V1, expectedNotifyStatus = true),
+            EndpointModel(isV2Enabled = true, expectedEndpoint = Endpoint.V2, expectedNotifyStatus = null),
+        )
+    }
+
+    enum class Endpoint { V1, V2 }
+
+    data class EndpointModel(
+        val isV2Enabled: Boolean,
+        val expectedEndpoint: Endpoint,
+        val expectedNotifyStatus: Boolean?,
+    )
+
+    data class Write(val endpoint: Endpoint, val body: UserTokensResponse, val eTag: String?)
+
+    private fun stubWrites(vararg results: ApiResponse<Unit>): List<Write> {
+        val writes = mutableListOf<Write>()
+        val pendingResults = ArrayDeque(results.toList())
+
+        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } answers {
+            writes += Write(endpoint = Endpoint.V1, body = secondArg(), eTag = thirdArg())
+            pendingResults.removeFirst()
+        }
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } answers {
+            writes += Write(endpoint = Endpoint.V2, body = secondArg(), eTag = thirdArg())
+            pendingResults.removeFirst()
+        }
+
+        return writes
+    }
+
+    private fun notFound(): ApiResponse<Unit> {
+        val cause = ApiResponseError.HttpException(
+            code = ApiResponseError.HttpException.Code.NOT_FOUND,
+            message = null,
+            errorBody = null,
+        )
+        return ApiResponse.Error(cause) as ApiResponse<Unit>
+    }
 
     private fun stubStaleWriteRecovery(
         userWalletId: UserWalletId,

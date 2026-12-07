@@ -25,6 +25,7 @@ import com.tangem.datasource.api.tangemTech.models.promobanners.DismissPromoBann
 import com.tangem.datasource.api.tangemTech.models.promobanners.PromoBannerDisplaysResponse
 import com.tangem.datasource.api.tangemTech.models.storiesv2.StoriesV2Response
 import com.tangem.lib.auth.api.RequiresSessionAuth
+import com.tangem.utils.annotations.RemoveWithToggle
 import retrofit2.http.*
 
 /**
@@ -61,9 +62,18 @@ interface TangemTechApi {
     @GET("v1/application/versions")
     suspend fun getApplicationVersions(): ApiResponse<ApplicationVersionsResponse>
 
+    @RemoveWithToggle("AND_19990_USER_TOKENS_V2_ENABLED")
     @PUT("/v1/wallets/{walletId}/tokens")
     suspend fun saveTokens(
         @Path(value = "walletId") userId: String,
+        @Body userTokens: UserTokensResponse,
+        @Header("If-Match") eTag: String? = null,
+    ): ApiResponse<Unit>
+
+    /** Rejects a body that carries `notifyStatus` with 400 */
+    @PUT("/api/v2/wallets/{walletId}/tokens")
+    suspend fun saveTokensV2(
+        @Path("walletId") walletId: String,
         @Body userTokens: UserTokensResponse,
         @Header("If-Match") eTag: String? = null,
     ): ApiResponse<Unit>

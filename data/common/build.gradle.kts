@@ -33,6 +33,7 @@ dependencies {
     // endregion
 
     // region Core
+    implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.store.datasource)
     api(projects.grow.datasource)
