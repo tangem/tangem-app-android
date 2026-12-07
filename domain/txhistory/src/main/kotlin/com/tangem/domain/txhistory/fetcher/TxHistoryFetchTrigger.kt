@@ -40,6 +40,13 @@ sealed interface TxHistoryFetchTrigger {
         data object Onramp : Operation
     }
 
+    /** A push about an Earn vault withdrawal: its operation is re-read by id, so an open history shows the change */
+    data class EarnVaultTransactionPush(
+        override val walletId: UserWalletId,
+        val currency: CryptoCurrency,
+        val transactionId: String,
+    ) : TxHistoryFetchTrigger, TxHistoryEarnVaultTrigger
+
     /** A periodic refresh while a joint account's history is on screen */
     data class JointHistoryPoll(
         override val walletId: UserWalletId,
