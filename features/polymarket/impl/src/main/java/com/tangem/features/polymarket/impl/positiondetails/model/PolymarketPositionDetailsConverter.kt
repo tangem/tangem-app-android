@@ -5,11 +5,15 @@ import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.format.bigdecimal.format
+import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
+import com.tangem.features.polymarket.impl.common.PolymarketConst
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
@@ -18,8 +22,10 @@ import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
 import com.tangem.features.polymarket.impl.common.formatSlippagePercent
 import com.tangem.features.polymarket.impl.common.outcomeAccent
 import com.tangem.features.polymarket.impl.common.resolvePositionOutcomePresentation
+import com.tangem.features.polymarket.impl.common.toBadgeStatus
 import com.tangem.features.polymarket.impl.common.toBubbleVariant
 import com.tangem.features.polymarket.impl.common.toPolymarketPnl
+import com.tangem.features.polymarket.impl.common.toPolymarketPnlDirection
 import com.tangem.features.polymarket.impl.common.toResolutionSourceUM
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Content
@@ -44,6 +50,7 @@ internal class PolymarketPositionDetailsConverter :
         val currentPrice = position.curPrice.formatPolymarketPrice(isResolved = isResolved)
         val positionIconUrl = position.iconUrl?.takeIf(String::isNotBlank)
         val outcomePresentation = resolveOutcomePresentation(position, matchingEvent, matchingMatch)
+        val outcomeAccent = outcomePresentation?.accent ?: position.outcomeAccent
 
         return Content.Data(
             summary = PolymarketPositionDetailsUM.Summary(
@@ -65,7 +72,7 @@ internal class PolymarketPositionDetailsConverter :
                 ),
                 currentValue = stringReference(position.currentValue.formatPolymarketMoney()),
                 outcomeLabel = stringReference(outcomePresentation?.title ?: position.outcome),
-                outcomeVariant = (outcomePresentation?.accent ?: position.outcomeAccent).toBubbleVariant(),
+                outcomeVariant = outcomeAccent.toBubbleVariant(),
                 payout = position.size.takeIf { position.hasPayoutEstimate }
                     ?.let { stringReference(it.formatPolymarketMoney()) },
             ),
@@ -84,12 +91,79 @@ internal class PolymarketPositionDetailsConverter :
                     stringReference(it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
                 },
             ),
+            phaseTwo = phaseTwo(position = position, outcomeAccent = outcomeAccent),
             notice = when (position.resolutionStatus) {
                 PolymarketResolutionStatus.PENDING_RESOLUTION, PolymarketResolutionStatus.PROPOSED -> Notice.Pending
                 PolymarketResolutionStatus.DISPUTED -> Notice.Disputed
                 else -> null
             },
         )
+    }
+
+    private fun phaseTwo(
+        position: PolymarketPosition.Open,
+        outcomeAccent: PolymarketOutcomeAccent,
+    ): PolymarketPositionDetailsUM.PhaseTwo {
+        val roundedCashPnl = position.cashPnl.setScale(
+            PolymarketConst.COLLATERAL_DISPLAY_DECIMALS,
+            RoundingMode.HALF_UP,
+        )
+        val pnlDirection = roundedCashPnl.toPolymarketPnlDirection()
+        val pnlValue = if (pnlDirection == TangemPriceChange.Direction.Neutral) {
+            stringReference(BigDecimal.ZERO.formatPredictionPricePercent())
+        } else {
+            resourceReference(
+                R.string.common_crypto_fiat_format,
+                wrappedList(
+                    position.percentPnl.abs().formatSlippagePercent(),
+                    roundedCashPnl.abs().formatPolymarketMoney(),
+                ),
+            )
+        }
+        return PolymarketPositionDetailsUM.PhaseTwo(
+            outcomeBadgeStatus = outcomeAccent.toBadgeStatus(),
+            currentValue = PolymarketPositionDetailsUM.CurrentValue(
+                value = stringReference(position.currentValue.formatPolymarketMoney()),
+                pnl = TangemPriceChange.State(value = pnlValue, direction = pnlDirection),
+            ),
+            payout = phaseTwoPayout(position),
+            priceRange = PolymarketPositionDetailsUM.PriceRange(
+                minLabel = stringReference(BigDecimal.ZERO.formatPredictionPricePercent()),
+                maxLabel = stringReference(BigDecimal.ONE.formatPredictionPricePercent()),
+                bought = priceMark(position.avgPrice),
+                now = priceMark(position.curPrice),
+            ),
+            realizedPnl = position.realizedPnl.toPolymarketPnl()
+                .takeUnless { it.direction == TangemPriceChange.Direction.Neutral },
+        )
+    }
+
+    private fun phaseTwoPayout(position: PolymarketPosition.Open): PolymarketPositionDetailsUM.Payout? {
+        if (!position.hasPayoutEstimate) return null
+        val profitAmount = (position.size - position.initialValue)
+            .setScale(PolymarketConst.COLLATERAL_DISPLAY_DECIMALS, RoundingMode.HALF_UP)
+        val profit = if (profitAmount.signum() > 0) {
+            resourceReference(R.string.prediction_positions_profit_amount, wrappedList(profitAmount.signedMoney()))
+        } else {
+            null
+        }
+        return PolymarketPositionDetailsUM.Payout(
+            value = stringReference(position.size.formatPolymarketMoney()),
+            profit = profit,
+        )
+    }
+
+    private fun priceMark(price: BigDecimal): PolymarketPositionDetailsUM.PriceMark {
+        val displayed = price.coerceIn(BigDecimal.ZERO, BigDecimal.ONE)
+            .setScale(PRICE_RANGE_SCALE, RoundingMode.HALF_UP)
+        return PolymarketPositionDetailsUM.PriceMark(
+            position = displayed.toFloat(),
+            label = stringReference(displayed.formatPredictionPricePercent()),
+        )
+    }
+
+    private fun BigDecimal.formatPredictionPricePercent(): String = format {
+        percent(minFractionDigits = 0)
     }
 
     private fun resolveOutcomePresentation(
@@ -153,6 +227,10 @@ internal class PolymarketPositionDetailsConverter :
         val event: PolymarketEvent? = null,
         val match: PolymarketSoccerEvent? = null,
     )
+
+    private companion object {
+        const val PRICE_RANGE_SCALE = 4
+    }
 }
 
 private val PolymarketEvent.displayIconUrl: String?
@@ -166,3 +244,8 @@ internal val PolymarketPosition.Open.isMarketTradable: Boolean
 
 internal val PolymarketPosition.Open.canClosePosition: Boolean
     get() = marketId != null && size.signum() > 0
+
+internal val PolymarketPosition.Open.hasStatusNotice: Boolean
+    get() = resolutionStatus == PolymarketResolutionStatus.PENDING_RESOLUTION ||
+        resolutionStatus == PolymarketResolutionStatus.PROPOSED ||
+        resolutionStatus == PolymarketResolutionStatus.DISPUTED

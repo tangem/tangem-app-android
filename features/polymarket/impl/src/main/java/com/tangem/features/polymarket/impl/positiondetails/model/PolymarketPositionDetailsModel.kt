@@ -7,6 +7,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketMarket
@@ -20,6 +21,7 @@ import com.tangem.domain.polymarket.model.findOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
@@ -36,6 +38,7 @@ import com.tangem.features.polymarket.impl.soccer.model.withMatchIcon
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +49,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @ModelScoped
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LargeClass")
 internal class PolymarketPositionDetailsModel @Inject constructor(
     paramsContainer: ParamsContainer,
     private val router: Router,
@@ -58,11 +61,14 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     private val messageSender: UiMessageSender,
     private val regionAccess: PredictionRegionAccess,
     private val urlOpener: UrlOpener,
+    polymarketFeatureToggles: PolymarketFeatureToggles,
 ) : Model() {
     private val params = paramsContainer.require<PolymarketPositionDetailsComponent.Params>()
+    private val isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled
     private val converter = PolymarketPositionDetailsConverter()
     private var isResumed = false
     private var loadJob: Job? = null
+    private var refreshJob: Job? = null
     private var eventJob: Job? = null
     private var position: PolymarketPosition.Open? = null
     private var hasShownPosition = false
@@ -76,6 +82,8 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
             PolymarketPositionDetailsUM(
                 content = Content.Loading,
                 onCloseClick = { router.pop() },
+                isPhaseTwoLayout = isPhaseTwoEnabled,
+                pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = { onRefresh() }),
                 onMarketClosedSheetDismiss = ::hideMarketClosedSheet,
             ),
         )
@@ -89,13 +97,17 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     fun onPause() {
         isResumed = false
         loadJob?.cancel()
+        refreshJob?.cancel()
         eventJob?.cancel()
+        setRefreshing(isRefreshing = false)
     }
 
     private fun reload() {
         if (!isResumed) return
         loadJob?.cancel()
+        refreshJob?.cancel()
         eventJob?.cancel()
+        setRefreshing(isRefreshing = false)
         val shownSize = position?.size
         position = null
         event = null
@@ -130,6 +142,65 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 delay(PolymarketConst.POSITION_INDEXING_RETRY_MILLIS)
             }
             if (position == null) showPosition(null)
+        }
+    }
+
+    private fun onRefresh() {
+        if (!isPhaseTwoEnabled || !isResumed || uiState.value.pullToRefreshConfig.isRefreshing) return
+        if (position == null) return
+        loadJob?.cancel()
+        setRefreshing(isRefreshing = true)
+        refreshJob = modelScope.launch {
+            try {
+                val addresses = withContext(dispatchers.default) { deriveAddresses.stored(params.userWalletId) }
+                ensureActive()
+                if (addresses == null) return@launch
+                val result = withContext(dispatchers.default) { repository.getPosition(addresses, params.positionId) }
+                ensureActive()
+                result.fold(
+                    ifLeft = { error -> TangemLogger.e("Failed to refresh Polymarket position: $error") },
+                    ifRight = { loaded -> applyRefreshedPosition(loaded) },
+                )
+            } finally {
+                setRefreshing(isRefreshing = false)
+            }
+        }
+    }
+
+    private suspend fun applyRefreshedPosition(loaded: PolymarketPosition.Open?) {
+        // /positions/outcome can briefly return null while indexing a recent fill; keep the shown position on pull.
+        if (loaded == null) {
+            TangemLogger.i("Refresh returned no position for ${params.positionId}, keeping shown position")
+            return
+        }
+        val previous = position
+        if (loaded.eventId != previous?.eventId || loaded.parentEventId != previous?.parentEventId) {
+            event = null
+            match = null
+            matchMarket = null
+            isEventSettled = false
+        }
+        position = loaded
+        hasShownPosition = true
+        publishPosition()
+        val eventId = loaded.eventId ?: return
+        val parentEventId = loaded.parentEventId
+        eventJob?.cancel()
+        val isRead = if (parentEventId == null) {
+            readEvent(eventId)
+        } else {
+            readMatchMarket(eventId, parentEventId)
+        }
+        currentCoroutineContext().ensureActive()
+        if (isRead) {
+            isEventSettled = true
+            publishPosition()
+        }
+    }
+
+    private fun setRefreshing(isRefreshing: Boolean) {
+        uiState.update { state ->
+            state.copy(pullToRefreshConfig = state.pullToRefreshConfig.copy(isRefreshing = isRefreshing))
         }
     }
 
@@ -222,7 +293,8 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
         )
     }
 
-    private fun closePositionAction(loaded: PolymarketPosition.Open): () -> Unit = when {
+    private fun closePositionAction(loaded: PolymarketPosition.Open): (() -> Unit)? = when {
+        isPhaseTwoEnabled && loaded.hasStatusNotice -> null
         loaded.canClosePosition && loaded.eventId != null && loaded.isMarketTradable -> ::closePosition
         else -> ::showMarketClosedSheet
     }
@@ -232,7 +304,8 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
      * market's legacy token reports that it accepts no orders while the market itself trades on under its new
      * token. The resolution status stays the position's.
      */
-    private fun buyMoreAction(loaded: PolymarketPosition.Open): () -> Unit {
+    private fun buyMoreAction(loaded: PolymarketPosition.Open): (() -> Unit)? {
+        if (isPhaseTwoEnabled && loaded.hasStatusNotice) return null
         val market = eventMarket(loaded)
         val outcome = market?.findOutcome(loaded)
         val isEventLoading = loaded.eventId != null && !isEventSettled

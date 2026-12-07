@@ -2,13 +2,19 @@ package com.tangem.features.polymarket.impl.positiondetails.ui.preview
 
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.messagebubble.TangemMessageBubble
 import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Content
+import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.CurrentValue
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Notice
+import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Payout
+import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.PhaseTwo
+import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.PriceMark
+import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.PriceRange
 
 internal class PolymarketPositionDetailsPreviewProvider :
     CollectionPreviewParameterProvider<Content>(detailsCases().values) {
@@ -117,6 +123,25 @@ private fun positionDetails() = Content.Data(
         status = resourceReference(R.string.prediction_positions_open),
         endDate = stringReference("Dec 31, 2026"),
     ),
+    phaseTwo = PhaseTwo(
+        outcomeBadgeStatus = TangemBadge.Status.Info,
+        currentValue = CurrentValue(
+            value = stringReference("$887.50"),
+            pnl = pnl("10.94% ($87.50)", TangemPriceChange.Direction.Up),
+        ),
+        payout = Payout(
+            value = stringReference("$1,250.00"),
+            profit = stringReference("+$450.00 profit"),
+        ),
+        priceRange = PriceRange(
+            minLabel = stringReference("0%"),
+            maxLabel = stringReference("100%"),
+            bought = PriceMark(position = 0.64f, label = stringReference("64%")),
+            now = PriceMark(position = 0.71f, label = stringReference("71%")),
+        ),
+        realizedPnl = pnl("+$321.81", TangemPriceChange.Direction.Up),
+    ),
+    onClosePositionClick = {},
     onBuyMoreClick = {},
 )
 

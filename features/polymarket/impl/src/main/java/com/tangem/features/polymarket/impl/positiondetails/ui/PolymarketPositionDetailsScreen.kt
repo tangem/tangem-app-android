@@ -29,7 +29,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
+import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefreshSlidingContainer
 import com.tangem.core.ui.components.haze.ProvideHaze
+import com.tangem.core.ui.ds2.button.Back
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
@@ -62,10 +64,17 @@ internal fun PolymarketPositionDetailsScreen(state: PolymarketPositionDetailsUM,
     ProvideHaze {
         TangemTopBarScaffold(
             modifier = modifier,
-            topBar = { TangemTopNavigation(endButton = { TangemButton.Close(onClick = state.onCloseClick) }) },
+            topBar = {
+                if (state.isPhaseTwoLayout) {
+                    TangemTopNavigation(startButton = { TangemButton.Back(onClick = state.onCloseClick) })
+                } else {
+                    TangemTopNavigation(endButton = { TangemButton.Close(onClick = state.onCloseClick) })
+                }
+            },
             overlay = {
                 if (state.content is Content.Data) {
                     PositionDetailsFooter(
+                        isPhaseTwoLayout = state.isPhaseTwoLayout,
                         onClosePositionClick = state.content.onClosePositionClick,
                         onBuyMoreClick = state.content.onBuyMoreClick,
                         modifier = Modifier
@@ -75,33 +84,58 @@ internal fun PolymarketPositionDetailsScreen(state: PolymarketPositionDetailsUM,
                 }
             },
         ) { contentPadding ->
-            when (val content = state.content) {
-                is Content.Data -> PositionDetailsContent(content, contentPadding, footerHeight)
-                else -> Box(
-                    modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
+            val content = state.content
+            val phaseTwo = (content as? Content.Data)?.phaseTwo
+            if (state.isPhaseTwoLayout && content is Content.Data && phaseTwo != null) {
+                TangemPullToRefreshSlidingContainer(
+                    config = state.pullToRefreshConfig,
+                    indicatorOffset = contentPadding.calculateTopPadding(),
                 ) {
-                    when (content) {
-                        Content.Loading -> PolymarketLoadingState()
-                        Content.Unavailable -> Text(
-                            text = stringResourceSafe(R.string.prediction_positions_unavailable),
-                            style = TangemTheme.typography3.subheading.medium,
-                            color = TangemTheme.colors3.text.secondary,
-                            textAlign = TextAlign.Center,
-                        )
-                        is Content.Error -> PolymarketReloadPrompt(
-                            text = resourceReference(R.string.common_something_went_wrong),
-                            onReloadClick = content.onRetry,
-                        )
-                        is Content.Data -> Unit
-                    }
+                    PolymarketPositionDetailsPhaseTwoContent(
+                        state = content,
+                        phaseTwo = phaseTwo,
+                        contentPadding = contentPadding,
+                        footerHeight = footerHeight,
+                    )
                 }
+            } else {
+                PositionDetailsBody(
+                    content = content,
+                    contentPadding = contentPadding,
+                    footerHeight = footerHeight,
+                )
             }
         }
         PolymarketMarketClosedSheet(
             isShown = state.isMarketClosedSheetShown,
             onDismiss = state.onMarketClosedSheetDismiss,
         )
+    }
+}
+
+@Composable
+private fun PositionDetailsBody(content: Content, contentPadding: PaddingValues, footerHeight: Int) {
+    when (content) {
+        is Content.Data -> PositionDetailsContent(content, contentPadding, footerHeight)
+        else -> Box(
+            modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (content) {
+                Content.Loading -> PolymarketLoadingState()
+                Content.Unavailable -> Text(
+                    text = stringResourceSafe(R.string.prediction_positions_unavailable),
+                    style = TangemTheme.typography3.subheading.medium,
+                    color = TangemTheme.colors3.text.secondary,
+                    textAlign = TextAlign.Center,
+                )
+                is Content.Error -> PolymarketReloadPrompt(
+                    text = resourceReference(R.string.common_something_went_wrong),
+                    onReloadClick = content.onRetry,
+                )
+                is Content.Data -> Unit
+            }
+        }
     }
 }
 
@@ -116,7 +150,7 @@ private fun PositionDetailsContent(state: Content.Data, contentPadding: PaddingV
     ) {
         PolymarketPositionSummary(state.summary, modifier = Modifier.padding(bottom = 20.dp))
         state.notice?.let { PolymarketPositionNotice(it) }
-        state.event?.let { PositionEvent(it) }
+        state.event?.let { PositionEventCard(it) }
         PolymarketPositionMetrics(state = state.metrics, onPnlClick = { explanation = it })
         PositionInformation(state.information)
     }
@@ -125,6 +159,7 @@ private fun PositionDetailsContent(state: Content.Data, contentPadding: PaddingV
 
 @Composable
 private fun PositionDetailsFooter(
+    isPhaseTwoLayout: Boolean,
     onClosePositionClick: (() -> Unit)?,
     onBuyMoreClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -138,7 +173,9 @@ private fun PositionDetailsFooter(
                 modifier = Modifier.testTag(PredictionTestTags.POSITION_CLOSE_BUTTON),
                 variant = TangemButton.Variant.Secondary,
                 size = TangemButton.Size.X12,
-                text = resourceReference(R.string.common_close),
+                text = resourceReference(
+                    if (isPhaseTwoLayout) R.string.prediction_cash_out else R.string.common_close,
+                ),
                 isEnabled = onClosePositionClick != null,
                 onClick = { onClosePositionClick?.invoke() },
             )
@@ -155,7 +192,7 @@ private fun PositionDetailsFooter(
 }
 
 @Composable
-private fun PositionEvent(state: PolymarketPositionDetailsUM.Event) {
+internal fun PositionEventCard(state: PolymarketPositionDetailsUM.Event) {
     PolymarketEventCardFrame(
         title = state.title,
         iconUrl = state.iconUrl,
@@ -219,5 +256,18 @@ private fun PolymarketPositionDetailsScreenPreview(
 ) {
     TangemThemePreviewRedesign(alwaysShowBottomSheets = false) {
         PolymarketPositionDetailsScreen(PolymarketPositionDetailsUM(content = content, onCloseClick = {}))
+    }
+}
+
+@Preview(name = "Phase 2 Light", widthDp = 360, heightDp = 800)
+@Preview(name = "Phase 2 Dark", widthDp = 360, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun PolymarketPositionDetailsPhaseTwoPreview(
+    @PreviewParameter(PolymarketPositionDetailsPreviewProvider::class) content: Content,
+) {
+    TangemThemePreviewRedesign(alwaysShowBottomSheets = false) {
+        PolymarketPositionDetailsScreen(
+            PolymarketPositionDetailsUM(content = content, onCloseClick = {}, isPhaseTwoLayout = true),
+        )
     }
 }

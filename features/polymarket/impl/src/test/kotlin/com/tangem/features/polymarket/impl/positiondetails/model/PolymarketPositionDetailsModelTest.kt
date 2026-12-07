@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.EventMessage
@@ -24,6 +25,7 @@ import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
@@ -66,7 +68,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -1010,6 +1014,200 @@ internal class PolymarketPositionDetailsModelTest {
             }
         }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN phase two toggle WHEN model created THEN layout flag follows the toggle`(
+        isPhaseTwoEnabled: Boolean,
+    ) = runModelTest {
+        // Act
+        val model = createModel(isPhaseTwoEnabled = isPhaseTwoEnabled)
+
+        // Assert
+        assertThat(model.uiState.value.isPhaseTwoLayout).isEqualTo(isPhaseTwoEnabled)
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = PolymarketResolutionStatus::class,
+        names = ["PENDING_RESOLUTION", "PROPOSED", "DISPUTED"],
+    )
+    fun `GIVEN phase two and notice status WHEN loaded THEN Cash Out and Buy are disabled`(
+        status: PolymarketResolutionStatus,
+    ) = runModelTest {
+        // Arrange
+        coEvery { repository.getPosition(addresses, position.id) } returns
+            position.copy(resolutionStatus = status).right()
+        val model = createModel(isPhaseTwoEnabled = true)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(model.data().onClosePositionClick).isNull()
+        assertThat(model.data().onBuyMoreClick).isNull()
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = PolymarketResolutionStatus::class,
+        names = ["RESOLVED", "UNKNOWN"],
+    )
+    fun `GIVEN phase two and non-notice closed status WHEN tapped THEN market closed sheet opens`(
+        status: PolymarketResolutionStatus,
+    ) = runModelTest {
+        // Arrange
+        coEvery { repository.getPosition(addresses, position.id) } returns
+            position.copy(resolutionStatus = status).right()
+        val model = createModel(isPhaseTwoEnabled = true)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        requireNotNull(model.data().onClosePositionClick).invoke()
+        val isShownAfterClose = model.uiState.value.isMarketClosedSheetShown
+        model.uiState.value.onMarketClosedSheetDismiss()
+        requireNotNull(model.data().onBuyMoreClick).invoke()
+
+        // Assert
+        assertThat(isShownAfterClose).isTrue()
+        assertThat(model.uiState.value.isMarketClosedSheetShown).isTrue()
+    }
+
+    @Test
+    fun `GIVEN loaded position WHEN pulled to refresh THEN updates content in place and clears indicator`() =
+        runModelTest {
+            // Arrange
+            val refreshed = position.copy(currentValue = BigDecimal("15.50"))
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                refreshed.right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            assertThat(model.data().summary.currentValue).isEqualTo(stringReference("$15.50"))
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+            coVerify(exactly = 2) { repository.getPosition(addresses, position.id) }
+        }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh fails THEN keeps shown position and clears indicator`() =
+        runModelTest {
+            // Arrange
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                PolymarketPositionsError.Network.left(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            assertThat(model.data().summary.currentValue).isEqualTo(stringReference("$9.97"))
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `GIVEN phase two off WHEN pull to refresh invoked THEN no extra read happens`() = runModelTest {
+        // Arrange
+        val model = createModel(isPhaseTwoEnabled = false)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { repository.getPosition(addresses, position.id) }
+        assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+    }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh returns null THEN keeps shown position without closing`() =
+        runModelTest {
+            // Arrange
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                null.right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            verify(exactly = 0) { router.pop() }
+            assertThat(model.data().summary.currentValue).isEqualTo(stringReference("$9.97"))
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh moves to another event THEN refreshes event metadata`() =
+        runModelTest {
+            // Arrange
+            val updatedEvent = createEvent(markets = listOf(createMarket())).copy(
+                id = "event-2",
+                title = "Updated event",
+            )
+            coEvery { getEvent(wallet, "event") } returns createEvent(markets = listOf(createMarket())).right()
+            coEvery { getEvent(wallet, "event-2") } returns updatedEvent.right()
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                position.copy(eventId = "event-2", eventTitle = "Updated event").right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            assertThat(model.data().event?.title).isEqualTo(stringReference("Updated event"))
+            coVerify(exactly = 1) { getEvent(wallet, "event-2") }
+        }
+
+    @Test
+    fun `GIVEN pull to refresh in flight WHEN paused THEN indicator clears`() = runModelTest {
+        // Arrange
+        val release = CompletableDeferred<Unit>()
+        coEvery { repository.getPosition(addresses, position.id) } returns position.right()
+        val model = createModel(isPhaseTwoEnabled = true)
+        model.onResume()
+        runCurrent()
+        coEvery { repository.getPosition(addresses, position.id) } coAnswers {
+            release.await()
+            position.right()
+        }
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        runCurrent()
+        val wasRefreshing = model.uiState.value.pullToRefreshConfig.isRefreshing
+        model.onPause()
+        runCurrent()
+
+        // Assert
+        assertThat(wasRefreshing).isTrue()
+        assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+    }
+
     private fun runModelTest(block: suspend TestScope.() -> Unit) = runTest {
         try {
             block()
@@ -1024,8 +1222,12 @@ internal class PolymarketPositionDetailsModelTest {
         userWalletId: UserWalletId = wallet,
         positionId: PolymarketPositionId = position.id,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
+        isPhaseTwoEnabled: Boolean = false,
     ): PolymarketPositionDetailsModel {
         val dispatcher = StandardTestDispatcher(testScheduler)
+        val featureToggles = mockk<PolymarketFeatureToggles> {
+            every { isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
+        }
         return PolymarketPositionDetailsModel(
             paramsContainer = MutableParamsContainer(PolymarketPositionDetailsComponent.Params(userWalletId, positionId)),
             router = router,
@@ -1037,6 +1239,7 @@ internal class PolymarketPositionDetailsModelTest {
             messageSender = messageSender,
             regionAccess = regionAccess,
             urlOpener = mockk(relaxed = true),
+            polymarketFeatureToggles = featureToggles,
         ).also(models::add)
     }
 
