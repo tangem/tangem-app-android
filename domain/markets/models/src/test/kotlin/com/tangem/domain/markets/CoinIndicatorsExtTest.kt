@@ -7,7 +7,6 @@ import com.tangem.domain.markets.CoinIndicators.Reading.Timeframe
 import com.tangem.domain.markets.CoinIndicators.Reading.Type
 import com.tangem.domain.markets.SentimentOutlook as Outlook
 import com.tangem.test.core.ProvideTestModels
-import org.joda.time.DateTime
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -321,13 +320,6 @@ internal class CoinIndicatorsExtTest {
                 expectedHidden = true,
             ),
             HideBadgeModel(
-                description = "unavailable indicators that were stored before are stale data, not a missing outlook",
-                readings = Type.entries.map {
-                    reading(it, Timeframe.DAY, Signal.NOT_AVAILABLE, updatedAt = DateTime(0L))
-                },
-                expectedHidden = false,
-            ),
-            HideBadgeModel(
                 description = "two loaded indicators with data keep the outlook",
                 readings = listOf(
                     reading(Type.RSI, Timeframe.DAY, Signal.POSITIVE),
@@ -577,17 +569,12 @@ internal class CoinIndicatorsExtTest {
         readings = readings,
     )
 
-    private fun reading(
-        type: Type,
-        timeframe: Timeframe,
-        signal: Signal,
-        updatedAt: DateTime? = null,
-    ) = Reading(
+    private fun reading(type: Type, timeframe: Timeframe, signal: Signal) = Reading(
         type = type,
         name = type.name,
         timeframe = timeframe,
         value = null,
         signal = signal,
-        updatedAt = updatedAt,
+        updatedAt = null,
     )
 }
