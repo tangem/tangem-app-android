@@ -42,8 +42,12 @@ class EstimateJointOperationFeeUseCase(
         call: SafeInnerCall,
         isGasSimulated: Boolean,
     ): Either<GetFeeError, TransactionFee> {
-        return buildCoinSafeTx(userWalletId, network, call, isGasSimulated)
-            .map(JointOperationFeeConverter(network = network)::convert)
+        return buildCoinSafeTx(
+            userWalletId = userWalletId,
+            network = network,
+            call = call,
+            isGasSimulated = isGasSimulated,
+        ).map(JointOperationFeeConverter(network = network)::convert)
     }
 
     /**
@@ -64,7 +68,12 @@ class EstimateJointOperationFeeUseCase(
         feeCoinStatus: CryptoCurrencyStatus,
         pickedFeeCurrencyStatus: CryptoCurrencyStatus?,
     ): Either<GetFeeError, TransactionFeeExtended> = either {
-        val coinSafeTx = buildCoinSafeTx(userWalletId, network, call, isGasSimulated).bind()
+        val coinSafeTx = buildCoinSafeTx(
+            userWalletId = userWalletId,
+            network = network,
+            call = call,
+            isGasSimulated = isGasSimulated,
+        ).bind()
         val nativeFee = JointOperationFeeConverter(network = network).convert(coinSafeTx)
         val coinFee = TransactionFeeExtended(
             transactionFee = nativeFee,
