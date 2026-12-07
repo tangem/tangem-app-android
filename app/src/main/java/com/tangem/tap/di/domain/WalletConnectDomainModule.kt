@@ -2,7 +2,7 @@ package com.tangem.tap.di.domain
 
 import com.tangem.blockchain.common.TransactionSigner
 import com.tangem.data.wallets.hot.TangemHotWalletSigner
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.models.TwinKey
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.models.wallet.UserWallet
@@ -47,7 +47,8 @@ internal object WalletConnectDomainModule {
                     is UserWallet.Hot -> tangemHotWalletSignerFactory.create(wallet)
                     is UserWallet.Cold -> {
                         val card = wallet.scanResponse.card
-                        val isCardNotBackedUp = card.backupStatus?.isActive != true && !card.isTangemTwins
+                        val isCardNotBackedUp = card.backupStatus?.isActive != true &&
+                            !wallet.cardTypesResolver.isTangemTwins()
                         cardSdkConfigRepository.getCommonSigner(
                             cardId = card.cardId.takeIf { isCardNotBackedUp },
                             twinKey = TwinKey.getOrNull(scanResponse = wallet.scanResponse),
