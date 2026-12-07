@@ -321,6 +321,90 @@ internal class GetAvailableFeeTokensUseCaseTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class HiddenFeeToken {
+
+        @BeforeEach
+        fun resetMocks() {
+            clearMocks(
+                singleAccountStatusListSupplier,
+                nonPortfolioCurrenciesProvider,
+                gaslessTransactionRepository,
+                currencyChecksRepository,
+            )
+
+            coEvery { currencyChecksRepository.isNetworkSupportedForGaslessTx(any()) } returns true
+            coEvery { gaslessTransactionRepository.getSupportedTokens(network = any()) } returns setOf(usdc)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN hidden fee token WHEN invoke THEN it is not offered`(model: HiddenFeeTokenModel) = runTest {
+            // Arrange
+            givenAccountStatusList(nativeBalance = BigDecimal.ZERO, tokenBalance = BigDecimal("20"))
+
+            // Act
+            val actual = createUseCase().invoke(
+                userWallet = userWallet,
+                network = network,
+                sentCurrencyStatus = usdc.status(),
+                nativeFeeAmount = NATIVE_FEE,
+                hiddenFeeTokenId = model.hiddenFeeTokenId,
+            )
+
+            // Assert
+            assertThat(actual.offeredCurrencies()).isEqualTo(model.expectedOffered)
+            assertThat(actual.notEnoughForFeeIds()).isEqualTo(model.expectedNotEnoughForFee)
+        }
+
+        @Test
+        fun `GIVEN hidden fee token on a non-portfolio account WHEN invoke THEN nothing is offered`() = runTest {
+            // Arrange
+            val accountPath = Network.DerivationPath.Custom(value = "m/44'/60'/999998'/0/0")
+            val accountNetwork = network.copy(
+                id = network.id.copy(derivationPath = accountPath),
+                derivationPath = accountPath,
+            )
+            val accountUsdc = usdc.copy(network = accountNetwork)
+            givenAccountStatusList(nativeBalance = NATIVE_FEE, tokenBalance = BigDecimal("20"))
+            coEvery { nonPortfolioCurrenciesProvider.getStatuses(userWalletId, accountNetwork) } returns listOf(
+                nativeCoin.copy(network = accountNetwork).status(),
+                accountUsdc.status(balance = BigDecimal("25")),
+            )
+
+            // Act
+            val actual = createUseCase().invoke(
+                userWallet = userWallet,
+                network = accountNetwork,
+                sentCurrencyStatus = accountUsdc.status(),
+                hiddenFeeTokenId = accountUsdc.id,
+            )
+
+            // Assert
+            assertThat(actual.offeredCurrencies()).isEmpty()
+        }
+
+        private fun provideTestModels() = listOf(
+            // The only gasless token is hidden: the native coin is left, and it is not flagged, as nothing else pays
+            HiddenFeeTokenModel(
+                hiddenFeeTokenId = usdc.id,
+                expectedOffered = listOf(nativeCoin),
+                expectedNotEnoughForFee = emptySet(),
+            ),
+            HiddenFeeTokenModel(
+                hiddenFeeTokenId = null,
+                expectedOffered = listOf(nativeCoin, usdc),
+                expectedNotEnoughForFee = setOf(nativeCoin.id),
+            ),
+            HiddenFeeTokenModel(
+                hiddenFeeTokenId = usdcTron.id,
+                expectedOffered = listOf(nativeCoin, usdc),
+                expectedNotEnoughForFee = setOf(nativeCoin.id),
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class TronGasless {
 
         @BeforeEach
@@ -582,6 +666,12 @@ internal class GetAvailableFeeTokensUseCaseTest {
         contractAddress = USDC_TRON_CONTRACT,
     )
 
+    internal data class HiddenFeeTokenModel(
+        val hiddenFeeTokenId: CryptoCurrency.ID?,
+        val expectedOffered: List<CryptoCurrency>,
+        val expectedNotEnoughForFee: Set<CryptoCurrency.ID>,
+    )
+
     // endregion
 
     private companion object {
@@ -591,6 +681,5 @@ internal class GetAvailableFeeTokensUseCaseTest {
         const val EOA = "0xEoa"
 
         val NATIVE_FEE: BigDecimal = BigDecimal("0.000004")
-
     }
 }
