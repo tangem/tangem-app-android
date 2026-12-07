@@ -3,16 +3,12 @@ package com.tangem.features.feed.components.v2.blocks
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.arkivanov.essenty.lifecycle.doOnPause
-import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.core.navigation.pushZooming
 import com.tangem.core.ui.components.account.PredictionAccountIcon
 import com.tangem.core.ui.ds2.ambient.TangemAmbientBackground
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
@@ -20,18 +16,13 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.PredictionTestTags
 import com.tangem.core.ui.utils.zoomTransitionSource
-import com.tangem.features.feed.components.v2.blocks.model.BannerVideoConditions
 import com.tangem.features.feed.components.v2.blocks.model.PredictionsBlockModel
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import com.tangem.features.feed.ui.v2.FeedPromoCard
-import com.tangem.features.feed.ui.v2.PredictionsVideoBanner
-import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
@@ -48,11 +39,23 @@ internal class PredictionsBlockComponent(
 
     private val model: PredictionsBlockModel = getOrCreateModel()
 
-    private val isScreenResumed = MutableStateFlow(false)
-
     override val size: FeedBlock.Size = FeedBlock.Size.Large
 
     override val isVisible: StateFlow<Boolean> = model.isVisible
+
+    private val videoBanner: FeedVideoBannerComponent? = if (model.isVideoBannerEnabled) {
+        FeedVideoBannerComponent(
+            context = child(key = FeedVideoBannerComponent.KEY),
+            params = model.bannerParams,
+            isBlockVisible = model.isVisible,
+            shtorkaExpansion = shtorkaExpansion,
+            isOnScreen = isOnScreen,
+            isRowSettled = isRowSettled,
+            onClick = model::onClick,
+        )
+    } else {
+        null
+    }
 
     init {
         val isSheetOpened = shtorkaExpansion
@@ -63,20 +66,6 @@ internal class PredictionsBlockComponent(
             .filter { isOpened -> isOpened }
             .onEach { model.refreshVisibility() }
             .launchIn(componentScope)
-
-        lifecycle.doOnResume { isScreenResumed.value = true }
-        lifecycle.doOnPause { isScreenResumed.value = false }
-
-        combine(
-            flow = isScreenResumed,
-            flow2 = isOnScreen,
-            flow3 = isSheetOpened,
-            flow4 = isRowSettled,
-            transform = ::BannerVideoConditions,
-        )
-            .distinctUntilChanged()
-            .onEach(model::onBannerVideoConditionsChange)
-            .launchIn(componentScope)
     }
 
     @Composable
@@ -85,40 +74,23 @@ internal class PredictionsBlockComponent(
             .testTag(PredictionTestTags.FEED_BANNER)
             .zoomTransitionSource(key = SHARED_TRANSITION_KEY, shape = FeedBlockShape)
 
-        if (model.isVideoBannerEnabled) {
-            VideoBanner(modifier = cardModifier)
+        if (videoBanner != null) {
+            videoBanner.Content(modifier = cardModifier)
         } else {
             FeedPromoCard(
                 title = stringResourceSafe(R.string.prediction_main_title),
                 description = stringResourceSafe(R.string.prediction_account_subtitle),
                 ambientVariant = TangemAmbientBackground.Variant.Violet,
-                onClick = ::openPredictions,
+                onClick = model::onClick,
                 modifier = cardModifier,
                 icon = { PredictionsIcon() },
             )
         }
     }
 
-    @Composable
-    private fun VideoBanner(modifier: Modifier = Modifier) {
-        val video by model.bannerVideoState.collectAsStateWithLifecycle()
-        val isVideoShown by model.isBannerVideoShown.collectAsStateWithLifecycle()
-
-        PredictionsVideoBanner(
-            video = video?.takeIf { isVideoShown && it.isMotionEnabled && !it.isFailed }?.surface,
-            onClick = ::openPredictions,
-            modifier = modifier,
-        )
-    }
-
-    private fun openPredictions() {
-        model.hideBannerVideo()
-        router.pushZooming(route = PolymarketFeatureEntry(), sourceKey = SHARED_TRANSITION_KEY)
-    }
-
     companion object {
         const val KEY = "predictions"
-        private const val SHARED_TRANSITION_KEY = "feed_predictions_block"
+        const val SHARED_TRANSITION_KEY = "feed_predictions_block"
     }
 }
 
