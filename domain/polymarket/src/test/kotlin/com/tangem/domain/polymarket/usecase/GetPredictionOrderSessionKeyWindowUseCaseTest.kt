@@ -16,7 +16,9 @@ import java.time.Duration
 
 internal class GetPredictionOrderSessionKeyWindowUseCaseTest {
 
-    private val router: PolymarketOrderSigningRouter = mockk()
+    private val router: PolymarketOrderSigningRouter = mockk {
+        coEvery { isOperationInFlight(any(), any()) } returns false
+    }
     private val sessionKeyStore: PolymarketSessionKeyStore = mockk()
     private val stateService: PolymarketSessionKeyStateService = mockk()
     private val tradingStore: PolymarketSessionKeyTradingStore = mockk {
@@ -92,6 +94,21 @@ internal class GetPredictionOrderSessionKeyWindowUseCaseTest {
         coEvery { router.sessionKeySigningWindow(USER_WALLET_ID) } returns null
         coEvery { sessionKeyStore.heldAddress(USER_WALLET_ID) } returns KEY
         every { tradingStore.isRefused(USER_WALLET_ID, KEY) } returns true
+
+        // Act
+        val actual = useCase(USER_WALLET_ID)
+
+        // Assert
+        assertThat(actual).isNull()
+        coVerify(exactly = 0) { stateService.refreshAndAwait(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN an operation on the held key runs WHEN invoke THEN no window without a refresh`() = runTest {
+        // Arrange
+        coEvery { router.sessionKeySigningWindow(USER_WALLET_ID) } returns null
+        coEvery { sessionKeyStore.heldAddress(USER_WALLET_ID) } returns KEY
+        coEvery { router.isOperationInFlight(USER_WALLET_ID, KEY) } returns true
 
         // Act
         val actual = useCase(USER_WALLET_ID)

@@ -34,13 +34,15 @@ class PolymarketOrderSigningRouter(
         if (!identity.address.equals(sessionKeyAddress, ignoreCase = true)) {
             return owner(reason = "the session credentials belong to another key")
         }
-        if (isOperationInFlight(userWalletId)) return PredictionOrderSigningRoute.Owner
+        if (isOperationInFlight(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress)) {
+            return PredictionOrderSigningRoute.Owner
+        }
 
         return PredictionOrderSigningRoute.Session(identity = identity)
     }
 
-    suspend fun isOperationInFlight(userWalletId: UserWalletId): Boolean {
-        val isInFlight = operationRunner.isInFlight(userWalletId)
+    suspend fun isOperationInFlight(userWalletId: UserWalletId, sessionKeyAddress: String): Boolean {
+        val isInFlight = operationRunner.isInFlight(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress)
         if (isInFlight) TangemLogger.i("The session key may not sign the Polymarket order: an own operation runs")
         return isInFlight
     }
@@ -82,7 +84,8 @@ class PolymarketOrderSigningRouter(
             clock = clock,
             readWallet = { polymarketRepository.getWalletStatusByWalletId(walletId = userWalletId.stringValue) },
         )
-        if (operationRunner.isInFlight(userWalletId)) {
+        val isInFlight = operationRunner.isInFlight(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress)
+        if (isInFlight) {
             return PolymarketSessionKeyTradability.Untradable(reason = "an own session key operation is in progress")
         }
         return tradability
