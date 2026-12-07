@@ -4,6 +4,7 @@ import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupp
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
+import com.tangem.domain.models.account.isAccountCreated
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
@@ -11,6 +12,8 @@ import com.tangem.domain.models.wallet.isMultiCurrency
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -62,9 +65,18 @@ class GetCollectiblesEntryUseCase @Inject constructor(
     private suspend fun readStatus(userWalletId: UserWalletId): CollectiblesAccountStatusValue? {
         return withTimeoutOrNull(ENTRY_READ_TIMEOUT) {
             collectiblesAccountRepository.awaitAccountsDocument(userWalletId)
-            collectiblesAccountStatusSupplier(userWalletId)
-                .firstOrNull { it !is CollectiblesAccountStatusValue.Loading }
-        } ?: collectiblesAccountStatusSupplier(userWalletId).firstOrNull()
+            entryStatus(userWalletId).firstOrNull { it !is CollectiblesAccountStatusValue.Loading }
+        } ?: entryStatus(userWalletId).firstOrNull()
+    }
+
+    /** A recorded account decides the entry on its own: the status stays loading until its balance is priced */
+    private fun entryStatus(userWalletId: UserWalletId): Flow<CollectiblesAccountStatusValue> {
+        return combine(
+            collectiblesAccountStatusSupplier(userWalletId),
+            collectiblesAccountRepository.getStatus(userWalletId),
+        ) { status, record ->
+            record?.takeIf { status is CollectiblesAccountStatusValue.Loading && it.isAccountCreated } ?: status
+        }
     }
 
     private fun UserWallet.isEligible(): Boolean = !isLocked && isMultiCurrency

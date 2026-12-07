@@ -45,6 +45,7 @@ internal class GetCollectiblesEntryUseCaseTest {
     fun resetMocks() {
         clearMocks(userWalletsListRepository, collectiblesAccountStatusSupplier, collectiblesAccountRepository)
         coEvery { collectiblesAccountRepository.awaitAccountsDocument(any()) } just Runs
+        every { collectiblesAccountRepository.getStatus(any()) } returns flowOf(null)
     }
 
     @ParameterizedTest
@@ -131,6 +132,39 @@ internal class GetCollectiblesEntryUseCaseTest {
 
         // Assert
         assertThat(actual).isEqualTo(main(WALLET_A))
+    }
+
+    @Test
+    fun `GIVEN a recorded account whose balance is still loading WHEN invoked THEN its main screen opens at once`() =
+        runTest {
+            // Arrange
+            stubSingleWallet()
+            every { collectiblesAccountStatusSupplier(WALLET_A) } returns
+                MutableStateFlow(CollectiblesAccountStatusValue.Loading)
+            every { collectiblesAccountRepository.getStatus(WALLET_A) } returns flowOf(ONBOARDED)
+
+            // Act
+            val actual = useCase()
+
+            // Assert
+            assertThat(actual).isEqualTo(main(WALLET_A))
+            assertThat(testScheduler.currentTime).isEqualTo(0)
+        }
+
+    @Test
+    fun `GIVEN an account only the backend lists WHEN its vault turns out missing THEN onboarding opens`() = runTest {
+        // Arrange
+        stubSingleWallet()
+        every { collectiblesAccountStatusSupplier(WALLET_A) } returns
+            flowOf(CollectiblesAccountStatusValue.Loading, CollectiblesAccountStatusValue.NotOnboarded)
+        every { collectiblesAccountRepository.getStatus(WALLET_A) } returns
+            flowOf(null, CollectiblesAccountStatusValue.NotOnboarded)
+
+        // Act
+        val actual = useCase()
+
+        // Assert
+        assertThat(actual).isEqualTo(onboarding(WALLET_A))
     }
 
     private fun stubSingleWallet() {
