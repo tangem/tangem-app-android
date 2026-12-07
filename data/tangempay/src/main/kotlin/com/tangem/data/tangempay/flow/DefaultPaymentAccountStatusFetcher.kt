@@ -181,12 +181,11 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
 
     private suspend fun CustomerInfo.mapToPaymentAccountStatus(userWalletId: UserWalletId): PaymentAccountStatusValue {
         val fiatRate = getTangemPayFiatRateUseCase()
-        val isDeactivated = paymentAccountProductInstance?.status == CustomerInfo.ProductInstance.Status.DEACTIVATED
         val isFormer = state == CustomerInfo.State.FORMER
         val multichainNetworkStatuses = tangemPayCurrencyFactory.createNetworkStatuses(userWalletId, networks, fiatRate)
         val resolved = resolveBalance(userWalletId)
         return when {
-            isDeactivated || isFormer -> {
+            isFormer -> {
                 PaymentAccountStatusValue.Deactivated(
                     source = resolved.source,
                     customerId = customerId,

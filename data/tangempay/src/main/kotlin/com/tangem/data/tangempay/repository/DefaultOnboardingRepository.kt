@@ -141,13 +141,8 @@ internal class DefaultOnboardingRepository @Inject constructor(
         return requestHelper.performRequest(userWalletId) { authHeader -> tangemPayApi.getCustomerMe(authHeader) }
             .flatMap { response ->
                 val result = response.result ?: return@flatMap TangemPayApiError.UnknownWithoutCode.left()
-                val productInstances = result.productInstances
-
-                val isDeactivated = productInstances.isNotEmpty() &&
-                    productInstances.all { it.status == CustomerMeResponse.ProductInstance.Status.DEACTIVATED }
-
                 val isFormer = result.state.let { CustomerInfo.State.fromString(it) } == CustomerInfo.State.FORMER
-                if (isDeactivated || isFormer) {
+                if (isFormer) {
                     tangemPayStorage.storeIsTangemPayDeactivated(userWalletId)
                 }
                 getCustomerInfo(userWalletId = userWalletId, response = result).right()

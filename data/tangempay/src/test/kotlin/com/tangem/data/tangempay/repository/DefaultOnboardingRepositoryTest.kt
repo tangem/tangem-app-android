@@ -203,6 +203,83 @@ internal class DefaultOnboardingRepositoryTest {
             // Assert
             verify(exactly = 0) { userPropertiesSender.onCustomerInfoFetched(any(), any()) }
         }
+
+        @Test
+        fun `GIVEN active customer and all instances deactivated WHEN getCustomerInfo THEN not marked deactivated`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(
+                    state = "ACTIVE",
+                    productInstances = listOf(
+                        productInstance(
+                            id = "pi_card",
+                            cardId = "card_1",
+                            specificationDataType = CustomerMeResponse.ProductInstance.SpecificationDataType.CARD,
+                        ),
+                        productInstance(
+                            id = "pi_account",
+                            cardId = null,
+                            specificationDataType = CustomerMeResponse.ProductInstance.SpecificationDataType.ACCOUNT,
+                        ),
+                    ),
+                )
+
+                // Act
+                repository.getCustomerInfo(USER_WALLET_ID)
+
+                // Assert
+                coVerify(exactly = 0) { tangemPayStorage.storeIsTangemPayDeactivated(any()) }
+            }
+
+        @Test
+        fun `GIVEN former customer WHEN getCustomerInfo THEN marked deactivated`() = runTest {
+            // Arrange
+            coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(
+                state = "FORMER",
+                productInstances = emptyList(),
+            )
+
+            // Act
+            repository.getCustomerInfo(USER_WALLET_ID)
+
+            // Assert
+            coVerify(exactly = 1) { tangemPayStorage.storeIsTangemPayDeactivated(USER_WALLET_ID) }
+        }
+
+        private fun customerMeResponse(
+            state: String,
+            productInstances: List<CustomerMeResponse.ProductInstance>,
+        ): ApiResponse<CustomerMeResponse> = ApiResponse.Success(
+            CustomerMeResponse(
+                result = CustomerMeResponse.Result(
+                    id = "customer",
+                    state = state,
+                    createdAt = "2026-10-29T10:00:00Z",
+                    paymentAccount = null,
+                    kyc = null,
+                    balance = null,
+                    productInstances = productInstances,
+                    cards = emptyList(),
+                ),
+            ),
+        )
+
+        private fun productInstance(
+            id: String,
+            cardId: String?,
+            specificationDataType: CustomerMeResponse.ProductInstance.SpecificationDataType,
+            status: CustomerMeResponse.ProductInstance.Status = CustomerMeResponse.ProductInstance.Status.DEACTIVATED,
+        ) = CustomerMeResponse.ProductInstance(
+            id = id,
+            cardId = cardId,
+            status = status,
+            updatedAt = "2026-10-29T10:00:00Z",
+            paymentAccountId = "pa_1",
+            displayName = null,
+            actualCardLimit = null,
+            adminCardLimit = null,
+            specificationDataType = specificationDataType,
+        )
     }
 
     @Nested
