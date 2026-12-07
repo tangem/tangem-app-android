@@ -1,7 +1,7 @@
 package com.tangem.domain.wallets.usecase
 
+import com.tangem.common.CompletionResult
 import com.tangem.common.card.FirmwareVersion
-import com.tangem.common.services.Result
 import com.tangem.domain.card.common.TwinCardNumber
 import com.tangem.domain.card.common.TwinsHelper
 import com.tangem.domain.models.ArtworkModel
@@ -42,8 +42,8 @@ class GetCardImageUseCase(
         )
 
         return when (result) {
-            is Result.Failure -> ArtworkModel(null, getFallbackArtworkUrl(cardId))
-            is Result.Success -> ArtworkModel(result.data, getFallbackArtworkUrl(cardId))
+            is CompletionResult.Failure -> ArtworkModel(null, getFallbackArtworkUrl(cardId))
+            is CompletionResult.Success -> ArtworkModel(result.data, getFallbackArtworkUrl(cardId))
         }
     }
 
