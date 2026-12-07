@@ -498,6 +498,18 @@ internal class TangemPayCustomerStateConverterTest {
             ),
         ),
         ConvertModel(
+            name = "eur: awaiting deposit",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                eur = eur(EUR_PROCESSING, MoneyAccountEur.Activation.Step.AWAITING_DEPOSIT),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Issuing(EurIssuing.Step.AWAITING_DEPOSIT),
+            ),
+        ),
+        ConvertModel(
             name = "eur: processing without step read as issuing",
             summary = summary(kycStatus = KycStatus.APPROVED, eur = eur(EUR_PROCESSING)),
             expected = accounts(

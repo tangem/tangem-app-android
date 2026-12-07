@@ -225,6 +225,7 @@ data class CustomerSummary(
 
             enum class Step {
                 AWAITING_KYC,
+                AWAITING_DEPOSIT,
                 AWAITING_TERMS_ACCEPTANCE,
                 AWAITING_VERIFICATION_ACTION,
                 AWAITING_WALLET_SIGNATURE,
@@ -235,6 +236,7 @@ data class CustomerSummary(
                 companion object {
                     fun fromString(value: String): Step = when (value.uppercase(Locale.US)) {
                         "AWAITING_KYC" -> AWAITING_KYC
+                        "AWAITING_DEPOSIT" -> AWAITING_DEPOSIT
                         "AWAITING_TERMS_ACCEPTANCE" -> AWAITING_TERMS_ACCEPTANCE
                         "AWAITING_VERIFICATION_ACTION" -> AWAITING_VERIFICATION_ACTION
                         "AWAITING_WALLET_SIGNATURE" -> AWAITING_WALLET_SIGNATURE

@@ -79,6 +79,7 @@ sealed interface MoneyAccountEurActivationState {
     data class Issuing(val step: Step) : MoneyAccountEurActivationState {
         enum class Step {
             AWAITING_ADDITIONAL_KYC,
+            AWAITING_DEPOSIT,
             AWAITING_TERMS_ACCEPTANCE,
             AWAITING_VERIFICATION_ACTION,
             AWAITING_WALLET_SIGNATURE,
