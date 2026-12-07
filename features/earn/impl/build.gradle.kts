@@ -79,6 +79,8 @@ dependencies {
 
     /** Other */
     implementation(deps.androidx.annotation)
+    // Opting in to media3's `@UnstableApi` takes androidx's own `OptIn`.
+    implementation(deps.androidx.annotation.experimental)
     implementation(deps.decompose)
     implementation(deps.decompose.ext.compose)
     implementation(deps.haze)
