@@ -159,8 +159,10 @@ internal class PolymarketOnboardingModel @Inject constructor(
                 return@launch
             }
 
+            // "Added" is this device's record only: the BFF may have demoted the account or a 401 dropped the
+            // credentials since, so the wallet passes the gate's own resolution rather than going straight to Main
             if (isAdded()) {
-                openFeed(userWalletId)
+                resolveEntry(userWalletId)
             } else {
                 params.walletContextActivator.activateWalletContext(userWalletId)
                 setUpAccount(userWalletId)

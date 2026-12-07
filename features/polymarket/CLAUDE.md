@@ -47,6 +47,9 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 
 - Opening the gate prompts for nothing (domain invariant 1). The one exception is the device-link sheet for a
   wallet known to be unlinked: a scan or unlock happens only on a tap there, and dismissing it closes the feature.
+  On the wallet-less Welcome (All Services) the sheet follows the user's tap instead, and dismissing it keeps
+  Welcome. A wallet chosen there that this device records as added still goes through `withoutPrompting`: Main
+  only for `Onboarded`, otherwise its Welcome or Reconnect.
 - Main repeats the link check on open and closes the feature on refusal. Inside the feature only a user action
   the BFF refuses with 403 `WALLET_NOT_AUTHORIZED` asks again, once, via `PolymarketWalletLinkRetry`; background
   work never asks.

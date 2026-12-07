@@ -1992,6 +1992,7 @@ internal class PolymarketOnboardingModelTest {
                 // Arrange
                 userWallets.value = listOf(onlyWallet())
                 coEvery { onboardedStore.isOnboardedSync(userWalletId) } returns true
+                gateResolves(PolymarketEntry.Onboarded)
                 val model = createModel(testScope = this, params = walletChoiceParams)
                 val sheet = FakeSlotHost(model.bottomSheetNavigation)
                 advanceUntilIdle()
@@ -2004,6 +2005,7 @@ internal class PolymarketOnboardingModelTest {
                 assertThat(sheet.configuration).isNull()
                 coVerifyOrder {
                     walletLinkGate.ensureLinked(userWalletId)
+                    resolvePolymarketEntryInteractor.withoutPrompting(userWalletId)
                     router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId), onComplete = any())
                 }
                 verify(exactly = 0) { runOnboardingUseCase(any(), any()) }
@@ -2088,6 +2090,7 @@ internal class PolymarketOnboardingModelTest {
         fun `GIVEN an added wallet WHEN it is chosen THEN it is linked AND its account opens without a run`() =
             runTest {
                 // Arrange
+                gateResolves(PolymarketEntry.Onboarded)
                 val model = createModel(testScope = this, params = walletChoiceParams)
                 advanceUntilIdle()
                 model.welcome().onActionClick()
@@ -2099,10 +2102,51 @@ internal class PolymarketOnboardingModelTest {
                 // Assert
                 coVerifyOrder {
                     walletLinkGate.ensureLinked(userWalletId)
+                    resolvePolymarketEntryInteractor.withoutPrompting(userWalletId)
                     router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId), onComplete = any())
                 }
                 coVerify(exactly = 0) { checkNewAccountAllowed(any()) }
                 verify(exactly = 0) { runOnboardingUseCase(any(), any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN an added wallet the BFF wants reconnected WHEN it is chosen THEN Reconnect is shown AND Main is not`() =
+            runTest {
+                // Arrange
+                gateResolves(PolymarketEntry.Reconnect)
+                val model = createModel(testScope = this, params = walletChoiceParams)
+                advanceUntilIdle()
+                model.welcome().onActionClick()
+
+                // Act
+                model.onWalletChosen(userWalletId = userWalletId, isAdded = true)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.reconnect().isInProgress).isFalse()
+                verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
+                verify(exactly = 0) { runOnboardingUseCase(any(), any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN an added wallet whose entry fails to resolve WHEN it is chosen THEN Welcome is idle AND a snackbar is sent`() =
+            runTest {
+                // Arrange
+                gateFails(PolymarketOnboardingError.Network)
+                val model = createModel(testScope = this, params = walletChoiceParams)
+                advanceUntilIdle()
+                model.welcome().onActionClick()
+
+                // Act
+                model.onWalletChosen(userWalletId = userWalletId, isAdded = true)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.welcome().isInProgress).isFalse()
+                verify(exactly = 1) { messageSender.send(ofType(SnackbarMessage::class)) }
+                verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
                 model.onDestroy()
             }
 
