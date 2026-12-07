@@ -93,6 +93,24 @@ internal class YieldModeRateSourceTest {
     }
 
     @Test
+    fun `GIVEN a token of a joint account WHEN rates THEN no entry for it`() = runTest {
+        // Arrange
+        val jointToken = secondAccountOf(token)
+        val accountList: AccountStatusList = mockk {
+            every { flattenCurrencies() } returns listOf(currencyStatus(token), currencyStatus(jointToken))
+            every { flattenPersonalCurrencies() } returns listOf(currencyStatus(token))
+        }
+        every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList)
+        every { yieldSupplyApyFlowUseCase() } returns flowOf(apy)
+
+        // Act
+        val actual = source.rates(userWalletId).first()
+
+        // Assert
+        assertThat(actual.keys).containsExactly(token.id)
+    }
+
+    @Test
     fun `GIVEN no accounts WHEN rates THEN empty map`() = runTest {
         // Arrange
         every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList())
@@ -142,7 +160,7 @@ internal class YieldModeRateSourceTest {
     }
 
     private fun accountList(vararg statuses: CryptoCurrencyStatus): AccountStatusList = mockk {
-        every { flattenCurrencies() } returns statuses.toList()
+        every { flattenPersonalCurrencies() } returns statuses.toList()
     }
 
     private fun secondAccountOf(token: CryptoCurrency.Token): CryptoCurrency.Token = token.copy(

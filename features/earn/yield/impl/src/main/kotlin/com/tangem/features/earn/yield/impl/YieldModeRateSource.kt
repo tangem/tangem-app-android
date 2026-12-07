@@ -27,7 +27,8 @@ internal class YieldModeRateSource @Inject constructor(
     override val badgeAccent: EarnBadgeAccent = EarnBadgeAccent.Success
 
     override fun rates(userWalletId: UserWalletId): Flow<Map<CryptoCurrency.ID, EarnRateEntry>> = combine(
-        flow = accountStatusListSupplier(userWalletId).map { it.flattenCurrencies() },
+        // Yield Mode of a joint account is not entered from Earn: its route leads to the flow of a single signer
+        flow = accountStatusListSupplier(userWalletId).map { it.flattenPersonalCurrencies() },
         flow2 = yieldSupplyApyFlowUseCase(),
     ) { statuses, apyByKey ->
         statuses.mapNotNull { status ->
