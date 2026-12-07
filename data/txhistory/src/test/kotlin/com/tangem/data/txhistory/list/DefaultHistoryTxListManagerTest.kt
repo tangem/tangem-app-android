@@ -17,6 +17,7 @@ import com.tangem.domain.express.ExpressServiceFetcher
 import com.tangem.domain.express.models.ExpressAsset
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -115,7 +116,7 @@ internal class DefaultHistoryTxListManagerTest {
 
         // Defaults: not a crypto portfolio, not a money account, not a payment account, express available.
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns none()
-        coEvery { moneyAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns null
+        coEvery { moneyAccountStatusSupplier.getSyncOrNull(any(), any()) } returns null
         coEvery { paymentAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns null
         coEvery { txHistoryItemsCountUseCase(any(), any()) } returns 5.right()
         coEvery { expressServiceFetcher.getOrFetch(any(), any()) } returns asset(exchange = true, onramp = false).right()
@@ -130,8 +131,10 @@ internal class DefaultHistoryTxListManagerTest {
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns
             if (model.isCryptoPortfolio) mockk<AccountCryptoCurrencyStatus>().some() else none()
         model.itemsCount?.let { coEvery { txHistoryItemsCountUseCase(any(), any()) } returns it }
-        coEvery { moneyAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns
-            if (model.isMoneyAccount) moneyAccountStatusHoldingCurrency() else null
+        if (model.isMoneyAccount) {
+            coEvery { moneyAccountStatusSupplier.getSyncOrNull(any(), model.moneyAccountCurrency) } returns
+                moneyAccountStatusHoldingCurrency(model.moneyAccountCurrency)
+        }
         coEvery { paymentAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns
             if (model.isPayment) paymentAccountStatusHoldingCurrency() else null
         every { networkConnectionManager.isOnlineSync } returns model.isOnline
@@ -171,6 +174,14 @@ internal class DefaultHistoryTxListManagerTest {
             name = "money account with tx history",
             isCryptoPortfolio = false,
             isMoneyAccount = true,
+            itemsCount = 5.right(),
+            expected = OnChainSource.BSDK,
+        ),
+        ResolutionModel(
+            name = "eur money account with tx history",
+            isCryptoPortfolio = false,
+            isMoneyAccount = true,
+            moneyAccountCurrency = MoneyAccountCurrency.EUR,
             itemsCount = 5.right(),
             expected = OnChainSource.BSDK,
         ),
@@ -224,8 +235,8 @@ internal class DefaultHistoryTxListManagerTest {
     fun `GIVEN items count fails WHEN offline cache not applicable THEN Error`(model: CacheNotApplicableModel) =
         runTest {
             // Arrange
-            coEvery { moneyAccountStatusSupplier.getSyncOrNull(any<UserWalletId>()) } returns
-                moneyAccountStatusHoldingCurrency()
+            coEvery { moneyAccountStatusSupplier.getSyncOrNull(any(), MoneyAccountCurrency.USD) } returns
+                moneyAccountStatusHoldingCurrency(MoneyAccountCurrency.USD)
             coEvery { txHistoryItemsCountUseCase(any(), any()) } returns
                 Either.Left(TxHistoryStateError.DataError(RuntimeException("count")))
             every { networkConnectionManager.isOnlineSync } returns model.isOnline
@@ -522,8 +533,8 @@ internal class DefaultHistoryTxListManagerTest {
         }
     }
 
-    private fun moneyAccountStatusHoldingCurrency() = AccountStatus.Money(
-        account = Account.Money(userWalletId = userWalletId),
+    private fun moneyAccountStatusHoldingCurrency(moneyCurrency: MoneyAccountCurrency) = AccountStatus.Money(
+        account = Account.Money(userWalletId = userWalletId, currency = moneyCurrency),
         value = mockk<MoneyAccountStatusValue.Account.Active> {
             every { cryptoCurrency.id } returns currency.id
             every { cryptoCurrencyStatus } returns mockk()
@@ -550,6 +561,7 @@ internal class DefaultHistoryTxListManagerTest {
         val isCryptoPortfolio: Boolean,
         val itemsCount: Either<TxHistoryStateError, Int>? = null,
         val isMoneyAccount: Boolean = false,
+        val moneyAccountCurrency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
         val isPayment: Boolean = false,
         val isOnline: Boolean = true,
         val shouldUseCacheWhenOffline: Boolean = false,

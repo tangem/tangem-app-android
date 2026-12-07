@@ -185,7 +185,7 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     override fun onMoneyAccountClicked(userWalletId: UserWalletId) {
         params.callback.onMoneyAccountOpened(userWalletId = userWalletId)
-        router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId))
+        router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId, currency = params.currency))
     }
 
     fun onBottomSheetShown() {

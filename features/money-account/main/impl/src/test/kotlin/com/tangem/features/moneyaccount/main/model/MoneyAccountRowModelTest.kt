@@ -284,7 +284,7 @@ internal class MoneyAccountRowModelTest {
     }
 
     @Test
-    fun `GIVEN active eur account WHEN row clicked THEN account opening reported and details opened`() = runTest {
+    fun `GIVEN active eur account WHEN row clicked THEN account opening reported and eur details opened`() = runTest {
         // Arrange
         every { singleAccountStatusListSupplier(userWalletId) } returns flowOf(
             accountStatusList(moneyStatus(currency = MoneyAccountCurrency.EUR, value = activeValue())),
@@ -301,7 +301,10 @@ internal class MoneyAccountRowModelTest {
         // Assert
         verifyOrder {
             callback.onMoneyAccountOpened(userWalletId = userWalletId)
-            router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId), any())
+            router.push(
+                MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId, currency = MoneyAccountCurrency.EUR),
+                any(),
+            )
         }
         model.onDestroy()
     }

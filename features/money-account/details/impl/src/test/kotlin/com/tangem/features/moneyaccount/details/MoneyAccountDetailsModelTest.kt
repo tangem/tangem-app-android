@@ -200,6 +200,64 @@ internal class MoneyAccountDetailsModelTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AccountCurrency {
+
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN account currency WHEN model created THEN title and network follow the currency`(
+            model: CurrencyModel,
+        ) = runTest {
+            // Act
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(detailsModel.uiState.value.title).isEqualTo(model.expectedTitle)
+            assertThat(detailsModel.uiState.value.subtitle).isEqualTo(model.expectedSubtitle)
+            detailsModel.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN account currency WHEN add funds clicked THEN options sheet opens for the currency product`(
+            model: CurrencyModel,
+        ) = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            val openedSheets = detailsModel.bottomSheetNavigation.trackSlot()
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.uiState.value.onAddFundsClick()
+
+            // Assert
+            assertThat(openedSheets).containsExactly(
+                MoneyAccountDetailsNavigation.AddFundsOptions(
+                    depositAddress = DEPOSIT_ADDRESS,
+                    product = model.expectedProduct,
+                ),
+            )
+            detailsModel.onDestroy()
+        }
+
+        private fun provideCurrencyModels() = listOf(
+            CurrencyModel(
+                currency = MoneyAccountCurrency.USD,
+                expectedTitle = resourceReference(R.string.virtual_account_title),
+                expectedSubtitle = resourceReference(R.string.tangempay_usdc_on_polygon_network),
+                expectedProduct = TangemPayProduct.BANKING_ACCOUNT,
+            ),
+            CurrencyModel(
+                currency = MoneyAccountCurrency.EUR,
+                expectedTitle = resourceReference(R.string.money_account_eur_main_name),
+                expectedSubtitle = resourceReference(R.string.tangempay_eurc_on_base_network),
+                expectedProduct = TangemPayProduct.BANKING_ACCOUNT_EUR,
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class AddFunds {
 
         @ParameterizedTest
@@ -1765,16 +1823,20 @@ internal class MoneyAccountDetailsModelTest {
         clearMocks(moneyAccountStatusFetcher, answers = false)
     }
 
-    private fun TestScope.createModel(status: MoneyAccountStatusValue, isOpenedFromKycPush: Boolean = false) =
-        createModel(statuses = flowOf(status), isOpenedFromKycPush = isOpenedFromKycPush)
+    private fun TestScope.createModel(
+        status: MoneyAccountStatusValue,
+        isOpenedFromKycPush: Boolean = false,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ) = createModel(statuses = flowOf(status), isOpenedFromKycPush = isOpenedFromKycPush, currency = currency)
 
     private fun TestScope.createModel(
         statuses: Flow<MoneyAccountStatusValue>,
         isOpenedFromKycPush: Boolean = false,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
     ): MoneyAccountDetailsModel {
-        every { moneyAccountStatusSupplier(userWalletId, MoneyAccountCurrency.USD) } returns statuses.map { status ->
+        every { moneyAccountStatusSupplier(userWalletId, currency) } returns statuses.map { status ->
             AccountStatus.Money(
-                account = Account.Money(userWalletId = userWalletId, currency = MoneyAccountCurrency.USD),
+                account = Account.Money(userWalletId = userWalletId, currency = currency),
                 value = status,
             )
         }
@@ -1783,6 +1845,7 @@ internal class MoneyAccountDetailsModelTest {
                 MoneyAccountDetailsComponent.Params(
                     userWalletId = userWalletId,
                     isOpenedFromKycPush = isOpenedFromKycPush,
+                    currency = currency,
                 ),
             ),
             moneyAccountStatusSupplier = moneyAccountStatusSupplier,
@@ -1816,6 +1879,13 @@ internal class MoneyAccountDetailsModelTest {
     )
 
     data class AddFundsModel(val balance: MoneyAccountStatusValue.Balance?, val expectedDepositAddress: String?)
+
+    data class CurrencyModel(
+        val currency: MoneyAccountCurrency,
+        val expectedTitle: TextReference,
+        val expectedSubtitle: TextReference,
+        val expectedProduct: TangemPayProduct,
+    )
 
     enum class SupportEntryPoint { ACCOUNT_MENU, BANK_DETAILS_ERROR }
 
