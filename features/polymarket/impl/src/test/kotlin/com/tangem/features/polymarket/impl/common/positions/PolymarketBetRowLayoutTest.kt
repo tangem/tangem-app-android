@@ -94,8 +94,38 @@ internal class PolymarketBetRowLayoutTest {
         val placement = resolveBetRowPlacement(maxWidth = Int.MAX_VALUE, sizes = sizes, gaps = gaps)
 
         // Assert
-        assertThat(placement.width).isEqualTo(286)
-        assertThat(placement.height).isEqualTo(36)
-        assertThat(placement.action).isEqualTo(IntOffset(x = 166, y = 4))
+        assertThat(placement).isEqualTo(
+            BetRowPlacement(
+                width = 286,
+                height = 36,
+                bubble = IntOffset(x = 0, y = 4),
+                metrics = IntOffset(x = 54, y = 0),
+                action = IntOffset(x = 166, y = 4),
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN action taller than bubble and metrics in one row WHEN resolved THEN left group centers vertically`() {
+        // Arrange
+        val sizes = BetRowSizes(
+            bubble = IntSize(width = 50, height = 24),
+            metrics = IntSize(width = 100, height = 28),
+            action = IntSize(width = 120, height = 40),
+        )
+
+        // Act
+        val placement = resolveBetRowPlacement(maxWidth = 300, sizes = sizes, gaps = gaps)
+
+        // Assert
+        assertThat(placement).isEqualTo(
+            BetRowPlacement(
+                width = 300,
+                height = 40,
+                bubble = IntOffset(x = 0, y = 10),
+                metrics = IntOffset(x = 54, y = 6),
+                action = IntOffset(x = 180, y = 0),
+            ),
+        )
     }
 }
