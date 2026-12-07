@@ -24,13 +24,13 @@ import dagger.assisted.AssistedInject
 import kotlinx.serialization.Serializable
 
 /** The intro gives its place to the list, so closing or going back from the list lands where Earn was opened from. */
-@RemoveWithToggle(
-    toggleName = "TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED",
-    description = "Keep only the intro: drop the stack, the List step and the list factory",
-)
 internal class DefaultEarnTypeComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted private val params: EarnTypeComponent.Params,
+    @RemoveWithToggle(
+        toggleName = "TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED",
+        description = "Keep the component and its binding; Content draws EarnTypeIntroComponent alone",
+    )
     private val listComponentFactory: EarnTypeListComponent.Factory,
 ) : EarnTypeComponent, AppComponentContext by context {
 
@@ -63,6 +63,10 @@ internal class DefaultEarnTypeComponent @AssistedInject constructor(
         Step.List -> listComponentFactory.create(context = childByContext(componentContext), params = params)
     }
 
+    @RemoveWithToggle(
+        toggleName = "TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED",
+        description = "Drop the stack with its steps; keep the component, which then hosts only the intro",
+    )
     @Serializable
     private sealed interface Step {
         @Serializable
