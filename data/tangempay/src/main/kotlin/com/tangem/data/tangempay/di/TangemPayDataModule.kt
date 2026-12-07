@@ -287,6 +287,14 @@ internal interface TangemPayDataModule {
 
         @Provides
         @Singleton
+        fun provideProduceTangemPayHotInitialDataUseCase(
+            repository: OnboardingRepository,
+        ): ProduceTangemPayHotInitialDataUseCase {
+            return ProduceTangemPayHotInitialDataUseCase(repository = repository)
+        }
+
+        @Provides
+        @Singleton
         fun provideIsTangemPaySyncRequiredUseCase(
             paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
             paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
