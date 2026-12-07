@@ -54,7 +54,7 @@ internal class TokenPriceUMConverterTest {
 
         // Assert
         assertThat(actual.periodCaption).isEqualTo(captionFor("Nov 23"))
-        assertThat(actual.change).isEqualTo(TokenPriceUM.Change(text = "-3.00%", type = PriceChangeType.DOWN))
+        assertThat(actual.change).isEqualTo(TokenPriceUM.Change(text = "3.00%", type = PriceChangeType.DOWN))
     }
 
     @Test

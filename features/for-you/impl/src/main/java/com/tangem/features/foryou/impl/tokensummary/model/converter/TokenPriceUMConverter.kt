@@ -44,7 +44,7 @@ internal class TokenPriceUMConverter(
             ),
             change = change?.let { changePercent ->
                 TokenPriceUM.Change(
-                    text = changePercent.format { percent(withoutSign = false) },
+                    text = changePercent.format { percent() },
                     type = PriceChangeType.fromBigDecimal(changePercent),
                 )
             },
