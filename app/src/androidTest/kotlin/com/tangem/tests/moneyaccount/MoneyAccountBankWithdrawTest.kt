@@ -248,15 +248,12 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
     }
 
     @AllureId("13374")
-    @DisplayName("Money account: a new bank recipient is added through the form up to the confirmation")
+    @DisplayName("Money account: the new bank recipient form validates fields and keeps them after going back")
     @Test
     fun newBankRecipientThroughFormTest() {
         val amount = "1"
-        val balance = "$25"
-        val sendTotal = "$2.51"
         val invalidRoutingNumber = "12345"
         val routingNumberError = getResourceString(CoreResR.string.tangempay_withdraw_bank_field_error_routing_number)
-        val feesFooter = getResourceString(CoreResR.string.money_account_send_fees_footer, achRoute.title)
         val recipientFields = listOf(
             TangemPayBankWithdrawField.AccountNumber,
             TangemPayBankWithdrawField.RoutingNumber,
@@ -277,7 +274,6 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
 
         setupHooks().run {
             step("Set WireMock scenarios for a Money account bank transfer") { setMoneyAccountBankWithdrawScenarios() }
-            val routeCountBefore = countMoneyAccountBankWithdrawRoutes()
             step("Open 'Money account' screen") { openMoneyAccount() }
             step("Open 'Send' hub") { openMoneyAccountSendHub() }
             step("Click on 'To personal account' button") { openTangemPayBankWithdrawToPersonalAccount() }
@@ -397,9 +393,28 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
                     }
                 }
             }
-            step("Fill in bank details of '${EMILY.bankName}'") { fillTangemPayBankDetails(EMILY) }
-            step("Assert 'Confirm transfer' screen is displayed") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { title.assertIsDisplayed() } }
+        }
+    }
+
+    @AllureId("15561")
+    @DisplayName("Money account: Confirm transfer shows the new recipient details and no recent recipient is kept without paying")
+    @Test
+    fun newBankRecipientConfirmationWithoutPayTest() {
+        val amount = "1"
+        val balance = "$25"
+        val sendTotal = "$2.51"
+        val feesFooter = getResourceString(CoreResR.string.money_account_send_fees_footer, achRoute.title)
+
+        setupHooks().run {
+            step("Set WireMock scenarios for a Money account bank transfer") { setMoneyAccountBankWithdrawScenarios() }
+            val routeCountBefore = countMoneyAccountBankWithdrawRoutes()
+            step("Open 'Money account' screen") { openMoneyAccount() }
+            step("Open 'Send' hub") { openMoneyAccountSendHub() }
+            step("Click on 'To personal account' button") { openTangemPayBankWithdrawToPersonalAccount() }
+            step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
+            step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
+            step("Fill in new recipient '${EMILY.fullName}' with '$checkingAccount' account") {
+                fillTangemPayNewBankRecipient(ownAccount, checkingAccount, EMILY)
             }
             step("Assert amount '$$amount' and balance '$balance' are displayed") {
                 onTangemPayBankWithdrawPreviewScreen { amountCard("$$amount", balance).assertIsDisplayed() }
