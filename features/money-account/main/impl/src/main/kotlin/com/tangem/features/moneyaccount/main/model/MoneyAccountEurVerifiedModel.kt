@@ -77,7 +77,7 @@ internal class MoneyAccountEurVerifiedModel @Inject constructor(
                     }
                 }
                 .onLeft {
-                    uiState.update { it.copy(isActivationInProgress = false) }
+                    uiState.update { state -> state.copy(isActivationInProgress = false) }
                     showErrorDialog()
                 }
         }.saveIn(activationJobHolder)
