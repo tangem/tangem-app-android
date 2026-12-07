@@ -48,6 +48,11 @@ data class PostalAddress(
     val countryCode: String,
 )
 
-enum class BankRail { ACH, WIRE, SPEI }
+/**
+ * ACH and WIRE pay US accounts and SPEI Mexican ones, all from the USD account. SEPA pays IBANs from the EUR account,
+ * whose saved recipients `GET /account/bank-accounts` returns only for `rail=SEPA`: any other rail, or none, lists
+ * the USD account's.
+ */
+enum class BankRail { ACH, WIRE, SPEI, SEPA }
 
 enum class BankAccountType { CHECKING, SAVINGS }

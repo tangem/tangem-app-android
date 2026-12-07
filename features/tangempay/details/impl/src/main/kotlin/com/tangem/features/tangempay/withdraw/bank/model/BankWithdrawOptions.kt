@@ -23,10 +23,10 @@ internal data class BankWithdrawOptions(
     val isLimitedPerRail: Boolean,
 ) {
 
-    fun destinationsFor(recipientRail: BankRail?): List<OfframpDestination> = if (recipientRail == BankRail.SPEI) {
-        destinations.filter { it.rail == BankRail.SPEI }
-    } else {
-        destinations.filterNot { it.rail == BankRail.SPEI }
+    /** ACH and wire pay the same US account, so a recipient of either, or of an unknown rail, can take both. */
+    fun destinationsFor(recipientRail: BankRail?): List<OfframpDestination> = when (recipientRail) {
+        BankRail.SPEI, BankRail.SEPA -> destinations.filter { it.rail == recipientRail }
+        BankRail.ACH, BankRail.WIRE, null -> destinations.filter { it.rail == BankRail.ACH || it.rail == BankRail.WIRE }
     }
 
     fun canPay(account: BankAccount): Boolean = destinationsFor(account.details.rail).isNotEmpty()
