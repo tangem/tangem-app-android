@@ -24,6 +24,7 @@ import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
 import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
+import com.tangem.domain.jointaccount.safe.JointOperationCallsReader
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
@@ -46,6 +47,7 @@ class CreateJointOperationUseCase(
     private val compositionChecker: SafeCompositionChecker,
     private val networkReader: JointNetworkReader,
     private val payloadFactory: JointOperationPayloadFactory,
+    private val callsReader: JointOperationCallsReader,
     private val blockaidGate: JointOperationBlockaidGate,
     private val ownerAddressResolver: JointOwnerAddressResolver,
     private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
@@ -353,11 +355,13 @@ class CreateJointOperationUseCase(
 
     private fun JointOperation.isCreatedBy(ownerAddress: String?, call: SafeInnerCall?): Boolean {
         if (ownerAddress == null || call == null) return false
+        // A withdraw of the fee is left out: its amount differs from one attempt to another
+        val carried = callsReader.readOwnCall(safeTx) ?: return false
 
         return initiator.equals(ownerAddress, ignoreCase = true) &&
-            safeTx.to.equals(call.to, ignoreCase = true) &&
-            safeTx.value == call.value &&
-            safeTx.data.removePrefix(HEX_PREFIX).equals(call.data.removePrefix(HEX_PREFIX), ignoreCase = true)
+            carried.to.equals(call.to, ignoreCase = true) &&
+            carried.value == call.value &&
+            carried.data.removePrefix(HEX_PREFIX).equals(call.data.removePrefix(HEX_PREFIX), ignoreCase = true)
     }
 
     private fun toCreateError(error: JointOperationSigningError): JointOperationCreateError = when (error) {

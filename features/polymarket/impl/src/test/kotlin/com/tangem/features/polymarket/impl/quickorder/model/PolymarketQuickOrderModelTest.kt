@@ -30,6 +30,7 @@ import com.tangem.domain.polymarket.model.PredictionOrderState
 import com.tangem.domain.polymarket.model.PredictionOrderStatus
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
+import com.tangem.domain.polymarket.usecase.GetPredictionLiveBuyTermsUseCase
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
@@ -929,7 +930,10 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             quoteEngineFactory = createQuoteEngineFactory(dispatchers = dispatchers),
             orderSubmitterFactory = createOrderSubmitterFactory(testScope = this, dispatchers = dispatchers),
             buttonStyleFactory = createButtonStyleFactory(dispatchers = dispatchers),
-            liveBuyPricing = PolymarketQuickBuyPricing(marketData, liveQuotes, getQuoteUseCase) { nowMillis },
+            liveBuyPricing = PolymarketQuickBuyPricing(
+                liveQuotes = liveQuotes,
+                getLiveBuyTerms = GetPredictionLiveBuyTermsUseCase(repository = marketData, getQuote = getQuoteUseCase),
+            ) { nowMillis },
             quoteFreshness = createQuoteFreshness(),
             analyticsEventHandler = analyticsEventHandler,
         ).also(models::add)

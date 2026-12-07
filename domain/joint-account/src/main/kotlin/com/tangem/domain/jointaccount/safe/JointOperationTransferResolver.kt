@@ -15,7 +15,10 @@ import com.tangem.domain.models.network.Network
  * with, so nothing reaches the screen that [com.tangem.domain.jointaccount.verifier.JointOperationVerifier] would
  * refuse to sign.
  */
-class JointOperationTransferResolver(private val payloadCodec: JointTransferPayloadCodec) {
+class JointOperationTransferResolver(
+    private val payloadCodec: JointTransferPayloadCodec,
+    private val callsReader: JointOperationCallsReader,
+) {
 
     fun resolve(
         safeTx: SafeTx,
@@ -23,19 +26,32 @@ class JointOperationTransferResolver(private val payloadCodec: JointTransferPayl
         network: Network,
         safeAddress: String,
     ): JointOperationTransfer? {
-        if (safeTx.operation != SafeTx.OPERATION_CALL) return null
-        if (safeTx.to.equals(safeAddress, ignoreCase = true)) return null
+        val calls = callsReader.read(safeTx) ?: return null
+        val call = calls.own.singleOrNull() ?: return null
+        if (call.to.equals(safeAddress, ignoreCase = true)) return null
 
-        return when (val intent = payloadCodec.decode(safeTx)) {
+        // The codec reads a plain call, which is what the transfer is once the withdraw of the fee is set apart
+        val transferTx = safeTx.copy(
+            to = call.to,
+            value = call.value,
+            data = call.data,
+            operation = SafeTx.OPERATION_CALL,
+        )
+
+        return when (val intent = payloadCodec.decode(transferTx)) {
             is JointTransferIntent.Native -> currencies
                 .firstOrNull { it is CryptoCurrency.Coin && it.network == network }
-                ?.let { coin -> JointOperationTransfer(currency = coin, intent = intent) }
+                ?.let { coin ->
+                    JointOperationTransfer(currency = coin, intent = intent, feeWithdraw = calls.feeWithdraw)
+                }
             is JointTransferIntent.Erc20 -> currencies
                 .filterIsInstance<CryptoCurrency.Token>()
                 .firstOrNull { token ->
                     token.network == network && token.contractAddress.equals(intent.tokenContract, ignoreCase = true)
                 }
-                ?.let { token -> JointOperationTransfer(currency = token, intent = intent) }
+                ?.let { token ->
+                    JointOperationTransfer(currency = token, intent = intent, feeWithdraw = calls.feeWithdraw)
+                }
             null -> null
         }
     }

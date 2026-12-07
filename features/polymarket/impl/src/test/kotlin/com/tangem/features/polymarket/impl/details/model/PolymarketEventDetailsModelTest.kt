@@ -49,9 +49,11 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketEventDetailsModelTest {
@@ -65,6 +67,11 @@ internal class PolymarketEventDetailsModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private var model: PolymarketEventDetailsModel? = null
+
+    @BeforeEach
+    fun stubPriceHistory() {
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } returns emptyMap()
+    }
 
     @Test
     fun `GIVEN a displayed source WHEN refresh removes it THEN the source row disappears`() = runTest {
@@ -132,15 +139,13 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @ParameterizedTest
-    @CsvSource("true, false", "true, true", "false, true", "false, false")
-    fun `GIVEN toggles WHEN an event is shown THEN the chart and its history follow the event charts toggle alone`(
-        eventChartsEnabled: Boolean,
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN phase two toggle WHEN an event is shown THEN the chart and its history are loaded`(
         phaseTwoEnabled: Boolean,
     ) = runTest {
         // Arrange
         coEvery { getEventUseCase(any(), eventId = "event-1") } returns createEvent().right()
-        coEvery { getPriceHistoryUseCase(any(), any(), any()) } returns emptyMap()
-        val model = createModel(this, eventChartsEnabled = eventChartsEnabled, phaseTwoEnabled = phaseTwoEnabled)
+        val model = createModel(this, phaseTwoEnabled = phaseTwoEnabled)
 
         // Act
         model.onResume()
@@ -149,8 +154,8 @@ internal class PolymarketEventDetailsModelTest {
         model.onDestroy()
 
         // Assert
-        assertThat(isChartShown).isEqualTo(eventChartsEnabled)
-        coVerify(exactly = if (eventChartsEnabled) 1 else 0) { getPriceHistoryUseCase(any(), any(), any()) }
+        assertThat(isChartShown).isTrue()
+        coVerify(exactly = 1) { getPriceHistoryUseCase(any(), any(), any()) }
     }
 
     @Test
@@ -158,8 +163,7 @@ internal class PolymarketEventDetailsModelTest {
         // Arrange
         val match = createEvent().copy(eventType = "basketball", gameId = "game-1", teams = createSoccerMatchTeams())
         coEvery { getEventUseCase(any(), eventId = "event-1") } returns match.right()
-        coEvery { getPriceHistoryUseCase(any(), any(), any()) } returns emptyMap()
-        val model = createModel(this, eventChartsEnabled = true)
+        val model = createModel(this)
 
         // Act
         model.onResume()
@@ -818,7 +822,6 @@ internal class PolymarketEventDetailsModelTest {
         categoryLabel: String? = null,
         analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
         isAnalyticsOpenedReported: Boolean = false,
-        eventChartsEnabled: Boolean = false,
         phaseTwoEnabled: Boolean = false,
         soccerMatchEnabled: Boolean = phaseTwoEnabled,
         americanFootballMatchEnabled: Boolean = false,
@@ -848,7 +851,6 @@ internal class PolymarketEventDetailsModelTest {
                 every { isPolymarketSoccerMatchEnabled } returns soccerMatchEnabled
                 every { isPolymarketAmericanFootballMatchEnabled } returns americanFootballMatchEnabled
                 every { isPolymarketCryptoUpDownEnabled } returns cryptoUpDownEnabled
-                every { isPolymarketEventChartsEnabled } returns eventChartsEnabled
             },
             getPriceHistoryUseCase = getPriceHistoryUseCase,
             currentTimeProvider = { testScope.testScheduler.currentTime },

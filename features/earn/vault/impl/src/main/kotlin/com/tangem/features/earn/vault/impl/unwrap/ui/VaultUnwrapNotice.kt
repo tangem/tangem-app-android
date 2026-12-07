@@ -46,8 +46,10 @@ private fun VaultUnwrapNoticePreview() {
     TangemThemePreviewRedesign {
         VaultUnwrapNotice(
             state = VaultUnwrapNoticeUM.Shown(
-                title = VaultUnwrapTexts.noticeTitle("ETH"),
-                description = stringReference("0.0050 WETH ($17.55) is in your wallet. Unwrap it to ETH"),
+                title = VaultUnwrapTexts.noticeTitle("WETH"),
+                description = stringReference(
+                    "0.0050 WETH ($17.55) is in your wallet. Unwrap it to ETH with one card tap.",
+                ),
                 icon = CurrencyIconState.Locked,
                 onUnwrapClick = {},
                 onCloseClick = {},

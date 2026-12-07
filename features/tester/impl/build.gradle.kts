@@ -81,6 +81,7 @@ dependencies {
 
     /** Core modules */
     api(projects.core.configToggles)
+    implementation(projects.core.analytics)
     implementation(projects.core.local)
     implementation(projects.core.remote)
     implementation(projects.core.decompose)
@@ -104,6 +105,7 @@ dependencies {
     implementation(projects.features.hotWallet.api)
     implementation(projects.features.pushNotifications.api)
     implementation(projects.features.polymarket.impl)
+    implementation(projects.store.features.adOffer.api)
 
     /* SDK */
     implementation(tangemDeps.blockchain)

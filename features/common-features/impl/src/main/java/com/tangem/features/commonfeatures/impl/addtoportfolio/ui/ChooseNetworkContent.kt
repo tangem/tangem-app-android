@@ -28,11 +28,9 @@ import com.tangem.core.ui.components.label.entity.LabelStyle
 import com.tangem.core.ui.components.label.entity.LabelUM
 import com.tangem.core.ui.components.rows.BlockchainRow
 import com.tangem.core.ui.components.rows.model.BlockchainRowUM
-import com.tangem.core.ui.ds.badge.TangemBadge
-import com.tangem.core.ui.ds.badge.TangemBadgeShape
-import com.tangem.core.ui.ds.badge.TangemBadgeSize
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -132,8 +130,8 @@ internal fun ChooseNetworkContentV2(state: ChooseNetworkUM, modifier: Modifier =
                                     .layoutId(layoutId = TangemRowLayoutId.TAIL)
                                     .padding(start = 8.dp),
                                 text = resourceReference(R.string.common_added),
-                                size = TangemBadgeSize.X6,
-                                shape = TangemBadgeShape.Rounded,
+                                variant = TangemBadge.Variant.Solid,
+                                size = TangemBadge.Size.X6,
                             )
                         }
                     },

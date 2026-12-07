@@ -6,8 +6,8 @@ import com.tangem.blockchainsdk.utils.NEW_POLYGON_NAME
 import com.tangem.blockchainsdk.utils.OLD_POLYGON_NAME
 import com.tangem.blockchainsdk.utils.fromNetworkId
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
 import com.tangem.data.common.account.WalletAccountsFetcher
+import com.tangem.data.onramp.analytics.HotTokenErrorAnalyticsEvent
 import com.tangem.data.onramp.converters.HotCryptoCurrencyConverter
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.datasource.api.common.response.getOrThrow
@@ -125,7 +125,7 @@ internal class DefaultHotCryptoRepository(
 
                 val httpException = throwable as? ApiResponseError.HttpException
                 analyticsEventHandler.send(
-                    event = MainScreenAnalyticsEvent.HotTokenError(
+                    event = HotTokenErrorAnalyticsEvent(
                         errorCode = httpException?.code?.numericCode?.toString().orEmpty(),
                     ),
                 )

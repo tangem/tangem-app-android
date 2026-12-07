@@ -81,13 +81,17 @@ internal class FeedTopBlocksComponent(
             isOnScreen = blocksOnScreen.map { keys -> PredictionsBlockComponent.KEY in keys },
             isRowSettled = isRowSettled,
         ),
-        CollectiblesBlockComponent(
-            context = child(key = CollectiblesBlockComponent.KEY),
-            portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
-        ),
         ReferralBlockComponent(
             context = child(key = ReferralBlockComponent.KEY),
             portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
+            blocksAnalytics = blocksAnalytics,
+        ),
+        CollectiblesBlockComponent(
+            context = child(key = CollectiblesBlockComponent.KEY),
+            portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
+            shtorkaExpansion = blocksAnalytics.shtorkaExpansion,
+            isOnScreen = blocksOnScreen.map { keys -> CollectiblesBlockComponent.KEY in keys },
+            isRowSettled = isRowSettled,
             blocksAnalytics = blocksAnalytics,
         ),
     )

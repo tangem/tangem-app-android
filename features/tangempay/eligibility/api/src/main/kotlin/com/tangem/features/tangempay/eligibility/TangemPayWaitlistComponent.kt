@@ -13,6 +13,7 @@ interface TangemPayWaitlistComponent : ComposableBottomSheetComponent {
         val countryCode: String,
         val regionCode: String?,
         val onDismiss: () -> Unit,
+        val onJoined: (() -> Unit)? = null,
     )
 
     interface Factory : ComponentFactory<Params, TangemPayWaitlistComponent>

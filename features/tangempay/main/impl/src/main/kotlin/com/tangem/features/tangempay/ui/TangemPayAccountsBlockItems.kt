@@ -26,6 +26,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_sign_usd_20
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.tangempay.main.impl.R
 import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
 import com.tangem.features.tangempay.ui.state.TangemPayAccountsBlockUM
@@ -34,7 +35,7 @@ import kotlinx.coroutines.flow.StateFlow
 private const val GROUP_KEY = "TangemPayGroup"
 private const val TANGEM_PAY_KEY = "TangemPayAccount"
 private const val MONEY_ACCOUNT_KEY = "MoneyAccount"
-private const val GROUP_CHILDREN_COUNT = 2
+private const val MONEY_ACCOUNT_EUR_KEY = "MoneyAccountEur"
 private val GROUP_RADIUS = 24.dp
 private val ITEM_TOP_PADDING = 12.dp
 
@@ -42,17 +43,27 @@ internal fun LazyListScope.tangemPayAccountsBlockItems(
     state: StateFlow<TangemPayAccountsBlockUM>,
     isBalanceHidden: Boolean,
     modifier: Modifier,
-    moneyAccountRow: @Composable (isGrouped: Boolean, modifier: Modifier) -> Unit,
+    moneyAccountRow: @Composable (currency: MoneyAccountCurrency, isGrouped: Boolean, modifier: Modifier) -> Unit,
 ) {
     item(key = GROUP_KEY, contentType = GROUP_KEY) {
         val blockUM by state.collectAsStateWithLifecycle()
         val groupUM = blockUM.group as? TangemPayGroupUM.Content ?: return@item
-        TangemPayGroupHeader(groupUM = groupUM, isBalanceHidden = isBalanceHidden, modifier = modifier)
+        TangemPayGroupHeader(
+            groupUM = groupUM,
+            childrenCount = blockUM.groupChildrenCount(),
+            isBalanceHidden = isBalanceHidden,
+            modifier = modifier,
+        )
     }
     item(key = TANGEM_PAY_KEY, contentType = TANGEM_PAY_KEY) {
         val blockUM by state.collectAsStateWithLifecycle()
         when (val groupUM = blockUM.group) {
-            is TangemPayGroupUM.Content -> GroupChild(groupUM = groupUM, index = 0, modifier = modifier) {
+            is TangemPayGroupUM.Content -> GroupChild(
+                groupUM = groupUM,
+                index = 0,
+                childrenCount = blockUM.groupChildrenCount(),
+                modifier = modifier,
+            ) {
                 TangemPayMainBlockContent(
                     state = blockUM.payment,
                     isBalanceHidden = isBalanceHidden,
@@ -67,25 +78,46 @@ internal fun LazyListScope.tangemPayAccountsBlockItems(
             )
         }
     }
-    item(key = MONEY_ACCOUNT_KEY, contentType = MONEY_ACCOUNT_KEY) {
-        val blockUM by state.collectAsStateWithLifecycle()
-        when (val groupUM = blockUM.group) {
-            is TangemPayGroupUM.Content -> GroupChild(groupUM = groupUM, index = 1, modifier = modifier) {
-                moneyAccountRow(true, Modifier)
+    MoneyAccountCurrency.entries.forEach { currency ->
+        item(key = moneyAccountKey(currency), contentType = MONEY_ACCOUNT_KEY) {
+            val blockUM by state.collectAsStateWithLifecycle()
+            val currencyIndex = blockUM.moneyAccountCurrencies.indexOf(currency)
+            if (currencyIndex == -1) return@item
+            when (val groupUM = blockUM.group) {
+                is TangemPayGroupUM.Content -> GroupChild(
+                    groupUM = groupUM,
+                    index = currencyIndex + 1,
+                    childrenCount = blockUM.groupChildrenCount(),
+                    modifier = modifier,
+                ) {
+                    moneyAccountRow(currency, true, Modifier)
+                }
+                TangemPayGroupUM.Hidden -> moneyAccountRow(
+                    currency,
+                    false,
+                    modifier.padding(top = ITEM_TOP_PADDING),
+                )
             }
-            TangemPayGroupUM.Hidden -> moneyAccountRow(false, modifier.padding(top = ITEM_TOP_PADDING))
         }
     }
 }
 
+private fun moneyAccountKey(currency: MoneyAccountCurrency): String = when (currency) {
+    MoneyAccountCurrency.USD -> MONEY_ACCOUNT_KEY
+    MoneyAccountCurrency.EUR -> MONEY_ACCOUNT_EUR_KEY
+}
+
+private fun TangemPayAccountsBlockUM.groupChildrenCount(): Int = 1 + moneyAccountCurrencies.size
+
 @Composable
 private fun TangemPayGroupHeader(
     groupUM: TangemPayGroupUM.Content,
+    childrenCount: Int,
     isBalanceHidden: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val effectiveLastIndex by animateIntAsState(
-        targetValue = if (groupUM.isExpanded) GROUP_CHILDREN_COUNT else 0,
+        targetValue = if (groupUM.isExpanded) childrenCount else 0,
         animationSpec = if (groupUM.isExpanded) {
             snap()
         } else {
@@ -150,6 +182,7 @@ private fun TangemPayGroupHeader(
 private fun LazyItemScope.GroupChild(
     groupUM: TangemPayGroupUM.Content,
     index: Int,
+    childrenCount: Int,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -157,19 +190,19 @@ private fun LazyItemScope.GroupChild(
     ExpandableRowRevealItem(
         isExpanded = groupUM.isExpanded,
         index = index,
-        count = GROUP_CHILDREN_COUNT,
+        count = childrenCount,
         modifier = modifier
             .animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
             .roundedShapeItemDecoration(
                 radius = GROUP_RADIUS,
                 currentIndex = currentIndex,
                 addDefaultPadding = false,
-                lastIndex = GROUP_CHILDREN_COUNT,
+                lastIndex = childrenCount,
                 backgroundColor = groupBackgroundColor(groupUM.isActionRequired),
                 groupKey = groupUM.id,
             ),
     ) {
-        GroupSlice(groupUM = groupUM, currentIndex = currentIndex, lastIndex = GROUP_CHILDREN_COUNT, content = content)
+        GroupSlice(groupUM = groupUM, currentIndex = currentIndex, lastIndex = childrenCount, content = content)
     }
 }
 

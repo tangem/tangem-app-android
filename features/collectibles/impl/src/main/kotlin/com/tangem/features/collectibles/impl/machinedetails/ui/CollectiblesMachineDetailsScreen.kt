@@ -19,6 +19,7 @@ import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.collectibles.impl.R
+import com.tangem.features.collectibles.impl.common.COLLECTIBLES_PROVIDER_NAME
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesLoadMoreEffect
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesPackImage
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesPackImageErrorCard
@@ -143,6 +144,15 @@ private fun MachineDetailsInfoList(
             }
         }
 
+        if (state.recentOpenings !is CollectiblesMachineDetailsUM.RecentOpeningsUM.Hidden) {
+            item(key = PackDetailsKeys.RECENT_OPENINGS) {
+                Column {
+                    SpacerH(24.dp)
+                    CollectiblesRecentOpenings(state = state.recentOpenings)
+                }
+            }
+        }
+
         prizePool(state = state)
     }
 }
@@ -176,19 +186,37 @@ private fun LazyListScope.prizePool(state: CollectiblesMachineDetailsUM.Content)
                 PrizeRow(row = row)
             }
 
-            if (prizePool.isLoadingNextPage) {
-                item(key = PackDetailsKeys.PRIZE_POOL_NEXT_PAGE) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        TangemLoader()
-                    }
+            when (val nextPage = prizePool.nextPage) {
+                CollectiblesMachineDetailsUM.NextPageUM.Idle -> Unit
+                CollectiblesMachineDetailsUM.NextPageUM.Loading -> item(key = PackDetailsKeys.PRIZE_POOL_NEXT_PAGE) {
+                    NextPageLoader()
+                }
+                is CollectiblesMachineDetailsUM.NextPageUM.Error -> item(
+                    key = PackDetailsKeys.PRIZE_POOL_NEXT_PAGE_ERROR,
+                ) {
+                    CollectiblesStatus(
+                        message = nextPage.message,
+                        onReloadClick = nextPage.onRetryClick,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
                 }
             }
         }
+    }
+}
+
+/** As tall as the one-line retry status that replaces it on a failure, so the list does not jump. */
+@Composable
+private fun NextPageLoader(modifier: Modifier = Modifier) {
+    val messageHeight = with(LocalDensity.current) { TangemTheme.typography3.caption.medium.lineHeight.toDp() }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp)
+            .height(NEXT_PAGE_RETRY_BUTTON_HEIGHT + NEXT_PAGE_STATUS_SPACING + messageHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        TangemLoader()
     }
 }
 
@@ -236,7 +264,9 @@ private fun PoweredBy(modifier: Modifier = Modifier) {
             id = R.string.collectibles_machine_powered_by,
             formatArgs = wrappedList(
                 annotatedReference {
-                    withStyle(SpanStyle(color = TangemTheme.colors3.text.primary)) { append(PROVIDER_NAME) }
+                    withStyle(SpanStyle(color = TangemTheme.colors3.text.primary)) {
+                        append(COLLECTIBLES_PROVIDER_NAME)
+                    }
                 },
             ),
         ).resolveAnnotatedReference(),
@@ -264,15 +294,19 @@ private fun HeroPackImage(imageUrl: String?) {
     }
 }
 
-private const val PROVIDER_NAME = "Collector Crypt"
 private const val CARDS_PER_ROW = 2
 private const val PRIZES_PER_ROW = 2
+
+private val NEXT_PAGE_RETRY_BUTTON_HEIGHT = 40.dp
+private val NEXT_PAGE_STATUS_SPACING = 12.dp
 
 private object PackDetailsKeys {
     const val HERO = "hero"
     const val TIERS = "tiers"
     const val DETAILS = "details"
+    const val RECENT_OPENINGS = "recentOpenings"
     const val PRIZE_POOL_HEADING = "prizePoolHeading"
     const val PRIZE_POOL_STATUS = "prizePoolStatus"
     const val PRIZE_POOL_NEXT_PAGE = "prizePoolNextPage"
+    const val PRIZE_POOL_NEXT_PAGE_ERROR = "prizePoolNextPageError"
 }

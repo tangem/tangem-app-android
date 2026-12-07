@@ -39,8 +39,8 @@ private fun withdrawalsRow(market: EarnVaultMarket): EarnRow {
     }
     return infoRow(
         label = label,
-        value = VaultTexts.withdrawalsValue(VaultTexts.hours(hours)),
-        info = VaultTexts.withdrawalsInfo(VaultTexts.hours(hours)),
+        value = VaultTexts.withdrawalsValue(hours),
+        info = VaultTexts.withdrawalsInfo(hours),
         kind = EarnRowKind.Withdrawals,
     )
 }

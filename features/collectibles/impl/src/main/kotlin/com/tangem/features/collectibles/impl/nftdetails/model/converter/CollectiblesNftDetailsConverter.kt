@@ -22,7 +22,10 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
-internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean) {
+internal class CollectiblesNftDetailsConverter(
+    private val isHotWallet: Boolean,
+    private val isOwned: Boolean,
+) {
 
     fun convert(
         nft: CollectibleNft?,
@@ -41,7 +44,7 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
         cardAspect: Float?,
         now: Instant,
     ): CollectiblesNftDetailsUM.Content {
-        val price = nft.insuredValue.formatUsd()
+        val price = nft.insuredValue.formatUsd(isDecimalsOptional = false)
 
         return CollectiblesNftDetailsUM.Content(
             frontImageUrl = nft.images.front,
@@ -60,6 +63,7 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
             ),
             details = convertDetails(nft = nft, price = price),
             buyback = convertBuyback(state = buyback, now = now),
+            physicalDelivery = convertPhysicalDelivery(buyback),
             cardAspect = cardAspect,
         )
     }
@@ -77,16 +81,16 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
                 value = stringReference(grade),
             )
         },
-        nft.grade?.id?.let { id ->
-            DetailRowUM(
-                label = resourceReference(R.string.collectibles_card_details_grading_id),
-                value = stringReference("$NUMBER_SIGN$id"),
-            )
-        },
         nft.rarity?.let { rarity ->
             DetailRowUM(
                 label = resourceReference(R.string.collectibles_card_details_rarity),
                 value = resourceReference(rarity.labelRes()),
+            )
+        },
+        nft.grade?.id?.let { id ->
+            DetailRowUM(
+                label = resourceReference(R.string.collectibles_card_details_grading_id),
+                value = stringReference("$NUMBER_SIGN$id"),
             )
         },
         nft.insuredValue?.let {
@@ -104,17 +108,23 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
         CollectibleRarity.EPIC -> R.string.collectibles_machine_tier_epic
     }
 
+    private fun convertPhysicalDelivery(buyback: BuybackState): CollectiblesNftDetailsUM.PhysicalDeliveryUM? {
+        if (!isOwned) return null
+
+        return CollectiblesNftDetailsUM.PhysicalDeliveryUM(isEnabled = buyback !is BuybackState.InProgress)
+    }
+
     private fun convertBuyback(state: BuybackState, now: Instant): BuybackUM? = when (state) {
         BuybackState.Unavailable -> null
         is BuybackState.Available -> convertOffer(offer = state.offer, isLoading = false, now = now)
         is BuybackState.InProgress -> convertOffer(offer = state.offer, isLoading = true, now = now)
     }
 
-    private fun convertOffer(offer: CollectibleBuybackOffer, isLoading: Boolean, now: Instant): BuybackUM? {
+    private fun convertOffer(offer: CollectibleBuybackOffer, isLoading: Boolean, now: Instant): BuybackUM {
         val expiresAt = offer.expiresAt
         val isExpired = expiresAt != null && !expiresAt.isAfter(now)
         // A sale started before the window closed keeps its spinner: leaving the screen mid-sale is blocked
-        if (isExpired && !isLoading) return null
+        val isEnabled = isLoading || !isExpired
 
         val timeLeft = expiresAt
             ?.takeIf { it.isAfter(now) }
@@ -122,11 +132,16 @@ internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean)
 
         return BuybackUM(
             timeLeft = timeLeft?.let(::convertTimeLeft),
-            buttonText = resourceReference(
-                id = R.string.collectibles_card_details_accept_buyback_button,
-                formatArgs = wrappedList(offer.amount.formatUsd()),
-            ),
+            buttonText = if (isEnabled) {
+                resourceReference(
+                    id = R.string.collectibles_card_details_accept_buyback_button,
+                    formatArgs = wrappedList(offer.amount.formatUsd()),
+                )
+            } else {
+                resourceReference(R.string.collectibles_open_pack_buyback_unavailable)
+            },
             isLoading = isLoading,
+            isEnabled = isEnabled,
             isHotWallet = isHotWallet,
         )
     }

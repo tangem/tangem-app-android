@@ -6,10 +6,12 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
+import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
+import com.tangem.test.core.getEmittedValues
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -306,7 +308,7 @@ internal class DefaultAdOfferServiceTest {
             runCurrent()
 
             // Assert
-            assertThat(service.state.value).isEqualTo(AdOfferState.Shown(FIRST_KEY))
+            assertThat(service.state.value).isEqualTo(AdOfferState.Shown(offer(FIRST_KEY)))
             assertThat(keyStore.get()).isEqualTo(SECOND_KEY)
             coVerify(exactly = 0) { loader.load(SECOND_KEY) }
         }
@@ -401,7 +403,7 @@ internal class DefaultAdOfferServiceTest {
 
             // Assert
             assertThat(actual).isTrue()
-            assertThat(service.state.value).isEqualTo(AdOfferState.Shown(FIRST_KEY))
+            assertThat(service.state.value).isEqualTo(AdOfferState.Shown(offer(FIRST_KEY)))
             assertThat(keyStore.get()).isNull()
         }
 
@@ -442,10 +444,133 @@ internal class DefaultAdOfferServiceTest {
                 runCurrent()
 
                 // Assert
-                assertThat(service.state.value).isEqualTo(AdOfferState.Shown(FIRST_KEY))
+                assertThat(service.state.value).isEqualTo(AdOfferState.Shown(offer(FIRST_KEY)))
                 assertThat(keyStore.get()).isEqualTo(SECOND_KEY)
                 coVerify(exactly = 0) { loader.load(SECOND_KEY) }
             }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class StartScreenOffer {
+
+        @Test
+        fun `GIVEN ready offer WHEN startScreenOffer THEN it comes without being taken`() = runTest {
+            // Arrange
+            val service = readyService()
+
+            // Act
+            val actual = service.startScreenOffer()
+
+            // Assert
+            assertThat(actual).isEqualTo(offer(FIRST_KEY).toUM())
+            assertThat(service.state.value).isEqualTo(AdOfferState.Ready(offer(FIRST_KEY)))
+            assertThat(keyStore.get()).isEqualTo(FIRST_KEY)
+        }
+
+        @Test
+        fun `GIVEN offer shown WHEN startScreenOffer THEN the shown offer comes back`() = runTest {
+            // Arrange
+            val service = shownService()
+
+            // Act
+            val actual = service.startScreenOffer()
+
+            // Assert
+            assertThat(actual).isEqualTo(offer(FIRST_KEY).toUM())
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no ready offer WHEN startScreenOffer THEN there is none`(model: NoStartScreenOfferModel) = runTest {
+            // Arrange
+            val service = model.createService(this)
+
+            // Act
+            val actual = service.startScreenOffer()
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        private fun provideTestModels() = listOf(
+            NoStartScreenOfferModel(
+                name = "toggle off with a stored key",
+                createService = {
+                    every { featureToggles.isAdLinkOfferEnabled } returns false
+                    keyStore.save(FIRST_KEY)
+                    startService()
+                },
+            ),
+            NoStartScreenOfferModel(name = "no key", createService = { startService() }),
+            NoStartScreenOfferModel(
+                name = "loading",
+                createService = {
+                    coEvery { loader.load(FIRST_KEY) } coAnswers { awaitCancellation() }
+                    readyService()
+                },
+            ),
+        )
+
+        @Test
+        fun `GIVEN ready offer WHEN claimStartScreenOffer twice THEN only the first takes it and erases its key`() =
+            runTest {
+                // Arrange
+                val service = readyService()
+
+                // Act
+                val actual = listOf(
+                    service.claimStartScreenOffer(FIRST_KEY.value),
+                    service.claimStartScreenOffer(FIRST_KEY.value),
+                )
+                runCurrent()
+
+                // Assert
+                assertThat(actual).containsExactly(true, false).inOrder()
+                assertThat(service.state.value).isEqualTo(AdOfferState.Shown(offer(FIRST_KEY)))
+                assertThat(keyStore.get()).isNull()
+            }
+    }
+
+    @Nested
+    inner class ReadyOffer {
+
+        @Test
+        fun `GIVEN an offer loaded and then shown WHEN readyOffer collected THEN it comes only while ready`() =
+            runTest {
+                // Arrange
+                val service = startService()
+                val emitted = getEmittedValues(service.readyOffer)
+
+                // Act
+                service.receive(FIRST_KEY)
+                runCurrent()
+                service.claim(FIRST_KEY)
+                runCurrent()
+
+                // Assert
+                assertThat(emitted).containsExactly(null, offer(FIRST_KEY).toUM(), null).inOrder()
+            }
+
+        @Test
+        fun `GIVEN ready offer WHEN another key received THEN it is dropped before the new one comes`() = runTest {
+            // Arrange
+            val secondLoad = CompletableDeferred<AdOfferLoadResult>()
+            coEvery { loader.load(SECOND_KEY) } coAnswers { secondLoad.await() }
+            val service = readyService()
+            val emitted = getEmittedValues(service.readyOffer)
+
+            // Act
+            service.receive(SECOND_KEY)
+            runCurrent()
+            val emittedWhileLoading = emitted.toList()
+            secondLoad.complete(AdOfferLoadResult.Loaded(offer(SECOND_KEY)))
+            runCurrent()
+
+            // Assert
+            assertThat(emittedWhileLoading).containsExactly(offer(FIRST_KEY).toUM(), null).inOrder()
+            assertThat(emitted).containsExactly(offer(FIRST_KEY).toUM(), null, offer(SECOND_KEY).toUM()).inOrder()
+        }
     }
 
     @Nested
@@ -727,6 +852,13 @@ internal class DefaultAdOfferServiceTest {
         val arrange: suspend TestScope.(DefaultAdOfferService) -> Unit,
         val expectedTime: Long,
         val expectedState: AdOfferState,
+    ) {
+        override fun toString(): String = name
+    }
+
+    data class NoStartScreenOfferModel(
+        val name: String,
+        val createService: suspend TestScope.() -> DefaultAdOfferService,
     ) {
         override fun toString(): String = name
     }

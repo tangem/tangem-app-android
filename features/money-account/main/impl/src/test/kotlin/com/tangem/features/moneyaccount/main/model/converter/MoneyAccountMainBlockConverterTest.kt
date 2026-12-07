@@ -9,6 +9,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.YieldSupplyContribution
@@ -31,15 +32,7 @@ internal class MoneyAccountMainBlockConverterTest {
 
     private val moneyAccountIntents: MoneyAccountMainBlockIntents = mockk(relaxed = true)
 
-    private val converter = MoneyAccountMainBlockConverter(
-        moneyAccountIntents = moneyAccountIntents,
-        isYieldModeEnabled = false,
-    )
-
-    private val yieldModeConverter = MoneyAccountMainBlockConverter(
-        moneyAccountIntents = moneyAccountIntents,
-        isYieldModeEnabled = true,
-    )
+    private val converter = MoneyAccountMainBlockConverter(moneyAccountIntents = moneyAccountIntents)
 
     @BeforeEach
     fun resetMocks() {
@@ -53,7 +46,7 @@ internal class MoneyAccountMainBlockConverterTest {
     ) {
         // Arrange
         val status = AccountStatus.Money(
-            account = Account.Money(UserWalletId("0011")),
+            account = Account.Money(UserWalletId("0011"), MoneyAccountCurrency.USD),
             value = MoneyAccountStatusValue.Onboarding.Activating(
                 source = StatusSource.ACTUAL,
                 customerId = "customer",
@@ -99,14 +92,18 @@ internal class MoneyAccountMainBlockConverterTest {
     }
 
     @Test
-    fun `GIVEN active account without flag WHEN convert THEN content with active subtitle`() {
+    fun `GIVEN active eur account WHEN convert THEN content with sepa subtitle`() {
+        // Arrange
+        val status = moneyAccount(
+            value = activeValue(isKycAdditionalInfoRequired = false),
+            currency = MoneyAccountCurrency.EUR,
+        )
+
         // Act
-        val result = converter.convert(moneyAccount(activeValue(isKycAdditionalInfoRequired = false)))
+        val result = converter.convert(status) as MoneyAccountMainUM.Content
 
         // Assert
-        val content = result as MoneyAccountMainUM.Content
-        assertThat(content.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_active_v2))
-        assertThat(content.isActionRequired).isFalse()
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_eur_main_status_active))
     }
 
     @ParameterizedTest
@@ -121,14 +118,14 @@ internal class MoneyAccountMainBlockConverterTest {
 
     @ParameterizedTest
     @MethodSource("provideYieldModeModels")
-    fun `GIVEN yield mode toggle on WHEN convert active account THEN subtitle reflects yield mode status`(
+    fun `GIVEN active account WHEN convert THEN subtitle reflects yield mode status`(
         model: YieldModeModel,
     ) {
         // Arrange
         val status = moneyAccount(activeValue(yieldSupplyStatus = model.yieldSupplyStatus))
 
         // Act
-        val result = yieldModeConverter.convert(status) as MoneyAccountMainUM.Content
+        val result = converter.convert(status) as MoneyAccountMainUM.Content
 
         // Assert
         assertThat(result.subtitle).isEqualTo(resourceReference(model.expectedSubtitleRes))
@@ -136,19 +133,7 @@ internal class MoneyAccountMainBlockConverterTest {
     }
 
     @Test
-    fun `GIVEN yield mode toggle off and active yield WHEN convert THEN content with active subtitle`() {
-        // Arrange
-        val status = moneyAccount(activeValue(yieldSupplyStatus = yieldSupplyStatus(isActive = true)))
-
-        // Act
-        val result = converter.convert(status) as MoneyAccountMainUM.Content
-
-        // Assert
-        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_active_v2))
-    }
-
-    @Test
-    fun `GIVEN yield mode toggle on and kyc additional info WHEN convert THEN action required subtitle`() {
+    fun `GIVEN active yield and kyc additional info WHEN convert THEN action required subtitle`() {
         // Arrange
         val status = moneyAccount(
             activeValue(
@@ -158,7 +143,7 @@ internal class MoneyAccountMainBlockConverterTest {
         )
 
         // Act
-        val result = yieldModeConverter.convert(status) as MoneyAccountMainUM.Content
+        val result = converter.convert(status) as MoneyAccountMainUM.Content
 
         // Assert
         assertThat(result.subtitle).isEqualTo(resourceReference(R.string.tangempay_action_required_title))
@@ -251,8 +236,14 @@ internal class MoneyAccountMainBlockConverterTest {
         effectiveProtocolBalance = null,
     )
 
-    private fun moneyAccount(value: MoneyAccountStatusValue): AccountStatus.Money {
-        return AccountStatus.Money(account = Account.Money(USER_WALLET_ID), value = value)
+    private fun moneyAccount(
+        value: MoneyAccountStatusValue,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ): AccountStatus.Money {
+        return AccountStatus.Money(
+            account = Account.Money(userWalletId = USER_WALLET_ID, currency = currency),
+            value = value,
+        )
     }
 
     private fun activeValue(

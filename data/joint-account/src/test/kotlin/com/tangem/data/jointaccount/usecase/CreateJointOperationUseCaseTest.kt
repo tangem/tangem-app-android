@@ -30,6 +30,7 @@ import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.safe.SafeDeployment
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
+import com.tangem.domain.jointaccount.safe.JointOperationCallsReader
 import com.tangem.domain.jointaccount.usecase.CreateJointOperationUseCase
 import com.tangem.domain.jointaccount.usecase.JointOperationPayloadFactory
 import com.tangem.domain.jointaccount.usecase.CreateJointOperationUseCase.SubmitResult
@@ -87,6 +88,10 @@ internal class CreateJointOperationUseCaseTest {
         networkReader = networkReader,
         payloadFactory = JointOperationPayloadFactory(
             payloadCodec = DefaultJointTransferPayloadCodec(),
+            batchCodec = DefaultJointBatchPayloadCodec(),
+            yieldCodec = DefaultJointYieldPayloadCodec(),
+        ),
+        callsReader = JointOperationCallsReader(
             batchCodec = DefaultJointBatchPayloadCodec(),
             yieldCodec = DefaultJointYieldPayloadCodec(),
         ),
@@ -237,6 +242,34 @@ internal class CreateJointOperationUseCaseTest {
             assertThat(actual).isEqualTo(JointOperationCreateError.AlreadyCreated.left())
             coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
             coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the slot holds the same operation with a withdraw of the fee WHEN create THEN AlreadyCreated`() =
+        runTest {
+            // Arrange
+            val transfer = SafeInnerCall(to = RECIPIENT.lowercase(), value = AMOUNT, data = "0x")
+            val batch = DefaultJointBatchPayloadCodec().encode(listOf(transfer, JointYieldFixtures.WITHDRAW_CALL))!!
+            val withFeeWithdraw = jointOperation().let { operation ->
+                operation.copy(
+                    safeTx = operation.safeTx.copy(
+                        to = batch.to,
+                        value = batch.value,
+                        data = batch.data,
+                        operation = SafeTx.OPERATION_DELEGATE_CALL,
+                        gasToken = JointYieldFixtures.TOKEN,
+                    ),
+                )
+            }
+            coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
+                flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to withFeeWithdraw))))
+
+            // Act
+            val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.AlreadyCreated.left())
+            coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
         }
 
     @Test

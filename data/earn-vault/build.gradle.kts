@@ -38,11 +38,16 @@ dependencies {
     implementation(projects.grow.datasource)
     // endregion
 
+    // region Data
+    implementation(projects.data.transaction)
+    // endregion
+
     // region Domain
     api(projects.domain.earnVault)
     implementation(projects.domain.common)
     implementation(projects.domain.earnVault.models)
     implementation(projects.domain.models)
+    implementation(projects.domain.transaction.models)
     implementation(projects.domain.walletManager)
     // endregion
 

@@ -2,6 +2,7 @@ package com.tangem.features.details.utils
 
 import arrow.core.Either
 import com.tangem.common.core.TangemError
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
@@ -10,7 +11,9 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.card.ScanCardProcessor
 import com.tangem.domain.card.models.ScanConfig
+import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.SaveWalletError
+import com.tangem.domain.common.wallets.error.UnlockWalletError
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -20,15 +23,18 @@ import com.tangem.features.details.impl.R
 import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
 
 internal class UserWalletSaverTest {
 
     private val scanCardProcessor: ScanCardProcessor = mockk()
     private val saveWalletUseCase: SaveWalletUseCase = mockk()
+    private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val coldUserWalletBuilderFactory: ColdUserWalletBuilder.Factory = mockk()
     private val messageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val router: Router = mockk(relaxUnitFun = true)
@@ -177,26 +183,59 @@ internal class UserWalletSaverTest {
         }
 
     @Test
-    fun `GIVEN onSuccess AND save WalletAlreadySaved WHEN scanAndSaveUserWallet THEN DialogMessage is sent`() =
+    fun `GIVEN WalletAlreadySaved AND unlock succeeds WHEN scanAndSaveUserWallet THEN select AND popTo Wallet`() =
         runTest {
+            // Arrange
             mockScanSuccess(scanResponse)
             mockBuilderReturns(userWallet)
-            coEvery { saveWalletUseCase.invoke(userWallet, false, any()) } returns Either.Left(
-                SaveWalletError.WalletAlreadySaved(messageId = R.string.user_wallet_list_error_wallet_already_saved),
-            )
+            mockWalletAlreadySaved()
+            coEvery { userWalletsListRepository.unlock(userWalletId, any()) } returns Either.Right(Unit)
+            coEvery { userWalletsListRepository.select(userWalletId) } returns Either.Right(userWallet)
 
+            // Act
             createSaver().scanAndSaveUserWallet(this)
 
-            verify {
-                messageSender.send(
-                    message = DialogMessage(
-                        message = resourceReference(R.string.user_wallet_list_error_wallet_already_saved),
+            // Assert
+            coVerifyOrder {
+                userWalletsListRepository.unlock(
+                    userWalletId = userWalletId,
+                    unlockMethod = UserWalletsListRepository.UnlockMethod.Scan(
+                        scanResponse = scanResponse,
+                        source = AnalyticsParam.ScreensSources.Settings,
                     ),
                 )
+                userWalletsListRepository.select(userWalletId)
+                router.popTo(routeClass = WalletFeatureEntry::class, onComplete = any())
             }
-            verify(exactly = 0) { router.popTo(routeClass = any(), onComplete = any()) }
-            verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            verify(exactly = 0) { messageSender.send(any()) }
         }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN WalletAlreadySaved AND unlock fails WHEN scanAndSaveUserWallet THEN DialogMessage is sent`(
+        unlockError: UnlockWalletError,
+    ) = runTest {
+        // Arrange
+        mockScanSuccess(scanResponse)
+        mockBuilderReturns(userWallet)
+        mockWalletAlreadySaved()
+        coEvery { userWalletsListRepository.unlock(userWalletId, any()) } returns Either.Left(unlockError)
+
+        // Act
+        createSaver().scanAndSaveUserWallet(this)
+
+        // Assert
+        verify {
+            messageSender.send(
+                message = DialogMessage(
+                    message = resourceReference(R.string.user_wallet_list_error_wallet_already_saved),
+                ),
+            )
+        }
+        coVerify(exactly = 0) { userWalletsListRepository.select(any()) }
+        verify(exactly = 0) { router.popTo(routeClass = any(), onComplete = any()) }
+        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+    }
 
     @Test
     fun `GIVEN onSuccess AND save DataError with messageId WHEN scanAndSaveUserWallet THEN snackbar with resource`() =
@@ -263,6 +302,12 @@ internal class UserWalletSaverTest {
         }
     }
 
+    private fun mockWalletAlreadySaved() {
+        coEvery { saveWalletUseCase.invoke(userWallet, false, any()) } returns Either.Left(
+            SaveWalletError.WalletAlreadySaved(messageId = R.string.user_wallet_list_error_wallet_already_saved),
+        )
+    }
+
     private fun mockBuilderReturns(userWallet: UserWallet.Cold?) {
         val builder: ColdUserWalletBuilder = mockk {
             coEvery { build() } returns userWallet
@@ -274,6 +319,7 @@ internal class UserWalletSaverTest {
         return UserWalletSaver(
             scanCardProcessor = scanCardProcessor,
             saveWalletUseCase = saveWalletUseCase,
+            userWalletsListRepository = userWalletsListRepository,
             coldUserWalletBuilderFactory = coldUserWalletBuilderFactory,
             messageSender = messageSender,
             router = router,
@@ -281,8 +327,15 @@ internal class UserWalletSaverTest {
         )
     }
 
-    private companion object {
-        const val ON_ONBOARDING_REQUIRED = "onOnboardingRequired"
-        const val ON_CARD_VERIFICATION_FAILED = "onCardVerificationFailed"
+    companion object {
+        private const val ON_ONBOARDING_REQUIRED = "onOnboardingRequired"
+        private const val ON_CARD_VERIFICATION_FAILED = "onCardVerificationFailed"
+
+        @JvmStatic
+        fun provideTestModels() = listOf(
+            UnlockWalletError.AlreadyUnlocked,
+            UnlockWalletError.ScannedCardWalletNotMatched,
+            UnlockWalletError.UnableToUnlock.Empty,
+        )
     }
 }

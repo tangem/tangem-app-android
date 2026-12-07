@@ -173,11 +173,7 @@ internal class TangemPayCardActivationModel @Inject constructor(
         }
     }
 
-    private fun idleHint(): TextReference = if (params.isRedesigned) {
-        resourceReference(R.string.tangempay_activate_card_description)
-    } else {
-        resourceReference(R.string.tangempay_card_activation_description)
-    }
+    private fun idleHint(): TextReference = resourceReference(R.string.tangempay_activate_card_description)
 
     private fun setSubmitFinished() {
         uiState.update { current ->

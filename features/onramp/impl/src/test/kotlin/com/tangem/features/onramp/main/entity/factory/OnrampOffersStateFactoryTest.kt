@@ -2,21 +2,8 @@ package com.tangem.features.onramp.main.entity.factory
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
-import com.tangem.domain.onramp.model.OnrampAmount
-import com.tangem.domain.onramp.model.OnrampCurrency
-import com.tangem.domain.onramp.model.OnrampOffer
-import com.tangem.domain.onramp.model.OnrampOfferAdvantages
-import com.tangem.domain.onramp.model.OnrampOfferCategory
-import com.tangem.domain.onramp.model.OnrampOffersBlock
-import com.tangem.domain.onramp.model.OnrampPaymentMethod
-import com.tangem.domain.onramp.model.OnrampQuote
-import com.tangem.domain.onramp.model.OnrampRecommendedSlot
-import com.tangem.domain.onramp.model.PaymentMethodType
-import com.tangem.features.onramp.main.entity.OnrampIntents
-import com.tangem.features.onramp.main.entity.OnrampMainComponentUM
-import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
-import com.tangem.features.onramp.main.entity.OnrampOfferCategoryUM
-import com.tangem.features.onramp.main.entity.OnrampOffersBlockUM
+import com.tangem.domain.onramp.model.*
+import com.tangem.features.onramp.main.entity.*
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.Provider
 import io.mockk.clearMocks
@@ -222,6 +209,34 @@ internal class OnrampOffersStateFactoryTest {
         assertThat(result).isEqualTo(currentState)
     }
 
+    @Test
+    fun `GIVEN maxDuration on purchasable and restricted quotes WHEN getOffersState THEN processing time is mapped`() {
+        // Arrange
+        val blocks = listOf(
+            buildBlock(
+                OnrampOfferCategory.Recent,
+                listOf(buildOffer(isRestricted = true, providerId = "recent", maxDurationSeconds = 500)),
+            ),
+            buildBlock(
+                OnrampOfferCategory.Recommended,
+                listOf(
+                    buildOffer(providerId = "fast", maxDurationSeconds = 180),
+                    buildOffer(providerId = "absent", maxDurationSeconds = null),
+                    buildOffer(providerId = "above scale", maxDurationSeconds = 259_201),
+                ),
+            ),
+        )
+
+        // Act
+        val content = factory.getOffersState(blocks).offersContent()
+
+        // Assert
+        assertThat(content.recentOffer?.processingTime).isEqualTo(OnrampProcessingTime.FROM_5_TO_10_MIN)
+        assertThat(content.recommended.map { it.processingTime })
+            .containsExactly(OnrampProcessingTime.INSTANT, null, null)
+            .inOrder()
+    }
+
     private fun OnrampMainComponentUM.offersContent(): OnrampOffersBlockUM.Content =
         (this as OnrampMainComponentUM.Content).offersBlockState as OnrampOffersBlockUM.Content
 
@@ -245,15 +260,17 @@ internal class OnrampOffersStateFactoryTest {
         advantages: OnrampOfferAdvantages = OnrampOfferAdvantages.Default,
         providerId: String = "provider-id",
         recommendedSlot: OnrampRecommendedSlot? = null,
+        maxDurationSeconds: Long? = null,
     ) = OnrampOffer(
-        quote = buildQuote(isRestricted = isRestricted, providerId = providerId),
+        quote = buildQuote(isRestricted = isRestricted, providerId = providerId, maxDurationSeconds = maxDurationSeconds),
         rateDif = BigDecimal("0.1"),
         advantages = advantages,
         recommendedSlot = recommendedSlot,
     )
 
-    private fun buildQuote(isRestricted: Boolean, providerId: String) = mockk<OnrampQuote.Data> {
+    private fun buildQuote(isRestricted: Boolean, providerId: String, maxDurationSeconds: Long?) = mockk<OnrampQuote.Data> {
         every { this@mockk.isRestricted } returns isRestricted
+        every { this@mockk.maxDurationSeconds } returns maxDurationSeconds
         every { provider } returns mockk(relaxed = true) {
             every { id } returns providerId
             every { info.name } returns "Provider"

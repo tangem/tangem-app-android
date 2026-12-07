@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.soccer.ui
 
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +44,7 @@ internal fun PolymarketSoccerScreen(
     onOutcomeClick: (PolymarketSoccerCardUM.Target) -> Unit,
     onRules: (PolymarketSoccerCardUM.Rules) -> Unit,
     onPositionChange: (String, String) -> Unit,
+    onCashOutClick: (PolymarketBetUM) -> Unit,
     onReadMore: () -> Unit,
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -92,6 +94,7 @@ internal fun PolymarketSoccerScreen(
                         onOutcomeClick = onOutcomeClick,
                         onRulesClick = onRules,
                         onPositionChange = { onPositionChange(card.id, it) },
+                        onCashOutClick = onCashOutClick,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }

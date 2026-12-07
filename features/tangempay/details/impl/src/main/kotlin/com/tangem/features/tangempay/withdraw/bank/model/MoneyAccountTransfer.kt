@@ -12,7 +12,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
-import com.tangem.domain.moneyaccount.utils.MoneyAccountStatusOperations.getCryptoCurrencyStatus
+import com.tangem.domain.moneyaccount.utils.MoneyAccountStatusOperations.findCryptoCurrencyStatusSync
 import com.tangem.domain.transaction.error.GaslessSendFailure
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.GaslessSignedMessage
@@ -94,7 +94,7 @@ internal class MoneyAccountTransfer @Inject constructor(
         either {
             val userWallet = getUserWalletUseCase(userWalletId).mapLeft { GetFeeError.UnknownError }.bind()
             val status = ensureNotNull(
-                moneyAccountStatusSupplier.getSyncOrNull(userWalletId).getCryptoCurrencyStatus(token).getOrNull(),
+                moneyAccountStatusSupplier.findCryptoCurrencyStatusSync(userWalletId, token).getOrNull(),
             ) { GetFeeError.UnknownError }
             Source(userWalletId = userWalletId, userWallet = userWallet, token = token, status = status)
         }

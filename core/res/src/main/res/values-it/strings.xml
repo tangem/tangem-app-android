@@ -1392,6 +1392,7 @@
   <string name="markets_loading_error_title">Impossibile caricare i dati…</string>
   <string name="markets_loading_no_data_title">Nessun dato</string>
   <string name="markets_portfolio_block_add_token_title">**Aggiungere al portafoglio** per iniziare ad acquistare, scambiare o ricevere questo asset</string>
+  <string name="markets_portfolio_block_get_token">Ottieni %1$s</string>
   <string name="markets_portfolio_block_subtitle">Nel suo portafoglio</string>
   <string name="markets_portfolio_block_title">Il suo portafoglio</string>
   <string name="markets_portfolio_block_token_unsupported">**Token non supportato**. Questo token non è attualmente supportato nel portafoglio</string>
@@ -1598,6 +1599,15 @@
   <string name="money_account_send_send_button">Invia %s</string>
   <string name="money_account_send_unavailable_description">Riprovare tra 5 minuti</string>
   <string name="money_account_send_unavailable_title">Operazione attualmente non disponibile</string>
+  <string name="native_survey_comment_placeholder">Scrivi qualcosa</string>
+  <string name="native_survey_done_description">Ci aiuta a migliorare Tangem.</string>
+  <string name="native_survey_done_title">Grazie per il tuo feedback</string>
+  <string name="native_survey_invite_description">Ci piacerebbe sapere cosa ne pensi.</string>
+  <string name="native_survey_invite_title">Come ti trovi con Tangem?</string>
+  <string name="native_survey_nps_scale_hint">0 significa per niente probabile, 10 estremamente probabile</string>
+  <string name="native_survey_optional">Facoltativo</string>
+  <string name="native_survey_send_feedback">Invia feedback</string>
+  <string name="native_survey_share_feedback">Condividi il tuo parere</string>
   <string name="news_all_news">Tutte le notizie</string>
   <string name="news_like">Mi piace</string>
   <string name="news_quick_recap">Riepilogo rapido</string>
@@ -1782,7 +1792,12 @@
     <item quantity="one">fino a %d giorno</item>
     <item quantity="other">fino a %d giorni</item>
   </plurals>
+  <plurals name="onramp_timing_hours">
+    <item quantity="one">fino a %d ora</item>
+    <item quantity="other">fino a %d ore</item>
+  </plurals>
   <string name="onramp_timing_minutes">%s min</string>
+  <string name="onramp_timing_minutes_range">da %1$d a %2$d min</string>
   <string name="onramp_title_you_get">Riceve</string>
   <string name="onramp_token_is_not_supported_banner_subtitle">Questo token non è supportato. Scegliere un token diverso per l\'acquisto.</string>
   <string name="onramp_token_is_not_supported_banner_title">%s non è supportato</string>

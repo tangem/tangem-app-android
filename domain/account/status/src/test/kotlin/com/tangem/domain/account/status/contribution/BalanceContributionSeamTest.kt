@@ -388,7 +388,6 @@ internal class BalanceContributionSeamTest {
                 ),
                 amounts = mapOf(currency.id to NetworkStatus.Amount.Loaded(value = NETWORK_AMOUNT)),
                 pendingTransactions = emptyMap(),
-                yieldSupplyStatuses = emptyMap(),
                 source = StatusSource.ACTUAL,
             ),
         )

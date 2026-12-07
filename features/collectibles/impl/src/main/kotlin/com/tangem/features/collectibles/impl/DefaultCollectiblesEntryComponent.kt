@@ -88,12 +88,18 @@ internal class DefaultCollectiblesEntryComponent @AssistedInject constructor(
         return when (route) {
             is CollectiblesRoute.Onboarding -> onboardingComponentFactory.create(
                 context = childContext,
-                params = CollectiblesOnboardingComponent.Params(userWalletId = route.userWalletId),
+                params = CollectiblesOnboardingComponent.Params(
+                    userWalletId = route.userWalletId,
+                    entrySource = params.source,
+                ),
             )
             CollectiblesRoute.Stories -> storiesComponentFactory.create(context = childContext)
             is CollectiblesRoute.Main -> mainComponentFactory.create(
                 context = childContext,
-                params = CollectiblesMainComponent.Params(userWalletId = route.userWalletId),
+                params = CollectiblesMainComponent.Params(
+                    userWalletId = route.userWalletId,
+                    entrySource = params.source,
+                ),
             )
             is CollectiblesRoute.MachineDetails -> machineDetailsComponentFactory.create(
                 context = childContext,

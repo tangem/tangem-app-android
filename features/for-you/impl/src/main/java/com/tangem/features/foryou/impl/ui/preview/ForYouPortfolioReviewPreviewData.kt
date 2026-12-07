@@ -1,12 +1,10 @@
 package com.tangem.features.foryou.impl.ui.preview
 
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
-import com.tangem.core.ui.ds.badge.TangemBadgeColor
-import com.tangem.core.ui.ds.badge.TangemBadgeSize
-import com.tangem.core.ui.ds.badge.TangemBadgeType
-import com.tangem.core.ui.ds.badge.TangemBadgeUM
-import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.foryou.impl.R
@@ -63,9 +61,9 @@ internal object ForYouPortfolioReviewPreviewData {
                         text = stringReference("USDC"),
                         badge = TangemBadgeUM(
                             text = stringReference("Positive"),
-                            size = TangemBadgeSize.X4,
-                            type = TangemBadgeType.Tinted,
-                            color = TangemBadgeColor.Green,
+                            size = TangemBadge.Size.X4,
+                            variant = TangemBadge.Variant.Tinted,
+                            status = TangemBadge.Status.Success,
                         ),
                     ),
                     subtitleUM = TangemTokenRowUM.SubtitleUM.Content(
@@ -88,9 +86,9 @@ internal object ForYouPortfolioReviewPreviewData {
                             text = stringReference("USDC"),
                             badge = TangemBadgeUM(
                                 text = stringReference("Positive"),
-                                size = TangemBadgeSize.X4,
-                                type = TangemBadgeType.Tinted,
-                                color = TangemBadgeColor.Green,
+                                size = TangemBadge.Size.X4,
+                                variant = TangemBadge.Variant.Tinted,
+                                status = TangemBadge.Status.Success,
                             ),
                         ),
                         subtitleUM = TangemTokenRowUM.SubtitleUM.Content(
@@ -112,9 +110,9 @@ internal object ForYouPortfolioReviewPreviewData {
                             text = stringReference("USDC"),
                             badge = TangemBadgeUM(
                                 text = stringReference("Positive"),
-                                size = TangemBadgeSize.X4,
-                                type = TangemBadgeType.Tinted,
-                                color = TangemBadgeColor.Green,
+                                size = TangemBadge.Size.X4,
+                                variant = TangemBadge.Variant.Tinted,
+                                status = TangemBadge.Status.Success,
                             ),
                         ),
                         subtitleUM = TangemTokenRowUM.SubtitleUM.Content(
@@ -142,9 +140,9 @@ internal object ForYouPortfolioReviewPreviewData {
                         text = stringReference("Bitcoin"),
                         badge = TangemBadgeUM(
                             text = stringReference("Positive"),
-                            size = TangemBadgeSize.X4,
-                            type = TangemBadgeType.Tinted,
-                            color = TangemBadgeColor.Green,
+                            size = TangemBadge.Size.X4,
+                            variant = TangemBadge.Variant.Tinted,
+                            status = TangemBadge.Status.Success,
                         ),
                     ),
                     subtitleUM = TangemTokenRowUM.SubtitleUM.Content(
@@ -206,9 +204,9 @@ internal object ForYouPortfolioReviewPreviewData {
                                 text = stringReference("Token $index"),
                                 badge = TangemBadgeUM(
                                     text = stringReference("Positive"),
-                                    size = TangemBadgeSize.X4,
-                                    type = TangemBadgeType.Tinted,
-                                    color = TangemBadgeColor.Green,
+                                    size = TangemBadge.Size.X4,
+                                    variant = TangemBadge.Variant.Tinted,
+                                    status = TangemBadge.Status.Success,
                                 ),
                             ),
                             subtitleUM = TangemTokenRowUM.SubtitleUM.Content(

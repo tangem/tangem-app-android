@@ -336,6 +336,7 @@ internal class JointAccountAnalyticsEventTest {
             JointAccountFeatureEntry.JointAccountCreation.Source.AddAccount -> "Settings"
             JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen -> "Markets"
             JointAccountFeatureEntry.JointAccountCreation.Source.AllServices -> "All Services"
+            JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink -> "Deeplink"
         }
     }
 

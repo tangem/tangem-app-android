@@ -43,10 +43,10 @@ interface AccountWalletPicker {
         /** No wallet's account list loaded, so the cap is unknown. */
         data object Unavailable : Resolution
 
-        /** The only wallet is at the cap. */
+        /** The only wallet is at the cap, and no locked wallet is there to list beside it. */
         data object LimitReached : Resolution
 
-        /** The only wallet has room. */
+        /** The only wallet has room, and no locked wallet is there to list beside it. */
         data class Single(val walletId: UserWalletId) : Resolution
 
         data class Choose(val fullWalletIds: Set<UserWalletId>) : Resolution

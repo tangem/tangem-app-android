@@ -2,7 +2,6 @@ package com.tangem.blockchainsdk.models
 
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
-import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import java.math.BigDecimal
 
 /** Result of updating wallet manager */
@@ -81,21 +80,6 @@ sealed class UpdateWalletManagerResult {
                 override val value: BigDecimal,
                 override val currencyRawId: CryptoCurrency.RawID?,
                 override val contractAddress: String,
-            ) : Token
-
-            /**
-             * Yield Supply Token
-             *
-             * @property currencyRawId      crypto currency id
-             * @property contractAddress    token contract address
-             * @property value              amount value
-             * @property yieldSupplyStatus  status of the yield token
-             */
-            data class YieldSupplyToken(
-                override val value: BigDecimal,
-                override val currencyRawId: CryptoCurrency.RawID?,
-                override val contractAddress: String,
-                val yieldSupplyStatus: YieldSupplyStatus,
             ) : Token
         }
     }

@@ -9,7 +9,6 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -28,15 +27,13 @@ internal class JointAccountEntryModelTest {
     private val router: Router = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles = mockk()
 
     private val userWallets = MutableStateFlow<List<UserWallet>?>(null)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(router, analyticsEventHandler, userWalletsListRepository, jointAccountFeatureToggles)
+        clearMocks(router, analyticsEventHandler, userWalletsListRepository)
         every { userWalletsListRepository.userWallets } returns userWallets
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
     }
 
     @Test
@@ -56,20 +53,6 @@ internal class JointAccountEntryModelTest {
     fun `GIVEN only a locked wallet WHEN model created THEN hidden`() = runTest {
         // Arrange
         userWallets.value = listOf(hotWallet(isLocked = true))
-
-        // Act
-        val model = createModel()
-
-        // Assert
-        assertThat(model.isVisible.value).isFalse()
-        model.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN joint accounts disabled WHEN model created THEN hidden`() = runTest {
-        // Arrange
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-        userWallets.value = listOf(hotWallet(isLocked = false))
 
         // Act
         val model = createModel()
@@ -106,7 +89,6 @@ internal class JointAccountEntryModelTest {
         analyticsEventHandler = analyticsEventHandler,
         analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
         userWalletsListRepository = userWalletsListRepository,
-        jointAccountFeatureToggles = jointAccountFeatureToggles,
     )
 
     private fun hotWallet(isLocked: Boolean) = UserWallet.Hot(

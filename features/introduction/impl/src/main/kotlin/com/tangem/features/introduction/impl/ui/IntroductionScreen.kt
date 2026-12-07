@@ -1,10 +1,15 @@
 package com.tangem.features.introduction.impl.ui
 
+import android.graphics.Bitmap
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,7 +33,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -50,6 +63,9 @@ import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.res.TangemThemeRedesign
 import com.tangem.features.introduction.impl.model.welcomeScenes
 import com.tangem.features.introduction.impl.ui.state.IntroductionUM
+import com.tangem.store.features.adoffer.api.AdOfferUM
+import com.tangem.store.features.adoffer.api.ui.AdOfferBackground
+import com.tangem.store.features.adoffer.api.ui.AdOfferTexts
 import com.tangem.features.introduction.impl.R as IntroductionR
 import com.tangem.core.ui.R as CoreUiR
 
@@ -63,11 +79,16 @@ private val ScrimGradient = listOf(
     1f to 1f,
 )
 
-/** The social login overlays consume taps, but accessibility focus would walk straight past them */
+/** Overlays block taps but not accessibility focus; fading welcome texts would stay readable under the offer */
 private val HiddenFromAccessibility = Modifier.clearAndSetSemantics {}
 
 /** How long the warm-up pass waits for a frame nobody sees before taking one that someone might. */
 private val PREWARM_COVER_TIMEOUT = 1.seconds
+
+private const val OFFER_SWAP_DURATION_MS = 350
+
+/** The gap between the offer texts and the buttons, painted in the colour the texts fade into. */
+private val OfferBackdropOverhang = 15.dp
 
 @Composable
 internal fun IntroductionScreen(
@@ -77,8 +98,16 @@ internal fun IntroductionScreen(
     modifier: Modifier = Modifier,
 ) {
     SystemBarsIconsDisposable(darkIcons = false)
-    val isAnimated = video.isMotionEnabled && !video.isFailed
-    // Nothing moves under reduced motion or with the video down, so there is nothing to keep the display awake for.
+    val adOffer = state.adOffer
+    val isAnimated = adOffer == null && video.isMotionEnabled && !video.isFailed
+    // Starts at its target, so only an offer that comes to an open screen fades in over the stopped video
+    val offerAlpha = animateFloatAsState(
+        targetValue = if (adOffer != null) 1f else 0f,
+        animationSpec = tween(durationMillis = OFFER_SWAP_DURATION_MS, easing = EaseInOut),
+        label = "offerAlpha",
+    )
+    var headerBottomPx by remember { mutableIntStateOf(0) }
+    // Nothing moves under reduced motion, with the video down or the offer in its place: no need to keep the display on
     if (isAnimated) KeepScreenOn()
 
     // The design's colours are the dark-theme tokens, and re-entering the theme is what recomputes them.
@@ -89,31 +118,34 @@ internal fun IntroductionScreen(
                     .fillMaxSize()
                     .background(TangemTheme.colors3.bg.base),
             ) {
-                VideoBackground(surface = video.surface)
+                if (rememberIsVideoShown(adOffer = adOffer, offerAlpha = offerAlpha)) {
+                    VideoBackground(surface = video.surface)
+                }
+                if (adOffer != null) {
+                    AdOfferBackground(offer = adOffer, modifier = Modifier.graphicsLayer { alpha = offerAlpha.value })
+                }
                 Header(
                     onBuyTangemClick = state.onBuyTangemClick,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .onSizeChanged { headerBottomPx = it.height }
                         .statusBarsPadding(),
                 )
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp)
                         .padding(bottom = 12.dp)
                         .then(if (state.isSocialLoginShown) HiddenFromAccessibility else Modifier),
                 ) {
-                    WelcomeTextScenes(
-                        scenes = state.scenes,
-                        isAnimated = isAnimated,
-                        isVideoRunning = video.isRunning,
+                    TopTexts(
+                        state = state,
+                        video = video,
                         videoPositionMs = videoPositionMs,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 24.dp),
+                        offerAlpha = offerAlpha,
+                        headerBottomPx = headerBottomPx,
                     )
-                    BottomActions(state = state)
+                    BottomActions(state = state, offerAlpha = offerAlpha)
                 }
                 SocialLoginProgressHost(progress = state.socialLoginProgress)
                 state.socialLoginConsent?.let { SocialLoginConsentScreen(state = it) }
@@ -129,6 +161,51 @@ internal fun IntroductionScreen(
                 onCollapseEnd = state.onCreateWalletSheetCollapsed,
             )
             state.haveWalletBottomSheetConfig?.let { HaveWalletBottomSheet(config = it) }
+        }
+    }
+}
+
+/** The stopped video stays under the offer until the offer fully covers it. */
+@Composable
+private fun rememberIsVideoShown(adOffer: AdOfferUM?, offerAlpha: State<Float>): Boolean {
+    val isOfferOpaque by remember(offerAlpha) { derivedStateOf { offerAlpha.value == 1f } }
+    return adOffer == null || !isOfferOpaque
+}
+
+@Composable
+private fun ColumnScope.TopTexts(
+    state: IntroductionUM,
+    video: LoopingVideoState,
+    videoPositionMs: () -> Long,
+    offerAlpha: State<Float>,
+    headerBottomPx: Int,
+) {
+    val offerTopPadding = with(LocalDensity.current) { headerBottomPx.toDp() }
+    Box(modifier = Modifier.weight(weight = 1f, fill = false)) {
+        if (rememberIsVideoShown(adOffer = state.adOffer, offerAlpha = offerAlpha)) {
+            WelcomeTextScenes(
+                scenes = state.scenes,
+                isAnimated = video.isMotionEnabled && !video.isFailed,
+                isVideoRunning = video.isRunning,
+                videoPositionMs = videoPositionMs,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .graphicsLayer { alpha = 1f - offerAlpha.value }
+                    .then(if (state.adOffer != null) HiddenFromAccessibility else Modifier)
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp),
+            )
+        }
+        state.adOffer?.let { adOffer ->
+            // Long texts scroll between the header and the buttons instead of running under the header
+            AdOfferTexts(
+                offer = adOffer,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .graphicsLayer { alpha = offerAlpha.value }
+                    .padding(top = offerTopPadding, bottom = OfferBackdropOverhang),
+            )
         }
     }
 }
@@ -226,9 +303,27 @@ private fun Header(onBuyTangemClick: () -> Unit, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun BottomActions(state: IntroductionUM, modifier: Modifier = Modifier) {
+private fun BottomActions(state: IntroductionUM, offerAlpha: State<Float>, modifier: Modifier = Modifier) {
+    // The offer picture can reach under the buttons, so they stand on the colour its texts fade into
+    val backdropColor = TangemTheme.colors3.bg.primary
+    val offerBackdrop = if (state.adOffer != null) {
+        Modifier.drawBehind {
+            val overhang = OfferBackdropOverhang.toPx()
+            drawRect(
+                color = backdropColor,
+                topLeft = Offset(x = 0f, y = -overhang),
+                size = size.copy(height = size.height + overhang),
+                alpha = offerAlpha.value,
+            )
+        }
+    } else {
+        Modifier
+    }
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(offerBackdrop)
+            .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         TangemButton(
@@ -258,34 +353,61 @@ private fun BottomActions(state: IntroductionUM, modifier: Modifier = Modifier) 
 @Composable
 private fun IntroductionScreenPreview() {
     TangemThemePreview {
-        IntroductionScreen(
-            videoPositionMs = { 0L },
-            video = LoopingVideoState(
-                surface = VideoSurfaceState(
-                    frameSize = VideoFrameSize(width = 1080, height = 1920),
-                    key = 0,
-                    isFirstFrameShown = true,
-                    onAvailable = {},
-                    onRelease = {},
-                ),
-                isRunning = false,
-                isMotionEnabled = false,
-                isFailed = false,
-            ),
-            state = IntroductionUM(
-                scenes = welcomeScenes,
-                bottomSheetConfig = null,
-                haveWalletBottomSheetConfig = null,
-                socialLoginProgress = null,
-                socialLoginConsent = null,
-                onCreateWalletClick = {},
-                onIHaveWalletClick = {},
-                onBuyTangemClick = {},
-                onCreateWalletSheetCollapsed = {},
-                onTermsOfServiceClick = {},
-                onPrivacyPolicyClick = {},
+        IntroductionScreenPreviewContent(adOffer = null)
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+private fun IntroductionScreenWithAdOfferPreview() {
+    val image = remember {
+        Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888).apply { eraseColor(PREVIEW_OFFER_IMAGE_COLOR) }
+    }
+    TangemThemePreview {
+        IntroductionScreenPreviewContent(
+            adOffer = AdOfferUM(
+                key = "offer_preview",
+                title = "Send USDT without TRX",
+                subtitle = "The Tron fee is taken from your USDT",
+                disclaimer = "Terms apply. The offer is valid for new wallets only.",
+                image = image,
             ),
         )
     }
 }
+
+@Composable
+private fun IntroductionScreenPreviewContent(adOffer: AdOfferUM?) {
+    IntroductionScreen(
+        videoPositionMs = { 0L },
+        video = LoopingVideoState(
+            surface = VideoSurfaceState(
+                frameSize = VideoFrameSize(width = 1080, height = 1920),
+                key = 0,
+                isFirstFrameShown = true,
+                onAvailable = {},
+                onRelease = {},
+            ),
+            isRunning = false,
+            isMotionEnabled = false,
+            isFailed = false,
+        ),
+        state = IntroductionUM(
+            scenes = welcomeScenes,
+            adOffer = adOffer,
+            bottomSheetConfig = null,
+            haveWalletBottomSheetConfig = null,
+            socialLoginProgress = null,
+            socialLoginConsent = null,
+            onCreateWalletClick = {},
+            onIHaveWalletClick = {},
+            onBuyTangemClick = {},
+            onCreateWalletSheetCollapsed = {},
+            onTermsOfServiceClick = {},
+            onPrivacyPolicyClick = {},
+        ),
+    )
+}
+
+private const val PREVIEW_OFFER_IMAGE_COLOR = 0xFF1F6F5C.toInt()
 // endregion Preview

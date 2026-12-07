@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.PaymentNetworkStatus
@@ -7,7 +8,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
 import com.tangem.domain.tangempay.TangemPayCurrencyFactory
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
@@ -25,8 +25,6 @@ import javax.inject.Inject
 internal class BankWithdrawSourcesObserver @Inject constructor(
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
-    private val speiAvailability: BankWithdrawSpeiAvailability,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) {
 
     fun observe(account: BankWithdrawSourceAccount, offramp: BankOfframpOptions): Flow<BankWithdrawOptions?> =
@@ -63,7 +61,7 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
     private fun observeMoneyAccount(
         account: BankWithdrawSourceAccount.Money,
         offramp: BankOfframpOptions,
-    ): Flow<BankWithdrawOptions?> = moneyAccountStatusSupplier(account.userWalletId)
+    ): Flow<BankWithdrawOptions?> = moneyAccountStatusSupplier(account.userWalletId, MoneyAccountCurrency.USD)
         .map { status ->
             val active = status.value as? MoneyAccountStatusValue.Account.Active ?: return@map null
             if (active.isBankOfframpAvailable != true) return@map null
@@ -79,8 +77,8 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
                     ),
                 ),
                 balanceCurrencyCode = active.balance?.currencyCode,
-                isLimitedPerRail = moneyAccountFeatureToggles.isMxnEnabled,
-                isSpeiOffered = speiAvailability.isOffered(account),
+                isLimitedPerRail = true,
+                isSpeiOffered = true,
             )
         }
 

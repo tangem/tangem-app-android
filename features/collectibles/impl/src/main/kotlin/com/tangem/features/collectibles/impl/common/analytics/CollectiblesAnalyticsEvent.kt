@@ -138,6 +138,12 @@ internal sealed class CollectiblesAnalyticsEvent(
         params = mapOf(INVENTORY_TAB to tab.value),
     )
 
+    class GetPhysicalDeliveryClicked(card: CollectiblesCardAnalyticsParams) : CollectiblesAnalyticsEvent(
+        category = INVENTORY_CATEGORY,
+        event = "Button - Get Physical Delivery",
+        params = card.toParams(),
+    )
+
     class ActivityLogScreenOpened : CollectiblesAnalyticsEvent(
         category = ACTIVITY_LOG_CATEGORY,
         event = "Screen Opened - Activity Log",

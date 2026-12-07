@@ -2,8 +2,6 @@ package com.tangem.feature.wallet.child.wallet.model.intents
 
 import com.arkivanov.decompose.router.slot.activate
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
@@ -205,12 +203,12 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
             customerId = customerId,
             residency = customerResidency,
         )
-        if (context != null) analyticsEventHandler.send(context.toRequestSupportEvent())
+        analyticsEventHandler.send(context.toRequestSupportEvent())
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = kycRequiredFeedbackEmailType(userWalletId, customerId),
                 paySupportContext = context,
-            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }
         }
     }
 
@@ -248,9 +246,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
 
     private fun goToSupportForRejectKyc(customerId: String) {
         val context = paySupportRouting.context(source = PaySupportSource.KYC_REJECTED_POPUP, customerId = customerId)
-        analyticsEventHandler.send(
-            context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-        )
+        analyticsEventHandler.send(context.toRequestSupportEvent())
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.KycRejected(
@@ -260,7 +256,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
                     customerId = customerId,
                 ),
                 paySupportContext = context,
-            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }
         }
     }
 

@@ -9,10 +9,11 @@ import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
-import com.tangem.core.ui.ds.badge.TangemBadgeColor
-import com.tangem.core.ui.ds.badge.TangemBadgeUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
+import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -30,6 +31,7 @@ import com.tangem.domain.earn.model.EarnTokensListConfig
 import com.tangem.domain.earn.usecase.GetEarnTokensBatchFlowUseCase
 import com.tangem.domain.markets.CoinIndicators
 import com.tangem.domain.markets.CoinIndicators.Reading.Signal
+import com.tangem.domain.markets.CoinIndicatorsFetchException
 import com.tangem.domain.markets.FetchCoinIndicatorsUseCase
 import com.tangem.domain.markets.GetCoinIndicatorsUpdatesUseCase
 import com.tangem.domain.models.StatusSource
@@ -118,6 +120,7 @@ internal class ForYouModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val forYouFeatureToggles: ForYouFeatureToggles = mockk {
         every { isTokenOutlookStatesEnabled } returns false
+        every { isPeriodDropdownEnabled } returns false
     }
     private val earnOverviewSupplier: EarnOverviewSupplier = mockk()
 
@@ -144,11 +147,13 @@ internal class ForYouModelTest {
 
     private var model: ForYouModel? = null
     private var allEarnTokensClicked = false
+    private val tokenClickPeriodIds = mutableListOf<String?>()
 
     @BeforeEach
     fun setup() {
         clearMocks(analyticsEventHandler, answers = false)
         allEarnTokensClicked = false
+        tokenClickPeriodIds.clear()
         // Default: a real, non-empty emission so the model's `getOrElse { Default }` mapping path is
         // actually exercised in every test, not bypassed by an empty flow.
         every { getSelectedAppCurrencyUseCase() } returns flowOf(AppCurrency.Default.right())
@@ -463,6 +468,394 @@ internal class ForYouModelTest {
     }
 
     @Nested
+    inner class PeriodDropdown {
+
+        @Test
+        fun `GIVEN toggle on WHEN model created THEN dropdown has Day selected and picker is kept`() = runTest {
+            // Arrange
+            every { multiAccountStatusListSupplier.invokeAsMap() } returns flowOf(linkedMapOf())
+
+            // Act
+            val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+
+            // Assert
+            val dropdown = model.uiState.value.periodDropdown!!
+            assertThat(dropdown.selectedLabel).isEqualTo(resourceReference(R.string.for_you_period_24_hours))
+            assertThat(dropdown.menu.isSelectable).isTrue()
+            assertThat(dropdown.menu.selectedItems()).containsExactly(resourceReference(R.string.for_you_period_24_hours))
+            assertThat(dropdown.menu.items().map { it.label }).containsExactly(
+                resourceReference(R.string.for_you_period_24_hours),
+                resourceReference(R.string.for_you_period_week),
+                resourceReference(R.string.for_you_period_month),
+            ).inOrder()
+        }
+
+        @Test
+        fun `GIVEN toggle off WHEN model created THEN there is no dropdown`() = runTest {
+            // Arrange
+            every { multiAccountStatusListSupplier.invokeAsMap() } returns flowOf(linkedMapOf())
+
+            // Act
+            val model = createModel(testScope = this, isPeriodDropdownEnabled = false)
+
+            // Assert
+            assertThat(model.uiState.value.periodDropdown).isNull()
+        }
+
+        @Test
+        fun `GIVEN toggle on WHEN Week picked THEN dropdown shows Week and analytics carries Week`() = runTest {
+            // Arrange
+            every { multiAccountStatusListSupplier.invokeAsMap() } returns flowOf(linkedMapOf())
+            val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.periodDropdown!!.menu.items()[1].onClick()
+
+            // Assert
+            val dropdown = model.uiState.value.periodDropdown!!
+            assertThat(dropdown.selectedLabel).isEqualTo(resourceReference(R.string.for_you_period_week))
+            assertThat(dropdown.menu.selectedItems()).containsExactly(resourceReference(R.string.for_you_period_week))
+            verify(exactly = 1) { analyticsEventHandler.send(ForYouAnalyticsEvent.FilterInterval(period = "Week")) }
+        }
+
+        @Test
+        fun `GIVEN Month selected WHEN accounts selection changes THEN period stays Month`() = runTest {
+            // Arrange
+            stubSelectedWallet(
+                currencies = listOf(createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal("100")))),
+            )
+            val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+            advanceUntilIdle()
+            model.uiState.value.periodDropdown!!.menu.items()[2].onClick()
+
+            // Act
+            selectedAccountsFlow.value = emptySet()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.periodDropdown!!.selectedLabel)
+                .isEqualTo(resourceReference(R.string.for_you_period_month))
+        }
+
+        @Test
+        fun `GIVEN toggle on and Week selected WHEN token row clicked THEN callback gets the Week id`() = runTest {
+            // Arrange
+            stubSelectedWallet(
+                currencies = listOf(createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal("100")))),
+            )
+            val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+            advanceUntilIdle()
+            model.uiState.value.periodDropdown!!.menu.items()[1].onClick()
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value.portfolioReviewUM as PortfolioReviewUM.Content).assetRow().onItemClick?.invoke()
+
+            // Assert
+            assertThat(tokenClickPeriodIds).containsExactly(ForYouPeriod.Week.id)
+        }
+
+        @Test
+        fun `GIVEN toggle off WHEN token row clicked THEN callback gets no period`() = runTest {
+            // Arrange
+            stubSelectedWallet(
+                currencies = listOf(createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal("100")))),
+            )
+            val model = createModel(testScope = this, isPeriodDropdownEnabled = false)
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value.portfolioReviewUM as PortfolioReviewUM.Content).assetRow().onItemClick?.invoke()
+
+            // Assert
+            assertThat(tokenClickPeriodIds).containsExactly(null)
+        }
+    }
+
+    @Nested
+    inner class ToggleOff {
+
+        private val allSymbols = (1..12).map { "A$it" }.sorted()
+
+        private fun twelveAssets() = (1..12).map { i ->
+            createStatus(
+                createCoin(rawCurrencyId = "a$i", symbol = "A$i", idValue = "coin-a$i"),
+                loadedValue(BigDecimal(1000 - i * 10)),
+            )
+        }
+
+        @Test
+        fun `GIVEN toggle off and many assets WHEN advanced THEN only the wallet-wide fetch runs and Other is inert`() =
+            runTest {
+                // Arrange
+                stubSelectedWallet(currencies = twelveAssets())
+
+                // Act
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = false)
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(allSymbols, any()) }
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(any(), any()) }
+                val other = (model.uiState.value.portfolioReviewUM as PortfolioReviewUM.Content).tokenList.last()
+                assertThat(other.isExpandable).isFalse()
+                assertThat(other.tokenList).isEmpty()
+                assertThat((other.tokenRowUM as TangemTokenRowUM.Content).onItemClick).isNull()
+                assertThat(model.uiState.value.periodDropdown).isNull()
+            }
+
+        @Test
+        fun `GIVEN toggle off and portfolio emptied WHEN same symbols return THEN they are fetched again`() = runTest {
+            // Arrange
+            val currencies = listOf(createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal("100"))))
+            val mapFlow = stubSelectedWalletMap(map = linkedMapOf(WALLET_ID to createAccountStatusList(currencies)))
+            createModel(testScope = this, isPeriodDropdownEnabled = false)
+            advanceUntilIdle()
+
+            // Act
+            mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(emptyList()))
+            advanceUntilIdle()
+            mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(currencies))
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { fetchCoinIndicatorsUseCase(listOf("BTC"), any()) }
+        }
+    }
+
+    @Nested
+    inner class OtherAssetsIndicators {
+
+        private val topSymbols = (1..10).map { "A$it" }.sorted()
+        private val otherSymbols = listOf("A11", "A12")
+
+        private fun stubTwelveAssets() {
+            stubSelectedWallet(
+                currencies = (1..12).map { i ->
+                    createStatus(
+                        createCoin(rawCurrencyId = "a$i", symbol = "A$i", idValue = "coin-a$i"),
+                        loadedValue(BigDecimal(1000 - i * 10)),
+                    )
+                },
+            )
+        }
+
+        private fun PortfolioReviewUM.otherRow() = tokenList.last()
+
+        @Test
+        fun `GIVEN toggle on and Other collapsed WHEN advanced THEN only top asset symbols are fetched`() = runTest {
+            // Arrange
+            stubTwelveAssets()
+
+            // Act
+            createModel(testScope = this, isPeriodDropdownEnabled = true)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(topSymbols, any()) }
+            coVerify(exactly = 0) { fetchCoinIndicatorsUseCase(otherSymbols, any()) }
+        }
+
+        @Test
+        fun `GIVEN toggle on WHEN Other expanded THEN other symbols are fetched once`() = runTest {
+            // Arrange
+            stubTwelveAssets()
+            val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+            advanceUntilIdle()
+
+            // Act — expand, collapse and expand again
+            repeat(3) {
+                (model.uiState.value.portfolioReviewUM.otherRow().tokenRowUM as TangemTokenRowUM.Content)
+                    .onItemClick?.invoke()
+                advanceUntilIdle()
+            }
+
+            // Assert
+            val other = model.uiState.value.portfolioReviewUM.otherRow()
+            assertThat(other.isExpanded).isTrue()
+            assertThat(other.tokenList).hasSize(2)
+            coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(otherSymbols, any()) }
+        }
+
+        @Test
+        fun `GIVEN other asset shares symbol with top asset WHEN Other expanded THEN symbol is not fetched again`() =
+            runTest {
+                // Arrange
+                stubSelectedWallet(
+                    currencies = (1..10).map { i ->
+                        createStatus(
+                            createCoin(rawCurrencyId = "a$i", symbol = "A$i", idValue = "coin-a$i"),
+                            loadedValue(BigDecimal(1000 - i * 10)),
+                        )
+                    } + createStatus(
+                        createCoin(rawCurrencyId = "dup", symbol = "A1", idValue = "coin-dup"),
+                        loadedValue(BigDecimal(1)),
+                    ),
+                )
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Act
+                (model.uiState.value.portfolioReviewUM.otherRow().tokenRowUM as TangemTokenRowUM.Content)
+                    .onItemClick?.invoke()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(any(), any()) }
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(topSymbols, any()) }
+            }
+
+        @Test
+        fun `GIVEN other fetch failed WHEN Other expanded again THEN it is retried`() = runTest {
+            // Arrange
+            stubTwelveAssets()
+            coEvery { fetchCoinIndicatorsUseCase(otherSymbols, any()) } returns RuntimeException("api down").left()
+            val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+            advanceUntilIdle()
+
+            // Act — expand (fails), collapse, expand again
+            repeat(3) {
+                (model.uiState.value.portfolioReviewUM.otherRow().tokenRowUM as TangemTokenRowUM.Content)
+                    .onItemClick?.invoke()
+                advanceUntilIdle()
+            }
+
+            // Assert
+            coVerify(exactly = 2) { fetchCoinIndicatorsUseCase(otherSymbols, any()) }
+            val titles = model.uiState.value.portfolioReviewUM.otherRow().tokenList
+                .map { (it as TangemTokenRowUM.Content).titleUM as TangemTokenRowUM.TitleUM.Content }
+            assertThat(titles.map { it.isBadgeLoading }).containsExactly(false, false)
+            assertThat(titles.mapNotNull { it.badge }).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN successful response omits a symbol WHEN Other expanded again THEN it is final and not loading`() =
+            runTest {
+                // Arrange — the use case returns Right while the store has no reading for the symbols
+                stubTwelveAssets()
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Act
+                repeat(3) {
+                    (model.uiState.value.portfolioReviewUM.otherRow().tokenRowUM as TangemTokenRowUM.Content)
+                        .onItemClick?.invoke()
+                    advanceUntilIdle()
+                }
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(otherSymbols, any()) }
+                val titles = model.uiState.value.portfolioReviewUM.otherRow().tokenList
+                    .map { (it as TangemTokenRowUM.Content).titleUM as TangemTokenRowUM.TitleUM.Content }
+                assertThat(titles.map { it.isBadgeLoading }).containsExactly(false, false)
+            }
+
+        @Test
+        fun `GIVEN only one chunk failed WHEN Other expanded again THEN only the failed symbols are retried`() =
+            runTest {
+                // Arrange — A11 belongs to a succeeded chunk the backend omitted, A12 to the failed one
+                stubTwelveAssets()
+                coEvery { fetchCoinIndicatorsUseCase(otherSymbols, any()) } returns
+                    CoinIndicatorsFetchException(failedSymbols = setOf("A12"), cause = RuntimeException("chunk")).left()
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Act — expand (partially fails), collapse, expand again
+                repeat(3) {
+                    (model.uiState.value.portfolioReviewUM.otherRow().tokenRowUM as TangemTokenRowUM.Content)
+                        .onItemClick?.invoke()
+                    advanceUntilIdle()
+                }
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(otherSymbols, any()) }
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(listOf("A12"), any()) }
+            }
+
+        @Test
+        fun `GIVEN top fetch failed WHEN portfolio emptied and restored THEN top symbols are fetched again`() =
+            runTest {
+                // Arrange
+                val currencies = listOf(createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal("100"))))
+                val mapFlow = stubSelectedWalletMap(
+                    map = linkedMapOf(WALLET_ID to createAccountStatusList(currencies)),
+                )
+                coEvery { fetchCoinIndicatorsUseCase(listOf("BTC"), any()) } returns RuntimeException("down").left()
+                createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Act
+                mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(emptyList()))
+                advanceUntilIdle()
+                mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(currencies))
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 2) { fetchCoinIndicatorsUseCase(listOf("BTC"), any()) }
+            }
+
+        @Test
+        fun `GIVEN only zero balances and toggle on WHEN advanced THEN displayed asset symbols are fetched`() =
+            runTest {
+                // Arrange — the empty state lists the held assets with badges, so their indicators are needed
+                stubSelectedWallet(
+                    currencies = listOf(
+                        createStatus(createCoin("eth", "ETH"), loadedValue(BigDecimal.ZERO)),
+                        createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal.ZERO)),
+                    ),
+                )
+
+                // Act
+                createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(listOf("BTC", "ETH"), any()) }
+            }
+
+        @Test
+        fun `GIVEN toggle flips on after creation WHEN portfolio re-emits THEN dropdown and top fetch appear`() =
+            runTest {
+                // Arrange
+                val currencies = listOf(createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal("100"))))
+                val mapFlow = stubSelectedWalletMap(
+                    map = linkedMapOf(WALLET_ID to createAccountStatusList(currencies)),
+                )
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = false)
+                advanceUntilIdle()
+                assertThat(model.uiState.value.periodDropdown).isNull()
+
+                // Act
+                every { forYouFeatureToggles.isPeriodDropdownEnabled } returns true
+                val more = currencies + createStatus(createCoin("eth", "ETH"), loadedValue(BigDecimal("50")))
+                mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(more))
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.periodDropdown).isNotNull()
+                val other = (model.uiState.value.portfolioReviewUM as PortfolioReviewUM.Content).tokenList
+                assertThat(other.map { it.tokenRowUM.id }).doesNotContain("for_you_other_assets")
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(listOf("BTC", "ETH"), any()) }
+            }
+
+        @Test
+        fun `GIVEN toggle off WHEN advanced THEN Other stays flat and all symbols are fetched at once`() = runTest {
+            // Arrange
+            stubTwelveAssets()
+
+            // Act
+            val model = createModel(testScope = this, isPeriodDropdownEnabled = false)
+            advanceUntilIdle()
+
+            // Assert
+            val other = model.uiState.value.portfolioReviewUM.otherRow()
+            assertThat(other.isExpandable).isFalse()
+            coVerify(exactly = 1) { fetchCoinIndicatorsUseCase((topSymbols + otherSymbols).sorted(), any()) }
+        }
+    }
+
+    @Nested
     inner class CoinIndicatorsBadge {
 
         @Test
@@ -573,7 +966,7 @@ internal class ForYouModelTest {
                 // Assert
                 val badge = model.assetBadge()
                 assertThat(badge?.text).isEqualTo(resourceReference(R.string.common_positive))
-                assertThat(badge?.color).isEqualTo(TangemBadgeColor.Green)
+                assertThat(badge?.status).isEqualTo(TangemBadge.Status.Success)
             }
 
         @Test
@@ -594,7 +987,7 @@ internal class ForYouModelTest {
             // Assert
             val badge = model.assetBadge()
             assertThat(badge?.text).isEqualTo(resourceReference(R.string.common_negative))
-            assertThat(badge?.color).isEqualTo(TangemBadgeColor.Red)
+            assertThat(badge?.status).isEqualTo(TangemBadge.Status.Error)
         }
 
         @Test
@@ -1121,6 +1514,10 @@ internal class ForYouModelTest {
     }
 
     /** Wires the supplier so the model derives Content from a single wallet's accounts (all selected). */
+    private fun TangemMenu.UiState.items() = entries.filterIsInstance<TangemMenu.UiState.Item>()
+
+    private fun TangemMenu.UiState.selectedItems() = items().filter { it.isSelected }.map { it.label }
+
     private fun stubSelectedWallet(currencies: List<CryptoCurrencyStatus>) {
         val wallet = MockUserWalletFactory.create().copy(walletId = WALLET_ID)
         // The coin-indicators fetch flow keys the portfolio off the globally selected wallet, so this
@@ -1225,12 +1622,19 @@ internal class ForYouModelTest {
         ),
     )
 
-    private fun createModel(testScope: TestScope): ForYouModel {
+    private fun createModel(testScope: TestScope, isPeriodDropdownEnabled: Boolean = false): ForYouModel {
+        every { forYouFeatureToggles.isPeriodDropdownEnabled } returns isPeriodDropdownEnabled
         return ForYouModel(
             paramsContainer = MutableParamsContainer(
                 ForYouComponent.Params(
                     callbacks = object : ForYouComponent.ForYouModelCallbacks {
-                        override fun onTokenClick(userWalletId: UserWalletId, currency: CryptoCurrency) = Unit
+                        override fun onTokenClick(
+                            userWalletId: UserWalletId,
+                            currency: CryptoCurrency,
+                            selectedPeriodId: String?,
+                        ) {
+                            tokenClickPeriodIds += selectedPeriodId
+                        }
                         override fun onAllEarnTokensClick() {
                             allEarnTokensClicked = true
                         }

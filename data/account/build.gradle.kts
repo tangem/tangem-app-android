@@ -48,6 +48,7 @@ dependencies {
     api(projects.domain.tokens)
     implementation(projects.domain.card)
     implementation(projects.domain.jointAccount)
+    implementation(projects.domain.moneyAccount.models)
     implementation(projects.domain.polymarket)
     runtimeOnly(projects.domain.tangempay)
     runtimeOnly(projects.domain.wallets)
@@ -72,7 +73,6 @@ dependencies {
     // region Test
     testImplementation(deps.kotlin.serialization)
     testImplementation(projects.features.collectibles.api)
-    testImplementation(projects.features.jointAccount.api)
     testImplementation(deps.test.turbine)
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)

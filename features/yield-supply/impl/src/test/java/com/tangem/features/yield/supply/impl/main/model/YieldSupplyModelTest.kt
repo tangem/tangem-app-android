@@ -83,7 +83,6 @@ internal class YieldSupplyModelTest {
     private val getTokenStatusUseCase: YieldSupplyGetTokenStatusUseCase = mockk()
     private val isAvailableUseCase: YieldSupplyIsAvailableUseCase = mockk()
     private val activateUseCase: YieldSupplyActivateUseCase = mockk()
-    private val deactivateUseCase: YieldSupplyDeactivateUseCase = mockk()
     private val enterStatusUseCase: YieldSupplyEnterStatusUseCase = mockk()
     private val yieldSupplyRepository: YieldSupplyRepository = mockk(relaxed = true)
     private val enterStatusFlowUseCase: YieldSupplyEnterStatusFlowUseCase = mockk()
@@ -119,7 +118,6 @@ internal class YieldSupplyModelTest {
         coEvery { getTokenStatusUseCase(any()) } returns marketToken(isActive = true).right()
         coEvery { isBoostPromoEnabledUseCase(any(), any()) } returns false.right()
         coEvery { activateUseCase(any(), any(), any()) } returns true.right()
-        coEvery { deactivateUseCase(any(), any()) } returns true.right()
         coEvery { minAmountUseCase(any(), any()) } returns BigDecimal("5").right()
         every { getDustMinAmountUseCase(any(), any(), any()) } returns BigDecimal("0.1")
         every { yieldSupplyRepository.getTokenProtocolPendingStatus(any(), any()) } returns null
@@ -512,8 +510,8 @@ internal class YieldSupplyModelTest {
 
     @Test
     fun `GIVEN two distinct emissions WHEN model created THEN protocol status sent only on the first`() = runTest {
-        // Arrange — first emission active, second inactive; the once-only compareAndSet must fire sendInfo on the first
-        // only. If the guard were removed, the second (inactive) emission would call deactivate.
+        // Arrange — both emissions active and distinct; the once-only compareAndSet must fire sendInfo on the first
+        // only. If the guard were removed, the second emission would activate again.
         val firstList: AccountStatusList = mockk()
         val secondList: AccountStatusList = mockk()
         every { accountStatusListSupplier(userWalletId) } returns flowOf(firstList, secondList)
@@ -522,7 +520,7 @@ internal class YieldSupplyModelTest {
             firstList,
         )
         stubStatus(
-            status(isActive = false, amount = BigDecimal.ONE).some(),
+            status(isActive = true, amount = BigDecimal.ONE, effectiveProtocolBalance = BigDecimal.ONE).some(),
             secondList,
         )
 
@@ -530,9 +528,8 @@ internal class YieldSupplyModelTest {
         createModel()
         advanceUntilIdle()
 
-        // Assert — activate fired once (first emission); the guard suppressed the second, so deactivate never ran
+        // Assert — activate fired once (first emission); the guard suppressed the second
         coVerify(exactly = 1) { activateUseCase(userWalletId, token, SOURCE_ADDRESS) }
-        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -561,7 +558,6 @@ internal class YieldSupplyModelTest {
         assertThat(model.uiStateLegacy.value).isEqualTo(YieldSupplyUM.Initial)
         coVerify(exactly = 0) { getTokenStatusUseCase(any()) }
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
-        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -575,7 +571,6 @@ internal class YieldSupplyModelTest {
 
         // Assert
         coVerify { activateUseCase(userWalletId, token, SOURCE_ADDRESS) }
-        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -585,7 +580,6 @@ internal class YieldSupplyModelTest {
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
     }
 
@@ -603,7 +597,6 @@ internal class YieldSupplyModelTest {
 
         // Assert
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
-        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -619,7 +612,6 @@ internal class YieldSupplyModelTest {
 
             // Assert
             coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
-            coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
         }
 
     @Test
@@ -633,7 +625,6 @@ internal class YieldSupplyModelTest {
 
         // Assert
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
-        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -648,7 +639,6 @@ internal class YieldSupplyModelTest {
 
             // Assert
             coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
-            coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
         }
 
     @Test
@@ -662,7 +652,6 @@ internal class YieldSupplyModelTest {
 
         // Assert
         coVerify(exactly = 1) { activateUseCase(userWalletId, token, SOURCE_ADDRESS) }
-        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -676,7 +665,6 @@ internal class YieldSupplyModelTest {
 
         // Assert
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
-        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -914,7 +902,6 @@ internal class YieldSupplyModelTest {
         yieldSupplyGetTokenStatusUseCase = getTokenStatusUseCase,
         yieldSupplyIsAvailableUseCase = isAvailableUseCase,
         yieldSupplyActivateUseCase = activateUseCase,
-        yieldSupplyDeactivateUseCase = deactivateUseCase,
         yieldSupplyEnterStatusUseCase = enterStatusUseCase,
         yieldSupplyRepository = yieldSupplyRepository,
         yieldSupplyEnterStatusFlowUseCase = enterStatusFlowUseCase,

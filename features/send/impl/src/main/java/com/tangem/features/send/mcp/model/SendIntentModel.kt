@@ -22,6 +22,7 @@ import com.tangem.features.send.api.mcp.SendIntentComponent
 import com.tangem.features.send.mcp.SendIntentSendRouteConverter
 import com.tangem.features.send.mcp.SendIntentSource
 import com.tangem.features.send.mcp.SendIntentSourceResolver
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Job
@@ -171,17 +172,60 @@ internal class SendIntentModel @Inject constructor(
             intent = intent,
             currency = source?.currency,
             failure = SendIntentLoadFailure(Reason.AlreadyProcessed),
+            walletId = walletId,
         )
     }
 
-    private fun showProcessed(intent: SendIntent?, currency: CryptoCurrency?, failure: SendIntentLoadFailure) {
+    private fun showProcessed(
+        intent: SendIntent?,
+        currency: CryptoCurrency?,
+        failure: SendIntentLoadFailure,
+        walletId: UserWalletId? = null,
+    ) {
         if (isFinished) return
         TangemLogger.i("Send intent ${params.intentId} has already been carried out")
         sheet.value = processedConverter.convert(
-            SendIntentProcessedConverter.Input(intent = intent, currency = currency, onClose = ::onClose),
+            SendIntentProcessedConverter.Input(
+                intent = intent,
+                currency = currency,
+                onClose = ::onClose,
+                onToTransactions = if (walletId != null && currency != null) {
+                    { onToTransactions(walletId = walletId, currency = currency) }
+                } else {
+                    null
+                },
+            ),
         )
         sendLoadFailed(failure)
     }
+
+    private fun onToTransactions(walletId: UserWalletId, currency: CryptoCurrency) {
+        if (!finish()) return
+        val route = TokenDetailsFeatureEntry(userWalletId = walletId, currency = currency)
+
+        // The sheet lives in its own slot: the root stack is changed as it is, then the sheet is dismissed. A token
+        // screen in the stack is matched by wallet and currency, as it may carry a navigation action
+        router.navigate(
+            transformer = { stack ->
+                val index = stack.indexOfLast { it is TokenDetailsFeatureEntry && it.isScreenOf(walletId, currency) }
+                if (index == -1) stack + route else stack.take(index + 1)
+            },
+            onComplete = { isSuccess ->
+                // A custom completion replaces the router's own, which reports the failure to the user. The finished
+                // sheet is closed either way: its buttons no longer act
+                if (!isSuccess) {
+                    router.defaultCompletionHandler(
+                        isSuccess = false,
+                        errorMessage = "Unable to open the token of send intent ${params.intentId}",
+                    )
+                }
+                router.pop()
+            },
+        )
+    }
+
+    private fun TokenDetailsFeatureEntry.isScreenOf(walletId: UserWalletId, currency: CryptoCurrency): Boolean =
+        userWalletId == walletId && this.currency.id == currency.id
 
     /** Not knowing the agent must not hold the offer back, so a slow or failed lookup gives the unknown agent. */
     private suspend fun getAgent(intent: SendIntent): McpAgent {

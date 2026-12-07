@@ -56,6 +56,9 @@ internal object CollectiblesMachineDetailsPreviewData {
             ),
             onBuyClick = {},
         ),
+        recentOpenings = CollectiblesMachineDetailsUM.RecentOpeningsUM.Content(
+            items = CollectiblesRecentOpeningsPreviewData.recentOpenings,
+        ),
     )
 
     val loading = CollectiblesMachineDetailsUM.Loading(onCloseClick = {})
@@ -85,7 +88,7 @@ internal object CollectiblesMachineDetailsPreviewData {
                     CollectiblesMachineDetailsUM.PrizeRowUM(id = chunk.first().id, prizes = chunk.toImmutableList())
                 }
                 .toImmutableList(),
-            isLoadingNextPage = false,
+            nextPage = CollectiblesMachineDetailsUM.NextPageUM.Idle,
         )
 
     private fun tier(id: String, name: String, accent: Accent, odds: String) = CollectiblesMachineDetailsUM.TierUM(

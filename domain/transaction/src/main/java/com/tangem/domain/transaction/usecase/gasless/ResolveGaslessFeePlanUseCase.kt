@@ -140,7 +140,6 @@ class ResolveGaslessFeePlanUseCase(
         val yieldSupplyStatus = tokenStatus.value.yieldSupply
 
         yieldSupplyStatus?.effectiveProtocolBalance?.let { return it }
-        if (yieldSupplyStatus?.isInitialized == false) return BigDecimal.ZERO
 
         return runSuspendCatching {
             gaslessYieldRepository.getEffectiveProtocolBalance(userWallet.walletId, token)

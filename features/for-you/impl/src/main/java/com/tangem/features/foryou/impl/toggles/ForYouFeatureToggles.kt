@@ -8,6 +8,9 @@ internal interface ForYouFeatureToggles {
 
     /** Token outlook: (i) informer and the "Not enough indicators" / "Can't load data" states */
     val isTokenOutlookStatesEnabled: Boolean
+
+    /** Period dropdown instead of the segmented control, and the expandable "Other" row. */
+    val isPeriodDropdownEnabled: Boolean
 }
 
 internal class DefaultForYouFeatureToggles @Inject constructor(
@@ -16,4 +19,7 @@ internal class DefaultForYouFeatureToggles @Inject constructor(
 
     override val isTokenOutlookStatesEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19864_TOKEN_OUTLOOK_STATES_ENABLED)
+
+    override val isPeriodDropdownEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19861_FOR_YOU_PERIOD_DROPDOWN_ENABLED)
 }

@@ -140,24 +140,16 @@ internal class YieldModuleStatusContributionProviderTest {
             expected = BigDecimal("-2"),
         ),
         SpendableModel(
-            name = "network amount already holds the supplied funds",
+            name = "network amount cached as an older position total: the difference up to the position total",
             position = status(effectiveProtocolBalance = BigDecimal("7"), effectiveBalance = BigDecimal("10")),
-            networkStatus = verified(
-                amount = BigDecimal("10"),
-                yieldStatus = YieldSupplyStatus(
-                    isActive = true,
-                    isInitialized = true,
-                    isAllowedToSpend = true,
-                    effectiveProtocolBalance = BigDecimal("7"),
-                ),
-            ),
-            expected = BigDecimal.ZERO,
+            networkStatus = verified(amount = BigDecimal("9")),
+            expected = BigDecimal("1"),
         ),
         SpendableModel(
-            name = "position stored without the paired total: the supplied part",
+            name = "position without the paired total: nothing on top",
             position = status(effectiveProtocolBalance = BigDecimal("7"), effectiveBalance = null),
             networkStatus = verified(amount = BigDecimal("3")),
-            expected = BigDecimal("7"),
+            expected = BigDecimal.ZERO,
         ),
         SpendableModel(
             name = "inactive position",
@@ -281,8 +273,7 @@ internal class YieldModuleStatusContributionProviderTest {
         source = StatusSource.ONLY_CACHE,
     )
 
-    /** Verified network status of [token]; [yieldStatus] non-null is the SDK still reporting the effective balance. */
-    private fun verified(amount: BigDecimal, yieldStatus: YieldSupplyStatus? = null) = NetworkStatus(
+    private fun verified(amount: BigDecimal) = NetworkStatus(
         network = token.network,
         value = NetworkStatus.Verified(
             address = NetworkAddress.Single(
@@ -290,7 +281,6 @@ internal class YieldModuleStatusContributionProviderTest {
             ),
             amounts = mapOf(token.id to NetworkStatus.Amount.Loaded(value = amount)),
             pendingTransactions = emptyMap(),
-            yieldSupplyStatuses = mapOf(token.id to yieldStatus),
             source = StatusSource.ACTUAL,
         ),
     )

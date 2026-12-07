@@ -64,7 +64,6 @@ internal class DefaultBlockchainSDKFactory(
         return combine(
             flow = flowOf(blockchainSdkConfig),
             flow2 = blockchainProvidersTypesManager.get(),
-            // flow3 = subscribe on feature toggles changes, TODO: [REDACTED_JIRA]
             transform = walletManagerFactoryCreator::create,
         )
             // don't use Lazily because some features (WC) require initialized factory on app started

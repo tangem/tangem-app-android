@@ -1,5 +1,7 @@
 package com.tangem.features.tangempay.components
 
+import com.tangem.features.tangempay.ui.TangemPayOnboardingScreenState
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -46,6 +48,7 @@ internal class DefaultTangemPayOnboardingComponent @AssistedInject constructor(
         val state by model.uiState.collectAsStateWithLifecycle()
         val video = model.videoState.collectAsStateWithLifecycle().value
         val bottomSheet by bottomSheetSlot.subscribeAsState()
+        BackHandler(enabled = state is TangemPayOnboardingScreenState.IssuingUsdAccount, onBack = state.onBack)
         TangemPayOnboardingScreen(modifier = modifier, state = state, video = video.surface)
         bottomSheet.child?.instance?.BottomSheet()
     }

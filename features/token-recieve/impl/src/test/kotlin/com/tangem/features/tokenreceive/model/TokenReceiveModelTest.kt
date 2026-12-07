@@ -4,6 +4,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
+import com.tangem.core.abtests.manager.ABTestTarget
 import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -18,7 +19,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.model.analytics.TokenReceiveNewAnalyticsEvent
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.tokenreceive.TokenReceiveComponent
-import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.tokenreceive.experiment.GetAddFundsUpdateVariantUseCase
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -35,7 +35,6 @@ import org.junit.jupiter.params.ParameterizedTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TokenReceiveModelTest {
 
-    private val featureToggles: TokenReceiveFeatureToggles = mockk()
     private val abTestsManager: ABTestsManager = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk()
@@ -43,7 +42,7 @@ internal class TokenReceiveModelTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(featureToggles, abTestsManager, analyticsEventHandler, getWalletMetaInfoUseCase, router)
+        clearMocks(abTestsManager, analyticsEventHandler, getWalletMetaInfoUseCase, router)
     }
 
     @Test
@@ -72,8 +71,7 @@ internal class TokenReceiveModelTest {
     @Test
     fun `GIVEN new receive screen WHEN how to receive clicked THEN how to receive event sent`() {
         // Arrange
-        every { featureToggles.isAddFundsReceiveEnabled } returns true
-        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns "treatment"
+        every { abTestsManager.getCachedValue(EXPERIMENT_KEY, CONTROL, ABTestTarget.AnyWallet) } returns "treatment"
         val receiveModel = createModel(isNewScreenAllowed = true)
 
         // Act
@@ -90,53 +88,35 @@ internal class TokenReceiveModelTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN toggle entry point and variant WHEN model created THEN new screen shown only for treatment`(
+    fun `GIVEN entry point and variant WHEN model created THEN new screen shown only for treatment`(
         model: ScreenModel,
     ) {
         // Arrange
-        every { featureToggles.isAddFundsReceiveEnabled } returns model.isToggleEnabled
-        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns model.cachedVariant
+        every { abTestsManager.getCachedValue(EXPERIMENT_KEY, CONTROL, ABTestTarget.AnyWallet) } returns model.cachedVariant
 
         // Act
         val receiveModel = createModel(isNewScreenAllowed = model.isNewScreenAllowed)
 
         // Assert
         assertThat(receiveModel.isNewScreenShown).isEqualTo(model.expectedNewScreen)
-        verify(exactly = model.expectedVariantReads) { abTestsManager.getCachedValue(EXPERIMENT_KEY) }
+        verify(exactly = model.expectedVariantReads) { abTestsManager.getCachedValue(EXPERIMENT_KEY, CONTROL, ABTestTarget.AnyWallet) }
         receiveModel.onDestroy()
     }
 
     private fun provideTestModels() = listOf(
         ScreenModel(
-            isToggleEnabled = true,
             isNewScreenAllowed = true,
             cachedVariant = "treatment",
             expectedNewScreen = true,
             expectedVariantReads = 1,
         ),
         ScreenModel(
-            isToggleEnabled = true,
             isNewScreenAllowed = true,
             cachedVariant = "control",
             expectedNewScreen = false,
             expectedVariantReads = 1,
         ),
         ScreenModel(
-            isToggleEnabled = true,
-            isNewScreenAllowed = true,
-            cachedVariant = null,
-            expectedNewScreen = false,
-            expectedVariantReads = 1,
-        ),
-        ScreenModel(
-            isToggleEnabled = false,
-            isNewScreenAllowed = true,
-            cachedVariant = "treatment",
-            expectedNewScreen = false,
-            expectedVariantReads = 0,
-        ),
-        ScreenModel(
-            isToggleEnabled = true,
             isNewScreenAllowed = false,
             cachedVariant = "treatment",
             expectedNewScreen = false,
@@ -145,16 +125,14 @@ internal class TokenReceiveModelTest {
     )
 
     data class ScreenModel(
-        val isToggleEnabled: Boolean,
         val isNewScreenAllowed: Boolean,
-        val cachedVariant: String?,
+        val cachedVariant: String,
         val expectedNewScreen: Boolean,
         val expectedVariantReads: Int,
     )
 
     private fun givenSupportChatOpens(): WalletMetaInfo {
-        every { featureToggles.isAddFundsReceiveEnabled } returns true
-        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns "treatment"
+        every { abTestsManager.getCachedValue(EXPERIMENT_KEY, CONTROL, ABTestTarget.AnyWallet) } returns "treatment"
         val metaInfo = WalletMetaInfo(userWalletId = UserWalletId("011"))
         coEvery { getWalletMetaInfoUseCase(UserWalletId("011")) } returns metaInfo.right()
         every { router.push(any(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
@@ -187,7 +165,6 @@ internal class TokenReceiveModelTest {
         ),
         dispatchers = TestingCoroutineDispatcherProvider(),
         analyticsEventHandler = analyticsEventHandler,
-        featureToggles = featureToggles,
         getAddFundsUpdateVariant = GetAddFundsUpdateVariantUseCase(abTestsManager),
         getWalletMetaInfoUseCase = getWalletMetaInfoUseCase,
         router = router,
@@ -223,5 +200,6 @@ internal class TokenReceiveModelTest {
 
     private companion object {
         const val EXPERIMENT_KEY = "twi_1958_add_funds_update"
+        const val CONTROL = "control"
     }
 }

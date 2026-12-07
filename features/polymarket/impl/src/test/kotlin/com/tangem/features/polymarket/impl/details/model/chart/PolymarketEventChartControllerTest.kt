@@ -40,23 +40,6 @@ internal class PolymarketEventChartControllerTest {
     )
 
     @Test
-    fun `GIVEN disabled toggle WHEN resumed and refreshed THEN no chart or history requests`() = runTest {
-        // Arrange
-        val controller = controller(enabled = false)
-
-        // Act
-        controller.onResume()
-        controller.update(event)
-        controller.selectPeriod("1h")
-        controller.onRefreshFailed()
-        runCurrent()
-
-        // Assert
-        assertThat(controller.state.value).isNull()
-        coVerify(exactly = 0) { getHistory(any(), any(), any()) }
-    }
-
-    @Test
     fun `GIVEN match with moneyline and spread WHEN resumed THEN history of moneyline alone is requested`() = runTest {
         // Arrange
         stubHistory()
@@ -368,11 +351,10 @@ internal class PolymarketEventChartControllerTest {
         }
     }
 
-    private fun TestScope.controller(enabled: Boolean = true) = PolymarketEventChartController(
+    private fun TestScope.controller() = PolymarketEventChartController(
         scope = backgroundScope,
         getHistory = getHistory,
         currentTimeProvider = { NOW + testScheduler.currentTime },
-        isEnabled = enabled,
     )
 
     private fun TestScope.loadedController(): PolymarketEventChartController = controller().also {

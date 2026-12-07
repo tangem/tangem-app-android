@@ -185,6 +185,43 @@ internal class ApplyExpandedAssetsTransformerTest {
         assertThat(earn.tokenList.flatMap { it.items }.single().isExpanded).isTrue()
     }
 
+    @Test
+    fun `GIVEN expandable Other row id in expanded set WHEN transform THEN Other expands and others stay collapsed`() {
+        // Arrange
+        val state = state(
+            portfolioItems = listOf(listItem(id = "btc"), listItem(id = "for_you_other_assets")),
+        )
+        val transformer = ApplyExpandedAssetsTransformer(
+            expandedAssetIds = setOf("for_you_other_assets"),
+            section = ApplyExpandedAssetsTransformer.Section.PortfolioReview,
+        )
+
+        // Act
+        val result = transformer.transform(state)
+
+        // Assert
+        val items = (result.portfolioReviewUM as PortfolioReviewUM.Content).tokenList
+        assertThat(items.map { it.tokenRowUM.id to it.isExpanded })
+            .containsExactly("btc" to false, "for_you_other_assets" to true)
+            .inOrder()
+    }
+
+    @Test
+    fun `GIVEN non-expandable Other row WHEN its id is in expanded set THEN it stays collapsed`() {
+        // Arrange — the flat Other row (toggle off) must ignore a stale expanded id
+        val state = state(portfolioItems = listOf(listItem(id = "for_you_other_assets", isExpandable = false)))
+        val transformer = ApplyExpandedAssetsTransformer(
+            expandedAssetIds = setOf("for_you_other_assets"),
+            section = ApplyExpandedAssetsTransformer.Section.PortfolioReview,
+        )
+
+        // Act
+        val result = transformer.transform(state)
+
+        // Assert
+        assertThat(result).isSameInstanceAs(state)
+    }
+
     private fun listItem(
         id: String,
         isExpanded: Boolean = false,

@@ -6,7 +6,16 @@ package com.tangem.domain.jointaccount.model
  */
 sealed interface JointOperationIntent {
 
-    data class Transfer(val transfer: JointTransferIntent) : JointOperationIntent
+    /** The withdraw of the fee the operation ends with; `null` when the Safe pays from what it holds */
+    val feeWithdraw: JointYieldIntent.Withdraw?
 
-    data class Yield(val yield: JointYieldIntent) : JointOperationIntent
+    data class Transfer(
+        val transfer: JointTransferIntent,
+        override val feeWithdraw: JointYieldIntent.Withdraw? = null,
+    ) : JointOperationIntent
+
+    data class Yield(
+        val yield: JointYieldIntent,
+        override val feeWithdraw: JointYieldIntent.Withdraw? = null,
+    ) : JointOperationIntent
 }
