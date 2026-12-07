@@ -67,7 +67,8 @@ import java.math.RoundingMode
  *
  * Strategy selection mirrors the source: Solana uses [TransactionData.Compiled] from the
  * Express-supplied `txData` and skips the gas patch; everything else uses
- * [TransactionData.Uncompiled] and applies the 12% gas-limit bump via [patchEthGasLimitForSwap].
+ * [TransactionData.Uncompiled] and applies the 12% gas-limit bump via [patchEthGasLimitForSwap]. A native-paid
+ * swap out of the yield module takes the 40% bump of [patchEthGasLimitForYieldSwap] instead.
  *
  * If [GetFeeUseCase] throws `IllegalStateException` (e.g. payload too large to estimate), the
  * calculator falls back to [GetEthSpecificFeeUseCase] using the gas value carried by the Express
@@ -84,6 +85,7 @@ class DexSwapFeeCalculator(
     private val createTransactionExtrasUseCase: CreateTransactionDataExtrasUseCase,
     private val walletManagersFacade: WalletManagersFacade,
     private val patchEthGasLimitForSwap: PatchEthGasLimitForSwap,
+    private val patchEthGasLimitForYieldSwap: PatchEthGasLimitForSwap,
     private val wrapYieldSwapCallDataWithUpgradeUseCase: WrapYieldSwapCallDataWithUpgradeUseCase,
     private val getTronGaslessFeeUseCase: GetTronGaslessFeeUseCase,
     private val isTronGaslessSupportedUseCase: IsTronGaslessSupportedUseCase,
@@ -179,6 +181,7 @@ class DexSwapFeeCalculator(
             selectedToken = selectedToken,
             approval = approval,
             sentAmount = null,
+            nativeFeePatch = patchEthGasLimitForSwap,
         )
         return DexFeeResult(
             transactionFee = TransactionFeeResult.LoadedExtended(fee),
@@ -244,6 +247,7 @@ class DexSwapFeeCalculator(
             selectedToken = selectedToken,
             approval = null,
             sentAmount = transaction.fromAmount.value,
+            nativeFeePatch = patchEthGasLimitForYieldSwap,
         )
         DexFeeResult(
             transactionFee = TransactionFeeResult.LoadedExtended(fee),
@@ -271,6 +275,7 @@ class DexSwapFeeCalculator(
         selectedToken: CryptoCurrencyStatus?,
         approval: GaslessApproval?,
         sentAmount: BigDecimal?,
+        nativeFeePatch: PatchEthGasLimitForSwap,
     ): TransactionFeeExtended {
         val feeExtended = when (val feeToken = selectedToken?.currency) {
             is CryptoCurrency.Token -> getFeeForTokenUseCase(
@@ -294,7 +299,7 @@ class DexSwapFeeCalculator(
         return if (feeExtended.isGasless) {
             feeExtended
         } else {
-            val patchedFee = patchEthGasLimitForSwap(feeExtended.transactionFee)
+            val patchedFee = nativeFeePatch(feeExtended.transactionFee)
             feeExtended.copy(transactionFee = patchedFee, nativeFee = patchedFee)
         }
     }
@@ -538,8 +543,8 @@ class DexSwapFeeCalculator(
      * Yield-mode DEX fee path: routes the swap through the user's yield module proxy.
      *
      * Native fee is computed for a [TransactionData.Uncompiled] addressed to [yieldModuleAddress],
-     * carrying the wrapped call data produced by [buildYieldSwapCallData]. The 12% gas-limit bump
-     * is applied to match the non-yield DEX flow.
+     * carrying the wrapped call data produced by [buildYieldSwapCallData]. The swap withdraws from the lending
+     * protocol first, so both the estimate and the fallback take the 40% yield bump, like a yield module send.
      *
      * Fallback to [GetEthSpecificFeeUseCase] (with the gas limit carried by the Express transaction
      * model) is applied whenever the estimation cannot be obtained:
@@ -617,7 +622,7 @@ class DexSwapFeeCalculator(
             return@either ethSpecificFeeFallback(fromSwapCurrencyStatus, gasLimit).bind()
         }
 
-        val patched = patchEthGasLimitForSwap(rawFee)
+        val patched = patchEthGasLimitForYieldSwap(rawFee)
         DexFeeResult(
             transactionFee = TransactionFeeResult.Loaded(patched),
             otherNativeFee = BigDecimal.ZERO,
@@ -663,7 +668,7 @@ class DexSwapFeeCalculator(
             cryptoCurrency = fromSwapCurrencyStatus.currency,
             gasLimit = gasLimit,
         ).getOrNull() ?: raise(GetFeeError.UnknownError)
-        val patched = patchEthGasLimitForSwap(fee)
+        val patched = patchEthGasLimitForYieldSwap(fee)
         DexFeeResult(
             transactionFee = TransactionFeeResult.Loaded(patched),
             otherNativeFee = BigDecimal.ZERO,
