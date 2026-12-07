@@ -30,13 +30,13 @@ internal class WcEthChainChangedEmitterTest {
         clearMocks(wcSdk)
         coEvery { wcSdk.emitSessionEvent(any()) } returns Wallet.Params.SessionEmit(
             topic = TOPIC,
-            event = Wallet.Model.SessionEvent(name = "chainChanged", data = "0x1"),
+            event = Wallet.Model.SessionEvent(name = "chainChanged", data = "1"),
             chainId = POLYGON_CAIP2.raw,
         ).right()
     }
 
     @Test
-    fun `GIVEN session already carries the chain WHEN emit THEN chainChanged is sent as hex`() = runTest {
+    fun `GIVEN session already carries the chain WHEN emit THEN chainChanged is sent as a decimal number`() = runTest {
         // Arrange
         every { wcSdk.sessionCarriesChain(TOPIC, POLYGON_CAIP2.raw) } returns true
         val paramsSlot = slot<Wallet.Params.SessionEmit>()
@@ -50,11 +50,11 @@ internal class WcEthChainChangedEmitterTest {
         assertEquals(TOPIC, params.topic)
         assertEquals(POLYGON_CAIP2.raw, params.chainId)
         assertEquals("chainChanged", params.event.name)
-        assertEquals("0x89", params.event.data)
+        assertEquals("137", params.event.data)
     }
 
     @Test
-    fun `GIVEN chain id above Int WHEN emit THEN chainChanged carries the full hex chain id`() = runTest {
+    fun `GIVEN chain id above Int WHEN emit THEN chainChanged carries the full chain id`() = runTest {
         // Arrange
         val zeniq = CAIP2(namespace = "eip155", reference = "383414847825")
         every { wcSdk.sessionCarriesChain(TOPIC, zeniq.raw) } returns true
@@ -65,7 +65,7 @@ internal class WcEthChainChangedEmitterTest {
         emitter().emit(topic = TOPIC, chainId = zeniq)
 
         // Assert
-        assertEquals("0x59454e4951", paramsSlot.captured.event.data)
+        assertEquals("383414847825", paramsSlot.captured.event.data)
     }
 
     @Test
