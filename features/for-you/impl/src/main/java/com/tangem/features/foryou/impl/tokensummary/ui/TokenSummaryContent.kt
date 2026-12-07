@@ -409,10 +409,12 @@ private fun SentimentCardBody(
                 isInfoVisible = tokenSentiment.isOutlookInfoVisible,
                 onClick = onOutlookInfoClick,
                 textStyle = TangemTheme.typography3.caption.medium,
+                modifier = Modifier.weight(1f, fill = false),
             )
             tokenSentiment.lastUpdateDate?.let { date ->
                 Text(
                     text = outlookCardUpdated(date),
+                    modifier = Modifier.padding(start = 8.dp),
                     color = TangemTheme.colors3.text.secondary,
                     style = TangemTheme.typography3.caption.medium,
                 )
