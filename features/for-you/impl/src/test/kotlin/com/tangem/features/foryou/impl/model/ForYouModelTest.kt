@@ -121,6 +121,7 @@ internal class ForYouModelTest {
     private val forYouFeatureToggles: ForYouFeatureToggles = mockk {
         every { isTokenOutlookStatesEnabled } returns false
         every { isPeriodDropdownEnabled } returns false
+        every { isTokenSummaryButtonEnabled } returns false
     }
     private val earnOverviewSupplier: EarnOverviewSupplier = mockk()
 
@@ -148,12 +149,17 @@ internal class ForYouModelTest {
     private var model: ForYouModel? = null
     private var allEarnTokensClicked = false
     private val tokenClickPeriodIds = mutableListOf<String?>()
+    private val tokenClicks = mutableListOf<CryptoCurrency>()
+    private val marketDataClicks = mutableListOf<CryptoCurrency>()
 
     @BeforeEach
     fun setup() {
         clearMocks(analyticsEventHandler, answers = false)
         allEarnTokensClicked = false
         tokenClickPeriodIds.clear()
+        tokenClicks.clear()
+        marketDataClicks.clear()
+        every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns false
         // Default: a real, non-empty emission so the model's `getOrElse { Default }` mapping path is
         // actually exercised in every test, not bypassed by an empty flow.
         every { getSelectedAppCurrencyUseCase() } returns flowOf(AppCurrency.Default.right())
@@ -1073,6 +1079,211 @@ internal class ForYouModelTest {
     }
 
     @Nested
+    inner class TokenClick {
+
+        @Test
+        fun `GIVEN button toggle off and token without outlook WHEN token clicked THEN outlook screen opens`() = runTest {
+            // Arrange
+            val currency = stubHeldToken(readings = allNotAvailable())
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.clickAssetRow()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(tokenClicks).containsExactly(currency)
+            assertThat(marketDataClicks).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN button toggle on and token without outlook WHEN token clicked THEN market data opens`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+            val currency = stubHeldToken(readings = allNotAvailable())
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.clickAssetRow()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(marketDataClicks).containsExactly(currency)
+            assertThat(tokenClicks).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN button toggle on and custom token without outlook WHEN token clicked THEN outlook screen opens`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+                val currency = stubHeldToken(readings = allNotAvailable(), rawCurrencyId = null)
+
+                // Act
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+                model.clickAssetRow()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(tokenClicks).containsExactly(currency)
+                assertThat(marketDataClicks).isEmpty()
+            }
+
+        @Test
+        fun `GIVEN button toggle on and two loaded indicators WHEN token clicked THEN outlook screen opens`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+            val currency = stubHeldToken(
+                readings = listOf(
+                    reading(CoinIndicators.Reading.Type.RSI, Signal.POSITIVE),
+                    reading(CoinIndicators.Reading.Type.MACD, Signal.NEUTRAL),
+                ),
+            )
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.clickAssetRow()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(tokenClicks).containsExactly(currency)
+            assertThat(marketDataClicks).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN button toggle on and indicators not loaded WHEN token clicked THEN outlook screen opens`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+            val currency = stubHeldToken(readings = null)
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.clickAssetRow()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(tokenClicks).containsExactly(currency)
+            assertThat(marketDataClicks).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN button toggle on and response omits the symbol WHEN token clicked THEN outlook screen opens`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+                val currency = stubHeldToken(readings = allNotAvailable())
+                val otherSymbolOnly = CoinIndicators(symbol = "BTC", readings = allNotAvailable())
+                every { getCoinIndicatorsUpdatesUseCase() } returns MutableStateFlow(mapOf("BTC" to otherSymbolOnly))
+
+                // Act
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+                model.clickAssetRow()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(tokenClicks).containsExactly(currency)
+                assertThat(marketDataClicks).isEmpty()
+            }
+
+        @Test
+        fun `GIVEN button toggle on and token without outlook WHEN token clicked THEN opened directly event sent`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+                val currency = stubHeldToken(readings = allNotAvailable())
+
+                // Act
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+                model.clickAssetRow()
+                advanceUntilIdle()
+
+                // Assert
+                val expected = ForYouAnalyticsEvent.TokenPageOpenedDirectly(
+                    token = currency.symbol,
+                    blockchain = currency.network.name,
+                )
+                verify(exactly = 1) { analyticsEventHandler.send(expected) }
+            }
+
+        @Test
+        fun `GIVEN button toggle on and two loaded indicators WHEN token clicked THEN opened directly not sent`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+                stubHeldToken(
+                    readings = listOf(
+                        reading(CoinIndicators.Reading.Type.RSI, Signal.POSITIVE),
+                        reading(CoinIndicators.Reading.Type.MACD, Signal.NEUTRAL),
+                    ),
+                )
+
+                // Act
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+                model.clickAssetRow()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 0) {
+                    analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.TokenPageOpenedDirectly>())
+                }
+            }
+
+        @Test
+        fun `GIVEN button toggle off and token without outlook WHEN token clicked THEN opened directly not sent`() =
+            runTest {
+                // Arrange
+                stubHeldToken(readings = allNotAvailable())
+
+                // Act
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+                model.clickAssetRow()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 0) {
+                    analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.TokenPageOpenedDirectly>())
+                }
+            }
+
+        private fun stubHeldToken(
+            readings: List<CoinIndicators.Reading>?,
+            rawCurrencyId: String? = "usdt",
+        ): CryptoCurrency {
+            val currency = createCoin(rawCurrencyId = rawCurrencyId, symbol = "USDT")
+            stubSelectedWallet(currencies = listOf(createStatus(currency, loadedValue(BigDecimal("100")))))
+            val indicators = readings?.let { listOf(CoinIndicators(symbol = "USDT", readings = it)) }.orEmpty()
+            every { getCoinIndicatorsUpdatesUseCase() } returns
+                MutableStateFlow(indicators.associateBy { it.symbol.uppercase() })
+            return currency
+        }
+
+        private fun allNotAvailable() = CoinIndicators.Reading.Type.entries.map { reading(it, Signal.NOT_AVAILABLE) }
+
+        private fun reading(type: CoinIndicators.Reading.Type, signal: Signal) = CoinIndicators.Reading(
+            type = type,
+            name = type.name,
+            timeframe = CoinIndicators.Reading.Timeframe.DAY,
+            value = null,
+            signal = signal,
+            updatedAt = null,
+        )
+
+        private fun ForYouModel.clickAssetRow() {
+            val content = uiState.value.portfolioReviewUM as PortfolioReviewUM.Content
+            (content.assetRow().onItemClick)?.invoke()
+        }
+    }
+
+    @Nested
     inner class EarnNavigation {
 
         @Test
@@ -1634,6 +1845,10 @@ internal class ForYouModelTest {
                             selectedPeriodId: String?,
                         ) {
                             tokenClickPeriodIds += selectedPeriodId
+                            tokenClicks += currency
+                        }
+                        override fun onTokenMarketDataClick(userWalletId: UserWalletId, currency: CryptoCurrency) {
+                            marketDataClicks += currency
                         }
                         override fun onAllEarnTokensClick() {
                             allEarnTokensClicked = true
@@ -1709,10 +1924,10 @@ internal class ForYouModelTest {
      * stubbed with.
      */
     private fun createCoin(
-        rawCurrencyId: String,
+        rawCurrencyId: String?,
         symbol: String,
         name: String = symbol,
-        networkRawId: String = rawCurrencyId,
+        networkRawId: String = rawCurrencyId.orEmpty(),
         decimals: Int = 8,
         idValue: String = "coin-$rawCurrencyId",
     ): CryptoCurrency.Coin = CryptoCurrency.Coin(
@@ -1737,9 +1952,9 @@ internal class ForYouModelTest {
         contractAddress = "0xabc",
     )
 
-    private fun createCurrencyId(idValue: String, rawCurrencyId: String): CryptoCurrency.ID = mockk {
+    private fun createCurrencyId(idValue: String, rawCurrencyId: String?): CryptoCurrency.ID = mockk {
         every { value } returns idValue
-        every { this@mockk.rawCurrencyId } returns CryptoCurrency.RawID(rawCurrencyId)
+        every { this@mockk.rawCurrencyId } returns rawCurrencyId?.let(CryptoCurrency::RawID)
     }
 
     private fun createNetwork(networkRawId: String): Network {

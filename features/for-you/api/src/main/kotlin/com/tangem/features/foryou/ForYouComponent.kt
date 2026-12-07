@@ -26,6 +26,9 @@ interface ForYouComponent {
          * should open on; `null` — the screen's default
          */
         fun onTokenClick(userWalletId: UserWalletId, currency: CryptoCurrency, selectedPeriodId: String?)
+
+        /** Opens the token page in Market data, skipping the outlook screen of a token that has no outlook. */
+        fun onTokenMarketDataClick(userWalletId: UserWalletId, currency: CryptoCurrency)
         fun onAllEarnTokensClick()
     }
 

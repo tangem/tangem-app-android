@@ -83,4 +83,14 @@ data class CoinIndicators(
     fun shouldHideBadge(): Boolean {
         return readings.all { reading -> reading.signal == Reading.Signal.NOT_AVAILABLE }
     }
+
+    /**
+     * Whether the backend does not calculate an outlook for the coin at all (a stablecoin, say): readings are there,
+     * every one of them is [Reading.Signal.NOT_AVAILABLE] and none was ever stored ([Reading.updatedAt] is `null`).
+     * `not_available` also marks stale data, but that coin had values once, so its `updatedAt` is set and the
+     * outlook screen stays to explain it. No readings at all is a response that has not loaded yet
+     */
+    fun hasNoOutlook(): Boolean {
+        return readings.isNotEmpty() && shouldHideBadge() && readings.all { reading -> reading.updatedAt == null }
+    }
 }

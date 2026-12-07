@@ -48,8 +48,10 @@ import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.features.foryou.ForYouComponent
+import com.tangem.features.foryou.TokenSummaryComponent
 import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.analytics.ForYouAnalyticsEvent
+import com.tangem.features.foryou.impl.analytics.toAnalyticsTokenAndNetwork
 import com.tangem.features.foryou.impl.components.state.MarketChartUM
 import com.tangem.features.foryou.impl.entity.*
 import com.tangem.features.foryou.impl.model.converter.FOR_YOU_OTHER_ROW_ID
@@ -534,11 +536,33 @@ internal class ForYouModel @Inject constructor(
 
     private fun onPortfolioReviewTokenClick(selectedWalletId: UserWalletId?, currency: CryptoCurrency) {
         val walletId = selectedWalletId ?: return
-        params.callbacks.onTokenClick(
-            userWalletId = walletId,
-            currency = currency,
-            selectedPeriodId = selectedPeriod.value.id.takeIf { isPeriodDropdownEnabled },
-        )
+        val selectedPeriodId = selectedPeriod.value.id.takeIf { isPeriodDropdownEnabled }
+        if (!forYouFeatureToggles.isTokenSummaryButtonEnabled) {
+            params.callbacks.onTokenClick(walletId, currency, selectedPeriodId)
+            return
+        }
+
+        modelScope.launch {
+            if (hasNoOutlook(currency)) {
+                val (token, network) = TokenSummaryComponent.Token.Portfolio(currency).toAnalyticsTokenAndNetwork()
+                analyticsEventHandler.send(
+                    ForYouAnalyticsEvent.TokenPageOpenedDirectly(token = token, blockchain = network),
+                )
+                params.callbacks.onTokenMarketDataClick(walletId, currency)
+            } else {
+                params.callbacks.onTokenClick(walletId, currency, selectedPeriodId)
+            }
+        }
+    }
+
+    /**
+     * Readings that are not loaded yet or not enough are not "no outlook": the outlook screen explains them.
+     * A custom token has no market id, so Market data cannot open for it and the outlook screen stays.
+     */
+    private suspend fun hasNoOutlook(currency: CryptoCurrency): Boolean {
+        if (currency.id.rawCurrencyId == null) return false
+        val indicators = getCoinIndicatorsUpdatesUseCase().first()[currency.symbol.uppercase()]
+        return indicators?.hasNoOutlook() == true
     }
 
     private fun onEarnOpportunitiesTokenClick(
