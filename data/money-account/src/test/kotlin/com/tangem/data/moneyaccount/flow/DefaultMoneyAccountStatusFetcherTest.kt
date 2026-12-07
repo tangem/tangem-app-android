@@ -137,7 +137,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             source = StatusSource.ACTUAL,
             customerId = CUSTOMER_ID,
             orderId = ORDER_ID,
-            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.ACCEPT_TERMS,
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(termsDocuments = emptyList()),
         )
         every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.EUR) } returns resolved
 

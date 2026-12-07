@@ -343,22 +343,24 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         ResolveModel(
             name = "eur: awaiting additional kyc",
             summary = eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_KYC),
-            expected = actionRequired(MoneyAccountStatusValue.Onboarding.ActionRequired.Action.COMPLETE_ADDITIONAL_KYC),
+            expected = actionRequired(MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc),
         ),
         ResolveModel(
             name = "eur: awaiting terms acceptance",
             summary = eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE),
-            expected = actionRequired(MoneyAccountStatusValue.Onboarding.ActionRequired.Action.ACCEPT_TERMS),
+            expected = actionRequired(
+                MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(termsDocuments = emptyList()),
+            ),
         ),
         ResolveModel(
             name = "eur: awaiting verification action",
             summary = eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_VERIFICATION_ACTION),
-            expected = actionRequired(MoneyAccountStatusValue.Onboarding.ActionRequired.Action.COMPLETE_VERIFICATION),
+            expected = actionRequired(MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification),
         ),
         ResolveModel(
             name = "eur: awaiting wallet signature",
             summary = eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE),
-            expected = actionRequired(MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE),
+            expected = actionRequired(MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage),
         ),
         ResolveModel(
             name = "eur: awaiting terms acceptance without order",

@@ -37,19 +37,33 @@ sealed interface MoneyAccountStatusValueDM {
     ) : MoneyAccountStatusValueDM {
 
         @Serializable
-        enum class ActionDM {
+        sealed interface ActionDM {
+
+            @Serializable
             @SerialName("accept_terms")
-            ACCEPT_TERMS,
+            data class AcceptTerms(
+                @SerialName("terms_documents") val termsDocuments: List<TermsDocumentDM>,
+            ) : ActionDM
 
+            @Serializable
             @SerialName("complete_verification")
-            COMPLETE_VERIFICATION,
+            data object CompleteVerification : ActionDM
 
+            @Serializable
             @SerialName("sign_wallet_message")
-            SIGN_WALLET_MESSAGE,
+            data object SignWalletMessage : ActionDM
 
+            @Serializable
             @SerialName("complete_additional_kyc")
-            COMPLETE_ADDITIONAL_KYC,
+            data object CompleteAdditionalKyc : ActionDM
         }
+
+        @Serializable
+        data class TermsDocumentDM(
+            @SerialName("id") val id: String,
+            @SerialName("display_name") val displayName: String,
+            @SerialName("url") val url: String,
+        )
     }
 
     @Serializable

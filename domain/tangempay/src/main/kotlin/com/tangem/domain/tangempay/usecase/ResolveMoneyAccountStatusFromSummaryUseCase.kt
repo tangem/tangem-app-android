@@ -139,13 +139,16 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
     ): MoneyAccountStatusValue.Onboarding {
         val action = when (step) {
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_ADDITIONAL_KYC -> {
-                RequiredAction.COMPLETE_ADDITIONAL_KYC
+                RequiredAction.CompleteAdditionalKyc
             }
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_VERIFICATION_ACTION -> {
-                RequiredAction.COMPLETE_VERIFICATION
+                RequiredAction.CompleteVerification
             }
-            MoneyAccountEurActivationState.Issuing.Step.AWAITING_TERMS_ACCEPTANCE -> RequiredAction.ACCEPT_TERMS
-            MoneyAccountEurActivationState.Issuing.Step.AWAITING_WALLET_SIGNATURE -> RequiredAction.SIGN_WALLET_MESSAGE
+            MoneyAccountEurActivationState.Issuing.Step.AWAITING_TERMS_ACCEPTANCE -> {
+                // TODO v_rodionov: #[REDACTED_TASK_KEY] pass terms documents from the order instead of an empty list
+                RequiredAction.AcceptTerms(termsDocuments = emptyList())
+            }
+            MoneyAccountEurActivationState.Issuing.Step.AWAITING_WALLET_SIGNATURE -> RequiredAction.SignWalletMessage
             MoneyAccountEurActivationState.Issuing.Step.ISSUING,
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_DEPOSIT,
             -> null

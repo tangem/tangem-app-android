@@ -78,19 +78,33 @@ sealed class MoneyAccountStatusValue {
         ) : Onboarding() {
 
             @Serializable
-            enum class Action {
+            sealed class Action {
+
+                @Serializable
                 @SerialName("accept_terms")
-                ACCEPT_TERMS,
+                data class AcceptTerms(
+                    @SerialName("terms_documents") val termsDocuments: List<TermsDocument>,
+                ) : Action()
 
+                @Serializable
                 @SerialName("complete_verification")
-                COMPLETE_VERIFICATION,
+                data object CompleteVerification : Action()
 
+                @Serializable
                 @SerialName("sign_wallet_message")
-                SIGN_WALLET_MESSAGE,
+                data object SignWalletMessage : Action()
 
+                @Serializable
                 @SerialName("complete_additional_kyc")
-                COMPLETE_ADDITIONAL_KYC,
+                data object CompleteAdditionalKyc : Action()
             }
+
+            @Serializable
+            data class TermsDocument(
+                @SerialName("id") val id: String,
+                @SerialName("display_name") val displayName: String,
+                @SerialName("url") val url: String,
+            )
         }
 
         @Serializable

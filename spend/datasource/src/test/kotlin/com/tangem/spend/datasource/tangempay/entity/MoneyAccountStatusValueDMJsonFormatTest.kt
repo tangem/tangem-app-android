@@ -152,6 +152,42 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
             json = """{"__type":"activating","customer_id":"cust-2","step":"awaiting_deposit"}""",
         ),
         FormatModel(
+            status = MoneyAccountStatusValueDM.ActionRequired(
+                customerId = "cust-2",
+                orderId = "order-2",
+                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.AcceptTerms(
+                    termsDocuments = listOf(
+                        MoneyAccountStatusValueDM.ActionRequired.TermsDocumentDM(
+                            id = "doc-1",
+                            displayName = "Terms and Conditions",
+                            url = "https://www.moonpay.com/en-gb/legal/terms",
+                        ),
+                    ),
+                ),
+            ),
+            json = """{"__type":"action_required","customer_id":"cust-2","order_id":"order-2",""" +
+                """"action":{"__type":"accept_terms","terms_documents":[{"id":"doc-1",""" +
+                """"display_name":"Terms and Conditions","url":"https://www.moonpay.com/en-gb/legal/terms"}]}}""",
+        ),
+        FormatModel(
+            status = MoneyAccountStatusValueDM.ActionRequired(
+                customerId = "cust-2",
+                orderId = "order-2",
+                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteVerification,
+            ),
+            json = """{"__type":"action_required","customer_id":"cust-2","order_id":"order-2",""" +
+                """"action":{"__type":"complete_verification"}}""",
+        ),
+        FormatModel(
+            status = MoneyAccountStatusValueDM.ActionRequired(
+                customerId = "cust-2",
+                orderId = "order-2",
+                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.SignWalletMessage,
+            ),
+            json = """{"__type":"action_required","customer_id":"cust-2","order_id":"order-2",""" +
+                """"action":{"__type":"sign_wallet_message"}}""",
+        ),
+        FormatModel(
             status = MoneyAccountStatusValueDM.ActiveAccount(
                 customerId = "cust-2",
                 productInstanceId = "pi-2",
