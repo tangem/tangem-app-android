@@ -24,7 +24,6 @@ import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
-import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.kyc.KycCase
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
@@ -44,6 +43,7 @@ import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.tangempay.model.converter.TangemPayGroupConverter
 import com.tangem.features.tangempay.model.converter.TangemPayMainBlockConverter
 import com.tangem.features.tangempay.model.converter.TangemPayMainBlockIntents
+import com.tangem.features.tangempay.model.converter.isHiddenOnMain
 import com.tangem.features.tangempay.ui.state.TangemPayAccountsBlockUM
 import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -86,28 +86,26 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
     fun state(userWalletId: UserWalletId): StateFlow<TangemPayAccountsBlockUM> = states.getOrPut(userWalletId) {
         combine(
             flow = singleAccountStatusListSupplier(userWalletId)
-                .map { accountList ->
-                    val statuses = accountList.accountStatuses
-                    statuses.filterIsInstance<AccountStatus.Payment>().firstOrNull() to
-                        statuses.filterIsInstance<AccountStatus.Money>()
-                            .firstOrNull { it.account.currency == MoneyAccountCurrency.USD }
-                }
+                .map { accountList -> accountList.accountStatuses.toPayAccounts() }
                 .distinctUntilChanged(),
             flow2 = expandedAccountsHolder.expandedAccounts(userWalletId),
             transform = ::Pair,
         )
-            .scan(EMPTY_STATE) { prevState, (accountStatuses, expandedAccounts) ->
-                val (paymentStatus, moneyStatus) = accountStatuses
-                val payment = paymentStatus?.let(TangemPayMainBlockConverter(tangemPayClickIntents = this)::convert)
+            .scan(EMPTY_STATE) { prevState, (payAccounts, expandedAccounts) ->
+                val payment = payAccounts.payment
+                    ?.let(TangemPayMainBlockConverter(tangemPayClickIntents = this)::convert)
                     ?: prevState.payment
                 TangemPayAccountsBlockUM(
                     group = groupState(
-                        paymentStatus = paymentStatus,
-                        moneyStatus = moneyStatus,
+                        paymentStatus = payAccounts.payment,
+                        moneyStatuses = payAccounts.money,
                         payment = payment,
                         expandedAccounts = expandedAccounts,
                     ),
                     payment = payment,
+                    moneyAccountCurrencies = payAccounts.money
+                        .filterNot { it.value.isHiddenOnMain() }
+                        .map { it.account.currency },
                 )
             }
             .stateIn(
@@ -195,15 +193,20 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
         params.callback.onBottomSheetShown()
     }
 
+    private fun List<AccountStatus>.toPayAccounts(): PayAccounts = PayAccounts(
+        payment = filterIsInstance<AccountStatus.Payment>().firstOrNull(),
+        money = filterIsInstance<AccountStatus.Money>(),
+    )
+
     private fun groupState(
         paymentStatus: AccountStatus.Payment?,
-        moneyStatus: AccountStatus.Money?,
+        moneyStatuses: List<AccountStatus.Money>,
         payment: TangemPayMainUM,
         expandedAccounts: Set<AccountId>,
     ): TangemPayGroupUM {
         return TangemPayGroupConverter(expandedAccounts = expandedAccounts, intents = this).convert(
             paymentStatus = paymentStatus,
-            moneyStatus = moneyStatus,
+            moneyStatuses = moneyStatuses,
             tangemPayMainUM = payment,
         )
     }
@@ -272,10 +275,19 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
         }
     }
 
+    private data class PayAccounts(
+        val payment: AccountStatus.Payment?,
+        val money: List<AccountStatus.Money>,
+    )
+
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
 
-        val EMPTY_STATE = TangemPayAccountsBlockUM(group = TangemPayGroupUM.Hidden, payment = TangemPayMainUM.Empty)
+        val EMPTY_STATE = TangemPayAccountsBlockUM(
+            group = TangemPayGroupUM.Hidden,
+            payment = TangemPayMainUM.Empty,
+            moneyAccountCurrencies = emptyList(),
+        )
         val REGION_UNAVAILABLE_ROW_ORIGIN = KycOrigin(source = KycSource.ROW, kycCase = KycCase.REGION_UNAVAILABLE)
     }
 }

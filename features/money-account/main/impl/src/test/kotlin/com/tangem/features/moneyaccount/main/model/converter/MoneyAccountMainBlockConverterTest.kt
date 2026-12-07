@@ -91,6 +91,21 @@ internal class MoneyAccountMainBlockConverterTest {
         assertThat(content.balance).isNotNull()
     }
 
+    @Test
+    fun `GIVEN active eur account WHEN convert THEN content with sepa subtitle`() {
+        // Arrange
+        val status = moneyAccount(
+            value = activeValue(isKycAdditionalInfoRequired = false),
+            currency = MoneyAccountCurrency.EUR,
+        )
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_eur_main_status_active))
+    }
+
     @ParameterizedTest
     @MethodSource("provideHiddenStatusValues")
     fun `GIVEN status without money account block WHEN convert THEN empty`(value: MoneyAccountStatusValue) {
@@ -221,8 +236,14 @@ internal class MoneyAccountMainBlockConverterTest {
         effectiveProtocolBalance = null,
     )
 
-    private fun moneyAccount(value: MoneyAccountStatusValue): AccountStatus.Money {
-        return AccountStatus.Money(account = Account.Money(USER_WALLET_ID, MoneyAccountCurrency.USD), value = value)
+    private fun moneyAccount(
+        value: MoneyAccountStatusValue,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ): AccountStatus.Money {
+        return AccountStatus.Money(
+            account = Account.Money(userWalletId = USER_WALLET_ID, currency = currency),
+            value = value,
+        )
     }
 
     private fun activeValue(

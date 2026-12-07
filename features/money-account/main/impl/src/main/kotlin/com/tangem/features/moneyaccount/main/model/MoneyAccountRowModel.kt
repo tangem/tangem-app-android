@@ -25,12 +25,14 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
-import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
+import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountCurrencyRowUM
+import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountCurrencyAppearanceConverter
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockConverter
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockIntents
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -50,6 +52,7 @@ internal class MoneyAccountRowModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
     private val uiMessageSender: UiMessageSender,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
     private val paySupportRouting: PaySupportRouting,
@@ -59,14 +62,19 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     private val params = paramsContainer.require<MoneyAccountRowComponent.Params>()
     private val states = mutableMapOf<UserWalletId, StateFlow<MoneyAccountMainUM>>()
+    private val currencyRowStates = mutableMapOf<UserWalletId, StateFlow<MoneyAccountCurrencyRowUM>>()
+    private val appearance = MoneyAccountCurrencyAppearanceConverter().convert(params.currency)
 
     val bottomSheetNavigation = SlotNavigation<MoneyAccountRowSheetConfig>()
+
+    val isCurrencyRowEnabled: Boolean
+        get() = moneyAccountFeatureToggles.isEurEnabled
 
     fun state(userWalletId: UserWalletId): StateFlow<MoneyAccountMainUM> = states.getOrPut(userWalletId) {
         singleAccountStatusListSupplier(userWalletId)
             .mapNotNull { accountList ->
                 accountList.accountStatuses.filterIsInstance<AccountStatus.Money>()
-                    .firstOrNull { it.account.currency == MoneyAccountCurrency.USD }
+                    .firstOrNull { it.account.currency == params.currency }
             }
             .distinctUntilChanged()
             .map { status -> MoneyAccountMainBlockConverter(moneyAccountIntents = this).convert(status) }
@@ -76,6 +84,17 @@ internal class MoneyAccountRowModel @Inject constructor(
                 initialValue = MoneyAccountMainUM.Empty,
             )
     }
+
+    fun currencyRowState(userWalletId: UserWalletId): StateFlow<MoneyAccountCurrencyRowUM> =
+        currencyRowStates.getOrPut(userWalletId) {
+            state(userWalletId)
+                .map { state -> MoneyAccountCurrencyRowUM(appearance = appearance, state = state) }
+                .stateIn(
+                    scope = modelScope,
+                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                    initialValue = MoneyAccountCurrencyRowUM(appearance = appearance, state = MoneyAccountMainUM.Empty),
+                )
+        }
 
     override fun onMoneyAccountNotStartedClicked(userWalletId: UserWalletId) {
         bottomSheetNavigation.activate(MoneyAccountRowSheetConfig.Activation(userWalletId = userWalletId))
