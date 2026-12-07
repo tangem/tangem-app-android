@@ -100,19 +100,6 @@ internal class DefaultUsdAccountSellSupplierTest {
     }
 
     @Test
-    fun `GIVEN release toggle is disabled WHEN refreshing account THEN status is not fetched`() = runTest {
-        // Arrange
-        every { featureToggles.isUsdAccountSellEnabled } returns false
-
-        // Act
-        val status = supplier.refreshActiveAccount(walletId)
-
-        // Assert
-        assertThat(status).isNull()
-        coVerify(exactly = 0) { moneyFetcher(walletId) }
-    }
-
-    @Test
     fun `GIVEN unsupported country WHEN sell THEN routes to Moonpay without exposure`() = runTest {
         // Arrange
         every { experiments.peekValue("twi_1979_offramp_usd_account") } returns "treatment"
@@ -250,46 +237,6 @@ internal class DefaultUsdAccountSellSupplierTest {
         // Assert
         assertThat(status).isEqualTo(UsdAccountSellStatus.Active(active))
         coVerify(exactly = 0) { paymentFetcher(walletId) }
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["fresh", "cached", "blank"])
-    fun `GIVEN refreshed account WHEN resolving transfer THEN only actual address is returned`(
-        scenario: String,
-    ) = runTest {
-        // Arrange
-        val address = if (scenario == "blank") "" else "fresh-deposit-address"
-        val isActual = scenario != "cached"
-        val account = MoneyAccountStatusValue.Account.Active(
-            source = if (isActual) StatusSource.ACTUAL else StatusSource.ONLY_CACHE,
-            cryptoCurrency = mockk(),
-            balance = mockk { every { depositAddress } returns address },
-            customerId = "customer",
-            productInstanceId = "product",
-            error = null,
-            isKycAdditionalInfoRequired = false,
-            isBankOfframpAvailable = true,
-        )
-        givenMoneyRefresh(account)
-
-        // Act
-        val status = supplier.refreshActiveAccount(walletId)
-
-        // Assert
-        assertThat(status?.account?.balance?.depositAddress).isEqualTo(address.takeIf { scenario == "fresh" })
-        if (scenario != "fresh") assertThat(status).isNull()
-    }
-
-    @Test
-    fun `GIVEN USD refresh fails WHEN resolving transfer THEN no account is returned`() = runTest {
-        // Arrange
-        coEvery { moneyFetcher(walletId) } returns IllegalStateException().left()
-
-        // Act
-        val status = supplier.refreshActiveAccount(walletId)
-
-        // Assert
-        assertThat(status).isNull()
     }
 
     @ParameterizedTest

@@ -8,8 +8,6 @@ internal interface UsdAccountSellSupplier : FlowSupplier<UserWalletId, UsdAccoun
     val isEnabled: Boolean
 
     suspend fun resolve(userWalletId: UserWalletId): UsdAccountSellStatus?
-
-    suspend fun refreshActiveAccount(userWalletId: UserWalletId): UsdAccountSellStatus.Active?
 }
 
 internal sealed interface UsdAccountSellStatusUpdate {

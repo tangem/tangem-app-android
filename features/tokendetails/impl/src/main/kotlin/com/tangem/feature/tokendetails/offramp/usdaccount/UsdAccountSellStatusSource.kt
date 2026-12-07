@@ -35,12 +35,6 @@ internal class UsdAccountSellStatusSource @Inject constructor(
         return resolveUsdAccountSellStatus(moneyStatus, paymentStatus)
     }
 
-    suspend fun refreshActiveAccount(userWalletId: UserWalletId): UsdAccountSellStatus.Active? {
-        val active = resolveUsdAccountSellStatus(refreshMoneyStatus(userWalletId), payment = null)
-            as? UsdAccountSellStatus.Active
-        return active?.takeUnless { it.account.balance?.depositAddress.isNullOrBlank() }
-    }
-
     fun observe(userWalletId: UserWalletId): Flow<UsdAccountSellStatusUpdate> {
         return combine(
             moneyStatusSupplier(userWalletId).map { it.value },

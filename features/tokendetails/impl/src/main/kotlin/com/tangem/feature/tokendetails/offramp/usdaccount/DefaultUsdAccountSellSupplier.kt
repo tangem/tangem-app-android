@@ -43,11 +43,6 @@ internal class DefaultUsdAccountSellSupplier @Inject constructor(
         return status.takeIf { abTestsManager.peekValue(EXPERIMENT_KEY) == TREATMENT }
     }
 
-    override suspend fun refreshActiveAccount(userWalletId: UserWalletId): UsdAccountSellStatus.Active? {
-        if (!isEnabled) return null
-        return statusSource.refreshActiveAccount(userWalletId)
-    }
-
     override fun invoke(params: UserWalletId): Flow<UsdAccountSellStatusUpdate> = statusSource.observe(params)
 
     companion object {
