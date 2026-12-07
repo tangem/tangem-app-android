@@ -16,8 +16,6 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.models.wallet.isLocked
-import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
@@ -41,9 +39,9 @@ import javax.inject.Inject
  * Entry into the collectibles on a tap — the wallet and the screen are settled by [GetCollectiblesEntryUseCase].
  *
  * The picker lives here rather than in the feature because collectibles are a full-screen entry of the root stack,
- * so a sheet raised inside it would scrim an empty screen. The block hides when there is no multi-currency wallet
- * (the vault owner key cannot be derived on a single-currency one) or every unlocked one's account waits for the
- * address sync ([CollectiblesAccountStatusValue.MissedDerivation]). Locked wallets alone keep it shown.
+ * so a sheet raised inside it would scrim an empty screen. The block shows only while some wallet can be entered:
+ * unlocked, multi-currency, able to hold the owner key, and not waiting for the address sync
+ * ([CollectiblesAccountStatusValue.MissedDerivation]).
  */
 @Stable
 @ModelScoped
@@ -113,19 +111,13 @@ internal class CollectiblesBlockModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeEnterableWallet(): StateFlow<Boolean> = userWalletsListRepository.userWallets
-        .map { wallets -> wallets?.filter(UserWallet::isMultiCurrency) }
+        .map { wallets -> wallets.orEmpty().filter(getCollectiblesEntryUseCase::isEligible).map(UserWallet::walletId) }
         .distinctUntilChanged()
-        .flatMapLatest { multiCurrencyWallets ->
-            val unlockedWalletIds = multiCurrencyWallets.orEmpty()
-                .filterNot(UserWallet::isLocked)
-                .map(UserWallet::walletId)
+        .flatMapLatest { walletIds ->
+            if (walletIds.isEmpty()) return@flatMapLatest flowOf(false)
 
-            when {
-                multiCurrencyWallets.isNullOrEmpty() -> flowOf(false)
-                unlockedWalletIds.isEmpty() -> flowOf(true)
-                else -> combine(unlockedWalletIds.map(collectiblesAccountStatusSupplier::invoke)) { statuses ->
-                    statuses.any { it !is CollectiblesAccountStatusValue.MissedDerivation }
-                }
+            combine(walletIds.map(collectiblesAccountStatusSupplier::invoke)) { statuses ->
+                statuses.any { it !is CollectiblesAccountStatusValue.MissedDerivation }
             }
         }
         .distinctUntilChanged()

@@ -3,6 +3,7 @@ package com.tangem.features.feed.components.v2.blocks.model
 import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.navigation.Router
+import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerDeriver
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
@@ -44,6 +45,7 @@ internal class CollectiblesBlockModelTest {
     private val portfolioSelectorController: PortfolioSelectorController = mockk(relaxed = true)
     private val portfolioFetcher: PortfolioFetcher = mockk(relaxed = true)
     private val portfolioFetcherFactory: PortfolioFetcher.Factory = mockk()
+    private val collectiblesOwnerDeriver: CollectiblesOwnerDeriver = mockk()
     private val featureToggles: CollectiblesFeatureToggles = mockk()
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier = mockk()
     private val collectiblesAccountRepository: CollectiblesAccountRepository = mockk(relaxed = true)
@@ -69,8 +71,10 @@ internal class CollectiblesBlockModelTest {
             portfolioFetcherFactory,
             featureToggles,
             collectiblesAccountStatusSupplier,
+            collectiblesOwnerDeriver,
         )
         every { featureToggles.isCollectiblesEnabled } returns true
+        every { collectiblesOwnerDeriver.canDeriveOwner(any()) } returns true
         every { portfolioFetcherFactory.create(any(), any()) } returns portfolioFetcher
         selection = MutableStateFlow(null)
         every { portfolioSelectorController.selectedAccountWithData(any()) } returns selection
@@ -452,12 +456,13 @@ internal class CollectiblesBlockModelTest {
 
     @ParameterizedTest
     @MethodSource("provideVisibilityModels")
-    fun `GIVEN wallets WHEN the model is created THEN the block is shown only with a multi-currency wallet`(
+    fun `GIVEN wallets WHEN the model is created THEN the block is shown only with an eligible wallet`(
         model: VisibilityModel,
     ) = runTest {
         // Arrange
         val wallets = model.wallets.mapIndexed { index, spec ->
             mockWallet(id = UserWalletId("e$index"), isLocked = spec.isLocked, isMultiCurrency = spec.isMultiCurrency)
+                .also { every { collectiblesOwnerDeriver.canDeriveOwner(it) } returns spec.canDeriveOwner }
         }
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(wallets)
 
@@ -468,20 +473,6 @@ internal class CollectiblesBlockModelTest {
         // Assert
         assertThat(blockModel.isVisible.value).isEqualTo(model.isVisible)
         blockModel.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN only locked wallets WHEN the model is created THEN the block stays shown`() = runTest {
-        // Arrange
-        every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(lockedWallet))
-
-        // Act
-        val model = createModel(testScope = this)
-        advanceUntilIdle()
-
-        // Assert
-        assertThat(model.isVisible.value).isTrue()
-        model.onDestroy()
     }
 
     @Test
@@ -513,6 +504,7 @@ internal class CollectiblesBlockModelTest {
             userWalletsListRepository = userWalletsListRepository,
             collectiblesAccountStatusSupplier = collectiblesAccountStatusSupplier,
             collectiblesAccountRepository = collectiblesAccountRepository,
+            collectiblesOwnerDeriver = collectiblesOwnerDeriver,
         ),
         portfolioSelectorController = portfolioSelectorController,
         portfolioFetcherFactory = portfolioFetcherFactory,
@@ -533,7 +525,11 @@ internal class CollectiblesBlockModelTest {
         override fun toString(): String = name
     }
 
-    data class WalletSpec(val isLocked: Boolean = false, val isMultiCurrency: Boolean = true)
+    data class WalletSpec(
+        val isLocked: Boolean = false,
+        val isMultiCurrency: Boolean = true,
+        val canDeriveOwner: Boolean = true,
+    )
 
     private companion object {
         val ONBOARDED = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.CACHE)
@@ -553,6 +549,21 @@ internal class CollectiblesBlockModelTest {
             VisibilityModel(
                 name = "a single-currency wallet and a locked multi-currency one",
                 wallets = listOf(WalletSpec(isMultiCurrency = false), WalletSpec(isLocked = true)),
+                isVisible = false,
+            ),
+            VisibilityModel(
+                name = "only locked multi-currency wallets",
+                wallets = listOf(WalletSpec(isLocked = true), WalletSpec(isLocked = true)),
+                isVisible = false,
+            ),
+            VisibilityModel(
+                name = "only a wallet that cannot hold the owner key",
+                wallets = listOf(WalletSpec(canDeriveOwner = false)),
+                isVisible = false,
+            ),
+            VisibilityModel(
+                name = "a wallet that cannot hold the owner key and an eligible one",
+                wallets = listOf(WalletSpec(canDeriveOwner = false), WalletSpec()),
                 isVisible = true,
             ),
             VisibilityModel(

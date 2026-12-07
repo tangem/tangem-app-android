@@ -37,9 +37,7 @@ internal class DefaultCollectiblesOwnerDeriver @Inject constructor(
         .catchOn(dispatchers.io) {
             val userWallet = userWalletsListRepository.getSyncStrict(userWalletId)
 
-            if (userWallet is UserWallet.Cold &&
-                userWallet.scanResponse.card.firmwareVersion < FirmwareVersion.HDWalletAvailable
-            ) {
+            if (!userWallet.hasHdWallet()) {
                 TangemLogger.d("ownerDeriver: firmware has no HD wallet support")
                 return@catchOn GachaVaultError.WalletUnavailable.asFailure().left()
             }
@@ -74,6 +72,14 @@ internal class DefaultCollectiblesOwnerDeriver @Inject constructor(
             storedOwnerKey(userWalletId = userWalletId, seedKey = ByteArrayKey(seedKey))?.publicKey?.encodeBase58()
         }
         .getOrNull()
+
+    override fun canDeriveOwner(userWallet: UserWallet): Boolean {
+        return userWallet.hasHdWallet() && userWallet.solanaSeedKey() != null
+    }
+
+    private fun UserWallet.hasHdWallet(): Boolean {
+        return this !is UserWallet.Cold || scanResponse.card.firmwareVersion >= FirmwareVersion.HDWalletAvailable
+    }
 
     private suspend fun ownerKey(userWalletId: UserWalletId, seedKey: ByteArrayKey): ExtendedPublicKey? {
         return storedOwnerKey(userWalletId = userWalletId, seedKey = seedKey)
