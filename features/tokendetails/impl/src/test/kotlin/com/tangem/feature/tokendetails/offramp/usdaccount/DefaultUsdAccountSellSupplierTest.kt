@@ -38,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 
 internal class DefaultUsdAccountSellSupplierTest {
@@ -214,19 +215,13 @@ internal class DefaultUsdAccountSellSupplierTest {
         ).inOrder()
     }
 
-    @Test
-    fun `GIVEN treatment and active account WHEN sell THEN routes using the freshly fetched state`() = runTest {
+    @ParameterizedTest
+    @EnumSource(StatusSource::class)
+    fun `GIVEN treatment and active account with any balance freshness WHEN sell THEN routes to the account`(
+        source: StatusSource,
+    ) = runTest {
         // Arrange
-        val active = MoneyAccountStatusValue.Account.Active(
-            source = StatusSource.ACTUAL,
-            cryptoCurrency = mockk(),
-            balance = mockk(),
-            customerId = "customer",
-            productInstanceId = "product",
-            error = null,
-            isKycAdditionalInfoRequired = false,
-            isBankOfframpAvailable = true,
-        )
+        val active = activeAccount(source = source)
         givenEligible("treatment")
         coEvery { repository.hasTangemPayInWallet(walletId) } returns true.right()
         givenMoneyRefresh(active)
@@ -238,6 +233,25 @@ internal class DefaultUsdAccountSellSupplierTest {
         assertThat(status).isEqualTo(UsdAccountSellStatus.Active(active))
         coVerify(exactly = 0) { paymentFetcher(walletId) }
     }
+
+    @Test
+    fun `GIVEN treatment and active account kept from cache after a failed load WHEN sell THEN uses Moonpay`() =
+        runTest {
+            // Arrange
+            val cached = activeAccount(
+                source = StatusSource.ONLY_CACHE,
+                error = MoneyAccountStatusValue.Error.Unavailable,
+            )
+            givenEligible("treatment")
+            coEvery { repository.hasTangemPayInWallet(walletId) } returns true.right()
+            givenMoneyRefresh(cached)
+
+            // Act
+            val status = supplier.resolve(walletId)
+
+            // Assert
+            assertThat(status).isNull()
+        }
 
     @ParameterizedTest
     @ValueSource(strings = ["control", "treatment"])
@@ -275,6 +289,20 @@ internal class DefaultUsdAccountSellSupplierTest {
             // Assert
             assertThat(update).isEqualTo(UsdAccountSellStatusUpdate.Unconfirmed)
         }
+
+    private fun activeAccount(
+        source: StatusSource,
+        error: MoneyAccountStatusValue.Error? = null,
+    ) = MoneyAccountStatusValue.Account.Active(
+        source = source,
+        cryptoCurrency = mockk(),
+        balance = mockk(),
+        customerId = "customer",
+        productInstanceId = "product",
+        error = error,
+        isKycAdditionalInfoRequired = false,
+        isBankOfframpAvailable = true,
+    )
 
     private fun givenMoneyRefresh(status: MoneyAccountStatusValue) {
         coEvery { moneyFetcher(walletId) } returns Unit.right()

@@ -26,7 +26,9 @@ internal class UsdAccountSellStatusSource @Inject constructor(
     suspend fun refresh(userWalletId: UserWalletId): UsdAccountSellStatus? {
         val moneyStatus = refreshMoneyStatus(userWalletId)
         if (moneyStatus is MoneyAccountStatusValue.Account.Active) {
-            return resolveUsdAccountSellStatus(moneyStatus, payment = null)
+            // The fetch above succeeded, so the account itself is fresh. Its `source` also covers the on-chain
+            // balance, which may still be cached, and a stale balance must not send an active account to Moonpay.
+            return moneyStatus.toSellStatusOrNull()
         }
         val paymentStatus = paymentStatusFetcher(userWalletId).fold(
             ifLeft = { null },
@@ -76,9 +78,7 @@ internal fun resolveUsdAccountSellStatus(
     payment: PaymentAccountStatusValue?,
 ): UsdAccountSellStatus? {
     if (money?.source != StatusSource.ACTUAL) return null
-    if (money is MoneyAccountStatusValue.Account.Active) {
-        return UsdAccountSellStatus.Active(money).takeIf { money.error == null && money.isBankOfframpAvailable == true }
-    }
+    if (money is MoneyAccountStatusValue.Account.Active) return money.toSellStatusOrNull()
 
     if (payment?.source != StatusSource.ACTUAL) return null
     return when (payment) {
@@ -97,4 +97,8 @@ internal fun resolveUsdAccountSellStatus(
         }
         else -> null
     }
+}
+
+private fun MoneyAccountStatusValue.Account.Active.toSellStatusOrNull(): UsdAccountSellStatus.Active? {
+    return UsdAccountSellStatus.Active(this).takeIf { error == null && isBankOfframpAvailable == true }
 }
