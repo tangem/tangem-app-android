@@ -32,6 +32,7 @@ internal class BannerVideoConditionsTest {
     }
 
     private val allMet = BannerVideoConditions(
+        isBlockVisible = true,
         isScreenResumed = true,
         isOnScreen = true,
         isSheetOpened = true,
@@ -40,6 +41,12 @@ internal class BannerVideoConditionsTest {
 
     private fun provideTestModels() = listOf(
         ConditionsModel(name = "all met", conditions = allMet, isShown = true, isRunning = true),
+        ConditionsModel(
+            name = "block hidden",
+            conditions = allMet.copy(isBlockVisible = false),
+            isShown = false,
+            isRunning = false,
+        ),
         ConditionsModel(
             name = "screen paused",
             conditions = allMet.copy(isScreenResumed = false),
@@ -67,6 +74,7 @@ internal class BannerVideoConditionsTest {
         ConditionsModel(
             name = "nothing met",
             conditions = BannerVideoConditions(
+                isBlockVisible = false,
                 isScreenResumed = false,
                 isOnScreen = false,
                 isSheetOpened = false,

@@ -246,6 +246,16 @@ internal class CollectiblesAnalyticsEventTest {
             expectedParams = emptyMap(),
         ),
         EventModel(
+            event = CollectiblesAnalyticsEvent.GetPhysicalDeliveryClicked(CARD),
+            expectedId = "[Collectibles Inventory] Button - Get Physical Delivery",
+            expectedParams = CARD_PARAMS,
+        ),
+        EventModel(
+            event = CollectiblesAnalyticsEvent.GetPhysicalDeliveryClicked(EMPTY_CARD),
+            expectedId = "[Collectibles Inventory] Button - Get Physical Delivery",
+            expectedParams = emptyMap(),
+        ),
+        EventModel(
             event = CollectiblesAnalyticsEvent.InventoryScreenOpened(),
             expectedId = "[Collectibles Inventory] Screen Opened - Inventory",
             expectedParams = emptyMap(),

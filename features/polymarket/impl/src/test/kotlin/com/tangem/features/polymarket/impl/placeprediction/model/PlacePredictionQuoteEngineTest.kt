@@ -323,7 +323,7 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
 
         // Act
         val isAwaitingFunds = engine.holdDuring {
-            isFundingOpen.value = true
+            awaitingFundsFlow.value = true
             advanceUntilIdle()
             uiState.value.isAwaitingFunds
         }

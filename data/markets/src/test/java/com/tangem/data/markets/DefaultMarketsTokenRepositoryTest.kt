@@ -5,7 +5,11 @@ import com.tangem.blockchainsdk.utils.ExcludedBlockchains
 import com.tangem.core.local.datastore.RuntimeStateStore
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import arrow.core.right
 import com.tangem.data.common.cache.CacheRegistry
+import com.tangem.data.common.quote.QuotesFetcher
+import com.tangem.datasource.api.tangemTech.models.QuotesResponse
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.markets.CoinCategory
 import com.tangem.domain.markets.MarketCategory
 import com.tangem.domain.markets.MarketCategoryListConfig
@@ -46,10 +50,11 @@ internal class DefaultMarketsTokenRepositoryTest {
 
     private val marketsApi: TangemTechMarketsApi = mockk()
     private val cacheRegistry: CacheRegistry = mockk()
+    private val quotesFetcher: QuotesFetcher = mockk()
 
     private val repository = DefaultMarketsTokenRepository(
         marketsApi = marketsApi,
-        quotesFetcher = mockk(),
+        quotesFetcher = quotesFetcher,
         userWalletsListRepository = mockk(),
         dispatcherProvider = TestingCoroutineDispatcherProvider(),
         analyticsEventHandler = mockk(relaxed = true),
@@ -61,7 +66,54 @@ internal class DefaultMarketsTokenRepositoryTest {
 
     @BeforeEach
     fun setup() {
-        clearMocks(marketsApi, cacheRegistry)
+        clearMocks(marketsApi, cacheRegistry, quotesFetcher)
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class GetTokenQuotes {
+
+        private val tokenId = CryptoCurrency.RawID("ethereum")
+
+        @Test
+        fun `GIVEN api sends no changes WHEN getTokenQuotes by default THEN changes are zero as before`() = runTest {
+            // Arrange
+            stubQuote()
+
+            // Act
+            val actual = repository.getTokenQuotes(fiatCurrencyCode = "usd", tokenId = tokenId, tokenSymbol = "ETH")
+
+            // Assert
+            assertThat(actual.h24ChangePercent).isEqualTo(BigDecimal.ZERO.movePointLeft(2))
+            assertThat(actual.weekChangePercent).isEqualTo(BigDecimal.ZERO.movePointLeft(2))
+            assertThat(actual.monthChangePercent).isEqualTo(BigDecimal.ZERO.movePointLeft(2))
+        }
+
+        @Test
+        fun `GIVEN api sends no changes WHEN getTokenQuotes keeping missing THEN changes are null`() = runTest {
+            // Arrange
+            stubQuote()
+
+            // Act
+            val actual = repository.getTokenQuotes(
+                fiatCurrencyCode = "usd",
+                tokenId = tokenId,
+                tokenSymbol = "ETH",
+                keepMissingChanges = true,
+            )
+
+            // Assert
+            assertThat(actual.h24ChangePercent).isNull()
+            assertThat(actual.weekChangePercent).isNull()
+            assertThat(actual.monthChangePercent).isNull()
+        }
+
+        private fun stubQuote() {
+            val quote = QuotesResponse.Quote.EMPTY.copy(price = BigDecimal("2000"))
+            coEvery {
+                quotesFetcher.fetch(fiatCurrencyId = any(), currencyId = any(), field = any())
+            } returns QuotesResponse(quotes = mapOf(tokenId.value to quote)).right()
+        }
     }
 
     @Nested

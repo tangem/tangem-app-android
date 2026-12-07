@@ -264,7 +264,6 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             calls = updatedTransactionList,
             feeCurrencyId = feeCryptoCurrencyStatusFlow.value.currency.id,
             gaslessFee = smartGasFee?.fee,
-            enteringYieldTokenId = enteringYieldTokenId,
         )
 
         uiState.update(
@@ -434,7 +433,6 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         val isSelectable = isSmartGasNetwork && yieldSupplySmartGas.hasFeeCurrencyChoice(
             userWallet = userWallet,
             cryptoCurrencyStatus = cryptoCurrencyStatus,
-            enteringYieldTokenId = enteringYieldTokenId,
         )
         uiState.update { it.copy(isFeeCurrencySelectable = isSelectable) }
     }
@@ -690,7 +688,6 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             calls = calls,
             feeCurrencyId = pickedStatus.currency.id,
             gaslessFee = null,
-            enteringYieldTokenId = enteringYieldTokenId,
         )
         feeCryptoCurrencyStatusFlow.update { pickedStatus }
         val shownError = error.toPickedFeeCurrencyError()

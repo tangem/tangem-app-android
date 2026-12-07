@@ -610,6 +610,37 @@ internal class GetWalletNotificationsFactoryTest {
         assertThat(banner.missingAddressesCount).isEqualTo(1)
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = [0, 1])
+    fun `GIVEN a missing-addresses banner WHEN generate clicked THEN whether the owner key is missing is passed`(
+        missingCollectiblesOwnerKeysCount: Int,
+    ) = runTest {
+        // Arrange
+        stubAccountStatusList(
+            balance = LOADED_NON_ZERO,
+            currencies = listOf(missedDerivationStatus(currencyFactory.ethereum)),
+            accountStatuses = listOf(collectiblesAccountStatus()),
+        )
+        coEvery { getMissingCollectiblesOwnerKeysCountUseCase(listOf(COLLECTIBLES_ACCOUNT), coldWallet) } returns
+            missingCollectiblesOwnerKeysCount
+        val userWalletId = coldWallet.walletId
+        val banner = factory.create(coldWallet, clickIntents).first().notifications
+            .filterIsInstance<WalletNotificationUM.MissingAddresses>()
+            .single()
+
+        // Act
+        banner.onGenerateClick()
+
+        // Assert
+        verify(exactly = 1) {
+            clickIntents.onGenerateMissedAddressesClick(
+                userWalletId = userWalletId,
+                missedAddressCurrencies = any(),
+                isCollectiblesOwnerKeyMissing = missingCollectiblesOwnerKeysCount > 0,
+            )
+        }
+    }
+
     @Test
     fun `GIVEN no collectibles account WHEN create THEN no collectibles accounts are counted`() = runTest {
         // Arrange

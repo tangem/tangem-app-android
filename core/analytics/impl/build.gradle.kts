@@ -52,6 +52,7 @@ dependencies {
 
     // region AndroidX
     implementation(deps.androidx.core)
+    implementation(deps.lifecycle.process)
     // endregion
 
     // region Tangem

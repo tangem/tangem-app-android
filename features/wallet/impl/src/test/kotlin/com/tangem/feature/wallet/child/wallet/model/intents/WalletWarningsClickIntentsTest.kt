@@ -125,7 +125,11 @@ internal class WalletWarningsClickIntentsTest {
         val message = slot<UiMessage>()
 
         // Act
-        createImplementor(scope = this).onGenerateMissedAddressesClick(userWalletId, currencies)
+        createImplementor(scope = this).onGenerateMissedAddressesClick(
+            userWalletId = userWalletId,
+            missedAddressCurrencies = currencies,
+            isCollectiblesOwnerKeyMissing = false,
+        )
         advanceUntilIdle()
 
         // Assert
@@ -145,7 +149,11 @@ internal class WalletWarningsClickIntentsTest {
             Either.Right(DerivationOutcome.DERIVED)
 
         // Act
-        createImplementor(scope = this).onGenerateMissedAddressesClick(userWalletId, currencies)
+        createImplementor(scope = this).onGenerateMissedAddressesClick(
+            userWalletId = userWalletId,
+            missedAddressCurrencies = currencies,
+            isCollectiblesOwnerKeyMissing = false,
+        )
         advanceUntilIdle()
 
         // Assert
@@ -162,7 +170,11 @@ internal class WalletWarningsClickIntentsTest {
         coEvery { deriveCurrencyAndOwnerKeysUseCase(userWalletId, currencies) } returns Either.Right(outcome)
 
         // Act
-        createImplementor(scope = this).onGenerateMissedAddressesClick(userWalletId, currencies)
+        createImplementor(scope = this).onGenerateMissedAddressesClick(
+            userWalletId = userWalletId,
+            missedAddressCurrencies = currencies,
+            isCollectiblesOwnerKeyMissing = false,
+        )
         advanceUntilIdle()
 
         // Assert
@@ -176,13 +188,59 @@ internal class WalletWarningsClickIntentsTest {
     }
 
     @Test
+    fun `GIVEN the collectibles owner key is missing WHEN generate missed addresses THEN the Packs sync tap is sent`() =
+        runTest {
+            // Arrange
+            coEvery { deriveCurrencyAndOwnerKeysUseCase(userWalletId, currencies) } returns
+                Either.Right(DerivationOutcome.DERIVED)
+
+            // Act
+            createImplementor(scope = this).onGenerateMissedAddressesClick(
+                userWalletId = userWalletId,
+                missedAddressCurrencies = currencies,
+                isCollectiblesOwnerKeyMissing = true,
+            )
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(WalletScreenAnalyticsEvent.CollectiblesSyncAddressesClicked())
+            }
+        }
+
+    @Test
+    fun `GIVEN no collectibles owner key is missing WHEN generate missed addresses THEN no Packs sync tap`() =
+        runTest {
+            // Arrange
+            coEvery { deriveCurrencyAndOwnerKeysUseCase(userWalletId, currencies) } returns
+                Either.Right(DerivationOutcome.DERIVED)
+
+            // Act
+            createImplementor(scope = this).onGenerateMissedAddressesClick(
+                userWalletId = userWalletId,
+                missedAddressCurrencies = currencies,
+                isCollectiblesOwnerKeyMissing = false,
+            )
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(ofType<WalletScreenAnalyticsEvent.CollectiblesSyncAddressesClicked>())
+            }
+        }
+
+    @Test
     fun `GIVEN derivation failed WHEN generate missed addresses THEN nothing is shown or fetched`() = runTest {
         // Arrange
         coEvery { deriveCurrencyAndOwnerKeysUseCase(userWalletId, currencies) } returns
             Either.Left(IllegalStateException("Card session failed"))
 
         // Act
-        createImplementor(scope = this).onGenerateMissedAddressesClick(userWalletId, currencies)
+        createImplementor(scope = this).onGenerateMissedAddressesClick(
+            userWalletId = userWalletId,
+            missedAddressCurrencies = currencies,
+            isCollectiblesOwnerKeyMissing = false,
+        )
         advanceUntilIdle()
 
         // Assert

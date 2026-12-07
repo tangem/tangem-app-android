@@ -56,14 +56,15 @@ class PolymarketSessionKeyOperationRunner(
     fun observe(userWalletId: UserWalletId): StateFlow<PolymarketSessionKeyOperationState> =
         stateOf(userWalletId).asStateFlow()
 
-    suspend fun isInFlight(userWalletId: UserWalletId): Boolean {
-        if (isRunning(userWalletId)) return true
+    suspend fun isInFlight(userWalletId: UserWalletId, sessionKeyAddress: String): Boolean {
+        if (isRunningOn(userWalletId, sessionKeyAddress)) return true
         val isPendingInFlight = pendingAuthorizations.isAuthorizationInFlight(userWalletId, clock)
-        return isPendingInFlight || isRunning(userWalletId)
+        return isPendingInFlight || isRunningOn(userWalletId, sessionKeyAddress)
     }
 
-    private fun isRunning(userWalletId: UserWalletId): Boolean =
-        stateOf(userWalletId).value.running != null || userWalletId in resuming
+    private fun isRunningOn(userWalletId: UserWalletId, sessionKeyAddress: String): Boolean =
+        stateOf(userWalletId).value.running?.request?.affects(sessionKeyAddress) == true ||
+            userWalletId in resuming
 
     fun start(
         userWalletId: UserWalletId,

@@ -16,6 +16,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -464,6 +465,76 @@ internal class DefaultPredictionFundingWindowTest {
             coVerify(exactly = 1) { reconcileDeposits(WALLET_ID) }
             watching.cancel()
         }
+    }
+
+    @Nested
+    inner class AwaitingFunds {
+
+        @Test
+        fun `GIVEN an order window counting WHEN observed THEN funds are not awaited`() = runTest {
+            // Arrange
+            val window = createWindow()
+            val watching = launch { window.watch(WALLET_ID) }
+
+            // Act
+            window.open(WALLET_ID)
+            runCurrent()
+
+            // Assert
+            assertThat(window.isOpen(WALLET_ID).first()).isTrue()
+            assertThat(window.isAwaitingFunds(WALLET_ID).first()).isFalse()
+            watching.cancel()
+        }
+
+        @Test
+        fun `GIVEN a deposit window counting WHEN observed THEN funds are awaited`() = runTest {
+            // Arrange
+            val window = createWindow()
+            val watching = launch { window.watch(WALLET_ID) }
+
+            // Act
+            window.openForDeposit(WALLET_ID)
+            runCurrent()
+
+            // Assert
+            assertThat(window.isAwaitingFunds(WALLET_ID).first()).isTrue()
+            watching.cancel()
+        }
+
+        @Test
+        fun `GIVEN a deposit window WHEN the balance changes THEN funds are no longer awaited`() = runTest {
+            // Arrange
+            val window = createWindow()
+            val watching = launch { window.watch(WALLET_ID) }
+            window.openForDeposit(WALLET_ID)
+            runCurrent()
+
+            // Act
+            status.value = createActive(BigDecimal("3.00"))
+            runCurrent()
+
+            // Assert
+            assertThat(window.isAwaitingFunds(WALLET_ID).first()).isFalse()
+            watching.cancel()
+        }
+
+        @Test
+        fun `GIVEN a deposit window counting WHEN an order opens the window too THEN funds are still awaited`() =
+            runTest {
+                // Arrange
+                val window = createWindow()
+                val watching = launch { window.watch(WALLET_ID) }
+                window.openForDeposit(WALLET_ID)
+                runCurrent()
+
+                // Act
+                window.open(WALLET_ID)
+                runCurrent()
+
+                // Assert
+                assertThat(window.isAwaitingFunds(WALLET_ID).first()).isTrue()
+                watching.cancel()
+            }
     }
 
     private fun TestScope.createWindow() = DefaultPredictionFundingWindow(

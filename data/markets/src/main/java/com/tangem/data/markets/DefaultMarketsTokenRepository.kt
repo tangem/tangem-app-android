@@ -226,31 +226,39 @@ internal class DefaultMarketsTokenRepository(
         return@withContext tokenMarketInfoConverter.convert(resultResponse)
     }
 
-    override suspend fun getTokenQuotes(fiatCurrencyCode: String, tokenId: CryptoCurrency.RawID, tokenSymbol: String) =
-        withContext(dispatcherProvider.io) {
-            // for second markets iteration we should use extended api method with all required fields
+    override suspend fun getTokenQuotes(
+        fiatCurrencyCode: String,
+        tokenId: CryptoCurrency.RawID,
+        tokenSymbol: String,
+        keepMissingChanges: Boolean,
+    ) = withContext(dispatcherProvider.io) {
+        // for second markets iteration we should use extended api method with all required fields
 
-            val result = quotesFetcher.fetch(
-                fiatCurrencyId = fiatCurrencyCode,
-                currencyId = tokenId.value,
-                field = QuotesFetcher.Field.ALL_PRICES,
-            )
-                .getOrElse { fetchError ->
-                    val error = fetchError as QuotesFetcher.Error.ApiOperationError
+        val result = quotesFetcher.fetch(
+            fiatCurrencyId = fiatCurrencyCode,
+            currencyId = tokenId.value,
+            field = QuotesFetcher.Field.ALL_PRICES,
+        )
+            .getOrElse { fetchError ->
+                val error = fetchError as QuotesFetcher.Error.ApiOperationError
 
-                    val errorEvent = createDetailsErrorEvent(
-                        error = error.apiError,
-                        request = MarketsDataAnalyticsEvent.Details.Error.Request.Info,
-                        tokenSymbol = tokenSymbol,
-                    )
+                val errorEvent = createDetailsErrorEvent(
+                    error = error.apiError,
+                    request = MarketsDataAnalyticsEvent.Details.Error.Request.Info,
+                    tokenSymbol = tokenSymbol,
+                )
 
-                    analyticsEventHandler.send(errorEvent.toEvent())
+                analyticsEventHandler.send(errorEvent.toEvent())
 
-                    throw error.apiError
-                }
+                throw error.apiError
+            }
 
-            return@withContext TokenQuotesShortConverter.convert(tokenId, result).toFull()
+        return@withContext if (keepMissingChanges) {
+            TokenQuotesConverter.convert(tokenId, result)
+        } else {
+            TokenQuotesShortConverter.convert(tokenId, result).toFull()
         }
+    }
 
     override suspend fun createCryptoCurrency(
         userWalletId: UserWalletId,

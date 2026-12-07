@@ -5,6 +5,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.features.feed.components.v2.blocks.model.AddAccountBlockModel
 import com.tangem.features.feed.components.v2.blocks.model.CollectiblesBlockModel
 import com.tangem.features.feed.components.v2.blocks.model.EarnBlockModel
+import com.tangem.features.feed.components.v2.blocks.model.FeedVideoBannerModel
 import com.tangem.features.feed.components.v2.blocks.model.PredictionsBlockModel
 import com.tangem.features.feed.components.v2.blocks.model.ReferralBlockModel
 import com.tangem.features.feed.components.v2.blocks.model.TangemPayBlockModel
@@ -120,4 +121,9 @@ internal interface ModelModule {
     @IntoMap
     @ClassKey(CollectiblesBlockModel::class)
     fun provideCollectiblesBlockModel(model: CollectiblesBlockModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(FeedVideoBannerModel::class)
+    fun provideFeedVideoBannerModel(model: FeedVideoBannerModel): Model
 }
