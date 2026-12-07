@@ -132,17 +132,29 @@ private fun LoadedContent(state: TangemPayBankTransferOnrampDetailsScreenUM, mod
             if (!state.fees.isEmpty) {
                 FeesSection(fees = state.fees, isSwiftWarningShown = state.isSwiftWarningShown)
             }
-            if (state.minimumDeposit != null || state.dailyDepositLimit != null || state.limitNotice != null) {
+            if (state.minimumDeposit != null || state.dailyDepositLimit != null) {
                 LimitationsBlock(
                     title = state.limitsTitle,
                     minimumDeposit = state.minimumDeposit,
                     dailyDepositLimit = state.dailyDepositLimit,
-                    limitNotice = state.limitNotice,
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
             state.processingTime?.let { processingTime ->
-                ProcessingTimeBlock(processingTime = processingTime, modifier = Modifier.padding(top = 16.dp))
+                SingleValueBlock(
+                    caption = resourceReference(R.string.tangempay_bank_transfer_details_processing_time),
+                    title = processingTime.rail,
+                    value = processingTime.value,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
+            state.exchangeRate?.let { exchangeRate ->
+                SingleValueBlock(
+                    caption = resourceReference(R.string.tangempay_bank_transfer_details_conversions),
+                    title = resourceReference(R.string.tangempay_bank_transfer_details_exchange_rate),
+                    value = exchangeRate,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
             }
             if (state.isMoonpayDisclaimerShown) {
                 MoonpayEurDisclaimer(
@@ -253,7 +265,6 @@ private fun LimitationsBlock(
     title: TextReference,
     minimumDeposit: TextReference?,
     dailyDepositLimit: DailyDepositLimitUM?,
-    limitNotice: TextReference?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -264,26 +275,28 @@ private fun LimitationsBlock(
                 .clip(CardShape)
                 .background(TangemTheme.colors3.bg.secondary),
         ) {
-            minimumDeposit?.let { value ->
-                MinimumDeposit(value = value, divider = dailyDepositLimit != null || limitNotice != null)
-            }
+            minimumDeposit?.let { value -> MinimumDeposit(value = value, divider = dailyDepositLimit != null) }
             dailyDepositLimit?.let { limit -> DailyDepositLimit(limit = limit) }
-            limitNotice?.let { notice -> LimitHint(text = notice) }
         }
     }
 }
 
 @Composable
-private fun ProcessingTimeBlock(processingTime: ProcessingTimeUM, modifier: Modifier = Modifier) {
+private fun SingleValueBlock(
+    caption: TextReference,
+    title: TextReference,
+    value: TextReference,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionCaption(text = resourceReference(R.string.tangempay_bank_transfer_details_processing_time))
+        SectionCaption(text = caption)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(CardShape)
                 .background(TangemTheme.colors3.bg.secondary),
         ) {
-            ValueRow(title = processingTime.rail, value = processingTime.value, divider = false)
+            ValueRow(title = title, value = value, divider = false, contentLead = TangemRowContentLead.End)
         }
     }
 }
@@ -332,10 +345,11 @@ private fun ValueRow(
     divider: Boolean,
     titleModifier: Modifier = Modifier,
     valueModifier: Modifier = Modifier,
+    contentLead: TangemRowContentLead = TangemRowContentLead.Equal,
 ) {
     TangemRow(
         divider = divider,
-        contentLead = TangemRowContentLead.Equal,
+        contentLead = contentLead,
         verticalAlignment = TangemRowVerticalAlignment.Center,
         titleSlot = {
             TangemRowText(
@@ -422,8 +436,8 @@ private fun previewState(
     limitsTitle = resourceReference(R.string.tangempay_bank_transfer_details_limitations),
     minimumDeposit = minimumDeposit,
     dailyDepositLimit = dailyDepositLimit,
-    limitNotice = null,
     processingTime = null,
+    exchangeRate = null,
     isMoonpayDisclaimerShown = false,
     onDisclaimerLinkClick = {},
     tabs = tabs,
@@ -454,11 +468,11 @@ private fun previewSepaState() = TangemPayBankTransferOnrampDetailsScreenUM(
     limitsTitle = resourceReference(R.string.tangempay_bank_transfer_details_limits),
     minimumDeposit = stringReference("€2"),
     dailyDepositLimit = null,
-    limitNotice = resourceReference(R.string.tangempay_bank_transfer_details_eur_limit_notice),
     processingTime = ProcessingTimeUM(
         rail = stringReference("SEPA"),
         value = resourceReference(R.string.tangempay_bank_transfer_details_processing_time_sepa),
     ),
+    exchangeRate = stringReference("1 EURC = 1 EUR"),
     isMoonpayDisclaimerShown = true,
     onDisclaimerLinkClick = {},
     onShareClick = {},
@@ -488,8 +502,8 @@ private fun previewSpeiState() = TangemPayBankTransferOnrampDetailsScreenUM(
     limitsTitle = resourceReference(R.string.tangempay_bank_transfer_details_limitations),
     minimumDeposit = stringReference("MX$38"),
     dailyDepositLimit = null,
-    limitNotice = null,
     processingTime = null,
+    exchangeRate = null,
     isMoonpayDisclaimerShown = false,
     onDisclaimerLinkClick = {},
     onShareClick = {},

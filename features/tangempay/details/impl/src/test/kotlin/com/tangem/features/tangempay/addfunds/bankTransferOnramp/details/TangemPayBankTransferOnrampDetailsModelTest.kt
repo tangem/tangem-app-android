@@ -827,7 +827,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         }
 
     @Test
-    fun `GIVEN EUR details loaded WHEN shown THEN rows, fees, limits, processing time and disclaimer`() = runTest {
+    fun `GIVEN EUR details loaded WHEN shown THEN rows, fees, limits, processing time, rate and disclaimer`() = runTest {
         // Act
         val model = createEurModel()
         advanceUntilIdle()
@@ -850,11 +850,11 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
                 limitsTitle = resourceReference(R.string.tangempay_bank_transfer_details_limits),
                 minimumDeposit = stringReference("€2"),
                 dailyDepositLimit = null,
-                limitNotice = resourceReference(R.string.tangempay_bank_transfer_details_eur_limit_notice),
                 processingTime = ProcessingTimeUM(
                     rail = stringReference("SEPA"),
                     value = resourceReference(R.string.tangempay_bank_transfer_details_processing_time_sepa),
                 ),
+                exchangeRate = stringReference("1 EURC = 1 EUR"),
                 isMoonpayDisclaimerShown = true,
             ),
         )
@@ -921,7 +921,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     )
 
     @Test
-    fun `GIVEN a SEPA route with a daily limit WHEN shown THEN only the static EUR limit line`() = runTest {
+    fun `GIVEN a SEPA route with a daily limit WHEN shown THEN no deposit limit shown`() = runTest {
         // Arrange
         val credentials = SEPA_CREDENTIALS.copy(
             depositLimit = BankCredentials.DepositLimit(
@@ -935,10 +935,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         advanceUntilIdle()
 
         // Assert
-        val state = model.uiState.value
-        assertThat(state.dailyDepositLimit to state.limitNotice).isEqualTo(
-            null to resourceReference(R.string.tangempay_bank_transfer_details_eur_limit_notice),
-        )
+        assertThat(model.uiState.value.dailyDepositLimit).isNull()
     }
 
     @Test
@@ -996,7 +993,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
     @ParameterizedTest
     @MethodSource("provideNonEurRouteModels")
-    fun `GIVEN USD or MXN route WHEN shown THEN no EUR notes, limits, processing time or disclaimer`(
+    fun `GIVEN USD or MXN route WHEN shown THEN no EUR notes, limits, processing time, rate or disclaimer`(
         model: NonEurRouteModel,
     ) = runTest {
         // Act
@@ -1009,16 +1006,16 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
             EurSections(
                 requisitesNotes = state.requisitesNotes.toList(),
                 limitsTitle = state.limitsTitle,
-                limitNotice = state.limitNotice,
                 processingTime = state.processingTime,
+                exchangeRate = state.exchangeRate,
                 isMoonpayDisclaimerShown = state.isMoonpayDisclaimerShown,
             ),
         ).isEqualTo(
             EurSections(
                 requisitesNotes = emptyList(),
                 limitsTitle = resourceReference(R.string.tangempay_bank_transfer_details_limitations),
-                limitNotice = null,
                 processingTime = null,
+                exchangeRate = null,
                 isMoonpayDisclaimerShown = false,
             ),
         )
@@ -1027,8 +1024,8 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     data class EurSections(
         val requisitesNotes: List<TextReference>,
         val limitsTitle: TextReference,
-        val limitNotice: TextReference?,
         val processingTime: ProcessingTimeUM?,
+        val exchangeRate: TextReference?,
         val isMoonpayDisclaimerShown: Boolean,
     )
 
@@ -1061,8 +1058,8 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         limitsTitle = limitsTitle,
         minimumDeposit = minimumDeposit,
         dailyDepositLimit = dailyDepositLimit,
-        limitNotice = limitNotice,
         processingTime = processingTime,
+        exchangeRate = exchangeRate,
         isMoonpayDisclaimerShown = isMoonpayDisclaimerShown,
     )
 
@@ -1139,8 +1136,8 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         val limitsTitle: TextReference,
         val minimumDeposit: TextReference?,
         val dailyDepositLimit: DailyDepositLimitUM?,
-        val limitNotice: TextReference?,
         val processingTime: ProcessingTimeUM?,
+        val exchangeRate: TextReference?,
         val isMoonpayDisclaimerShown: Boolean,
     )
 
