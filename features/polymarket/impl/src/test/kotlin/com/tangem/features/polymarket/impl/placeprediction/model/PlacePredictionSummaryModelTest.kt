@@ -1442,6 +1442,25 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
         }
 
         @Test
+        fun `GIVEN a paused summary WHEN a key operation finishes THEN the session key is not checked`() = runTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            sessionKeyOperation.value = REVOKING_OPERATION
+            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+            val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.onPause()
+            sessionKeyOperation.value = null
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) }
+        }
+
+        @Test
         fun `GIVEN a plain summary button WHEN the signing window elapses THEN the card is asked`() = runTest {
             // Arrange
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true

@@ -51,7 +51,12 @@ import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.domain.polymarket.model.PredictionSignedOrder
 import com.tangem.domain.polymarket.sessionkey.PolymarketOrderSigningRouter
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperation
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationStage
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
+import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
+import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.AwaitPredictionOrderWindowEndUseCase
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
@@ -115,6 +120,10 @@ internal abstract class PlacePredictionModelTestBase {
     protected val awaitDelayedOrderUseCase: AwaitDelayedPredictionOrderUseCase = mockk()
     protected val signingRouter: PolymarketOrderSigningRouter = mockk(relaxUnitFun = true)
     protected val featureToggles: PolymarketFeatureToggles = mockk()
+    protected val sessionKeyOperation = MutableStateFlow<PolymarketSessionKeyOperation?>(null)
+    private val observeSessionKeyOperationUseCase: ObservePolymarketSessionKeyOperationUseCase = mockk {
+        every { this@mockk(any()) } returns sessionKeyOperation
+    }
     protected val positionsRepository: PolymarketPositionsRepository = mockk()
     protected val fundingWindow: PredictionFundingWindow = mockk(relaxed = true)
     protected val reportOrderUseCase: ReportPolymarketOrderUseCase = mockk(relaxUnitFun = true)
@@ -139,6 +148,7 @@ internal abstract class PlacePredictionModelTestBase {
 
     @BeforeEach
     fun setUp() {
+        sessionKeyOperation.value = null
         clearMocks(
             router,
             urlOpener,
@@ -380,11 +390,14 @@ internal abstract class PlacePredictionModelTestBase {
                 scope = scope,
                 getUserWalletUseCase = getUserWalletUseCase,
                 featureToggles = featureToggles,
-                getPredictionOrderSessionKeyWindowUseCase = GetPredictionOrderSessionKeyWindowUseCase(
-                    router = signingRouter,
-                    sessionKeyStore = mockk { coEvery { heldAddress(any()) } returns null },
-                    stateService = mockk(),
-                    tradingStore = mockk(),
+                observePredictionOrderSessionKeyWindowUseCase = ObservePredictionOrderSessionKeyWindowUseCase(
+                    observeSessionKeyOperationUseCase = observeSessionKeyOperationUseCase,
+                    getPredictionOrderSessionKeyWindowUseCase = GetPredictionOrderSessionKeyWindowUseCase(
+                        router = signingRouter,
+                        sessionKeyStore = mockk { coEvery { heldAddress(any()) } returns null },
+                        stateService = mockk(),
+                        tradingStore = mockk(),
+                    ),
                 ),
                 dispatchers = dispatchers,
             )
@@ -522,6 +535,12 @@ internal abstract class PlacePredictionModelTestBase {
         const val NETWORK_RAW_ID = "polygon-ecosystem-token"
         val USER_WALLET_ID = UserWalletId("011")
         val SIGNING_WINDOW: Duration = Duration.ofHours(1)
+        val REVOKING_OPERATION = PolymarketSessionKeyOperation(
+            id = 1L,
+            request = PolymarketSessionKeyOperationRequest.Revoke(sessionKeyAddress = "0xheld"),
+            targetAddress = "0xheld",
+            stage = PolymarketSessionKeyOperationStage.REVOKING,
+        )
         const val CONDITION_ID = "condition-1"
         val POSITION_ID = PolymarketPositionId(conditionId = CONDITION_ID, assetId = ASSET_ID)
         val BUY_PARAMS = PlacePredictionComponent.Params.Buy(
