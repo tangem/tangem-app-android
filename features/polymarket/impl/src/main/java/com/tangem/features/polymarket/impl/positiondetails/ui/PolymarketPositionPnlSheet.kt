@@ -36,7 +36,7 @@ internal fun PolymarketPositionPnlSheet(pnl: Pnl?, onDismiss: () -> Unit) {
             content = TangemBottomSheetConfigContent.Empty,
         ),
         title = {
-            TangemModal.TopNavigation(title = resourceReference(title))
+            TangemModal.TopNavigation(title = resourceReference(title), onClose = onDismiss)
         },
     ) {
         Text(

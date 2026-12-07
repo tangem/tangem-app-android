@@ -31,11 +31,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
-import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
@@ -121,36 +121,43 @@ private fun PhaseTwoSummary(
     badgeStatus: TangemBadge.Status,
     modifier: Modifier = Modifier,
 ) {
-    TangemModalStatus(
-        modifier = modifier,
-        variant = TangemModalStatus.Variant.Info,
-        title = summary.title,
-        asset = {
-            PolymarketCardIcon(
-                iconUrl = summary.iconUrl,
-                modifier = Modifier.size(72.dp),
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        PolymarketCardIcon(
+            iconUrl = summary.iconUrl,
+            modifier = Modifier
+                .padding(bottom = 16.dp)
+                .size(72.dp),
+        )
+        Text(
+            text = summary.title.resolveReference(),
+            style = TangemTheme.typography3.heading.small,
+            color = TangemTheme.colors3.text.primary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResourceSafe(R.string.prediction_place_you_vote),
+                style = TangemTheme.typography3.caption.medium,
+                color = TangemTheme.colors3.text.secondary,
+                maxLines = 1,
             )
-        },
-        extraBottom = {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResourceSafe(R.string.prediction_place_you_vote),
-                    style = TangemTheme.typography3.caption.medium,
-                    color = TangemTheme.colors3.text.secondary,
-                    maxLines = 1,
-                )
-                TangemBadge(
-                    text = summary.outcomeLabel,
-                    status = badgeStatus,
-                    size = TangemBadge.Size.X6,
-                )
-            }
-        },
-    )
+            TangemBadge(
+                text = summary.outcomeLabel,
+                status = badgeStatus,
+                size = TangemBadge.Size.X6,
+            )
+        }
+    }
 }
 
 @Composable
