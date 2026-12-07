@@ -81,7 +81,7 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   of them. Two are screens, chosen once per opening by the fast-orders toggle and ending in the shared result
   screen: the single-step Order (on) and the legacy Amount → Summary (off). The third is the quick order
   (`quickorder/`): a sheet with a model of its own, over the crypto Up/Down screen whatever that toggle says, and
-  over the match screen only with fast orders on. It ends in a toast and the screen underneath; only an order whose
+  over the match screen and live generic event screen (with sports on) only with fast orders on. It ends in a toast and the screen underneath; only an order whose
   fill is not known yet is reported inside the sheet. A market without a window has no countdown or expiry: a
   closed one shows MarketClosed, as the order screens do.
 - The button shows the signer: card/hold signs with the owner only, plain with the session key only. A plain
