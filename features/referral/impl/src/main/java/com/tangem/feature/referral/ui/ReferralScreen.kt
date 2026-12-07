@@ -52,7 +52,6 @@ import com.tangem.core.ui.test.ReferralProgramScreenTestTags
 import com.tangem.domain.models.account.AccountName
 import com.tangem.feature.referral.domain.models.ExpectedAward
 import com.tangem.feature.referral.domain.models.ExpectedAwards
-import com.tangem.feature.referral.models.DemoModeException
 import com.tangem.feature.referral.models.ReferralStateHolder
 import com.tangem.feature.referral.models.ReferralStateHolder.*
 import com.tangem.feature.referral.presentation.R
@@ -404,7 +403,6 @@ private fun NonParticipateAccountAwardBlock(accountAward: AccountAward) {
 
 private fun Resources.getMessageForErrorSnackbar(throwable: Throwable): String {
     return when {
-        throwable is DemoModeException -> getStringSafe(R.string.alert_demo_feature_disabled)
         throwable.cause != null -> {
             getStringSafe(R.string.referral_error_failed_to_load_info_with_reason, requireNotNull(throwable.cause))
         }
@@ -431,7 +429,7 @@ private fun Preview_ReferralScreen_Participant() {
                     url = "",
                     expectedAwards = null,
                 ),
-                errorSnackbar = ErrorSnackbar(DemoModeException()) {},
+                errorSnackbar = ErrorSnackbar(IllegalStateException("Preview")) {},
                 analytics = Analytics(
                     onAgreementClicked = {},
                     onCopyClicked = {},

@@ -163,7 +163,7 @@ internal class GetWalletNotificationsFactoryTest {
 
         // Defaults: every notification is suppressed. Each test flips exactly one gate on.
         every { accountDependencies.singleAccountStatusListSupplier } returns singleAccountStatusListSupplier
-        every { isDemoCardUseCase(any()) } returns false
+        every { isDemoCardUseCase(any<String>()) } returns false
         every { isWalletBackupProblematicUseCase(any()) } returns false
         every { isNeedToBackupUseCase(any()) } returns flowOf(false)
         every { getAccessCodeSkippedUseCase(any()) } returns flowOf(true)
@@ -512,7 +512,7 @@ internal class GetWalletNotificationsFactoryTest {
     @Test
     fun `GIVEN hot wallet WHEN create THEN demo-card banner is hidden`() = runTest {
         // Arrange
-        every { isDemoCardUseCase(any()) } returns true
+        every { isDemoCardUseCase(any<String>()) } returns true
 
         // Act
         val result = factory.create(hotWallet, clickIntents).first().notifications

@@ -1,6 +1,7 @@
 package com.tangem.features.onramp.selecttoken.model
 
 import arrow.core.getOrElse
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -9,15 +10,10 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
-import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
-import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
@@ -42,8 +38,7 @@ internal class OnrampOperationModel @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
     private val offrampLauncher: OfframpLauncher,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
-    private val messageSender: UiMessageSender,
+    private val demoModeGuard: DemoModeGuard,
     private val rampStateManager: RampStateManager,
 ) : Model() {
 
@@ -95,7 +90,7 @@ internal class OnrampOperationModel @Inject constructor(
 
     private fun selectTokenIfDemoModeOff(status: CryptoCurrencyStatus) {
         if (params is Params.Sell) {
-            showErrorIfDemoModeOrElse { selectToken(status) }
+            runUnlessDemo { selectToken(status) }
         } else {
             selectToken(status)
         }
@@ -151,17 +146,8 @@ internal class OnrampOperationModel @Inject constructor(
         router.pop()
     }
 
-    private fun showErrorIfDemoModeOrElse(action: () -> Unit) {
-        if (selectedUserWallet is UserWallet.Cold && isDemoCardUseCase(cardId = selectedUserWallet.cardId)) {
-            val message = DialogMessage(
-                title = resourceReference(id = R.string.warning_demo_mode_title),
-                message = resourceReference(id = R.string.warning_demo_mode_message),
-            )
-
-            messageSender.send(message)
-        } else {
-            action()
-        }
+    private fun runUnlessDemo(action: () -> Unit) {
+        demoModeGuard.runUnlessDemo(userWallet = selectedUserWallet, action = action)
     }
 
     fun onTokenListInitialized() {

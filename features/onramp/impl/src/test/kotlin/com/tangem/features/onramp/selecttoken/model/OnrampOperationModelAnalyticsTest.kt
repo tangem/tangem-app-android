@@ -1,6 +1,7 @@
 package com.tangem.features.onramp.selecttoken.model
 
 import arrow.core.right
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -147,8 +148,10 @@ internal class OnrampOperationModelAnalyticsTest : OnrampModelTestBase() {
             analyticsEventHandler = analyticsEventHandler,
             getSelectedAppCurrencyUseCase = mockk { coEvery { invokeSync() } returns AppCurrency.Default.right() },
             offrampLauncher = mockk(relaxed = true),
-            isDemoCardUseCase = mockk(relaxed = true),
-            messageSender = mockk(relaxed = true),
+            demoModeGuard = DemoModeGuard(
+                isDemoCardUseCase = mockk(relaxed = true),
+                uiMessageSender = mockk(relaxed = true),
+            ),
             rampStateManager = rampStateManager,
         )
     }

@@ -1,6 +1,7 @@
 package com.tangem.features.onramp.selecttoken.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -31,8 +32,7 @@ internal class OnrampOperationModelTest : OnrampModelTestBase() {
             analyticsEventHandler = analyticsEventHandler,
             getSelectedAppCurrencyUseCase = mockk(),
             offrampLauncher = mockk(),
-            isDemoCardUseCase = mockk(),
-            messageSender = mockk(),
+            demoModeGuard = DemoModeGuard(isDemoCardUseCase = mockk(), uiMessageSender = mockk()),
             rampStateManager = mockk(),
         )
 

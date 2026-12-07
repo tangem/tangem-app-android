@@ -24,6 +24,7 @@ import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsE
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.features.onramp.deeplink.toContextualRoute
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableNoticeAnalytics
@@ -240,6 +241,7 @@ internal class SwapModel @Inject constructor(
     private val getTangemPayCustomerIdUseCase: GetTangemPayCustomerIdUseCase,
     private val appsFlyerRepository: AppsFlyerRepository,
     private val messageSender: UiMessageSender,
+    private val demoModeGuard: DemoModeGuard,
     private val initialCurrenciesResolver: InitialCurrenciesResolver,
     private val accountUnderlyingCurrencies: AccountUnderlyingCurrencies,
     private val multiAccountStatusListSupplier: MultiAccountStatusListSupplier,
@@ -1962,6 +1964,7 @@ internal class SwapModel @Inject constructor(
                 )
                 return@launch
             }
+            if (demoModeGuard.blockIfDemo(fromSwapCurrencyStatus.userWallet)) return@launch
             runCatching(dispatchers.io) {
                 swapInteractor.onSwap(
                     fromSwapCurrencyStatus = fromSwapCurrencyStatus,
@@ -2045,9 +2048,6 @@ internal class SwapModel @Inject constructor(
                         }
 
                         router.replaceAll(SwapRoute.Success)
-                    }
-                    SwapTransactionState.DemoMode -> {
-                        showDemoModeAlert()
                     }
                     is SwapTransactionState.Error -> {
                         TangemLogger.e(
@@ -3011,19 +3011,6 @@ internal class SwapModel @Inject constructor(
 
     private fun showAlert(message: TextReference = resourceReference(R.string.common_unknown_error)) {
         messageSender.send(SwapAlertUM.genericError(onConfirmClick = { }, message = message))
-    }
-
-    private fun showDemoModeAlert() {
-        messageSender.send(
-            DialogMessage(
-                title = resourceReference(id = R.string.warning_demo_mode_title),
-                message = resourceReference(id = R.string.warning_demo_mode_message),
-                firstAction = EventMessageAction(
-                    title = resourceReference(id = R.string.common_ok),
-                    onClick = {},
-                ),
-            ),
-        )
     }
 
     private fun showJointAccountSwapSourceUnavailableAlert(currency: CryptoCurrency) {

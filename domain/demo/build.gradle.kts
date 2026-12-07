@@ -10,7 +10,10 @@ android {
 
 dependencies {
     api(projects.domain.demo.models)
+    api(projects.domain.models)
 
     api(tangemDeps.blockchain)
     implementation(tangemDeps.card.core)
+
+    testImplementation(projects.test.core)
 }
