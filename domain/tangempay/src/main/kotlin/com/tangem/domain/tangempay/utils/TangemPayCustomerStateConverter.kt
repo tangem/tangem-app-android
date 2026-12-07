@@ -127,11 +127,15 @@ object TangemPayCustomerStateConverter {
     private fun MoneyAccountEur.Activation.Step?.toIssuingStep(): MoneyAccountEurIssuingStep = when (this) {
         MoneyAccountEur.Activation.Step.AWAITING_KYC -> MoneyAccountEurIssuingStep.AWAITING_ADDITIONAL_KYC
         MoneyAccountEur.Activation.Step.AWAITING_DEPOSIT -> MoneyAccountEurIssuingStep.AWAITING_DEPOSIT
-        MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE -> MoneyAccountEurIssuingStep.AWAITING_TERMS_ACCEPTANCE
+        MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE -> {
+            MoneyAccountEurIssuingStep.AWAITING_TERMS_ACCEPTANCE
+        }
         MoneyAccountEur.Activation.Step.AWAITING_VERIFICATION_ACTION -> {
             MoneyAccountEurIssuingStep.AWAITING_VERIFICATION_ACTION
         }
-        MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE -> MoneyAccountEurIssuingStep.AWAITING_WALLET_SIGNATURE
+        MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE -> {
+            MoneyAccountEurIssuingStep.AWAITING_WALLET_SIGNATURE
+        }
         MoneyAccountEur.Activation.Step.ISSUING,
         MoneyAccountEur.Activation.Step.UNKNOWN,
         null,

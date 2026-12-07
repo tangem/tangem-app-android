@@ -138,7 +138,9 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
         summary: CustomerSummary,
     ): MoneyAccountStatusValue.Onboarding {
         val action = when (step) {
-            MoneyAccountEurActivationState.Issuing.Step.AWAITING_ADDITIONAL_KYC -> RequiredAction.COMPLETE_ADDITIONAL_KYC
+            MoneyAccountEurActivationState.Issuing.Step.AWAITING_ADDITIONAL_KYC -> {
+                RequiredAction.COMPLETE_ADDITIONAL_KYC
+            }
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_VERIFICATION_ACTION -> {
                 RequiredAction.COMPLETE_VERIFICATION
             }
