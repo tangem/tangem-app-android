@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.placeprediction.model.transformers
 
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
@@ -29,7 +30,7 @@ internal class SetPositionTransformer(
             market = prevState.market.copy(
                 title = position.title,
                 imageUrl = position.iconUrl,
-                outcomeTitle = outcomePresentation?.title ?: position.outcome,
+                outcomeTitle = outcomePresentation?.title ?: stringReference(position.outcome),
                 outcomeAccent = outcomePresentation?.accent ?: position.outcomeAccent,
                 outcomePrice = prevState.market.outcomePrice
                     ?: position.curPrice.formatPolymarketPrice(isResolved = isResolved),

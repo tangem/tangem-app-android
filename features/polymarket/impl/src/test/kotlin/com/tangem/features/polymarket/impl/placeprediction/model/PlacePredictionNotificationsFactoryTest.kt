@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountCaptionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.CollateralUM
@@ -647,7 +648,7 @@ internal class PlacePredictionNotificationsFactoryTest {
         market = MarketHeaderUM(
             title = "Will it rain?",
             imageUrl = null,
-            outcomeTitle = "Yes",
+            outcomeTitle = stringReference("Yes"),
             outcomePrice = "42¢",
             resolutionDateMillis = null,
         ),

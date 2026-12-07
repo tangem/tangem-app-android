@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.placeprediction.model.transformers
 
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
@@ -31,7 +32,7 @@ internal class SetMarketTransformer(
             market = MarketHeaderUM(
                 title = market.title,
                 imageUrl = market.imageUrl?.takeIf(String::isNotBlank) ?: market.iconUrl?.takeIf(String::isNotBlank),
-                outcomeTitle = presentation?.title ?: outcome.title,
+                outcomeTitle = presentation?.title ?: stringReference(outcome.title),
                 outcomeAccent = presentation?.accent ?: polymarketOutcomeAccent(
                     outcomeIndex = market.outcomes.indexOf(outcome).takeIf { it >= 0 },
                     outcome = outcome.title,

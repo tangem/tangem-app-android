@@ -355,7 +355,7 @@ internal class PolymarketSoccerModelTest {
                     assetId = "p1-left",
                     market = market.withMatchIcon(),
                     outcomePresentation = PolymarketOutcomePresentation(
-                        title = "HOM +1.5",
+                        title = stringReference("HOM +1.5"),
                         accent = PolymarketOutcomeAccent.Info,
                     ),
                 ),
@@ -388,7 +388,7 @@ internal class PolymarketSoccerModelTest {
                     assetId = outcome.assetId,
                     market = market.withMatchIcon(),
                     outcomePresentation = PolymarketOutcomePresentation(
-                        title = "AWY -1.5",
+                        title = stringReference("AWY -1.5"),
                         accent = PolymarketOutcomeAccent.Error,
                     ),
                 ),
@@ -419,6 +419,38 @@ internal class PolymarketSoccerModelTest {
     }
 
     @Test
+    fun `GIVEN three-way card WHEN draw tapped THEN order shows the draw pick`() = runTest {
+        // Arrange
+        val card = threeWayCard().let {
+            it.copy(markets = it.markets.map { m -> m.copy(eventId = "main", volume = null) })
+        }
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
+        val model = createModel()
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.onOutcomeClick(PolymarketSoccerCardUM.Target("main", "middle", "middle-yes"))
+
+        // Assert
+        verify {
+            router.push(
+                PolymarketRoute.PlacePrediction(
+                    userWalletId = wallet,
+                    eventId = "main",
+                    marketId = "middle",
+                    assetId = "middle-yes",
+                    outcomePresentation = PolymarketOutcomePresentation(
+                        title = resourceReference(R.string.prediction_sports_draw),
+                        accent = PolymarketOutcomeAccent.Neutral,
+                    ),
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN fast orders WHEN outcome tapped THEN the quick order sheet opens with no window`() = runTest {
         // Arrange
         val card = soccerPickerCard()
@@ -442,7 +474,7 @@ internal class PolymarketSoccerModelTest {
                     assetId = outcome.assetId,
                     market = market.withMatchIcon(),
                     outcomePresentation = PolymarketOutcomePresentation(
-                        title = "AWY -1.5",
+                        title = stringReference("AWY -1.5"),
                         accent = PolymarketOutcomeAccent.Error,
                     ),
                 ),
@@ -487,7 +519,7 @@ internal class PolymarketSoccerModelTest {
     }
 
     @Test
-    fun `GIVEN fast orders and a held outcome WHEN cashed out THEN the quick sheet opens the sale`() = runTest {
+    fun `GIVEN fast orders and a held outcome WHEN cashed out THEN the quick sheet opens the sale of the pick`() = runTest {
         // Arrange
         heldOnHome()
         val model = createModel(fastOrders = true)
@@ -504,6 +536,7 @@ internal class PolymarketSoccerModelTest {
                     userWalletId = wallet,
                     positionId = HOME_POSITION,
                     marketId = "left",
+                    outcomePresentation = HOME_PICK,
                     orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                 ),
                 eventTitle = "Home vs Away",
@@ -514,7 +547,7 @@ internal class PolymarketSoccerModelTest {
     }
 
     @Test
-    fun `GIVEN fast orders off and a held outcome WHEN cashed out THEN the sale screen opens`() = runTest {
+    fun `GIVEN fast orders off and a held outcome WHEN cashed out THEN the sale screen opens with the pick`() = runTest {
         // Arrange
         heldOnHome()
         val model = createModel()
@@ -531,6 +564,7 @@ internal class PolymarketSoccerModelTest {
                     userWalletId = wallet,
                     positionId = HOME_POSITION,
                     marketId = "left",
+                    outcomePresentation = HOME_PICK,
                     orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                 ),
             )
@@ -686,7 +720,7 @@ internal class PolymarketSoccerModelTest {
                     positionId = AWAY_SPREAD_POSITION,
                     marketId = "p1",
                     outcomePresentation = PolymarketOutcomePresentation(
-                        title = "AWY -1.5",
+                        title = stringReference("AWY -1.5"),
                         accent = PolymarketOutcomeAccent.Error,
                     ),
                     orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
@@ -715,7 +749,7 @@ internal class PolymarketSoccerModelTest {
                     positionId = AWAY_SPREAD_POSITION,
                     marketId = "p1",
                     outcomePresentation = PolymarketOutcomePresentation(
-                        title = "AWY -1.5",
+                        title = stringReference("AWY -1.5"),
                         accent = PolymarketOutcomeAccent.Error,
                     ),
                     orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
@@ -1344,7 +1378,7 @@ internal class PolymarketSoccerModelTest {
                         assetId = outcome.assetId,
                         market = market.copy(iconUrl = "league.png", imageUrl = null),
                         outcomePresentation = PolymarketOutcomePresentation(
-                            title = "AWY -1.5",
+                            title = stringReference("AWY -1.5"),
                             accent = PolymarketOutcomeAccent.Error,
                         ),
                         orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
@@ -1428,7 +1462,7 @@ internal class PolymarketSoccerModelTest {
                         assetId = outcome.assetId,
                         market = market.withMatchIcon(),
                         outcomePresentation = PolymarketOutcomePresentation(
-                            title = "AWY -1.5",
+                            title = stringReference("AWY -1.5"),
                             accent = PolymarketOutcomeAccent.Error,
                         ),
                         orderOrigin = expectedOrigin,
@@ -1495,5 +1529,9 @@ internal class PolymarketSoccerModelTest {
     private companion object {
         val HOME_POSITION = PolymarketPositionId(conditionId = "condition-left", assetId = "left-yes")
         val AWAY_SPREAD_POSITION = PolymarketPositionId(conditionId = "condition-p1", assetId = "p1-right")
+        val HOME_PICK = PolymarketOutcomePresentation(
+            title = stringReference("HOM"),
+            accent = PolymarketOutcomeAccent.Info,
+        )
     }
 }

@@ -55,7 +55,7 @@ internal data class PlacePredictionUM(
             market = MarketHeaderUM(
                 title = "",
                 imageUrl = null,
-                outcomeTitle = "",
+                outcomeTitle = TextReference.EMPTY,
                 outcomePrice = null,
                 resolutionDateMillis = null,
             ),
@@ -150,7 +150,7 @@ internal fun PlacePredictionUM.isBelowMinAmount(): Boolean {
 internal data class MarketHeaderUM(
     val title: String,
     val imageUrl: String?,
-    val outcomeTitle: String,
+    val outcomeTitle: TextReference,
     val outcomePrice: String?,
     val resolutionDateMillis: Long?,
     val outcomeAccent: PolymarketOutcomeAccent = PolymarketOutcomeAccent.Neutral,

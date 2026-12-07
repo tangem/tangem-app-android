@@ -1,5 +1,7 @@
 package com.tangem.features.polymarket.impl.common
 
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketOutcome
@@ -8,6 +10,7 @@ import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.domain.polymarket.model.findOutcome
+import com.tangem.features.polymarket.impl.soccer.model.PolymarketSoccerCardConverter
 import java.math.BigDecimal
 
 /**
@@ -15,7 +18,7 @@ import java.math.BigDecimal
  * (e.g. a soccer Spreads market where Polymarket's `outcomeIndex` follows the favorite rather than the card side).
  */
 internal data class PolymarketOutcomePresentation(
-    val title: String? = null,
+    val title: TextReference? = null,
     val accent: PolymarketOutcomeAccent? = null,
 )
 
@@ -84,7 +87,7 @@ internal fun PolymarketMarket.spreadOutcomePresentation(outcome: PolymarketOutco
         1 -> marketLine.negate()
         else -> return null
     }
-    return PolymarketOutcomePresentation(title = outcome.title.withSpreadLine(signedLine))
+    return PolymarketOutcomePresentation(title = stringReference(outcome.title.withSpreadLine(signedLine)))
 }
 
 internal fun String.withSpreadLine(line: BigDecimal): String {
@@ -102,34 +105,54 @@ private fun PolymarketSoccerCard.resolveOutcomePresentation(
     fallbackTitle: String?,
     useShortLabel: Boolean,
 ): PolymarketOutcomePresentation? = when (val cardContent = content) {
-    is PolymarketSoccerCard.Content.SidePicker -> {
-        val position = cardContent.positions.find { it.marketId == marketId } ?: return null
-        val button = position.buttons.find { it.assetId == assetId } ?: return null
-        val signedLine = if (button.side == PolymarketSoccerCard.ButtonSide.LEFT) {
-            position.line
-        } else {
-            position.line.negate()
-        }
-        val outcomeTitle = markets.find { it.id == marketId }
-            ?.outcomes
-            ?.find { it.assetId == assetId }
-            ?.title
-            ?: fallbackTitle
-        val shortLabel = button.label.takeIf { useShortLabel && it.isNotBlank() }
-        PolymarketOutcomePresentation(
-            title = shortLabel ?: outcomeTitle?.withSpreadLine(signedLine),
-            accent = button.side.toOutcomeAccent(),
-        )
-    }
+    is PolymarketSoccerCard.Content.SidePicker -> sidePickerPresentation(
+        content = cardContent,
+        marketId = marketId,
+        assetId = assetId,
+        fallbackTitle = fallbackTitle,
+        useShortLabel = useShortLabel,
+    )
     is PolymarketSoccerCard.Content.TwoWay -> {
         val button = cardContent.buttons.find { it.marketId == marketId && it.assetId == assetId } ?: return null
         PolymarketOutcomePresentation(accent = button.side.toOutcomeAccent())
     }
-    is PolymarketSoccerCard.Content.ThreeWay,
+    is PolymarketSoccerCard.Content.ThreeWay -> {
+        val button = cardContent.buttons.find { it.marketId == marketId && it.assetId == assetId } ?: return null
+        PolymarketOutcomePresentation(
+            title = PolymarketSoccerCardConverter.buttonTitle(key = key, button = button, lineLabel = null),
+            accent = button.side.toOutcomeAccent(),
+        )
+    }
     is PolymarketSoccerCard.Content.YesNo,
     is PolymarketSoccerCard.Content.Rows,
     is PolymarketSoccerCard.Content.OverUnderPicker,
     -> null
+}
+
+private fun PolymarketSoccerCard.sidePickerPresentation(
+    content: PolymarketSoccerCard.Content.SidePicker,
+    marketId: String,
+    assetId: String,
+    fallbackTitle: String?,
+    useShortLabel: Boolean,
+): PolymarketOutcomePresentation? {
+    val position = content.positions.find { it.marketId == marketId } ?: return null
+    val button = position.buttons.find { it.assetId == assetId } ?: return null
+    val signedLine = if (button.side == PolymarketSoccerCard.ButtonSide.LEFT) {
+        position.line
+    } else {
+        position.line.negate()
+    }
+    val outcomeTitle = markets.find { it.id == marketId }
+        ?.outcomes
+        ?.find { it.assetId == assetId }
+        ?.title
+        ?: fallbackTitle
+    val shortLabel = button.label.takeIf { useShortLabel && it.isNotBlank() }
+    return PolymarketOutcomePresentation(
+        title = (shortLabel ?: outcomeTitle?.withSpreadLine(signedLine))?.let(::stringReference),
+        accent = button.side.toOutcomeAccent(),
+    )
 }
 
 private val PolymarketMarket.isSpreadMarket: Boolean

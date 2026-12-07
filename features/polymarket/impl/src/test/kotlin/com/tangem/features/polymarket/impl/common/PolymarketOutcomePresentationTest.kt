@@ -1,6 +1,9 @@
 package com.tangem.features.polymarket.impl.common
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.features.polymarket.impl.createPolymarketMarket
@@ -43,13 +46,13 @@ internal class PolymarketOutcomePresentationTest {
         // Assert
         assertThat(left).isEqualTo(
             PolymarketOutcomePresentation(
-                title = "HUL +1.5",
+                title = stringReference("HUL +1.5"),
                 accent = PolymarketOutcomeAccent.Info,
             ),
         )
         assertThat(right).isEqualTo(
             PolymarketOutcomePresentation(
-                title = "NOT -1.5",
+                title = stringReference("NOT -1.5"),
                 accent = PolymarketOutcomeAccent.Error,
             ),
         )
@@ -75,13 +78,13 @@ internal class PolymarketOutcomePresentationTest {
         // Assert
         assertThat(left).isEqualTo(
             PolymarketOutcomePresentation(
-                title = "Hull City AFC -1.5",
+                title = stringReference("Hull City AFC -1.5"),
                 accent = PolymarketOutcomeAccent.Info,
             ),
         )
         assertThat(right).isEqualTo(
             PolymarketOutcomePresentation(
-                title = "Nottingham Forest FC +1.5",
+                title = stringReference("Nottingham Forest FC +1.5"),
                 accent = PolymarketOutcomeAccent.Error,
             ),
         )
@@ -98,7 +101,7 @@ internal class PolymarketOutcomePresentationTest {
         // Assert
         assertThat(left).isEqualTo(
             PolymarketOutcomePresentation(
-                title = "Hull City AFC +1.5",
+                title = stringReference("Hull City AFC +1.5"),
                 accent = PolymarketOutcomeAccent.Info,
             ),
         )
@@ -119,19 +122,88 @@ internal class PolymarketOutcomePresentationTest {
     }
 
     @Test
-    fun `GIVEN three-way or totals cards WHEN resolved THEN returns null`() {
+    fun `GIVEN three-way card WHEN resolved THEN uses picked button label and side accent`() {
         // Arrange
-        val moneyline = threeWayCard()
-        val totals = soccerPickerCard(key = PolymarketSoccerCard.Key.TOTALS)
-        val match = soccerEvent(cards = listOf(moneyline, totals))
+        val match = soccerEvent(cards = listOf(threeWayCard()))
 
         // Act
-        val moneylineResult = match.resolveOutcomePresentation(marketId = "right", assetId = "right-yes")
-        val totalsResult = match.resolveOutcomePresentation(marketId = "p1", assetId = "p1-left")
+        val home = match.resolveOutcomePresentation(marketId = "left", assetId = "left-yes")
+        val draw = match.resolveOutcomePresentation(marketId = "middle", assetId = "middle-yes")
+        val away = match.resolveOutcomePresentation(marketId = "right", assetId = "right-yes")
 
         // Assert
-        assertThat(moneylineResult).isNull()
-        assertThat(totalsResult).isNull()
+        assertThat(home).isEqualTo(
+            PolymarketOutcomePresentation(title = stringReference("HOM"), accent = PolymarketOutcomeAccent.Info),
+        )
+        assertThat(draw).isEqualTo(
+            PolymarketOutcomePresentation(
+                title = resourceReference(R.string.prediction_sports_draw),
+                accent = PolymarketOutcomeAccent.Neutral,
+            ),
+        )
+        assertThat(away).isEqualTo(
+            PolymarketOutcomePresentation(title = stringReference("AWY"), accent = PolymarketOutcomeAccent.Error),
+        )
+    }
+
+    @Test
+    fun `GIVEN first-to-score three-way card WHEN middle resolved THEN uses neither label`() {
+        // Arrange
+        val match = soccerEvent(cards = listOf(threeWayCard(key = PolymarketSoccerCard.Key.FIRST_TO_SCORE)))
+
+        // Act
+        val actual = match.resolveOutcomePresentation(marketId = "middle", assetId = "middle-yes")
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            PolymarketOutcomePresentation(
+                title = resourceReference(R.string.prediction_sports_neither),
+                accent = PolymarketOutcomeAccent.Neutral,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN three-way card WHEN asset is not a card button THEN returns null`() {
+        // Arrange
+        val match = soccerEvent(cards = listOf(threeWayCard()))
+
+        // Act
+        val actual = match.resolveOutcomePresentation(marketId = "left", assetId = "left-no")
+
+        // Assert
+        assertThat(actual).isNull()
+    }
+
+    @Test
+    fun `GIVEN position held on three-way card WHEN resolved THEN uses picked button label and side accent`() {
+        // Arrange
+        val match = soccerEvent(cards = listOf(threeWayCard()))
+        val position = createPolymarketPosition().copy(
+            id = PolymarketPositionId(conditionId = "cond", assetId = "right-yes"),
+            marketId = "right",
+            outcome = "Yes",
+        )
+
+        // Act
+        val actual = match.resolvePositionOutcomePresentation(position)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            PolymarketOutcomePresentation(title = stringReference("AWY"), accent = PolymarketOutcomeAccent.Error),
+        )
+    }
+
+    @Test
+    fun `GIVEN totals card WHEN resolved THEN returns null`() {
+        // Arrange
+        val match = soccerEvent(cards = listOf(soccerPickerCard(key = PolymarketSoccerCard.Key.TOTALS)))
+
+        // Act
+        val actual = match.resolveOutcomePresentation(marketId = "p1", assetId = "p1-left")
+
+        // Assert
+        assertThat(actual).isNull()
     }
 
     @Test
@@ -151,7 +223,7 @@ internal class PolymarketOutcomePresentationTest {
         // Assert
         assertThat(actual).isEqualTo(
             PolymarketOutcomePresentation(
-                title = "Hull City AFC +1.5",
+                title = stringReference("Hull City AFC +1.5"),
                 accent = PolymarketOutcomeAccent.Info,
             ),
         )
@@ -173,8 +245,8 @@ internal class PolymarketOutcomePresentationTest {
         val underdogResult = market.spreadOutcomePresentation(underdog)
 
         // Assert
-        assertThat(favoriteResult).isEqualTo(PolymarketOutcomePresentation(title = "Nottingham Forest FC -1.5"))
-        assertThat(underdogResult).isEqualTo(PolymarketOutcomePresentation(title = "Hull City AFC +1.5"))
+        assertThat(favoriteResult).isEqualTo(PolymarketOutcomePresentation(title = stringReference("Nottingham Forest FC -1.5")))
+        assertThat(underdogResult).isEqualTo(PolymarketOutcomePresentation(title = stringReference("Hull City AFC +1.5")))
     }
 
     @Test

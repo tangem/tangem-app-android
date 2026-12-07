@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import arrow.core.left
 import arrow.core.right
@@ -70,7 +71,7 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
 
             // Assert
             assertThat(model.uiState.value.market.title).isEqualTo("Market question")
-            assertThat(model.uiState.value.market.outcomeTitle).isEqualTo("Yes")
+            assertThat(model.uiState.value.market.outcomeTitle).isEqualTo(stringReference("Yes"))
             assertThat(model.uiState.value.market.outcomePrice).isEqualTo("42¢")
             assertThat((model.uiState.value.order as OrderSideUM.Buy).balance).isEqualTo(BigDecimal("100"))
 
@@ -155,7 +156,7 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
                 advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
                 // Assert
-                assertThat(model.uiState.value.market.outcomeTitle).isEqualTo("Yes")
+                assertThat(model.uiState.value.market.outcomeTitle).isEqualTo(stringReference("Yes"))
                 coVerify(exactly = 1) {
                     getQuoteUseCase(
                         any(),
@@ -1299,7 +1300,7 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
             assertThat(order.position).isEqualTo(SellPositionUM.Held(available = BigDecimal("51.234567")))
             assertThat(order.balance).isEqualTo(BigDecimal("100"))
             assertThat(model.uiState.value.market.title).isEqualTo("Will the event happen?")
-            assertThat(model.uiState.value.market.outcomeTitle).isEqualTo("Yes")
+            assertThat(model.uiState.value.market.outcomeTitle).isEqualTo(stringReference("Yes"))
             assertThat(model.uiState.value.market.entryPrice).isEqualTo("35.6¢")
             assertThat(model.uiState.value.collateral.tokenSymbol).isEqualTo("pUSD")
             coVerify(exactly = 1) { getEventUseCase(any(), eventId = EVENT_ID) }

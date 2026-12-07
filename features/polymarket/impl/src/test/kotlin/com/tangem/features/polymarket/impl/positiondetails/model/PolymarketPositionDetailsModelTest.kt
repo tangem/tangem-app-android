@@ -973,7 +973,7 @@ internal class PolymarketPositionDetailsModelTest {
                 outcomeIndex = 1,
             )
             val expectedPresentation = PolymarketOutcomePresentation(
-                title = "HOM +1.5",
+                title = stringReference("HOM +1.5"),
                 accent = PolymarketOutcomeAccent.Info,
             )
             coEvery { repository.getPosition(addresses, spreadsPosition.id) } returns spreadsPosition.right()

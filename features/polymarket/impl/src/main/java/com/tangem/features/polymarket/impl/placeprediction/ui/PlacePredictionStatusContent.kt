@@ -258,7 +258,7 @@ private fun PlacePredictionStatusContentPreview(
             market = MarketHeaderUM(
                 title = "Will Uzbekistan win the 2026 FIFA World Cup?",
                 imageUrl = null,
-                outcomeTitle = "No",
+                outcomeTitle = stringReference("No"),
                 outcomePrice = "85¢",
                 resolutionDateMillis = 1_774_000_000_000L,
             ),

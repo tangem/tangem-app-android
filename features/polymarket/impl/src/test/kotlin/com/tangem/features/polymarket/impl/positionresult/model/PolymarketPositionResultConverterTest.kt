@@ -47,7 +47,7 @@ internal class PolymarketPositionResultConverterTest {
             market = MarketHeaderUM(
                 title = "Will the event happen?",
                 imageUrl = "https://example.com/market.png",
-                outcomeTitle = "Yes",
+                outcomeTitle = stringReference("Yes"),
                 outcomeAccent = PolymarketOutcomeAccent.Info,
                 outcomePrice = case.expectedPrice,
                 resolutionDateMillis = null,

@@ -130,7 +130,7 @@ internal object PolymarketSoccerCardConverter {
         buttonTitle(card.key, button, lineLabel)
     }
 
-    private fun buttonTitle(
+    fun buttonTitle(
         key: PolymarketSoccerCard.Key,
         button: PolymarketSoccerCard.Button,
         lineLabel: String?,
