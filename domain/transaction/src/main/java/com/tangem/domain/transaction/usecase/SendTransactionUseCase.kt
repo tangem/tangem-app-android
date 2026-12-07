@@ -18,7 +18,7 @@ import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.unwrapYieldMod
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.simple
 import com.tangem.domain.account.status.utils.BalanceContributionsRefresher
-import com.tangem.domain.card.common.TapWorkarounds.isStart2Coin
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.domain.demo.DemoTransactionSender
@@ -58,7 +58,7 @@ class SendTransactionUseCase(
         val signer = signerProvider(userWallet)
 
         val isLinkedTerminal = cardSdkConfigRepository.isLinkedTerminal()
-        if (userWallet is UserWallet.Cold && userWallet.scanResponse.card.isStart2Coin) {
+        if (userWallet is UserWallet.Cold && userWallet.cardTypesResolver.isStart2Coin()) {
             cardSdkConfigRepository.setLinkedTerminal(false)
         }
 
