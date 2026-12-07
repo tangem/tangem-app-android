@@ -1,6 +1,7 @@
 package com.tangem.features.collectibles.impl.common.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.Key.CATEGORY
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
@@ -17,6 +18,13 @@ internal sealed class CollectiblesAnalyticsEvent(
     class OnboardingScreenOpened(source: CollectiblesEntrySource) : CollectiblesAnalyticsEvent(
         category = ONBOARDING_CATEGORY,
         event = "Screen Opened - Onboarding",
+        params = mapOf(SOURCE to source.analyticsValue),
+    )
+
+    /** The onboarding opened before a wallet is chosen, from an entry that asks for the wallet there. */
+    class PacksOnboardingScreenOpened(source: CollectiblesEntrySource) : CollectiblesAnalyticsEvent(
+        category = PACKS_CATEGORY,
+        event = "Onboarding Screen Opened",
         params = mapOf(SOURCE to source.analyticsValue),
     )
 
@@ -260,6 +268,7 @@ internal sealed class CollectiblesAnalyticsEvent(
     }
 
     private companion object {
+        const val PACKS_CATEGORY = "Packs"
         const val ONBOARDING_CATEGORY = "Collectibles Onboarding"
         const val ACCOUNT_CATEGORY = "Collectibles Account Main Screen"
         const val MACHINE_CATEGORY = "Collectibles Machine"
@@ -293,6 +302,7 @@ internal sealed class CollectiblesAnalyticsEvent(
                 CollectiblesEntrySource.Shtorka -> "Shtorka"
                 CollectiblesEntrySource.MainScreen -> "Main Screen"
                 CollectiblesEntrySource.Deeplink -> "Deeplink"
+                CollectiblesEntrySource.AllServices -> AnalyticsParam.ScreensSources.AllServices.value
             }
 
         fun CollectibleGachaMachine.toParams(): Map<String, String> = mapOf(

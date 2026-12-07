@@ -12,6 +12,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import com.tangem.common.ui.onboarding.OnboardingFooter
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.annotatedReference
 import com.tangem.core.ui.extensions.resolveAnnotatedReference
@@ -52,14 +53,28 @@ internal fun CollectiblesOnboardingFooter(
             textAlign = TextAlign.Center,
         )
 
-        CollectiblesSignButton(
-            modifier = Modifier.fillMaxWidth(),
-            isHotWallet = state.isHotWallet,
-            isLoading = state.isCreatingAccount,
-            text = state.createAccountButtonText,
-            contentDescription = if (state.isCreatingAccount) stringResourceSafe(R.string.common_in_progress) else null,
-            onClick = state.onCreateAccountClick,
-        )
+        val contentDescription = if (state.isCreatingAccount) stringResourceSafe(R.string.common_in_progress) else null
+
+        if (state.signMode == CollectiblesOnboardingUM.SignMode.None) {
+            TangemButton(
+                modifier = Modifier.fillMaxWidth(),
+                variant = TangemButton.Variant.Primary,
+                size = TangemButton.Size.X12,
+                isLoading = state.isCreatingAccount,
+                text = state.createAccountButtonText,
+                contentDescription = contentDescription,
+                onClick = state.onCreateAccountClick,
+            )
+        } else {
+            CollectiblesSignButton(
+                modifier = Modifier.fillMaxWidth(),
+                isHotWallet = state.signMode == CollectiblesOnboardingUM.SignMode.Hold,
+                isLoading = state.isCreatingAccount,
+                text = state.createAccountButtonText,
+                contentDescription = contentDescription,
+                onClick = state.onCreateAccountClick,
+            )
+        }
     }
 }
 

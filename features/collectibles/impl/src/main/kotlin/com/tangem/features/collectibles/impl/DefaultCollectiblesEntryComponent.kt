@@ -14,6 +14,7 @@ import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.components.haze.ProvideHaze
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.api.CollectiblesEntryComponent
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
@@ -44,6 +45,13 @@ internal class DefaultCollectiblesEntryComponent @AssistedInject constructor(
 
     private val stackNavigation = StackNavigation<CollectiblesRoute>()
 
+    /**
+     * The wallet the screens above [CollectiblesRoute.Main] work with. Each of them sits above a Main in the stack
+     * and Decompose creates children bottom-up, so Main sets it before any of them reads it — also on restoration.
+     */
+    private var activeWalletId: UserWalletId? = (params.start as? CollectiblesEntryComponent.Start.ForWallet)
+        ?.userWalletId
+
     private val innerRouter = InnerRouter<CollectiblesRoute>(
         stackNavigation = stackNavigation,
         popCallback = { onChildBack() },
@@ -63,9 +71,12 @@ internal class DefaultCollectiblesEntryComponent @AssistedInject constructor(
         },
     )
 
-    private fun resolveStartRoute(): CollectiblesRoute = when (params.startRoute) {
-        CollectiblesStartRoute.Onboarding -> CollectiblesRoute.Onboarding(params.userWalletId)
-        CollectiblesStartRoute.Main -> CollectiblesRoute.Main(params.userWalletId)
+    private fun resolveStartRoute(): CollectiblesRoute = when (val start = params.start) {
+        is CollectiblesEntryComponent.Start.ForWallet -> when (start.route) {
+            CollectiblesStartRoute.Onboarding -> CollectiblesRoute.Onboarding(start.userWalletId)
+            CollectiblesStartRoute.Main -> CollectiblesRoute.Main(start.userWalletId)
+        }
+        CollectiblesEntryComponent.Start.ChooseWallet -> CollectiblesRoute.Onboarding(userWalletId = null)
     }
 
     @Composable
@@ -94,24 +105,27 @@ internal class DefaultCollectiblesEntryComponent @AssistedInject constructor(
                 ),
             )
             CollectiblesRoute.Stories -> storiesComponentFactory.create(context = childContext)
-            is CollectiblesRoute.Main -> mainComponentFactory.create(
-                context = childContext,
-                params = CollectiblesMainComponent.Params(
-                    userWalletId = route.userWalletId,
-                    entrySource = params.source,
-                ),
-            )
+            is CollectiblesRoute.Main -> {
+                activeWalletId = route.userWalletId
+                mainComponentFactory.create(
+                    context = childContext,
+                    params = CollectiblesMainComponent.Params(
+                        userWalletId = route.userWalletId,
+                        entrySource = params.source,
+                    ),
+                )
+            }
             is CollectiblesRoute.MachineDetails -> machineDetailsComponentFactory.create(
                 context = childContext,
                 params = CollectiblesMachineDetailsComponent.Params(
-                    userWalletId = params.userWalletId,
+                    userWalletId = requireActiveWalletId(),
                     externalId = route.externalId,
                 ),
             )
             is CollectiblesRoute.ConfirmOrder -> packOpeningComponentFactory.create(
                 context = childContext,
                 params = CollectiblesPackOpeningComponent.Params(
-                    userWalletId = params.userWalletId,
+                    userWalletId = requireActiveWalletId(),
                     externalId = route.machineId,
                     isTurboEnabled = route.isTurboEnabled,
                     reopenTxId = route.reopenTxId,
@@ -120,27 +134,31 @@ internal class DefaultCollectiblesEntryComponent @AssistedInject constructor(
             is CollectiblesRoute.PackOpenFailed -> CollectiblesPackOpenFailedComponent(
                 context = childContext,
                 params = CollectiblesPackOpenFailedComponent.Params(
-                    userWalletId = params.userWalletId,
+                    userWalletId = requireActiveWalletId(),
                     txId = route.txId,
                 ),
             )
             CollectiblesRoute.Inventory -> inventoryComponentFactory.create(
                 context = childContext,
-                params = CollectiblesInventoryComponent.Params(userWalletId = params.userWalletId),
+                params = CollectiblesInventoryComponent.Params(userWalletId = requireActiveWalletId()),
             )
             CollectiblesRoute.ActivityLog -> CollectiblesActivityLogComponent(
                 context = childContext,
-                params = CollectiblesActivityLogComponent.Params(userWalletId = params.userWalletId),
+                params = CollectiblesActivityLogComponent.Params(userWalletId = requireActiveWalletId()),
             )
             is CollectiblesRoute.NftDetails -> nftDetailsComponentFactory.create(
                 context = childContext,
                 params = CollectiblesNftDetailsComponent.Params(
-                    userWalletId = params.userWalletId,
+                    userWalletId = requireActiveWalletId(),
                     nftAddress = route.nftAddress,
                     ownership = route.ownership,
                 ),
             )
         }
+    }
+
+    private fun requireActiveWalletId(): UserWalletId = checkNotNull(activeWalletId) {
+        "Collectibles: a wallet screen is created before the wallet is chosen"
     }
 
     private fun onChildBack() {
