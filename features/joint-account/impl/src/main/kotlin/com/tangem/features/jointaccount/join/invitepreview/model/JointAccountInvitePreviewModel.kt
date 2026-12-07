@@ -26,6 +26,7 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
+import com.tangem.domain.wallets.extension.isAccountsSupported
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
@@ -97,7 +98,7 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
 
     val portfolioFetcher: PortfolioFetcher by lazy {
         portfolioFetcherFactory.create(
-            mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = false),
+            mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true),
             scope = modelScope,
         )
     }
@@ -112,21 +113,21 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
         .map { it?.first }
         .stateIn(modelScope, SharingStarted.Eagerly, null)
 
-    private val unlockedWallets: StateFlow<List<UserWallet>> = userWalletsListRepository.userWallets
-        .map { wallets -> wallets.orEmpty().filterNot(UserWallet::isLocked) }
+    private val eligibleWallets: StateFlow<List<UserWallet>> = userWalletsListRepository.userWallets
+        .map { wallets -> wallets.orEmpty().filter { it.isAccountsSupported && !it.isLocked } }
         .stateIn(modelScope, SharingStarted.Eagerly, emptyList())
 
-    /** Once the selector has every unlocked wallet it stays ready: a later balance refresh must not hide the content */
-    private val isSelectorReady: StateFlow<Boolean> = combine(portfolioFetcher.data, unlockedWallets) { data, wallets ->
+    /** Once the selector has every eligible wallet it stays ready: a later balance refresh must not hide the content */
+    private val isSelectorReady: StateFlow<Boolean> = combine(portfolioFetcher.data, eligibleWallets) { data, wallets ->
         wallets.isNotEmpty() && wallets.all { wallet -> wallet.walletId in data.balances }
     }
         .filter { isReady -> isReady }
         .stateIn(modelScope, SharingStarted.Eagerly, false)
 
-    /** A pick in the selector wins; otherwise the draft's wallet, then the app's selected one, then the first unlocked */
+    /** A pick in the selector wins; otherwise the draft's wallet, then the app's selected one, then the first eligible */
     private val selectedWallet: StateFlow<UserWallet?> = combine(
         pickedWallet,
-        unlockedWallets,
+        eligibleWallets,
         userWalletsListRepository.selectedUserWallet,
     ) { picked, wallets, currentSelected ->
         val defaultWalletId = params.draftHolder.draft.value.selectedWalletId ?: currentSelected?.walletId
@@ -141,6 +142,7 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
     private var lastLinkedAccountId: AccountId? = null
 
     init {
+        portfolioSelectorController.isEnabled.value = { wallet, _ -> wallet.isAccountsSupported }
         loadForSelectedWallet()
         observeWallets()
         dismissSelectorOnPick()
@@ -158,7 +160,7 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
     }
 
     private fun observeWallets() {
-        combine(unlockedWallets, selectedWallet) { wallets, selected ->
+        combine(eligibleWallets, selectedWallet) { wallets, selected ->
             UpdateInvitePreviewWalletsTransformer(
                 wallets = wallets,
                 selectedWallet = selected,
@@ -195,8 +197,9 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
 
             if (wallet == null) {
                 // On a cold start the wallets load before the selection derived from them: wait for it to catch up
-                val hasUnlockedWallet = userWalletsListRepository.userWallets.value.orEmpty().any { !it.isLocked }
-                if (hasUnlockedWallet) return@launch
+                val hasEligibleWallet = userWalletsListRepository.userWallets.value.orEmpty()
+                    .any { it.isAccountsSupported && !it.isLocked }
+                if (hasEligibleWallet) return@launch
 
                 analyticsEventHandler.send(JointAccountError(source = ErrorSource.Join, errorMessage = "No wallet"))
                 stateController.update(
@@ -238,7 +241,7 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
         stateController.update(
             SetContentTransformer(
                 preview = preview,
-                wallets = unlockedWallets.value,
+                wallets = eligibleWallets.value,
                 selectedWallet = selectedWallet.value,
                 selectedWalletIcon = selectedWallet.value?.toDeviceIcon(),
                 onRequiredApprovalsClick = ::onRequiredApprovalsClick,
