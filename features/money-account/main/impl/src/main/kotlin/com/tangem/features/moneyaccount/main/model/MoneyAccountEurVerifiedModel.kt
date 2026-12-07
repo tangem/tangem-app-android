@@ -65,11 +65,12 @@ internal class MoneyAccountEurVerifiedModel @Inject constructor(
             )
                 .onRight { result ->
                     when (result) {
-                        AccountIssueWalletSignResult.Signed -> router.replaceCurrent(
-                            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
-                                product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
-                            ),
-                        )
+                        AccountIssueWalletSignResult.Signed -> {
+                            val money = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT
+                            router.replaceCurrent(
+                                TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(product = money),
+                            )
+                        }
                         AccountIssueWalletSignResult.Cancelled -> {
                             uiState.update { it.copy(isActivationInProgress = false) }
                         }

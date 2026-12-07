@@ -24,5 +24,6 @@ interface TangemPayAuthDataSource {
     suspend fun signPersonalMessage(
         userWallet: UserWallet,
         message: String,
+        derivationPath: DerivationPath,
     ): Either<Throwable, WithdrawalSignatureResult>
 }

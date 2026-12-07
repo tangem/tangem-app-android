@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_EUR_DERIVATION_PATH
 import com.tangem.domain.moneyaccount.model.AccountIssueWalletSignResult
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
@@ -45,10 +46,12 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
     }
 
     @Test
-    fun `GIVEN wallet signs the message WHEN invoke THEN message and signature submitted and Signed returned`() =
+    fun `GIVEN wallet signs the message WHEN invoke THEN signed with EUR money account key and Signed returned`() =
         runTest {
             // Arrange
-            coEvery { authDataSource.signPersonalMessage(userWallet, MESSAGE) } returns
+            coEvery {
+                authDataSource.signPersonalMessage(userWallet, MESSAGE, MONEY_ACCOUNT_EUR_DERIVATION_PATH)
+            } returns
                 WithdrawalSignatureResult.Success(signature = SIGNATURE).right()
             coEvery {
                 repository.submitAccountIssueWalletSignature(USER_WALLET_ID, ORDER_ID, MESSAGE, SIGNATURE, KEY)
@@ -67,7 +70,7 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
     @Test
     fun `GIVEN user cancels signing WHEN invoke THEN Cancelled returned and nothing submitted`() = runTest {
         // Arrange
-        coEvery { authDataSource.signPersonalMessage(userWallet, MESSAGE) } returns
+        coEvery { authDataSource.signPersonalMessage(userWallet, MESSAGE, MONEY_ACCOUNT_EUR_DERIVATION_PATH) } returns
             WithdrawalSignatureResult.Cancelled.right()
 
         // Act
@@ -81,7 +84,8 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
     @Test
     fun `GIVEN signing fails WHEN invoke THEN UnknownWithoutCode returned and nothing submitted`() = runTest {
         // Arrange
-        coEvery { authDataSource.signPersonalMessage(userWallet, MESSAGE) } returns IllegalStateException("nfc").left()
+        coEvery { authDataSource.signPersonalMessage(userWallet, MESSAGE, MONEY_ACCOUNT_EUR_DERIVATION_PATH) } returns
+            IllegalStateException("nfc").left()
 
         // Act
         val actual = sign()
@@ -102,13 +106,13 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
 
         // Assert
         assertThat(actual).isEqualTo(TangemPayApiError.OrderNotFound.left())
-        coVerify(exactly = 0) { authDataSource.signPersonalMessage(any(), any()) }
+        coVerify(exactly = 0) { authDataSource.signPersonalMessage(any(), any(), any()) }
     }
 
     @Test
     fun `GIVEN signature submission fails WHEN invoke THEN its error returned`() = runTest {
         // Arrange
-        coEvery { authDataSource.signPersonalMessage(userWallet, MESSAGE) } returns
+        coEvery { authDataSource.signPersonalMessage(userWallet, MESSAGE, MONEY_ACCOUNT_EUR_DERIVATION_PATH) } returns
             WithdrawalSignatureResult.Success(signature = SIGNATURE).right()
         coEvery {
             repository.submitAccountIssueWalletSignature(USER_WALLET_ID, ORDER_ID, MESSAGE, SIGNATURE, KEY)
@@ -133,7 +137,7 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
             // Assert
             assertThat(actual).isEqualTo(TangemPayApiError.UnknownWithoutCode.left())
             coVerify(exactly = 0) { repository.getAccountIssueWalletMessage(any(), any()) }
-            coVerify(exactly = 0) { authDataSource.signPersonalMessage(any(), any()) }
+            coVerify(exactly = 0) { authDataSource.signPersonalMessage(any(), any(), any()) }
         }
 
     private suspend fun sign() = useCase(userWalletId = USER_WALLET_ID, orderId = ORDER_ID, idempotencyKey = KEY)

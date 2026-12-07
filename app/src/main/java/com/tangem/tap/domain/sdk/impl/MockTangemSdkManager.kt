@@ -273,5 +273,13 @@ class MockTangemSdkManager(
         return WithdrawalSignatureResult.Success(signature = "12".repeat(n = 64) + "1b").right()
     }
 
+    override suspend fun signTangemPayHash(
+        hash: String,
+        derivationPath: DerivationPath,
+        preflightReadFilter: PreflightReadFilter,
+    ): Either<Throwable, WithdrawalSignatureResult> {
+        return WithdrawalSignatureResult.Success(signature = "12".repeat(n = 64) + "1b").right()
+    }
+
     // endregion
 }

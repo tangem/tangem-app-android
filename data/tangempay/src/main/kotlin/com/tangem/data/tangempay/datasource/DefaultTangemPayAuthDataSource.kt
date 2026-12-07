@@ -63,8 +63,20 @@ internal class DefaultTangemPayAuthDataSource @Inject constructor(
     override suspend fun signPersonalMessage(
         userWallet: UserWallet,
         message: String,
+        derivationPath: DerivationPath,
     ): Either<Throwable, WithdrawalSignatureResult> {
         val hash = TangemPayUtilities.hashPersonalMessage(message.toByteArray(Charsets.UTF_8)).toHexString()
-        return getWithdrawalSignature(userWallet = userWallet, hash = hash)
+        return when (userWallet) {
+            is UserWallet.Cold -> tangemSdkManager.signTangemPayHash(
+                hash = hash,
+                derivationPath = derivationPath,
+                preflightReadFilter = UserWalletIdPreflightReadFilter(userWallet),
+            )
+            is UserWallet.Hot -> tangemPayHotSdkManager.signHash(
+                hotWallet = userWallet,
+                hash = hash,
+                derivationPath = derivationPath,
+            )
+        }
     }
 }

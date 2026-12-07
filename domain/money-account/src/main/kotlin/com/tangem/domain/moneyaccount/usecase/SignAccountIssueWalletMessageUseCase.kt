@@ -5,6 +5,7 @@ import arrow.core.raise.either
 import arrow.core.raise.ensureNotNull
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_EUR_DERIVATION_PATH
 import com.tangem.domain.moneyaccount.model.AccountIssueWalletSignResult
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
@@ -24,7 +25,6 @@ class SignAccountIssueWalletMessageUseCase(
     ): Either<TangemPayApiError, AccountIssueWalletSignResult> = either {
         val userWallet = userWalletsListRepository.userWallets.value?.firstOrNull { wallet ->
             wallet.walletId == userWalletId
-
         }
 
         ensureNotNull(userWallet) {
@@ -33,7 +33,11 @@ class SignAccountIssueWalletMessageUseCase(
 
         val message = repository.getAccountIssueWalletMessage(userWalletId = userWalletId, orderId = orderId).bind()
 
-        val signature = authDataSource.signPersonalMessage(userWallet = userWallet, message = message)
+        val signature = authDataSource.signPersonalMessage(
+            userWallet = userWallet,
+            message = message,
+            derivationPath = MONEY_ACCOUNT_EUR_DERIVATION_PATH,
+        )
             .mapLeft { TangemPayApiError.UnknownWithoutCode }
             .bind()
 
