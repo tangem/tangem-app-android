@@ -18,11 +18,17 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.DialogMessage
+import arrow.core.getOrElse
+import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
+import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.FetchCoinIndicatorsUseCase
+import com.tangem.domain.markets.GetTokenFullQuotesUseCase
+import com.tangem.domain.markets.TokenQuotes
 import com.tangem.domain.markets.GetCoinIndicatorsUpdatesUseCase
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
+import com.tangem.features.foryou.TokenOutlookVariantSupplier
 import com.tangem.features.foryou.TokenSummaryComponent
 import com.tangem.features.foryou.impl.analytics.ForYouAnalyticsEvent
 import com.tangem.features.foryou.impl.analytics.toAnalyticsTokenAndNetwork
@@ -33,6 +39,7 @@ import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.foryou.impl.tokensummary.entity.*
 import com.tangem.features.foryou.impl.tokensummary.model.converter.AddToPortfolioTargetConverter
 import com.tangem.features.foryou.impl.tokensummary.model.converter.BottomButtonUMConverter
+import com.tangem.features.foryou.impl.tokensummary.model.converter.TokenPriceUMConverter
 import com.tangem.features.foryou.impl.tokensummary.model.transformer.SetTokenSentimentTransformer
 import com.tangem.features.foryou.impl.tokensummary.swapchooser.SwapTokenChooserComponent
 import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
@@ -55,6 +62,9 @@ internal class TokenSummaryModel @Inject constructor(
     private val fetchCoinIndicatorsUseCase: FetchCoinIndicatorsUseCase,
     private val addToPortfolioManagerFactory: AddToPortfolioManager.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
+    private val getTokenFullQuotesUseCase: GetTokenFullQuotesUseCase,
+    private val tokenOutlookVariantSupplier: TokenOutlookVariantSupplier,
     getCoinIndicatorsUpdatesUseCase: GetCoinIndicatorsUpdatesUseCase,
     swapHoldingsDelegateFactory: SwapHoldingsDelegate.Factory,
     private val forYouFeatureToggles: ForYouFeatureToggles,
@@ -69,6 +79,9 @@ internal class TokenSummaryModel @Inject constructor(
 
     private val iconConverter = CryptoCurrencyToIconStateConverter()
     private val selectedTokenPeriodId = MutableStateFlow(value = params.selectedTokenPeriodId)
+    private val isAssignmentReady = MutableStateFlow(value = false)
+    private val isVariantB: Boolean
+        get() = isAssignmentReady.value && tokenOutlookVariantSupplier.isVariantB
 
     val bottomSheetNavigation: SlotNavigation<TokenSummaryBottomSheetConfig> = SlotNavigation()
 
@@ -116,22 +129,33 @@ internal class TokenSummaryModel @Inject constructor(
             isIndicatorsRequestPending.value = false
         }
 
+        modelScope.launch {
+            tokenOutlookVariantSupplier.awaitAssignment()
+            isAssignmentReady.value = true
+        }
+
         combine(
-            getCoinIndicatorsUpdatesUseCase().map { it[tokenSymbol.uppercase()] }.distinctUntilChanged(),
-            selectedTokenPeriodId,
-            isIndicatorsRequestPending,
-        ) { coinIndicators, periodId, isRequestPending ->
+            flow = getCoinIndicatorsUpdatesUseCase().map { it[tokenSymbol.uppercase()] }.distinctUntilChanged(),
+            flow2 = selectedTokenPeriodId,
+            flow3 = isIndicatorsRequestPending,
+            flow4 = isAssignmentReady,
+        ) { coinIndicators, periodId, isRequestPending, _ ->
+            uiState.update { it.copy(isCardLayout = isVariantB) }
             uiState.update(
                 SetTokenSentimentTransformer(
                     coinIndicators = coinIndicators,
                     periodId = periodId,
                     isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
                     isRequestPending = isRequestPending,
+                    isPickerRequired = isVariantB,
+                    onPeriodClick = ::onPeriodClick,
                 ),
             )
         }
             .flowOn(dispatchers.default)
             .launchIn(modelScope)
+
+        observePriceBlock()
 
         swapHoldingsDelegate.state
             .onEach { state ->
@@ -157,6 +181,44 @@ internal class TokenSummaryModel @Inject constructor(
             onOutlookInfoClick = ::onOutlookInfoClick,
             onCloseClick = params.callbacks::onDismiss,
         )
+    }
+
+    /** The variant is re-read on every period change, so the block follows the toggle while the screen is open. */
+    private fun observePriceBlock() {
+        val rawId = params.token.rawCurrencyId ?: return
+
+        modelScope.launch {
+            var loaded: Pair<AppCurrency, TokenQuotes>? = null
+            var isShownReported = false
+            combine(selectedTokenPeriodId, isAssignmentReady) { periodId, _ -> periodId }.collect { periodId ->
+                if (!isVariantB) {
+                    uiState.update { it.copy(priceBlock = null) }
+                    return@collect
+                }
+
+                if (loaded == null) {
+                    val appCurrency = getSelectedAppCurrencyUseCase.invokeSync().getOrElse { AppCurrency.Default }
+                    loaded = getTokenFullQuotesUseCase(
+                        appCurrency = appCurrency,
+                        tokenId = rawId,
+                        tokenSymbol = tokenSymbol,
+                        keepMissingChanges = true,
+                    ).getOrNull()?.let { appCurrency to it }
+                }
+                val priceBlock = loaded?.let { (appCurrency, quotes) ->
+                    TokenPriceUMConverter(appCurrency).convert(quotes, ForYouPeriod.fromId(periodId))
+                }
+                uiState.update { it.copy(priceBlock = priceBlock) }
+
+                if (priceBlock != null && !isShownReported) {
+                    isShownReported = true
+                    val (token, network) = params.token.toAnalyticsTokenAndNetwork()
+                    analyticsEventHandler.send(
+                        ForYouAnalyticsEvent.PriceBlockShown(token = token, blockchain = network),
+                    )
+                }
+            }
+        }
     }
 
     private fun buildHeader(): TokenSummaryHeaderUM = when (val token = params.token) {
