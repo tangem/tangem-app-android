@@ -24,9 +24,7 @@ internal class DefaultTangemPayOrderRepository @Inject constructor(
     ): Either<TangemPayApiError, TangemPayOrder> {
         return requestHelper.performRequest(userWalletId) { authHeader ->
             orderApi.getOrder(authHeader = authHeader, orderId = orderId)
-        }.mapLeft { error ->
-            if (error is TangemPayApiError.NotFound) TangemPayApiError.OrderNotFound else error
-        }.map { response ->
+        }.mapLeft(::notFoundAsOrderNotFound).map { response ->
             TangemPayOrderConverter.convert(response.result)
         }
     }
@@ -62,5 +60,23 @@ internal class DefaultTangemPayOrderRepository @Inject constructor(
             orderApi.createOrder(authHeader = authHeader, idempotencyKey = idempotencyKey, body = body)
         }.bind()
         TangemPayOrderConverter.convert(response.result)
+    }
+
+    override suspend fun reportBankOfframpTransferSent(
+        userWalletId: UserWalletId,
+        orderId: String,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit> {
+        return requestHelper.performRequest(userWalletId) { authHeader ->
+            orderApi.reportBankOfframpTransferSent(
+                authHeader = authHeader,
+                idempotencyKey = idempotencyKey,
+                orderId = orderId,
+            )
+        }.mapLeft(::notFoundAsOrderNotFound)
+    }
+
+    private fun notFoundAsOrderNotFound(error: TangemPayApiError): TangemPayApiError {
+        return if (error is TangemPayApiError.NotFound) TangemPayApiError.OrderNotFound else error
     }
 }

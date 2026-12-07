@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -40,13 +41,13 @@ import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM.B
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM.RecentsUM
 
 @Composable
-internal fun BankSection(state: BankSectionUM, modifier: Modifier = Modifier) {
+internal fun BankSection(state: BankSectionUM, subtitle: TextReference?, modifier: Modifier = Modifier) {
     val unavailableSubtitle = (state as? BankSectionUM.Content)?.takeUnless { it.isAvailable }?.unavailableSubtitle
     val isAvailable = unavailableSubtitle == null
     Column(modifier = modifier.fillMaxWidth().testTag(TangemPayTestTags.WITHDRAW_HUB_BANK_SECTION)) {
         HubSectionHeader(
             title = resourceReference(R.string.tangempay_withdraw_hub_bank_section_title),
-            subtitle = unavailableSubtitle ?: resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle),
+            subtitle = unavailableSubtitle ?: subtitle,
             subtitleColor = if (isAvailable) {
                 TangemTheme.colors3.text.secondary
             } else {

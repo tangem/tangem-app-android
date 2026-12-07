@@ -69,7 +69,7 @@ private fun PreviewRow(case: ActivityRowPreviewCase) {
     } else {
         null
     }
-    PolymarketActivityRow(state = case.state.copy(iconUrl = iconUrl))
+    PolymarketActivityRow(state = case.state.copy(iconUrl = iconUrl), isBalanceHidden = false)
 }
 
 internal data class ActivityRowPreviewCase(

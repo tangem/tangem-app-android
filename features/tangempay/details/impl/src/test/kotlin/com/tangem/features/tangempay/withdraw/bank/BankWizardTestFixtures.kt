@@ -40,6 +40,7 @@ internal const val BSC_CHAIN_ID = 56L
 internal const val USDC_POLYGON = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
 internal const val USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 internal const val USDC_BSC = "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d"
+internal const val EURC_BASE = "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42"
 
 /** A complete personal recipient's 14 form answers, shared by the new-recipient-draft tests that need one. */
 internal val personalFormValues: Map<BankWithdrawFormField, String> = mapOf(
@@ -117,10 +118,11 @@ internal fun activeMoneyAccount(
 internal fun moneyAccountBalance(
     cryptoAmount: BigDecimal = BigDecimal("2325.55"),
     fiatRate: BigDecimal? = BigDecimal.ONE,
+    currencyCode: String = "USD",
 ): MoneyAccountStatusValue.Balance = MoneyAccountStatusValue.Balance(
     cryptoAmount = cryptoAmount,
     depositAddress = "0xaccount",
-    currencyCode = "USD",
+    currencyCode = currencyCode,
     fiatRate = fiatRate,
 )
 

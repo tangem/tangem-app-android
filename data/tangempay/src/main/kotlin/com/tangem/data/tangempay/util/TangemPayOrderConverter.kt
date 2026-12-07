@@ -7,6 +7,7 @@ import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.spend.datasource.tangempay.models.response.OrderDataResponse
 import com.tangem.spend.datasource.tangempay.models.response.TangemPayOrderResponse
 import com.tangem.utils.converter.Converter
+import org.joda.time.DateTime
 
 internal object TangemPayOrderConverter : Converter<TangemPayOrderResponse.Result, TangemPayOrder> {
 
@@ -16,6 +17,8 @@ internal object TangemPayOrderConverter : Converter<TangemPayOrderResponse.Resul
             status = TangemPayOrder.Status.fromString(value.status),
             step = OrderStep.fromString(value.step),
             details = convertDetails(value.data),
+            errorCode = value.errorCode?.takeIf(String::isNotBlank),
+            createdAt = value.createdAt?.let { runCatching { DateTime.parse(it) }.getOrNull() },
         )
     }
 
@@ -107,6 +110,11 @@ internal object TangemPayOrderConverter : Converter<TangemPayOrderResponse.Resul
                     structuredData = withdrawData.structuredData,
                 )
             },
+        )
+        is OrderDataResponse.BankOfframpMoonpay -> OrderDetails.BankOfframpMoonpay(
+            productInstanceId = data.productInstanceId,
+            bankAccountId = data.bankAccountId?.takeIf(String::isNotBlank),
+            depositAddress = data.depositAddress?.takeIf(String::isNotBlank),
         )
         is OrderDataResponse.SmartContractIssue -> OrderDetails.SmartContractIssue(chainId = data.chainId)
         is OrderDataResponse.TariffPlanTransition -> OrderDetails.TariffPlanTransition(

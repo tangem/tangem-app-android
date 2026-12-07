@@ -543,7 +543,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         fun `GIVEN session key lost on submit WHEN fallback triggers THEN OrderResult is not sent`() = runAnalyticsTest {
             // Arrange
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+            sessionKeyWindow.value = SIGNING_WINDOW
             coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
             val model = createQuotedOrderModel()
 

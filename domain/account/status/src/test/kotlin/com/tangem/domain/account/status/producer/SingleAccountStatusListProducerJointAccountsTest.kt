@@ -103,6 +103,32 @@ internal class SingleAccountStatusListProducerJointAccountsTest {
         coEvery {
             jointAccountCompositionVerifier.isVerified(account = any(), jointAccount = any())
         } returns true
+        coEvery {
+            jointAccountCompositionVerifier.isOwnerKeyMissing(userWalletId = any(), ownerKeyIndex = any())
+        } returns false
+    }
+
+    @Test
+    fun `GIVEN owner key not derived WHEN produced THEN no address instead of compromised`() = runTest {
+        // Arrange
+        coEvery {
+            jointAccountCompositionVerifier.isOwnerKeyMissing(userWalletId = any(), ownerKeyIndex = any())
+        } returns true
+        coEvery {
+            jointAccountCompositionVerifier.isVerified(account = any(), jointAccount = any())
+        } returns false
+        val producer = createProducer(jointAccounts = flowOf(listOf(jointRecord(JointAccount.Status.ACTIVE))))
+
+        // Act
+        val list = getEmittedValues(producer.produce()).last()
+
+        // Assert
+        val status = list.jointStatus()
+        assertThat(status.value).isEqualTo(JointAccountStatusValue.Error.NoAddress)
+        assertThat(status.tokenList).isEqualTo(TokenList.Empty)
+        assertThat(list.totalFiatBalance).isEqualTo(
+            TotalFiatBalance.Loaded(amount = BigDecimal.ZERO, source = StatusSource.ACTUAL),
+        )
     }
 
     @Test

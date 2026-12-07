@@ -1191,7 +1191,7 @@ sealed class TangemPayAnalyticsEvents(
             val railName = when (rail) {
                 BankRail.ACH -> RAIL_ACH
                 BankRail.WIRE -> RAIL_WIRE
-                BankRail.SPEI, null -> return emptyMap()
+                BankRail.SPEI, BankRail.SEPA, null -> return emptyMap()
             }
 
             return mapOf(AnalyticsParam.Key.TYPE to railName)

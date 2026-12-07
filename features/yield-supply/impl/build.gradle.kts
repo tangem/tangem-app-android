@@ -59,6 +59,7 @@ dependencies {
     implementation(projects.domain.transaction)
     implementation(projects.domain.yieldSupply.models)
     implementation(projects.domain.yieldSupply)
+    implementation(projects.domain.jointAccount)
     implementation(projects.domain.stories.models)
     implementation(projects.domain.stories)
     implementation(projects.domain.feedback.models)

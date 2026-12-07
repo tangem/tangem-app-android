@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency.EUR
 import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
@@ -11,11 +12,13 @@ import com.tangem.domain.models.account.PaymentNetworkStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.domain.tangempay.model.AmountLimits
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOptions
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.withdraw.bank.BASE_CHAIN_ID
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
+import com.tangem.features.tangempay.withdraw.bank.EURC_BASE
 import com.tangem.features.tangempay.withdraw.bank.POLYGON_CHAIN_ID
 import com.tangem.features.tangempay.withdraw.bank.USDC_BASE
 import com.tangem.features.tangempay.withdraw.bank.activeMoneyAccount
@@ -334,6 +337,56 @@ internal class BankWithdrawSourcesObserverTest {
                 value = MoneyAccountStatusValue.Error.Unavailable,
             ),
         )
+
+        @Test
+        fun `GIVEN EUR account with EURC on Base WHEN observed THEN EURC matches the Base source with SEPA alone`() =
+            runTest {
+                // Arrange
+                val eurcBase = paymentToken(
+                    networkId = "base",
+                    networkName = "Base",
+                    contractAddress = EURC_BASE,
+                    symbol = "EURC",
+                )
+                val sepa = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")
+                val eurAccount = BankWithdrawSourceAccount.Money(
+                    userWalletId = userWalletId,
+                    productInstanceId = "instance-eur",
+                    currency = EUR,
+                )
+                every { moneyAccountStatusSupplier(userWalletId, EUR) } returns flowOf(
+                    AccountStatus.Money(
+                        account = Account.Money(userWalletId, EUR),
+                        value = activeMoneyAccount(
+                            token = eurcBase,
+                            balance = moneyAccountBalance(currencyCode = "EUR"),
+                        ),
+                    ),
+                )
+                val offramp = offrampOptions(
+                    sources = listOf(offrampSource("Base", BASE_CHAIN_ID, EURC_BASE)),
+                    destinations = listOf(offrampDestination(rail = BankRail.ACH), sepa),
+                )
+
+                // Act
+                val actual = observer.observe(eurAccount, offramp).toList()
+
+                // Assert
+                val expected = bankWithdrawOptions(
+                    sources = listOf(
+                        bankWithdrawSource(
+                            token = eurcBase,
+                            chainId = BASE_CHAIN_ID,
+                            fiatBalance = BigDecimal("2325.55"),
+                        ),
+                    ),
+                    destinations = listOf(sepa),
+                    currency = Currency.getInstance("EUR"),
+                    defaultAmountLimits = AmountLimits(min = BigDecimal("10.00"), max = null, currency = "EUR"),
+                    isLimitedPerRail = true,
+                )
+                assertThat(actual).containsExactly(expected)
+            }
 
         private fun provideFiatRateModels() = listOf(
             FiatRateModel(fiatRate = BigDecimal.ONE),

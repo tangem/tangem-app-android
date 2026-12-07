@@ -48,6 +48,21 @@ internal class GetRecentBankAccountsUseCaseTest {
     }
 
     @Test
+    fun `GIVEN SEPA rail WHEN invoke THEN the EUR account's recipients requested and shortlisted`() = runTest {
+        // Arrange
+        val accounts = List(4) { bankAccount(id = "iban-$it", details = bankAccountDetails(rail = BankRail.SEPA)) }
+        coEvery { repository.getBankAccounts(TEST_USER_WALLET_ID, BankRail.SEPA) } returns accounts.right()
+
+        // Act
+        val actual = useCase(TEST_USER_WALLET_ID, includeSpeiRecipients = false, rail = BankRail.SEPA)
+
+        // Assert
+        val expected = RecentBankAccounts(recents = accounts.take(3), hasMoreAccounts = true)
+        assertThat(actual).isEqualTo(expected.right())
+        coVerify(exactly = 1) { repository.getBankAccounts(TEST_USER_WALLET_ID, BankRail.SEPA) }
+    }
+
+    @Test
     fun `GIVEN SPEI recipients WHEN invoke without SPEI THEN they neither show nor count as more`() = runTest {
         // Arrange
         val usd = List(3) { bankAccount(id = "usd-$it", displayName = "usd-$it") }

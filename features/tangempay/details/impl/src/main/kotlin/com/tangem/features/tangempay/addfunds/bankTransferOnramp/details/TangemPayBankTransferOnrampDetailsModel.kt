@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private const val SEPA_EXCHANGE_RATE = "1 EURC = 1 EUR"
+
 @Suppress("LongParameterList")
 @Stable
 @ModelScoped
@@ -80,8 +82,8 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
                 limitsTitle = resourceReference(R.string.tangempay_bank_transfer_details_limitations),
                 minimumDeposit = null,
                 dailyDepositLimit = null,
-                limitNotice = null,
                 processingTime = null,
+                exchangeRate = null,
                 isMoonpayDisclaimerShown = params.product == TangemPayProduct.BANKING_ACCOUNT_EUR,
                 onDisclaimerLinkClick = ::onDisclaimerLinkClick,
                 onShareClick = ::onShareClick,
@@ -182,9 +184,8 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
                 },
             ),
             minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials),
-            limitNotice = resourceReference(R.string.tangempay_bank_transfer_details_eur_limit_notice)
-                .takeIf { credentials.isSepa },
             processingTime = credentials.toProcessingTime(),
+            exchangeRate = stringReference(SEPA_EXCHANGE_RATE).takeIf { credentials.isSepa },
         )
         if (hasOnrampFees) {
             return selected.copy(dailyDepositLimit = dailyDepositLimitConverter.convert(credentials))

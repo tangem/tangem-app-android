@@ -73,6 +73,7 @@ internal object BankAccountConverter : Converter<BankAccountsResponse.BankAccoun
         value.equalsIgnoringCase(BankRail.ACH.name) -> BankRail.ACH
         value.equalsIgnoringCase(BankRail.WIRE.name) -> BankRail.WIRE
         value.equalsIgnoringCase(BankRail.SPEI.name) -> BankRail.SPEI
+        value.equalsIgnoringCase(BankRail.SEPA.name) -> BankRail.SEPA
         else -> null
     }
 

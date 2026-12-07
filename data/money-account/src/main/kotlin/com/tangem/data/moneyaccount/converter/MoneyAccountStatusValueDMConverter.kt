@@ -4,12 +4,14 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.Action as RequiredAction
+import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Activating.Step as ActivatingStep
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Failed.Reason as FailureReason
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM
 import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM.ActionRequired.ActionDM as RequiredActionDM
+import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM.ActionRequired.TermsDocumentDM
 import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM.Activating.StepDM as ActivatingStepDM
 import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM.Failed.ReasonDM as FailureReasonDM
 import com.tangem.utils.converter.Converter
@@ -106,17 +108,27 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
 
     private fun RequiredAction.toDM(): RequiredActionDM {
         return when (this) {
-            RequiredAction.ACCEPT_TERMS -> RequiredActionDM.ACCEPT_TERMS
-            RequiredAction.COMPLETE_VERIFICATION -> RequiredActionDM.COMPLETE_VERIFICATION
-            RequiredAction.SIGN_WALLET_MESSAGE -> RequiredActionDM.SIGN_WALLET_MESSAGE
+            is RequiredAction.AcceptTerms -> RequiredActionDM.AcceptTerms(
+                termsDocuments = termsDocuments.map { document ->
+                    TermsDocumentDM(id = document.id, displayName = document.displayName, url = document.url)
+                },
+            )
+            RequiredAction.CompleteVerification -> RequiredActionDM.CompleteVerification
+            RequiredAction.SignWalletMessage -> RequiredActionDM.SignWalletMessage
+            RequiredAction.CompleteAdditionalKyc -> RequiredActionDM.CompleteAdditionalKyc
         }
     }
 
     private fun RequiredActionDM.toDomain(): RequiredAction {
         return when (this) {
-            RequiredActionDM.ACCEPT_TERMS -> RequiredAction.ACCEPT_TERMS
-            RequiredActionDM.COMPLETE_VERIFICATION -> RequiredAction.COMPLETE_VERIFICATION
-            RequiredActionDM.SIGN_WALLET_MESSAGE -> RequiredAction.SIGN_WALLET_MESSAGE
+            is RequiredActionDM.AcceptTerms -> RequiredAction.AcceptTerms(
+                termsDocuments = termsDocuments.map { document ->
+                    TermsDocument(id = document.id, displayName = document.displayName, url = document.url)
+                },
+            )
+            RequiredActionDM.CompleteVerification -> RequiredAction.CompleteVerification
+            RequiredActionDM.SignWalletMessage -> RequiredAction.SignWalletMessage
+            RequiredActionDM.CompleteAdditionalKyc -> RequiredAction.CompleteAdditionalKyc
         }
     }
 
@@ -144,6 +156,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             depositAddress = depositAddress,
             currencyCode = currencyCode,
             fiatRate = fiatRate,
+            fiatRateUSD = fiatRateUSD,
         )
     }
 
@@ -153,6 +166,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             depositAddress = depositAddress,
             currencyCode = currencyCode,
             fiatRate = fiatRate,
+            fiatRateUSD = fiatRateUSD,
         )
     }
 }

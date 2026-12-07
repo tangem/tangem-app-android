@@ -300,6 +300,11 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("rail" to "spei"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = BankRail.SEPA),
+                expectedId = "[VA Transfer] VA Offramp Recipient Selected",
+                expectedParams = mapOf("rail" to "sepa"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = null),
                 expectedId = "[VA Transfer] VA Offramp Recipient Selected",
             ),
@@ -311,6 +316,19 @@ internal class MoneyAccountAnalyticsEventsTest {
                 event = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.SPEI),
                 expectedId = "[VA Transfer] VA Offramp Amount Screen Opened",
                 expectedParams = mapOf("rail" to "spei"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.SEPA),
+                expectedId = "[VA Transfer] VA Offramp Amount Screen Opened",
+                expectedParams = mapOf("rail" to "sepa"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(
+                    rail = BankRail.SEPA,
+                    reason = AmountErrorReason.BELOW_MINIMUM,
+                ),
+                expectedId = "[VA Transfer] VA Offramp Amount Error Shown",
+                expectedParams = mapOf("rail" to "sepa", "reason" to "below_minimum"),
             ),
             EventModel(
                 event = MoneyAccountAnalyticsEvents.OfframpConfirmationScreenOpened(rail = BankRail.WIRE),
@@ -499,6 +517,7 @@ internal class MoneyAccountAnalyticsEventsTest {
             SendMethodModel(rail = BankRail.ACH, expectedValue = "bank_transfer_ach"),
             SendMethodModel(rail = BankRail.WIRE, expectedValue = "bank_transfer_wire"),
             SendMethodModel(rail = BankRail.SPEI, expectedValue = "bank_transfer_spei"),
+            SendMethodModel(rail = BankRail.SEPA, expectedValue = "bank_transfer_sepa"),
         )
     }
 

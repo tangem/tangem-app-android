@@ -15,7 +15,8 @@ import java.util.Locale
 /**
  * Converts the off-ramp routes. The token catalog and the rail list are backend configuration rather than a
  * closed contract, so an entry this app cannot describe — an unknown rail, a token without a contract address,
- * a rail without a fee or an ETA — is dropped instead of failing the whole response.
+ * a rail without a fee or an ETA — is dropped instead of failing the whole response. A rail that does not say it
+ * accepts third-party or business recipients is read as not accepting them.
  */
 internal object BankOfframpOptionsConverter :
     Converter<BankOfframpOptionsResponse.Result, BankOfframpOptions> {
@@ -54,6 +55,8 @@ internal object BankOfframpOptionsConverter :
             fee = value.fee?.let(::convertFee) ?: return null,
             eta = value.eta?.let(::convertEta) ?: return null,
             amountLimits = value.amountLimits?.let(AmountLimitsConverter::convert),
+            isThirdPartyEnabled = value.isThirdPartyEnabled == true,
+            isBusinessEnabled = value.isBusinessEnabled == true,
         )
     }
 
@@ -80,6 +83,7 @@ internal object BankOfframpOptionsConverter :
         BankRail.ACH.name -> BankRail.ACH
         BankRail.WIRE.name, FEDWIRE_RAIL -> BankRail.WIRE
         BankRail.SPEI.name -> BankRail.SPEI
+        BankRail.SEPA.name -> BankRail.SEPA
         else -> null
     }
 

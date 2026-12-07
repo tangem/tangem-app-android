@@ -32,4 +32,11 @@ interface TangemPayOrderApi {
         @Header("X-Idempotency-Key") idempotencyKey: String,
         @Body body: OrderRequest,
     ): ApiResponse<TangemPayOrderResponse>
+
+    @POST("v1/order/{order_id}/bank-offramp/transfer-sent")
+    suspend fun reportBankOfframpTransferSent(
+        @Header("Authorization") authHeader: String,
+        @Header("X-Idempotency-Key") idempotencyKey: String,
+        @Path("order_id") orderId: String,
+    ): ApiResponse<Unit>
 }

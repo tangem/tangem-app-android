@@ -363,6 +363,37 @@ internal class TangemPayHotSdkManagerTest {
         }
     }
 
+    @Test
+    fun `GIVEN given unlock no longer valid WHEN produceInitialData with unlock THEN Left without touching the context`() =
+        runTest {
+            // Arrange
+            val error = IllegalStateException()
+            coEvery { tangemHotSdk.derivePublicKey(unlockHotWallet, tangemPayKeyRequest) } throws error
+
+            // Act
+            val actual = manager.produceInitialData(hotWallet = hotWallet, unlockHotWallet = unlockHotWallet)
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Left(error))
+            coVerify(exactly = 0) { hotWalletAccessor.unlockContextual(any()) }
+            coVerify(exactly = 0) { hotWalletAccessor.clearContextualUnlock(any<HotWalletId>()) }
+        }
+
+    @Test
+    fun `GIVEN Tangem Pay key not derived WHEN produceInitialData with unlock THEN returns MissingWallet`() = runTest {
+        // Arrange
+        coEvery { tangemHotSdk.derivePublicKey(unlockHotWallet, tangemPayKeyRequest) } returns
+            DerivedPublicKeyResponse(responses = emptyList())
+
+        // Act
+        val actual = manager.produceInitialData(hotWallet = hotWallet, unlockHotWallet = unlockHotWallet)
+
+        // Assert
+        assertThat((actual.leftOrNull() as? TangemError)?.code)
+            .isEqualTo(TangemPayActivationError.MissingWallet.errorCode)
+        coVerify(exactly = 0) { hotWalletAccessor.getContextualUnlock(any()) }
+    }
+
     private fun derivedTangemPayKey(extendedPublicKey: ExtendedPublicKey) = DerivedPublicKeyResponse(
         responses = listOf(
             DerivedPublicKeyResponse.ResponseEntry(

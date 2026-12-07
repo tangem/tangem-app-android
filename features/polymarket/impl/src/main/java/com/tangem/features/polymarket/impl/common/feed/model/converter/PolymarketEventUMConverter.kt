@@ -44,10 +44,15 @@ internal class PolymarketEventUMConverter(
     private val onGameOutcomeClick: PolymarketGameOutcomeClick = { event, _, marketId, assetId ->
         onOutcomeClick(event.id, marketId, assetId)
     },
+    private val onCryptoOutcomeClick: PolymarketCryptoOutcomeClick = { event, marketId, assetId ->
+        onOutcomeClick(event.id, marketId, assetId)
+    },
 ) : Converter<PolymarketEvent, PolymarketEventUM> {
 
     private val sportsConverter = PolymarketSportsUMConverter(isPhaseTwoEnabled, onGameOutcomeClick)
-    private val cryptoWindowConverter = cryptoWindowClock?.let { PolymarketCryptoWindowUMConverter(it, onOutcomeClick) }
+    private val cryptoWindowConverter = cryptoWindowClock?.let {
+        PolymarketCryptoWindowUMConverter(it, onCryptoOutcomeClick)
+    }
 
     override fun convert(value: PolymarketEvent): PolymarketEventUM = convert(value, sports = null)
 

@@ -42,6 +42,16 @@ class JointAccountCompositionVerifier(
             areSignaturesVerified(account = account, jointAccount = jointAccount, safeAddress = safeAddress)
     }
 
+    /** A key that is not derived yet is not a failed verification: there is nothing to verify the composition with */
+    suspend fun isOwnerKeyMissing(userWalletId: UserWalletId, ownerKeyIndex: OwnerKeyIndex): Boolean {
+        val key = userWalletId to ownerKeyIndex
+        if (ownerAddresses.containsKey(key)) return false
+
+        return ownerAddressResolver.resolve(userWalletId = userWalletId, ownerKeyIndex = ownerKeyIndex)
+            .onRight { address -> if (address != null) ownerAddresses[key] = address }
+            .fold(ifLeft = { false }, ifRight = { address -> address == null })
+    }
+
     suspend fun ownerAddress(userWalletId: UserWalletId, ownerKeyIndex: OwnerKeyIndex): String? {
         val key = userWalletId to ownerKeyIndex
         ownerAddresses[key]?.let { return it }

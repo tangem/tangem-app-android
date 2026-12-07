@@ -17,6 +17,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderRequest
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
@@ -34,6 +35,7 @@ import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormResult
+import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.savedRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.speiDestination
@@ -55,6 +57,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import java.util.Currency
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
@@ -75,9 +78,28 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
             analytics,
             onWithdrawSent,
         )
-        coEvery { getBankAccountsUseCase(userWalletId, any()) } returns emptyList<BankAccount>().right()
+        coEvery { getBankAccountsUseCase(userWalletId, any(), any()) } returns emptyList<BankAccount>().right()
         coEvery { getTangemPayCountriesUseCase() } returns emptyList<TangemPayCountry>().right()
         coEvery { getTangemPayRegionsUseCase(any()) } returns emptyList<TangemPayRegion>().right()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideStepCounterModels")
+    fun `GIVEN new personal transfer WHEN wizard opens THEN the amount step counts the steps of the source rail`(
+        model: StepCounterModel,
+    ) {
+        // Act
+        val wizard = createModel(
+            entry = BankWithdrawEntry.NewPersonal,
+            sourceAccount = model.sourceAccount,
+            options = model.options,
+        )
+
+        // Assert
+        val draft = wizard.draft.value
+        assertThat(draft.destination).isEqualTo(model.expectedDestination)
+        assertThat(BankWithdrawFlow.stepCounter(draft = draft, step = TangemPayBankWithdrawInnerRoute.Amount))
+            .isEqualTo(model.expectedCounter)
     }
 
     @Test
@@ -909,6 +931,35 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
     private fun quoteShown(band: MoneyAccountAnalyticsEvents.AmountBand) =
         MoneyAccountAnalyticsEvents.OfframpQuoteShown(rail = BankRail.SPEI, amountBand = band)
+
+    private fun provideStepCounterModels(): List<StepCounterModel> {
+        val sepa = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")
+        return listOf(
+            StepCounterModel(
+                sourceAccount = BankWithdrawSourceAccount.Money(
+                    userWalletId = userWalletId,
+                    productInstanceId = "instance-eur",
+                    currency = MoneyAccountCurrency.EUR,
+                ),
+                options = bankWithdrawOptions(destinations = listOf(sepa), currency = Currency.getInstance("EUR")),
+                expectedDestination = sepa,
+                expectedCounter = BankWithdrawFlow.StepCounter(current = 1, total = 2),
+            ),
+            StepCounterModel(
+                sourceAccount = MONEY_ACCOUNT,
+                options = bankWithdrawOptions(),
+                expectedDestination = null,
+                expectedCounter = BankWithdrawFlow.StepCounter(current = 1, total = 5),
+            ),
+        )
+    }
+
+    internal data class StepCounterModel(
+        val sourceAccount: BankWithdrawSourceAccount,
+        val options: BankWithdrawOptions,
+        val expectedDestination: OfframpDestination?,
+        val expectedCounter: BankWithdrawFlow.StepCounter,
+    )
 
     private fun createModel(
         entry: BankWithdrawEntry,
