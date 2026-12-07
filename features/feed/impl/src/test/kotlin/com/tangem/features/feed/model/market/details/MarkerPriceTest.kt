@@ -58,6 +58,20 @@ internal class MarkerPriceTest {
     }
 
     @Test
+    fun `GIVEN no price loaded WHEN marker cleared THEN the interval change is shown`() {
+        // Act
+        val actual = resolveMarkerPercent(
+            selectedPrice = null,
+            currentPrice = BigDecimal.ZERO,
+            isCurrentPriceKnown = false,
+            intervalPercent = BigDecimal("0.05"),
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(BigDecimal("0.05"))
+    }
+
+    @Test
     fun `GIVEN price loaded WHEN marker selected THEN the change against the marker price is shown`() {
         // Act
         val actual = resolveMarkerPercent(

@@ -20,25 +20,20 @@ import kotlinx.coroutines.flow.update
 import org.joda.time.DateTime
 import java.math.BigDecimal
 
+@Suppress("LongParameterList")
 internal class QuotesStateUpdater(
     private val currentAppCurrency: Provider<AppCurrency>,
     private val state: MutableStateFlow<MarketsTokenDetailsUM>,
     private val currentQuotes: MutableStateFlow<TokenQuotes>,
     private val lastUpdatedTimestamp: MutableStateFlow<Long>,
     private val currentTokenInfo: MutableStateFlow<TokenMarketInfo?>,
+    private val hasCurrentPrice: MutableStateFlow<Boolean>,
     private val onPricePerformanceIntervalChanged: (PriceChangeInterval) -> Unit,
-    hasPlaceholderPrice: Boolean = false,
 ) {
-    private var isPricePlaceholder = hasPlaceholderPrice
-
     private val pricePerformanceConverter = PricePerformanceConverter(
         currentAppCurrency,
         onIntervalChanged = onPricePerformanceIntervalChanged,
     )
-
-    fun onPriceKnown() {
-        isPricePlaceholder = false
-    }
 
     suspend fun updateQuotes(newQuotes: TokenQuotes) {
         // wait until marker is removed
@@ -46,7 +41,7 @@ internal class QuotesStateUpdater(
 
         // A screen opened without a price starts on a zero placeholder: the first load is not a price change
         val triggerPriceChangeType = resolvePriceChangeType(
-            isPricePlaceholder = isPricePlaceholder,
+            isPricePlaceholder = !hasCurrentPrice.value,
             currentPrice = currentQuotes.value.currentPrice,
             updatedPrice = newQuotes.currentPrice,
         )
@@ -65,7 +60,7 @@ internal class QuotesStateUpdater(
         val priceChangeType = percent.percentChangeType()
 
         currentQuotes.value = newQuotes
-        isPricePlaceholder = false
+        hasCurrentPrice.value = true
         lastUpdatedTimestamp.value = DateTime.now().millis
 
         state.update { stateToUpdate ->

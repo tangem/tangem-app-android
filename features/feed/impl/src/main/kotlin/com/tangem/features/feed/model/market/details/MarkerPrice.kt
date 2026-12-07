@@ -15,7 +15,7 @@ internal fun resolveMarkerPrice(
 
 /**
  * The change a chart marker shows: against the price under the marker, else the current interval's change.
- * `null` while the current price is unknown, as a change against the zero placeholder is meaningless
+ * `null` for a marker while the current price is unknown, as a change against the zero placeholder is meaningless
  */
 internal fun resolveMarkerPercent(
     selectedPrice: BigDecimal?,
@@ -23,7 +23,7 @@ internal fun resolveMarkerPercent(
     isCurrentPriceKnown: Boolean,
     intervalPercent: BigDecimal?,
 ): BigDecimal? = when {
-    !isCurrentPriceKnown -> null
-    selectedPrice != null -> getChangePercentBetween(previousPrice = selectedPrice, currentPrice = currentPrice)
-    else -> intervalPercent
+    selectedPrice == null -> intervalPercent
+    isCurrentPriceKnown -> getChangePercentBetween(previousPrice = selectedPrice, currentPrice = currentPrice)
+    else -> null
 }

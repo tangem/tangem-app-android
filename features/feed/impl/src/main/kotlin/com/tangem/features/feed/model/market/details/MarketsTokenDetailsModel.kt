@@ -323,7 +323,7 @@ internal class MarketsTokenDetailsModel @Inject constructor(
         currentQuotes = currentQuotes,
         lastUpdatedTimestamp = lastUpdatedTimestamp,
         currentTokenInfo = currentTokenInfo,
-        hasPlaceholderPrice = params.token.tokenQuotes.currentPrice == null,
+        hasCurrentPrice = hasCurrentPrice,
         onPricePerformanceIntervalChanged = { interval ->
             analyticsEventHandler.send(
                 analyticsEventBuilder.intervalChanged(
@@ -520,6 +520,11 @@ internal class MarketsTokenDetailsModel @Inject constructor(
     private fun initialLoad() {
         loadInfo()
         loadChart(state.value.selectedInterval)
+        startQuotesUpdates()
+    }
+
+    /** A screen opened without a price fetches it at once instead of waiting a whole timer tick */
+    private fun startQuotesUpdates() {
         if (!hasCurrentPrice.value) loadQuotes()
         modelScope.loadQuotesWithTimer(QUOTES_UPDATE_INTERVAL_MILLIS)
     }
@@ -716,7 +721,6 @@ internal class MarketsTokenDetailsModel @Inject constructor(
         currentTokenInfo.value = newInfo
         currentQuotes.value = newInfo.quotes
         hasCurrentPrice.value = true
-        quotesStateUpdater.onPriceKnown()
 
         val percent = newInfo.quotes.getPercentByInterval(interval = state.value.selectedInterval)
 
@@ -778,7 +782,6 @@ internal class MarketsTokenDetailsModel @Inject constructor(
         val populatedNewQuotes = currentQuotes.value.populateWith(newQuotes)
 
         quotesStateUpdater.updateQuotes(newQuotes = populatedNewQuotes)
-        hasCurrentPrice.value = true
 
         val percent = populatedNewQuotes
             .getPercentByInterval(interval = state.value.selectedInterval)
@@ -913,7 +916,7 @@ internal class MarketsTokenDetailsModel @Inject constructor(
             currentState.body is MarketsTokenDetailsUM.Body.Nothing
         ) {
             loadInfo()
-            modelScope.loadQuotesWithTimer(QUOTES_UPDATE_INTERVAL_MILLIS)
+            startQuotesUpdates()
         }
     }
 

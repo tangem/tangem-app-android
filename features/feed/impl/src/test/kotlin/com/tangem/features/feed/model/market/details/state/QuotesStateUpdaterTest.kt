@@ -79,6 +79,7 @@ internal class QuotesStateUpdaterTest {
         private val state = MutableStateFlow(createState(isMarkerSet = false))
         private val currentQuotes = MutableStateFlow(placeholderQuotes)
         private val currentTokenInfo = MutableStateFlow<TokenMarketInfo?>(null)
+        private val hasCurrentPrice = MutableStateFlow(false)
 
         private val updater = QuotesStateUpdater(
             currentAppCurrency = Provider { appCurrency },
@@ -86,8 +87,8 @@ internal class QuotesStateUpdaterTest {
             currentQuotes = currentQuotes,
             lastUpdatedTimestamp = MutableStateFlow(0L),
             currentTokenInfo = currentTokenInfo,
+            hasCurrentPrice = hasCurrentPrice,
             onPricePerformanceIntervalChanged = {},
-            hasPlaceholderPrice = true,
         )
 
         @BeforeEach
@@ -114,6 +115,7 @@ internal class QuotesStateUpdaterTest {
             assertThat(state.value.priceText).isNotEmpty()
             assertThat(state.value.body).isEqualTo(bodyBefore)
             assertThat(state.value.triggerPriceChange).isInstanceOf(StateEvent.Consumed::class.java)
+            assertThat(hasCurrentPrice.value).isTrue()
         }
 
         @Test
@@ -150,7 +152,7 @@ internal class QuotesStateUpdaterTest {
 
                 // Act
                 currentQuotes.value = firstQuotes
-                updater.onPriceKnown()
+                hasCurrentPrice.value = true
                 state.update { it.copy(isMarkerSet = false) }
                 job.join()
 
@@ -162,7 +164,7 @@ internal class QuotesStateUpdaterTest {
         fun `GIVEN price became known from market info WHEN first quote arrives THEN it is judged as a price change`() =
             runTest {
                 // Arrange
-                updater.onPriceKnown()
+                hasCurrentPrice.value = true
                 currentQuotes.value = firstQuotes
 
                 // Act
