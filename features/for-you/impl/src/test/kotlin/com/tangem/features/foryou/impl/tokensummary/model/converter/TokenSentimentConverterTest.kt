@@ -367,8 +367,10 @@ internal class TokenSentimentConverterTest {
         val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
-        assertThat((actual as TokenSentimentUM.Content).lastUpdate)
-            .isEqualTo(expectedLastUpdate(DateTime(2026, 1, 20, 21, 24, DateTimeZone.UTC)))
+        val content = actual as TokenSentimentUM.Content
+        val latest = DateTime(2026, 1, 20, 21, 24, DateTimeZone.UTC)
+        assertThat(content.lastUpdate).isEqualTo(expectedLastUpdate(latest))
+        assertThat(content.lastUpdateDate).isEqualTo(latest.millis.formatAsDateTime(DateTimeFormatters.dateDDMMYYYY))
     }
 
     @Test
@@ -382,7 +384,9 @@ internal class TokenSentimentConverterTest {
         val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
-        assertThat((actual as TokenSentimentUM.Content).lastUpdate).isEqualTo(TextReference.EMPTY)
+        val content = actual as TokenSentimentUM.Content
+        assertThat(content.lastUpdate).isEqualTo(TextReference.EMPTY)
+        assertThat(content.lastUpdateDate).isNull()
     }
 
     @Test
@@ -495,7 +499,7 @@ internal class TokenSentimentConverterTest {
 
             // Assert
             val cantLoad = actual as TokenSentimentUM.Empty.CantLoadData
-            assertThat(cantLoad.message).isEqualTo(resourceReference(CoreUiR.string.token_summary_can_not_load_token))
+            assertThat(cantLoad.message).isEqualTo(stringReference("Can't load data of the token"))
             assertThat(cantLoad.hasScale).isFalse()
             assertThat(cantLoad.indicators.map { it.indicatorType }).containsExactlyElementsIn(IndicatorType.entries)
             assertThat(cantLoad.indicators.all { it is TokenIndicatorUM.NoData }).isTrue()

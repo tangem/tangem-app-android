@@ -59,7 +59,8 @@ internal val previewNoOutlookSentiment = TokenSentimentUM.Empty.NoOutlook(
 
 internal val previewContentSentiment = TokenSentimentUM.Content(
     sentiment = stringReference("Negative outlook"),
-    lastUpdate = stringReference("Updated Jan 20 2026, 9:24 PM"),
+    lastUpdate = stringReference("Last update: 20.01.2026"),
+    lastUpdateDate = "20.01.2026",
     totalScore = -4,
     scaleMax = 5,
     indicators = persistentListOf(

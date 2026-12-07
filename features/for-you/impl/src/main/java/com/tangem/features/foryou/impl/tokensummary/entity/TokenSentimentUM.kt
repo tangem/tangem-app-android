@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -22,6 +23,8 @@ internal sealed class TokenSentimentUM {
         @param:IntRange(from = 1, to = 5)
         val scaleMax: Int,
         val lastUpdate: TextReference,
+        /** Date of the newest reading, for layouts that word the "last update" caption themselves. */
+        val lastUpdateDate: String? = null,
         override val indicators: ImmutableList<TokenIndicatorUM>,
         /** Whether the (i) next to the header, explaining how the outlook is built, is shown. */
         val isOutlookInfoVisible: Boolean = false,
@@ -70,7 +73,8 @@ internal sealed class TokenSentimentUM {
         data class CantLoadData(
             override val indicators: ImmutableList<TokenIndicatorUM>,
         ) : Empty() {
-            override val message: TextReference = resourceReference(R.string.token_summary_can_not_load_token)
+            // TODO localise ([REDACTED_TASK_KEY]): use R.string.token_summary_can_not_load_data_of_token once translated
+            override val message: TextReference = stringReference("Can't load data of the token")
             override val hasScale: Boolean = false
         }
     }
