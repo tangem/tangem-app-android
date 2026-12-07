@@ -61,7 +61,14 @@ internal class VaultResultsTest {
     @ProvideTestModels
     fun toTxStatus(model: ToTxStatusModel) {
         // Arrange
-        val transaction = transaction(model.type, model.status, model.receivedAmount, model.errorCode, model.expectedBy)
+        val transaction = transaction(
+            type = model.type,
+            status = model.status,
+            receivedAmount = model.receivedAmount,
+            errorCode = model.errorCode,
+            expectedBy = model.expectedBy,
+            isQueued = model.isQueued,
+        )
 
         // Act
         val actual = transaction.toTxStatus(currency, VaultTxContext(vaultName = VAULT_NAME, rate = rate))
@@ -150,6 +157,7 @@ internal class VaultResultsTest {
         receivedAmount: BigDecimal?,
         errorCode: EarnVaultTransactionErrorCode,
         expectedBy: Instant? = this.expectedBy,
+        isQueued: Boolean = false,
     ) = EarnVaultTransaction(
         id = "id",
         vaultId = "gteth",
@@ -162,6 +170,7 @@ internal class VaultResultsTest {
         expectedBy = expectedBy,
         completedAt = null,
         errorCode = errorCode,
+        isQueued = isQueued,
     )
 
     private fun depositError() = EarnResult(
@@ -294,10 +303,21 @@ internal class VaultResultsTest {
                 type = wd,
                 status = EarnVaultTransactionStatus.COMPLETED,
                 receivedAmount = received,
+                isQueued = true,
                 expected = EarnTxStatus(
                     status = TxInfo.TransactionStatus.Confirmed,
                     detail = EarnStatusDetail.Received(received),
                     result = withdrawDone(received, symbol = "WETH"),
+                ),
+            ),
+            ToTxStatusModel(
+                type = wd,
+                status = EarnVaultTransactionStatus.COMPLETED,
+                receivedAmount = received,
+                expected = EarnTxStatus(
+                    status = TxInfo.TransactionStatus.Confirmed,
+                    detail = EarnStatusDetail.Received(received),
+                    result = withdrawDone(received),
                 ),
             ),
             ToTxStatusModel(
@@ -394,6 +414,7 @@ internal class VaultResultsTest {
         val receivedAmount: BigDecimal? = null,
         val errorCode: EarnVaultTransactionErrorCode = EarnVaultTransactionErrorCode.UNKNOWN,
         val expectedBy: Instant? = EXPECTED_BY,
+        val isQueued: Boolean = false,
         val expected: EarnTxStatus,
     )
 

@@ -184,7 +184,7 @@ private fun EarnVaultTransaction.completedStatus(
                 amount = received,
                 currency = currency,
                 info = context.withdrawal,
-                isQueued = context.withdrawal?.isQueued ?: (expectedBy != null),
+                isQueued = context.withdrawal?.isQueued ?: isQueued,
             ),
         )
     }
@@ -239,7 +239,7 @@ private fun withdrawDoneResult(
 
 /**
  * A queued withdrawal of a coin is settled in its wrapped token, and its amount is known only at the settlement. A
- * transaction without the session's context counts as queued when the backend gave it a settlement time.
+ * transaction without the session's context takes the mode the backend reported.
  */
 private fun withdrawnAmountText(
     amount: BigDecimal,
