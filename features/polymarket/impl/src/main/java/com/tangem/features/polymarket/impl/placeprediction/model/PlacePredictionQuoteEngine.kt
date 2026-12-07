@@ -359,6 +359,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     }
 
     private fun observeFundingWindow() {
+        if (params.side != PredictionOrderSide.BUY) return
+
         predictionFundingWindow.isAwaitingFunds(userWalletId = params.userWalletId)
             .onEach { isAwaitingFunds ->
                 uiState.update(SetAwaitingFundsTransformer(isAwaitingFunds = isAwaitingFunds))
