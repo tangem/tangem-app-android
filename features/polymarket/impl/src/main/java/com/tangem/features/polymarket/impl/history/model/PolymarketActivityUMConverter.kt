@@ -115,11 +115,12 @@ private fun PolymarketActivity.rowSubtitle(): PolymarketActivitySubtitleUM {
     val outcome = market?.outcome?.takeIf(String::isNotBlank)
     return when {
         marketTitle.isBlank() && hash != null -> PolymarketActivitySubtitleUM.TransactionHash(hash)
-        marketTitle.isBlank() -> PolymarketActivitySubtitleUM.Plain(stringReference(marketTitle))
-        isWon -> PolymarketActivitySubtitleUM.Plain(
+        isWon && marketTitle.isNotBlank() -> PolymarketActivitySubtitleUM.Plain(
             resourceReference(R.string.prediction_history_won_description, wrappedList(marketTitle)),
         )
-        outcome != null -> PolymarketActivitySubtitleUM.Plain(stringReference("$outcome $DOT $marketTitle"))
+        outcome != null && marketTitle.isNotBlank() -> PolymarketActivitySubtitleUM.Plain(
+            stringReference("$outcome $DOT $marketTitle"),
+        )
         else -> PolymarketActivitySubtitleUM.Plain(stringReference(marketTitle))
     }
 }
