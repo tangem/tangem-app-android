@@ -32,7 +32,9 @@ internal class DefaultWcRespondService(
             sessionTopic = request.topic,
             jsonRpcResponse = Wallet.Model.JsonRpcResponse.JsonRpcResult(
                 id = request.request.id,
-                result = response,
+                // The SDK cannot write a JSON `null`: it leaves the `result` key out, and a dApp does not
+                // take a message without it for an answer, so its request never resolves.
+                result = response.orEmpty(),
             ),
         )
 
