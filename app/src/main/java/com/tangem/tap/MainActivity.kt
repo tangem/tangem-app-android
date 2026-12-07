@@ -199,9 +199,11 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
         // Its init starts loading the resources the app needs
         ViewModelProvider(this)[MainViewModel::class.java]
 
-        splashScreen.setOnExitAnimationListener { provider ->
-            provider.remove()
-            applyEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // The androidx wrapper resets the system bars to the theme before calling its listener
+            getSplashScreen().setOnExitAnimationListener { it.remove() }
+        } else {
+            splashScreen.setOnExitAnimationListener { it.remove() }
         }
 
         installActivityDependencies()
