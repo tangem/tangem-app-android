@@ -32,6 +32,7 @@ dependencies {
 
     /** Project - Core */
     implementation(projects.core.analytics)
+    implementation(projects.core.abTests)
     implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.res)
