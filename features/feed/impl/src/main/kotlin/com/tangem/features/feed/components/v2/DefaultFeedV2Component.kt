@@ -289,9 +289,9 @@ internal class DefaultFeedV2Component @AssistedInject constructor(
 
         // the source names how the user reached the asked-for section, not the one it fell back to
         val source = request.source?.value?.takeIf { tab == request.section?.tabId }
-        tab?.let {
+        tab?.let { tabId ->
             requestedTab.tryEmit(
-                FeedTabRequest(id = it, source = source, shouldCollapseTopBlocks = request.shouldCollapseTopBlocks),
+                FeedTabRequest(id = tabId, source = source, shouldCollapseTopBlocks = request.shouldCollapseTopBlocks),
             )
         }
         if (request.isForYou) feedRouter.push(FeedRoute.ForYou)

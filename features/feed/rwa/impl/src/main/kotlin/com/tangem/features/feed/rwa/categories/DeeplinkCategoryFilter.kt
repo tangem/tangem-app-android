@@ -11,7 +11,7 @@ internal class DeeplinkCategoryFilter {
     private var categoryId: String? = null
     private var shouldReset: Boolean = false
 
-    /** With [shouldReset] and no [categoryId] the tab is asked for "All", the pick the user made earlier dropped. */
+    /** With [shouldReset] and no [categoryId] the tab is asked for "All", dropping the pick the user made earlier. */
     fun park(categoryId: String?, shouldReset: Boolean = false) {
         this.categoryId = categoryId
         this.shouldReset = shouldReset
