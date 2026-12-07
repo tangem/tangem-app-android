@@ -26,7 +26,7 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
             }
             is TangemPayCustomerState.Former -> {
                 account(
-                    moneyAccount = state.moneyAccount,
+                    moneyAccount = state.moneyAccountUsd,
                     paymentAccount = state.paymentAccount,
                     summary = summary,
                     isFormer = true,
@@ -35,7 +35,7 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
             is TangemPayCustomerState.Accounts,
             -> {
                 account(
-                    moneyAccount = state.moneyAccount,
+                    moneyAccount = state.moneyAccountUsd,
                     paymentAccount = state.paymentAccount,
                     summary = summary,
                     isFormer = false,

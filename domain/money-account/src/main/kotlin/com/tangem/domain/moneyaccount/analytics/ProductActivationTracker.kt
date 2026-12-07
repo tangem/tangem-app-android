@@ -42,8 +42,8 @@ internal class ProductActivationTracker(
         )
 
     private fun TangemPayCustomerState.outcomeOf(product: TangemPayAnalyticsEvents.Product): Outcome? = when (this) {
-        is TangemPayCustomerState.Accounts -> product.outcomeIn(paymentAccount, moneyAccount)
-        is TangemPayCustomerState.Former -> product.outcomeIn(paymentAccount, moneyAccount)
+        is TangemPayCustomerState.Accounts -> product.outcomeIn(paymentAccount, moneyAccountUsd)
+        is TangemPayCustomerState.Former -> product.outcomeIn(paymentAccount, moneyAccountUsd)
         TangemPayCustomerState.Blocked,
         TangemPayCustomerState.KycDeclined,
         -> failedForOtherReason()

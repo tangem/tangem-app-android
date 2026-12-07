@@ -3,10 +3,12 @@ package com.tangem.domain.tangempay.utils
 import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.model.CustomerSummary.*
 import com.tangem.domain.tangempay.model.MoneyAccountActivationState
+import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState.Issuing
 import com.tangem.domain.tangempay.model.TangemPayCustomerState
 import com.tangem.domain.tangempay.model.MoneyAccountActivationState.Issuing.Step as MoneyAccountIssuingStep
+import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState.Issuing.Step as MoneyAccountEurIssuingStep
 
 object TangemPayCustomerStateConverter {
 
@@ -14,7 +16,8 @@ object TangemPayCustomerStateConverter {
         CustomerStatus.BLOCKED -> TangemPayCustomerState.Blocked
         CustomerStatus.FORMER -> TangemPayCustomerState.Former(
             paymentAccount = convertPaymentAccount(value),
-            moneyAccount = convertMoneyAccount(value),
+            moneyAccountUsd = convertMoneyAccountUsd(value),
+            moneyAccountEur = convertMoneyAccountEur(value),
         )
         CustomerStatus.ACTIVE -> convertAccountsOrKyc(value)
         CustomerStatus.NEW, CustomerStatus.UNKNOWN -> if (value.kycStatus == KycStatus.APPROVED) {
@@ -25,10 +28,17 @@ object TangemPayCustomerStateConverter {
     }
 
     private fun convertAccountsOrKyc(value: CustomerSummary): TangemPayCustomerState {
-        val paymentAccount = convertPaymentAccount(value)
-        val moneyAccount = convertMoneyAccount(value)
-        return if (paymentAccount.isActivationStarted() || moneyAccount.isActivationStarted()) {
-            TangemPayCustomerState.Accounts(paymentAccount = paymentAccount, moneyAccount = moneyAccount)
+        val payment = convertPaymentAccount(value)
+        val moneyUsd = convertMoneyAccountUsd(value)
+        val moneyEur = convertMoneyAccountEur(value)
+        val paymentActivationStarted = payment.isActivationStarted()
+        val moneyActivationStarted = moneyUsd.isActivationStarted() || moneyEur?.isActivationStarted() == true
+        return if (paymentActivationStarted || moneyActivationStarted) {
+            TangemPayCustomerState.Accounts(
+                paymentAccount = payment,
+                moneyAccountUsd = moneyUsd,
+                moneyAccountEur = moneyEur,
+            )
         } else {
             convertKyc(value.kycStatus)
         }
@@ -67,7 +77,7 @@ object TangemPayCustomerStateConverter {
         }
     }
 
-    private fun convertMoneyAccount(value: CustomerSummary): MoneyAccountActivationState {
+    private fun convertMoneyAccountUsd(value: CustomerSummary): MoneyAccountActivationState {
         val activation = value.moneyAccountUsd.activation
         return when (activation.status) {
             MoneyAccountUsd.Activation.Status.COMPLETED -> MoneyAccountActivationState.Completed
@@ -90,6 +100,41 @@ object TangemPayCustomerStateConverter {
                 else -> MoneyAccountActivationState.Issuing(step = MoneyAccountIssuingStep.ISSUING)
             }
         }
+    }
+
+    private fun convertMoneyAccountEur(value: CustomerSummary): MoneyAccountEurActivationState? {
+        val activation = value.moneyAccountEur?.activation ?: return null
+        return when (activation.status) {
+            MoneyAccountEur.Activation.Status.COMPLETED -> MoneyAccountEurActivationState.Completed
+            MoneyAccountEur.Activation.Status.DEACTIVATED -> MoneyAccountEurActivationState.Deactivated
+            MoneyAccountEur.Activation.Status.FAILED -> MoneyAccountEurActivationState.Failed(
+                reason = activation.failureReason ?: MoneyAccountEur.Activation.FailureReason.TECHNICAL,
+            )
+            MoneyAccountEur.Activation.Status.UNAVAILABLE -> MoneyAccountEurActivationState.Unavailable
+            MoneyAccountEur.Activation.Status.NOT_STARTED,
+            MoneyAccountEur.Activation.Status.PROCESSING,
+            MoneyAccountEur.Activation.Status.UNKNOWN,
+            -> when {
+                !value.isKycPassed -> MoneyAccountEurActivationState.AwaitingKyc(value.kycStatus)
+                activation.status == MoneyAccountEur.Activation.Status.NOT_STARTED -> {
+                    MoneyAccountEurActivationState.NotStarted
+                }
+                else -> MoneyAccountEurActivationState.Issuing(step = activation.step.toIssuingStep())
+            }
+        }
+    }
+
+    private fun MoneyAccountEur.Activation.Step?.toIssuingStep(): MoneyAccountEurIssuingStep = when (this) {
+        MoneyAccountEur.Activation.Step.AWAITING_KYC -> MoneyAccountEurIssuingStep.AWAITING_ADDITIONAL_KYC
+        MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE -> MoneyAccountEurIssuingStep.AWAITING_TERMS_ACCEPTANCE
+        MoneyAccountEur.Activation.Step.AWAITING_VERIFICATION_ACTION -> {
+            MoneyAccountEurIssuingStep.AWAITING_VERIFICATION_ACTION
+        }
+        MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE -> MoneyAccountEurIssuingStep.AWAITING_WALLET_SIGNATURE
+        MoneyAccountEur.Activation.Step.ISSUING,
+        MoneyAccountEur.Activation.Step.UNKNOWN,
+        null,
+        -> MoneyAccountEurIssuingStep.ISSUING
     }
 }
 
@@ -119,5 +164,17 @@ private fun MoneyAccountActivationState.isActivationStarted(): Boolean = when (t
     is MoneyAccountActivationState.Failed,
     MoneyAccountActivationState.Completed,
     MoneyAccountActivationState.Deactivated,
+    -> true
+}
+
+private fun MoneyAccountEurActivationState.isActivationStarted(): Boolean = when (this) {
+    MoneyAccountEurActivationState.NotStarted,
+    MoneyAccountEurActivationState.Unavailable,
+    is MoneyAccountEurActivationState.AwaitingKyc,
+    -> false
+    is MoneyAccountEurActivationState.Issuing,
+    is MoneyAccountEurActivationState.Failed,
+    MoneyAccountEurActivationState.Completed,
+    MoneyAccountEurActivationState.Deactivated,
     -> true
 }

@@ -104,6 +104,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             RequiredAction.ACCEPT_TERMS -> RequiredActionDM.ACCEPT_TERMS
             RequiredAction.COMPLETE_VERIFICATION -> RequiredActionDM.COMPLETE_VERIFICATION
             RequiredAction.SIGN_WALLET_MESSAGE -> RequiredActionDM.SIGN_WALLET_MESSAGE
+            RequiredAction.COMPLETE_ADDITIONAL_KYC -> RequiredActionDM.COMPLETE_ADDITIONAL_KYC
         }
     }
 
@@ -112,6 +113,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             RequiredActionDM.ACCEPT_TERMS -> RequiredAction.ACCEPT_TERMS
             RequiredActionDM.COMPLETE_VERIFICATION -> RequiredAction.COMPLETE_VERIFICATION
             RequiredActionDM.SIGN_WALLET_MESSAGE -> RequiredAction.SIGN_WALLET_MESSAGE
+            RequiredActionDM.COMPLETE_ADDITIONAL_KYC -> RequiredAction.COMPLETE_ADDITIONAL_KYC
         }
     }
 

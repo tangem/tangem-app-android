@@ -9,6 +9,7 @@ data class CustomerSummary(
     val kycStatus: KycStatus,
     val paymentAccount: PaymentAccount,
     val moneyAccountUsd: MoneyAccountUsd,
+    // TODO v_rodionov: make non-null with UNAVAILABLE fallback once MoneyAccountFeatureToggles.isEurEnabled is removed
     val moneyAccountEur: MoneyAccountEur?,
 ) {
 
@@ -223,6 +224,7 @@ data class CustomerSummary(
             }
 
             enum class Step {
+                AWAITING_KYC,
                 AWAITING_TERMS_ACCEPTANCE,
                 AWAITING_VERIFICATION_ACTION,
                 AWAITING_WALLET_SIGNATURE,
@@ -232,6 +234,7 @@ data class CustomerSummary(
 
                 companion object {
                     fun fromString(value: String): Step = when (value.uppercase(Locale.US)) {
+                        "AWAITING_KYC" -> AWAITING_KYC
                         "AWAITING_TERMS_ACCEPTANCE" -> AWAITING_TERMS_ACCEPTANCE
                         "AWAITING_VERIFICATION_ACTION" -> AWAITING_VERIFICATION_ACTION
                         "AWAITING_WALLET_SIGNATURE" -> AWAITING_WALLET_SIGNATURE

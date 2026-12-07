@@ -2,14 +2,17 @@ package com.tangem.domain.tangempay.utils
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.tangempay.model.CustomerSummary
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountEur
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.CustomerStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.KycStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.domain.tangempay.model.MoneyAccountActivationState
+import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState.Issuing
 import com.tangem.domain.tangempay.model.TangemPayCustomerState
+import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState.Issuing as EurIssuing
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -57,7 +60,8 @@ internal class TangemPayCustomerStateConverterTest {
             ),
             expected = TangemPayCustomerState.Former(
                 paymentAccount = PaymentAccountActivationState.Completed(CARDS),
-                moneyAccount = MoneyAccountActivationState.Deactivated,
+                moneyAccountUsd = MoneyAccountActivationState.Deactivated,
+                moneyAccountEur = null,
             ),
         ),
         ConvertModel(
@@ -65,7 +69,8 @@ internal class TangemPayCustomerStateConverterTest {
             summary = summary(customerStatus = CustomerStatus.FORMER, kycStatus = KycStatus.APPROVED),
             expected = TangemPayCustomerState.Former(
                 paymentAccount = PaymentAccountActivationState.NotStarted,
-                moneyAccount = MoneyAccountActivationState.NotStarted,
+                moneyAccountUsd = MoneyAccountActivationState.NotStarted,
+                moneyAccountEur = null,
             ),
         ),
         ConvertModel(
@@ -394,13 +399,200 @@ internal class TangemPayCustomerStateConverterTest {
             ),
             expected = TangemPayCustomerState.Former(
                 paymentAccount = PaymentAccountActivationState.AwaitingKyc(KycStatus.IN_PROGRESS),
-                moneyAccount = MoneyAccountActivationState.Completed,
+                moneyAccountUsd = MoneyAccountActivationState.Completed,
+                moneyAccountEur = null,
+            ),
+        ),
+        ConvertModel(
+            name = "eur: not started alone shows kyc",
+            summary = summary(kycStatus = KycStatus.APPROVED, eur = eur(MoneyAccountEur.Activation.Status.NOT_STARTED)),
+            expected = TangemPayCustomerState.KycApproved,
+        ),
+        ConvertModel(
+            name = "eur: unavailable alone shows kyc",
+            summary = summary(kycStatus = KycStatus.APPROVED, eur = eur(MoneyAccountEur.Activation.Status.UNAVAILABLE)),
+            expected = TangemPayCustomerState.KycApproved,
+        ),
+        ConvertModel(
+            name = "eur: order created before kyc waits for it",
+            summary = summary(
+                kycStatus = KycStatus.IN_PROGRESS,
+                eur = eur(EUR_PROCESSING, MoneyAccountEur.Activation.Step.AWAITING_KYC),
+            ),
+            expected = TangemPayCustomerState.KycInProgress,
+        ),
+        ConvertModel(
+            name = "eur: awaiting kyc step with approved kyc read as additional kyc",
+            summary = summary(
+                customerStatus = CustomerStatus.ACTIVE,
+                kycStatus = KycStatus.APPROVED,
+                payment = payment(COMPLETED),
+                eur = eur(EUR_PROCESSING, MoneyAccountEur.Activation.Step.AWAITING_KYC),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.Completed(CARDS),
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Issuing(EurIssuing.Step.AWAITING_ADDITIONAL_KYC),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: active with kyc reset waits for kyc",
+            summary = summary(
+                customerStatus = CustomerStatus.ACTIVE,
+                kycStatus = KycStatus.REQUIRED,
+                payment = payment(COMPLETED),
+                eur = eur(EUR_PROCESSING, MoneyAccountEur.Activation.Step.ISSUING),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.Completed(CARDS),
+                money = MoneyAccountActivationState.AwaitingKyc(KycStatus.REQUIRED),
+                eur = MoneyAccountEurActivationState.AwaitingKyc(KycStatus.REQUIRED),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: issuing alone shows accounts",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                eur = eur(EUR_PROCESSING, MoneyAccountEur.Activation.Step.ISSUING),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Issuing(EurIssuing.Step.ISSUING),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: awaiting terms acceptance",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                eur = eur(EUR_PROCESSING, MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Issuing(EurIssuing.Step.AWAITING_TERMS_ACCEPTANCE),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: awaiting verification action",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                eur = eur(EUR_PROCESSING, MoneyAccountEur.Activation.Step.AWAITING_VERIFICATION_ACTION),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Issuing(EurIssuing.Step.AWAITING_VERIFICATION_ACTION),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: awaiting wallet signature",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                eur = eur(EUR_PROCESSING, MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Issuing(EurIssuing.Step.AWAITING_WALLET_SIGNATURE),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: processing without step read as issuing",
+            summary = summary(kycStatus = KycStatus.APPROVED, eur = eur(EUR_PROCESSING)),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Issuing(EurIssuing.Step.ISSUING),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: unknown status and step read as issuing",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                eur = eur(MoneyAccountEur.Activation.Status.UNKNOWN, MoneyAccountEur.Activation.Step.UNKNOWN),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Issuing(EurIssuing.Step.ISSUING),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: failed with reason",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                eur = eur(
+                    status = MoneyAccountEur.Activation.Status.FAILED,
+                    failureReason = MoneyAccountEur.Activation.FailureReason.EXPIRED,
+                ),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Failed(MoneyAccountEur.Activation.FailureReason.EXPIRED),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: failed without reason read as technical",
+            summary = summary(kycStatus = KycStatus.APPROVED, eur = eur(MoneyAccountEur.Activation.Status.FAILED)),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Failed(MoneyAccountEur.Activation.FailureReason.TECHNICAL),
+            ),
+        ),
+        ConvertModel(
+            name = "eur: completed alone shows accounts",
+            summary = summary(kycStatus = KycStatus.APPROVED, eur = eur(MoneyAccountEur.Activation.Status.COMPLETED)),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Completed,
+            ),
+        ),
+        ConvertModel(
+            name = "eur: deactivated alone shows accounts",
+            summary = summary(kycStatus = KycStatus.APPROVED, eur = eur(MoneyAccountEur.Activation.Status.DEACTIVATED)),
+            expected = accounts(
+                payment = PaymentAccountActivationState.NotStarted,
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.Deactivated,
+            ),
+        ),
+        ConvertModel(
+            name = "eur: not started next to opened payment",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                payment = payment(COMPLETED),
+                eur = eur(MoneyAccountEur.Activation.Status.NOT_STARTED),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.Completed(CARDS),
+                money = MoneyAccountActivationState.NotStarted,
+                eur = MoneyAccountEurActivationState.NotStarted,
+            ),
+        ),
+        ConvertModel(
+            name = "eur: former customer keeps eur state",
+            summary = summary(
+                customerStatus = CustomerStatus.FORMER,
+                kycStatus = KycStatus.APPROVED,
+                eur = eur(MoneyAccountEur.Activation.Status.DEACTIVATED),
+            ),
+            expected = TangemPayCustomerState.Former(
+                paymentAccount = PaymentAccountActivationState.NotStarted,
+                moneyAccountUsd = MoneyAccountActivationState.NotStarted,
+                moneyAccountEur = MoneyAccountEurActivationState.Deactivated,
             ),
         ),
     )
 
-    private fun accounts(payment: PaymentAccountActivationState, money: MoneyAccountActivationState) =
-        TangemPayCustomerState.Accounts(paymentAccount = payment, moneyAccount = money)
+    private fun accounts(
+        payment: PaymentAccountActivationState,
+        money: MoneyAccountActivationState,
+        eur: MoneyAccountEurActivationState? = null,
+    ) = TangemPayCustomerState.Accounts(paymentAccount = payment, moneyAccountUsd = money, moneyAccountEur = eur)
 
     private fun payment(
         status: PaymentAccount.Activation.Status,
@@ -414,12 +606,19 @@ internal class TangemPayCustomerStateConverterTest {
         failureReason: MoneyAccountUsd.Activation.FailureReason? = null,
     ) = MoneyAccountUsd.Activation(status = status, step = step, failureReason = failureReason)
 
+    private fun eur(
+        status: MoneyAccountEur.Activation.Status,
+        step: MoneyAccountEur.Activation.Step? = null,
+        failureReason: MoneyAccountEur.Activation.FailureReason? = null,
+    ) = MoneyAccountEur.Activation(status = status, step = step, failureReason = failureReason)
+
     private fun summary(
         customerStatus: CustomerStatus = CustomerStatus.NEW,
         isHidden: Boolean = false,
         kycStatus: KycStatus = KycStatus.REQUIRED,
         payment: PaymentAccount.Activation = payment(PaymentAccount.Activation.Status.NOT_STARTED),
         banking: MoneyAccountUsd.Activation = banking(MoneyAccountUsd.Activation.Status.NOT_STARTED),
+        eur: MoneyAccountEur.Activation? = null,
     ) = CustomerSummary(
         customerId = "customer_id",
         customerStatus = customerStatus,
@@ -427,15 +626,7 @@ internal class TangemPayCustomerStateConverterTest {
         kycStatus = kycStatus,
         paymentAccount = PaymentAccount(id = null, activation = payment, cards = CARDS),
         moneyAccountUsd = MoneyAccountUsd(id = null, activation = banking),
-        moneyAccountEur = CustomerSummary.MoneyAccountEur(
-            id = null,
-            orderId = null,
-            activation = CustomerSummary.MoneyAccountEur.Activation(
-                status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
-                step = null,
-                failureReason = null,
-            ),
-        ),
+        moneyAccountEur = eur?.let { MoneyAccountEur(id = null, orderId = null, activation = it) },
     )
 
     private fun cddSummary(
@@ -460,6 +651,7 @@ internal class TangemPayCustomerStateConverterTest {
         val PROCESSING = PaymentAccount.Activation.Status.PROCESSING
         val FAILED = PaymentAccount.Activation.Status.FAILED
         val COMPLETED = PaymentAccount.Activation.Status.COMPLETED
+        val EUR_PROCESSING = MoneyAccountEur.Activation.Status.PROCESSING
         val CARDS = CustomerSummary.Cards(active = 1, frozen = 1, pending = 1)
     }
 }

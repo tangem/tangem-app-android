@@ -128,6 +128,27 @@ internal class MoneyAccountStatusValueDMConverterTest {
         assertThat(restored).isEqualTo(actionRequired.copy(source = StatusSource.CACHE))
     }
 
+    @ParameterizedTest
+    @EnumSource(MoneyAccountStatusValue.Onboarding.ActionRequired.Action::class)
+    fun `GIVEN action required onboarding WHEN cached and restored THEN action kept from cache`(
+        action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action,
+    ) {
+        // Arrange
+        val actionRequired = MoneyAccountStatusValue.Onboarding.ActionRequired(
+            source = StatusSource.ACTUAL,
+            customerId = "customer-1",
+            orderId = "order-1",
+            action = action,
+        )
+
+        // Act
+        val cached = converter.convert(actionRequired)
+        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+
+        // Assert
+        assertThat(restored).isEqualTo(actionRequired.copy(source = StatusSource.CACHE))
+    }
+
     @Test
     fun `GIVEN not started onboarding WHEN cached and restored THEN empty from cache`() {
         // Arrange
