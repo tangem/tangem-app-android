@@ -59,7 +59,7 @@ class RestoreOrdersUseCase(
     private fun supportedTypes(): Set<TangemPayOrder.Type> {
         return buildSet {
             addAll(FROZEN_STATE_TYPES)
-            if (tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled) addAll(CARD_CLOSE_REISSUE_TYPES)
+            addAll(CARD_CLOSE_REISSUE_TYPES)
             if (tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled) addAll(PLASTIC_TYPES)
         }
     }
@@ -70,7 +70,6 @@ class RestoreOrdersUseCase(
             TangemPayOrder.Type.CARD_UNFREEZE,
         )
 
-        @RemoveWithToggle(toggleName = "AND_19790_ORDER_FRAMEWORK_CARD_CLOSE_REISSUE_ENABLED")
         val CARD_CLOSE_REISSUE_TYPES = setOf(
             TangemPayOrder.Type.CARD_CLOSE,
             TangemPayOrder.Type.CARD_REISSUE_VIRTUAL,

@@ -20,7 +20,6 @@ import com.tangem.features.feed.components.v2.blocks.AddAccountBlockComponent.Bo
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
 import com.tangem.features.feed.components.v2.trackSlot
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import io.mockk.clearMocks
 import io.mockk.every
@@ -43,7 +42,6 @@ internal class AddAccountBlockModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val multiAccountListSupplier: MultiAccountListSupplier = mockk()
@@ -64,7 +62,6 @@ internal class AddAccountBlockModelTest {
         clearMocks(
             router,
             messageSender,
-            jointAccountFeatureToggles,
             analyticsEventHandler,
             userWalletsListRepository,
             multiAccountListSupplier,
@@ -79,7 +76,6 @@ internal class AddAccountBlockModelTest {
         every { multiAccountListSupplier() } returns accountLists
         every { portfolioSelectorController.selectedAccounts } returns selectedAccounts
         every { portfolioFetcherFactory.create(any(), any()) } returns mockk(relaxed = true)
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
     }
 
     @AfterEach
@@ -182,32 +178,9 @@ internal class AddAccountBlockModelTest {
     }
 
     @Test
-    fun `GIVEN joint accounts are off AND one wallet has room WHEN the block is tapped THEN creation is held`() =
+    fun `GIVEN one wallet has room WHEN the block is tapped THEN the type sheet opens`() =
         runTest {
             // Arrange
-            wallets.value = listOf(wallet(walletAId))
-            accountLists.value = listOf(accountList(walletAId, canAddCrypto = true))
-            val model = createModel(testScope = this)
-            val openedSheets = model.bottomSheetNavigation.trackSlot()
-            advanceUntilIdle()
-
-            // Act
-            model.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(model.routeAwaitingSheetClose.value)
-                .isEqualTo(AccountFeatureEntry.CreateAccount(userWalletId = walletAId))
-            // the path dismisses before navigating, which is a no-op on an empty slot — but no sheet opens
-            assertThat(openedSheets.filterNotNull()).isEmpty()
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN joint accounts are on AND one wallet has room WHEN the block is tapped THEN the type sheet opens`() =
-        runTest {
-            // Arrange
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
             wallets.value = listOf(wallet(walletAId))
             accountLists.value = listOf(accountList(walletAId, canAddCrypto = true, canAddJoint = false))
             val model = createModel(testScope = this)
@@ -234,7 +207,6 @@ internal class AddAccountBlockModelTest {
     fun `GIVEN a wallet at the crypto cap that can take a joint account WHEN tapped THEN it still qualifies`() =
         runTest {
             // Arrange
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
             wallets.value = listOf(wallet(walletAId))
             accountLists.value = listOf(accountList(walletAId, canAddCrypto = false, canAddJoint = true))
             val model = createModel(testScope = this)
@@ -258,30 +230,9 @@ internal class AddAccountBlockModelTest {
         }
 
     @Test
-    fun `GIVEN joint accounts are off AND the only wallet is at the crypto cap WHEN tapped THEN the limit shows`() =
+    fun `GIVEN the only wallet is at both caps WHEN tapped THEN joint limit is tracked`() =
         runTest {
             // Arrange
-            wallets.value = listOf(wallet(walletAId))
-            accountLists.value = listOf(accountList(walletAId, canAddCrypto = false, canAddJoint = true))
-            val model = createModel(testScope = this)
-            advanceUntilIdle()
-
-            // Act
-            model.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 1) { messageSender.send(message = any()) }
-            verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
-            verify(exactly = 0) { analyticsEventHandler.send(event = any()) }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN joint accounts are on AND the only wallet is at both caps WHEN tapped THEN joint limit is tracked`() =
-        runTest {
-            // Arrange
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
             wallets.value = listOf(wallet(walletAId))
             accountLists.value = listOf(accountList(walletAId, canAddCrypto = false, canAddJoint = false))
             val model = createModel(testScope = this)
@@ -326,7 +277,7 @@ internal class AddAccountBlockModelTest {
     }
 
     @Test
-    fun `GIVEN several wallets but only one with room WHEN the block is tapped THEN its creation is held`() =
+    fun `GIVEN several wallets but only one with room WHEN the block is tapped THEN its type sheet opens`() =
         runTest {
             // Arrange
             wallets.value = listOf(wallet(walletAId), wallet(walletBId))
@@ -335,6 +286,7 @@ internal class AddAccountBlockModelTest {
                 accountList(walletBId, canAddCrypto = true),
             )
             val model = createModel(testScope = this)
+            val openedSheets = model.bottomSheetNavigation.trackSlot()
             advanceUntilIdle()
 
             // Act
@@ -342,13 +294,18 @@ internal class AddAccountBlockModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.routeAwaitingSheetClose.value)
-                .isEqualTo(AccountFeatureEntry.CreateAccount(userWalletId = walletBId))
+            assertThat(openedSheets).containsExactly(
+                BottomSheetConfig.AccountType(
+                    userWalletId = walletBId,
+                    isCryptoAccountLimitReached = false,
+                    isJointAccountLimitReached = true,
+                ),
+            )
             model.onDestroy()
         }
 
     @Test
-    fun `GIVEN the chooser is open WHEN a wallet is picked THEN its creation is held`() = runTest {
+    fun `GIVEN the chooser is open WHEN a wallet is picked THEN its type sheet opens`() = runTest {
         // Arrange
         wallets.value = listOf(wallet(walletAId), wallet(walletBId))
         accountLists.value = listOf(
@@ -356,6 +313,7 @@ internal class AddAccountBlockModelTest {
             accountList(walletBId, canAddCrypto = true, accountId = accountBId),
         )
         val model = createModel(testScope = this)
+        val openedSheets = model.bottomSheetNavigation.trackSlot()
         advanceUntilIdle()
         model.onClick()
         advanceUntilIdle()
@@ -365,8 +323,13 @@ internal class AddAccountBlockModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.routeAwaitingSheetClose.value)
-            .isEqualTo(AccountFeatureEntry.CreateAccount(userWalletId = walletBId))
+        assertThat(openedSheets.last()).isEqualTo(
+            BottomSheetConfig.AccountType(
+                userWalletId = walletBId,
+                isCryptoAccountLimitReached = false,
+                isJointAccountLimitReached = true,
+            ),
+        )
         model.onDestroy()
     }
 
@@ -377,8 +340,13 @@ internal class AddAccountBlockModelTest {
         accountLists.value = listOf(accountList(walletAId, canAddCrypto = true))
         val model = createModel(testScope = this)
         advanceUntilIdle()
-        model.onClick()
-        advanceUntilIdle()
+        model.onCryptoAccountClick(
+            BottomSheetConfig.AccountType(
+                userWalletId = walletAId,
+                isCryptoAccountLimitReached = false,
+                isJointAccountLimitReached = true,
+            ),
+        )
         val route = requireNotNull(model.routeAwaitingSheetClose.value)
 
         // Act
@@ -400,7 +368,6 @@ internal class AddAccountBlockModelTest {
     fun `GIVEN the type sheet replaced the chooser WHEN the chooser reports dismiss THEN the type sheet stays`() =
         runTest {
             // Arrange
-            every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
             wallets.value = listOf(wallet(walletAId), wallet(walletBId))
             accountLists.value = listOf(
                 accountList(walletAId, canAddCrypto = true, accountId = accountAId),
@@ -530,7 +497,6 @@ internal class AddAccountBlockModelTest {
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         router = router,
         messageSender = messageSender,
-        jointAccountFeatureToggles = jointAccountFeatureToggles,
         analyticsEventHandler = analyticsEventHandler,
         userWalletsListRepository = userWalletsListRepository,
         multiAccountListSupplier = multiAccountListSupplier,

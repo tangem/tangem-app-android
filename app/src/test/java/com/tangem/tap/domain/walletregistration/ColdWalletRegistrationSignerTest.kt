@@ -5,6 +5,7 @@ import com.tangem.TangemSdk
 import com.tangem.common.CompletionResult
 import com.tangem.common.card.CardWallet
 import com.tangem.common.card.EllipticCurve
+import com.tangem.common.card.FirmwareVersion.FirmwareType
 import com.tangem.common.core.CardSession
 import com.tangem.common.core.CardSessionRunnable
 import com.tangem.common.core.TangemSdkError
@@ -20,7 +21,9 @@ import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.lib.auth.session.WalletSignatureBundle
 import com.tangem.operations.attestation.AttestWalletKeyResponse
+import com.tangem.operations.attestation.AttestWalletKeyTask.ConfirmationMode
 import com.tangem.operations.preflightread.PreflightReadFilter
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
 import io.mockk.CapturingSlot
@@ -33,6 +36,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class ColdWalletRegistrationSignerTest {
@@ -128,6 +132,32 @@ internal class ColdWalletRegistrationSignerTest {
         assertThat(actual.error).isSameInstanceAs(error)
         assertThat(actual.cause).isSameInstanceAs(error)
     }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN card firmware WHEN confirmationModeFor THEN skips the card signature only on COS 4_39`(
+        model: ConfirmationModeModel,
+    ) {
+        // Act
+        val actual = signer.confirmationModeFor(baseCard.copy(firmwareVersion = model.firmware))
+
+        // Assert
+        assertThat(actual).isEqualTo(model.expected)
+    }
+
+    private fun provideTestModels() = listOf(
+        ConfirmationModeModel(firmware = firmware(major = 4, minor = 39), expected = ConfirmationMode.None),
+        ConfirmationModeModel(
+            firmware = firmware(major = 4, minor = 39, patch = 1, type = FirmwareType.Sdk),
+            expected = ConfirmationMode.None,
+        ),
+        ConfirmationModeModel(firmware = firmware(major = 2, minor = 1), expected = ConfirmationMode.Dynamic),
+        ConfirmationModeModel(firmware = firmware(major = 4, minor = 38), expected = ConfirmationMode.Dynamic),
+        ConfirmationModeModel(firmware = firmware(major = 4, minor = 52), expected = ConfirmationMode.Dynamic),
+        ConfirmationModeModel(firmware = firmware(major = 6, minor = 33), expected = ConfirmationMode.Dynamic),
+    )
+
+    data class ConfirmationModeModel(val firmware: CardDTO.FirmwareVersion, val expected: ConfirmationMode)
 
     @Test
     fun `firstSecpWalletPublicKey returns the first wallet key when it is secp256k1`() {
@@ -247,6 +277,9 @@ internal class ColdWalletRegistrationSignerTest {
         assertThat(bundle.cardSignatureSalt).isNull()
         assertThat(bundle.walletStatusByte).isNull()
     }
+
+    private fun firmware(major: Int, minor: Int, patch: Int = 0, type: FirmwareType = FirmwareType.Release) =
+        CardDTO.FirmwareVersion(major = major, minor = minor, patch = patch, type = type)
 
     private fun cardWith(vararg wallets: CardDTO.Wallet): CardDTO =
         baseCard.copy(cardId = "CARD", wallets = wallets.toList())

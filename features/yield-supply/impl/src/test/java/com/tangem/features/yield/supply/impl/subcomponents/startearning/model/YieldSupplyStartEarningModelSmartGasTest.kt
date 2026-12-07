@@ -476,7 +476,6 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
                 network = any(),
                 sentCurrencyStatus = any(),
                 nativeFeeAmount = any(),
-                enteringYieldTokenId = any(),
             )
         } returns AvailableFeeTokens(tokens = listOf(nativeFeeStatus)).right()
 
@@ -667,34 +666,6 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
         assertThat(model.feeCryptoCurrencyStatusFlow.value).isEqualTo(cryptoCurrencyStatus)
     }
 
-    @ParameterizedTest
-    @MethodSource("enterAmountSupport")
-    fun `GIVEN module enter amount support WHEN fee loaded THEN entered token offered only if supported`(
-        isSupported: Boolean,
-    ) = runTest {
-        // Arrange
-        stubBatchEstimate(nativeFee().right())
-        coEvery { applyEnterAmountUseCase.supportsEnterAmount(any(), any(), any()) } returns isSupported
-        val expectedTokenId = token.id.takeIf { isSupported }
-
-        // Act
-        val model = createModel()
-        advanceUntilIdle()
-
-        // Assert
-        val params = checkNotNull(model.createFeeSelectorParams(callback = mockk()))
-        assertThat(params.enteringYieldTokenId).isEqualTo(expectedTokenId)
-        coVerify {
-            getAvailableFeeTokensUseCase(
-                userWallet = any(),
-                network = any(),
-                sentCurrencyStatus = any(),
-                nativeFeeAmount = any(),
-                enteringYieldTokenId = expectedTokenId,
-            )
-        }
-    }
-
     @Test
     fun `GIVEN entered token picked and module lacks enter amount WHEN fee reloaded THEN auto fee used`() = runTest {
         // Arrange
@@ -836,9 +807,6 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
     private companion object {
         const val GASLESS_HASH = "0xgasless"
         val TOKEN_FEE = BigDecimal("0.5")
-
-        @JvmStatic
-        fun enterAmountSupport() = listOf(true, false)
 
         @JvmStatic
         fun pickedTokenCannotPayErrors() = listOf(

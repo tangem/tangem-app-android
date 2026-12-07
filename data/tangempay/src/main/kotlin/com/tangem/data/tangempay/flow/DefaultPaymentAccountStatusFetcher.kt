@@ -60,7 +60,6 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
     private val eligibilityManager: TangemPayEligibilityManager,
     private val reissueCardRepository: TangemPayReissueCardRepository,
     private val getTangemPayFiatRateUseCase: GetTangemPayFiatRateUseCase,
-    private val closeCardRepository: TangemPayCloseCardRepository,
     private val cardDetailsRepository: TangemPayCardDetailsRepository,
     private val issueCardRepository: TangemPayIssueCardRepository,
     private val getTangemPayTariffPlanStateUseCase: GetTangemPayTariffPlanStateUseCase,
@@ -475,37 +474,16 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
     }
 
     private suspend fun getCardState(cardId: String, userWalletId: UserWalletId): TangemPayCardState {
-        if (
-            tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled &&
-            tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled
-        ) {
-            return TangemPayCardState.Active
-        }
+        if (tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled) return TangemPayCardState.Active
 
-        val closingOrderId = if (tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled) {
-            null
-        } else {
-            closeCardRepository.getCloseOrderId(userWalletId, cardId).getOrNull()
-        }
         val reissueOrderId = reissueCardRepository.getReissueOrderId(userWalletId, cardId).getOrNull()
-        return if (closingOrderId != null) {
-            val order = cardDetailsRepository.getOrderInfo(userWalletId, closingOrderId).getOrNull()
-            if (order != null && order.orderStatus.isTerminal) {
-                closeCardRepository.removeCloseOrderId(cardId)
-                TangemPayCardState.Active
-            } else {
-                TangemPayCardState.Closing
-            }
-        } else if (reissueOrderId != null) {
-            val order = cardDetailsRepository.getOrderInfo(userWalletId, reissueOrderId).getOrNull()
-            if (order != null && order.orderStatus.isTerminal) {
-                reissueCardRepository.removeReissueOrderId(cardId)
-                TangemPayCardState.Active
-            } else {
-                TangemPayCardState.Reissuing
-            }
-        } else {
+            ?: return TangemPayCardState.Active
+        val order = cardDetailsRepository.getOrderInfo(userWalletId, reissueOrderId).getOrNull()
+        return if (order != null && order.orderStatus.isTerminal) {
+            reissueCardRepository.removeReissueOrderId(cardId)
             TangemPayCardState.Active
+        } else {
+            TangemPayCardState.Reissuing
         }
     }
 

@@ -7,9 +7,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
-import io.mockk.clearMocks
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -17,26 +14,21 @@ import org.junit.jupiter.api.Test
 
 internal class MoneyAccountContributionsFetcherTest {
 
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
-
     private val currency: CryptoCurrency.Token = mockk()
     private val yieldFetcher = FakeFetcher()
 
     private val fetcher = MoneyAccountContributionsFetcher(
         contributionFetchers = listOf(yieldFetcher),
-        policy = MoneyAccountContributionPolicy(moneyAccountFeatureToggles = moneyAccountFeatureToggles),
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(moneyAccountFeatureToggles)
-        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns true
         yieldFetcher.calls.clear()
         yieldFetcher.result = Unit.right()
     }
 
     @Test
-    fun `GIVEN contribution mode WHEN fetch THEN the Money account fetchers run for the account currency`() = runTest {
+    fun `GIVEN account currency WHEN fetch THEN the Money account fetchers run for it`() = runTest {
         // Act
         fetcher.fetch(USER_WALLET_ID, currency)
 
@@ -54,18 +46,6 @@ internal class MoneyAccountContributionsFetcherTest {
 
         // Assert
         assertThat(actual.isSuccess).isTrue()
-    }
-
-    @Test
-    fun `GIVEN yield mode disabled WHEN fetch THEN nothing runs`() = runTest {
-        // Arrange
-        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns false
-
-        // Act
-        fetcher.fetch(USER_WALLET_ID, currency)
-
-        // Assert
-        assertThat(yieldFetcher.calls).isEmpty()
     }
 
     private class FakeFetcher : BalanceContributionFetcher {

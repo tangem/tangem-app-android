@@ -88,6 +88,7 @@ internal fun ForYouContent(
             portfolioReviewUM = forYouUM.portfolioReviewUM,
             periodPickerUM = forYouUM.periodPickerUM,
             portfolioFilter = forYouUM.portfolioFilter,
+            periodDropdown = forYouUM.periodDropdown,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
 

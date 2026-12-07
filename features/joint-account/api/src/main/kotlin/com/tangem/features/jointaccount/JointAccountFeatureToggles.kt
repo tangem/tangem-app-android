@@ -5,7 +5,5 @@ package com.tangem.features.jointaccount
  */
 interface JointAccountFeatureToggles {
 
-    val isJointAccountEnabled: Boolean
-
     val isJointAccountYieldModeEnabled: Boolean
 }

@@ -60,7 +60,6 @@ class AllServicesTest : BaseTestCase() {
 
     override val featureToggleOverrides = mapOf(
         FeatureToggles.TWI_1720_ALL_SERVICES_ENABLED.rawName to true,
-        FeatureToggles.TWI_1611_JOINT_ACCOUNT_ENABLED.rawName to true,
     )
 
     @Inject
