@@ -185,7 +185,7 @@ internal class DefaultTokenOutlookVariantSupplierTest {
         }
 
     @Test
-    fun `GIVEN no selected wallet WHEN awaitAssignment THEN the assignment is read`() = runTest {
+    fun `GIVEN no selected wallet WHEN awaitAssignment THEN control without exposure`() = runTest {
         // Arrange
         stubToggle(isEnabled = true)
         stubAssignment(value = "treatment")
@@ -195,7 +195,8 @@ internal class DefaultTokenOutlookVariantSupplierTest {
         supplier.awaitAssignment()
 
         // Assert
-        assertThat(supplier.isVariantB).isTrue()
+        assertThat(supplier.isVariantB).isFalse()
+        coVerify(exactly = 0) { abTestsManager.getValue(any(), any(), any()) }
     }
 
     @Test

@@ -30,8 +30,8 @@ internal class DefaultTokenOutlookVariantSupplier @Inject constructor(
     override suspend fun awaitAssignment() {
         if (!isToggleEnabled()) return
 
-        val userId = selectedUserId()
-        if (userId != null && !awaitVariants(userId)) return
+        val userId = selectedUserId() ?: return
+        if (!awaitVariants(userId)) return
         // getValue reads the wallet selected at call time, and a newly selected one may not have its variants yet
         if (selectedUserId() != userId) return
 
@@ -55,7 +55,7 @@ internal class DefaultTokenOutlookVariantSupplier @Inject constructor(
     private fun isToggleEnabled() =
         featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19865_TOKEN_OUTLOOK_AB_TEST_ENABLED)
 
-    private data class Assignment(val userId: String?, val value: String)
+    private data class Assignment(val userId: String, val value: String)
 
     private companion object {
         const val AMPLITUDE_ID = "twi_1702_token_outlook_price_block"
