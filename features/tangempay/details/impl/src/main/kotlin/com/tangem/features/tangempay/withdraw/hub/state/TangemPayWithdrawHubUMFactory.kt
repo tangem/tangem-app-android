@@ -53,8 +53,7 @@ internal class TangemPayWithdrawHubUMFactory(
         )
         is BankWithdrawSourceAccount.Money -> TangemPayWithdrawHubUM(
             title = resourceReference(R.string.common_send),
-            swapSection = createSwapSection(subtitle = null, tokenRecents = state.tokenRecents)
-                .takeUnless { sourceAccount.isEurAccount },
+            swapSection = createSwapSection(subtitle = null, tokenRecents = state.tokenRecents),
             bankSection = createBankSection(
                 state = state,
                 unavailableSubtitle = resourceReference(R.string.money_account_send_bank_transfer_unavailable),

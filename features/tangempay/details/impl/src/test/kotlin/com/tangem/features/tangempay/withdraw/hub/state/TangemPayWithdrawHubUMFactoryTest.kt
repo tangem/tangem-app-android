@@ -299,6 +299,20 @@ internal class TangemPayWithdrawHubUMFactoryTest {
     }
 
     @Test
+    fun `GIVEN EUR account WHEN create THEN swap section shown without bank subtitle`() {
+        // Act
+        val actual = create(
+            tokenRecents = TokenRecentsState.Loaded(transfers = emptyList()),
+            sourceAccount = EUR_ACCOUNT,
+        )
+
+        // Assert
+        val swapSection = checkNotNull(actual.swapSection)
+        assertThat(Triple(swapSection.subtitle, swapSection.recents, actual.bankSectionSubtitle))
+            .isEqualTo(Triple(null, TokenRecentsUM.Empty, null))
+    }
+
+    @Test
     fun `GIVEN token recents loading WHEN create THEN swap recents loading`() {
         // Act
         val actual = create()
@@ -428,6 +442,12 @@ internal class TangemPayWithdrawHubUMFactoryTest {
             expectedSwapSubtitle = null,
             expectedUnavailableSubtitle = resourceReference(R.string.money_account_send_bank_transfer_unavailable),
         ),
+        SourceModel(
+            sourceAccount = EUR_ACCOUNT,
+            expectedTitle = resourceReference(R.string.common_send),
+            expectedSwapSubtitle = null,
+            expectedUnavailableSubtitle = resourceReference(R.string.money_account_send_bank_transfer_unavailable),
+        ),
     )
 
     data class BankSectionModel(
@@ -484,5 +504,10 @@ internal class TangemPayWithdrawHubUMFactoryTest {
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("011")
+        val EUR_ACCOUNT = BankWithdrawSourceAccount.Money(
+            userWalletId = USER_WALLET_ID,
+            productInstanceId = "instance-eur",
+            currency = MoneyAccountCurrency.EUR,
+        )
     }
 }

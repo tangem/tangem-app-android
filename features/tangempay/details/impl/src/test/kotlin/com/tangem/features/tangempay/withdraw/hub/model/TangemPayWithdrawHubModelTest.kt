@@ -47,6 +47,7 @@ import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
+import com.tangem.features.tangempay.withdraw.bank.EURC_BASE
 import com.tangem.features.tangempay.withdraw.bank.activeMoneyAccount
 import com.tangem.features.tangempay.withdraw.bank.availableNetwork
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawOptions
@@ -114,6 +115,12 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
     private val opened = mutableListOf<Pair<BankWithdrawEntry, StateFlow<BankWithdrawOptions>>>()
 
     private val moneySourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD)
+    private val eurToken = paymentToken(
+        networkId = "base",
+        networkName = "Base",
+        contractAddress = EURC_BASE,
+        symbol = "EURC",
+    )
     private val eurSourceAccount = BankWithdrawSourceAccount.Money(
         userWalletId = userWalletId,
         productInstanceId = EUR_PRODUCT_INSTANCE_ID,
@@ -844,7 +851,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 fromCryptoCurrency = moneyToken,
                 screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
                 fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = USD),
             )
 
             // Act
@@ -867,7 +874,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 fromCryptoCurrency = moneyToken,
                 screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
                 fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = USD),
                 toCryptoCurrency = transfer.currency,
             )
 
@@ -993,7 +1000,6 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
 
             // Assert
             coVerify(exactly = 1) { getRecentBankAccountsUseCase(userWalletId, true, BankRail.SEPA) }
-            assertThat(model.uiState.value.swapSection).isNull()
             assertThat(model.bankContent().toBusinessAccount).isNull()
             assertThat((model.recents() as RecentsUM.Content).recipients.map { it.id }).containsExactly("iban-1")
             model.onDestroy()
@@ -1021,6 +1027,39 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             assertThat(model.bankContent().isAvailable).isFalse()
             verify(exactly = 1) { moneyAccountStatusSupplier(userWalletId, EUR) }
             verify(exactly = 0) { moneyAccountStatusSupplier(userWalletId, USD) }
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideEurSwapEntryModels")
+        fun `GIVEN EUR account WHEN a swap entry clicked THEN swap from its EURC pushed and on chain reported`(
+            testModel: EurSwapEntryModel,
+        ) {
+            // Arrange
+            every { moneyCurrencyFactory.create(userWalletId, EUR) } returns eurToken
+            moneyTokenRecentsFlow.value = listOf(recentTransfer())
+            val model = createModel(sourceAccount = eurSourceAccount)
+            val expectedRoute = SwapFeatureEntry(
+                userWalletId = userWalletId,
+                fromCryptoCurrency = eurToken,
+                screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = EUR),
+                toCryptoCurrency = testModel.expectedToCurrency,
+            )
+
+            // Act
+            testModel.click(model)
+
+            // Assert
+            verify(exactly = 1) { router.push(expectedRoute) }
+            verify(exactly = 1) {
+                analytics.send(
+                    MoneyAccountAnalyticsEvents.WithdrawOptionSelected(
+                        method = MoneyAccountAnalyticsEvents.WithdrawMethod.ON_CHAIN,
+                    ),
+                )
+            }
             model.onDestroy()
         }
 
@@ -1057,6 +1096,19 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             coVerify(exactly = 0) { getRecentBankAccountsUseCase(any(), any(), any()) }
             model.onDestroy()
         }
+
+        private fun provideEurSwapEntryModels(): List<EurSwapEntryModel> = listOf(
+            EurSwapEntryModel(
+                name = "within portfolio",
+                click = { it.swapSection().withinPortfolio.onClick() },
+                expectedToCurrency = null,
+            ),
+            EurSwapEntryModel(
+                name = "recent token",
+                click = { it.tokenRecents().onTokenClick(RECENT_CURRENCY_ID_VALUE) },
+                expectedToCurrency = recentTransfer().currency,
+            ),
+        )
 
         private fun provideBankSubtitleModels(): List<BankSubtitleModel> {
             val usRailsSubtitle = resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle)
@@ -1172,6 +1224,14 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         val click: (TangemPayWithdrawHubModel) -> Unit,
         val expectedEntry: BankWithdrawEntry,
     )
+
+    internal data class EurSwapEntryModel(
+        val name: String,
+        val click: (TangemPayWithdrawHubModel) -> Unit,
+        val expectedToCurrency: CryptoCurrency?,
+    ) {
+        override fun toString(): String = name
+    }
 
     internal data class SwapOptionModel(
         val sourceAccount: BankWithdrawSourceAccount,
