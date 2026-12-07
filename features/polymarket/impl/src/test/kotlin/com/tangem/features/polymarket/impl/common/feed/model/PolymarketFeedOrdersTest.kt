@@ -12,6 +12,8 @@ import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
+import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
+import com.tangem.features.polymarket.impl.crypto.model.cryptoWindowId
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PolymarketFeedOrdersTest {
@@ -88,6 +91,52 @@ internal class PolymarketFeedOrdersTest {
         // Assert
         assertThat(quickOrders.configuration).isNull()
         verify { router.push(PolymarketRoute.PlacePrediction(wallet, "event", "market", "token")) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN fast orders either way WHEN a crypto Up Down card outcome tapped THEN quick order opens as on iOS`(
+        fastOrders: Boolean,
+    ) {
+        // Arrange
+        val orders = createOrders(sports = false, fastOrders = fastOrders, soccerMatch = false)
+        val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
+        val event = createCryptoEvent(index = 1)
+        val windowEndMillis = event.cryptoWindow?.end?.toEpochMilli()
+
+        // Act
+        orders.buyInCryptoWindow(event, "market-1", "up-1")
+
+        // Assert
+        assertThat(quickOrders.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Buy(
+                    userWalletId = wallet,
+                    eventId = cryptoWindowId(1),
+                    marketId = "market-1",
+                    assetId = "up-1",
+                    closesAtMillis = windowEndMillis,
+                ),
+                eventTitle = "Bitcoin Up or Down 1",
+                windowEndMillis = windowEndMillis,
+            ),
+        )
+        verify(exactly = 0) { router.push(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN restricted region WHEN a crypto Up Down card outcome tapped THEN nothing opens`() {
+        // Arrange
+        val orders = createOrders(sports = false, fastOrders = true, soccerMatch = false, isRestricted = true)
+        val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
+
+        // Act
+        orders.buyInCryptoWindow(createCryptoEvent(index = 1), "market-1", "up-1")
+
+        // Assert
+        assertThat(quickOrders.configuration).isNull()
+        verify(exactly = 0) { router.push(any(), any()) }
+        verify { messages.send(regionRestrictionsMessage()) }
     }
 
     @Test
