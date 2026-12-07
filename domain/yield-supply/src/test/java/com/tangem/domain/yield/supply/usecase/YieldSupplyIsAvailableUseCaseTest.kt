@@ -18,13 +18,16 @@ class YieldSupplyIsAvailableUseCaseTest {
 
     private val repository: YieldSupplyRepository = mockk()
     private val wrappedNativeFactory: YieldSupplyWrappedNativeFactory = mockk()
+    private var isJointAccountYieldModeEnabled = false
     private val useCase = YieldSupplyIsAvailableUseCase(
         yieldSupplyRepository = repository,
         wrappedNativeFactory = wrappedNativeFactory,
+        isJointAccountYieldModeEnabled = { isJointAccountYieldModeEnabled },
     )
 
     @BeforeEach
     fun setUp() {
+        isJointAccountYieldModeEnabled = false
         every { wrappedNativeFactory.create(any()) } returns null
     }
 
@@ -57,7 +60,7 @@ class YieldSupplyIsAvailableUseCaseTest {
     }
 
     @Test
-    fun `GIVEN a joint account token WHEN invoke THEN yield is unavailable without asking the repository`() = runTest {
+    fun `GIVEN a joint account token and its Yield Mode off WHEN invoke THEN the repository is not asked`() = runTest {
         // Arrange
         val token = createToken(derivationPath = Network.DerivationPath.Joint(value = "m/44'/60'/888888'/0/0"))
 
@@ -67,6 +70,20 @@ class YieldSupplyIsAvailableUseCaseTest {
         // Assert
         assertThat(actual).isFalse()
         coVerify(exactly = 0) { repository.isYieldSupplySupported(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN a joint account token and its Yield Mode on WHEN invoke THEN the repository answers`() = runTest {
+        // Arrange
+        isJointAccountYieldModeEnabled = true
+        val token = createToken(derivationPath = Network.DerivationPath.Joint(value = "m/44'/60'/888888'/0/0"))
+        coEvery { repository.isYieldSupplySupported(WALLET_ID, token) } returns true
+
+        // Act
+        val actual = useCase(WALLET_ID, token)
+
+        // Assert
+        assertThat(actual).isTrue()
     }
 
     private fun createToken(derivationPath: Network.DerivationPath): CryptoCurrency.Token {
