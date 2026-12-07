@@ -40,7 +40,7 @@ internal suspend fun PreparedPrediction.toStatusRoute(
     side = params.side,
     userWalletId = params.userWalletId,
     positionId = positionId,
-    isPositionClosed = current.closesPosition(result = result),
+    shouldReturnToMainOnClose = params.shouldReturnToMainOnFullClose && current.closesPosition(result = result),
 )
 
 internal fun PlacePredictionUM.closesPosition(result: PlaceResultUM): Boolean {

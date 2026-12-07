@@ -43,7 +43,7 @@ internal class PlacePredictionStatusModel @Inject constructor(
     }
 
     override fun onCloseClick() {
-        if (params.isPositionClosed) {
+        if (params.shouldReturnToMainOnClose) {
             router.popTo(PolymarketRoute.Main(userWalletId = params.userWalletId))
         } else {
             router.pop()
