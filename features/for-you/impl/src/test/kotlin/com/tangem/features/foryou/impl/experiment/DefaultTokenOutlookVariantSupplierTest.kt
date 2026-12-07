@@ -8,27 +8,26 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.hashedStringValue
-import io.mockk.coEvery
-import io.mockk.coVerify
+import com.tangem.test.core.ProvideTestModels
+import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultTokenOutlookVariantSupplierTest {
 
     private val featureTogglesManager: FeatureTogglesManager = mockk()
     private val abTestsManager: ABTestsManager = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val walletId = UserWalletId("01")
-    private val userWallet = userWallet(walletId)
-    private val otherWallet = userWallet(UserWalletId("02"))
-    private val selectedWallet = MutableStateFlow<UserWallet?>(userWallet)
+    private val userWallet: UserWallet = mockk { every { walletId } returns UserWalletId("01") }
+    private val selectedWallet = MutableStateFlow<UserWallet?>(null)
     private val supplier = DefaultTokenOutlookVariantSupplier(
         featureTogglesManager,
         abTestsManager,
@@ -37,208 +36,75 @@ internal class DefaultTokenOutlookVariantSupplierTest {
 
     init {
         every { userWalletsListRepository.selectedUserWallet } returns selectedWallet
-        every { abTestsManager.hasFetchedVariants(any()) } returns true
     }
 
-    @Test
-    fun `GIVEN toggle on and treatment awaited WHEN isVariantB THEN true`() = runTest {
-        // Arrange
+    @BeforeEach
+    fun setUp() {
+        clearMocks(featureTogglesManager, abTestsManager)
+        selectedWallet.value = userWallet
+        every { abTestsManager.hasFetchedVariants(walletId.hashedStringValue) } returns true
         stubToggle(isEnabled = true)
-        stubAssignment(value = "treatment")
-        supplier.awaitAssignment()
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN toggle on and variants fetched WHEN isVariantB THEN true only for treatment`(model: VariantModel) {
+        // Arrange
+        every { abTestsManager.getCachedValue(AMPLITUDE_KEY) } returns model.cachedValue
 
         // Act
-        val actual = supplier.isVariantB
+        val actual = supplier.isVariantB()
 
         // Assert
-        assertThat(actual).isTrue()
+        assertThat(actual).isEqualTo(model.expected)
     }
 
     @Test
-    fun `GIVEN toggle on and control awaited WHEN isVariantB THEN false`() = runTest {
+    fun `GIVEN toggle off WHEN isVariantB THEN false without reading the experiment`() {
         // Arrange
-        stubToggle(isEnabled = true)
-        stubAssignment(value = "control")
-        supplier.awaitAssignment()
+        stubToggle(isEnabled = false)
 
         // Act
-        val actual = supplier.isVariantB
-
-        // Assert
-        assertThat(actual).isFalse()
-    }
-
-    @Test
-    fun `GIVEN nothing awaited yet WHEN isVariantB THEN false without reading the device cache`() {
-        // Arrange
-        stubToggle(isEnabled = true)
-
-        // Act
-        val actual = supplier.isVariantB
+        val actual = supplier.isVariantB()
 
         // Assert
         assertThat(actual).isFalse()
         verify(exactly = 0) { abTestsManager.getCachedValue(any()) }
-        verify(exactly = 0) { abTestsManager.peekValue(any()) }
     }
 
     @Test
-    fun `GIVEN treatment awaited WHEN next await falls back to control THEN the stale treatment is dropped`() =
-        runTest {
-            // Arrange
-            stubToggle(isEnabled = true)
-            stubAssignment(value = "treatment")
-            supplier.awaitAssignment()
-            stubAssignment(value = "control")
-
-            // Act
-            supplier.awaitAssignment()
-
-            // Assert
-            assertThat(supplier.isVariantB).isFalse()
-        }
-
-    @Test
-    fun `GIVEN treatment awaited WHEN another screen awaits the same wallet THEN the first answer is kept`() = runTest {
+    fun `GIVEN variants of the selected wallet not fetched yet WHEN isVariantB THEN control without exposure`() {
         // Arrange
-        stubToggle(isEnabled = true)
-        stubAssignment(value = "treatment")
-        supplier.awaitAssignment()
-        val pendingAssignment = CompletableDeferred<String>()
-        coEvery { abTestsManager.getValue(key = AMPLITUDE_KEY, defaultValue = "control") } coAnswers {
-            pendingAssignment.await()
-        }
+        every { abTestsManager.hasFetchedVariants(walletId.hashedStringValue) } returns false
 
         // Act
-        val awaiting = launch { supplier.awaitAssignment() }
-        runCurrent()
-        val duringAwait = supplier.isVariantB
-        pendingAssignment.complete("treatment")
-        awaiting.join()
-
-        // Assert
-        assertThat(duringAwait).isTrue()
-        assertThat(supplier.isVariantB).isTrue()
-    }
-
-    @Test
-    fun `GIVEN treatment awaited WHEN toggle turned off THEN false`() = runTest {
-        // Arrange
-        stubToggle(isEnabled = true)
-        stubAssignment(value = "treatment")
-        supplier.awaitAssignment()
-        stubToggle(isEnabled = false)
-
-        // Act
-        val actual = supplier.isVariantB
+        val actual = supplier.isVariantB()
 
         // Assert
         assertThat(actual).isFalse()
+        verify(exactly = 0) { abTestsManager.getCachedValue(any()) }
     }
 
     @Test
-    fun `GIVEN toggle off WHEN awaitAssignment THEN the experiment is not touched`() = runTest {
+    fun `GIVEN no selected wallet WHEN isVariantB THEN control without exposure`() {
         // Arrange
-        stubToggle(isEnabled = false)
-
-        // Act
-        supplier.awaitAssignment()
-
-        // Assert
-        coVerify(exactly = 0) { abTestsManager.getValue(any(), any(), any()) }
-        assertThat(supplier.isVariantB).isFalse()
-    }
-
-    @Test
-    fun `GIVEN variants of the selected wallet never arrive WHEN awaitAssignment THEN control without exposure`() =
-        runTest {
-            // Arrange
-            stubToggle(isEnabled = true)
-            stubAssignment(value = "treatment")
-            every { abTestsManager.hasFetchedVariants(walletId.hashedStringValue) } returns false
-
-            // Act
-            supplier.awaitAssignment()
-
-            // Assert
-            assertThat(supplier.isVariantB).isFalse()
-            coVerify(exactly = 0) { abTestsManager.getValue(any(), any(), any()) }
-        }
-
-    @Test
-    fun `GIVEN variants of the selected wallet arrive late WHEN awaitAssignment THEN the assignment is read`() =
-        runTest {
-            // Arrange
-            stubToggle(isEnabled = true)
-            stubAssignment(value = "treatment")
-            var fetched = false
-            every { abTestsManager.hasFetchedVariants(walletId.hashedStringValue) } answers { fetched }
-
-            // Act
-            val awaiting = launch { supplier.awaitAssignment() }
-            runCurrent()
-            fetched = true
-            awaiting.join()
-
-            // Assert
-            assertThat(supplier.isVariantB).isTrue()
-        }
-
-    @Test
-    fun `GIVEN no selected wallet WHEN awaitAssignment THEN control without exposure`() = runTest {
-        // Arrange
-        stubToggle(isEnabled = true)
-        stubAssignment(value = "treatment")
         selectedWallet.value = null
 
         // Act
-        supplier.awaitAssignment()
+        val actual = supplier.isVariantB()
 
         // Assert
-        assertThat(supplier.isVariantB).isFalse()
-        coVerify(exactly = 0) { abTestsManager.getValue(any(), any(), any()) }
+        assertThat(actual).isFalse()
+        verify(exactly = 0) { abTestsManager.getCachedValue(any()) }
     }
 
-    @Test
-    fun `GIVEN treatment awaited for one wallet WHEN another wallet is selected THEN false`() = runTest {
-        // Arrange
-        stubToggle(isEnabled = true)
-        stubAssignment(value = "treatment")
-        supplier.awaitAssignment()
+    private fun provideTestModels() = listOf(
+        VariantModel(cachedValue = "treatment", expected = true),
+        VariantModel(cachedValue = "control", expected = false),
+        VariantModel(cachedValue = null, expected = false),
+    )
 
-        // Act
-        selectedWallet.value = otherWallet
-
-        // Assert
-        assertThat(supplier.isVariantB).isFalse()
-    }
-
-    @Test
-    fun `GIVEN wallet switched while variants are awaited WHEN awaitAssignment THEN control without exposure`() =
-        runTest {
-            // Arrange
-            stubToggle(isEnabled = true)
-            stubAssignment(value = "treatment")
-            var fetched = false
-            every { abTestsManager.hasFetchedVariants(walletId.hashedStringValue) } answers { fetched }
-
-            // Act
-            val awaiting = launch { supplier.awaitAssignment() }
-            runCurrent()
-            selectedWallet.value = otherWallet
-            fetched = true
-            awaiting.join()
-
-            // Assert
-            assertThat(supplier.isVariantB).isFalse()
-            coVerify(exactly = 0) { abTestsManager.getValue(any(), any(), any()) }
-        }
-
-    private fun userWallet(id: UserWalletId): UserWallet = mockk { every { walletId } returns id }
-
-    private fun stubAssignment(value: String) {
-        coEvery { abTestsManager.getValue(key = AMPLITUDE_KEY, defaultValue = "control") } returns value
-    }
+    data class VariantModel(val cachedValue: String?, val expected: Boolean)
 
     private fun stubToggle(isEnabled: Boolean) {
         every {

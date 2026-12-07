@@ -7,17 +7,9 @@ package com.tangem.features.foryou
 interface TokenOutlookVariantSupplier {
 
     /**
-     * `true` when the feature toggle is on and the value [awaitAssignment] got for the selected wallet is the treatment
-     * group: the outlook shows the price block. A getter, so the answer follows the toggle and the selected wallet.
+     * `true` when the feature toggle is on and the selected wallet is in the treatment group: the outlook shows the
+     * price block. Reads the variant already on the device without waiting, tracking an exposure when it is assigned.
+     * While the toggle is off the experiment is not read at all.
      */
-    val isVariantB: Boolean
-
-    /**
-     * Waits a few seconds for the selected wallet's Amplitude variants and stores its assignment (reading it tracks an
-     * exposure). Returns at once while the feature toggle is off. With no wallet selected, when the variants don't
-     * arrive in time, or when another wallet gets selected meanwhile, nothing is stored and [isVariantB] stays `false`.
-     * Only the last stored assignment is kept, so after a wallet switch [isVariantB] is `false` until the next await for
-     * that wallet.
-     */
-    suspend fun awaitAssignment()
+    fun isVariantB(): Boolean
 }
