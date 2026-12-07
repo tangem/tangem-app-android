@@ -30,7 +30,7 @@ import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.R
-import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.matchPickPresentation
 import com.tangem.features.polymarket.impl.common.resolveMatchPick
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
@@ -253,7 +253,7 @@ internal class PolymarketSoccerModel @Inject constructor(
             held = positions.state.value,
             assetId = bet.assetId,
             market = market,
-            outcomePresentation = PolymarketOutcomePresentation(title = bet.outcome, accent = bet.accent),
+            outcomePresentation = matchPickPresentation(title = bet.outcome, accent = bet.accent),
         )
     }
 

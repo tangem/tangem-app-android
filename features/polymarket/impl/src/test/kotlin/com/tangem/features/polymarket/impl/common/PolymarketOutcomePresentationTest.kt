@@ -155,6 +155,31 @@ internal class PolymarketOutcomePresentationTest {
     }
 
     @Test
+    fun `GIVEN match card button with blank label WHEN match pick resolved THEN title is null and accent kept`() {
+        // Arrange
+        val card = twoWayCard().let { card ->
+            val content = card.content as PolymarketSoccerCard.Content.TwoWay
+            card.copy(content = PolymarketSoccerCard.Content.TwoWay(content.buttons.map { it.copy(label = " ") }))
+        }
+        val match = soccerEvent(cards = listOf(card))
+
+        // Act
+        val actual = match.resolveMatchPick(marketId = "moneyline", assetId = "right-asset")
+
+        // Assert
+        assertThat(actual).isEqualTo(PolymarketOutcomePresentation(title = null, accent = PolymarketOutcomeAccent.Error))
+    }
+
+    @Test
+    fun `GIVEN blank bet title WHEN match pick presentation built THEN title is null and accent kept`() {
+        // Act
+        val actual = matchPickPresentation(title = stringReference(""), accent = PolymarketOutcomeAccent.Info)
+
+        // Assert
+        assertThat(actual).isEqualTo(PolymarketOutcomePresentation(title = null, accent = PolymarketOutcomeAccent.Info))
+    }
+
+    @Test
     fun `GIVEN spreads position held under legacy asset id WHEN resolved THEN matches card button`() {
         // Arrange
         val match = soccerEvent(cards = listOf(spreadsCard(legacyLeftAssetId = "legacy-hul")))

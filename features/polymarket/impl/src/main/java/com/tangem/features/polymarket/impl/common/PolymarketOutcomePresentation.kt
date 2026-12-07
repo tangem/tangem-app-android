@@ -64,6 +64,12 @@ internal fun PolymarketSoccerCard.Button.title(key: PolymarketSoccerCard.Key, li
         PolymarketSoccerCard.ButtonSide.NO -> resourceReference(R.string.common_no)
     }
 
+internal fun matchPickPresentation(title: TextReference, accent: PolymarketOutcomeAccent) =
+    PolymarketOutcomePresentation(
+        title = title.takeUnless { it is TextReference.Str && it.value.isBlank() },
+        accent = accent,
+    )
+
 internal fun PolymarketSoccerEvent.resolveMatchPick(marketId: String, assetId: String): PolymarketOutcomePresentation? {
     for (tab in tabs) {
         for (card in tab.cards) {
@@ -181,7 +187,7 @@ private fun PolymarketSoccerCard.matchPick(marketId: String, assetId: String): P
     val (button, lineLabel) = buttons.find { (button, _) ->
         button.marketId == marketId && button.assetId == assetId
     } ?: return null
-    return PolymarketOutcomePresentation(
+    return matchPickPresentation(
         title = button.title(key = key, lineLabel = lineLabel),
         accent = button.side.toOutcomeAccent(),
     )
