@@ -6,7 +6,7 @@ internal data class EarnPickerHeroClip(val url: String, val frameSize: VideoFram
 
 internal object EarnPickerHeroVideo {
 
-    // TODO: remove with AND_20504_EARN_PRODUCT_HERO_VIDEOS_ENABLED: each product brings its own clip then
+    // TODO: remove with TWI_1869_GAUNTLET_VAULT_ENABLED: each product brings its own clip then
     val COMMON: EarnPickerHeroClip = EarnPickerHeroClip(
         url = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
             "hf-20260819-122837-8c76fe44-bd87-4241-b7bf-150f9f50fb45-compressed-1794559392823-5f362bca23ae.mp4",

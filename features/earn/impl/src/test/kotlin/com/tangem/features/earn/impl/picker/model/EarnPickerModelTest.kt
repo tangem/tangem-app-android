@@ -147,13 +147,13 @@ internal class EarnPickerModelTest {
     private lateinit var staking: PickerProduct
     private lateinit var vault: PickerProduct
 
-    private var isProductHeroVideosEnabled = false
+    private var isGauntletVaultEnabled = false
 
     @BeforeEach
     fun setUp() {
         clearMocks(router, uiMessageSender, urlOpener, analyticsEventHandler, overviewFetcher, summarySupplier, accountStatusListSupplier, accountStatusList)
         clearMocks(videoFactory, heroVideo, heroClipCache, depositCapacity)
-        isProductHeroVideosEnabled = false
+        isGauntletVaultEnabled = false
         coEvery { heroClipCache.download(any()) } returns Unit
         coEvery { depositCapacity.availableMax(any(), any(), any(), any()) } returns BigDecimal.ONE.right()
         mockkObject(CryptoCurrencyStatusOperations)
@@ -2343,7 +2343,7 @@ internal class EarnPickerModelTest {
         fun setUpClips() {
             clips.clear()
             clipStates.clear()
-            isProductHeroVideosEnabled = true
+            isGauntletVaultEnabled = true
             every { videoFactory.createRemote(any(), any(), any(), any(), any(), any()) } answers {
                 val url = secondArg<String>()
                 clips.getOrPut(url) {
@@ -2616,7 +2616,7 @@ internal class EarnPickerModelTest {
         @Test
         fun `GIVEN the toggle off WHEN a product with a clip is selected THEN the common clip is requested`() = runTest {
             // Arrange
-            isProductHeroVideosEnabled = false
+            isGauntletVaultEnabled = false
             val model = createProductModel()
 
             // Act
@@ -2656,8 +2656,7 @@ internal class EarnPickerModelTest {
         val registry = EarnProductsRegistry(products = products.toSet(), rateSources = emptySet())
         val cta = EarnPickerCta()
         val toggles = object : EarnFeatureToggles {
-            override val isGauntletVaultEnabled = false
-            override val isProductHeroVideosEnabled = this@EarnPickerModelTest.isProductHeroVideosEnabled
+            override val isGauntletVaultEnabled = this@EarnPickerModelTest.isGauntletVaultEnabled
         }
 
         return EarnPickerModel(

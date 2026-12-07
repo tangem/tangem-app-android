@@ -100,7 +100,7 @@ internal class EarnBannerModel @Inject constructor(
             }
             .launchIn(modelScope)
 
-        if (toggles.isProductHeroVideosEnabled) warmUpHeroClips()
+        if (toggles.isGauntletVaultEnabled) warmUpHeroClips()
     }
 
     fun onThemeChanged(isDarkTheme: Boolean) {

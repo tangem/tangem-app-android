@@ -196,7 +196,7 @@ internal class EarnPickerModel @Inject constructor(
             .onEach(::onSummariesFrame)
             .launchIn(modelScope)
 
-        if (toggles.isProductHeroVideosEnabled) {
+        if (toggles.isGauntletVaultEnabled) {
             combine(selectedId, isDarkTheme, ::heroClipOf)
                 .onEach(heroPlayer::show)
                 .launchIn(modelScope)

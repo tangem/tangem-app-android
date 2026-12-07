@@ -82,7 +82,7 @@ internal class EarnBannerModelTest {
     private val isBalanceHidden = MutableStateFlow(false)
 
     private var products: Set<EarnProduct> = setOf(lending, staking)
-    private var isProductHeroVideosEnabled = false
+    private var isGauntletVaultEnabled = false
 
     @BeforeEach
     fun setUp() {
@@ -96,7 +96,7 @@ internal class EarnBannerModelTest {
             heroClipCache,
         )
         products = setOf(lending, staking)
-        isProductHeroVideosEnabled = false
+        isGauntletVaultEnabled = false
         coEvery { heroClipCache.download(any()) } returns Unit
         frames.value = EarnOverviews.Empty
         productFrames.value = lendingAndStaking()
@@ -460,7 +460,7 @@ internal class EarnBannerModelTest {
 
         @BeforeEach
         fun setUpClips() {
-            isProductHeroVideosEnabled = true
+            isGauntletVaultEnabled = true
             products = setOf(lending.withVideo(lendingVideo), staking.withVideo(stakingVideo))
             frames.value = overviewsOf(activeCount = 0)
         }
@@ -524,7 +524,7 @@ internal class EarnBannerModelTest {
         @Test
         fun `GIVEN the toggle off WHEN the theme is reported THEN nothing is downloaded`() = runTest {
             // Arrange
-            isProductHeroVideosEnabled = false
+            isGauntletVaultEnabled = false
             val model = createModel()
 
             // Act
@@ -853,8 +853,7 @@ internal class EarnBannerModelTest {
                 dispatchers = dispatchers,
             ),
             toggles = object : EarnFeatureToggles {
-                override val isGauntletVaultEnabled = false
-                override val isProductHeroVideosEnabled = this@EarnBannerModelTest.isProductHeroVideosEnabled
+                override val isGauntletVaultEnabled = this@EarnBannerModelTest.isGauntletVaultEnabled
             },
         )
         advanceUntilIdle()
