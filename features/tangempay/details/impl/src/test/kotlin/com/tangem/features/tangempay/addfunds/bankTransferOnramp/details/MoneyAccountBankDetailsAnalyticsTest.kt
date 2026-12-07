@@ -66,6 +66,8 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
             LoadedModel(credentials = listOf(ACH), expectedParams = mapOf("currency" to "usd")),
             LoadedModel(credentials = listOf(SPEI), expectedParams = mapOf("currency" to "mxn")),
             LoadedModel(credentials = listOf(ACH, SPEI), expectedParams = emptyMap()),
+            LoadedModel(credentials = listOf(SEPA), expectedParams = mapOf("currency" to "eur")),
+            LoadedModel(credentials = listOf(ACH, SEPA), expectedParams = emptyMap()),
         )
     }
 
@@ -98,6 +100,7 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
             RouteModel(credentials = ACH, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = WIRE, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = SPEI, expectedCurrency = "mxn", expectedRail = "spei"),
+            RouteModel(credentials = SEPA, expectedCurrency = "eur", expectedRail = "sepa"),
         )
     }
 
@@ -122,6 +125,7 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
         private fun provideTestModels() = listOf(
             RouteModel(credentials = ACH, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = SPEI, expectedCurrency = "mxn", expectedRail = "spei"),
+            RouteModel(credentials = SEPA, expectedCurrency = "eur", expectedRail = "sepa"),
         )
     }
 
@@ -159,6 +163,17 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
             ),
             FieldModel(RequisiteField.BANK_NAME, ACH, expectedField = "bank_name", expectedCurrency = "usd"),
             FieldModel(RequisiteField.BANK_ADDRESS, ACH, expectedField = "bank_address", expectedCurrency = "usd"),
+            FieldModel(RequisiteField.IBAN, SEPA, expectedField = "iban", expectedCurrency = "eur"),
+            FieldModel(RequisiteField.BIC, SEPA, expectedField = "bic", expectedCurrency = "eur"),
+            FieldModel(RequisiteField.BENEFICIARY_NAME, SEPA, expectedField = "beneficiary", expectedCurrency = "eur"),
+            FieldModel(RequisiteField.BANK_NAME, SEPA, expectedField = "bank_name", expectedCurrency = "eur"),
+            FieldModel(RequisiteField.BANK_ADDRESS, SEPA, expectedField = "bank_address", expectedCurrency = "eur"),
+            FieldModel(
+                field = RequisiteField.PAYMENT_REFERENCE,
+                credentials = SEPA,
+                expectedField = "payment_reference",
+                expectedCurrency = "eur",
+            ),
         )
     }
 
@@ -181,5 +196,6 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
         val ACH = MockBankCredentials.bankCredentials(rail = "ACH")
         val WIRE = MockBankCredentials.bankCredentials(rail = "WIRE")
         val SPEI = MockBankCredentials.speiBankCredentials()
+        val SEPA = MockBankCredentials.sepaBankCredentials()
     }
 }

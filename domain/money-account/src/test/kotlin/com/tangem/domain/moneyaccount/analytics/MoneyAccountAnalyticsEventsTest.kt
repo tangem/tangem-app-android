@@ -120,6 +120,11 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("currency" to "mxn"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(currency = DepositCurrency.EUR),
+                expectedId = "[Cash Account] Add Funds Bank Details Shown",
+                expectedParams = mapOf("currency" to "eur"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(currency = null),
                 expectedId = "[Cash Account] Add Funds Bank Details Shown",
             ),
@@ -140,6 +145,14 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("route_state" to "active", "currency" to "mxn", "rail" to "spei"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened(
+                    currency = DepositCurrency.EUR,
+                    rail = DepositRail.SEPA,
+                ),
+                expectedId = "[Cash Account] Account Details Screen Opened",
+                expectedParams = mapOf("route_state" to "active", "currency" to "eur", "rail" to "sepa"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.DetailsFieldCopied(
                     field = "routing_number",
                     currency = DepositCurrency.USD,
@@ -153,9 +166,19 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("field" to "clabe", "currency" to "mxn"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.DetailsFieldCopied(field = "iban", currency = DepositCurrency.EUR),
+                expectedId = "[Cash Account] Details Field Copied",
+                expectedParams = mapOf("field" to "iban", "currency" to "eur"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.DetailsShared(currency = DepositCurrency.MXN),
                 expectedId = "[Cash Account] Details Shared",
                 expectedParams = mapOf("currency" to "mxn"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.DetailsShared(currency = DepositCurrency.EUR),
+                expectedId = "[Cash Account] Details Shared",
+                expectedParams = mapOf("currency" to "eur"),
             ),
             EventModel(
                 event = MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened(currency = null, rail = null),
@@ -439,13 +462,16 @@ internal class MoneyAccountAnalyticsEventsTest {
             RouteModel(credentials = ACH, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = WIRE, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = SPEI, expectedCurrency = "mxn", expectedRail = "spei"),
+            RouteModel(credentials = SEPA, expectedCurrency = "eur", expectedRail = "sepa"),
         )
 
         private fun provideRouteListModels() = listOf(
             RouteListModel(credentials = listOf(ACH), expectedCurrency = "usd"),
             RouteListModel(credentials = listOf(ACH, WIRE), expectedCurrency = "usd"),
             RouteListModel(credentials = listOf(SPEI), expectedCurrency = "mxn"),
+            RouteListModel(credentials = listOf(SEPA), expectedCurrency = "eur"),
             RouteListModel(credentials = listOf(ACH, SPEI), expectedCurrency = null),
+            RouteListModel(credentials = listOf(ACH, SEPA), expectedCurrency = null),
             RouteListModel(credentials = emptyList(), expectedCurrency = null),
         )
     }
@@ -546,6 +572,7 @@ internal class MoneyAccountAnalyticsEventsTest {
         val ACH = MockBankCredentials.bankCredentials(rail = "ACH")
         val WIRE = MockBankCredentials.bankCredentials(rail = "WIRE")
         val SPEI = MockBankCredentials.speiBankCredentials()
+        val SEPA = MockBankCredentials.sepaBankCredentials()
     }
 
     data class BandModel(val amount: BigDecimal, val expectedValue: String)
