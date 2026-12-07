@@ -89,7 +89,8 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 - The button shows the signer: card/hold signs with the owner only, plain with the session key only. A plain
   button that cannot sign falls back to the owner button and signs nothing.
 - The place button stays disabled until the signer is known, so its style never changes under a finger.
-- The signer is re-checked only while the screen is resumed: on resume and when a key operation starts or ends.
+- The signer is observed only while the screen is resumed, from the session key state service, refreshed on each
+  resume.
 - Signing uses the `PreparedPrediction` frozen at the tap, never the live screen: nothing may requote or reload
   the position under the signature, NFC pause/resume included.
 - REST quotes expire 30 s after receipt. Quick buys price the entered amount from the Market WebSocket
