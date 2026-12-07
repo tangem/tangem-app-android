@@ -31,9 +31,9 @@ object TangemPayCustomerStateConverter {
         val payment = convertPaymentAccount(value)
         val moneyUsd = convertMoneyAccountUsd(value)
         val moneyEur = convertMoneyAccountEur(value)
-        val paymentActivationStarted = payment.isActivationStarted()
-        val moneyActivationStarted = moneyUsd.isActivationStarted() || moneyEur?.isActivationStarted() == true
-        return if (paymentActivationStarted || moneyActivationStarted) {
+        val isPaymentActivationStarted = payment.isActivationStarted()
+        val isMoneyActivationStarted = moneyUsd.isActivationStarted() || moneyEur?.isActivationStarted() == true
+        return if (isPaymentActivationStarted || isMoneyActivationStarted) {
             TangemPayCustomerState.Accounts(
                 paymentAccount = payment,
                 moneyAccountUsd = moneyUsd,
