@@ -1,12 +1,14 @@
 package com.tangem.features.earn.flow.impl.analytics
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 
 internal enum class EarnFlowNotice { InsufficientBalance, InsufficientFee }
 
 internal class EarnFlowNoticeAnalytics(
     private val analyticsEventHandler: AnalyticsEventHandler,
-    private val category: String,
+    private val analytics: EarnProductAnalytics,
 ) {
 
     private var screen: EarnFlowScreen? = null
@@ -19,14 +21,13 @@ internal class EarnFlowNoticeAnalytics(
         this.screen = screen
         shown = current
         (current - previous).forEach { notice ->
-            analyticsEventHandler.send(
-                when (notice) {
-                    EarnFlowNotice.InsufficientBalance ->
-                        EarnFlowAnalyticsEvent.InsufficientBalance(category = category, screen = screen)
-                    EarnFlowNotice.InsufficientFee ->
-                        EarnFlowAnalyticsEvent.InsufficientFee(category = category, screen = screen)
-                },
-            )
+            val event = when (notice) {
+                EarnFlowNotice.InsufficientBalance ->
+                    EarnFlowAnalyticsEvent.InsufficientBalance(category = analytics.category, screen = screen)
+                EarnFlowNotice.InsufficientFee ->
+                    EarnFlowAnalyticsEvent.InsufficientFee(category = analytics.category, screen = screen)
+            }
+            analyticsEventHandler.send(event.withOfferParams(analytics))
         }
     }
 

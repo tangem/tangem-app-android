@@ -11,6 +11,7 @@ import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.common.extensions.toMapKey
 import com.tangem.core.error.ext.tangemError
+import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.domain.card.common.tangempay.TangemPayUtilities
 import com.tangem.domain.models.wallet.UserWallet
@@ -42,43 +43,47 @@ internal class TangemPayHotSdkManager @Inject constructor(
                 unlockHotWallet = unlockHotWallet,
                 extendedPublicKey = getExtendedPublicKey(unlockHotWallet = unlockHotWallet),
             )
-            val (seedKey, moneyAccountKey) = deriveMoneyAccountKey(unlockHotWallet = unlockHotWallet)
-
             TangemPayInitialData(
                 initialCredentials = initialCredentials,
-                moneyAccountDerivedKeys = moneyAccountDerivedKeys(
-                    seedKey = seedKey,
-                    extendedPublicKey = moneyAccountKey,
+                moneyAccountDerivedKeys = deriveMoneyAccountKeys(
+                    unlockHotWallet = unlockHotWallet,
+                    derivationPaths = TangemPayUtilities.moneyAccountDerivationPaths,
                 ),
             )
         }
 
-    suspend fun produceMoneyAccountData(hotWallet: UserWallet.Hot): Either<Throwable, MoneyAccountActivationData> =
-        withUnlockedHotWallet(hotWallet) { unlockHotWallet ->
-            val (seedKey, extendedPublicKey) = deriveMoneyAccountKey(unlockHotWallet = unlockHotWallet)
+    suspend fun produceMoneyAccountData(
+        hotWallet: UserWallet.Hot,
+        derivationPath: DerivationPath,
+    ): Either<Throwable, MoneyAccountActivationData> = withUnlockedHotWallet(hotWallet) { unlockHotWallet ->
+        val derivedKeys = deriveMoneyAccountKeys(
+            unlockHotWallet = unlockHotWallet,
+            derivationPaths = listOf(derivationPath),
+        )
+        val extendedPublicKey = derivedKeys.values.single().getValue(derivationPath)
 
-            val customerWalletKey = getExtendedPublicKey(unlockHotWallet = unlockHotWallet)
-            val initialCredentials = authorize(
-                hotWallet = hotWallet,
-                unlockHotWallet = unlockHotWallet,
-                extendedPublicKey = customerWalletKey,
-            )
+        val customerWalletKey = getExtendedPublicKey(unlockHotWallet = unlockHotWallet)
+        val initialCredentials = authorize(
+            hotWallet = hotWallet,
+            unlockHotWallet = unlockHotWallet,
+            extendedPublicKey = customerWalletKey,
+        )
 
-            val address = TangemPayUtilities.generateAddressFromExtendedKey(extendedPublicKey)
-            val content = TangemPayUtilities.moneyAccountDepositAddressMessage(depositAddress = address)
-            val signature = getSignature(
-                unlockHotWallet = unlockHotWallet,
-                hash = TangemPayUtilities.hashPersonalMessage(content.toByteArray(Charsets.UTF_8)),
-                extendedPublicKey = customerWalletKey,
-            )
+        val address = TangemPayUtilities.generateAddressFromExtendedKey(extendedPublicKey)
+        val content = TangemPayUtilities.moneyAccountDepositAddressMessage(depositAddress = address)
+        val signature = getSignature(
+            unlockHotWallet = unlockHotWallet,
+            hash = TangemPayUtilities.hashPersonalMessage(content.toByteArray(Charsets.UTF_8)),
+            extendedPublicKey = customerWalletKey,
+        )
 
-            MoneyAccountActivationData(
-                address = address,
-                signature = signature,
-                derivedKeys = moneyAccountDerivedKeys(seedKey = seedKey, extendedPublicKey = extendedPublicKey),
-                initialCredentials = initialCredentials,
-            )
-        }
+        MoneyAccountActivationData(
+            address = address,
+            signature = signature,
+            derivedKeys = derivedKeys,
+            initialCredentials = initialCredentials,
+        )
+    }
 
     suspend fun getWithdrawalSignature(
         hotWallet: UserWallet.Hot,
@@ -128,35 +133,28 @@ internal class TangemPayHotSdkManager @Inject constructor(
         )
     }
 
-    private suspend fun Raise<Throwable>.deriveMoneyAccountKey(
+    private suspend fun Raise<Throwable>.deriveMoneyAccountKeys(
         unlockHotWallet: UnlockHotWallet,
-    ): Pair<ByteArrayKey, ExtendedPublicKey> {
+        derivationPaths: List<DerivationPath>,
+    ): Map<ByteArrayKey, ExtendedPublicKeysMap> {
         val response = tangemHotSdk.derivePublicKey(
             unlockHotWallet = unlockHotWallet,
             request = DeriveWalletRequest(
                 requests = listOf(
                     DeriveWalletRequest.Request(
                         curve = TangemPayUtilities.curve,
-                        paths = listOf(TangemPayUtilities.moneyAccountDerivationPath),
+                        paths = derivationPaths,
                     ),
                 ),
             ),
         )
         val curveResponse = response.responses.firstOrNull { it.curve == TangemPayUtilities.curve }
             ?: raise(TangemPayActivationError.MissingWallet.tangemError)
-        val extendedPublicKey = curveResponse.publicKeys[TangemPayUtilities.moneyAccountDerivationPath]
-            ?: raise(TangemPayActivationError.MissingWallet.tangemError)
+        val extendedPublicKeys = derivationPaths.associateWith { derivationPath ->
+            curveResponse.publicKeys[derivationPath] ?: raise(TangemPayActivationError.MissingWallet.tangemError)
+        }
 
-        return curveResponse.seedKey.publicKey.toMapKey() to extendedPublicKey
-    }
-
-    private fun moneyAccountDerivedKeys(
-        seedKey: ByteArrayKey,
-        extendedPublicKey: ExtendedPublicKey,
-    ): Map<ByteArrayKey, ExtendedPublicKeysMap> {
-        return mapOf(
-            seedKey to ExtendedPublicKeysMap(mapOf(TangemPayUtilities.moneyAccountDerivationPath to extendedPublicKey)),
-        )
+        return mapOf(curveResponse.seedKey.publicKey.toMapKey() to ExtendedPublicKeysMap(extendedPublicKeys))
     }
 
     private suspend fun Raise<Throwable>.getExtendedPublicKey(unlockHotWallet: UnlockHotWallet): ExtendedPublicKey {

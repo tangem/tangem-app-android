@@ -70,6 +70,8 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.util.Locale
 import com.tangem.core.res.R as CoreResR
@@ -88,6 +90,7 @@ internal class YieldSupplyModelTest {
     private val getTokenStatusUseCase: YieldSupplyGetTokenStatusUseCase = mockk()
     private val isAvailableUseCase: YieldSupplyIsAvailableUseCase = mockk()
     private val activateUseCase: YieldSupplyActivateUseCase = mockk()
+    private val deactivateUseCase: YieldSupplyDeactivateUseCase = mockk()
     private val enterStatusUseCase: YieldSupplyEnterStatusUseCase = mockk()
     private val yieldSupplyRepository: YieldSupplyRepository = mockk(relaxed = true)
     private val enterStatusFlowUseCase: YieldSupplyEnterStatusFlowUseCase = mockk()
@@ -125,6 +128,7 @@ internal class YieldSupplyModelTest {
         coEvery { getTokenStatusUseCase(any()) } returns marketToken(isActive = true).right()
         coEvery { isBoostPromoEnabledUseCase(any(), any()) } returns false.right()
         coEvery { activateUseCase(any(), any(), any()) } returns true.right()
+        coEvery { deactivateUseCase(any(), any()) } returns true.right()
         coEvery { minAmountUseCase(any(), any()) } returns BigDecimal("5").right()
         every { getDustMinAmountUseCase(any(), any(), any()) } returns BigDecimal("0.1")
         every { yieldSupplyRepository.getTokenProtocolPendingStatus(any(), any()) } returns null
@@ -517,8 +521,8 @@ internal class YieldSupplyModelTest {
 
     @Test
     fun `GIVEN two distinct emissions WHEN model created THEN protocol status sent only on the first`() = runTest {
-        // Arrange — both emissions active and distinct; the once-only compareAndSet must fire sendInfo on the first
-        // only. If the guard were removed, the second emission would activate again.
+        // Arrange — first emission active, second exited; the once-only compareAndSet must fire sendInfo on the first
+        // only. If the guard were removed, the second emission would deactivate.
         val firstList: AccountStatusList = mockk()
         val secondList: AccountStatusList = mockk()
         every { accountStatusListSupplier(userWalletId) } returns flowOf(firstList, secondList)
@@ -526,10 +530,7 @@ internal class YieldSupplyModelTest {
             status(isActive = true, amount = BigDecimal.TEN, effectiveProtocolBalance = BigDecimal.TEN).some(),
             firstList,
         )
-        stubStatus(
-            status(isActive = true, amount = BigDecimal.ONE, effectiveProtocolBalance = BigDecimal.ONE).some(),
-            secondList,
-        )
+        stubStatus(status(isActive = false, isInitialized = true, amount = BigDecimal.ONE).some(), secondList)
 
         // Act
         createModel()
@@ -537,6 +538,7 @@ internal class YieldSupplyModelTest {
 
         // Assert — activate fired once (first emission); the guard suppressed the second
         coVerify(exactly = 1) { activateUseCase(userWalletId, token, SOURCE_ADDRESS) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -565,6 +567,7 @@ internal class YieldSupplyModelTest {
         assertThat(model.uiStateLegacy.value).isEqualTo(YieldSupplyUM.Initial)
         coVerify(exactly = 0) { getTokenStatusUseCase(any()) }
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -595,6 +598,7 @@ internal class YieldSupplyModelTest {
 
         // Assert
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @ParameterizedTest
@@ -639,14 +643,21 @@ internal class YieldSupplyModelTest {
             coVerify(exactly = 2) { yieldModuleStatusFetcher(any()) }
         }
 
-    @Test
-    fun `GIVEN inactive yield on first emission WHEN model created THEN protocol status not sent`() = runTest {
+    @ParameterizedTest
+    @MethodSource("protocolStatusModels")
+    fun `GIVEN position on first emission WHEN model created THEN its state is mirrored to the backend`(
+        model: ProtocolStatusModel,
+    ) = runTest {
+        // Arrange
+        stubStatus(status(isActive = model.isActive, isInitialized = model.isInitialized).some())
+
         // Act
         createModel()
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
+        coVerify(exactly = model.expectedActivateCalls) { activateUseCase(userWalletId, token, SOURCE_ADDRESS) }
+        coVerify(exactly = model.expectedDeactivateCalls) { deactivateUseCase(token, SOURCE_ADDRESS) }
     }
 
     @Test
@@ -663,6 +674,7 @@ internal class YieldSupplyModelTest {
 
         // Assert
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -680,10 +692,11 @@ internal class YieldSupplyModelTest {
             coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
         }
 
-    @Test
-    fun `GIVEN cached status WHEN status emitted THEN protocol status not sent`() = runTest {
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN cached status WHEN status emitted THEN protocol status not sent`(isActive: Boolean) = runTest {
         // Arrange
-        stubStatus(status(isActive = true, networkSource = StatusSource.CACHE).some())
+        stubStatus(status(isActive = isActive, isInitialized = true, networkSource = StatusSource.CACHE).some())
 
         // Act
         createModel()
@@ -691,6 +704,7 @@ internal class YieldSupplyModelTest {
 
         // Assert
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -731,6 +745,7 @@ internal class YieldSupplyModelTest {
 
         // Assert
         coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
     }
 
     @Test
@@ -984,6 +999,7 @@ internal class YieldSupplyModelTest {
         yieldSupplyGetTokenStatusUseCase = getTokenStatusUseCase,
         yieldSupplyIsAvailableUseCase = isAvailableUseCase,
         yieldSupplyActivateUseCase = activateUseCase,
+        yieldSupplyDeactivateUseCase = deactivateUseCase,
         yieldSupplyEnterStatusUseCase = enterStatusUseCase,
         yieldSupplyRepository = yieldSupplyRepository,
         yieldSupplyEnterStatusFlowUseCase = enterStatusFlowUseCase,
@@ -1016,6 +1032,7 @@ internal class YieldSupplyModelTest {
     private fun status(
         currency: CryptoCurrency = token,
         isActive: Boolean = false,
+        isInitialized: Boolean = isActive,
         isAllowedToSpend: Boolean = true,
         amount: BigDecimal = BigDecimal.TEN,
         effectiveProtocolBalance: BigDecimal? = BigDecimal.ONE,
@@ -1033,7 +1050,7 @@ internal class YieldSupplyModelTest {
                 YieldSupplyContribution(
                     status = YieldSupplyStatus(
                         isActive = isActive,
-                        isInitialized = true,
+                        isInitialized = isInitialized,
                         isAllowedToSpend = isAllowedToSpend,
                         effectiveProtocolBalance = effectiveProtocolBalance,
                     ),
@@ -1118,7 +1135,38 @@ internal class YieldSupplyModelTest {
         )
     }
 
+    data class ProtocolStatusModel(
+        val isActive: Boolean,
+        val isInitialized: Boolean,
+        val expectedActivateCalls: Int,
+        val expectedDeactivateCalls: Int,
+    )
+
     private companion object {
         const val SOURCE_ADDRESS = "0x1111111111111111111111111111111111111111"
+
+        @JvmStatic
+        fun protocolStatusModels() = listOf(
+            ProtocolStatusModel(
+                isActive = true,
+                isInitialized = true,
+                expectedActivateCalls = 1,
+                expectedDeactivateCalls = 0,
+            ),
+            // Entered and left: initialized stays set on-chain
+            ProtocolStatusModel(
+                isActive = false,
+                isInitialized = true,
+                expectedActivateCalls = 0,
+                expectedDeactivateCalls = 1,
+            ),
+            // Never entered
+            ProtocolStatusModel(
+                isActive = false,
+                isInitialized = false,
+                expectedActivateCalls = 0,
+                expectedDeactivateCalls = 0,
+            ),
+        )
     }
 }

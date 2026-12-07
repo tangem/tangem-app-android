@@ -322,6 +322,92 @@ internal class DeriveCurrencyAndOwnerKeysUseCaseTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class GetMissingDerivations {
+
+        @Test
+        fun `GIVEN currency and joint paths missing WHEN getMissingDerivations THEN merged paths returned`() = runTest {
+            // Arrange
+            coEvery { derivationsRepository.findMissingDerivations(userWalletId, currencies) } returns
+                mapOf(currencySeedKey to listOf(currencyPath))
+            coEvery { jointOwnerKeysRepository.findMissingOwnerKeyDerivations(userWalletId) } returns
+                mapOf(jointSeedKey to listOf(jointPath))
+
+            // Act
+            val actual = useCase.getMissingDerivations(userWalletId, currencies)
+
+            // Assert
+            assertThat(actual.getOrNull()).isEqualTo(
+                mapOf(currencySeedKey to listOf(currencyPath), jointSeedKey to listOf(jointPath)),
+            )
+            coVerify(exactly = 0) { derivationsRepository.derivePublicKeys(userWalletId = any(), derivations = any()) }
+        }
+
+        @Test
+        fun `GIVEN lookup throws WHEN getMissingDerivations THEN returns the error`() = runTest {
+            // Arrange
+            val error = IllegalStateException("lookup failed")
+            coEvery { derivationsRepository.findMissingDerivations(userWalletId, currencies) } throws error
+
+            // Act
+            val actual = useCase.getMissingDerivations(userWalletId, currencies)
+
+            // Assert
+            assertThat(actual.leftOrNull()).isEqualTo(error)
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class StoreDerivedKeys {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN keys from a tap WHEN storeDerivedKeys THEN stored AND outcome reported`(model: StoreModel) =
+            runTest {
+                // Arrange
+                coEvery { derivationsRepository.storeDerivedKeys(userWalletId, model.derivedKeys) } returns Unit
+
+                // Act
+                val actual = useCase.storeDerivedKeys(userWalletId, model.derivedKeys)
+
+                // Assert
+                assertThat(actual.getOrNull()).isEqualTo(model.expected)
+                coVerify(exactly = 1) { derivationsRepository.storeDerivedKeys(userWalletId, model.derivedKeys) }
+            }
+
+        @Test
+        fun `GIVEN storing throws WHEN storeDerivedKeys THEN returns the error`() = runTest {
+            // Arrange
+            val error = IllegalStateException("save failed")
+            val keys = mapOf(currencySeedKey to ExtendedPublicKeysMap(mapOf(currencyPath to derivedKey)))
+            coEvery { derivationsRepository.storeDerivedKeys(userWalletId, keys) } throws error
+
+            // Act
+            val actual = useCase.storeDerivedKeys(userWalletId, keys)
+
+            // Assert
+            assertThat(actual.leftOrNull()).isEqualTo(error)
+        }
+
+        private fun provideTestModels() = listOf(
+            StoreModel(
+                derivedKeys = mapOf(currencySeedKey to ExtendedPublicKeysMap(mapOf(currencyPath to derivedKey))),
+                expected = DerivationOutcome.DERIVED,
+            ),
+            StoreModel(
+                derivedKeys = mapOf(currencySeedKey to ExtendedPublicKeysMap(emptyMap())),
+                expected = DerivationOutcome.NOTHING_DERIVED,
+            ),
+        )
+    }
+
+    internal data class StoreModel(
+        val derivedKeys: Map<ByteArrayKey, ExtendedPublicKeysMap>,
+        val expected: DerivationOutcome,
+    )
+
     internal data class HasMissingKeysModel(
         val currencyDerivations: Map<ByteArrayKey, List<DerivationPath>> = emptyMap(),
         val jointDerivations: Map<ByteArrayKey, List<DerivationPath>> = emptyMap(),

@@ -216,9 +216,7 @@ internal class MoneyAccountDetailsModelTest {
             detailsModel.uiState.value.onAddFundsClick()
 
             // Assert
-            assertThat(openedSheets).containsExactly(
-                MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = model.expectedDepositAddress),
-            )
+            assertThat(openedSheets).containsExactly(usdAddFundsOptions(depositAddress = model.expectedDepositAddress))
             verify(exactly = 1) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsClicked>()) }
             detailsModel.onDestroy()
         }
@@ -237,7 +235,7 @@ internal class MoneyAccountDetailsModelTest {
 
                 // Assert
                 assertThat(openedSheets).containsExactly(
-                    MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                    usdAddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
                 )
                 verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsClicked>()) }
                 model.onDestroy()
@@ -262,7 +260,7 @@ internal class MoneyAccountDetailsModelTest {
                 // Assert
                 assertThat(openedBeforeDelay).isEmpty()
                 assertThat(openedSheets).containsExactly(
-                    MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                    usdAddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
                 )
                 model.onDestroy()
             }
@@ -315,7 +313,7 @@ internal class MoneyAccountDetailsModelTest {
 
             // Assert
             assertThat(openedSheets).containsExactly(
-                MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                usdAddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
                 null,
                 MoneyAccountDetailsNavigation.Receive(receiveConfig()),
             ).inOrder()
@@ -423,17 +421,39 @@ internal class MoneyAccountDetailsModelTest {
             model.uiState.value.onAddFundsClick()
 
             // Act
-            model.onBankDetailsClick()
+            model.onBankDetailsClick(TangemPayProduct.BANKING_ACCOUNT)
 
             // Assert
             assertThat(openedSheets).containsExactly(
-                MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                usdAddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
                 null,
             ).inOrder()
-            verify(exactly = 1) { router.push(MoneyAccountDetailsRoute.BankDetails(), any()) }
+            verify(exactly = 1) {
+                router.push(MoneyAccountDetailsRoute.BankDetails(product = TangemPayProduct.BANKING_ACCOUNT), any())
+            }
             verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown>()) }
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN EUR options sheet WHEN bank details clicked THEN EUR account details opened`() =
+            runTest {
+                // Arrange
+                val model = createModel(activeAccount(balance = balance()))
+                advanceUntilIdle()
+
+                // Act
+                model.onBankDetailsClick(TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+                // Assert
+                verify(exactly = 1) {
+                    router.push(
+                        MoneyAccountDetailsRoute.BankDetails(product = TangemPayProduct.BANKING_ACCOUNT_EUR),
+                        any(),
+                    )
+                }
+                model.onDestroy()
+            }
 
         @Test
         fun `GIVEN bank details loaded WHEN reported THEN sheet replaced by details screen and bank details event sent`() =
@@ -1920,6 +1940,11 @@ internal class MoneyAccountDetailsModelTest {
     private fun supportEmailType() = FeedbackEmailType.TangemPay.MoneyAccountRequest(
         walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
         customerId = CUSTOMER_ID,
+    )
+
+    private fun usdAddFundsOptions(depositAddress: String?) = MoneyAccountDetailsNavigation.AddFundsOptions(
+        depositAddress = depositAddress,
+        product = TangemPayProduct.BANKING_ACCOUNT,
     )
 
     private fun MoneyAccountDetailsModel.menuItem(title: TextReference) =

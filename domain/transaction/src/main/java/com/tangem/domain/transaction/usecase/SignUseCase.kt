@@ -8,7 +8,7 @@ import com.tangem.blockchain.common.Wallet
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.models.TwinKey
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.models.network.Network
@@ -96,7 +96,7 @@ class SignUseCase(
 
     private fun getColdSigner(userWallet: UserWallet.Cold): TransactionSigner {
         val card = userWallet.scanResponse.card
-        val isCardNotBackedUp = card.backupStatus?.isActive != true && !card.isTangemTwins
+        val isCardNotBackedUp = card.backupStatus?.isActive != true && !userWallet.cardTypesResolver.isTangemTwins()
 
         return cardSdkConfigRepository.getCommonSigner(
             cardId = card.cardId.takeIf { isCardNotBackedUp },

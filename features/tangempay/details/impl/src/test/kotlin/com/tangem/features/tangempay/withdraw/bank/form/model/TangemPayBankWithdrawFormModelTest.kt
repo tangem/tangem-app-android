@@ -5,6 +5,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
 import com.tangem.domain.models.wallet.UserWalletId
@@ -55,7 +56,11 @@ internal class TangemPayBankWithdrawFormModelTest : TangemPayModelTestBase() {
     private val draft = MutableStateFlow(BankWithdrawDraft(entry = BankWithdrawEntry.NewPersonal))
     private val savedAccounts = MutableStateFlow<List<BankAccount>>(emptyList())
     private val paymentAccount = BankWithdrawSourceAccount.Payment(UserWalletId("011"))
-    private val moneyAccount = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+    private val moneyAccount = BankWithdrawSourceAccount.Money(
+        UserWalletId("011"),
+        productInstanceId = "instance-1",
+        currency = MoneyAccountCurrency.USD,
+    )
 
     private val fields = persistentListOf(
         BankWithdrawFormField.AccountNumber,

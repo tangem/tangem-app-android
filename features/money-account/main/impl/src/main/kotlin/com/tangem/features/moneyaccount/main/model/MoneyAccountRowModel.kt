@@ -17,6 +17,7 @@ import com.tangem.core.ui.message.modalMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_28
 import com.tangem.core.ui.res.generated.icons.ic_heart_broken_28
+import com.tangem.core.ui.res.generated.icons.ic_lightning_28
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
@@ -110,6 +111,28 @@ internal class MoneyAccountRowModel @Inject constructor(
             }
             secondaryButton {
                 text = resourceReference(R.string.common_got_it)
+            }
+        }
+
+        uiMessageSender.send(modal)
+    }
+
+    override fun onMoneyAccountCompleteVerificationClicked() {
+        if (!moneyAccountFeatureToggles.isEurEnabled) {
+            onMoneyAccountActivatingClicked()
+            return
+        }
+
+        val modal = modalMessage {
+            status {
+                variant = TangemModalStatus.Variant.Warning
+                title = resourceReference(R.string.money_account_main_status_dialog_action_required_title)
+                description = resourceReference(R.string.money_account_main_status_dialog_action_required_description)
+                glyph(Icons.ic_lightning_28)
+            }
+            primaryButton {
+                text = resourceReference(R.string.tangempay_kyc_additional_info_button)
+                onClick { }
             }
         }
 

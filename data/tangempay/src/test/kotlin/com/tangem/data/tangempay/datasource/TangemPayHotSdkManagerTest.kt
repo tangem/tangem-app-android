@@ -5,18 +5,24 @@ import com.tangem.common.card.EllipticCurve
 import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.extensions.hexToBytes
+import com.tangem.common.extensions.toMapKey
 import com.tangem.common.extensions.toHexString
 import com.tangem.crypto.CryptoUtils
 import com.tangem.crypto.CryptoUtils.generatePublicKey
 import com.tangem.crypto.Secp256k1
+import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.domain.card.common.tangempay.TangemPayUtilities
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.datasource.TangemPayRemoteDataSource
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.tangempay.error.TangemPayActivationError
 import com.tangem.domain.tangempay.error.TangemPayCardScanError
+import com.tangem.domain.tangempay.model.TangemPayAuthChallenge
+import com.tangem.domain.tangempay.model.TangemPayAuthSession
+import com.tangem.domain.tangempay.model.TangemPayAuthTokens
 import com.tangem.domain.wallets.hot.HotWalletAccessor
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.model.DataToSign
@@ -31,6 +37,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import com.tangem.operations.derivation.ExtendedPublicKeysMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -55,6 +62,7 @@ internal class TangemPayHotSdkManagerTest {
     private val hotWalletId = HotWalletId(value = "hotWalletId", authType = HotWalletId.AuthType.Password)
     private val hotWallet: UserWallet.Hot = mockk {
         every { hotWalletId } returns this@TangemPayHotSdkManagerTest.hotWalletId
+        every { walletId } returns UserWalletId("011")
     }
     private val unlockHotWallet: UnlockHotWallet = mockk()
 
@@ -207,6 +215,107 @@ internal class TangemPayHotSdkManagerTest {
             coVerify(exactly = 1) { hotWalletAccessor.clearContextualUnlock(hotWalletId) }
         }
 
+    @Test
+    fun `GIVEN unlocked wallet WHEN produceInitialData THEN USD and EUR money account keys derived`() = runTest {
+        // Arrange
+        val usdPath = DerivationPath("m/44'/60'/999998'/0/0")
+        val eurPath = DerivationPath("m/44'/60'/999997'/0/0")
+        val usdKey = extendedKey(seed = 4)
+        val eurKey = extendedKey(seed = 6)
+        val moneyAccountKeysRequest = DeriveWalletRequest(
+            requests = listOf(
+                DeriveWalletRequest.Request(curve = TangemPayUtilities.curve, paths = listOf(usdPath, eurPath)),
+            ),
+        )
+        coEvery { hotWalletAccessor.getContextualUnlock(hotWalletId) } returns unlockHotWallet
+        coEvery { tangemHotSdk.derivePublicKey(unlockHotWallet, moneyAccountKeysRequest) } returns
+            DerivedPublicKeyResponse(
+                responses = listOf(
+                    DerivedPublicKeyResponse.ResponseEntry(
+                        curve = TangemPayUtilities.curve,
+                        seedKey = derivedExtendedPublicKey,
+                        publicKeys = mapOf(usdPath to usdKey, eurPath to eurKey),
+                    ),
+                ),
+            )
+        stubAuthorization()
+
+        // Act
+        val actual = manager.produceInitialData(hotWallet = hotWallet)
+
+        // Assert
+        assertThat(actual.getOrNull()!!.moneyAccountDerivedKeys).isEqualTo(
+            mapOf(
+                derivedExtendedPublicKey.publicKey.toMapKey() to
+                    ExtendedPublicKeysMap(mapOf(usdPath to usdKey, eurPath to eurKey)),
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN EUR derivation path WHEN produceMoneyAccountData THEN key derived and stored at that path`() =
+        runTest {
+            // Arrange
+            val eurPath = DerivationPath("m/44'/60'/999997'/0/0")
+            val seedKey = derivedExtendedPublicKey
+            val eurKey = extendedKey(seed = 4)
+            val eurKeyRequest = DeriveWalletRequest(
+                requests = listOf(DeriveWalletRequest.Request(curve = TangemPayUtilities.curve, paths = listOf(eurPath))),
+            )
+            coEvery { hotWalletAccessor.getContextualUnlock(hotWalletId) } returns unlockHotWallet
+            coEvery { tangemHotSdk.derivePublicKey(unlockHotWallet, eurKeyRequest) } returns DerivedPublicKeyResponse(
+                responses = listOf(
+                    DerivedPublicKeyResponse.ResponseEntry(
+                        curve = TangemPayUtilities.curve,
+                        seedKey = seedKey,
+                        publicKeys = mapOf(eurPath to eurKey),
+                    ),
+                ),
+            )
+            stubAuthorization()
+
+            // Act
+            val actual = manager.produceMoneyAccountData(hotWallet = hotWallet, derivationPath = eurPath)
+
+            // Assert
+            val data = actual.getOrNull()!!
+            assertThat(data.address).isEqualTo(TangemPayUtilities.generateAddressFromExtendedKey(eurKey))
+            assertThat(data.derivedKeys).isEqualTo(
+                mapOf(seedKey.publicKey.toMapKey() to ExtendedPublicKeysMap(mapOf(eurPath to eurKey))),
+            )
+            coVerify(exactly = 0) {
+                tangemHotSdk.derivePublicKey(
+                    unlockHotWallet,
+                    match { request -> request.requests.any { DerivationPath("m/44'/60'/999998'/0/0") in it.paths } },
+                )
+            }
+        }
+
+    private fun extendedKey(seed: Int) = ExtendedPublicKey(
+        publicKey = generatePublicKey(ByteArray(KEY_SIZE) { seed.toByte() }, EllipticCurve.Secp256k1, compressed = true),
+        chainCode = ByteArray(KEY_SIZE) { (seed + 1).toByte() },
+    )
+
+    private fun stubAuthorization() {
+        val dataToSign = slot<List<DataToSign>>()
+        coEvery { tangemHotSdk.derivePublicKey(unlockHotWallet, tangemPayKeyRequest) } returns
+            derivedTangemPayKey(derivedExtendedPublicKey)
+        coEvery { tangemPayAuthRemoteDataSource.getCustomerWalletAuthChallenge(any(), any()) } returns
+            Either.Right(TangemPayAuthChallenge(challenge = "nonce", session = TangemPayAuthSession("session")))
+        coEvery { tangemPayAuthRemoteDataSource.getTokenWithCustomerWallet(any(), any(), any()) } returns
+            Either.Right(AUTH_TOKENS)
+        coEvery { tangemHotSdk.signHashes(unlockHotWallet, capture(dataToSign)) } answers {
+            val hash = dataToSign.captured.single().hashes.single()
+            listOf(
+                SignedData(
+                    curve = TangemPayUtilities.curve,
+                    derivationPath = TangemPayUtilities.customDerivationPath,
+                    signatures = listOf(Secp256k1.ecdsaSignDigest(hash, derivedPrivateKey)),
+                ),
+            )
+        }
+    }
+
     private fun derivedTangemPayKey(extendedPublicKey: ExtendedPublicKey) = DerivedPublicKeyResponse(
         responses = listOf(
             DerivedPublicKeyResponse.ResponseEntry(
@@ -221,5 +330,11 @@ internal class TangemPayHotSdkManagerTest {
         const val HASH = "FFAA"
         const val KEY_SIZE = 32
         const val WITHDRAWAL_HASH = "0x1c8aff950685c2ed4bc3174f3472287b56d9517b9c948127319a09a7a36deac8"
+        val AUTH_TOKENS = TangemPayAuthTokens(
+            accessToken = "access",
+            expiresAt = 1L,
+            refreshToken = "refresh",
+            refreshExpiresAt = 2L,
+        )
     }
 }

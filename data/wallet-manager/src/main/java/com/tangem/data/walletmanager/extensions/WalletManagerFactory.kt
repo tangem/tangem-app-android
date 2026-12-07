@@ -10,7 +10,6 @@ import com.tangem.common.extensions.toMapKey
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.domain.card.common.TapWorkarounds.hasOldStyleDerivation
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.configs.CardConfig
 import com.tangem.domain.card.configs.Wallet2CardConfig
@@ -25,7 +24,7 @@ fun WalletManagerFactory.makeWalletManagerForApp(
 ): WalletManager? {
     val card = scanResponse.card
     val cardConfig = CardConfig.createConfig(card)
-    if (card.isTestCard && blockchain.getTestnetVersion() == null) return null
+    if (scanResponse.cardTypesResolver.isTestCard() && blockchain.getTestnetVersion() == null) return null
     val supportedCurves = blockchain.getSupportedCurves()
 
     val wallets = card.wallets.filter { wallet -> supportedCurves.contains(wallet.curve) }
@@ -36,7 +35,7 @@ fun WalletManagerFactory.makeWalletManagerForApp(
     ) ?: return null
 
     val environmentBlockchain =
-        if (card.isTestCard) requireNotNull(blockchain.getTestnetVersion()) else blockchain
+        if (scanResponse.cardTypesResolver.isTestCard()) requireNotNull(blockchain.getTestnetVersion()) else blockchain
 
     val seedKey = wallet.extendedPublicKey
     val secondTwinPublicKey = scanResponse.secondTwinPublicKey
@@ -134,7 +133,7 @@ private fun getDerivationParams(card: CardDTO): DerivationParams? {
 }
 
 fun WalletManagerFactory.makePrimaryWalletManager(scanResponse: ScanResponse): WalletManager? {
-    val blockchain = if (scanResponse.card.isTestCard) {
+    val blockchain = if (scanResponse.cardTypesResolver.isTestCard()) {
         scanResponse.cardTypesResolver.getBlockchain().getTestnetVersion() ?: return null
     } else {
         scanResponse.cardTypesResolver.getBlockchain()

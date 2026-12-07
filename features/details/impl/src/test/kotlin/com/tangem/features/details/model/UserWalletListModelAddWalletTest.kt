@@ -4,7 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.SignIn
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.wallets.analytics.Settings
@@ -12,6 +11,7 @@ import com.tangem.domain.wallets.usecase.ApplyUserWalletListSortingUseCase
 import com.tangem.domain.wallets.usecase.UnlockWalletUseCase
 import com.tangem.features.details.utils.UserWalletSaver
 import com.tangem.features.wallet.utils.UserWalletsFetcher
+import com.tangem.features.welcome.analytics.ExternalSignInAnalyticsEvents
 import com.tangem.test.core.getEmittedValues
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
@@ -38,6 +38,9 @@ internal class UserWalletListModelAddWalletTest {
     private val userWalletSaver: UserWalletSaver = mockk(relaxUnitFun = true)
     private val unlockWalletUseCase: UnlockWalletUseCase = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val signInAnalyticsEvents: ExternalSignInAnalyticsEvents = mockk {
+        every { buttonAddWallet(AnalyticsParam.ScreensSources.Settings) } returns ADD_WALLET_EVENT
+    }
     private val applyUserWalletListSortingUseCase: ApplyUserWalletListSortingUseCase = mockk()
 
     @BeforeEach
@@ -70,7 +73,7 @@ internal class UserWalletListModelAddWalletTest {
 
         // Assert
         assertThat(sheetRequests).containsExactly(Unit)
-        assertThat(sentEvents()).containsExactly(SignIn.ButtonAddWallet(AnalyticsParam.ScreensSources.Settings))
+        assertThat(sentEvents()).containsExactly(ADD_WALLET_EVENT)
         verify(exactly = 0) { router.push(any()) }
 
         model.onDestroy()
@@ -123,7 +126,13 @@ internal class UserWalletListModelAddWalletTest {
             userWalletSaver = userWalletSaver,
             unlockWalletUseCase = unlockWalletUseCase,
             analyticsEventHandler = analyticsEventHandler,
+            signInAnalyticsEvents = signInAnalyticsEvents,
+            unlockWalletErrorHandler = mockk(relaxed = true),
             applyUserWalletListSortingUseCase = applyUserWalletListSortingUseCase,
         )
+    }
+
+    private companion object {
+        val ADD_WALLET_EVENT = AnalyticsEvent(category = "Sign In", event = "Button - Add Wallet")
     }
 }

@@ -44,6 +44,7 @@ import com.tangem.features.earn.flow.impl.ui.state.EarnConfirmUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnResultUM
 import com.tangem.features.earn.product.api.analytics.EarnAnalyticsPercent
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.analytics.toAnalyticsApy
 import com.tangem.features.earn.product.api.analytics.toAnalyticsValue
 import com.tangem.features.earn.product.api.product.EarnRowInfo
@@ -166,7 +167,7 @@ internal class EarnFlowModel @Inject constructor(
 
     private val noticeAnalytics = EarnFlowNoticeAnalytics(
         analyticsEventHandler = analyticsEventHandler,
-        category = params.flowProduct.analytics.category,
+        analytics = params.flowProduct.analytics,
     )
 
     private var feeJob: Job? = null
@@ -817,12 +818,14 @@ internal class EarnFlowModel @Inject constructor(
 
     private fun sendFlowEvent(event: (category: String, type: EarnTxType) -> EarnFlowAnalyticsEvent) {
         val type = txType ?: return
-        analyticsEventHandler.send(event(params.flowProduct.analytics.category, type))
+        val analytics = params.flowProduct.analytics
+        analyticsEventHandler.send(event(analytics.category, type).withOfferParams(analytics))
     }
 
     private fun launchFlowEvent(event: suspend (category: String, type: EarnTxType) -> EarnFlowAnalyticsEvent) {
         val type = txType ?: return
-        modelScope.launch { analyticsEventHandler.send(event(params.flowProduct.analytics.category, type)) }
+        val analytics = params.flowProduct.analytics
+        modelScope.launch { analyticsEventHandler.send(event(analytics.category, type).withOfferParams(analytics)) }
     }
 
     private fun showSessionError(error: EarnSessionError) {

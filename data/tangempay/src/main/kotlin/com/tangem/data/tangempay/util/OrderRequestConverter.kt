@@ -48,7 +48,11 @@ internal object OrderRequestConverter :
                 customerWalletAddress = address,
                 chainId = request.chainId,
             )
-            is CustomerOrderRequest.AccountIssueBanking -> OrderRequest.BankingAccountIssue(
+            is CustomerOrderRequest.AccountIssueBankingUsd -> OrderRequest.RainBankingAccountIssue(
+                depositAddress = request.depositCredentials.address,
+                signature = request.depositCredentials.signature,
+            )
+            is CustomerOrderRequest.AccountIssueBankingEur -> OrderRequest.MoonpayBankingAccountIssue(
                 depositAddress = request.depositCredentials.address,
                 signature = request.depositCredentials.signature,
             )

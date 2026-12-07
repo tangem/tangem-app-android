@@ -16,7 +16,6 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.decompose.ComposableContentComponent
-import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
@@ -87,7 +86,7 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
             context = childByContext(componentContext = componentContext, router = innerRouter),
             params = TangemPayBankTransferOnrampDetailsComponent.Params(
                 userWalletId = params.userWalletId,
-                product = TangemPayProduct.BANKING_ACCOUNT,
+                product = config.product,
                 preloadedCredentials = config.bankCredentials,
             ),
         )
@@ -97,6 +96,7 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
                 sourceAccount = BankWithdrawSourceAccount.Money(
                     userWalletId = params.userWalletId,
                     productInstanceId = config.productInstanceId,
+                    currency = params.currency,
                 ),
             ),
         )

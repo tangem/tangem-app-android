@@ -93,10 +93,18 @@ data class OrderRequest(
 
     @Serializable
     @SerialName("ACCOUNT_ISSUE_BANKING_RAIN")
-    data class BankingAccountIssue(
+    data class RainBankingAccountIssue(
         @SerialName("deposit_address") val depositAddress: String,
         @SerialName("signature") val signature: String,
         @SerialName("specification_name") val specificationName: String = "SP_000012",
+    ) : Data
+
+    @Serializable
+    @SerialName("ACCOUNT_ISSUE_BANKING_MOONPAY")
+    data class MoonpayBankingAccountIssue(
+        @SerialName("deposit_address") val depositAddress: String,
+        @SerialName("signature") val signature: String,
+        @SerialName("specification_name") val specificationName: String = "SP_000013",
     ) : Data
 
     @Serializable

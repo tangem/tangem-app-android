@@ -2045,6 +2045,11 @@
   <string name="money_account_banner_proceed">Proceed</string>
   <string name="money_account_close_account">Close account</string>
   <string name="money_account_eur_disclaimer">Tangem Pay is not a bank. Account details are provided by MoonPay. Funds are held as EURC, not as bank deposits.</string>
+  <string name="money_account_eur_disclaimer_fees">%1$s are deducted from your fiat payment. The remaining fiat is converted into stablecoins at the exchange rate shown at %2$s at the timestamp that your fiat has arrived into your virtual account.</string>
+  <string name="money_account_eur_disclaimer_fees_link">Fees</string>
+  <string name="money_account_eur_disclaimer_powered_by">This service is Powered by %s</string>
+  <string name="money_account_eur_disclaimer_risk">Buying or selling crypto-assets can be risky. Once broadcast to the blockchain, a crypto-asset transfer is irreversible. %s.</string>
+  <string name="money_account_eur_disclaimer_whitepaper">EURC: %s</string>
   <string name="money_account_eur_main_name">EUR account</string>
   <string name="money_account_eur_main_status_active">SEPA</string>
   <string name="money_account_eur_main_status_dialog_accept_terms_action">Agree</string>
@@ -2099,13 +2104,17 @@
   <string name="money_account_onboarding_transfers_card_caption">Money in. Money out.</string>
   <string name="money_account_onboarding_transfers_card_subtitle">with dedicated account details</string>
   <string name="money_account_onboarding_transfers_card_title">Send and receive fiat payments</string>
+  <string name="money_account_powered_by">Powered by %s</string>
   <string name="money_account_send_bank_transfer_unavailable">Unavailable</string>
   <string name="money_account_send_conversion">Conversion</string>
+  <string name="money_account_send_fees_banking_fee">Banking Fee (%s)</string>
   <string name="money_account_send_fees_deducted">Fees are deducted before conversion</string>
   <string name="money_account_send_fees_footer">Fees include %s service\ncharge and estimated network fee</string>
   <string name="money_account_send_fees_network">%s network</string>
+  <string name="money_account_send_fees_network_fee">Network Fee</string>
   <string name="money_account_send_fees_title">Fees</string>
   <string name="money_account_send_fees_total">Total</string>
+  <string name="money_account_send_fees_transaction_fee">Transaction Fee (%s)</string>
   <string name="money_account_send_network_fee_note">Fees include an estimated %s network fee,\nwhich may vary with network activity</string>
   <string name="money_account_send_pay_button">Pay %s</string>
   <string name="money_account_send_rate_lock">Rate lock for %s</string>
@@ -3670,6 +3679,7 @@
   <string name="tangempay_available_balance">Available balance</string>
   <string name="tangempay_bank_transfer_creating_description">Usually takes up to 5 minutes. In rare cases, up to 48 hours</string>
   <string name="tangempay_bank_transfer_creating_title">Creating your account details</string>
+  <string name="tangempay_bank_transfer_details_banking_fee">Banking fee</string>
   <string name="tangempay_bank_transfer_details_conversion_notice">Received %s will be converted to USD</string>
   <string name="tangempay_bank_transfer_details_daily_deposits">Daily deposits</string>
   <string name="tangempay_bank_transfer_details_daily_deposits_hint">If you want to deposit more than %s – contact support</string>
@@ -3679,9 +3689,13 @@
   <string name="tangempay_bank_transfer_details_fee_header">Deposit methods and fees</string>
   <string name="tangempay_bank_transfer_details_first_party_notice">Send only from a bank account in your own name. Transfers from other people may be returned</string>
   <string name="tangempay_bank_transfer_details_limitations">Limitations</string>
+  <string name="tangempay_bank_transfer_details_limits">Limits</string>
   <string name="tangempay_bank_transfer_details_minimum_deposit">Minimum deposit</string>
+  <string name="tangempay_bank_transfer_details_processing_time">Processing time</string>
+  <string name="tangempay_bank_transfer_details_processing_time_sepa">within 1-3 business days</string>
   <string name="tangempay_bank_transfer_details_rate_disclaimer">Indicative rate. A deposit is credited at the rate on the day it arrives.</string>
   <string name="tangempay_bank_transfer_details_reference_warning">Include the reference in the transfer. Without it, the deposit may not be credited</string>
+  <string name="tangempay_bank_transfer_details_transaction_fee">Transaction fee</string>
   <string name="tangempay_bank_transfer_failed_title">Failed to create account details</string>
   <string name="tangempay_bank_transfer_fee_ach">ACH</string>
   <string name="tangempay_bank_transfer_fee_error_subtitle">Tap to reload</string>
@@ -4194,6 +4208,7 @@
     <item quantity="other">%d business days</item>
   </plurals>
   <string name="tangempay_withdraw_bank_eta_same_business_day">Same business day</string>
+  <string name="tangempay_withdraw_bank_eta_sepa">1-3 business days</string>
   <string name="tangempay_withdraw_bank_eta_within_minutes">Within minutes</string>
   <string name="tangempay_withdraw_bank_field_account_number">Account number</string>
   <string name="tangempay_withdraw_bank_field_bank_address_line1">Bank address line 1</string>

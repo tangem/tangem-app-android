@@ -17,6 +17,7 @@ import com.tangem.features.earn.product.api.navigation.EarnFlowOpener
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnLegal
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.Deposit
 import com.tangem.features.earn.product.api.session.Withdraw
@@ -71,6 +72,30 @@ internal class EarnFlowParamsFactoryTest {
         val expected = OfferIds(params = offerId, flowProduct = offerId)
         assertThat(OfferIds(params = actual.product.productId, flowProduct = actual.flowProduct.productId))
             .isEqualTo(expected)
+    }
+
+    @Test
+    fun `GIVEN route of an offer WHEN create THEN flow product carries the analytics of that offer`() {
+        // Arrange
+        val withOfferAnalytics = object : EarnProduct by lending {
+            override val id: EarnProductId = EarnProductId("multi")
+            override val hasVariants: Boolean = true
+            override fun analytics(params: EarnProduct.Params): EarnProductAnalytics =
+                lending.analytics.copy(params = mapOf("Vault" to requireNotNull(params.productId.variant)))
+        }
+        val factory = EarnFlowParamsFactory(
+            EarnProductsRegistry(products = setOf(lending, withOfferAnalytics), rateSources = emptySet()),
+        )
+        val offerId = EarnProductId.offer(productKey = withOfferAnalytics.id.value, variant = "second")
+        val route = EarnFlowRoute(productId = offerId, action = Deposit())
+
+        // Act
+        val actual = requireNotNull(factory.create(route = route, entry = entry, callback = callback))
+
+        // Assert
+        assertThat(actual.flowProduct.analytics).isEqualTo(
+            EarnProductAnalytics(category = "ETH Lending", product = "Lending", params = mapOf("Vault" to "second")),
+        )
     }
 
     @Test

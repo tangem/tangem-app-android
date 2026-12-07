@@ -34,6 +34,11 @@ class VirtualAccountRequisitesBottomSheetPageObject(semanticsProvider: Semantics
         useUnmergedTree = true
     }
 
+    val limitationsTitle: KNode = child {
+        hasText(getResourceString(CoreResR.string.tangempay_bank_transfer_details_limitations))
+        useUnmergedTree = true
+    }
+
     val minimumDepositTitle: KNode = child {
         hasTestTag(VirtualAccountRequisitesBottomSheetTestTags.MINIMUM_DEPOSIT_TITLE)
         useUnmergedTree = true
@@ -51,6 +56,11 @@ class VirtualAccountRequisitesBottomSheetPageObject(semanticsProvider: Semantics
 
     val swiftWarning: KNode = child {
         hasText(getResourceString(CoreResR.string.tangempay_bank_transfer_swift_warning))
+        useUnmergedTree = true
+    }
+
+    fun textContaining(text: String): KNode = child {
+        hasText(text, substring = true)
         useUnmergedTree = true
     }
 

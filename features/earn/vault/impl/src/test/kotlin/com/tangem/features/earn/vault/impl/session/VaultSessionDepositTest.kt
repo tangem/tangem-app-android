@@ -18,6 +18,8 @@ import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
+import com.tangem.features.earn.product.api.analytics.EarnTxAnalyticsEvent
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.session.EarnAmount
 import com.tangem.features.earn.product.api.session.EarnSessionError
 import com.tangem.features.earn.product.api.session.EarnSigningStep
@@ -44,6 +46,7 @@ import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -196,7 +199,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         // Act
         session.execute(verified).test {
             // Assert
-            assertThat(awaitItem()).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()))
+            assertThat(awaitItem()).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, DEPOSIT_TX))
             val sent = awaitItem() as EarnSigningStep.Sent
             assertThat(sent.ref.id).isEqualTo("0xdeposit")
             assertThat(sent.ref.productId).isEqualTo(params.productId)
@@ -217,6 +220,112 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         }
         coVerify(exactly = 1) { vaultFetcher(any()) }
     }
+
+    @Test
+    fun `GIVEN sent batch WHEN execute THEN Signed and Submitted go out and the ref carries the deposit analytics`() =
+        runTest {
+            // Arrange
+            coEvery { usdValuation.bucket(currency, amount) } returns "1K-5K"
+            val session = createSession()
+            val verified = verifiedPlan(session)
+            coEvery { sender.send(userWallet, currency.network, batch, steps) } returns Either.Right(
+                listOf(VaultSentTransaction(type = EarnVaultStepType.DEPOSIT, txHash = "0xdeposit")),
+            )
+
+            // Act
+            val actual = session.execute(verified).toList()
+
+            // Assert
+            val expectedTx = EarnTxAnalytics(
+                params = mapOf("Transaction Type" to "Deposit"),
+                confirmedParams = mapOf("Amount Bucket" to "1K-5K"),
+            )
+            assertThat(actual.first()).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, expectedTx))
+            assertThat(actual.filterIsInstance<EarnSigningStep.Sent>().single().ref.analytics).isEqualTo(expectedTx)
+            verifyOrder {
+                analyticsEventHandler.send(
+                    EarnTxAnalyticsEvent.TransactionSigned("Vault", expectedTx).withOfferParams(OFFER_ANALYTICS),
+                )
+                analyticsEventHandler.send(
+                    EarnTxAnalyticsEvent.TransactionSubmitted("Vault", expectedTx).withOfferParams(OFFER_ANALYTICS),
+                )
+            }
+            verify(exactly = 2) { analyticsEventHandler.send(any()) }
+        }
+
+    @Test
+    fun `GIVEN the user declines signing WHEN execute THEN only Sign Cancelled goes out`() = runTest {
+        // Arrange
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, batch, steps) } returns
+            Either.Left(VaultSendError.Signing(SendTransactionError.UserCancelledError))
+
+        // Act
+        session.execute(verified).toList()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                EarnTxAnalyticsEvent.SignCancelled("Vault", DEPOSIT_TX).withOfferParams(OFFER_ANALYTICS),
+            )
+        }
+        verify(exactly = 1) { analyticsEventHandler.send(any()) }
+    }
+
+    @Test
+    fun `GIVEN the first step failed to broadcast WHEN execute THEN Transaction Failed with the step error code`() =
+        runTest {
+            // Arrange
+            val session = createSession()
+            val verified = verifiedPlan(session)
+            coEvery { sender.send(userWallet, currency.network, batch, steps) } returns Either.Left(
+                VaultSendError.StepFailed(
+                    sent = emptyList(),
+                    failedStep = EarnVaultStepType.DEPOSIT,
+                    error = SendTransactionError.NetworkError(message = "nonce too low", code = null),
+                ),
+            )
+
+            // Act
+            session.execute(verified).toList()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    EarnTxAnalyticsEvent.TransactionFailed("Vault", DEPOSIT_TX, "NetworkError: null")
+                        .withOfferParams(OFFER_ANALYTICS),
+                )
+            }
+            verify(exactly = 1) { analyticsEventHandler.send(any()) }
+        }
+
+    @Test
+    fun `GIVEN a step failed after others were sent WHEN execute THEN Transaction Failed with the step error code`() =
+        runTest {
+            // Arrange
+            val session = createSession()
+            val verified = verifiedPlan(session)
+            coEvery { sender.send(userWallet, currency.network, batch, steps) } returns Either.Left(
+                VaultSendError.StepFailed(
+                    sent = listOf(VaultSentTransaction(type = EarnVaultStepType.APPROVE, txHash = "0xapprove")),
+                    failedStep = EarnVaultStepType.DEPOSIT,
+                    error = SendTransactionError.NetworkError(message = "nonce too low", code = null),
+                ),
+            )
+
+            // Act
+            session.execute(verified).toList()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    EarnTxAnalyticsEvent.TransactionFailed("Vault", DEPOSIT_TX, "NetworkError: null")
+                        .withOfferParams(OFFER_ANALYTICS),
+                )
+            }
+            verify(exactly = 1) { analyticsEventHandler.send(any()) }
+        }
 
     @Test
     fun `GIVEN wrap and approve sent and deposit failed WHEN execute THEN partly sent with deposit texts`() =
@@ -240,7 +349,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
 
             // Assert
             assertThat(actual).containsExactly(
-                EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
+                EarnSigningStep.AwaitingConfirmation(null, DEPOSIT_TX),
                 EarnSigningStep.PartlySent(
                     lastSentHash = "0xapprove",
                     title = resourceReference(R.string.common_something_went_wrong),
@@ -268,7 +377,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
 
         // Assert
         assertThat(actual).hasSize(2)
-        assertThat(actual[0]).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()))
+        assertThat(actual[0]).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, DEPOSIT_TX))
         assertThat((actual[1] as EarnSigningStep.Failed).error)
             .isInstanceOf(SendTransactionError.UnknownError::class.java)
         coVerify(exactly = 1) { vaultFetcher(any()) }
@@ -301,7 +410,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         // Act
         session.execute(verified).test {
             // Assert
-            assertThat(awaitItem()).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()))
+            assertThat(awaitItem()).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, DEPOSIT_TX))
             assertThat(awaitItem()).isEqualTo(EarnSigningStep.Failed(error))
             awaitComplete()
         }
@@ -464,7 +573,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         userWalletId = userWallet.walletId,
         currencyId = currency.id,
         createdAt = now,
-        analytics = EarnTxAnalytics(),
+        analytics = DEPOSIT_TX,
     )
 
     @Nested
