@@ -83,14 +83,10 @@ private fun detailsStateCases(positive: Content.Data): Map<String, Content> = li
     "Pending" to positive.copy(
         notice = Notice.Pending,
         information = positive.information.copy(status = resourceReference(R.string.prediction_positions_pending)),
-        onClosePositionClick = null,
-        onBuyMoreClick = null,
     ),
     "Disputed" to positive.copy(
         notice = Notice.Disputed,
         information = positive.information.copy(status = resourceReference(R.string.prediction_positions_disputed)),
-        onClosePositionClick = null,
-        onBuyMoreClick = null,
     ),
     "Unknown status" to positive.copy(
         information = positive.information.copy(status = resourceReference(R.string.prediction_positions_unknown)),

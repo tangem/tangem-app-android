@@ -61,6 +61,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -1135,11 +1136,16 @@ internal class PolymarketPositionDetailsModelTest {
     }
 
     @Test
-    fun `GIVEN loaded position WHEN pull to refresh returns null THEN keeps shown position without closing`() =
+    fun `GIVEN loaded position WHEN pull to refresh returns null persistently THEN reloads and pops screen`() =
         runModelTest {
             // Arrange
             coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
                 position.right(),
+                null.right(),
+                null.right(),
+                null.right(),
+                null.right(),
+                null.right(),
                 null.right(),
             )
             val model = createModel(isPhaseTwoEnabled = true)
@@ -1148,12 +1154,138 @@ internal class PolymarketPositionDetailsModelTest {
 
             // Act
             model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { router.pop() }
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh returns null briefly THEN reload recovers position`() =
+        runModelTest {
+            // Arrange
+            val updated = position.copy(size = BigDecimal("10"))
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                null.right(),
+                null.right(),
+                updated.right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
             runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
 
             // Assert
             verify(exactly = 0) { router.pop() }
-            assertThat(model.data().summary.currentValue).isEqualTo(stringReference("$9.97"))
+            assertThat(model.data().metrics.quantity).isEqualTo(stringReference("10"))
             assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `GIVEN pull to refresh already in flight WHEN pulled again THEN ignores duplicate refresh`() =
+        runModelTest {
+            // Arrange
+            val release = CompletableDeferred<Unit>()
+            coEvery { repository.getPosition(addresses, position.id) } returns position.right()
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+            coEvery { repository.getPosition(addresses, position.id) } coAnswers {
+                release.await()
+                position.copy(currentValue = BigDecimal("12.00")).right()
+            }
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            release.complete(Unit)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { repository.getPosition(addresses, position.id) }
+            assertThat(model.data().summary.currentValue).isEqualTo(stringReference("$12.00"))
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `GIVEN screen is loading WHEN pulled to refresh THEN ignores pull`() = runModelTest {
+        // Arrange
+        val release = CompletableDeferred<Unit>()
+        coEvery { repository.getPosition(addresses, position.id) } coAnswers {
+            release.await()
+            position.right()
+        }
+        val model = createModel(isPhaseTwoEnabled = true)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        runCurrent()
+        val refreshingWhileLoading = model.uiState.value.pullToRefreshConfig.isRefreshing
+        release.complete(Unit)
+        runCurrent()
+
+        // Assert
+        assertThat(refreshingWhileLoading).isFalse()
+        coVerify(exactly = 1) { repository.getPosition(addresses, position.id) }
+    }
+
+    @Test
+    fun `GIVEN indexing loop active after resume WHEN pulled to refresh THEN does not cancel indexing retries`() =
+        runModelTest {
+            // Arrange
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+            model.onPause()
+            val updated = position.copy(size = BigDecimal("25"))
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                updated.right(),
+            )
+
+            // Act
+            model.onResume()
+            runCurrent()
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            val refreshingDuringIndexing = model.uiState.value.pullToRefreshConfig.isRefreshing
+            advanceTimeBy(PolymarketConst.POSITION_INDEXING_RETRY_MILLIS + 1)
+            runCurrent()
+
+            // Assert
+            assertThat(refreshingDuringIndexing).isFalse()
+            assertThat(model.data().metrics.quantity).isEqualTo(stringReference("25"))
+            coVerify(exactly = 3) { repository.getPosition(addresses, position.id) }
+        }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh keeps same event THEN updates event and keeps buy routable`() =
+        runModelTest {
+            // Arrange
+            val refreshedEvent = createEvent(markets = listOf(createMarket())).copy(title = "Refreshed event")
+            coEvery { getEvent(wallet, "event") } returnsMany listOf(
+                createEvent(markets = listOf(createMarket())).right(),
+                refreshedEvent.right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+            requireNotNull(model.data().onBuyMoreClick).invoke()
+
+            // Assert
+            assertThat(model.data().event?.title).isEqualTo(stringReference("Refreshed event"))
+            verify(exactly = 1) { router.push(any<PolymarketRoute.PlacePrediction>(), any()) }
         }
 
     @Test

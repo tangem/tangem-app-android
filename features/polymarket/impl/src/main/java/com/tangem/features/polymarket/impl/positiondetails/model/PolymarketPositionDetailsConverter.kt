@@ -92,11 +92,7 @@ internal class PolymarketPositionDetailsConverter :
                 },
             ),
             phaseTwo = phaseTwo(position = position, outcomeAccent = outcomeAccent),
-            notice = when (position.resolutionStatus) {
-                PolymarketResolutionStatus.PENDING_RESOLUTION, PolymarketResolutionStatus.PROPOSED -> Notice.Pending
-                PolymarketResolutionStatus.DISPUTED -> Notice.Disputed
-                else -> null
-            },
+            notice = position.statusNotice(),
         )
     }
 
@@ -245,7 +241,11 @@ internal val PolymarketPosition.Open.isMarketTradable: Boolean
 internal val PolymarketPosition.Open.canClosePosition: Boolean
     get() = marketId != null && size.signum() > 0
 
+internal fun PolymarketPosition.Open.statusNotice(): Notice? = when (resolutionStatus) {
+    PolymarketResolutionStatus.PENDING_RESOLUTION, PolymarketResolutionStatus.PROPOSED -> Notice.Pending
+    PolymarketResolutionStatus.DISPUTED -> Notice.Disputed
+    else -> null
+}
+
 internal val PolymarketPosition.Open.hasStatusNotice: Boolean
-    get() = resolutionStatus == PolymarketResolutionStatus.PENDING_RESOLUTION ||
-        resolutionStatus == PolymarketResolutionStatus.PROPOSED ||
-        resolutionStatus == PolymarketResolutionStatus.DISPUTED
+    get() = statusNotice() != null

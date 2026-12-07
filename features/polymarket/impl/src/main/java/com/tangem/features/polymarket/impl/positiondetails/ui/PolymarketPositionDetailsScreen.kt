@@ -265,9 +265,14 @@ private fun PolymarketPositionDetailsScreenPreview(
 private fun PolymarketPositionDetailsPhaseTwoPreview(
     @PreviewParameter(PolymarketPositionDetailsPreviewProvider::class) content: Content,
 ) {
+    val phaseTwoContent = if (content is Content.Data && content.notice != null) {
+        content.copy(onClosePositionClick = null, onBuyMoreClick = null)
+    } else {
+        content
+    }
     TangemThemePreviewRedesign(alwaysShowBottomSheets = false) {
         PolymarketPositionDetailsScreen(
-            PolymarketPositionDetailsUM(content = content, onCloseClick = {}, isPhaseTwoLayout = true),
+            PolymarketPositionDetailsUM(content = phaseTwoContent, onCloseClick = {}, isPhaseTwoLayout = true),
         )
     }
 }

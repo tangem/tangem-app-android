@@ -147,14 +147,16 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
 
     private fun onRefresh() {
         if (!isPhaseTwoEnabled || !isResumed || uiState.value.pullToRefreshConfig.isRefreshing) return
-        if (position == null) return
-        loadJob?.cancel()
+        if (position == null || loadJob?.isActive == true) return
         setRefreshing(isRefreshing = true)
         refreshJob = modelScope.launch {
             try {
                 val addresses = withContext(dispatchers.default) { deriveAddresses.stored(params.userWalletId) }
                 ensureActive()
-                if (addresses == null) return@launch
+                if (addresses == null) {
+                    TangemLogger.e("Failed to refresh Polymarket position: stored addresses unavailable")
+                    return@launch
+                }
                 val result = withContext(dispatchers.default) { repository.getPosition(addresses, params.positionId) }
                 ensureActive()
                 result.fold(
@@ -168,9 +170,9 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     }
 
     private suspend fun applyRefreshedPosition(loaded: PolymarketPosition.Open?) {
-        // /positions/outcome can briefly return null while indexing a recent fill; keep the shown position on pull.
         if (loaded == null) {
-            TangemLogger.i("Refresh returned no position for ${params.positionId}, keeping shown position")
+            TangemLogger.i("Refresh returned no position for ${params.positionId}, falling back to reload")
+            reload()
             return
         }
         val previous = position

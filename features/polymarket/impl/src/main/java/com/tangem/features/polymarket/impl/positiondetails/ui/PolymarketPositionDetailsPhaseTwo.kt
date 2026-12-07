@@ -28,8 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -150,8 +149,10 @@ private fun PhaseTwoSummary(
                 style = TangemTheme.typography3.caption.medium,
                 color = TangemTheme.colors3.text.secondary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             TangemBadge(
+                modifier = Modifier.weight(1f, fill = false),
                 text = summary.outcomeLabel,
                 status = badgeStatus,
                 size = TangemBadge.Size.X6,
@@ -188,8 +189,9 @@ private fun PositionValueTiles(currentValue: CurrentValue, payout: Payout?, onUn
 
 @Composable
 private fun CurrentValueTile(state: CurrentValue, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val clickLabel = stringResourceSafe(R.string.prediction_positions_unrealized_pnl)
     TangemSurface(
-        modifier = modifier.semantics { role = Role.Button },
+        modifier = modifier.semantics { onClick(label = clickLabel, action = null) },
         color = TangemTheme.colors3.bg.secondary,
         shape = PolymarketCardShape,
         onClick = onClick,
@@ -270,10 +272,11 @@ private fun PayoutTile(state: Payout, modifier: Modifier = Modifier) {
 
 @Composable
 private fun RealizedPnlTile(state: TangemPriceChange.State, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val clickLabel = stringResourceSafe(R.string.prediction_positions_realized_pnl)
     TangemSurface(
         modifier = modifier
             .fillMaxWidth()
-            .semantics { role = Role.Button },
+            .semantics { onClick(label = clickLabel, action = null) },
         color = TangemTheme.colors3.bg.secondary,
         shape = PolymarketCardShape,
         onClick = onClick,
