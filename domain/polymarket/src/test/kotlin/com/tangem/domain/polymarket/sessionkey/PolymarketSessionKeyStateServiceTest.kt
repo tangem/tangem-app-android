@@ -164,6 +164,28 @@ internal class PolymarketSessionKeyStateServiceTest {
         }
 
     @Test
+    fun `GIVEN an observed wallet WHEN the refresh of a refreshed observation fails THEN the last state is emitted`() =
+        runTest {
+            // Arrange
+            val active = overview(PolymarketSessionKeyStatus.ACTIVE, isTradable = true)
+            coEvery { reconcile(USER_WALLET_ID) } returnsMany listOf(
+                active.right(),
+                PolymarketWalletError.Network.left(),
+            )
+            val service = service()
+            backgroundScope.launch { service.observe(USER_WALLET_ID).collect() }
+            runCurrent()
+
+            // Act
+            service.observeRefreshed(USER_WALLET_ID).test {
+                // Assert
+                assertThat(awaitItem()).isEqualTo(active.right())
+                coVerify(exactly = 2) { reconcile(USER_WALLET_ID) }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `GIVEN a loaded wallet WHEN a refresh fails THEN the error is not emitted and the last state is kept`() =
         runTest {
             // Arrange
