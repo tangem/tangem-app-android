@@ -36,6 +36,7 @@ import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUs
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
+import com.tangem.features.moneyaccount.main.component.MoneyAccountEurVerifiedFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.moneyaccount.main.component.MoneyAccountTermsComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
@@ -46,7 +47,6 @@ import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlo
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
-import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -209,6 +209,15 @@ internal class MoneyAccountRowModel @Inject constructor(
                 termsDocuments = termsDocuments,
             ),
         )
+    }
+
+    override fun onMoneyAccountSignWalletMessageClicked(userWalletId: UserWalletId, orderId: String) {
+        if (!moneyAccountFeatureToggles.isEurEnabled) {
+            onMoneyAccountActivatingClicked()
+            return
+        }
+
+        router.push(MoneyAccountEurVerifiedFeatureEntry(userWalletId = userWalletId, orderId = orderId))
     }
 
     override fun onMoneyAccountFailedClicked(userWalletId: UserWalletId, customerId: String) {

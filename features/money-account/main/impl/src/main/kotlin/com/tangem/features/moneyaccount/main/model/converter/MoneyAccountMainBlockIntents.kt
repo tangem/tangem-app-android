@@ -19,6 +19,8 @@ internal interface MoneyAccountMainBlockIntents {
         termsDocuments: List<TermsDocument>,
     )
 
+    fun onMoneyAccountSignWalletMessageClicked(userWalletId: UserWalletId, orderId: String)
+
     fun onMoneyAccountFailedClicked(userWalletId: UserWalletId, customerId: String)
 
     fun onMoneyAccountClicked(userWalletId: UserWalletId)

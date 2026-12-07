@@ -42,6 +42,7 @@ import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUs
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.moneyaccount.main.component.MoneyAccountEurVerifiedFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -356,6 +357,42 @@ internal class MoneyAccountRowModelTest {
 
         // Assert
         verify(exactly = 0) { uiMessageSender.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle on WHEN sign wallet message clicked THEN eur verified screen opened`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountSignWalletMessageClicked(userWalletId = userWalletId, orderId = "order-1")
+
+        // Assert
+        verify(exactly = 1) {
+            router.push(MoneyAccountEurVerifiedFeatureEntry(userWalletId = userWalletId, orderId = "order-1"), any())
+        }
+        verify(exactly = 0) { uiMessageSender.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle off WHEN sign wallet message clicked THEN activating modal sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns false
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountSignWalletMessageClicked(userWalletId = userWalletId, orderId = "order-1")
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
+        assertThat(content.title)
+            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+        verify(exactly = 0) { router.push(any(), any()) }
         model.onDestroy()
     }
 

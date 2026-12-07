@@ -101,8 +101,8 @@ internal class MoneyAccountMainBlockConverterTest {
         verify(exactly = if (model.expectedIntent == ExpectedIntent.COMPLETE_ADDITIONAL_KYC) 1 else 0) {
             moneyAccountIntents.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = USER_WALLET_ID)
         }
-        verify(exactly = if (model.expectedIntent == ExpectedIntent.ACTIVATING) 1 else 0) {
-            moneyAccountIntents.onMoneyAccountActivatingClicked()
+        verify(exactly = if (model.expectedIntent == ExpectedIntent.SIGN_WALLET_MESSAGE) 1 else 0) {
+            moneyAccountIntents.onMoneyAccountSignWalletMessageClicked(userWalletId = USER_WALLET_ID, orderId = "order")
         }
     }
 
@@ -125,7 +125,7 @@ internal class MoneyAccountMainBlockConverterTest {
         ),
         ActionRequiredModel(
             action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
-            expectedIntent = ExpectedIntent.ACTIVATING,
+            expectedIntent = ExpectedIntent.SIGN_WALLET_MESSAGE,
         ),
     )
 
@@ -136,7 +136,7 @@ internal class MoneyAccountMainBlockConverterTest {
         override fun toString(): String = action::class.java.simpleName
     }
 
-    enum class ExpectedIntent { ACCEPT_TERMS, COMPLETE_VERIFICATION, COMPLETE_ADDITIONAL_KYC, ACTIVATING }
+    enum class ExpectedIntent { ACCEPT_TERMS, COMPLETE_VERIFICATION, COMPLETE_ADDITIONAL_KYC, SIGN_WALLET_MESSAGE }
 
     @Test
     fun `GIVEN not started onboarding WHEN details clicked THEN activation opened`() {
