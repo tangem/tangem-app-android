@@ -170,7 +170,7 @@ internal class CustomerSummaryConverterTest {
             name = "eur unrecognised values -> UNKNOWN",
             response = createResponse(
                 bankingAccountEur = bankingAccountEur(
-                    activation = activation(status = "PAUSED", step = "AWAITING_KYC", failureReason = "RAIN_REJECTED"),
+                    activation = activation(status = "PAUSED", step = "AWAITING_DEPOSIT", failureReason = "RAIN_REJECTED"),
                 ),
             ),
             expected = createExpected(

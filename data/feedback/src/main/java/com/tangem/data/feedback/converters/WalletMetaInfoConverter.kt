@@ -1,6 +1,6 @@
 package com.tangem.data.feedback.converters
 
-import com.tangem.domain.card.common.TapWorkarounds.isStart2Coin
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.common.util.getBackupCardsCount
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.scan.CardDTO
@@ -30,7 +30,7 @@ internal object WalletMetaInfoConverter : Converter<UserWallet, WalletMetaInfo> 
                         WalletMetaInfo.SignedHashes(curve = it.curve.curve, total = it.totalSignedHashes?.toString())
                     },
                     isImported = value.scanResponse.card.wallets.any(CardDTO.Wallet::isImported),
-                    isStart2Coin = value.scanResponse.card.isStart2Coin,
+                    isStart2Coin = value.cardTypesResolver.isStart2Coin(),
                 )
             }
             is UserWallet.Hot -> {
@@ -53,7 +53,7 @@ internal object WalletMetaInfoConverter : Converter<UserWallet, WalletMetaInfo> 
                 WalletMetaInfo.SignedHashes(curve = it.curve.curve, total = it.totalSignedHashes?.toString())
             },
             isImported = value.card.wallets.any(CardDTO.Wallet::isImported),
-            isStart2Coin = value.card.isStart2Coin,
+            isStart2Coin = value.cardTypesResolver.isStart2Coin(),
         )
     }
 

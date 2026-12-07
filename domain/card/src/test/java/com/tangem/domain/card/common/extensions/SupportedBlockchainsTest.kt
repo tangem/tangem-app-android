@@ -105,6 +105,7 @@ internal class SupportedBlockchainsTest {
     private fun createCardTypesResolver(isTangemWallet: Boolean): CardTypesResolver = mockk {
         every { isWallet2() } returns false
         every { isTangemWallet() } returns isTangemWallet
+        every { isTestCard() } returns false
     }
 
     private fun createCard(

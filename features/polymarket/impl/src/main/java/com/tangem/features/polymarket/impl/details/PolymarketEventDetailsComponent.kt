@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.essenty.lifecycle.doOnPause
 import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.context.AppComponentContext
@@ -15,6 +16,7 @@ import com.tangem.features.polymarket.impl.details.model.PolymarketEventDetailsM
 import com.tangem.features.polymarket.impl.details.ui.PolymarketEventDetailsChart
 import com.tangem.features.polymarket.impl.details.ui.PolymarketEventDetailsScreen
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
+import com.tangem.features.polymarket.impl.quickorder.polymarketQuickOrderSlot
 
 /**
  * Event details screen, pushed onto the feature stack over the Discovery feed.
@@ -22,9 +24,9 @@ import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 
  * factory — its model is resolved from the model map by [getOrCreateModel].
  *
- * An outcome tap opens the place-prediction flow as a route on the feature stack rather than as a sheet
- * hosted here: its screens are full-screen, and hosting them under a screen that is itself a stack entry
- * would nest one flow inside another for no reason.
+ * An outcome tap opens the place-prediction flow as a route on the feature stack: its screens are full-screen,
+ * and hosting them under a screen that is itself a stack entry would nest one flow inside another. The quick
+ * order of a live event is the exception, a sheet hosted here.
  */
 internal class PolymarketEventDetailsComponent(
     appComponentContext: AppComponentContext,
@@ -32,6 +34,12 @@ internal class PolymarketEventDetailsComponent(
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val model: PolymarketEventDetailsModel = getOrCreateModel(params = params)
+
+    private val quickOrderSlot = polymarketQuickOrderSlot(
+        navigation = model.quickOrderNavigation,
+        hasLiveMarket = { false },
+        onLiveMarketClick = {},
+    )
 
     init {
         lifecycle.doOnResume { model.onResume() }
@@ -42,6 +50,7 @@ internal class PolymarketEventDetailsComponent(
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
         val chartState by model.chartState.collectAsStateWithLifecycle()
+        val quickOrder by quickOrderSlot.subscribeAsState()
 
         PolymarketEventDetailsScreen(
             state = state,
@@ -51,6 +60,7 @@ internal class PolymarketEventDetailsComponent(
                 { PolymarketEventDetailsChart(snapshot, onPeriodChange = model::onChartPeriodChange) }
             },
         )
+        quickOrder.child?.instance?.BottomSheet()
     }
 
     /**

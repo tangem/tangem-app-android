@@ -24,6 +24,7 @@ dependencies {
     implementation(projects.libs.crypto)
 
     /** Core */
+    implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
@@ -63,6 +64,7 @@ dependencies {
     implementation(deps.compose.ui)
     implementation(deps.compose.ui.tooling)
     implementation(deps.lifecycle.compose)
+    implementation(deps.decompose)
 
     /** DI */
     implementation(deps.hilt.android)

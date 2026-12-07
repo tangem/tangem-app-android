@@ -24,7 +24,6 @@ import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.ReceiveAddressModel
 import com.tangem.domain.models.TokenReceiveConfig
-import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
@@ -122,7 +121,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     )
 
     init {
-        moneyAccountStatusSupplier.invoke(params.userWalletId, MoneyAccountCurrency.USD)
+        moneyAccountStatusSupplier.invoke(params.userWalletId, params.currency)
             .map { it.value }
             .onEach { value ->
                 when (value) {
@@ -235,7 +234,10 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     private fun openAddFundsOptions() {
         val account = currentState ?: return
         bottomSheetNavigation.activate(
-            MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = account.balance?.depositAddress),
+            MoneyAccountDetailsNavigation.AddFundsOptions(
+                depositAddress = account.balance?.depositAddress,
+                product = TangemPayProduct.BANKING_ACCOUNT,
+            ),
         )
     }
 
@@ -300,9 +302,9 @@ internal class MoneyAccountDetailsModel @Inject constructor(
             .map { details -> onBankDetailsLoaded(details.credentials) }
     }
 
-    override fun onBankDetailsClick() {
+    override fun onBankDetailsClick(product: TangemPayProduct) {
         bottomSheetNavigation.dismiss()
-        router.push(MoneyAccountDetailsRoute.BankDetails())
+        router.push(MoneyAccountDetailsRoute.BankDetails(product = product))
     }
 
     @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")

@@ -6,12 +6,13 @@ import com.tangem.data.common.currency.CryptoCurrencyFactory
 import com.tangem.data.common.network.NetworkFactory
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncStrict
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_DERIVATION_PATH
-import com.tangem.domain.tangempay.TangemPayCurrencyFactory
+import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_EUR_DERIVATION_PATH
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,20 +27,51 @@ internal class DefaultMoneyAccountCurrencyFactory @Inject constructor(
         CryptoCurrencyFactory(excludedBlockchains)
     }
 
-    override fun create(userWalletId: UserWalletId): CryptoCurrency.Token {
+    override fun create(userWalletId: UserWalletId, currency: MoneyAccountCurrency): CryptoCurrency.Token {
         val userWallet = userWalletsListRepository.getSyncStrict(userWalletId)
+        val token = TokenSpec.of(currency)
         val network = networkFactory.create(
-            blockchain = Blockchain.Polygon,
-            derivationPath = Network.DerivationPath.Custom(MONEY_ACCOUNT_DERIVATION_PATH.rawPath),
+            blockchain = token.blockchain,
+            derivationPath = Network.DerivationPath.Custom(token.derivationRawPath),
             userWallet = userWallet,
         )
         return cryptoCurrencyFactory.createToken(
-            network = requireNotNull(network),
-            rawId = TangemPayCurrencyFactory.TOKEN_ID,
-            name = TangemPayCurrencyFactory.TOKEN_NAME,
-            symbol = TangemPayCurrencyFactory.TOKEN_NAME,
-            contractAddress = TangemPayCurrencyFactory.TOKEN_CONTRACT_ADDRESS,
-            decimals = TangemPayCurrencyFactory.TOKEN_DECIMALS,
+            network = requireNotNull(network) { "Unable to create ${token.blockchain} network for money account" },
+            rawId = token.rawId,
+            name = token.name,
+            symbol = token.name,
+            contractAddress = token.contractAddress,
+            decimals = token.decimals,
         )
+    }
+
+    private data class TokenSpec(
+        val blockchain: Blockchain,
+        val derivationRawPath: String,
+        val rawId: CryptoCurrency.RawID,
+        val name: String,
+        val contractAddress: String,
+        val decimals: Int,
+    ) {
+        companion object {
+            fun of(currency: MoneyAccountCurrency): TokenSpec = when (currency) {
+                MoneyAccountCurrency.USD -> TokenSpec(
+                    blockchain = Blockchain.Polygon,
+                    derivationRawPath = MONEY_ACCOUNT_DERIVATION_PATH.rawPath,
+                    rawId = MoneyAccountCurrencyFactory.USD_TOKEN_ID,
+                    name = MoneyAccountCurrencyFactory.USD_TOKEN_NAME,
+                    contractAddress = MoneyAccountCurrencyFactory.USD_TOKEN_CONTRACT_ADDRESS,
+                    decimals = MoneyAccountCurrencyFactory.USD_TOKEN_DECIMALS,
+                )
+                MoneyAccountCurrency.EUR -> TokenSpec(
+                    blockchain = Blockchain.Base,
+                    derivationRawPath = MONEY_ACCOUNT_EUR_DERIVATION_PATH.rawPath,
+                    rawId = MoneyAccountCurrencyFactory.EUR_TOKEN_ID,
+                    name = MoneyAccountCurrencyFactory.EUR_TOKEN_NAME,
+                    contractAddress = MoneyAccountCurrencyFactory.EUR_TOKEN_CONTRACT_ADDRESS,
+                    decimals = MoneyAccountCurrencyFactory.EUR_TOKEN_DECIMALS,
+                )
+            }
+        }
     }
 }

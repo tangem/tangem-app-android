@@ -31,7 +31,7 @@ internal class PaymentCardEntryModelTest {
             val model = PaymentCardEntryModel(
                 dispatchers = createTestingCoroutineDispatcherProvider(),
                 router = router,
-                analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
+                analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler, mockk(relaxed = true)),
             )
 
             // Act

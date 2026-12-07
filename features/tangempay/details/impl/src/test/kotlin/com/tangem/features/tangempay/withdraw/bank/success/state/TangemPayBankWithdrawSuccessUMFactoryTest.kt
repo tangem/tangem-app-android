@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -49,7 +50,11 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
     private val defaultZone: DateTimeZone = DateTimeZone.getDefault()
     private val onCloseClick: () -> Unit = {}
     private val paymentAccount = BankWithdrawSourceAccount.Payment(UserWalletId("011"))
-    private val moneyAccount = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+    private val moneyAccount = BankWithdrawSourceAccount.Money(
+        UserWalletId("011"),
+        productInstanceId = "instance-1",
+        currency = MoneyAccountCurrency.USD,
+    )
     private val shownAt = DateTime(2028, 5, 2, 9, 41, DateTimeZone.UTC).millis
     private val businessFormValues = personalFormValues -
         BankWithdrawFormField.FirstName -

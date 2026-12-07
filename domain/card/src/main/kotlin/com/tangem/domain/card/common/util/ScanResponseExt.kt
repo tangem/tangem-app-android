@@ -7,8 +7,6 @@ import com.tangem.common.extensions.toMapKey
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.domain.card.CardTypesResolver
 import com.tangem.domain.card.TangemCardTypesResolver
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
 import com.tangem.domain.card.configs.CardConfig
 import com.tangem.domain.card.configs.Wallet2CardConfig
 import com.tangem.domain.models.scan.CardDTO
@@ -25,14 +23,15 @@ val ScanResponse.cardTypesResolver: CardTypesResolver
 val UserWallet.Cold.cardTypesResolver: CardTypesResolver
     get() = scanResponse.cardTypesResolver
 
-fun ScanResponse.twinsIsTwinned(): Boolean = card.isTangemTwins && walletData != null && secondTwinPublicKey != null
+fun ScanResponse.twinsIsTwinned(): Boolean =
+    cardTypesResolver.isTangemTwins() && walletData != null && secondTwinPublicKey != null
 
 fun ScanResponse.hasDerivation(blockchain: Blockchain, rawDerivationPath: String): Boolean {
     return hasDerivation(blockchain, DerivationPath(rawDerivationPath))
 }
 
 private fun ScanResponse.hasDerivation(blockchain: Blockchain, derivationPath: DerivationPath): Boolean {
-    val isTestnet = card.isTestCard || blockchain.isTestnet()
+    val isTestnet = cardTypesResolver.isTestCard() || blockchain.isTestnet()
     val config = CardConfig.createConfig(card)
     return if (config is Wallet2CardConfig) {
         // new logic for wallet2

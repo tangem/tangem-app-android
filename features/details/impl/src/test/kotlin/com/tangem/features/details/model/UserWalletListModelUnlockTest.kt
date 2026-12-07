@@ -115,6 +115,8 @@ internal class UserWalletListModelUnlockTest {
             userWalletSaver = userWalletSaver,
             unlockWalletUseCase = unlockWalletUseCase,
             analyticsEventHandler = analyticsEventHandler,
+            signInAnalyticsEvents = mockk(relaxed = true),
+            unlockWalletErrorHandler = mockk(relaxed = true),
             applyUserWalletListSortingUseCase = applyUserWalletListSortingUseCase,
         )
         advanceUntilIdle()

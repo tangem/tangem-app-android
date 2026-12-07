@@ -1,5 +1,8 @@
 package com.tangem.features.polymarket.impl.details.model
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
+import com.tangem.domain.polymarket.model.PolymarketHeldPositions
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -18,6 +21,13 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.createPolymarketMarket
+import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
+import com.tangem.features.polymarket.impl.positions.model.createHeldShares
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
@@ -43,6 +53,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -65,6 +76,14 @@ internal class PolymarketEventDetailsModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val heldPositions = MutableStateFlow(PolymarketHeldPositions())
+    private val observeHeldPositions: ObservePolymarketHeldPositionsUseCase = mockk {
+        every { this@mockk(any(), any()) } returns heldPositions
+    }
+    private val observeQuotes: ObservePolymarketLiveQuotesUseCase = mockk {
+        every { this@mockk(any()) } returns emptyFlow()
+    }
+    private var quickOrders: FakeSlotHost<PolymarketQuickOrderConfig>? = null
 
     private var model: PolymarketEventDetailsModel? = null
 
@@ -344,6 +363,220 @@ internal class PolymarketEventDetailsModelTest {
                 onComplete = any(),
             )
         }
+    }
+
+    @Test
+    fun `GIVEN a live event and fast orders WHEN outcome clicked THEN the quick order opens`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+        advanceUntilIdle()
+
+        // Act
+        model.market().outcomes.single().onClick()
+
+        // Assert
+        assertThat(quickOrders?.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Buy(
+                    userWalletId = UserWalletId("011"),
+                    eventId = "event-1",
+                    marketId = "market-1",
+                    assetId = "asset-1",
+                ),
+                eventTitle = "Market question",
+                windowEndMillis = null,
+            ),
+        )
+        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+    }
+
+    @Test
+    fun `GIVEN a live event and fast orders off WHEN outcome clicked THEN the order screen opens`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = false)
+        advanceUntilIdle()
+
+        // Act
+        model.market().outcomes.single().onClick()
+
+        // Assert
+        verify {
+            router.push(
+                route = PolymarketRoute.PlacePrediction(
+                    userWalletId = UserWalletId("011"),
+                    eventId = "event-1",
+                    marketId = "market-1",
+                    assetId = "asset-1",
+                ),
+                onComplete = any(),
+            )
+        }
+        assertThat(quickOrders?.configuration).isNull()
+    }
+
+    @Test
+    fun `GIVEN fast orders on and a held live outcome WHEN cashed out THEN the quick sale opens`() = runTest {
+        // Arrange
+        holdLiveOutcome()
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+        advanceUntilIdle()
+        model.onResume()
+        runCurrent()
+        val content = model.uiState.value as PolymarketEventDetailsUM.Content
+
+        // Act
+        content.onCashOutClick(content.activeMarkets.single().bets.single())
+
+        // Assert
+        assertThat(quickOrders?.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Sell(
+                    userWalletId = UserWalletId("011"),
+                    positionId = LIVE_POSITION,
+                    marketId = "market-1",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                ),
+                eventTitle = "Market question",
+                windowEndMillis = null,
+            ),
+        )
+        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+        model.onPause()
+    }
+
+    @Test
+    fun `GIVEN a held live bet whose sale is confirming WHEN cashed out THEN nothing opens`() = runTest {
+        // Arrange
+        holdLiveOutcome()
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+        advanceUntilIdle()
+        model.onResume()
+        runCurrent()
+        val content = model.uiState.value as PolymarketEventDetailsUM.Content
+        val shownBet = content.activeMarkets.single().bets.single()
+        heldPositions.value = heldPositions.value.copy(pendingIds = setOf(LIVE_POSITION))
+        runCurrent()
+
+        // Act
+        content.onCashOutClick(shownBet)
+
+        // Assert
+        assertThat(quickOrders?.configuration).isNull()
+        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a live event with a held bet WHEN a refresh ends it THEN bets clear and outcome opens order screen`() =
+        runTest {
+            // Arrange
+            holdLiveOutcome()
+            coEvery { getEventUseCase(any(), eventId = "event-1") } returnsMany listOf(
+                createLiveEvent().right(),
+                createLiveEvent().copy(isLive = false).right(),
+            )
+            val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+            model.onResume()
+            runCurrent()
+            assertThat(model.market().bets).isNotEmpty()
+
+            // Act
+            advanceTimeBy(POLL_INTERVAL_MILLIS)
+            runCurrent()
+            model.market().outcomes.single().onClick()
+
+            // Assert
+            assertThat(model.market().bets).isEmpty()
+            assertThat(quickOrders?.configuration).isNull()
+            verify(exactly = 1) {
+                router.push(
+                    route = PolymarketRoute.PlacePrediction(
+                        userWalletId = UserWalletId("011"),
+                        eventId = "event-1",
+                        marketId = "market-1",
+                        assetId = "asset-1",
+                    ),
+                    onComplete = any(),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN a held outcome of a live event WHEN resumed THEN it is marked AND its bet is shown`() =
+        runTest {
+            // Arrange
+            holdLiveOutcome()
+            coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+            val model = createModel(testScope = this, sportsEnabled = true)
+            advanceUntilIdle()
+
+            // Act
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(model.market().outcomes.single().hasPrediction).isTrue()
+            assertThat(model.market().bets.map { it.assetId to it.isCashOutEnabled }).containsExactly("asset-1" to true)
+            model.onPause()
+        }
+
+    @Test
+    fun `GIVEN fast orders off and a held live outcome WHEN cashed out THEN the sale screen opens`() = runTest {
+        // Arrange
+        holdLiveOutcome()
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true)
+        advanceUntilIdle()
+        model.onResume()
+        runCurrent()
+        val content = model.uiState.value as PolymarketEventDetailsUM.Content
+
+        // Act
+        content.onCashOutClick(content.activeMarkets.single().bets.single())
+
+        // Assert
+        verify {
+            router.push(
+                route = PolymarketRoute.ClosePosition(
+                    userWalletId = UserWalletId("011"),
+                    positionId = LIVE_POSITION,
+                    marketId = "market-1",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                ),
+                onComplete = any(),
+            )
+        }
+        model.onPause()
+    }
+
+    @ParameterizedTest
+    @CsvSource("false, true", "true, false")
+    fun `GIVEN sports off or not live WHEN resumed THEN no positions AND the order screen opens`(
+        sportsEnabled: Boolean,
+        isLive: Boolean,
+    ) = runTest {
+        // Arrange
+        holdLiveOutcome()
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().copy(isLive = isLive).right()
+        val model = createModel(testScope = this, sportsEnabled = sportsEnabled, fastOrdersEnabled = true)
+        advanceUntilIdle()
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.market().outcomes.single().onClick()
+
+        // Assert
+        verify(exactly = 0) { observeHeldPositions(any(), any()) }
+        assertThat(model.market().bets).isEmpty()
+        assertThat(quickOrders?.configuration).isNull()
+        verify { router.push(route = any<PolymarketRoute.PlacePrediction>(), onComplete = any()) }
+        model.onPause()
     }
 
     @Test
@@ -827,6 +1060,8 @@ internal class PolymarketEventDetailsModelTest {
         americanFootballMatchEnabled: Boolean = false,
         kind: PolymarketEventKind? = null,
         cryptoUpDownEnabled: Boolean = false,
+        sportsEnabled: Boolean = false,
+        fastOrdersEnabled: Boolean = false,
     ): PolymarketEventDetailsModel {
         return PolymarketEventDetailsModel(
             paramsContainer = MutableParamsContainer(
@@ -851,19 +1086,41 @@ internal class PolymarketEventDetailsModelTest {
                 every { isPolymarketSoccerMatchEnabled } returns soccerMatchEnabled
                 every { isPolymarketAmericanFootballMatchEnabled } returns americanFootballMatchEnabled
                 every { isPolymarketCryptoUpDownEnabled } returns cryptoUpDownEnabled
+                every { isPolymarketSportsEnabled } returns sportsEnabled
+                every { isPolymarketFastOrdersEnabled } returns fastOrdersEnabled
             },
             getPriceHistoryUseCase = getPriceHistoryUseCase,
             currentTimeProvider = { testScope.testScheduler.currentTime },
             analyticsEventHandler = analyticsEventHandler,
-        ).also { model = it }
+            observeHeldPositions = observeHeldPositions,
+            observeQuotes = observeQuotes,
+        ).also {
+            model = it
+            quickOrders = FakeSlotHost(it.quickOrderNavigation)
+        }
     }
 
     private fun createEvent(title: String = "Event title"): PolymarketEvent = createPolymarketEvent(title = title)
+
+    private fun createLiveEvent(): PolymarketEvent = createPolymarketEvent(
+        isLive = true,
+        markets = listOf(createPolymarketMarket(eventId = "event-1", conditionId = "condition")),
+    )
+
+    private fun holdLiveOutcome() {
+        heldPositions.value = PolymarketHeldPositions(
+            shares = mapOf(LIVE_POSITION to createHeldShares(LIVE_POSITION)),
+        )
+    }
+
+    private fun PolymarketEventDetailsModel.market() =
+        (uiState.value as PolymarketEventDetailsUM.Content).activeMarkets.single()
 
     private fun createSoccerMatch(): PolymarketEvent =
         createEvent().copy(eventType = "soccer", teams = createSoccerMatchTeams())
 
     private companion object {
+        val LIVE_POSITION = PolymarketPositionId(conditionId = "condition", assetId = "asset-1")
         const val POLL_INTERVAL_MILLIS = 10_000L
         const val RETRY_DELAY_MILLIS = 2_000L
     }

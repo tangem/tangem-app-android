@@ -6,7 +6,6 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
-import com.tangem.core.analytics.models.event.SignIn
 import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.card.configs.GenericCardConfig
 import com.tangem.domain.tokens.model.analytics.TokenScreenAnalyticsEvent
@@ -58,16 +57,6 @@ internal class WalletContextInterceptorsExclusionTest {
             expected = Applied(card = false, mobileWallet = false),
         ),
         ExclusionModel(
-            name = "sign in screen opened",
-            event = SignIn.ScreenOpened(walletsCount = 1),
-            expected = Applied(card = false, mobileWallet = false),
-        ),
-        ExclusionModel(
-            name = "add wallet",
-            event = SignIn.ButtonAddWallet(sources = AnalyticsParam.ScreensSources.SignIn),
-            expected = Applied(card = false, mobileWallet = false),
-        ),
-        ExclusionModel(
             name = "scan card",
             event = IntroductionProcess.ButtonScanCard(source = AnalyticsParam.ScreensSources.Intro),
             expected = Applied(card = false, mobileWallet = false),
@@ -78,11 +67,6 @@ internal class WalletContextInterceptorsExclusionTest {
             expected = Applied(card = false, mobileWallet = true),
         ),
         ExclusionModel(
-            name = "unlock all with biometric",
-            event = SignIn.ButtonUnlockAllWithBiometric(),
-            expected = Applied(card = true, mobileWallet = false),
-        ),
-        ExclusionModel(
             name = "quick top up",
             event = TokenScreenAnalyticsEvent.ButtonQuickTopUp(
                 token = "ETH",
@@ -91,16 +75,6 @@ internal class WalletContextInterceptorsExclusionTest {
                 value = "10",
             ),
             expected = Applied(card = true, mobileWallet = false),
-        ),
-        ExclusionModel(
-            name = "biometric updated from unlock all",
-            event = SignIn.ErrorBiometricUpdated(isFromUnlockAll = true),
-            expected = Applied(card = false, mobileWallet = false),
-        ),
-        ExclusionModel(
-            name = "biometric updated from one wallet",
-            event = SignIn.ErrorBiometricUpdated(isFromUnlockAll = false),
-            expected = Applied(card = true, mobileWallet = true),
         ),
         ExclusionModel(
             name = "import wallet request for an unrelated wallet",

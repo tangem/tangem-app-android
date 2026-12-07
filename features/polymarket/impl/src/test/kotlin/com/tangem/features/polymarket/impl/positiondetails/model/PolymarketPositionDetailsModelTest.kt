@@ -349,7 +349,10 @@ internal class PolymarketPositionDetailsModelTest {
 
             // Assert
             verify(exactly = 1) {
-                router.push(PolymarketRoute.ClosePosition(wallet, position.id, "market"), any())
+                router.push(
+                    PolymarketRoute.ClosePosition(wallet, position.id, "market", shouldReturnToMainOnFullClose = true),
+                    any(),
+                )
             }
         }
 
@@ -369,7 +372,13 @@ internal class PolymarketPositionDetailsModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    PolymarketRoute.ClosePosition(wallet, position.id, "market", window.end.toEpochMilli()),
+                    PolymarketRoute.ClosePosition(
+                        wallet,
+                        position.id,
+                        "market",
+                        window.end.toEpochMilli(),
+                        shouldReturnToMainOnFullClose = true,
+                    ),
                     any(),
                 )
             }
@@ -861,6 +870,7 @@ internal class PolymarketPositionDetailsModelTest {
                         positionId = position.id,
                         marketId = "market",
                         orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                        shouldReturnToMainOnFullClose = true,
                     ),
                     any(),
                 )
@@ -993,6 +1003,7 @@ internal class PolymarketPositionDetailsModelTest {
                         positionId = spreadsPosition.id,
                         marketId = "p1",
                         outcomePresentation = expectedPresentation,
+                        shouldReturnToMainOnFullClose = true,
                     ),
                     any(),
                 )

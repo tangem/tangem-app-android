@@ -35,6 +35,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonE
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.side
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.canShowFeeBreakdown
 import com.tangem.features.polymarket.impl.placeprediction.entity.enteredAmount
@@ -159,7 +160,7 @@ private fun OrderBody(
             PredictionOrderDetailsCard(
                 slippage = state.slippage,
                 total = state.totalText(),
-                isTotalLoading = state.quote is QuoteUM.Loading,
+                isTotalLoading = state.isTotalLoading(),
                 onSlippageClick = intents::onSlippageClick.takeIf { isIdle },
                 onTotalClick = intents::onFeeClick.takeIf { state.canShowFeeBreakdown() },
             )
@@ -174,7 +175,11 @@ private fun OrderBody(
     }
 }
 
+internal fun PlacePredictionUM.isTotalLoading(): Boolean =
+    quote is QuoteUM.Loading || (order as? OrderSideUM.Sell)?.position is SellPositionUM.Loading
+
 internal fun PlacePredictionUM.totalText(): String? = when {
+    isTotalLoading() -> DASH_SIGN
     enteredAmount() == null -> null
     else -> orderTotal()?.formatPolymarketMoney() ?: DASH_SIGN
 }

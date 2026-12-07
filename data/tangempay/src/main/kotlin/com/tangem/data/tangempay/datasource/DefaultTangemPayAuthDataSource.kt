@@ -1,6 +1,7 @@
 package com.tangem.data.tangempay.datasource
 
 import arrow.core.Either
+import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.data.wallets.cold.UserWalletIdPreflightReadFilter
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
@@ -27,13 +28,20 @@ internal class DefaultTangemPayAuthDataSource @Inject constructor(
 
     override suspend fun produceMoneyAccountData(
         userWallet: UserWallet,
+        derivationPath: DerivationPath,
     ): Either<Throwable, MoneyAccountActivationData> {
         return when (userWallet) {
             is UserWallet.Cold -> {
                 val preflightReadFilter = UserWalletIdPreflightReadFilter(userWallet)
-                tangemSdkManager.tangemPayProduceMoneyAccountData(preflightReadFilter = preflightReadFilter)
+                tangemSdkManager.tangemPayProduceMoneyAccountData(
+                    derivationPath = derivationPath,
+                    preflightReadFilter = preflightReadFilter,
+                )
             }
-            is UserWallet.Hot -> tangemPayHotSdkManager.produceMoneyAccountData(userWallet)
+            is UserWallet.Hot -> tangemPayHotSdkManager.produceMoneyAccountData(
+                hotWallet = userWallet,
+                derivationPath = derivationPath,
+            )
         }
     }
 

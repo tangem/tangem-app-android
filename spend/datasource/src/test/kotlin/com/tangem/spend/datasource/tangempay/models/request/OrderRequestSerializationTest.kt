@@ -108,8 +108,13 @@ internal class OrderRequestSerializationTest {
             expectedKeys = setOf("deposit_address", "specification_name"),
         ),
         EncodeModel(
-            data = OrderRequest.BankingAccountIssue(depositAddress = "0xdeposit", signature = "0xsig"),
+            data = OrderRequest.RainBankingAccountIssue(depositAddress = "0xdeposit", signature = "0xsig"),
             expectedType = "ACCOUNT_ISSUE_BANKING_RAIN",
+            expectedKeys = setOf("deposit_address", "signature", "specification_name"),
+        ),
+        EncodeModel(
+            data = OrderRequest.MoonpayBankingAccountIssue(depositAddress = "0xdeposit", signature = "0xsig"),
+            expectedType = "ACCOUNT_ISSUE_BANKING_MOONPAY",
             expectedKeys = setOf("deposit_address", "signature", "specification_name"),
         ),
         EncodeModel(

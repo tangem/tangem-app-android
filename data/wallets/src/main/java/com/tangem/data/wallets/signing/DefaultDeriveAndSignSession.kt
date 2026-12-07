@@ -14,7 +14,7 @@ import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.data.wallets.cold.UserWalletIdPreflightReadFilter
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.models.TwinKey
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.models.wallet.UserWallet
@@ -239,7 +239,7 @@ internal class DefaultDeriveAndSignSession @Inject constructor(
 
     private fun UserWallet.Cold.sessionCardId(): String? {
         val card = scanResponse.card
-        return card.cardId.takeIf { card.backupStatus?.isActive != true && !card.isTangemTwins }
+        return card.cardId.takeIf { card.backupStatus?.isActive != true && !cardTypesResolver.isTangemTwins() }
     }
 
     private fun publicKey(seedKey: ByteArray, derivedKey: ExtendedPublicKey, path: DerivationPath) = Wallet.PublicKey(

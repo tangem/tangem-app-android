@@ -1,10 +1,8 @@
 package com.tangem.features.details.model
 
-import com.tangem.common.ui.userwallet.handle
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.SignIn
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
@@ -22,6 +20,9 @@ import com.tangem.features.details.impl.R
 import com.tangem.features.details.utils.UserWalletSaver
 import com.tangem.features.introduction.AddWalletComponent
 import com.tangem.features.wallet.utils.UserWalletsFetcher
+import com.tangem.features.welcome.analytics.ExternalSignInAnalyticsEvents
+import com.tangem.features.welcome.unlock.UnlockWalletErrorHandler
+import com.tangem.features.welcome.unlock.handle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -43,6 +44,8 @@ internal class UserWalletListModel @Inject constructor(
     private val userWalletSaver: UserWalletSaver,
     private val unlockWalletUseCase: UnlockWalletUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val signInAnalyticsEvents: ExternalSignInAnalyticsEvents,
+    private val unlockWalletErrorHandler: UnlockWalletErrorHandler,
     private val applyUserWalletListSortingUseCase: ApplyUserWalletListSortingUseCase,
 ) : Model() {
 
@@ -104,7 +107,7 @@ internal class UserWalletListModel @Inject constructor(
         }
 
     private fun onAddNewWalletClick() {
-        analyticsEventHandler.send(SignIn.ButtonAddWallet(AnalyticsParam.ScreensSources.Settings))
+        analyticsEventHandler.send(signInAnalyticsEvents.buttonAddWallet(AnalyticsParam.ScreensSources.Settings))
         addWalletSheetRequests.tryEmit(Unit)
     }
 
@@ -123,11 +126,10 @@ internal class UserWalletListModel @Inject constructor(
                 .onRight { router.push(WalletSettingsFeatureEntry(userWalletId)) }
                 .onLeft { error ->
                     TangemLogger.e("Failed to unlock wallet $userWalletId: $error")
-                    error.handle(
-                        onUserCancelled = {},
+                    unlockWalletErrorHandler.handle(
+                        error = error,
                         isFromUnlockAll = false,
                         onAlreadyUnlocked = { router.push(WalletSettingsFeatureEntry(userWalletId)) },
-                        analyticsEventHandler = analyticsEventHandler,
                         showMessage = messageSender::send,
                     )
                 }

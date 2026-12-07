@@ -34,6 +34,7 @@ import com.tangem.features.polymarket.impl.common.resolveOutcomePresentation
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
 import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
+import com.tangem.features.polymarket.impl.common.positions.conditionIdsByAssetId
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -323,7 +324,8 @@ internal class PolymarketSoccerModel @Inject constructor(
     private fun onRefreshed(isRestUpdate: Boolean = true) {
         val loaded = event ?: return
         isStaleReported = false
-        positions.follow(loaded.outcomeConditionIds())
+        val markets = loaded.tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }
+        positions.follow(markets.conditionIdsByAssetId())
         prices.update(loaded.withGamePhase(sportsGame))
         prices.onResume()
         updateChart(isRestUpdate = isRestUpdate)
@@ -393,11 +395,4 @@ private fun PolymarketSoccerEvent.withGamePhase(game: PolymarketSportsState.Game
 private fun PolymarketSoccerEvent.withChartGamePhase(game: PolymarketSportsState.Game?): PolymarketSoccerEvent {
     val matched = game?.takeIf { it.gameId == gameId }
     return copy(isLive = matched?.isLive ?: isLive, isEnded = matched?.isEnded ?: isEnded)
-}
-
-private fun PolymarketSoccerEvent.outcomeConditionIds(): Map<String, String> = buildMap {
-    tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }.forEach { market ->
-        val conditionId = market.conditionId ?: return@forEach
-        market.outcomes.forEach { outcome -> put(outcome.assetId, conditionId) }
-    }
 }

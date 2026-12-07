@@ -310,17 +310,21 @@ internal class SendConfirmModel @Inject constructor(
             feeValue = feeValue,
             reduceAmountBy = confirmData.reduceAmountBy.orZero(),
         )
-        val feeToken = feeCurrencyStatus.currency
         modelScope.launch {
             if (ensureWalletLinkedUseCase(userWallet)) {
-                prepareJointOperation(account = account, amount = sendingAmount, feeToken = feeToken)
+                prepareJointOperation(account = account, amount = sendingAmount, feeStatus = feeCurrencyStatus)
             } else {
                 _uiState.update(SendConfirmSendingStateTransformer(isSending = false))
             }
         }
     }
 
-    private suspend fun prepareJointOperation(account: Account.Joint, amount: BigDecimal, feeToken: CryptoCurrency) {
+    private suspend fun prepareJointOperation(
+        account: Account.Joint,
+        amount: BigDecimal,
+        feeStatus: CryptoCurrencyStatus,
+    ) {
+        val feeToken = feeStatus.currency
         jointSendDelegate
             .prepareOperation(
                 account = account,
@@ -329,7 +333,7 @@ internal class SendConfirmModel @Inject constructor(
                 currencyStatus = params.cryptoCurrencyStatusFlow.value,
                 amount = amount,
                 destinationUM = uiState.value.destinationUM,
-                feeToken = feeToken.takeIf { isFeeInSmartGasToken() } as? CryptoCurrency.Token,
+                feeTokenStatus = feeStatus.takeIf { isFeeInSmartGasToken() },
             )
             .fold(
                 ifLeft = { error ->
