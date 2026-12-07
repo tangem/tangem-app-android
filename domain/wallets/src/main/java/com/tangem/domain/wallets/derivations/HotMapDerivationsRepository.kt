@@ -7,6 +7,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.usecase.BackendId
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
 
 interface HotMapDerivationsRepository {
@@ -34,6 +35,13 @@ interface HotMapDerivationsRepository {
         userWallet: UserWallet.Hot,
         derivations: Map<ByteArrayKey, List<DerivationPath>>,
     ): Pair<UserWallet.Hot, Map<ByteArrayKey, ExtendedPublicKeysMap>>
+
+    @Throws
+    suspend fun derivePublicKeysWithUnlock(
+        userWallet: UserWallet.Hot,
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+        unlockHotWallet: UnlockHotWallet,
+    ): Map<ByteArrayKey, ExtendedPublicKeysMap>
 
     /** Merges already-derived [keys] into [userWallet]'s stored derivations. */
     fun mergeDerivedKeys(userWallet: UserWallet.Hot, keys: Map<ByteArrayKey, ExtendedPublicKeysMap>): UserWallet.Hot

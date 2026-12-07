@@ -37,20 +37,35 @@ internal class TangemPayHotSdkManager @Inject constructor(
 ) {
 
     suspend fun produceInitialData(hotWallet: UserWallet.Hot): Either<Throwable, TangemPayInitialData> =
-        withUnlockedHotWallet(hotWallet) { unlockHotWallet ->
-            val initialCredentials = authorize(
-                hotWallet = hotWallet,
+        withUnlockedHotWallet(hotWallet) { unlockHotWallet -> initialData(hotWallet, unlockHotWallet) }
+
+    suspend fun produceInitialData(
+        hotWallet: UserWallet.Hot,
+        unlockHotWallet: UnlockHotWallet,
+    ): Either<Throwable, TangemPayInitialData> = either {
+        catch(
+            block = { initialData(hotWallet, unlockHotWallet) },
+            catch = { raise(it) },
+        )
+    }
+
+    private suspend fun Raise<Throwable>.initialData(
+        hotWallet: UserWallet.Hot,
+        unlockHotWallet: UnlockHotWallet,
+    ): TangemPayInitialData {
+        val initialCredentials = authorize(
+            hotWallet = hotWallet,
+            unlockHotWallet = unlockHotWallet,
+            extendedPublicKey = getExtendedPublicKey(unlockHotWallet = unlockHotWallet),
+        )
+        return TangemPayInitialData(
+            initialCredentials = initialCredentials,
+            moneyAccountDerivedKeys = deriveMoneyAccountKeys(
                 unlockHotWallet = unlockHotWallet,
-                extendedPublicKey = getExtendedPublicKey(unlockHotWallet = unlockHotWallet),
-            )
-            TangemPayInitialData(
-                initialCredentials = initialCredentials,
-                moneyAccountDerivedKeys = deriveMoneyAccountKeys(
-                    unlockHotWallet = unlockHotWallet,
-                    derivationPaths = TangemPayUtilities.moneyAccountDerivationPaths,
-                ),
-            )
-        }
+                derivationPaths = TangemPayUtilities.moneyAccountDerivationPaths,
+            ),
+        )
+    }
 
     suspend fun produceMoneyAccountData(
         hotWallet: UserWallet.Hot,
