@@ -97,6 +97,7 @@ internal class TangemPayWithdrawHubUMFactory(
                 recents = createRecents(state.recents, (state.options as? OptionsState.Ready)?.options),
                 isAvailable = state.options is OptionsState.Ready,
                 unavailableSubtitle = unavailableSubtitle,
+                onUnavailableClick = callbacks.onUnavailableBankClick.takeIf { sourceAccount.isEurAccount },
             )
         }
 
@@ -175,5 +176,6 @@ internal class TangemPayWithdrawHubUMFactory(
         val onRecentRecipientClick: (bankAccountId: String) -> Unit,
         val onSeeAllClick: () -> Unit,
         val onRetryRecentsClick: () -> Unit,
+        val onUnavailableBankClick: () -> Unit,
     )
 }

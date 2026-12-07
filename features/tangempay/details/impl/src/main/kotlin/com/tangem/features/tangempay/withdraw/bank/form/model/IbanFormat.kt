@@ -14,6 +14,8 @@ internal object IbanFormat {
     private const val MAX_LENGTH = 34
     private const val COUNTRY_LENGTH = 2
     private const val HEADER_LENGTH = 4
+    private const val TAIL_LENGTH = 4
+    private const val ELLIPSIS = "…"
     private const val LETTER_BASE = 10
     private const val DIGIT_SHIFT = 10
     private const val LETTER_SHIFT = 100
@@ -72,6 +74,12 @@ internal object IbanFormat {
         .take(MAX_LENGTH)
 
     fun normalize(iban: String): String = iban.filterNot(Char::isWhitespace).uppercase()
+
+    fun mask(iban: String): String {
+        val normalized = normalize(iban)
+        if (normalized.length <= HEADER_LENGTH + TAIL_LENGTH) return normalized
+        return "${normalized.take(HEADER_LENGTH)} $ELLIPSIS ${normalized.takeLast(TAIL_LENGTH)}"
+    }
 
     fun validate(iban: String): BankWithdrawFieldError? {
         val normalized = normalize(iban)

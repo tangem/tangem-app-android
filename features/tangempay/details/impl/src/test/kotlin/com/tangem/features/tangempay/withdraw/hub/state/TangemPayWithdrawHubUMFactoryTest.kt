@@ -49,6 +49,7 @@ internal class TangemPayWithdrawHubUMFactoryTest {
     private val onSeeAllClick: () -> Unit = mockk(relaxed = true)
     private val onRetryRecentsClick: () -> Unit = mockk(relaxed = true)
     private val onRecentTokenClick: (String) -> Unit = mockk(relaxed = true)
+    private val onUnavailableBankClick: () -> Unit = mockk(relaxed = true)
 
     private val callbacks = TangemPayWithdrawHubUMFactory.Callbacks(
         onBackClick = onBackClick,
@@ -59,6 +60,7 @@ internal class TangemPayWithdrawHubUMFactoryTest {
         onSeeAllClick = onSeeAllClick,
         onRetryRecentsClick = onRetryRecentsClick,
         onRecentTokenClick = onRecentTokenClick,
+        onUnavailableBankClick = onUnavailableBankClick,
     )
 
     @BeforeEach
@@ -375,6 +377,52 @@ internal class TangemPayWithdrawHubUMFactoryTest {
                 (actual.bankSection as BankSectionUM.Content).unavailableSubtitle,
             ),
         ).isEqualTo(Triple(model.expectedTitle, model.expectedSwapSubtitle, model.expectedUnavailableSubtitle))
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideUnavailableClickModels")
+    fun `GIVEN source account WHEN create THEN only the EUR bank section explains itself on tap`(
+        model: UnavailableClickModel,
+    ) {
+        // Act
+        val actual = create(options = model.options, sourceAccount = model.sourceAccount)
+
+        // Assert
+        assertThat((actual.bankSection as BankSectionUM.Content).onUnavailableClick).isEqualTo(model.expected)
+    }
+
+    private fun provideUnavailableClickModels() = listOf(
+        UnavailableClickModel(
+            name = "EUR account",
+            sourceAccount = EUR_ACCOUNT,
+            options = OptionsState.Unavailable,
+            expected = onUnavailableBankClick,
+        ),
+        UnavailableClickModel(
+            name = "USD money account",
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                userWalletId = USER_WALLET_ID,
+                productInstanceId = "instance-1",
+                currency = MoneyAccountCurrency.USD,
+            ),
+            options = OptionsState.Unavailable,
+            expected = null,
+        ),
+        UnavailableClickModel(
+            name = "payment account",
+            sourceAccount = BankWithdrawSourceAccount.Payment(USER_WALLET_ID),
+            options = OptionsState.Unavailable,
+            expected = null,
+        ),
+    )
+
+    data class UnavailableClickModel(
+        val name: String,
+        val sourceAccount: BankWithdrawSourceAccount,
+        val options: OptionsState,
+        val expected: (() -> Unit)?,
+    ) {
+        override fun toString(): String = name
     }
 
     private fun create(

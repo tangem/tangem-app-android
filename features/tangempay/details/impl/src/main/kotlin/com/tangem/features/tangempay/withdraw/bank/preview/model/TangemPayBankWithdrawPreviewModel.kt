@@ -6,6 +6,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.isColdWallet
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
@@ -93,6 +94,8 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
             onRetryClick = ::onRetryClick,
             onEditClick = ::onEditClick,
             onRailClick = ::onRailClick,
+            onCheckLaterClick = ::onCheckLaterClick,
+            onCancelTransferClick = ::onCancelTransferClick,
         ),
     )
 
@@ -109,7 +112,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
 
     private var expiredQuoteId: String? = null
 
-    private val isSending: Boolean get() = state.value.isSending
+    private val isBusy: Boolean get() = state.value.isSending || state.value.isCancellingTransfer
 
     val uiState: StateFlow<TangemPayBankWithdrawPreviewUM>
         field = MutableStateFlow(umFactory.create(draft = params.draft.value, state = state.value))
@@ -200,7 +203,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     }
 
     private fun prepare() {
-        if (isSending) return
+        if (isBusy) return
         val draft = params.draft.value
         modelScope.launch {
             completion.prepare(draft) { completionState -> onPreparedState(completionState) }
@@ -214,14 +217,13 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         }
         state.update { it.copy(completion = completionState) }
         when (completionState) {
-            CompletionState.WithdrawalInProgress,
-            is CompletionState.ActiveOrderFound,
-            -> showWithdrawalInProgress()
-            CompletionState.RecipientCheckContinues -> params.onCloseFlow()
+            CompletionState.WithdrawalInProgress -> showWithdrawalInProgress()
+            is CompletionState.ActiveOrderFound -> showActiveWithdrawal()
             CompletionState.Idle,
             CompletionState.Sending,
             CompletionState.Completed,
             CompletionState.CheckingRecipient,
+            CompletionState.RecipientCheckContinues,
             is CompletionState.Failed,
             -> Unit
         }
@@ -257,14 +259,14 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     }
 
     private fun onSendClick() {
-        if (isSending) return
+        if (isBusy) return
         withdrawAnalytics.onSendClicked()
         complete()
     }
 
     /** Retry after terms that never arrived only asks for them again: nothing was sent, so no send is reported. */
     private fun onRetryClick() {
-        if (isSending) return
+        if (isBusy) return
         if (isPrepareFailure) prepare() else complete()
     }
 
@@ -284,23 +286,64 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
                 params.callback.onSendAttempted(draft)
                 params.onCompleted()
             }
-            CompletionState.WithdrawalInProgress,
-            is CompletionState.ActiveOrderFound,
-            -> showWithdrawalInProgress()
-            CompletionState.RecipientCheckContinues -> params.onCloseFlow()
+            CompletionState.WithdrawalInProgress -> showWithdrawalInProgress()
+            is CompletionState.ActiveOrderFound -> showActiveWithdrawal()
             is CompletionState.Failed -> onCompletionFailed(failed = completionState, draft = draft)
             CompletionState.Idle,
             CompletionState.Sending,
             CompletionState.CheckingRecipient,
+            CompletionState.RecipientCheckContinues,
             -> Unit
         }
     }
 
     private fun showWithdrawalInProgress() {
         acknowledgeOutcomeIfVisible()
-        uiMessageSender.send(
+        showMessage(
             TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.WithdrawInProgress),
         )
+    }
+
+    private fun showActiveWithdrawal() {
+        acknowledgeOutcomeIfVisible()
+        showMessage(TangemPayMessagesFactory.createActiveWithdrawalMessage(::onCancelBlockingOrderClick))
+    }
+
+    private fun showMessage(message: BottomSheetMessage) {
+        if (state.value.isCancellingTransfer) return
+        uiMessageSender.send(message)
+    }
+
+    private fun onCheckLaterClick() {
+        if (isBusy) return
+        params.onCloseFlow()
+    }
+
+    private fun onCancelTransferClick() {
+        if (isBusy) return
+        state.update { it.copy(isCancellingTransfer = true) }
+        modelScope.launch {
+            completionJobHolder.join()
+            val isCancelled = state.value.isBlockedByAnotherWithdrawal || completion.cancelOrder()
+            onCancelFinished(isCancelled = isCancelled, onCancelled = params.onCloseFlow)
+        }
+    }
+
+    private fun onCancelBlockingOrderClick() {
+        if (isBusy) return
+        state.update { it.copy(isCancellingTransfer = true) }
+        modelScope.launch {
+            onCancelFinished(isCancelled = completion.cancelOrder(), onCancelled = ::prepare)
+        }
+    }
+
+    private fun onCancelFinished(isCancelled: Boolean, onCancelled: () -> Unit) {
+        state.update { it.copy(isCancellingTransfer = false) }
+        if (isCancelled) {
+            onCancelled()
+        } else {
+            uiMessageSender.send(TangemPayMessagesFactory.createGenericError())
+        }
     }
 
     private fun onCompletionFailed(failed: CompletionState.Failed, draft: BankWithdrawDraft) {
@@ -314,24 +357,24 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     }
 
     private fun onBackClick() {
-        if (isSending) return
+        if (isBusy) return
         router.pop()
     }
 
     private fun onCloseClick() {
-        if (isSending) return
+        if (isBusy) return
         params.onCloseFlow()
     }
 
     private fun onEditClick(target: BankWithdrawEditTarget) {
-        if (isSending) return
+        if (isBusy) return
         editEvent(target)?.let(withdrawAnalytics::sendPaymentAccountOnly)
         router.push(TangemPayBankWithdrawInnerRoute.Edit(target))
     }
 
     /** The rail is picked on the amount step, so the row reopens it. */
     private fun onRailClick() {
-        if (isSending) return
+        if (isBusy) return
         withdrawAnalytics.sendPaymentAccountOnly(TangemPayAnalyticsEvents.Offramp.RailSelectorClicked())
         onEditClick(BankWithdrawEditTarget.Amount)
     }

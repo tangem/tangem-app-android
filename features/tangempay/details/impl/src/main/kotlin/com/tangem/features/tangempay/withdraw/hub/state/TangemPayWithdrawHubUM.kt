@@ -30,6 +30,7 @@ internal data class TangemPayWithdrawHubUM(
             val recents: RecentsUM,
             val isAvailable: Boolean,
             val unavailableSubtitle: TextReference,
+            val onUnavailableClick: (() -> Unit)? = null,
         ) : BankSectionUM
     }
 

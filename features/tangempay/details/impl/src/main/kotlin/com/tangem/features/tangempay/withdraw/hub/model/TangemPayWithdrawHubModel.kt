@@ -121,6 +121,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
                 )
             },
             onRetryRecentsClick = ::loadRecents,
+            onUnavailableBankClick = ::onUnavailableBankClick,
         ),
     )
 
@@ -277,6 +278,12 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
             },
         )
         openBankWithdraw(entry = entry)
+    }
+
+    private fun onUnavailableBankClick() {
+        uiMessageSender.send(
+            TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.ServiceUnavailable),
+        )
     }
 
     private fun sendMoneyAccountOnChainOptionSelected() {
