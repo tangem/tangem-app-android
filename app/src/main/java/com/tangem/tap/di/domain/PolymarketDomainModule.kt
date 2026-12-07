@@ -441,10 +441,12 @@ internal object PolymarketDomainModule {
     fun provideObservePredictionOrderSessionKeyWindowUseCase(
         stateService: PolymarketSessionKeyStateService,
         operationRunner: PolymarketSessionKeyOperationRunner,
+        tradingStore: PolymarketSessionKeyTradingStore,
         serverClock: PolymarketServerClock,
     ): ObservePredictionOrderSessionKeyWindowUseCase = ObservePredictionOrderSessionKeyWindowUseCase(
         stateService = stateService,
         operationRunner = operationRunner,
+        tradingStore = tradingStore,
         clock = serverClock.asClock(),
     )
 

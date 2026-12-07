@@ -15,6 +15,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessment
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyReconciliation
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperation
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationOutcome
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
@@ -26,7 +27,6 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -50,13 +50,19 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
     private val operations = MutableStateFlow(PolymarketSessionKeyOperationState.IDLE)
     private var isInFlight = false
 
-    private val stateService: PolymarketSessionKeyStateService = mockk(relaxUnitFun = true) {
-        every { observe(USER_WALLET_ID) } returns overview
+    private var isRefused = false
+
+    private val stateService: PolymarketSessionKeyStateService = mockk {
+        every { observeRefreshed(USER_WALLET_ID) } returns overview
     }
     private val operationRunner: PolymarketSessionKeyOperationRunner = mockk()
+    private val tradingStore: PolymarketSessionKeyTradingStore = mockk {
+        every { isRefused(USER_WALLET_ID, SESSION_KEY) } answers { isRefused }
+    }
     private val useCase = ObservePredictionOrderSessionKeyWindowUseCase(
         stateService = stateService,
         operationRunner = operationRunner,
+        tradingStore = tradingStore,
         clock = Clock.fixed(NOW, ZoneOffset.UTC),
     )
 
@@ -65,8 +71,8 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         overview.value = tradableOverview().right()
         operations.value = PolymarketSessionKeyOperationState.IDLE
         isInFlight = false
+        isRefused = false
         clearMocks(operationRunner)
-        clearMocks(stateService, answers = false)
         every { operationRunner.observe(USER_WALLET_ID) } returns operations
         coEvery { operationRunner.isInFlight(USER_WALLET_ID, SESSION_KEY) } answers { isInFlight }
     }
@@ -82,13 +88,61 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         }
 
     @Test
-    fun `GIVEN a cached overview WHEN observed THEN the session key state is refreshed once`() = runTest {
+    fun `GIVEN a tradable overview WHEN the exchange has refused the key THEN no window is emitted`() = runTest {
+        // Arrange
+        isRefused = true
+
         // Act
-        collect()
+        val windows = collect()
 
         // Assert
-        verify(exactly = 1) { stateService.refresh(USER_WALLET_ID) }
+        assertThat(windows).containsExactly(null)
     }
+
+    @Test
+    fun `GIVEN a tradable key whose record has no expiry WHEN observed THEN no window is emitted`() = runTest {
+        // Arrange
+        val tradable = tradableOverview()
+        val keys = tradable.wallet.sessionKeys.map { key -> key.copy(validUntil = null) }
+        overview.value = tradable.copy(wallet = tradable.wallet.copy(sessionKeys = keys)).right()
+
+        // Act
+        val windows = collect()
+
+        // Assert
+        assertThat(windows).containsExactly(null)
+    }
+
+    @Test
+    fun `GIVEN a usable key WHEN an operation on another key runs THEN the window is kept`() = runTest {
+        // Arrange
+        val windows = collect()
+
+        // Act
+        operations.value = PolymarketSessionKeyOperationState(running = REVOKING_OTHER, finished = null)
+        runCurrent()
+
+        // Assert
+        assertThat(windows).containsExactly(WINDOW)
+        coVerify(exactly = 2) { operationRunner.isInFlight(USER_WALLET_ID, SESSION_KEY) }
+    }
+
+    @Test
+    fun `GIVEN a kept renewal pair in flight WHEN the key stops being tradable meanwhile THEN no window is emitted`() =
+        runTest {
+            // Arrange
+            isInFlight = true
+            val windows = collect()
+
+            // Act
+            overview.value = tradableOverview().copy(isTradable = false).right()
+            isInFlight = false
+            advanceTimeBy(delayTimeMillis = IN_FLIGHT_RECHECK_MILLIS + 1)
+            runCurrent()
+
+            // Assert
+            assertThat(windows).containsExactly(null)
+        }
 
     @Test
     fun `GIVEN a key the overview does not trade WHEN observed THEN no window is emitted`() = runTest {
@@ -238,6 +292,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
     private companion object {
         val USER_WALLET_ID = UserWalletId("011")
         const val SESSION_KEY = "0x5e55000000000000000000000000000000000001"
+        const val OTHER_KEY = "0x5e55000000000000000000000000000000000002"
         const val IN_FLIGHT_RECHECK_MILLIS = 5_000L
         val NOW: Instant = Instant.ofEpochSecond(1_790_000_000)
         val SIGNING_MARGIN: Duration = Duration.ofMinutes(10)
@@ -247,6 +302,12 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
             id = 1L,
             request = PolymarketSessionKeyOperationRequest.Revoke(sessionKeyAddress = SESSION_KEY),
             targetAddress = SESSION_KEY,
+            stage = PolymarketSessionKeyOperationStage.REVOKING,
+        )
+        val REVOKING_OTHER = PolymarketSessionKeyOperation(
+            id = 2L,
+            request = PolymarketSessionKeyOperationRequest.Revoke(sessionKeyAddress = OTHER_KEY),
+            targetAddress = OTHER_KEY,
             stage = PolymarketSessionKeyOperationStage.REVOKING,
         )
         val OUTCOME = PolymarketSessionKeyOperationOutcome(

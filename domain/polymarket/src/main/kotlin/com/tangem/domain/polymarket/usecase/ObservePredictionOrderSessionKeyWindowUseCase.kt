@@ -5,6 +5,7 @@ import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.newestFor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -13,7 +14,6 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
 import java.time.Clock
 import java.time.Duration
@@ -22,23 +22,25 @@ import kotlin.time.Duration.Companion.seconds
 class ObservePredictionOrderSessionKeyWindowUseCase(
     private val stateService: PolymarketSessionKeyStateService,
     private val operationRunner: PolymarketSessionKeyOperationRunner,
+    private val tradingStore: PolymarketSessionKeyTradingStore,
     private val clock: Clock,
 ) {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     operator fun invoke(userWalletId: UserWalletId): Flow<Duration?> = combine(
-        stateService.observe(userWalletId),
+        stateService.observeRefreshed(userWalletId),
         operationRunner.observe(userWalletId).map { state -> state.running?.id }.distinctUntilChanged(),
     ) { overview, _ -> overview.getOrNull() }
         .transformLatest { overview -> emitSigningWindow(userWalletId = userWalletId, overview = overview) }
         .distinctUntilChanged()
-        .onStart { stateService.refresh(userWalletId) }
 
     private suspend fun FlowCollector<Duration?>.emitSigningWindow(
         userWalletId: UserWalletId,
         overview: PolymarketSessionKeyOverview?,
     ) {
-        val sessionKeyAddress = overview?.localKeyAddress?.takeIf { overview.isTradable }
+        val sessionKeyAddress = overview?.localKeyAddress?.takeIf { address ->
+            overview.isTradable && !tradingStore.isRefused(userWalletId, address)
+        }
         if (sessionKeyAddress == null) {
             emit(null)
             return
