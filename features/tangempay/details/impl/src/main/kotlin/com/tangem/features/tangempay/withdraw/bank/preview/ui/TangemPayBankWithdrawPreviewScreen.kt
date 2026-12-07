@@ -114,7 +114,7 @@ private fun CancelTransferButton(
 ) {
     TangemButton(
         modifier = modifier,
-        variant = TangemButton.Variant.Secondary,
+        variant = TangemButton.Variant.SecondaryError,
         size = TangemButton.Size.X12,
         text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer),
         isLoading = cancelTransfer.isInProgress,
