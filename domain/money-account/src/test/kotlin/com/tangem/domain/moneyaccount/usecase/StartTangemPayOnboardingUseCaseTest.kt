@@ -379,7 +379,11 @@ internal class StartTangemPayOnboardingUseCaseTest {
     private fun accounts(
         paymentAccount: PaymentAccountActivationState,
         moneyAccount: MoneyAccountActivationState,
-    ) = TangemPayCustomerState.Accounts(paymentAccount = paymentAccount, moneyAccount = moneyAccount)
+    ) = TangemPayCustomerState.Accounts(
+        paymentAccount = paymentAccount,
+        moneyAccountUsd = moneyAccount,
+        moneyAccountEur = null,
+    )
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("aabbcc112233")

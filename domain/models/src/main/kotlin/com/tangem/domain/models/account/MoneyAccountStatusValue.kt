@@ -87,6 +87,9 @@ sealed class MoneyAccountStatusValue {
 
                 @SerialName("sign_wallet_message")
                 SIGN_WALLET_MESSAGE,
+
+                @SerialName("complete_additional_kyc")
+                COMPLETE_ADDITIONAL_KYC,
             }
         }
 

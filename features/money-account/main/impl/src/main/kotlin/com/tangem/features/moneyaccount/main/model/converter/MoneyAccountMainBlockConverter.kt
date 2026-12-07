@@ -56,6 +56,7 @@ internal class MoneyAccountMainBlockConverter(
         MoneyAccountStatusValue.Onboarding.ActionRequired.Action.COMPLETE_VERIFICATION -> {
             moneyAccountIntents::onMoneyAccountCompleteVerificationClicked
         }
+        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.COMPLETE_ADDITIONAL_KYC,
         MoneyAccountStatusValue.Onboarding.ActionRequired.Action.ACCEPT_TERMS,
         MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE,
         -> moneyAccountIntents::onMoneyAccountActivatingClicked

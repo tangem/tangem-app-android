@@ -67,7 +67,9 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
     private suspend fun runFetching(params: MoneyAccountStatusFetcher.Params): Either<Throwable, Unit> {
         val userWalletId = params.userWalletId
         return Either.catchOn(dispatchers.default) {
-            moneyAccountStatusesStore.store(statuses = fetch(userWalletId))
+            moneyAccountStatusesStore.store(
+                statuses = fetchAccounts(userWalletId),
+            )
         }.onLeft {
             runSuspendCatching {
                 val statuses = MoneyAccountCurrency.entries.map { currency ->
@@ -83,57 +85,68 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
         }
     }
 
-    private suspend fun fetch(userWalletId: UserWalletId): List<AccountStatus.Money> {
-        val usdAccount = Account.Money(userWalletId = userWalletId, currency = MoneyAccountCurrency.USD)
-        val usdValue = fetchUsd(usdAccount)
-        return MoneyAccountCurrency.entries.map { currency ->
-            val value = when (currency) {
-                MoneyAccountCurrency.USD -> usdValue
-                MoneyAccountCurrency.EUR -> MoneyAccountStatusValue.Empty
-            }
-            AccountStatus.Money(
-                account = Account.Money(userWalletId = userWalletId, currency = currency),
-                value = value,
-            )
+    private suspend fun fetchAccounts(userWalletId: UserWalletId): List<AccountStatus.Money> {
+        val accounts = MoneyAccountCurrency.entries.map { Account.Money(userWalletId = userWalletId, currency = it) }
+
+        if (deviceSecurity.isSecurityExposed()) {
+            return accounts.map { AccountStatus.Money(it, MoneyAccountStatusValue.Error.ExposedDevice) }
         }
-    }
-
-    private suspend fun fetchUsd(account: Account.Money): MoneyAccountStatusValue {
-        if (deviceSecurity.isSecurityExposed()) return MoneyAccountStatusValue.Error.ExposedDevice
-
-        val userWalletId = account.userWalletId
 
         return onboardingRepository.hasTangemPayInWallet(userWalletId)
             .fold(
                 ifLeft = { error ->
-                    when (error) {
-                        is TangemPayApiError.NotFound -> MoneyAccountStatusValue.Empty
-                        else -> error.toCachedStatusOrDefault(
+                    accounts.map { account ->
+                        AccountStatus.Money(
                             account = account,
-                            defaultStatus = MoneyAccountStatusValue.Empty,
+                            value = when (error) {
+                                is TangemPayApiError.NotFound -> MoneyAccountStatusValue.Empty
+                                else -> error.toCachedStatusOrDefault(
+                                    account = account,
+                                    defaultStatus = MoneyAccountStatusValue.Empty,
+                                )
+                            },
                         )
                     }
                 },
                 ifRight = { hasCustomer ->
-                    if (!hasCustomer) return MoneyAccountStatusValue.Empty
+                    if (!hasCustomer) {
+                        return accounts.map { AccountStatus.Money(it, MoneyAccountStatusValue.Empty) }
+                    }
 
                     val summary = getCustomerSummaryUseCase.invoke(userWalletId, CachePolicy.REFRESH)
                         .getOrElse { error ->
-                            return error.toCachedStatusOrDefault(
-                                account = account,
-                                defaultStatus = MoneyAccountStatusValue.Empty,
-                            )
+                            return accounts.map { account ->
+                                AccountStatus.Money(
+                                    account = account,
+                                    value = error.toCachedStatusOrDefault(
+                                        account = account,
+                                        defaultStatus = MoneyAccountStatusValue.Empty,
+                                    ),
+                                )
+                            }
                         }
 
-                    when (val status = resolveMoneyAccountStatusFromSummaryUseCase(summary)) {
-                        null -> fetchAccount(account)
-                        else -> return status
+                    accounts.map { account ->
+                        val currency = account.currency
+                        val status =
+                            when (val resolved = resolveMoneyAccountStatusFromSummaryUseCase(summary, currency)) {
+                                null -> {
+                                    when (currency) {
+                                        MoneyAccountCurrency.USD -> fetchUsd(account)
+                                        // TODO v_rodionov: #[REDACTED_TASK_KEY] support active account
+                                        MoneyAccountCurrency.EUR -> MoneyAccountStatusValue.Empty
+                                    }
+                                }
+                                else -> resolved
+                            }
+
+                        AccountStatus.Money(account, status)
                     }
                 },
             )
     }
 
-    private suspend fun fetchAccount(account: Account.Money): MoneyAccountStatusValue = coroutineScope {
+    private suspend fun fetchUsd(account: Account.Money): MoneyAccountStatusValue = coroutineScope {
         val userWalletId = account.userWalletId
         val cryptoCurrency = moneyAccountCurrencyFactory.create(userWalletId, account.currency)
         val balanceDeferred = async { getMoneyAccountBalanceUseCase.invoke(userWalletId, cryptoCurrency) }
