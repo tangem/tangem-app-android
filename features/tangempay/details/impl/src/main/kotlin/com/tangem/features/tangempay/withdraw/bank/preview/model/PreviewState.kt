@@ -19,6 +19,8 @@ internal data class PreviewState(
 
     val isSending: Boolean get() = completion == CompletionState.Sending
 
+    val isCheckingRecipient: Boolean get() = completion == CompletionState.CheckingRecipient
+
     val failure: PreviewFailure? get() = (completion as? CompletionState.Failed)?.failure
 }
 
@@ -45,6 +47,7 @@ internal enum class PreviewFailure {
     UnsupportedConfiguration,
     General,
     TransferOutcomeUnknown,
+    RecipientRejected,
 }
 
 internal fun BankOfframpError.toFailure(): PreviewFailure = when (this) {

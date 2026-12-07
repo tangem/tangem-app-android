@@ -95,8 +95,9 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                     isEditable = draft.recipient == null && !state.isSending,
                 )
             } ?: persistentListOf(),
-            isSending = state.isSending,
+            isSending = state.isSending || state.isCheckingRecipient,
             isSendEnabled = draft.toOrderRequest() != null &&
+                !state.isCheckingRecipient &&
                 (!draft.isConverting() || draft.isQuotedWithinBalance(charge)),
             sendText = createSendText(draft = draft, charge = charge),
             isColdWallet = state.isColdWallet,
@@ -326,6 +327,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         PreviewFailure.UnsupportedConfiguration -> unavailable(R.string.tangempay_withdraw_bank_error_region_title)
         PreviewFailure.General -> general(onRetryClick = callbacks.onRetryClick)
         PreviewFailure.TransferOutcomeUnknown -> general(onRetryClick = null)
+        PreviewFailure.RecipientRejected -> general(onRetryClick = callbacks.onRetryClick)
     }
 
     private fun general(onRetryClick: (() -> Unit)?) = TangemPayBankWithdrawPreviewUM.Failed(
