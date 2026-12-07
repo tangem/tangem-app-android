@@ -55,29 +55,37 @@ internal class DefaultJointAccountCompromisedAlert @Inject constructor(
      * status is still loading, and a loading account is not a trusted one. No verdict in time blocks it too.
      */
     override suspend fun showIfCompromised(userWalletId: UserWalletId, accountId: String): Boolean {
-        val isReportedCompromised = withTimeoutOrNull(STATUS_TIMEOUT) {
+        val trust = withTimeoutOrNull(STATUS_TIMEOUT) {
             singleAccountStatusListSupplier(userWalletId)
                 .mapNotNull { list -> list.accountStatuses.firstOrNull { it.accountId.value == accountId } }
-                .mapNotNull { status -> status.compromisedOrNull() }
+                .mapNotNull { status -> status.trustOrNull() }
                 .first()
-        }
-        val isCompromised = isReportedCompromised != false
+        } ?: Trust.COMPROMISED
 
-        if (isCompromised) show(userWalletId = userWalletId)
-        return isCompromised
+        if (trust == Trust.COMPROMISED) show(userWalletId = userWalletId)
+        return trust != Trust.VERIFIED
     }
 
     /** `null` while the joint status is loading or unavailable — the composition has not been verified yet */
-    private fun AccountStatus.compromisedOrNull(): Boolean? {
-        if (this !is AccountStatus.Joint) return false
+    private fun AccountStatus.trustOrNull(): Trust? {
+        if (this !is AccountStatus.Joint) return Trust.VERIFIED
 
         return when (value) {
             is JointAccountStatusValue.Loading,
             is JointAccountStatusValue.Error.Unavailable,
             -> null
-            is JointAccountStatusValue.Error.Compromised -> true
-            else -> false
+            is JointAccountStatusValue.Error.Compromised -> Trust.COMPROMISED
+            is JointAccountStatusValue.Error.NoAddress -> Trust.NO_ADDRESS
+            else -> Trust.VERIFIED
         }
+    }
+
+    private enum class Trust {
+        VERIFIED,
+
+        /** Nothing to warn about, but nothing to open either: the account waits for the address synchronization */
+        NO_ADDRESS,
+        COMPROMISED,
     }
 
     private fun openSupport(userWalletId: UserWalletId) {
