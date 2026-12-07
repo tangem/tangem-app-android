@@ -33,14 +33,17 @@ import com.tangem.features.earn.flow.api.EarnFlowProduct
 import com.tangem.features.earn.flow.impl.ui.state.EarnAmountUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnConfirmUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnIconsUM
+import com.tangem.features.earn.flow.impl.ui.state.EarnLegalLinkUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnLegalUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnResultUM
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
+import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnProvider
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.product.toUM
+import com.tangem.features.earn.product.api.session.Deposit
 import com.tangem.features.earn.product.api.session.EarnActionInput
 import com.tangem.features.earn.product.api.session.EarnFlowAction
 import com.tangem.features.earn.product.api.session.EarnFlowExit
@@ -51,6 +54,7 @@ import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import javax.inject.Inject
@@ -187,13 +191,7 @@ internal class EarnFlowConverter @Inject constructor() {
         rows = confirmRows(plan?.rows.orEmpty(), appCurrency, callbacks.onInfoClick),
         notice = plan?.notice ?: action.notice,
         notifications = notifications,
-        legal = product.legal?.let { legal ->
-            EarnLegalUM(
-                termsOfUseUrl = legal.termsOfUseUrl,
-                privacyPolicyUrl = legal.privacyPolicyUrl,
-                onClick = callbacks.onLegalClick,
-            )
-        },
+        legal = legalOf(product.legal, action, callbacks.onLegalClick),
         stepLabel = signing.stepLabel,
         primary = TangemButtonUM(
             text = action.label,
@@ -394,6 +392,32 @@ internal data class EarnFlowScreens(
 
 private fun EarnFlowScreens.productOf(state: EarnFlowState): EarnFlowProduct =
     state.offerTitle?.let { product.copy(title = it) } ?: product
+
+private fun legalOf(legal: EarnLegal?, action: EarnFlowAction, onClick: (String) -> Unit): EarnLegalUM? = when (legal) {
+    is EarnLegal.Documents -> EarnLegalUM.Documents(
+        termsOfUseUrl = legal.termsOfUseUrl,
+        privacyPolicyUrl = legal.privacyPolicyUrl,
+        onClick = onClick,
+    )
+    is EarnLegal.CuratorTerms -> if (action is Deposit) {
+        val curatorTerms = resourceReference(R.string.earn_vault_curator_terms, wrappedList(legal.curatorName))
+        val tangemTerms = resourceReference(R.string.common_tangem_terms)
+        EarnLegalUM.Agreement(
+            caption = resourceReference(
+                id = R.string.earn_vault_terms_agreement,
+                formatArgs = wrappedList(curatorTerms, tangemTerms),
+            ),
+            links = persistentListOf(
+                EarnLegalLinkUM(title = curatorTerms, url = legal.curatorTermsUrl),
+                EarnLegalLinkUM(title = tangemTerms, url = legal.tangemTermsUrl),
+            ),
+            onClick = onClick,
+        )
+    } else {
+        null
+    }
+    null -> null
+}
 
 /** An estimated amount is settled later, so it is shown as approximate */
 private fun amountCryptoOf(plan: EarnPlan, currency: CryptoCurrency): TextReference {

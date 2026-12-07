@@ -22,6 +22,7 @@ import com.tangem.features.earn.product.api.navigation.EarnRoute
 import com.tangem.features.earn.product.api.product.EarnActionItem
 import com.tangem.features.earn.product.api.product.EarnApyHistory
 import com.tangem.features.earn.product.api.product.EarnApyPoint
+import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnLimits
 import com.tangem.features.earn.product.api.product.EarnPeriod
 import com.tangem.features.earn.product.api.product.EarnPositionState
@@ -177,6 +178,21 @@ internal class VaultEarnProductTest {
 
             // Assert
             assertThat(actual).isEqualTo(stringReference("Gauntlet"))
+        }
+
+        @Test
+        fun `GIVEN product WHEN legal requested THEN Gauntlet and Tangem terms`() {
+            // Act
+            val actual = product.legal
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                EarnLegal.CuratorTerms(
+                    curatorName = "Gauntlet",
+                    curatorTermsUrl = "https://www.gauntlet.xyz/tos",
+                    tangemTermsUrl = "https://tangem.com/tangem_tos.html",
+                ),
+            )
         }
 
         @Test

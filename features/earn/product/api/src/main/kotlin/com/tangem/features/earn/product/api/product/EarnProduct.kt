@@ -88,4 +88,15 @@ data class EarnSummaries(
 
 data class EarnProvider(val title: TextReference, val icon: ImageReference)
 
-data class EarnLegal(val termsOfUseUrl: String, val privacyPolicyUrl: String)
+sealed interface EarnLegal {
+
+    /** The provider's own documents, agreed to on every confirmation */
+    data class Documents(val termsOfUseUrl: String, val privacyPolicyUrl: String) : EarnLegal
+
+    /** The curator's terms next to Tangem's, agreed to on a deposit only */
+    data class CuratorTerms(
+        val curatorName: String,
+        val curatorTermsUrl: String,
+        val tangemTermsUrl: String,
+    ) : EarnLegal
+}
