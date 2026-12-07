@@ -14,6 +14,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,8 +25,10 @@ internal class DefaultTokenOutlookVariantSupplierTest {
     private val featureTogglesManager: FeatureTogglesManager = mockk()
     private val abTestsManager: ABTestsManager = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
-    private val userWallet: UserWallet = mockk()
     private val walletId = UserWalletId("01")
+    private val userWallet = userWallet(walletId)
+    private val otherWallet = userWallet(UserWalletId("02"))
+    private val selectedWallet = MutableStateFlow<UserWallet?>(userWallet)
     private val supplier = DefaultTokenOutlookVariantSupplier(
         featureTogglesManager,
         abTestsManager,
@@ -33,8 +36,7 @@ internal class DefaultTokenOutlookVariantSupplierTest {
     )
 
     init {
-        every { userWallet.walletId } returns walletId
-        coEvery { userWalletsListRepository.selectedUserWalletSync() } returns userWallet
+        every { userWalletsListRepository.selectedUserWallet } returns selectedWallet
         every { abTestsManager.hasFetchedVariants(any()) } returns true
     }
 
@@ -97,7 +99,7 @@ internal class DefaultTokenOutlookVariantSupplierTest {
         }
 
     @Test
-    fun `GIVEN treatment awaited WHEN next await is suspended THEN variant is not B until it completes`() = runTest {
+    fun `GIVEN treatment awaited WHEN another screen awaits the same wallet THEN the first answer is kept`() = runTest {
         // Arrange
         stubToggle(isEnabled = true)
         stubAssignment(value = "treatment")
@@ -115,7 +117,7 @@ internal class DefaultTokenOutlookVariantSupplierTest {
         awaiting.join()
 
         // Assert
-        assertThat(duringAwait).isFalse()
+        assertThat(duringAwait).isTrue()
         assertThat(supplier.isVariantB).isTrue()
     }
 
@@ -187,7 +189,7 @@ internal class DefaultTokenOutlookVariantSupplierTest {
         // Arrange
         stubToggle(isEnabled = true)
         stubAssignment(value = "treatment")
-        coEvery { userWalletsListRepository.selectedUserWalletSync() } returns null
+        selectedWallet.value = null
 
         // Act
         supplier.awaitAssignment()
@@ -195,6 +197,43 @@ internal class DefaultTokenOutlookVariantSupplierTest {
         // Assert
         assertThat(supplier.isVariantB).isTrue()
     }
+
+    @Test
+    fun `GIVEN treatment awaited for one wallet WHEN another wallet is selected THEN false`() = runTest {
+        // Arrange
+        stubToggle(isEnabled = true)
+        stubAssignment(value = "treatment")
+        supplier.awaitAssignment()
+
+        // Act
+        selectedWallet.value = otherWallet
+
+        // Assert
+        assertThat(supplier.isVariantB).isFalse()
+    }
+
+    @Test
+    fun `GIVEN wallet switched while variants are awaited WHEN awaitAssignment THEN control without exposure`() =
+        runTest {
+            // Arrange
+            stubToggle(isEnabled = true)
+            stubAssignment(value = "treatment")
+            var fetched = false
+            every { abTestsManager.hasFetchedVariants(walletId.hashedStringValue) } answers { fetched }
+
+            // Act
+            val awaiting = launch { supplier.awaitAssignment() }
+            runCurrent()
+            selectedWallet.value = otherWallet
+            fetched = true
+            awaiting.join()
+
+            // Assert
+            assertThat(supplier.isVariantB).isFalse()
+            coVerify(exactly = 0) { abTestsManager.getValue(any(), any(), any()) }
+        }
+
+    private fun userWallet(id: UserWalletId): UserWallet = mockk { every { walletId } returns id }
 
     private fun stubAssignment(value: String) {
         coEvery { abTestsManager.getValue(key = AMPLITUDE_KEY, defaultValue = "control") } returns value

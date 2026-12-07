@@ -17,25 +17,30 @@ internal class DefaultTokenOutlookVariantSupplier @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
 ) : TokenOutlookVariantSupplier {
 
-    // The device cache may hold another user's variant, so only the value awaited in this launch counts
-    private val assignedValue = AtomicReference<String?>(null)
+    // The device cache may hold another user's variant, so only a value awaited in this launch counts, and only for
+    // the wallet it was awaited for. Screens share this singleton, so a new await never clears another one's answer
+    private val assignment = AtomicReference<Assignment?>(null)
 
     override val isVariantB: Boolean
-        get() = isToggleEnabled() && assignedValue.get() == TREATMENT_VALUE
+        get() {
+            val current = assignment.get() ?: return false
+            return isToggleEnabled() && current.userId == selectedUserId() && current.value == TREATMENT_VALUE
+        }
 
     override suspend fun awaitAssignment() {
-        if (!isToggleEnabled()) {
-            assignedValue.set(null)
-            return
-        }
-        assignedValue.set(null)
-        if (!awaitSelectedWalletVariants()) return
-        assignedValue.set(abTestsManager.getValue(key = AMPLITUDE_ID, defaultValue = CONTROL_VALUE))
+        if (!isToggleEnabled()) return
+
+        val userId = selectedUserId()
+        if (userId != null && !awaitVariants(userId)) return
+        // getValue reads the wallet selected at call time, and a newly selected one may not have its variants yet
+        if (selectedUserId() != userId) return
+
+        val value = abTestsManager.getValue(key = AMPLITUDE_ID, defaultValue = CONTROL_VALUE)
+        assignment.set(Assignment(userId = userId, value = value))
     }
 
-    /** `false` when the selected wallet's variants did not arrive in time: they may be the previous wallet's. */
-    private suspend fun awaitSelectedWalletVariants(): Boolean {
-        val userId = userWalletsListRepository.selectedUserWalletSync()?.walletId?.hashedStringValue ?: return true
+    /** `false` when the wallet's variants did not arrive in time: the ones on the device may be another wallet's. */
+    private suspend fun awaitVariants(userId: String): Boolean {
         val isFetched = withTimeoutOrNull(VARIANTS_TIMEOUT_MS) {
             while (!abTestsManager.hasFetchedVariants(userId)) {
                 delay(VARIANTS_POLL_MS)
@@ -44,8 +49,13 @@ internal class DefaultTokenOutlookVariantSupplier @Inject constructor(
         return isFetched != null
     }
 
+    private fun selectedUserId(): String? =
+        userWalletsListRepository.selectedUserWallet.value?.walletId?.hashedStringValue
+
     private fun isToggleEnabled() =
         featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19865_TOKEN_OUTLOOK_AB_TEST_ENABLED)
+
+    private data class Assignment(val userId: String?, val value: String)
 
     private companion object {
         const val AMPLITUDE_ID = "twi_1702_token_outlook_price_block"

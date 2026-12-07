@@ -7,15 +7,15 @@ package com.tangem.features.foryou
 interface TokenOutlookVariantSupplier {
 
     /**
-     * `true` when the remote toggle is on and the experiment value awaited by [awaitAssignment] is the treatment group:
-     * the outlook shows the price block. A getter, so the answer follows the toggle at runtime.
+     * `true` when the remote toggle is on and the value [awaitAssignment] got for the selected wallet is the treatment
+     * group: the outlook shows the price block. A getter, so the answer follows the toggle and the selected wallet.
      */
     val isVariantB: Boolean
 
     /**
-     * Waits a bounded time for the experiment assignment to arrive (and tracks its exposure) when the remote toggle
-     * is on; returns at once when it is off. Until it returns [isVariantB] is `false`; the device cache is never read,
-     * as it may hold another user's variant.
+     * Waits a bounded time for the selected wallet's experiment assignment (and tracks its exposure) when the remote
+     * toggle is on; returns at once when it is off. Until a wallet's first await returns, [isVariantB] is `false` for
+     * it; the device cache is never read, as it may hold another user's variant.
      */
     suspend fun awaitAssignment()
 }
