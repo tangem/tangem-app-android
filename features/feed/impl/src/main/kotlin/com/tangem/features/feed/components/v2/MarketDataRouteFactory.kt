@@ -19,29 +19,20 @@ internal class MarketDataRouteFactory @Inject constructor(
 
     suspend fun create(currency: CryptoCurrency): FeedRoute.MarketsTokenDetails? {
         val rawId = currency.id.rawCurrencyId ?: return null
-        return create(rawId = rawId, name = currency.name, symbol = currency.symbol, imageUrl = currency.iconUrl)
-    }
-
-    private suspend fun create(
-        rawId: CryptoCurrency.RawID,
-        name: String,
-        symbol: String,
-        imageUrl: String?,
-    ): FeedRoute.MarketsTokenDetails {
         val appCurrency = getSelectedAppCurrencyUseCase.invokeSync().getOrElse { AppCurrency.Default }
 
         return FeedRoute.MarketsTokenDetails(
             token = TokenMarketParams(
                 id = rawId,
-                name = name,
-                symbol = symbol,
+                name = currency.name,
+                symbol = currency.symbol,
                 tokenQuotes = TokenMarketParams.Quotes(
                     currentPrice = null,
                     h24Percent = null,
                     weekPercent = null,
                     monthPercent = null,
                 ),
-                imageUrl = imageUrl,
+                imageUrl = currency.iconUrl,
             ),
             appCurrency = appCurrency,
             shouldShowPortfolio = true,
