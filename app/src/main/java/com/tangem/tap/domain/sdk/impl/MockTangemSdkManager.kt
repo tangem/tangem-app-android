@@ -260,6 +260,7 @@ class MockTangemSdkManager(
     }
 
     override suspend fun tangemPayProduceMoneyAccountData(
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, MoneyAccountActivationData> {
         error("Not implemented")

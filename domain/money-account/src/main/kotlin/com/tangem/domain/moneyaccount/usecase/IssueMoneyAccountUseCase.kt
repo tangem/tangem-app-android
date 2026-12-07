@@ -2,6 +2,7 @@ package com.tangem.domain.moneyaccount.usecase
 
 import arrow.core.Either
 import arrow.core.raise.either
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.model.IssueMoneyAccountError
 import com.tangem.domain.moneyaccount.model.MoneyAccountActivationError
@@ -24,7 +25,10 @@ class IssueMoneyAccountUseCase(
         }
 
     private suspend fun issue(userWalletId: UserWalletId): Either<IssueMoneyAccountError, Unit> = either {
-        val depositCredentials = activateMoneyAccountUseCase(userWalletId)
+        val depositCredentials = activateMoneyAccountUseCase(
+            userWalletId = userWalletId,
+            currency = MoneyAccountCurrency.USD,
+        )
             .mapLeft { error ->
                 when (error) {
                     MoneyAccountActivationError.UserCancelled -> IssueMoneyAccountError.UserCancelled
