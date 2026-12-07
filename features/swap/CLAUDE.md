@@ -112,11 +112,13 @@ loadSwapFee()
   ├─ DEX/DEX_BRIDGE → DexSwapFeeCalculator.calculate() → DexFeeResult
   │     ├─ Solana: TransactionData.Compiled (NO gas bump)
   │     └─ EVM:    Uncompiled + patchEthGasLimitForSwap(DEX=112%)
+  │           ├─ yield-module swap (calculateYield, native fee of calculateYieldGasless): YIELD=140%
   │           └─ fallback GetEthSpecificFeeUseCase on IllegalStateException
   └─ CEX → CexSwapFeeCalculator.calculate() → CexFeeResult
         ├─ feeToken == null → EstimateFeeForGaslessTxUseCase (no bump)
         ├─ feeToken Token   → EstimateFeeForTokenUseCase     (no bump)
         └─ feeToken Coin    → EstimateFeeUseCase + patchEthGasLimitForSwap(SEND=105%)
+        (a native fee of a yield-active token gets YIELD=140% instead of SEND)
 
 SwapFeeFactory.from(...) → SwapFee   (the single fee carrier downstream)
 applySwapFee(state, fee) → patches QuotesLoadedState.balanceStatus / currencyCheck / validationResult
@@ -184,11 +186,12 @@ Transfers: `SwapTransferInteractor` handles same-wallet same-currency moves —
 |---|---|
 | `SwapFeatureModule` | `SwapComponent.Factory`, `SwapFeatureToggles` |
 | `SwapModelModule` / `SwapEntryModule` / `ChooseTokenModule` | Models into the model map + their factories |
-| `SwapDomainModule` | `DexSwapFeeCalculator`, `CexSwapFeeCalculator`, the two qualified `PatchEthGasLimitForSwap` |
+| `SwapDomainModule` | `DexSwapFeeCalculator`, `CexSwapFeeCalculator`, the three qualified `PatchEthGasLimitForSwap` |
 | `SwapDomainBindModule` | `SwapInteractor`/`SwapTransferInteractor` → impls |
 
-Two `PatchEthGasLimitForSwap` instances are distinguished by `@SwapDexGasLimit` (112%) vs
-`@SwapSendGasLimit` (105%) — qualifiers in `domain/di/SwapFeeQualifiers.kt`.
+Three `PatchEthGasLimitForSwap` instances are distinguished by `@SwapDexGasLimit` (112%),
+`@SwapSendGasLimit` (105%) and `@SwapYieldGasLimit` (140%, `INCREASE_GAS_LIMIT_FOR_SUPPLY`) — qualifiers in
+`domain/di/SwapFeeQualifiers.kt`.
 
 ## UI & analytics
 
@@ -231,9 +234,10 @@ analytics). `otherNativeFee` must be re-read from `dataState.swapDataModel.trans
 `loadDexSwapDataNoFee` (which populates it) when allowance is OK and balance is sufficient. With
 insufficient balance or pending approval, the fee selector will not load.
 
-**Two `PatchEthGasLimitForSwap` instances, different percentages.** DEX 12%, CEX 5%, selected by
-`@SwapDexGasLimit` / `@SwapSendGasLimit`. Passing the wrong qualifier is a silent bug — no
-compile-time check.
+**Three `PatchEthGasLimitForSwap` instances, different percentages.** DEX 12%, CEX 5%, yield 40%, selected by
+`@SwapDexGasLimit` / `@SwapSendGasLimit` / `@SwapYieldGasLimit`. A native-paid swap out of the yield module
+withdraws from the lending protocol, so both calculators switch to the yield one for it; token-paid (gasless)
+fees are never bumped. Passing the wrong qualifier is a silent bug — no compile-time check.
 
 **`Fee.Ethereum.TokenCurrency` throws.** `PatchEthGasLimitForSwap.increaseEthGasLimitInNeeded`
 calls `error("handle in [REDACTED_TASK_KEY]")` for `TokenCurrency`. This path must not be reached in

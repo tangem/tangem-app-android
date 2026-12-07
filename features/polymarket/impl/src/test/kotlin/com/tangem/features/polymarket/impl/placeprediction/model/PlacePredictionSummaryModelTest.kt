@@ -1055,6 +1055,35 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
     inner class SellValidation {
 
         @Test
+        fun `GIVEN a delayed sale WHEN its fill stays unknown THEN the window opens without awaiting funds`() =
+            runTest {
+                // Arrange
+                coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote().right()
+                val amountModel = createAmountModel(testScope = this, params = SELL_PARAMS)
+                advanceUntilIdle()
+                amountModel.onResume()
+                amountModel.onAmountChange(value = "12.80")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+                val model = createSummaryModel(testScope = this, amountModel = amountModel)
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult(status = "delayed").right()
+                coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_ID) } returns
+                    DelayedPredictionOrderOutcome.Unconfirmed
+                amountModel.onPause()
+
+                // Act
+                model.tapPlace()
+                advanceUntilIdle()
+
+                // Assert
+                val submit = model.uiState.value.submit as SubmitUM.Result
+                assertThat(submit.result).isEqualTo(PlaceResultUM.StillProcessing(placedAt = submit.result.placedAt))
+                verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
+                verify(exactly = 0) { fundingWindow.openForDeposit(userWalletId = any()) }
+
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN a partial sale below the minimum order size WHEN quoted THEN it is priced AND signed`() =
             runTest {
                 // Arrange

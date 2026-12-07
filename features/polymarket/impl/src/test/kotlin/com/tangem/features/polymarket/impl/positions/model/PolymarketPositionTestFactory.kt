@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.positions.model
 
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketClosedPositionStatus
+import com.tangem.domain.polymarket.model.PolymarketHeldShares
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
@@ -68,3 +69,10 @@ internal fun createClosedPolymarketPosition(
     closedAt = Instant.parse("2026-09-08T10:00:00Z"),
     status = status,
 )
+
+internal fun createHeldShares(
+    id: PolymarketPositionId = PolymarketPositionId(conditionId = "condition", assetId = "asset"),
+    size: BigDecimal = BigDecimal.TEN,
+    avgPrice: BigDecimal? = BigDecimal("0.1"),
+    curPrice: BigDecimal? = BigDecimal("0.0997"),
+) = PolymarketHeldShares(id = id, size = size, avgPrice = avgPrice, curPrice = curPrice)

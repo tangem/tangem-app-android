@@ -74,7 +74,6 @@ internal class YieldSupplyModel @Inject constructor(
     private val yieldSupplyGetTokenStatusUseCase: YieldSupplyGetTokenStatusUseCase,
     private val yieldSupplyIsAvailableUseCase: YieldSupplyIsAvailableUseCase,
     private val yieldSupplyActivateUseCase: YieldSupplyActivateUseCase,
-    private val yieldSupplyDeactivateUseCase: YieldSupplyDeactivateUseCase,
     private val yieldSupplyEnterStatusUseCase: YieldSupplyEnterStatusUseCase,
     private val yieldSupplyRepository: YieldSupplyRepository,
     private val yieldSupplyEnterStatusFlowUseCase: YieldSupplyEnterStatusFlowUseCase,
@@ -406,7 +405,7 @@ internal class YieldSupplyModel @Inject constructor(
         // The yield status comes from the Yield Module position, which has its own freshness
         val yieldSupplySource = cryptoCurrencyStatus.value.yieldSupplySource
         if (yieldSupplySource != null && yieldSupplySource != StatusSource.ACTUAL) return
-        val isActive = cryptoCurrencyStatus.value.yieldSupply?.isActive ?: return
+        if (cryptoCurrencyStatus.value.yieldSupply == null) return
 
         modelScope.launch(dispatchers.default) {
             // Activation dispatches the backend relayer, which deposits the same funds as a yield transaction
@@ -421,15 +420,11 @@ internal class YieldSupplyModel @Inject constructor(
 
             isFirstCryptoCurrencyStatusEmission.set(false)
 
-            if (isActive) {
-                yieldSupplyActivateUseCase(
-                    userWalletId = userWallet.walletId,
-                    cryptoCurrency = token,
-                    address = address,
-                )
-            } else {
-                yieldSupplyDeactivateUseCase(token, address)
-            }
+            yieldSupplyActivateUseCase(
+                userWalletId = userWallet.walletId,
+                cryptoCurrency = token,
+                address = address,
+            )
         }
     }
 }

@@ -3,6 +3,7 @@ package com.tangem.features.collectibles.impl.activitylog.model
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -17,6 +18,8 @@ import com.tangem.domain.collectibles.models.CollectibleActivityEvent
 import com.tangem.domain.collectibles.models.CollectiblesActivityLogState
 import com.tangem.domain.collectibles.models.CollectiblesActivityLogState.NextPage
 import com.tangem.domain.collectibles.usecase.ClearShownCollectibleActivityEventsUseCase
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.toAnalyticsType
 import com.tangem.features.collectibles.impl.activitylog.CollectiblesActivityLogComponent
 import com.tangem.features.collectibles.impl.activitylog.details.CollectiblesActivityDetailsComponent
 import com.tangem.features.collectibles.impl.activitylog.model.converter.CollectiblesActivityItemsConverter
@@ -45,6 +48,7 @@ internal class CollectiblesActivityLogModel @Inject constructor(
     activityLogManagerFactory: CollectiblesActivityLogManager.Factory,
     private val clearShownActivityEventsUseCase: ClearShownCollectibleActivityEventsUseCase,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model(), CollectiblesActivityDetailsComponent.ModelCallback {
 
@@ -77,6 +81,7 @@ internal class CollectiblesActivityLogModel @Inject constructor(
     val bottomSheetNavigation = SlotNavigation<CollectiblesActivityLogBottomSheetConfig>()
 
     init {
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.ActivityLogScreenOpened())
         notifyRefreshFailures()
         refresh()
     }
@@ -143,6 +148,7 @@ internal class CollectiblesActivityLogModel @Inject constructor(
         )
 
     private fun onEventClick(event: CollectibleActivityEvent) {
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.ActivityLogItemOpened(event.toAnalyticsType()))
         bottomSheetNavigation.activate(CollectiblesActivityLogBottomSheetConfig.Details(eventId = event.id))
     }
 

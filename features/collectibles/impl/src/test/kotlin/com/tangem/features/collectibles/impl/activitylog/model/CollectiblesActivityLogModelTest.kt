@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.activitylog.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
@@ -11,20 +12,27 @@ import com.tangem.domain.collectibles.models.CollectiblesActivityLogState
 import com.tangem.domain.collectibles.models.CollectiblesActivityLogState.NextPage
 import com.tangem.domain.collectibles.usecase.ClearShownCollectibleActivityEventsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.core.ui.ds2.transactionrow.TangemTransactionRow
 import com.tangem.features.collectibles.impl.activitylog.CollectiblesActivityLogComponent
+import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.ActivityItemUM
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.ContentUM
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.NextPageUM
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
@@ -34,11 +42,49 @@ import java.time.Instant
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CollectiblesActivityLogModelTest {
 
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val activityLogManagerFactory: CollectiblesActivityLogManager.Factory = mockk()
     private val clearShownActivityEventsUseCase: ClearShownCollectibleActivityEventsUseCase = mockk(relaxed = true)
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
+
+    @BeforeEach
+    fun resetMocks() {
+        clearMocks(analyticsEventHandler)
+    }
+
+    @Test
+    fun `GIVEN the activity log WHEN model created THEN activity log screen opened is sent`() = runTest {
+        // Act
+        val activityLogModel = createModel(state = CollectiblesActivityLogState.Loading)
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(CollectiblesAnalyticsEvent.ActivityLogScreenOpened()) }
+        activityLogModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a funds added event WHEN it is clicked THEN activity log item opened is sent with its type`() = runTest {
+        // Arrange
+        val activityLogModel = createModel(state = content(events = listOf(EVENT)))
+        val row = (activityLogModel.uiState.value.content as ContentUM.Content).items
+            .filterIsInstance<ActivityItemUM.Event>()
+            .single()
+            .row as TangemTransactionRow.State.Content
+
+        // Act
+        requireNotNull(row.onClick).invoke()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.ActivityLogItemOpened(CollectiblesAnalyticsEvent.ActivityType.AddFunds),
+            )
+        }
+        activityLogModel.onDestroy()
+    }
 
     @ParameterizedTest
     @ProvideTestModels
@@ -107,6 +153,8 @@ internal class CollectiblesActivityLogModelTest {
         every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns flowOf(false)
 
         return CollectiblesActivityLogModel(
+
+            analyticsEventHandler = analyticsEventHandler,
             paramsContainer = MutableParamsContainer(CollectiblesActivityLogComponent.Params(USER_WALLET_ID)),
             router = router,
             messageSender = messageSender,

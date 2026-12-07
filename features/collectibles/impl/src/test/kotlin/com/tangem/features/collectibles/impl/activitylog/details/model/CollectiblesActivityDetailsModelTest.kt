@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.activitylog.details.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import android.text.format.DateFormat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -14,6 +15,8 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.collectibles.impl.activitylog.details.CollectiblesActivityDetailsComponent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ActivityType
 import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -40,6 +43,8 @@ import kotlinx.coroutines.test.runTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CollectiblesActivityDetailsModelTest {
 
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
     private val getActivityEventUseCase: GetCollectibleActivityEventUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
@@ -60,7 +65,14 @@ internal class CollectiblesActivityDetailsModelTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(getBalanceHidingSettingsUseCase, getActivityEventUseCase, router, supportChatRouteFactory, callback)
+        clearMocks(
+            analyticsEventHandler,
+            getBalanceHidingSettingsUseCase,
+            getActivityEventUseCase,
+            router,
+            supportChatRouteFactory,
+            callback,
+        )
         every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns flowOf(false)
     }
 
@@ -85,6 +97,33 @@ internal class CollectiblesActivityDetailsModelTest {
         detailsModel.onDestroy()
     }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN an event WHEN get assistance clicked THEN get assistance screen opened is sent with its type`(
+        model: GetAssistanceModel,
+    ) = runTest {
+        // Arrange
+        coEvery { getActivityEventUseCase(WALLET_ID, EVENT_ID) } returns model.event
+        coEvery { supportChatRouteFactory.create(WALLET_ID, failedTxId = any()) } returns supportChatRoute
+        val detailsModel = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        requireNotNull(detailsModel.uiState.value).onGetAssistanceClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.GetAssistanceScreenOpened(
+                    source = CollectiblesAnalyticsEvent.SupportSource.ActivityLog,
+                    type = model.expectedType,
+                ),
+            )
+        }
+        detailsModel.onDestroy()
+    }
+
     private fun provideTestModels() = listOf(
         GetAssistanceModel(
             event = CollectibleActivityEvent.PackPurchased(
@@ -96,6 +135,7 @@ internal class CollectiblesActivityDetailsModelTest {
                 machineName = "Pokemon 150",
             ),
             expectedSubject = "spin",
+            expectedType = ActivityType.PurchasePack,
         ),
         GetAssistanceModel(
             event = CollectibleActivityEvent.ManualBuyback(
@@ -107,6 +147,7 @@ internal class CollectiblesActivityDetailsModelTest {
                 card = CollectibleActivityEvent.Card(year = "2000", serialNumber = "236", cardName = "Tom Brady"),
             ),
             expectedSubject = "buyback",
+            expectedType = ActivityType.ManualBuyback,
         ),
         GetAssistanceModel(
             event = CollectibleActivityEvent.FundsAdded(
@@ -118,12 +159,18 @@ internal class CollectiblesActivityDetailsModelTest {
                 fromAddress = "sender",
             ),
             expectedSubject = "depositHash",
+            expectedType = ActivityType.AddFunds,
         ),
     )
 
-    data class GetAssistanceModel(val event: CollectibleActivityEvent, val expectedSubject: String)
+    data class GetAssistanceModel(
+        val event: CollectibleActivityEvent,
+        val expectedSubject: String,
+        val expectedType: ActivityType,
+    )
 
     private fun createModel(testScope: TestScope) = CollectiblesActivityDetailsModel(
+        analyticsEventHandler = analyticsEventHandler,
         paramsContainer = MutableParamsContainer(
             CollectiblesActivityDetailsComponent.Params(userWalletId = WALLET_ID, eventId = EVENT_ID, callback = callback),
         ),

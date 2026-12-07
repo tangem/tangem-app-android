@@ -15,6 +15,7 @@ import com.tangem.domain.transaction.usecase.gasless.GetFeeForTokenUseCase
 import com.tangem.domain.transaction.usecase.gasless.GetTronGaslessFeeUseCase
 import com.tangem.domain.transaction.usecase.gasless.IsTronGaslessSupportedUseCase
 import com.tangem.domain.walletmanager.WalletManagersFacade
+import com.tangem.domain.yield.supply.INCREASE_GAS_LIMIT_FOR_SUPPLY
 import com.tangem.domain.yield.supply.usecase.WrapYieldSwapCallDataWithUpgradeUseCase
 import com.tangem.feature.swap.domain.*
 import com.tangem.feature.swap.domain.account.AccountUnderlyingCurrencies
@@ -75,6 +76,13 @@ internal class SwapDomainModule {
 
     @Provides
     @Singleton
+    @SwapYieldGasLimit
+    fun provideYieldPatchEthGasLimitForSwap(): PatchEthGasLimitForSwap {
+        return PatchEthGasLimitForSwap(percentage = INCREASE_GAS_LIMIT_FOR_SUPPLY.toInt())
+    }
+
+    @Provides
+    @Singleton
     fun provideDexSwapFeeCalculator(
         getFeeUseCase: GetFeeUseCase,
         getFeeForGaslessUseCase: GetFeeForGaslessUseCase,
@@ -83,6 +91,7 @@ internal class SwapDomainModule {
         createTransactionExtrasUseCase: CreateTransactionDataExtrasUseCase,
         walletManagersFacade: WalletManagersFacade,
         @SwapDexGasLimit patchEthGasLimitForSwap: PatchEthGasLimitForSwap,
+        @SwapYieldGasLimit patchEthGasLimitForYieldSwap: PatchEthGasLimitForSwap,
         wrapYieldSwapCallDataWithUpgradeUseCase: WrapYieldSwapCallDataWithUpgradeUseCase,
         getTronGaslessFeeUseCase: GetTronGaslessFeeUseCase,
         isTronGaslessSupportedUseCase: IsTronGaslessSupportedUseCase,
@@ -95,6 +104,7 @@ internal class SwapDomainModule {
         createTransactionExtrasUseCase = createTransactionExtrasUseCase,
         walletManagersFacade = walletManagersFacade,
         patchEthGasLimitForSwap = patchEthGasLimitForSwap,
+        patchEthGasLimitForYieldSwap = patchEthGasLimitForYieldSwap,
         wrapYieldSwapCallDataWithUpgradeUseCase = wrapYieldSwapCallDataWithUpgradeUseCase,
         getTronGaslessFeeUseCase = getTronGaslessFeeUseCase,
         isTronGaslessSupportedUseCase = isTronGaslessSupportedUseCase,
@@ -113,6 +123,7 @@ internal class SwapDomainModule {
         getFeePaidCryptoCurrencyStatusSyncUseCase: GetFeePaidCryptoCurrencyStatusSyncUseCase,
         swapFeatureToggles: SwapFeatureToggles,
         @SwapSendGasLimit patchEthGasLimitForSwap: PatchEthGasLimitForSwap,
+        @SwapYieldGasLimit patchEthGasLimitForYieldSwap: PatchEthGasLimitForSwap,
     ): CexSwapFeeCalculator = CexSwapFeeCalculator(
         estimateFeeUseCase = estimateFeeUseCase,
         estimateFeeForTokenUseCase = estimateFeeForTokenUseCase,
@@ -123,6 +134,7 @@ internal class SwapDomainModule {
         getFeePaidCryptoCurrencyStatusSyncUseCase = getFeePaidCryptoCurrencyStatusSyncUseCase,
         swapFeatureToggles = swapFeatureToggles,
         patchEthGasLimitForSwap = patchEthGasLimitForSwap,
+        patchEthGasLimitForYieldSwap = patchEthGasLimitForYieldSwap,
     )
 
     @Provides

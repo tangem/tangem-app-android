@@ -1013,6 +1013,202 @@ internal class ForYouPortfolioReviewConverterTest {
         }
     }
 
+    @Nested
+    inner class OtherRow {
+
+        /** Top holdings plus: O2 (20), O1 on net-a (5 + 2 from another account), O1 on net-b (3). */
+        private fun portfolioWithOtherAssets(): Pair<List<CryptoCurrencyStatus>, BigDecimal> {
+            val (top, topTotal) = descendingAssets(topHoldingsCount)
+            val o1OnA = createCoin(rawCurrencyId = "o1", symbol = "O1", networkId = "net-a")
+            val o1OnB = createCoin(rawCurrencyId = "o1", symbol = "O1", networkId = "net-b")
+            val o2 = createCoin(rawCurrencyId = "o2", symbol = "O2", networkId = "net-c")
+            val other = listOf(
+                createStatus(o1OnA, loadedValue(BigDecimal.ONE, BigDecimal("5"))),
+                createStatus(o1OnB, loadedValue(BigDecimal.ONE, BigDecimal("3"))),
+                createStatus(o2, loadedValue(BigDecimal.ONE, BigDecimal("20"))),
+                createStatus(o1OnA, loadedValue(BigDecimal.ONE, BigDecimal("2"))),
+            )
+            return (top + other) to (topTotal + BigDecimal("30"))
+        }
+
+        private fun PortfolioReviewUM.otherItem(): ForYouTokenListItemUM = tokenList.last()
+
+        @Test
+        fun `GIVEN other assets and toggle on WHEN convert THEN Other row is expandable`() {
+            // Arrange
+            val (statuses, total) = portfolioWithOtherAssets()
+
+            // Act
+            val result = convert(statuses, totalFiatBalance = total, isOtherExpandable = true)
+
+            // Assert
+            val other = result.otherItem()
+            assertThat(other.tokenRowUM.id).isEqualTo("for_you_other_assets")
+            assertThat(other.isExpandable).isTrue()
+            assertThat(other.segmentColor).isEqualTo(DonutSegmentColor.Grey)
+        }
+
+        @Test
+        fun `GIVEN other assets and toggle off WHEN convert THEN Other row is flat with no rows`() {
+            // Arrange
+            val (statuses, total) = portfolioWithOtherAssets()
+
+            // Act
+            val result = convert(statuses, totalFiatBalance = total, isOtherExpandable = false)
+
+            // Assert
+            val other = result.otherItem()
+            assertThat(other.isExpandable).isFalse()
+            assertThat(other.tokenList).isEmpty()
+            assertThat((other.tokenRowUM as TangemTokenRowUM.Content).onItemClick).isNull()
+        }
+
+        @Test
+        fun `GIVEN other assets WHEN convert THEN rows are per asset and network sorted by fiat descending`() {
+            // Arrange
+            val (statuses, total) = portfolioWithOtherAssets()
+
+            // Act
+            val result = convert(statuses, totalFiatBalance = total, isOtherExpandable = true)
+
+            // Assert — O1 on net-a sums both accounts (5 + 2 = 7)
+            val rows = result.otherItem().tokenList.map { it as TangemTokenRowUM.Content }
+            assertThat(rows.map { it.id }).containsExactly(
+                "coin-o2-net-c",
+                "coin-o1-net-a",
+                "coin-o1-net-b",
+            ).inOrder()
+            assertThat(rows.map { it.topEndContentUM }).containsExactly(
+                TangemTokenRowUM.EndContentUM.Content(text = BigDecimal("20").expectedFiatText()),
+                TangemTokenRowUM.EndContentUM.Content(text = BigDecimal("7").expectedFiatText()),
+                TangemTokenRowUM.EndContentUM.Content(text = BigDecimal("3").expectedFiatText()),
+            ).inOrder()
+        }
+
+        @Test
+        fun `GIVEN other assets WHEN convert THEN Other row shows the assets count and summed balance`() {
+            // Arrange
+            val (statuses, total) = portfolioWithOtherAssets()
+
+            // Act
+            val result = convert(statuses, totalFiatBalance = total, isOtherExpandable = true)
+
+            // Assert — 2 assets (O1, O2), 30 in total
+            val row = result.otherItem().tokenRowUM as TangemTokenRowUM.Content
+            assertThat(row.subtitleUM).isEqualTo(
+                TangemTokenRowUM.SubtitleUM.Content(
+                    text = pluralReference(R.plurals.common_assets_count, count = 2, formatArgs = wrappedList(2)),
+                ),
+            )
+            assertThat((row.topEndContentUM as TangemTokenRowUM.EndContentUM.Content).text)
+                .isEqualTo(BigDecimal("30").expectedFiatText())
+        }
+
+        @Test
+        fun `GIVEN Other row WHEN clicked THEN expandClick is invoked with the Other row id`() {
+            // Arrange
+            val (statuses, total) = portfolioWithOtherAssets()
+            val expanded = mutableListOf<String>()
+            val converter = createConverter(expandClick = { expanded += it }, isOtherExpandable = true)
+
+            // Act
+            val result = converter.convert(selectedPortfolio(statuses, total)) as PortfolioReviewUM.Content
+            (result.otherItem().tokenRowUM as TangemTokenRowUM.Content).onItemClick!!.invoke()
+
+            // Assert
+            assertThat(expanded).containsExactly("for_you_other_assets")
+        }
+
+        @Test
+        fun `GIVEN Other asset row WHEN clicked THEN onTokenClick gets the wallet and currency`() {
+            // Arrange
+            val (statuses, total) = portfolioWithOtherAssets()
+            val clicked = mutableListOf<Pair<UserWalletId, CryptoCurrency>>()
+
+            // Act
+            val result = createConverter(
+                onTokenClick = { id, currency -> clicked += id to currency },
+                isOtherExpandable = true,
+            ).convert(selectedPortfolio(statuses, total)) as PortfolioReviewUM.Content
+            (result.otherItem().tokenList.first() as TangemTokenRowUM.Content).onItemClick!!.invoke()
+
+            // Assert
+            assertThat(clicked.map { it.first to it.second.symbol }).containsExactly(UserWalletId("01") to "O2")
+        }
+
+        @Test
+        fun `GIVEN indicators for other symbols WHEN convert THEN other rows carry badges`() {
+            // Arrange
+            val (statuses, total) = portfolioWithOtherAssets()
+
+            // Act
+            val result = convert(
+                statuses,
+                totalFiatBalance = total,
+                isOtherExpandable = true,
+                coinIndicators = mapOf("O2" to createIndicators("O2", positiveReading())),
+            )
+
+            // Assert — only O2 has data
+            val titles = result.otherItem().tokenList.map { (it as TangemTokenRowUM.Content).titleUM }
+                .map { it as TangemTokenRowUM.TitleUM.Content }
+            assertThat(titles.map { it.badge?.text }).containsExactly(
+                resourceReference(R.string.common_positive),
+                null,
+                null,
+            ).inOrder()
+            assertThat(titles.map { it.isBadgeLoading }).containsExactly(false, false, false)
+        }
+
+        @Test
+        fun `GIVEN other symbols are loading WHEN convert THEN their rows show a badge placeholder`() {
+            // Arrange
+            val (statuses, total) = portfolioWithOtherAssets()
+
+            // Act — loading symbols are matched case-insensitively against the currency symbol
+            val result = convert(
+                statuses,
+                totalFiatBalance = total,
+                isOtherExpandable = true,
+                loadingIndicatorSymbols = setOf("O1"),
+            )
+
+            // Assert — O2 is not loading, both O1 rows are
+            val titles = result.otherItem().tokenList.map { (it as TangemTokenRowUM.Content).titleUM }
+                .map { it as TangemTokenRowUM.TitleUM.Content }
+            assertThat(titles.map { it.isBadgeLoading }).containsExactly(false, true, true).inOrder()
+            assertThat(titles.mapNotNull { it.badge }).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN no assets beyond the top holdings WHEN convert THEN there is no Other row`() {
+            // Arrange
+            val (statuses, total) = descendingAssets(topHoldingsCount)
+
+            // Act
+            val result = convert(statuses, totalFiatBalance = total, isOtherExpandable = true)
+
+            // Assert
+            assertThat(result.tokenList.map { it.tokenRowUM.id }).doesNotContain("for_you_other_assets")
+        }
+
+        @Test
+        fun `GIVEN other assets with zero balance only WHEN convert THEN there is no Other row`() {
+            // Arrange — a resolved zero fiat is dropped from the ranking, so it never forms "Other"
+            val (top, topTotal) = descendingAssets(topHoldingsCount)
+            val zero = createStatus(
+                createCoin(rawCurrencyId = "z", symbol = "Z", networkId = "net-z"),
+                loadedValue(BigDecimal.ONE, BigDecimal.ZERO),
+            )
+
+            // Act
+            val result = convert(top + zero, totalFiatBalance = topTotal, isOtherExpandable = true)
+
+            // Assert
+            assertThat(result.tokenList).hasSize(topHoldingsCount)
+        }
+    }
+
     private fun ForYouTokenListItemUM.assetBadge(): TangemBadgeUM? =
         ((tokenRowUM as TangemTokenRowUM.Content).titleUM as TangemTokenRowUM.TitleUM.Content).badge
 
@@ -1041,10 +1237,14 @@ internal class ForYouPortfolioReviewConverterTest {
         coinIndicators: Map<String, CoinIndicators> = emptyMap(),
         timeframe: CoinIndicators.Reading.Timeframe = CoinIndicators.Reading.Timeframe.DAY,
         isBalanceHidden: Boolean = false,
+        isOtherExpandable: Boolean = false,
+        loadingIndicatorSymbols: Set<String> = emptySet(),
     ): PortfolioReviewUM.Content = createConverter(
         coinIndicators = coinIndicators,
         timeframe = timeframe,
         isBalanceHidden = isBalanceHidden,
+        isOtherExpandable = isOtherExpandable,
+        loadingIndicatorSymbols = loadingIndicatorSymbols,
     ).convert(selectedPortfolio(statuses, totalFiatBalance)) as PortfolioReviewUM.Content
 
     private fun createConverter(
@@ -1056,6 +1256,8 @@ internal class ForYouPortfolioReviewConverterTest {
         coinIndicators: Map<String, CoinIndicators> = emptyMap(),
         timeframe: CoinIndicators.Reading.Timeframe = CoinIndicators.Reading.Timeframe.DAY,
         isBalanceHidden: Boolean = false,
+        isOtherExpandable: Boolean = false,
+        loadingIndicatorSymbols: Set<String> = emptySet(),
     ): ForYouPortfolioReviewConverter = ForYouPortfolioReviewConverter(
         appCurrency = appCurrency,
         expandClick = expandClick,
@@ -1066,6 +1268,8 @@ internal class ForYouPortfolioReviewConverterTest {
         coinIndicators = coinIndicators,
         timeframe = timeframe,
         isBalanceHidden = isBalanceHidden,
+        isOtherExpandable = isOtherExpandable,
+        loadingIndicatorSymbols = loadingIndicatorSymbols,
     )
 
     /**
