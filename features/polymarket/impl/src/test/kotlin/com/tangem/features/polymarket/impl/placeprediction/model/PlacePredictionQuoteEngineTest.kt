@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
+import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.createPolymarketEvent
@@ -18,6 +19,8 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceedsUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
+import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetPositionTransformer
+import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetWindowEndedTransformer
 import com.tangem.features.polymarket.impl.soccer.model.soccerEvent
 import com.tangem.features.polymarket.impl.soccer.model.soccerPickerCard
 import com.tangem.features.polymarket.impl.soccer.model.threeWayCard
@@ -586,6 +589,34 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
             assertThat(uiState.value.quote).isEqualTo(QuoteUM.Loading)
             assertThat(order.proceeds).isEqualTo(SharesProceedsUM.Loading)
         }
+
+    @Test
+    fun `GIVEN loading quote WHEN window ends THEN quote is cleared so proceeds stops shimmering`() {
+        // Arrange
+        val state = SetPositionTransformer(position = createPosition())
+            .transform(PlacePredictionUM.initial(side = PredictionOrderSide.SELL))
+
+        // Act
+        val ended = SetWindowEndedTransformer(liveWindowEventId = null).transform(state)
+
+        // Assert
+        assertThat(ended.quote).isEqualTo(QuoteUM.Empty)
+        assertThat((ended.order as OrderSideUM.Sell).proceeds).isEqualTo(SharesProceedsUM.Unavailable)
+    }
+
+    @Test
+    fun `GIVEN window already ended WHEN sell position arrives THEN quote stays empty`() {
+        // Arrange
+        val ended = SetWindowEndedTransformer(liveWindowEventId = null)
+            .transform(PlacePredictionUM.initial(side = PredictionOrderSide.SELL))
+
+        // Act
+        val updated = SetPositionTransformer(position = createPosition()).transform(ended)
+
+        // Assert
+        assertThat(updated.quote).isEqualTo(QuoteUM.Empty)
+        assertThat((updated.order as OrderSideUM.Sell).proceeds).isEqualTo(SharesProceedsUM.Unavailable)
+    }
 
     private fun stubFailedResumeSources() {
         coEvery { checkGeoblockUseCase() } returns PolymarketOnboardingError.Network.left()
