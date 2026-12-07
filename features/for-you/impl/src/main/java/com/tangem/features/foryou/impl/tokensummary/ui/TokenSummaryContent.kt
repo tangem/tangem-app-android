@@ -463,7 +463,7 @@ private fun EmptySentimentCard(tokenSentiment: TokenSentimentUM.Empty, modifier:
         ) {
             TangemAvatar(state = icon, size = TangemAvatar.Size.X40)
             Text(
-                text = tokenSentiment.message.resolveReference(),
+                text = tokenSentiment.cardMessage.resolveReference(),
                 color = TangemTheme.colors3.text.secondary,
                 style = TangemTheme.typography3.caption.medium,
                 textAlign = TextAlign.Center,

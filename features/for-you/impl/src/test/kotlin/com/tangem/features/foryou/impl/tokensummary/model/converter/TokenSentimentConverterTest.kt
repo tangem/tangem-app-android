@@ -499,7 +499,9 @@ internal class TokenSentimentConverterTest {
 
             // Assert
             val cantLoad = actual as TokenSentimentUM.Empty.CantLoadData
-            assertThat(cantLoad.message).isEqualTo(resourceReference(R.string.token_summary_can_not_load_data_of_token))
+            assertThat(cantLoad.message).isEqualTo(resourceReference(R.string.token_summary_can_not_load_token))
+            assertThat(cantLoad.cardMessage)
+                .isEqualTo(resourceReference(R.string.token_summary_can_not_load_data_of_token))
             assertThat(cantLoad.hasScale).isFalse()
             assertThat(cantLoad.indicators.map { it.indicatorType }).containsExactlyElementsIn(IndicatorType.entries)
             assertThat(cantLoad.indicators.all { it is TokenIndicatorUM.NoData }).isTrue()

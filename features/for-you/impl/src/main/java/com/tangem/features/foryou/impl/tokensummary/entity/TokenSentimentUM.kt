@@ -38,6 +38,10 @@ internal sealed class TokenSentimentUM {
         /** Whether the empty scale bar is drawn under the [message]. */
         open val hasScale: Boolean = true
 
+        /** [message] as worded on the outlook card of variant B. */
+        open val cardMessage: TextReference
+            get() = message
+
         /**
          * Indicators never arrived from the backend — nothing about the token could be loaded, not even the
          * indicator names, so the list is empty and only [message] is shown.
@@ -72,7 +76,9 @@ internal sealed class TokenSentimentUM {
         data class CantLoadData(
             override val indicators: ImmutableList<TokenIndicatorUM>,
         ) : Empty() {
-            override val message: TextReference = resourceReference(R.string.token_summary_can_not_load_data_of_token)
+            override val message: TextReference = resourceReference(R.string.token_summary_can_not_load_token)
+            override val cardMessage: TextReference =
+                resourceReference(R.string.token_summary_can_not_load_data_of_token)
             override val hasScale: Boolean = false
         }
     }
