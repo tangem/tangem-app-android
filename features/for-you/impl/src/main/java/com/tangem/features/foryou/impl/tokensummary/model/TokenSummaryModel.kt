@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.blockchainsdk.compatibility.getTokenIdIfL2Network
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
 import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
@@ -186,6 +187,8 @@ internal class TokenSummaryModel @Inject constructor(
     /** The variant is re-read on every period change, so the block follows the toggle while the screen is open. */
     private fun observePriceBlock() {
         val rawId = params.token.rawCurrencyId ?: return
+        // Quotes have no L2 coin ids: ETH held on Arbitrum, Optimism and the like is priced as Ethereum
+        val quotesId = CryptoCurrency.RawID(getTokenIdIfL2Network(rawId.value))
 
         modelScope.launch {
             var loaded: Pair<AppCurrency, TokenQuotes>? = null
@@ -200,7 +203,7 @@ internal class TokenSummaryModel @Inject constructor(
                     val appCurrency = getSelectedAppCurrencyUseCase.invokeSync().getOrElse { AppCurrency.Default }
                     loaded = getTokenFullQuotesUseCase(
                         appCurrency = appCurrency,
-                        tokenId = rawId,
+                        tokenId = quotesId,
                         tokenSymbol = tokenSymbol,
                         keepMissingChanges = true,
                     ).getOrNull()?.let { appCurrency to it }

@@ -255,6 +255,23 @@ internal class TokenSummaryModelTest {
         }
 
         @Test
+        fun `GIVEN variant B and ETH on an L2 network WHEN quotes requested THEN Ethereum quotes are requested`() =
+            runTest {
+                // Arrange
+                every { tokenOutlookVariantSupplier.isVariantB } returns true
+                val arbitrumEth = currencyFactory.createCoin(Blockchain.Arbitrum)
+
+                // Act
+                createModel(testScope = this, token = portfolioToken(arbitrumEth))
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    getTokenFullQuotesUseCase(any(), CryptoCurrency.RawID("ethereum"), any(), any())
+                }
+            }
+
+        @Test
         fun `GIVEN variant A WHEN period changed THEN nothing is requested and no new event is sent`() = runTest {
             // Arrange
             val model = createModel(testScope = this, token = portfolioToken(ethereum))
