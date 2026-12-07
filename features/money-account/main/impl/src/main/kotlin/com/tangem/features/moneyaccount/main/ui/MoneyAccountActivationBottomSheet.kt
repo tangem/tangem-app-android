@@ -58,14 +58,7 @@ internal fun MoneyAccountActivationBottomSheet(state: MoneyAccountActivationUM) 
         },
         content = {
             Header(header = state.header)
-            Footer(
-                activateButtonText = state.activateButtonText,
-                isColdWallet = state.isColdWallet,
-                isActivationInProgress = state.isActivationInProgress,
-                onActivateClick = state.onActivateClick,
-                onLaterClick = state.onDismiss,
-                onTermsClick = state.onTermsClick,
-            )
+            Footer(state = state)
         },
     )
 }
@@ -119,14 +112,7 @@ private fun HeaderIcon(icon: MoneyAccountActivationUM.IconUM) {
 }
 
 @Composable
-private fun Footer(
-    activateButtonText: TextReference,
-    isColdWallet: Boolean,
-    isActivationInProgress: Boolean,
-    onActivateClick: () -> Unit,
-    onLaterClick: () -> Unit,
-    onTermsClick: () -> Unit,
-) {
+private fun Footer(state: MoneyAccountActivationUM) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -139,20 +125,20 @@ private fun Footer(
                 modifier = Modifier.fillMaxWidth(),
                 variant = TangemButton.Variant.Primary,
                 size = TangemButton.Size.X12,
-                text = activateButtonText,
-                iconEnd = if (isColdWallet) TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24) else null,
-                isLoading = isActivationInProgress,
-                onClick = onActivateClick,
+                text = state.activateButtonText,
+                iconEnd = if (state.isColdWallet) TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24) else null,
+                isLoading = state.isActivationInProgress,
+                onClick = state.onActivateClick,
             )
             TangemButton(
                 modifier = Modifier.fillMaxWidth(),
                 variant = TangemButton.Variant.Secondary,
                 size = TangemButton.Size.X12,
                 text = resourceReference(R.string.common_later),
-                onClick = onLaterClick,
+                onClick = state.onDismiss,
             )
         }
-        TermsNotice(onTermsClick = onTermsClick)
+        TermsNotice(onTermsClick = state.onTermsClick)
     }
 }
 
@@ -232,7 +218,9 @@ private fun MoneyAccountActivationBottomSheet_Eur_Preview() {
                 header = MoneyAccountActivationUM.HeaderUM(
                     icon = MoneyAccountActivationUM.IconUM.Flag(res = R.drawable.img_flag_eu_40),
                     title = resourceReference(R.string.money_account_eur_main_name),
-                    description = resourceReference(R.string.money_account_eur_main_status_dialog_not_started_description),
+                    description = resourceReference(
+                        R.string.money_account_eur_main_status_dialog_not_started_description,
+                    ),
                 ),
                 activateButtonText = resourceReference(R.string.common_get_started),
             ),
@@ -240,15 +228,13 @@ private fun MoneyAccountActivationBottomSheet_Eur_Preview() {
     }
 }
 
-private fun previewState(
-    header: MoneyAccountActivationUM.HeaderUM,
-    activateButtonText: TextReference,
-) = MoneyAccountActivationUM(
-    header = header,
-    activateButtonText = activateButtonText,
-    isColdWallet = true,
-    isActivationInProgress = false,
-    onActivateClick = {},
-    onTermsClick = {},
-    onDismiss = {},
-)
+private fun previewState(header: MoneyAccountActivationUM.HeaderUM, activateButtonText: TextReference) =
+    MoneyAccountActivationUM(
+        header = header,
+        activateButtonText = activateButtonText,
+        isColdWallet = true,
+        isActivationInProgress = false,
+        onActivateClick = {},
+        onTermsClick = {},
+        onDismiss = {},
+    )
