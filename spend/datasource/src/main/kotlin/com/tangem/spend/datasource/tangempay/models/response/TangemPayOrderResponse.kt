@@ -60,81 +60,84 @@ sealed interface OrderDataResponse {
         @SerialName("emboss_name") val embossName: String?,
     ) : OrderDataResponse
 
-    sealed interface CardIssue : OrderDataResponse {
-        val specificationName: String
-        val customerWalletAddress: String
-        val embossName: String?
-        val productInstanceId: String?
-        val paymentAccountId: String?
-    }
-
     @Serializable
     @SerialName("CARD_ISSUE_VIRTUAL_RAIN")
     data class CardIssueVirtual(
-        @SerialName("specification_name") override val specificationName: String,
-        @SerialName("customer_wallet_address") override val customerWalletAddress: String,
-        @SerialName("emboss_name") override val embossName: String?,
-        @SerialName("product_instance_id") override val productInstanceId: String?,
-        @SerialName("payment_account_id") override val paymentAccountId: String?,
-    ) : CardIssue
+        @SerialName("specification_name") val specificationName: String,
+        @SerialName("customer_wallet_address") val customerWalletAddress: String,
+        @SerialName("emboss_name") val embossName: String?,
+        @SerialName("product_instance_id") val productInstanceId: String?,
+        @SerialName("payment_account_id") val paymentAccountId: String?,
+    ) : OrderDataResponse
 
     @Serializable
     @SerialName("CARD_ISSUE_VIRTUAL_RAIN_KYC")
     data class CardIssueVirtualKyc(
-        @SerialName("specification_name") override val specificationName: String,
-        @SerialName("customer_wallet_address") override val customerWalletAddress: String,
-        @SerialName("emboss_name") override val embossName: String?,
-        @SerialName("product_instance_id") override val productInstanceId: String?,
-        @SerialName("payment_account_id") override val paymentAccountId: String?,
-    ) : CardIssue
+        @SerialName("specification_name") val specificationName: String,
+        @SerialName("customer_wallet_address") val customerWalletAddress: String,
+        @SerialName("emboss_name") val embossName: String?,
+        @SerialName("product_instance_id") val productInstanceId: String?,
+        @SerialName("payment_account_id") val paymentAccountId: String?,
+    ) : OrderDataResponse
 
     @Serializable
     @SerialName("CARD_ISSUE_VIRTUAL_RAIN_KYC_V2")
     data class CardIssueVirtualKycV2(
-        @SerialName("specification_name") override val specificationName: String,
-        @SerialName("customer_wallet_address") override val customerWalletAddress: String,
-        @SerialName("emboss_name") override val embossName: String?,
-        @SerialName("product_instance_id") override val productInstanceId: String?,
-        @SerialName("payment_account_id") override val paymentAccountId: String?,
-    ) : CardIssue
+        @SerialName("specification_name") val specificationName: String,
+        @SerialName("customer_wallet_address") val customerWalletAddress: String,
+        @SerialName("emboss_name") val embossName: String?,
+        @SerialName("product_instance_id") val productInstanceId: String?,
+        @SerialName("payment_account_id") val paymentAccountId: String?,
+    ) : OrderDataResponse
 
     @Serializable
     @SerialName("CARD_ISSUE_PLASTIC_RAIN")
     data class CardIssuePlastic(
-        @SerialName("specification_name") override val specificationName: String,
-        @SerialName("customer_wallet_address") override val customerWalletAddress: String,
-        @SerialName("emboss_name") override val embossName: String?,
-        @SerialName("product_instance_id") override val productInstanceId: String?,
-        @SerialName("payment_account_id") override val paymentAccountId: String?,
-    ) : CardIssue
-
-    sealed interface AccountIssue : OrderDataResponse {
-        val specificationName: String
-        val depositAddress: String
-        val productInstanceId: String?
-        val paymentAccountId: String?
-        val automationId: String?
-    }
+        @SerialName("specification_name") val specificationName: String,
+        @SerialName("customer_wallet_address") val customerWalletAddress: String,
+        @SerialName("emboss_name") val embossName: String?,
+        @SerialName("product_instance_id") val productInstanceId: String?,
+        @SerialName("payment_account_id") val paymentAccountId: String?,
+    ) : OrderDataResponse
 
     @Serializable
     @SerialName("ACCOUNT_ISSUE_VIRTUAL_RAIN")
     data class AccountIssueVirtual(
-        @SerialName("specification_name") override val specificationName: String,
-        @SerialName("deposit_address") override val depositAddress: String,
-        @SerialName("product_instance_id") override val productInstanceId: String?,
-        @SerialName("payment_account_id") override val paymentAccountId: String?,
-        @SerialName("automation_id") override val automationId: String?,
-    ) : AccountIssue
+        @SerialName("specification_name") val specificationName: String,
+        @SerialName("deposit_address") val depositAddress: String,
+        @SerialName("product_instance_id") val productInstanceId: String?,
+        @SerialName("payment_account_id") val paymentAccountId: String?,
+        @SerialName("automation_id") val automationId: String?,
+    ) : OrderDataResponse
 
     @Serializable
     @SerialName("ACCOUNT_ISSUE_BANKING_RAIN")
-    data class AccountIssueBanking(
-        @SerialName("specification_name") override val specificationName: String,
-        @SerialName("deposit_address") override val depositAddress: String,
-        @SerialName("product_instance_id") override val productInstanceId: String?,
-        @SerialName("payment_account_id") override val paymentAccountId: String?,
-        @SerialName("automation_id") override val automationId: String?,
-    ) : AccountIssue
+    data class AccountIssueBankingRain(
+        @SerialName("specification_name") val specificationName: String,
+        @SerialName("deposit_address") val depositAddress: String,
+        @SerialName("product_instance_id") val productInstanceId: String?,
+        @SerialName("payment_account_id") val paymentAccountId: String?,
+        @SerialName("automation_id") val automationId: String?,
+    ) : OrderDataResponse
+
+    @Serializable
+    @SerialName("ACCOUNT_ISSUE_BANKING_MOONPAY")
+    data class AccountIssueBankingMoonpay(
+        @SerialName("specification_name") val specificationName: String,
+        @SerialName("deposit_address") val depositAddress: String,
+        @SerialName("product_instance_id") val productInstanceId: String?,
+        @SerialName("payment_account_id") val paymentAccountId: String?,
+        @SerialName("terms_documents") val termsDocuments: List<TermsDocument>,
+        @SerialName("verification_url") val verificationUrl: String?,
+    ) : OrderDataResponse {
+
+        @Serializable
+        data class TermsDocument(
+            @SerialName("id") val id: String,
+            @SerialName("display_name") val displayName: String,
+            @SerialName("url") val url: String,
+        )
+    }
 
     @Serializable
     @SerialName("WITHDRAWAL_RAIN")
