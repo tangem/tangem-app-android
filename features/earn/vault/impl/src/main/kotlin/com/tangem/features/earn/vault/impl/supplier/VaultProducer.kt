@@ -220,7 +220,7 @@ internal class DefaultVaultProducer @AssistedInject constructor(
             read.address == null -> VaultPositionState.Loading to StatusSource.CACHE
             read.isUpdateFailed -> VaultPositionState.Unknown(item) to StatusSource.ONLY_CACHE
             positions == null -> VaultPositionState.Loading to StatusSource.CACHE
-            market.id in positions.unavailable -> VaultPositionState.Unknown(last = null) to StatusSource.ONLY_CACHE
+            market.id in positions.unavailable -> VaultPositionState.Unknown(last = item) to StatusSource.ONLY_CACHE
             item != null -> VaultPositionState.Loaded(item) to item.source()
             else -> VaultPositionState.None to StatusSource.ACTUAL
         }

@@ -36,9 +36,10 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
         val now = Instant.fromEpochMilliseconds(timeProvider.nowMillis())
         val market = state.market
         val currency = state.currency
-        val loaded = (state.position as? VaultPositionState.Loaded)?.position
-        val position = loaded?.takeIf { it.isHeld }
-        val freshness = freshnessOf(state, loaded)
+        // A failed read keeps the last known position on screen, marked stale, rather than reading as "no position"
+        val known = state.position.lastKnown()
+        val position = known?.takeIf { it.isHeld }
+        val freshness = freshnessOf(state, known)
         return EarnProductState.Ready(
             rate = market.displayedRate(),
             description = stringReference(market.description),
@@ -73,12 +74,15 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
         block = withdrawBlockOf(state, now),
     )
 
-    /** Only a failed refresh makes the snapshot stale: the first frame from the cache is still being refreshed */
+    /** Only a failed read makes the snapshot stale: the first frame from the cache is still being refreshed */
     private fun freshnessOf(state: VaultMarketState, position: EarnVaultPosition?): EarnFreshness {
         val market = state.market
         return EarnFreshness(
             asOf = position?.let { minOf(market.asOf, it.asOf) } ?: market.asOf,
-            isStale = market.isStale || position?.isStale == true || state.source == StatusSource.ONLY_CACHE,
+            isStale = market.isStale ||
+                position?.isStale == true ||
+                state.source == StatusSource.ONLY_CACHE ||
+                state.position is VaultPositionState.Unknown,
         )
     }
 

@@ -4,8 +4,8 @@ import kotlinx.datetime.Instant
 import java.math.BigDecimal
 
 /**
- * @property unavailable markets the backend could not read and has no last known position for: the address may hold
- * one there, so a missing item is not "no position"
+ * @property unavailable markets the last read could not get: the address may hold a position there, so a missing item
+ * is not "no position"; a position known before stays in [items], marked stale
  */
 data class EarnVaultPositions(
     val items: List<EarnVaultPosition>,

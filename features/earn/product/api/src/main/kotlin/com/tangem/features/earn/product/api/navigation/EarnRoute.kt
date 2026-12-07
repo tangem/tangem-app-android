@@ -11,7 +11,8 @@ data class EarnPickerRoute(
     val shouldRedirectToActive: Boolean = false,
 ) : EarnRoute
 
-data class EarnInfoRoute(val productId: EarnProductId) : EarnRoute
+/** @property isAfterDeposit opened right after a deposit: the provider may not report the new position yet */
+data class EarnInfoRoute(val productId: EarnProductId, val isAfterDeposit: Boolean = false) : EarnRoute
 
 data class EarnFlowRoute(
     val productId: EarnProductId,

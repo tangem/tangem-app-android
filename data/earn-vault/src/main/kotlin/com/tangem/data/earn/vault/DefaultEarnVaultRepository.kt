@@ -116,8 +116,10 @@ internal class DefaultEarnVaultRepository @Inject constructor(
                 }
                 val response = bodyOf(api.getPositions(address = address, network = networkId, refresh = refresh))
                 val converted = positionsConverter.convert(EarnVaultPositionsConverter.Input(response, knownMarkets))
-                val stored = StoredPositions(positions = converted, readAt = currentTimeProvider.nowMillis())
-                positions.update { all -> all + (key to stored) }
+                positions.update { all ->
+                    val merged = converted.keepingLastKnown(previous = all[key]?.positions)
+                    all + (key to StoredPositions(positions = merged, readAt = currentTimeProvider.nowMillis()))
+                }
             }
         }
     }
@@ -313,4 +315,16 @@ internal class DefaultEarnVaultRepository @Inject constructor(
         const val MAX_ERROR_LENGTH = 1000
         val PLAIN_ID = Regex("[A-Za-z0-9_-]+")
     }
+}
+
+/**
+ * A market the backend could not read this time may still hold the user's money: its last known position stays, marked
+ * stale, so it neither disappears from the balance nor reads as "no position"
+ */
+private fun EarnVaultPositions.keepingLastKnown(previous: EarnVaultPositions?): EarnVaultPositions {
+    val read = items.mapTo(mutableSetOf()) { it.marketId }
+    val lastKnown = previous?.items.orEmpty()
+        .filter { it.marketId in unavailable && it.marketId !in read }
+        .map { it.copy(isStale = true, isEarnedStale = true) }
+    return if (lastKnown.isEmpty()) this else copy(items = items + lastKnown)
 }
