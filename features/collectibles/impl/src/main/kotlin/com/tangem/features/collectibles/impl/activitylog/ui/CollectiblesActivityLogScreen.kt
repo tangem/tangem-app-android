@@ -147,7 +147,7 @@ private fun ActivityLogList(
         onLoadMore = onLoadMore,
         threshold = LOAD_MORE_THRESHOLD,
     )
-    NewDayOnTopEffect(listState = listState, items = content.items)
+    AutoScrollToNewDayEffect(listState = listState, items = content.items)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -281,7 +281,7 @@ private fun ActivityLogStatus(message: TextReference, onReloadClick: (() -> Unit
 }
 
 @Composable
-private fun NewDayOnTopEffect(listState: LazyListState, items: ImmutableList<ActivityItemUM>) {
+private fun AutoScrollToNewDayEffect(listState: LazyListState, items: ImmutableList<ActivityItemUM>) {
     val firstKey = items.firstOrNull()?.key
     val wasAtTop = remember(firstKey) {
         Snapshot.withoutReadObservation {
