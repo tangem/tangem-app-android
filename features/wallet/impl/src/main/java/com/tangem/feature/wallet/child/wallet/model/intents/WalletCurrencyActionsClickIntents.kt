@@ -61,6 +61,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
+import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent.MainScreen
 import com.tangem.feature.wallet.presentation.wallet.domain.unwrap
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.*
@@ -632,13 +633,13 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
     private fun onMultiWalletActionClick(
         statusFlow: Flow<Lce<Throwable, Any>>,
         route: FeatureEntry,
-        eventCreator: (AnalyticsParam.Status) -> WalletScreenAnalyticsEvent.MainScreen,
+        eventCreator: (MainScreen.Status) -> WalletScreenAnalyticsEvent.MainScreen,
     ) {
         modelScope.launch {
             statusFlow.foldStatus(
                 onContent = { handleContent(route, eventCreator) },
                 onError = {
-                    analyticsEventHandler.send(event = eventCreator(AnalyticsParam.Status.Error))
+                    analyticsEventHandler.send(event = eventCreator(MainScreen.Status.Error))
                     uiMessageSender.send(WalletAlertUM.unavailableOperation())
                 },
                 onLoading = { handleLoading(eventCreator) },
@@ -662,15 +663,15 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
     private fun handleContent(
         route: FeatureEntry,
-        eventCreator: (AnalyticsParam.Status) -> WalletScreenAnalyticsEvent.MainScreen,
+        eventCreator: (MainScreen.Status) -> WalletScreenAnalyticsEvent.MainScreen,
     ) {
-        analyticsEventHandler.send(event = eventCreator(AnalyticsParam.Status.Success))
+        analyticsEventHandler.send(event = eventCreator(MainScreen.Status.Success))
 
         navigationRouter.push(route = route)
     }
 
-    private fun handleLoading(eventCreator: (AnalyticsParam.Status) -> WalletScreenAnalyticsEvent.MainScreen) {
-        analyticsEventHandler.send(event = eventCreator(AnalyticsParam.Status.Pending))
+    private fun handleLoading(eventCreator: (MainScreen.Status) -> WalletScreenAnalyticsEvent.MainScreen) {
+        analyticsEventHandler.send(event = eventCreator(MainScreen.Status.Pending))
 
         uiMessageSender.send(WalletAlertUM.providersStillLoading())
     }

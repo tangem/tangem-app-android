@@ -247,9 +247,9 @@ internal class OrganizeTokensModel @Inject constructor(
                     AnalyticsParam.OnOffState.Off
                 },
                 organizeSortType = if (isSortedByBalance) {
-                    AnalyticsParam.OrganizeSortType.ByBalance
+                    PortfolioOrganizeTokensAnalyticsEvent.OrganizeSortType.ByBalance
                 } else {
-                    AnalyticsParam.OrganizeSortType.Manually
+                    PortfolioOrganizeTokensAnalyticsEvent.OrganizeSortType.Manually
                 },
             ),
         )

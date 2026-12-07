@@ -126,7 +126,7 @@ internal class TangemPayOfframpAnalyticsEventsTest {
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.RecipientDetailsFieldFilled(field = "Full Name"),
             expectedId = "[$CATEGORY] Recipient Details Field Filled",
-            expectedParams = mapOf(AnalyticsParam.Key.FIELD to "Full Name"),
+            expectedParams = mapOf("Field" to "Full Name"),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.RecipientDetailsContinueClicked(),
@@ -141,7 +141,7 @@ internal class TangemPayOfframpAnalyticsEventsTest {
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.RecipientBankDetailsFieldFilled(field = "Account Number"),
             expectedId = "[$CATEGORY] Recipient Bank Details Field Filled",
-            expectedParams = mapOf(AnalyticsParam.Key.FIELD to "Account Number"),
+            expectedParams = mapOf("Field" to "Account Number"),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.RecipientBankDetailsContinueClicked(),

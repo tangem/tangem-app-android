@@ -23,21 +23,21 @@ sealed class Settings(
         walletsType: AnalyticsParam.WalletsType?,
     ) : Settings(
         event = "Button - Add Hardware Wallet",
-        params = mapOf(AnalyticsParam.WALLETS to walletsType.paramValue()),
+        params = mapOf(WALLETS to walletsType.paramValue()),
     )
 
     class ButtonAddMobileWallet(
         walletsType: AnalyticsParam.WalletsType?,
     ) : Settings(
         event = "Button - Add Mobile Wallet",
-        params = mapOf(AnalyticsParam.WALLETS to walletsType.paramValue()),
+        params = mapOf(WALLETS to walletsType.paramValue()),
     )
 
     class NoticeMoreMobileWallets(
         walletsType: AnalyticsParam.WalletsType?,
     ) : Settings(
         event = "Notice - More Mobile Wallets",
-        params = mapOf(AnalyticsParam.WALLETS to walletsType.paramValue()),
+        params = mapOf(WALLETS to walletsType.paramValue()),
     )
 
     class NoticeMobileWalletLimit(
@@ -47,7 +47,7 @@ sealed class Settings(
         event = "Notice - Mobile Wallet Limit",
         params = mapOf(
             AnalyticsParam.TYPE to type.value,
-            AnalyticsParam.LIMIT to limit.value,
+            LIMIT to limit.value,
         ),
     ) {
         enum class Type(val value: String) {
@@ -73,3 +73,6 @@ sealed class Settings(
 }
 
 private fun AnalyticsParam.WalletsType?.paramValue(): String = this?.value ?: "Unknown"
+
+private const val LIMIT = "Limit"
+private const val WALLETS = "Wallets"

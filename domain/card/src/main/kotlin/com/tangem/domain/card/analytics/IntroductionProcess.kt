@@ -22,7 +22,7 @@ sealed class IntroductionProcess(
         entryReason: EntryReason,
     ) : IntroductionProcess(
         event = "Introduction Process Screen Opened",
-        params = mapOf(AnalyticsParam.ENTRY_REASON to entryReason.value),
+        params = mapOf(ENTRY_REASON to entryReason.value),
     ), CriticalEvent {
         enum class EntryReason(val value: String) {
             FirstLaunch("First Launch"),
@@ -37,8 +37,8 @@ sealed class IntroductionProcess(
     ) : IntroductionProcess(
         event = "Sheet Dismissed",
         params = mapOf(
-            AnalyticsParam.SHEET to sheet.value,
-            AnalyticsParam.DISMISS_REASON to reason.value,
+            SHEET to sheet.value,
+            DISMISS_REASON to reason.value,
         ),
     ) {
         enum class Sheet(val value: String) {
@@ -59,7 +59,7 @@ sealed class IntroductionProcess(
         document: Document,
     ) : IntroductionProcess(
         event = "Legal Opened",
-        params = mapOf(AnalyticsParam.DOCUMENT to document.value),
+        params = mapOf(DOCUMENT to document.value),
     ) {
         enum class Document(val value: String) {
             TermsOfService("Terms Of Service"),
@@ -78,7 +78,7 @@ sealed class IntroductionProcess(
         stage: Stage,
     ) : IntroductionProcess(
         event = "Welcome Media Error",
-        params = mapOf(AnalyticsParam.STAGE to stage.value),
+        params = mapOf(STAGE to stage.value),
     ) {
         enum class Stage(val value: String) {
             Load("Load"),
@@ -90,7 +90,7 @@ sealed class IntroductionProcess(
         offerKey: String,
     ) : IntroductionProcess(
         event = "Offer Shown",
-        params = mapOf(AnalyticsParam.OFFER_KEY to offerKey),
+        params = mapOf(OFFER_KEY to offerKey),
     ), AppsFlyerIncludedEvent
 
     /**
@@ -127,7 +127,7 @@ sealed class IntroductionProcess(
     ) : IntroductionProcess(
         event = "Create Wallet Intro Screen Opened",
         params = buildMap {
-            screenType?.let { put(AnalyticsParam.SCREEN_TYPE, it.value) }
+            screenType?.let { put(SCREEN_TYPE, it.value) }
             putAll(getReferralParams(referralId))
         },
     ), CriticalEvent {
@@ -151,3 +151,11 @@ sealed class IntroductionProcess(
         ),
     ), TrackingContextExcludedEvent
 }
+
+private const val SCREEN_TYPE = "Screen Type"
+private const val ENTRY_REASON = "Entry Reason"
+private const val SHEET = "Sheet"
+private const val DISMISS_REASON = "Dismiss Reason"
+private const val DOCUMENT = "Document"
+private const val STAGE = "Stage"
+private const val OFFER_KEY = "Offer Key"

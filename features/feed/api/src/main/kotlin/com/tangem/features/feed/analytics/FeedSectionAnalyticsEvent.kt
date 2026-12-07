@@ -3,7 +3,6 @@ package com.tangem.features.feed.analytics
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.CATEGORY
 import com.tangem.core.analytics.models.AnalyticsParam.Key.PERIOD
-import com.tangem.core.analytics.models.AnalyticsParam.Key.SECTION
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 
 /**
@@ -74,3 +73,5 @@ enum class FeedSortPeriod(val analyticsValue: String) {
     D7("7d"),
     M1("1m"),
 }
+
+private const val SECTION = "Section"

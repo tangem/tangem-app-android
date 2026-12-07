@@ -12,9 +12,12 @@ internal class BlockchainApiExceptionEvent(
     category = "BlockchainSdk",
     event = "Exception",
     params = mapOf(
-        AnalyticsParam.BLOCKCHAIN_SELECTED_HOST to selectedHost,
-        AnalyticsParam.BLOCKCHAIN_EXCEPTION_HOST to exceptionHost,
+        BLOCKCHAIN_SELECTED_HOST to selectedHost,
+        BLOCKCHAIN_EXCEPTION_HOST to exceptionHost,
         AnalyticsParam.ERROR_DESCRIPTION to error,
         AnalyticsParam.BLOCKCHAIN to blockchain,
     ),
 )
+
+private const val BLOCKCHAIN_EXCEPTION_HOST = "exception_host"
+private const val BLOCKCHAIN_SELECTED_HOST = "selected_host"

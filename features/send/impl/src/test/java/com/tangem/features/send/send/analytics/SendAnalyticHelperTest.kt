@@ -56,11 +56,11 @@ internal class SendAnalyticHelperTest {
 
             // Assert
             val (screenOpened, transactionSent) = sentEvents()
-            assertThat(screenOpened.params).containsEntry(AnalyticsParam.ACCOUNT_TYPE_FROM, "Crypto")
+            assertThat(screenOpened.params).containsEntry("Account Type (from)", "Crypto")
             assertThat(screenOpened.params).containsEntry(AnalyticsParam.FEE_TYPE, "Normal")
-            assertThat(screenOpened.params).containsEntry(AnalyticsParam.NONCE, "True")
+            assertThat(screenOpened.params).containsEntry("Nonce", "True")
             assertThat(screenOpened.params.keys).containsNoneOf(
-                AnalyticsParam.ACCOUNT_TYPE_TO,
+                "Account Type (to)",
                 AnalyticsParam.MEMBERS_COUNT,
                 AnalyticsParam.THRESHOLD,
             )
@@ -83,12 +83,12 @@ internal class SendAnalyticHelperTest {
             // Assert
             val (screenOpened, transactionSent) = sentEvents()
             assertThat(screenOpened.params).containsAtLeast(
-                AnalyticsParam.ACCOUNT_TYPE_FROM, "Joint",
+                "Account Type (from)", "Joint",
                 "Account Derivation (from)", "3",
                 AnalyticsParam.MEMBERS_COUNT, "3",
                 AnalyticsParam.THRESHOLD, "2",
                 AnalyticsParam.FEE_TYPE, "Fixed",
-                AnalyticsParam.NONCE, "False",
+                "Nonce", "False",
             )
             assertThat(transactionSent.params).containsAtLeast(
                 AnalyticsParam.ACCOUNT_TYPE, "Joint",
@@ -117,7 +117,7 @@ internal class SendAnalyticHelperTest {
 
             // Assert
             val (screenOpened, _) = sentEvents()
-            assertThat(screenOpened.params).containsEntry(AnalyticsParam.ACCOUNT_TYPE_TO, "Joint")
+            assertThat(screenOpened.params).containsEntry("Account Type (to)", "Joint")
             assertThat(screenOpened.params).containsEntry("Account Derivation (to)", "4")
         }
 

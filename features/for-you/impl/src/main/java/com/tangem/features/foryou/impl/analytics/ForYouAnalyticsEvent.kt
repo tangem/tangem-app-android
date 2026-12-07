@@ -2,7 +2,6 @@ package com.tangem.features.foryou.impl.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.INFO
 import com.tangem.core.analytics.models.AnalyticsParam.Key.PERIOD
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
@@ -102,3 +101,5 @@ private fun tokenParams(token: String, blockchain: String?): Map<String, String>
     put(TOKEN_PARAM, token)
     blockchain?.let { put(BLOCKCHAIN, it) }
 }
+
+private const val INFO = "Info"

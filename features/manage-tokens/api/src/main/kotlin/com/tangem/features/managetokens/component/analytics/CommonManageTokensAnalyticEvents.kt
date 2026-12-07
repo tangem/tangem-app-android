@@ -2,7 +2,6 @@ package com.tangem.features.managetokens.component.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.CHOSEN_TOKEN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 
 sealed class CommonManageTokensAnalyticEvents(
@@ -31,3 +30,5 @@ sealed class CommonManageTokensAnalyticEvents(
         },
     )
 }
+
+private const val CHOSEN_TOKEN = "Token Chosen"

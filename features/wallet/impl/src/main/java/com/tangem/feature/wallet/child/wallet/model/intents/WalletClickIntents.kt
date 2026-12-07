@@ -1,7 +1,6 @@
 package com.tangem.feature.wallet.child.wallet.model.intents
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.exchange.RampStateManager
@@ -13,6 +12,7 @@ import com.tangem.domain.wallets.usecase.SelectWalletUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyApyUpdateUseCase
 import com.tangem.feature.wallet.presentation.router.InnerWalletRouter
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
+import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent.MainScreen
 import com.tangem.feature.wallet.presentation.wallet.domain.OnrampStatusFactory
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletContentFetcher
 import com.tangem.feature.wallet.presentation.wallet.domain.unwrap
@@ -107,7 +107,7 @@ internal class WalletClickIntents @Inject constructor(
 
     fun onAddFundsClick(userWalletId: UserWalletId) {
         analyticsEventHandler.send(
-            WalletScreenAnalyticsEvent.MainScreen.ButtonAddFunds(status = AnalyticsParam.Status.Success),
+            WalletScreenAnalyticsEvent.MainScreen.ButtonAddFunds(status = MainScreen.Status.Success),
         )
         router.openAddFunds(userWalletId)
     }
@@ -118,7 +118,7 @@ internal class WalletClickIntents @Inject constructor(
 
         analyticsEventHandler.send(
             WalletScreenAnalyticsEvent.MainScreen.ButtonTransfer(
-                status = if (areActionsAvailable) AnalyticsParam.Status.Success else AnalyticsParam.Status.Error,
+                status = if (areActionsAvailable) MainScreen.Status.Success else MainScreen.Status.Error,
             ),
         )
 
