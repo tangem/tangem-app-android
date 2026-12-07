@@ -79,6 +79,7 @@ internal class MoneyAccountDetailsStateFactory(
         isSendEnabled = true,
         txHistoryCurrency = null,
         yieldSupplyCurrency = null,
+        pendingWithdrawalsProductInstanceId = null,
         pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = { onRefresh() }),
         onTxHistoryReloadClick = onTxHistoryReload,
     )
@@ -107,6 +108,9 @@ internal class MoneyAccountDetailsStateFactory(
             },
             txHistoryCurrency = account.cryptoCurrency,
             yieldSupplyCurrency = account.cryptoCurrency,
+            pendingWithdrawalsProductInstanceId = (account as? MoneyAccountStatusValue.Account.Active)
+                ?.productInstanceId
+                ?.takeIf { accountCurrency == MoneyAccountCurrency.EUR },
             isBalanceUnavailable = account.isBalanceUnavailable,
             isAddFundsEnabled = isActionAvailable,
             isSendEnabled = isActionAvailable,

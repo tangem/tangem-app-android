@@ -26,6 +26,7 @@ import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefreshSlidingContainer
 import com.tangem.core.ui.components.topFade
+import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenu
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -68,6 +69,7 @@ internal fun MoneyAccountDetailsScreen(
     state: MoneyAccountDetailsUM,
     txHistoryComponent: TxHistoryComponent?,
     yieldSupplyComponent: YieldSupplyComponent?,
+    pendingWithdrawalsComponent: ComposableContentComponent?,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -117,6 +119,7 @@ internal fun MoneyAccountDetailsScreen(
                     listState = listState,
                     txHistory = txHistory,
                     yieldSupplyComponent = yieldSupplyComponent,
+                    pendingWithdrawalsComponent = pendingWithdrawalsComponent,
                     buttonsHazeState = buttonsHazeState,
                 )
             }
@@ -135,6 +138,7 @@ private fun LazyListScope.body(
     listState: LazyListState,
     txHistory: TxHistory?,
     yieldSupplyComponent: YieldSupplyComponent?,
+    pendingWithdrawalsComponent: ComposableContentComponent?,
     buttonsHazeState: HazeState,
 ) {
     val balanceAlpha = if (state.isBalanceUnavailable) UNAVAILABLE_BALANCE_ALPHA else 1f
@@ -154,6 +158,16 @@ private fun LazyListScope.body(
         SpacerH24()
         CompositionLocalProvider(LocalHazeState provides buttonsHazeState) {
             ActionBlock(state = state, modifier = Modifier.alpha(balanceAlpha))
+        }
+    }
+    if (pendingWithdrawalsComponent != null) {
+        item("pendingWithdrawalsBlock") {
+            pendingWithdrawalsComponent.Content(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 24.dp),
+            )
         }
     }
     state.kycAdditionalInfoBanner?.let { banner -> messageBannerItem(key = "kycAdditionalInfoBanner", state = banner) }
@@ -354,11 +368,13 @@ private fun MoneyAccountDetailsScreenPreview() {
                 isSendEnabled = true,
                 txHistoryCurrency = null,
                 yieldSupplyCurrency = null,
+                pendingWithdrawalsProductInstanceId = null,
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
                 onTxHistoryReloadClick = {},
             ),
             txHistoryComponent = PreviewTxHistoryComponent,
             yieldSupplyComponent = null,
+            pendingWithdrawalsComponent = null,
         )
     }
 }
@@ -390,11 +406,13 @@ private fun MoneyAccountDetailsScreenBalanceUnavailablePreview() {
                 isSendEnabled = false,
                 txHistoryCurrency = null,
                 yieldSupplyCurrency = null,
+                pendingWithdrawalsProductInstanceId = null,
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
                 onTxHistoryReloadClick = {},
             ),
             txHistoryComponent = PreviewTxHistoryComponent,
             yieldSupplyComponent = null,
+            pendingWithdrawalsComponent = null,
         )
     }
 }

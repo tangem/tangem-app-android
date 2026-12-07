@@ -23,5 +23,8 @@ internal sealed class MoneyAccountDetailsRoute : Route {
     ) : MoneyAccountDetailsRoute()
 
     @Serializable
-    data class WithdrawHub(val productInstanceId: String?) : MoneyAccountDetailsRoute()
+    data class WithdrawHub(
+        val productInstanceId: String?,
+        val resumeOrderId: String? = null,
+    ) : MoneyAccountDetailsRoute()
 }
