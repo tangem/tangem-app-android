@@ -4444,6 +4444,7 @@
   <string name="transaction_history_unlimited_amount">Unlimited %s</string>
   <string name="transaction_history_unwrapped">Unwrapped %s</string>
   <string name="transaction_history_vault_provider">%s Vault</string>
+  <string name="transaction_history_vault_provider_name">Enhanced Yield Vault</string>
   <string name="transaction_history_withdrawal_in_progress">Withdrawal in progress</string>
   <string name="transaction_history_withdrawn">Withdrawn</string>
   <string name="transaction_history_yield_mode_not_enabled">Yield mode not enabled</string>
@@ -5037,6 +5038,7 @@
   <string name="yield_module_incentive_chart_sheet_title">Incentivized yield</string>
   <string name="yield_module_incentives_provider">Merkl</string>
   <string name="yield_module_joint_signatures_description">Yield mode will be enabled automatically once %1$s of %2$s members approve it</string>
+  <string name="yield_module_joint_signatures_disable_description">Yield mode will be disabled automatically once %1$s of %2$s members approve it</string>
   <string name="yield_module_main_promo_button">Try Yield Mode</string>
   <string name="yield_module_main_promo_subtitle">Put idle coins to work. No lockups, withdraw anytime.</string>
   <string name="yield_module_main_promo_title">Earn with your crypto up to %1$s%% APY</string>
@@ -5101,9 +5103,11 @@
   <string name="yield_module_transaction_exit">Yield mode disabled</string>
   <string name="yield_module_transaction_exit_subtitle">%1$s withdrawn from Aave</string>
   <string name="yield_module_transaction_initialize">Yield mode initialized</string>
+  <string name="yield_module_transaction_not_supplied">Not supplied</string>
   <string name="yield_module_transaction_reactivate">Yield mode reactivated</string>
   <string name="yield_module_transaction_returned">Returned</string>
   <string name="yield_module_transaction_supplied">Supplied</string>
+  <string name="yield_module_transaction_to_supply">To supply</string>
   <string name="yield_module_transaction_topup">Supply to Aave</string>
   <string name="yield_module_transaction_topup_subtitle">%1$s supplied to Aave</string>
   <string name="yield_module_transaction_withdraw">Withdraw from Aave</string>
