@@ -30,7 +30,6 @@ internal class MoneyAccountMainBlockConverter(
             )
             is MoneyAccountStatusValue.Onboarding.Activating -> MoneyAccountMainUM.Onboarding(
                 subtitle = resourceReference(statusValue.step.subtitleRes()),
-                isActionRequired = false,
                 onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
             )
             is MoneyAccountStatusValue.Onboarding.ActionRequired -> MoneyAccountMainUM.Onboarding(

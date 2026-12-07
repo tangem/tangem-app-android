@@ -317,7 +317,6 @@ private class MoneyAccountMainBlockContentPreviewParameterProvider :
             MoneyAccountMainUM.Unavailable,
             MoneyAccountMainUM.Onboarding(
                 subtitle = TextReference.Str("Activating…"),
-                isActionRequired = false,
                 onClick = {},
             ),
             MoneyAccountMainUM.Onboarding(
