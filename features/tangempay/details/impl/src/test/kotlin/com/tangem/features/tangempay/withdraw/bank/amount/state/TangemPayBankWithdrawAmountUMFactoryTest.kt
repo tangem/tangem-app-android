@@ -5,6 +5,7 @@ import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.details.impl.R
@@ -36,7 +37,11 @@ import java.math.BigDecimal
 internal class TangemPayBankWithdrawAmountUMFactoryTest {
 
     private val userWalletId = UserWalletId("011")
-    private val moneyAccount = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1")
+    private val moneyAccount = BankWithdrawSourceAccount.Money(
+        userWalletId,
+        productInstanceId = "instance-1",
+        currency = MoneyAccountCurrency.USD,
+    )
     private val moneyAccountFrom = BankWithdrawFromUM(
         title = resourceReference(R.string.money_account_main_name),
         icon = AccountIconUM.Money,

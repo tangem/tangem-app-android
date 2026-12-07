@@ -1,6 +1,6 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
-import com.tangem.domain.models.account.MoneyAccountCurrency
+import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.PaymentNetworkStatus
@@ -9,7 +9,6 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
-import com.tangem.domain.tangempay.TangemPayCurrencyFactory
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOptions
 import com.tangem.features.tangempay.common.balanceOrNull
@@ -61,21 +60,26 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
     private fun observeMoneyAccount(
         account: BankWithdrawSourceAccount.Money,
         offramp: BankOfframpOptions,
-    ): Flow<BankWithdrawOptions?> = moneyAccountStatusSupplier(account.userWalletId, MoneyAccountCurrency.USD)
+    ): Flow<BankWithdrawOptions?> = moneyAccountStatusSupplier(account.userWalletId, account.currency)
         .map { status ->
             val active = status.value as? MoneyAccountStatusValue.Account.Active ?: return@map null
             if (active.isBankOfframpAvailable != true) return@map null
             val currencyStatus = active.cryptoCurrencyStatus
+            val network = active.cryptoCurrency.network
+            val chainId = network.toBlockchain().getChainId()?.toLong()
+            val source = if (currencyStatus != null && chainId != null) {
+                currencyStatus.toWithdrawSource(
+                    network = network,
+                    chainId = chainId,
+                    offramp = offramp,
+                    fiatBalance = currencyStatus.value.amount,
+                )
+            } else {
+                null
+            }
             BankWithdrawOptionsFactory.create(
                 destinations = offramp.destinations,
-                sources = listOfNotNull(
-                    currencyStatus?.toWithdrawSource(
-                        network = active.cryptoCurrency.network,
-                        chainId = TangemPayCurrencyFactory.TOKEN_CHAIN_ID,
-                        offramp = offramp,
-                        fiatBalance = currencyStatus.value.amount,
-                    ),
-                ),
+                sources = listOfNotNull(source),
                 balanceCurrencyCode = active.balance?.currencyCode,
                 isLimitedPerRail = true,
                 isSpeiOffered = true,

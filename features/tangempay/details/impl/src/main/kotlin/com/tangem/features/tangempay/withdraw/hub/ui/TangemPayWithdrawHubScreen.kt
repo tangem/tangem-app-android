@@ -50,6 +50,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chevron_left_20
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.domain.models.account.CryptoPortfolioIcon
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
@@ -416,6 +417,7 @@ private fun TangemPayWithdrawHubMoneyAccountPreview(
                 sourceAccount = BankWithdrawSourceAccount.Money(
                     userWalletId = UserWalletId(""),
                     productInstanceId = "",
+                    currency = MoneyAccountCurrency.USD,
                 ),
             ),
         )

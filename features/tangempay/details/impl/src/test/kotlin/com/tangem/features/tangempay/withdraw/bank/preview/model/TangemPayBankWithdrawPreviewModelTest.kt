@@ -8,6 +8,7 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
@@ -732,7 +733,11 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 ),
             )
             val model = createModel(
-                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"),
+                sourceAccount = BankWithdrawSourceAccount.Money(
+                    userWalletId,
+                    productInstanceId = "instance-1",
+                    currency = MoneyAccountCurrency.USD,
+                ),
             )
 
             // Act
@@ -1475,7 +1480,11 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         const val SEND_CONFIRMED = "VA Send Confirmed"
         const val SEND_FAILED = "VA Send failed"
 
-        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(
+            UserWalletId("011"),
+            productInstanceId = "instance-1",
+            currency = MoneyAccountCurrency.USD,
+        )
         val MONEY_ACCOUNT_SEND_EVENTS = setOf(TRANSFER_CONFIRMED, SEND_CONFIRMED, SEND_FAILED)
     }
 }
