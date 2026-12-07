@@ -122,8 +122,7 @@ internal class TokenSummaryModelTest {
         every { DateFormat.getBestDateTimePattern(any(), any()) } returns "MMM d"
         indicatorsFlow.value = emptyMap()
         every { getCoinIndicatorsUpdatesUseCase() } returns indicatorsFlow
-        every { tokenOutlookVariantSupplier.isVariantB } returns false
-        coEvery { tokenOutlookVariantSupplier.awaitAssignment() } returns Unit
+        every { tokenOutlookVariantSupplier.isVariantB() } returns false
         coEvery { getSelectedAppCurrencyUseCase.invokeSync() } returns AppCurrency.Default.right()
         coEvery { getTokenFullQuotesUseCase(any(), any(), any(), any()) } returns QUOTES.right()
     }
@@ -186,7 +185,7 @@ internal class TokenSummaryModelTest {
         @Test
         fun `GIVEN variant B WHEN quotes loaded THEN price block shows the Day change`() = runTest {
             // Arrange
-            every { tokenOutlookVariantSupplier.isVariantB } returns true
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
 
             // Act
             val model = createModel(testScope = this, token = portfolioToken(ethereum))
@@ -200,7 +199,7 @@ internal class TokenSummaryModelTest {
         @Test
         fun `GIVEN variant B WHEN price block shown and period changed THEN shown event is sent once`() = runTest {
             // Arrange
-            every { tokenOutlookVariantSupplier.isVariantB } returns true
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
             val model = createModel(testScope = this, token = portfolioToken(ethereum))
             advanceUntilIdle()
 
@@ -219,7 +218,7 @@ internal class TokenSummaryModelTest {
         @Test
         fun `GIVEN variant B WHEN quotes requested THEN missing changes are kept null`() = runTest {
             // Arrange
-            every { tokenOutlookVariantSupplier.isVariantB } returns true
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
 
             // Act
             createModel(testScope = this, token = portfolioToken(ethereum))
@@ -233,7 +232,7 @@ internal class TokenSummaryModelTest {
         fun `GIVEN variant B and ETH on an L2 network WHEN quotes requested THEN Ethereum quotes are requested`() =
             runTest {
                 // Arrange
-                every { tokenOutlookVariantSupplier.isVariantB } returns true
+                every { tokenOutlookVariantSupplier.isVariantB() } returns true
                 val arbitrumEth = currencyFactory.createCoin(Blockchain.Arbitrum)
 
                 // Act
@@ -266,7 +265,7 @@ internal class TokenSummaryModelTest {
         fun `GIVEN variant B and empty readings WHEN valid readings arrive THEN tabs stay with the selected period`() =
             runTest {
                 // Arrange
-                every { tokenOutlookVariantSupplier.isVariantB } returns true
+                every { tokenOutlookVariantSupplier.isVariantB() } returns true
                 indicatorsFlow.value = mapOf(ethereumSymbol.uppercase() to CoinIndicators(ethereumSymbol, emptyList()))
                 val model = createModel(testScope = this, token = portfolioToken(ethereum))
                 advanceUntilIdle()
@@ -312,49 +311,25 @@ internal class TokenSummaryModelTest {
         }
 
         @Test
-        fun `GIVEN treatment arrives after creation WHEN assignment awaited THEN block shown once without a tap`() =
-            runTest {
-                // Arrange
-                val assignment = CompletableDeferred<Unit>()
-                coEvery { tokenOutlookVariantSupplier.awaitAssignment() } coAnswers { assignment.await() }
-                val model = createModel(testScope = this, token = portfolioToken(ethereum))
-                advanceUntilIdle()
-                assertThat(model.uiState.value.priceBlock).isNull()
+        fun `GIVEN variant B WHEN periods switched THEN the experiment is read once per screen`() = runTest {
+            // Arrange
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
 
-                // Act
-                every { tokenOutlookVariantSupplier.isVariantB } returns true
-                assignment.complete(Unit)
-                advanceUntilIdle()
+            // Act
+            model.uiState.value.periodItems()[1].onClick()
+            model.uiState.value.periodItems()[2].onClick()
+            advanceUntilIdle()
 
-                // Assert
-                assertThat(model.uiState.value.priceBlock).isNotNull()
-                verify(exactly = 1) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.PriceBlockShown>()) }
-            }
-
-        @Test
-        fun `GIVEN stale cached treatment WHEN assignment is control THEN block is never shown nor reported`() =
-            runTest {
-                // Arrange
-                val assignment = CompletableDeferred<Unit>()
-                coEvery { tokenOutlookVariantSupplier.awaitAssignment() } coAnswers { assignment.await() }
-                every { tokenOutlookVariantSupplier.isVariantB } returns true
-                val model = createModel(testScope = this, token = portfolioToken(ethereum))
-                advanceUntilIdle()
-
-                // Act
-                every { tokenOutlookVariantSupplier.isVariantB } returns false
-                assignment.complete(Unit)
-                advanceUntilIdle()
-
-                // Assert
-                assertThat(model.uiState.value.priceBlock).isNull()
-                verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.PriceBlockShown>()) }
-            }
+            // Assert
+            verify(exactly = 1) { tokenOutlookVariantSupplier.isVariantB() }
+        }
 
         @Test
         fun `GIVEN variant B and Day shown WHEN Week clicked THEN price block shows the Week change`() = runTest {
             // Arrange
-            every { tokenOutlookVariantSupplier.isVariantB } returns true
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
             val model = createModel(testScope = this, token = portfolioToken(ethereum))
             advanceUntilIdle()
 
@@ -370,7 +345,7 @@ internal class TokenSummaryModelTest {
         fun `GIVEN variant B and no Month change WHEN Month clicked THEN price block stays without a change`() =
             runTest {
                 // Arrange
-                every { tokenOutlookVariantSupplier.isVariantB } returns true
+                every { tokenOutlookVariantSupplier.isVariantB() } returns true
                 val model = createModel(testScope = this, token = portfolioToken(ethereum))
                 advanceUntilIdle()
 
@@ -388,7 +363,7 @@ internal class TokenSummaryModelTest {
         fun `GIVEN variant B and quotes unavailable WHEN model created THEN no price block and no shown event`() =
             runTest {
                 // Arrange
-                every { tokenOutlookVariantSupplier.isVariantB } returns true
+                every { tokenOutlookVariantSupplier.isVariantB() } returns true
                 coEvery { getTokenFullQuotesUseCase(any(), any(), any(), any()) } returns Unit.left()
 
                 // Act
