@@ -10,6 +10,7 @@ import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.outcomeAccent
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
@@ -633,6 +634,38 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
         // Assert
         assertThat(updated.quote).isEqualTo(QuoteUM.Empty)
         assertThat((updated.order as OrderSideUM.Sell).proceeds).isEqualTo(SharesProceedsUM.Unavailable)
+    }
+
+    @Test
+    fun `GIVEN sell shows the match pick WHEN position is re-read without a presentation THEN the pick stays`() {
+        // Arrange
+        val pick = PolymarketOutcomePresentation(
+            title = stringReference("ARS"),
+            accent = PolymarketOutcomeAccent.Error,
+        )
+        val shown = SetPositionTransformer(position = createPosition(), outcomePresentation = pick)
+            .transform(PlacePredictionUM.initial(side = PredictionOrderSide.SELL))
+
+        // Act
+        val reread = SetPositionTransformer(position = createPosition(size = BigDecimal.TEN)).transform(shown)
+
+        // Assert
+        assertThat(reread.market.outcomeTitle).isEqualTo(stringReference("ARS"))
+        assertThat(reread.market.outcomeAccent).isEqualTo(PolymarketOutcomeAccent.Error)
+    }
+
+    @Test
+    fun `GIVEN sell shows no outcome yet WHEN position arrives THEN the position outcome is shown`() {
+        // Arrange
+        val position = createPosition()
+
+        // Act
+        val state = SetPositionTransformer(position = position)
+            .transform(PlacePredictionUM.initial(side = PredictionOrderSide.SELL))
+
+        // Assert
+        assertThat(state.market.outcomeTitle).isEqualTo(stringReference(position.outcome))
+        assertThat(state.market.outcomeAccent).isEqualTo(position.outcomeAccent)
     }
 
     private fun stubFailedResumeSources() {

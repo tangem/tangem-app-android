@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.common
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketPositionId
@@ -17,6 +18,7 @@ import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -122,88 +124,34 @@ internal class PolymarketOutcomePresentationTest {
     }
 
     @Test
-    fun `GIVEN three-way card WHEN resolved THEN uses picked button label and side accent`() {
+    fun `GIVEN three-way or totals cards WHEN resolved THEN returns null`() {
         // Arrange
-        val match = soccerEvent(cards = listOf(threeWayCard()))
+        val moneyline = threeWayCard()
+        val totals = soccerPickerCard(key = PolymarketSoccerCard.Key.TOTALS)
+        val match = soccerEvent(cards = listOf(moneyline, totals))
 
         // Act
-        val home = match.resolveOutcomePresentation(marketId = "left", assetId = "left-yes")
-        val draw = match.resolveOutcomePresentation(marketId = "middle", assetId = "middle-yes")
-        val away = match.resolveOutcomePresentation(marketId = "right", assetId = "right-yes")
+        val moneylineResult = match.resolveOutcomePresentation(marketId = "right", assetId = "right-yes")
+        val totalsResult = match.resolveOutcomePresentation(marketId = "p1", assetId = "p1-left")
 
         // Assert
-        assertThat(home).isEqualTo(
-            PolymarketOutcomePresentation(title = stringReference("HOM"), accent = PolymarketOutcomeAccent.Info),
-        )
-        assertThat(draw).isEqualTo(
-            PolymarketOutcomePresentation(
-                title = resourceReference(R.string.prediction_sports_draw),
-                accent = PolymarketOutcomeAccent.Neutral,
-            ),
-        )
-        assertThat(away).isEqualTo(
-            PolymarketOutcomePresentation(title = stringReference("AWY"), accent = PolymarketOutcomeAccent.Error),
-        )
+        assertThat(moneylineResult).isNull()
+        assertThat(totalsResult).isNull()
     }
 
-    @Test
-    fun `GIVEN first-to-score three-way card WHEN middle resolved THEN uses neither label`() {
+    @ParameterizedTest
+    @MethodSource("matchPickModels")
+    fun `GIVEN match card button WHEN match pick resolved THEN uses the card button title and side accent`(
+        model: MatchPickModel,
+    ) {
         // Arrange
-        val match = soccerEvent(cards = listOf(threeWayCard(key = PolymarketSoccerCard.Key.FIRST_TO_SCORE)))
+        val match = soccerEvent(cards = listOf(model.card))
 
         // Act
-        val actual = match.resolveOutcomePresentation(marketId = "middle", assetId = "middle-yes")
+        val actual = match.resolveMatchPick(marketId = model.marketId, assetId = model.assetId)
 
         // Assert
-        assertThat(actual).isEqualTo(
-            PolymarketOutcomePresentation(
-                title = resourceReference(R.string.prediction_sports_neither),
-                accent = PolymarketOutcomeAccent.Neutral,
-            ),
-        )
-    }
-
-    @Test
-    fun `GIVEN three-way card WHEN asset is not a card button THEN returns null`() {
-        // Arrange
-        val match = soccerEvent(cards = listOf(threeWayCard()))
-
-        // Act
-        val actual = match.resolveOutcomePresentation(marketId = "left", assetId = "left-no")
-
-        // Assert
-        assertThat(actual).isNull()
-    }
-
-    @Test
-    fun `GIVEN position held on three-way card WHEN resolved THEN uses picked button label and side accent`() {
-        // Arrange
-        val match = soccerEvent(cards = listOf(threeWayCard()))
-        val position = createPolymarketPosition().copy(
-            id = PolymarketPositionId(conditionId = "cond", assetId = "right-yes"),
-            marketId = "right",
-            outcome = "Yes",
-        )
-
-        // Act
-        val actual = match.resolvePositionOutcomePresentation(position)
-
-        // Assert
-        assertThat(actual).isEqualTo(
-            PolymarketOutcomePresentation(title = stringReference("AWY"), accent = PolymarketOutcomeAccent.Error),
-        )
-    }
-
-    @Test
-    fun `GIVEN totals card WHEN resolved THEN returns null`() {
-        // Arrange
-        val match = soccerEvent(cards = listOf(soccerPickerCard(key = PolymarketSoccerCard.Key.TOTALS)))
-
-        // Act
-        val actual = match.resolveOutcomePresentation(marketId = "p1", assetId = "p1-left")
-
-        // Assert
-        assertThat(actual).isNull()
+        assertThat(actual).isEqualTo(model.expected)
     }
 
     @Test
@@ -328,6 +276,132 @@ internal class PolymarketOutcomePresentationTest {
         SpreadLineModel(title = "Team A", line = BigDecimal("0.0"), expected = "Team A 0"),
         SpreadLineModel(title = "Hull City AFC +1.5", line = BigDecimal("1.5"), expected = "Hull City AFC +1.5"),
         SpreadLineModel(title = "", line = BigDecimal("1.5"), expected = "+1.5"),
+    )
+
+    private fun matchPickModels() = listOf(
+        MatchPickModel(
+            card = threeWayCard(),
+            marketId = "left",
+            assetId = "left-yes",
+            expected = PolymarketOutcomePresentation(stringReference("HOM"), PolymarketOutcomeAccent.Info),
+        ),
+        MatchPickModel(
+            card = threeWayCard(),
+            marketId = "middle",
+            assetId = "middle-yes",
+            expected = PolymarketOutcomePresentation(
+                resourceReference(R.string.prediction_sports_draw),
+                PolymarketOutcomeAccent.Neutral,
+            ),
+        ),
+        MatchPickModel(
+            card = threeWayCard(),
+            marketId = "right",
+            assetId = "right-yes",
+            expected = PolymarketOutcomePresentation(stringReference("AWY"), PolymarketOutcomeAccent.Error),
+        ),
+        MatchPickModel(
+            card = threeWayCard(key = PolymarketSoccerCard.Key.FIRST_TO_SCORE),
+            marketId = "middle",
+            assetId = "middle-yes",
+            expected = PolymarketOutcomePresentation(
+                resourceReference(R.string.prediction_sports_neither),
+                PolymarketOutcomeAccent.Neutral,
+            ),
+        ),
+        MatchPickModel(card = threeWayCard(), marketId = "left", assetId = "left-no", expected = null),
+        MatchPickModel(
+            card = twoWayCard(),
+            marketId = "moneyline",
+            assetId = "left-asset",
+            expected = PolymarketOutcomePresentation(stringReference("HOM"), PolymarketOutcomeAccent.Info),
+        ),
+        MatchPickModel(
+            card = twoWayCard(),
+            marketId = "moneyline",
+            assetId = "right-asset",
+            expected = PolymarketOutcomePresentation(stringReference("AWY"), PolymarketOutcomeAccent.Error),
+        ),
+        MatchPickModel(
+            card = soccerPickerCard(key = PolymarketSoccerCard.Key.TOTALS),
+            marketId = "p2",
+            assetId = "p2-left",
+            expected = PolymarketOutcomePresentation(
+                combinedReference(resourceReference(R.string.prediction_match_over_short), stringReference(" 2.5")),
+                PolymarketOutcomeAccent.Info,
+            ),
+        ),
+        MatchPickModel(
+            card = soccerPickerCard(key = PolymarketSoccerCard.Key.TOTALS),
+            marketId = "p1",
+            assetId = "p1-right",
+            expected = PolymarketOutcomePresentation(
+                combinedReference(resourceReference(R.string.prediction_match_under_short), stringReference(" 1.5")),
+                PolymarketOutcomeAccent.Error,
+            ),
+        ),
+        MatchPickModel(
+            card = buttonsCard(PolymarketSoccerCard.Content::YesNo),
+            marketId = "market",
+            assetId = "yes-asset",
+            expected = PolymarketOutcomePresentation(
+                resourceReference(R.string.common_yes),
+                PolymarketOutcomeAccent.Info,
+            ),
+        ),
+        MatchPickModel(
+            card = buttonsCard(PolymarketSoccerCard.Content::YesNo),
+            marketId = "market",
+            assetId = "no-asset",
+            expected = PolymarketOutcomePresentation(
+                resourceReference(R.string.common_no),
+                PolymarketOutcomeAccent.Error,
+            ),
+        ),
+        MatchPickModel(
+            card = buttonsCard(PolymarketSoccerCard.Content::Rows),
+            marketId = "market",
+            assetId = "yes-asset",
+            expected = PolymarketOutcomePresentation(
+                resourceReference(R.string.common_yes),
+                PolymarketOutcomeAccent.Info,
+            ),
+        ),
+        MatchPickModel(
+            card = spreadsCard(),
+            marketId = "spread-1",
+            assetId = "hul-asset",
+            expected = PolymarketOutcomePresentation(stringReference("HUL +1.5"), PolymarketOutcomeAccent.Info),
+        ),
+    )
+
+    private fun buttonsCard(
+        content: (List<PolymarketSoccerCard.Button>) -> PolymarketSoccerCard.Content,
+    ): PolymarketSoccerCard = PolymarketSoccerCard(
+        key = PolymarketSoccerCard.Key.BOTH_TEAMS_TO_SCORE,
+        sportsMarketType = "both_teams_to_score",
+        markets = listOf(
+            createPolymarketMarket(
+                id = "market",
+                outcomes = listOf(
+                    createPolymarketOutcome(assetId = "yes-asset", title = "Yes"),
+                    createPolymarketOutcome(assetId = "no-asset", title = "No"),
+                ),
+            ),
+        ),
+        content = content(
+            listOf(
+                PolymarketSoccerCard.Button(PolymarketSoccerCard.ButtonSide.YES, "Yes", "market", "yes-asset"),
+                PolymarketSoccerCard.Button(PolymarketSoccerCard.ButtonSide.NO, "No", "market", "no-asset"),
+            ),
+        ),
+    )
+
+    data class MatchPickModel(
+        val card: PolymarketSoccerCard,
+        val marketId: String,
+        val assetId: String,
+        val expected: PolymarketOutcomePresentation?,
     )
 
     data class SpreadLineModel(val title: String, val line: BigDecimal, val expected: String)

@@ -1,8 +1,10 @@
 package com.tangem.features.polymarket.impl.placeprediction.model.transformers
 
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.outcomeAccent
@@ -30,8 +32,10 @@ internal class SetPositionTransformer(
             market = prevState.market.copy(
                 title = position.title,
                 imageUrl = position.iconUrl,
-                outcomeTitle = outcomePresentation?.title ?: stringReference(position.outcome),
-                outcomeAccent = outcomePresentation?.accent ?: position.outcomeAccent,
+                outcomeTitle = outcomePresentation?.title
+                    ?: prevState.shownOutcomeTitle()
+                    ?: stringReference(position.outcome),
+                outcomeAccent = outcomePresentation?.accent ?: prevState.shownOutcomeAccent() ?: position.outcomeAccent,
                 outcomePrice = prevState.market.outcomePrice
                     ?: position.curPrice.formatPolymarketPrice(isResolved = isResolved),
                 entryPrice = position.avgPrice.formatPolymarketPrice(isResolved = isResolved),
@@ -47,6 +51,12 @@ internal class SetPositionTransformer(
         }
         return updated.copy(quote = quote).recomputeGate()
     }
+
+    private fun PlacePredictionUM.shownOutcomeTitle(): TextReference? =
+        market.outcomeTitle.takeUnless { it == TextReference.EMPTY }
+
+    private fun PlacePredictionUM.shownOutcomeAccent(): PolymarketOutcomeAccent? =
+        market.outcomeAccent.takeIf { shownOutcomeTitle() != null }
 
     private fun String.orWholePosition(available: BigDecimal): String = when {
         isNotBlank() || available.signum() <= 0 -> this

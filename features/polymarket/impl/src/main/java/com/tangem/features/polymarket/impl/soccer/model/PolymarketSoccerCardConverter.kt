@@ -1,9 +1,6 @@
 package com.tangem.features.polymarket.impl.soccer.model
 
-import com.tangem.core.res.R
-import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
@@ -13,6 +10,7 @@ import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetConverter
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
 import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
+import com.tangem.features.polymarket.impl.common.title
 import com.tangem.features.polymarket.impl.common.toOutcomeAccent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.common.ui.counter.PolymarketCounter
@@ -127,40 +125,7 @@ internal object PolymarketSoccerCardConverter {
     ): TextReference = if (card.content is PolymarketSoccerCard.Content.Rows) {
         stringReference(button.label)
     } else {
-        buttonTitle(card.key, button, lineLabel)
-    }
-
-    fun buttonTitle(
-        key: PolymarketSoccerCard.Key,
-        button: PolymarketSoccerCard.Button,
-        lineLabel: String?,
-    ): TextReference {
-        return when (button.side) {
-            PolymarketSoccerCard.ButtonSide.LEFT, PolymarketSoccerCard.ButtonSide.RIGHT -> stringReference(button.label)
-            PolymarketSoccerCard.ButtonSide.OVER, PolymarketSoccerCard.ButtonSide.UNDER -> if (lineLabel == null) {
-                stringReference(button.label)
-            } else {
-                combinedReference(
-                    resourceReference(
-                        if (button.side == PolymarketSoccerCard.ButtonSide.OVER) {
-                            R.string.prediction_match_over_short
-                        } else {
-                            R.string.prediction_match_under_short
-                        },
-                    ),
-                    stringReference(" $lineLabel"),
-                )
-            }
-            PolymarketSoccerCard.ButtonSide.MIDDLE -> resourceReference(
-                if (key == PolymarketSoccerCard.Key.FIRST_TO_SCORE) {
-                    R.string.prediction_sports_neither
-                } else {
-                    R.string.prediction_sports_draw
-                },
-            )
-            PolymarketSoccerCard.ButtonSide.YES -> resourceReference(R.string.common_yes)
-            PolymarketSoccerCard.ButtonSide.NO -> resourceReference(R.string.common_no)
-        }
+        button.title(key = card.key, lineLabel = lineLabel)
     }
 
     fun title(event: PolymarketSoccerEvent, card: PolymarketSoccerCard): TextReference? {

@@ -1,6 +1,9 @@
 package com.tangem.features.polymarket.impl.common
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.combinedReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketMarket
@@ -10,7 +13,6 @@ import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.domain.polymarket.model.findOutcome
-import com.tangem.features.polymarket.impl.soccer.model.PolymarketSoccerCardConverter
 import java.math.BigDecimal
 
 /**
@@ -32,6 +34,43 @@ internal fun PolymarketSoccerCard.ButtonSide.toOutcomeAccent(): PolymarketOutcom
     PolymarketSoccerCard.ButtonSide.UNDER,
     -> PolymarketOutcomeAccent.Error
     PolymarketSoccerCard.ButtonSide.MIDDLE -> PolymarketOutcomeAccent.Neutral
+}
+
+internal fun PolymarketSoccerCard.Button.title(key: PolymarketSoccerCard.Key, lineLabel: String?): TextReference =
+    when (side) {
+        PolymarketSoccerCard.ButtonSide.LEFT, PolymarketSoccerCard.ButtonSide.RIGHT -> stringReference(label)
+        PolymarketSoccerCard.ButtonSide.OVER, PolymarketSoccerCard.ButtonSide.UNDER -> if (lineLabel == null) {
+            stringReference(label)
+        } else {
+            combinedReference(
+                resourceReference(
+                    if (side == PolymarketSoccerCard.ButtonSide.OVER) {
+                        R.string.prediction_match_over_short
+                    } else {
+                        R.string.prediction_match_under_short
+                    },
+                ),
+                stringReference(" $lineLabel"),
+            )
+        }
+        PolymarketSoccerCard.ButtonSide.MIDDLE -> resourceReference(
+            if (key == PolymarketSoccerCard.Key.FIRST_TO_SCORE) {
+                R.string.prediction_sports_neither
+            } else {
+                R.string.prediction_sports_draw
+            },
+        )
+        PolymarketSoccerCard.ButtonSide.YES -> resourceReference(R.string.common_yes)
+        PolymarketSoccerCard.ButtonSide.NO -> resourceReference(R.string.common_no)
+    }
+
+internal fun PolymarketSoccerEvent.resolveMatchPick(marketId: String, assetId: String): PolymarketOutcomePresentation? {
+    for (tab in tabs) {
+        for (card in tab.cards) {
+            card.matchPick(marketId = marketId, assetId = assetId)?.let { return it }
+        }
+    }
+    return null
 }
 
 internal fun PolymarketSoccerEvent.resolveOutcomePresentation(
@@ -116,17 +155,36 @@ private fun PolymarketSoccerCard.resolveOutcomePresentation(
         val button = cardContent.buttons.find { it.marketId == marketId && it.assetId == assetId } ?: return null
         PolymarketOutcomePresentation(accent = button.side.toOutcomeAccent())
     }
-    is PolymarketSoccerCard.Content.ThreeWay -> {
-        val button = cardContent.buttons.find { it.marketId == marketId && it.assetId == assetId } ?: return null
-        PolymarketOutcomePresentation(
-            title = PolymarketSoccerCardConverter.buttonTitle(key = key, button = button, lineLabel = null),
-            accent = button.side.toOutcomeAccent(),
-        )
-    }
+    is PolymarketSoccerCard.Content.ThreeWay,
     is PolymarketSoccerCard.Content.YesNo,
     is PolymarketSoccerCard.Content.Rows,
     is PolymarketSoccerCard.Content.OverUnderPicker,
     -> null
+}
+
+private fun PolymarketSoccerCard.matchPick(marketId: String, assetId: String): PolymarketOutcomePresentation? {
+    val buttons = when (val cardContent = content) {
+        is PolymarketSoccerCard.Content.SidePicker -> return resolveOutcomePresentation(
+            marketId = marketId,
+            assetId = assetId,
+            fallbackTitle = null,
+            useShortLabel = true,
+        )
+        is PolymarketSoccerCard.Content.OverUnderPicker -> cardContent.positions.flatMap { position ->
+            position.buttons.map { it to position.pickerLabel }
+        }
+        is PolymarketSoccerCard.Content.ThreeWay -> cardContent.buttons.map { it to null }
+        is PolymarketSoccerCard.Content.TwoWay -> cardContent.buttons.map { it to null }
+        is PolymarketSoccerCard.Content.YesNo -> cardContent.buttons.map { it to null }
+        is PolymarketSoccerCard.Content.Rows -> cardContent.rows.map { it to null }
+    }
+    val (button, lineLabel) = buttons.find { (button, _) ->
+        button.marketId == marketId && button.assetId == assetId
+    } ?: return null
+    return PolymarketOutcomePresentation(
+        title = button.title(key = key, lineLabel = lineLabel),
+        accent = button.side.toOutcomeAccent(),
+    )
 }
 
 private fun PolymarketSoccerCard.sidePickerPresentation(
