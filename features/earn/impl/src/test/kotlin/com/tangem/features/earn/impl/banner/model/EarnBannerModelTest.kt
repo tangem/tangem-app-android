@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.media.RemoteClipCache
 import com.tangem.core.navigation.Router
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.StatusSource
@@ -12,6 +13,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnBannerComponent
 import com.tangem.features.earn.api.EarnFeatureEntry
+import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.api.overview.EarnBannerOverview
 import com.tangem.features.earn.api.overview.EarnOverview
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
@@ -29,13 +31,17 @@ import com.tangem.features.earn.impl.overview.EarnProductSummarySupplier
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
 import com.tangem.features.earn.impl.overview.USER_WALLET_ID
 import com.tangem.features.earn.impl.overview.createRate
+import com.tangem.features.earn.impl.picker.EarnHeroClips
 import com.tangem.features.earn.impl.sheet.EarnYieldSheetConfig
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
+import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -61,6 +67,7 @@ internal class EarnBannerModelTest {
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val usdValuation: EarnUsdValuation = mockk()
+    private val heroClipCache: RemoteClipCache = mockk()
     private val currency: CryptoCurrency = MockCryptoCurrencyFactory().ethereum
     private val otherCurrency: CryptoCurrency = MockCryptoCurrencyFactory().bitcoin
 
@@ -69,11 +76,13 @@ internal class EarnBannerModelTest {
 
     private val lending = createFakeEarnProduct(FakeEarnProductPreset.Lending)
     private val staking = createFakeEarnProduct(FakeEarnProductPreset.Staking)
-    private val registry = EarnProductsRegistry(products = setOf(lending, staking), rateSources = emptySet())
 
     private val frames = MutableStateFlow(EarnOverviews.Empty)
     private val productFrames = MutableStateFlow(lendingAndStaking())
     private val isBalanceHidden = MutableStateFlow(false)
+
+    private var products: Set<EarnProduct> = setOf(lending, staking)
+    private var isProductHeroVideosEnabled = false
 
     @BeforeEach
     fun setUp() {
@@ -84,7 +93,11 @@ internal class EarnBannerModelTest {
             getBalanceHidingSettingsUseCase,
             analyticsEventHandler,
             usdValuation,
+            heroClipCache,
         )
+        products = setOf(lending, staking)
+        isProductHeroVideosEnabled = false
+        coEvery { heroClipCache.download(any()) } returns Unit
         frames.value = EarnOverviews.Empty
         productFrames.value = lendingAndStaking()
         isBalanceHidden.value = false
@@ -434,6 +447,102 @@ internal class EarnBannerModelTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class HeroClipWarmUp {
+
+        private val lendingVideo = EarnHeroVideo(
+            lightUrl = "https://clips/lending-light.mp4",
+            darkUrl = "https://clips/lending-dark.mp4",
+        )
+        private val stakingVideo = EarnHeroVideo(
+            lightUrl = "https://clips/staking-light.mp4",
+            darkUrl = "https://clips/staking-dark.mp4",
+        )
+
+        @BeforeEach
+        fun setUpClips() {
+            isProductHeroVideosEnabled = true
+            products = setOf(lending.withVideo(lendingVideo), staking.withVideo(stakingVideo))
+            frames.value = overviewsOf(activeCount = 0)
+        }
+
+        @Test
+        fun `GIVEN a shown banner WHEN the theme is reported THEN the clips of the offered products are downloaded in order`() =
+            runTest {
+                // Arrange
+                val model = createModel()
+
+                // Act
+                model.onThemeChanged(isDarkTheme = true)
+                advanceUntilIdle()
+
+                // Assert
+                coVerifyOrder {
+                    heroClipCache.download(lendingVideo.darkUrl)
+                    heroClipCache.download(stakingVideo.darkUrl)
+                }
+                coVerify(exactly = 0) { heroClipCache.download(lendingVideo.lightUrl) }
+                coVerify(exactly = 0) { heroClipCache.download(stakingVideo.lightUrl) }
+            }
+
+        @Test
+        fun `GIVEN a shown banner WHEN the theme is not reported THEN nothing is downloaded`() = runTest {
+            // Act
+            createModel()
+
+            // Assert
+            coVerify(exactly = 0) { heroClipCache.download(any()) }
+        }
+
+        @Test
+        fun `GIVEN a hidden banner WHEN the theme is reported THEN nothing is downloaded`() = runTest {
+            // Arrange
+            frames.value = EarnOverviews.Empty
+            val model = createModel()
+
+            // Act
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { heroClipCache.download(any()) }
+        }
+
+        @Test
+        fun `GIVEN products still loading WHEN the theme is reported THEN nothing is downloaded`() = runTest {
+            // Arrange
+            productFrames.value = summariesOf(isAwaitingProducts = true)
+            val model = createModel()
+
+            // Act
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { heroClipCache.download(any()) }
+        }
+
+        @Test
+        fun `GIVEN the toggle off WHEN the theme is reported THEN nothing is downloaded`() = runTest {
+            // Arrange
+            isProductHeroVideosEnabled = false
+            val model = createModel()
+
+            // Act
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { heroClipCache.download(any()) }
+        }
+
+        private fun EarnProduct.withVideo(video: EarnHeroVideo): EarnProduct =
+            object : EarnProduct by this {
+                override val heroVideo: EarnHeroVideo = video
+            }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Analytics {
 
         @Test
@@ -725,8 +834,10 @@ internal class EarnBannerModelTest {
     )
 
     private fun TestScope.createModel(): EarnBannerModel {
+        val registry = EarnProductsRegistry(products = products, rateSources = emptySet())
+        val dispatchers = createTestingCoroutineDispatcherProvider()
         val model = EarnBannerModel(
-            dispatchers = createTestingCoroutineDispatcherProvider(),
+            dispatchers = dispatchers,
             paramsContainer = MutableParamsContainer(EarnBannerComponent.Params(USER_WALLET_ID, currency)),
             overviewSupplier = overviewSupplier,
             summarySupplier = summarySupplier,
@@ -736,6 +847,15 @@ internal class EarnBannerModelTest {
             router = router,
             analyticsEventHandler = analyticsEventHandler,
             usdValuation = usdValuation,
+            heroClips = EarnHeroClips(
+                registry = registry,
+                cache = heroClipCache,
+                dispatchers = dispatchers,
+            ),
+            toggles = object : EarnFeatureToggles {
+                override val isGauntletVaultEnabled = false
+                override val isProductHeroVideosEnabled = this@EarnBannerModelTest.isProductHeroVideosEnabled
+            },
         )
         advanceUntilIdle()
 

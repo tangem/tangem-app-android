@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tangem.core.decompose.ui.stack.LocalIsStackTransitionRunning
 import com.tangem.core.media.VideoSurfaceState
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeSourceTangem
@@ -104,9 +105,7 @@ internal fun EarnPickerContent(
     calculator: @Composable () -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val isHeroVisible by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    val currentOnHeroVisibilityChange by rememberUpdatedState(onHeroVisibilityChange)
-    LaunchedEffect(isHeroVisible) { currentOnHeroVisibilityChange(isHeroVisible) }
+    ReportHeroVisibility(listState = listState, onHeroVisibilityChange = onHeroVisibilityChange)
     var heroHeightPx by remember { mutableIntStateOf(0) }
     var barHeightPx by remember { mutableIntStateOf(0) }
     var tabsHeightPx by remember { mutableIntStateOf(0) }
@@ -172,6 +171,15 @@ internal fun EarnPickerContent(
                 .onSizeChanged { footerHeightPx = it.height },
         )
     }
+}
+
+@Composable
+private fun ReportHeroVisibility(listState: LazyListState, onHeroVisibilityChange: (isVisible: Boolean) -> Unit) {
+    val isHeroInView by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    // The hero parks its video during a transition; paused, the parked video shows its first frame and stalls nothing.
+    val isHeroVisible = isHeroInView && !LocalIsStackTransitionRunning.current
+    val currentOnHeroVisibilityChange by rememberUpdatedState(onHeroVisibilityChange)
+    LaunchedEffect(isHeroVisible) { currentOnHeroVisibilityChange(isHeroVisible) }
 }
 
 private fun LazyListScope.content(

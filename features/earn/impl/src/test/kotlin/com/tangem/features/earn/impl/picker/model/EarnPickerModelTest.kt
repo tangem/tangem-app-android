@@ -10,14 +10,14 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.navigation.Route
-import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.media.RemoteClipCache
 import com.tangem.core.media.VideoFrameSize
 import com.tangem.core.media.VideoSurfaceState
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -54,6 +54,7 @@ import com.tangem.features.earn.impl.overview.EarnSummaryOrder
 import com.tangem.features.earn.impl.overview.USER_WALLET_ID
 import com.tangem.features.earn.impl.overview.createRate
 import com.tangem.features.earn.impl.overview.createSummary
+import com.tangem.features.earn.impl.picker.EarnHeroClips
 import com.tangem.features.earn.impl.picker.EarnPickerHeroVideo
 import com.tangem.features.earn.impl.picker.EarnYieldPickerComponent
 import com.tangem.features.earn.impl.picker.ui.state.EarnPickerTab
@@ -67,9 +68,9 @@ import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
 import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnBlock
 import com.tangem.features.earn.product.api.product.EarnFreshness
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
 import com.tangem.features.earn.product.api.product.EarnHorizon
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
-import com.tangem.features.earn.product.api.product.EarnHeroVideo
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProductSummary
@@ -89,6 +90,7 @@ import io.mockk.Called
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -105,6 +107,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -149,8 +152,9 @@ internal class EarnPickerModelTest {
     @BeforeEach
     fun setUp() {
         clearMocks(router, uiMessageSender, urlOpener, analyticsEventHandler, overviewFetcher, summarySupplier, accountStatusListSupplier, accountStatusList)
-        clearMocks(videoFactory, heroVideo, depositCapacity)
+        clearMocks(videoFactory, heroVideo, heroClipCache, depositCapacity)
         isProductHeroVideosEnabled = false
+        coEvery { heroClipCache.download(any()) } returns Unit
         coEvery { depositCapacity.availableMax(any(), any(), any(), any()) } returns BigDecimal.ONE.right()
         mockkObject(CryptoCurrencyStatusOperations)
         mockkObject(TangemLogger)
@@ -2330,6 +2334,7 @@ internal class EarnPickerModelTest {
     inner class ProductHeroVideo {
 
         private val clips = mutableMapOf<String, LoopingVideoController>()
+        private val clipStates = mutableMapOf<String, MutableStateFlow<LoopingVideoState>>()
 
         private lateinit var lendingWithVideo: PickerProduct
         private lateinit var vaultWithVideo: PickerProduct
@@ -2337,9 +2342,14 @@ internal class EarnPickerModelTest {
         @BeforeEach
         fun setUpClips() {
             clips.clear()
+            clipStates.clear()
             isProductHeroVideosEnabled = true
             every { videoFactory.createRemote(any(), any(), any(), any(), any(), any()) } answers {
-                clips.getOrPut(secondArg()) { mockk(relaxed = true) }
+                val url = secondArg<String>()
+                clips.getOrPut(url) {
+                    val state = clipStates.getOrPut(url) { MutableStateFlow(LOOPING_STATE) }
+                    mockk(relaxed = true) { every { this@mockk.state } returns state }
+                }
             }
             lendingWithVideo = PickerProduct(
                 delegate = createFakeEarnProduct(FakeEarnProductPreset.Lending),
@@ -2480,6 +2490,130 @@ internal class EarnPickerModelTest {
         }
 
         @Test
+        fun `GIVEN a clip on screen WHEN another card is picked THEN the clip plays until the next shows a frame`() =
+            runTest {
+                // Arrange
+                val model = createProductModel()
+                model.onThemeChanged(isDarkTheme = true)
+                advanceUntilIdle()
+                showFirstFrame(LENDING_VIDEO.darkUrl)
+
+                // Act
+                model.onProductClick(vaultWithVideo.id)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 0) { clips.getValue(LENDING_VIDEO.darkUrl).release() }
+                assertThat(model.heroVideoState.value).isEqualTo(clipStates.getValue(VAULT_VIDEO.darkUrl).value)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a clip fading out WHEN the next clip shows a frame THEN the clip is released`() = runTest {
+            // Arrange
+            val model = createProductModel()
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+            showFirstFrame(LENDING_VIDEO.darkUrl)
+            model.onProductClick(vaultWithVideo.id)
+            advanceUntilIdle()
+
+            // Act
+            showFirstFrame(VAULT_VIDEO.darkUrl)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { clips.getValue(LENDING_VIDEO.darkUrl).release() }
+            verify(exactly = 0) { clips.getValue(VAULT_VIDEO.darkUrl).release() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a clip on screen and the next downloading WHEN another card is picked THEN the clip stays`() = runTest {
+            // Arrange
+            val download = CompletableDeferred<Unit>()
+            coEvery { heroClipCache.download(VAULT_VIDEO.darkUrl) } coAnswers { download.await() }
+            val model = createProductModel()
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+            showFirstFrame(LENDING_VIDEO.darkUrl)
+
+            // Act
+            model.onProductClick(vaultWithVideo.id)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(clips.keys).containsExactly(LENDING_VIDEO.darkUrl)
+            assertThat(model.heroVideoState.value).isEqualTo(clipStates.getValue(LENDING_VIDEO.darkUrl).value)
+            download.complete(Unit)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a switch waiting for its download WHEN the playing card is picked back THEN the clip keeps playing`() =
+            runTest {
+                // Arrange
+                coEvery { heroClipCache.download(VAULT_VIDEO.darkUrl) } coAnswers { awaitCancellation() }
+                val model = createProductModel()
+                model.onThemeChanged(isDarkTheme = true)
+                advanceUntilIdle()
+                showFirstFrame(LENDING_VIDEO.darkUrl)
+                model.onProductClick(vaultWithVideo.id)
+                advanceUntilIdle()
+
+                // Act
+                model.onProductClick(lendingWithVideo.id)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(clips.keys).containsExactly(LENDING_VIDEO.darkUrl)
+                verify(exactly = 0) { clips.getValue(LENDING_VIDEO.darkUrl).release() }
+                model.onDestroy()
+            }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN offered products WHEN the theme is reported THEN the clips of every product are downloaded`(
+            isDarkTheme: Boolean,
+        ) = runTest {
+            // Arrange
+            val model = createProductModel()
+
+            // Act
+            model.onThemeChanged(isDarkTheme)
+            advanceUntilIdle()
+
+            // Assert
+            listOf(LENDING_VIDEO, VAULT_VIDEO).forEach { video ->
+                coVerify { heroClipCache.download(if (isDarkTheme) video.darkUrl else video.lightUrl) }
+            }
+            coVerify(exactly = 0) { heroClipCache.download(LENDING_VIDEO.url(!isDarkTheme)) }
+            coVerify(exactly = 0) { heroClipCache.download(VAULT_VIDEO.url(!isDarkTheme)) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a switch WHEN the next clip fails before its first frame THEN the hero drops to the poster`() =
+            runTest {
+                // Arrange
+                val model = createProductModel()
+                model.onThemeChanged(isDarkTheme = true)
+                advanceUntilIdle()
+                showFirstFrame(LENDING_VIDEO.darkUrl)
+                model.onProductClick(vaultWithVideo.id)
+                advanceUntilIdle()
+
+                // Act
+                clipStates.getValue(VAULT_VIDEO.darkUrl).update { it.copy(isFailed = true) }
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.heroVideoState.value).isNull()
+                verify(exactly = 1) { clips.getValue(LENDING_VIDEO.darkUrl).release() }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN the toggle off WHEN a product with a clip is selected THEN the common clip is requested`() = runTest {
             // Arrange
             isProductHeroVideosEnabled = false
@@ -2492,6 +2626,10 @@ internal class EarnPickerModelTest {
             // Assert
             assertThat(clips.keys).containsExactly(EarnPickerHeroVideo.COMMON.url)
             model.onDestroy()
+        }
+
+        private fun showFirstFrame(url: String) {
+            clipStates.getValue(url).update { it.copy(surface = it.surface.copy(isFirstFrameShown = true)) }
         }
 
         private fun TestScope.createProductModel(
@@ -2552,7 +2690,11 @@ internal class EarnPickerModelTest {
             uiMessageSender = uiMessageSender,
             urlOpener = urlOpener,
             videoFactory = videoFactory,
-            heroClipCache = heroClipCache,
+            heroClips = EarnHeroClips(
+                registry = registry,
+                cache = heroClipCache,
+                dispatchers = createTestingCoroutineDispatcherProvider(),
+            ),
             cta = cta,
             analyticsEventHandler = analyticsEventHandler,
             depositCapacity = depositCapacity,

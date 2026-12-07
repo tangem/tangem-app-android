@@ -32,6 +32,7 @@ dependencies {
     implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
+    implementation(projects.core.decompose.ui)
     implementation(projects.core.local)
     implementation(projects.core.media)
     implementation(projects.core.media.ui)

@@ -1,5 +1,7 @@
 package com.tangem.features.earn.impl.picker.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,13 +12,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.tangem.core.decompose.ui.stack.LocalIsStackTransitionRunning
 import com.tangem.core.media.VideoSurfaceState
 import com.tangem.core.media.ui.VideoSurface
 import com.tangem.core.ui.extensions.TextReference
@@ -25,8 +36,10 @@ import com.tangem.core.ui.res.TangemTheme
 import kotlin.math.roundToInt
 
 /**
- * The flat `bg.tertiary` fill is the poster: it shows until the video's first frame is on screen, and stays without a
- * [video]. The bottom tint always lies over it.
+ * The flat `bg.tertiary` fill is the poster: it fades out once the video's first frame is on screen, and stays without
+ * a [video] and during a stack transition. Another clip is prepared off the window while the playing one stays, and
+ * the hero cuts to it once it has a frame: two SurfaceViews have no defined order to fade one over the other. The
+ * bottom tint always lies over it.
  * The frame keeps the design's 402 × 722 proportion, but only its top 495 count as the page's height: the title, the
  * cards and the description lie over its lower part.
  */
@@ -43,11 +56,7 @@ internal fun EarnPickerHero(video: VideoSurfaceState?, modifier: Modifier = Modi
                 layout(width, pageHeight) { placeable.place(0, 0) }
             },
     ) {
-        if (video == null) {
-            HeroPoster()
-        } else {
-            VideoSurface(state = video, modifier = Modifier.matchParentSize()) { HeroPoster() }
-        }
+        HeroVideo(video = video)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -65,12 +74,50 @@ internal fun EarnPickerHero(video: VideoSurfaceState?, modifier: Modifier = Modi
 }
 
 @Composable
-private fun BoxScope.HeroPoster() {
+private fun BoxScope.HeroVideo(video: VideoSurfaceState?) {
+    var displayed by remember { mutableStateOf(video) }
+    val isSwitching = displayed != null && video != null && !video.isFirstFrameShown &&
+        displayed?.onAvailable != video.onAvailable
+    // The displayed clip keeps its latest state, and gives way the moment the next one has a frame.
+    if (!isSwitching) SideEffect { displayed = video }
+    val shown = if (isSwitching) displayed else video
+    val incoming = video.takeIf { isSwitching }
+    val isFrameShown = shown?.isFirstFrameShown == true
+    val posterAlpha = remember { Animatable(initialValue = 1f) }
+    // A SurfaceView ignores the alpha and the clip of a stack transition: under a fading screen it shows through the
+    // poster. It is parked off the window meanwhile, still attached, so its first frame is ready when it comes back.
+    val isSurfaceHidden = LocalIsStackTransitionRunning.current
+
+    LaunchedEffect(isSurfaceHidden, isFrameShown) {
+        if (!isSurfaceHidden && isFrameShown) {
+            posterAlpha.animateTo(targetValue = 0f, animationSpec = tween(POSTER_REVEAL_MILLIS))
+        } else {
+            // A surface without a frame is a hole through the window.
+            posterAlpha.snapTo(targetValue = 1f)
+        }
+    }
+
+    // Keyed by clip: the incoming surface keeps its composition, and its frame, when it moves on the window.
+    listOfNotNull(shown, incoming).forEach { surface ->
+        key(surface.onAvailable) {
+            val isParked = isSurfaceHidden || surface === incoming
+            VideoSurface(state = surface, modifier = Modifier.matchParentSize().parkedOffWindow(isParked))
+        }
+    }
     Box(
         modifier = Modifier
             .matchParentSize()
+            .graphicsLayer { alpha = posterAlpha.value }
             .background(TangemTheme.colors3.bg.tertiary),
     )
+}
+
+/** Moves the content far above the window: an off-window SurfaceView keeps its surface but punches no hole. */
+private fun Modifier.parkedOffWindow(isParked: Boolean): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) {
+        placeable.place(x = 0, y = if (isParked) -PARKED_OFFSET_HEIGHTS * placeable.height else 0)
+    }
 }
 
 @Composable
@@ -95,6 +142,9 @@ internal fun EarnPickerTitle(title: TextReference, subtitle: TextReference, modi
 }
 
 internal val PAGE_MARGIN = 24.dp
+
+private const val POSTER_REVEAL_MILLIS = 250
+private const val PARKED_OFFSET_HEIGHTS = 10
 
 private const val HERO_FRAME_WIDTH = 402f
 private const val HERO_FRAME_HEIGHT = 722f

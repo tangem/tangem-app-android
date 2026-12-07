@@ -8,7 +8,6 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
-import com.tangem.core.media.RemoteClipCache
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.CryptoCurrencyStatusOperations.getCryptoCurrencyStatus
@@ -22,7 +21,6 @@ import com.tangem.features.earn.impl.InnerEarnNavigator
 import com.tangem.features.earn.impl.analytics.EarnAddFundsSource
 import com.tangem.features.earn.impl.analytics.EarnNoFundsNoticeAnalytics
 import com.tangem.features.earn.impl.analytics.EarnPickerAnalyticsEvent
-import com.tangem.features.earn.impl.di.EarnHeroClip
 import com.tangem.features.earn.impl.getfunds.EarnGetTokenSheetRequest
 import com.tangem.features.earn.impl.guardedBy
 import com.tangem.features.earn.impl.incentive.EarnIncentiveSheetRequest
@@ -30,6 +28,7 @@ import com.tangem.features.earn.impl.overview.EarnHeadlineSelector
 import com.tangem.features.earn.impl.overview.EarnProductSummaries
 import com.tangem.features.earn.impl.overview.EarnProductSummarySupplier
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
+import com.tangem.features.earn.impl.picker.EarnHeroClips
 import com.tangem.features.earn.impl.picker.EarnPickerHeroClip
 import com.tangem.features.earn.impl.picker.EarnPickerHeroVideo
 import com.tangem.features.earn.impl.picker.EarnYieldPickerComponent
@@ -68,6 +67,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -103,7 +103,7 @@ internal class EarnPickerModel @Inject constructor(
     private val uiMessageSender: UiMessageSender,
     private val urlOpener: UrlOpener,
     videoFactory: LoopingVideoController.Factory,
-    @EarnHeroClip heroClipCache: RemoteClipCache,
+    private val heroClips: EarnHeroClips,
     private val cta: EarnPickerCta,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val depositCapacity: EarnDepositCapacity,
@@ -176,10 +176,11 @@ internal class EarnPickerModel @Inject constructor(
     val uiState: StateFlow<EarnPickerUM>
         field = MutableStateFlow(converter.initial(intents = this))
 
-    private val heroPlayer =
-        EarnPickerHeroPlayer(scope = modelScope, videoFactory = videoFactory, cache = heroClipCache)
+    private val heroPlayer = EarnPickerHeroPlayer(scope = modelScope, videoFactory = videoFactory, clips = heroClips)
 
     private val isDarkTheme = MutableStateFlow<Boolean?>(null)
+
+    private val offeredIds = MutableStateFlow<List<EarnProductId>>(emptyList())
 
     val heroVideoState: StateFlow<LoopingVideoState?>
         get() = heroPlayer.state
@@ -198,6 +199,10 @@ internal class EarnPickerModel @Inject constructor(
         if (toggles.isProductHeroVideosEnabled) {
             combine(selectedId, isDarkTheme, ::heroClipOf)
                 .onEach(heroPlayer::show)
+                .launchIn(modelScope)
+            combine(offeredIds, isDarkTheme.filterNotNull(), heroClips::urlsOf)
+                .distinctUntilChanged()
+                .onEach(heroPlayer::prefetch)
                 .launchIn(modelScope)
         } else {
             heroPlayer.show(EarnPickerHeroVideo.COMMON)
@@ -242,12 +247,8 @@ internal class EarnPickerModel @Inject constructor(
     }
 
     private fun heroClipOf(offerId: EarnProductId?, isDarkTheme: Boolean?): EarnPickerHeroClip? {
-        isDarkTheme ?: return null
-        val video = offerId?.let(registry::find)?.heroVideo ?: return null
-        return EarnPickerHeroClip(
-            url = video.url(isDarkTheme),
-            frameSize = EarnPickerHeroVideo.PRODUCT_FRAME_SIZE,
-        )
+        if (offerId == null || isDarkTheme == null) return null
+        return heroClips.clipOf(offerId, isDarkTheme)
     }
 
     private fun onSummariesFrame(frame: EarnProductSummaries) {
@@ -256,7 +257,10 @@ internal class EarnPickerModel @Inject constructor(
         if (!isPending) hasSettled.set(true)
         resolveSelection(currencySummaries, isPending)
         redirectToActive(currencySummaries)
-        if (!isPending) prefetchStates(currencySummaries)
+        if (!isPending) {
+            prefetchStates(currencySummaries)
+            offeredIds.value = currencySummaries.map { it.productId }
+        }
     }
 
     private fun prefetchStates(currencySummaries: List<EarnProductSummary>) {

@@ -12,6 +12,7 @@ import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnBannerComponent
 import com.tangem.features.earn.api.EarnFeatureEntry
+import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.api.overview.EarnBannerOverview
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.impl.HostEarnNavigator
@@ -20,6 +21,7 @@ import com.tangem.features.earn.impl.banner.ui.state.EarnBannerUM
 import com.tangem.features.earn.impl.overview.EarnProductSummaries
 import com.tangem.features.earn.impl.overview.EarnProductSummarySupplier
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
+import com.tangem.features.earn.impl.picker.EarnHeroClips
 import com.tangem.features.earn.impl.sheet.EarnYieldSheetComponent
 import com.tangem.features.earn.impl.sheet.EarnYieldSheetConfig
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
@@ -29,9 +31,14 @@ import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -49,6 +56,8 @@ internal class EarnBannerModel @Inject constructor(
     private val router: Router,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val usdValuation: EarnUsdValuation,
+    private val heroClips: EarnHeroClips,
+    private val toggles: EarnFeatureToggles,
 ) : Model(), EarnBannerClickIntents, EarnYieldSheetComponent.ModelCallback {
 
     private val params: EarnBannerComponent.Params = paramsContainer.require()
@@ -64,6 +73,8 @@ internal class EarnBannerModel @Inject constructor(
 
     val uiState: StateFlow<EarnBannerUM>
         field = MutableStateFlow<EarnBannerUM>(EarnBannerUM.Hidden)
+
+    private val isDarkTheme = MutableStateFlow<Boolean?>(null)
 
     private var lastBanner: EarnBannerOverview? = null
     private var isBannerShownSent = false
@@ -88,6 +99,12 @@ internal class EarnBannerModel @Inject constructor(
                 uiState.value = state
             }
             .launchIn(modelScope)
+
+        if (toggles.isProductHeroVideosEnabled) warmUpHeroClips()
+    }
+
+    fun onThemeChanged(isDarkTheme: Boolean) {
+        this.isDarkTheme.value = isDarkTheme
     }
 
     /** The token page creates this model before its lazy list composes the banner, so the UI reports the impression. */
@@ -137,6 +154,23 @@ internal class EarnBannerModel @Inject constructor(
 
     override fun onDismiss() {
         sheetNavigation.dismiss()
+    }
+
+    /** A shown banner leads to the picker, so it opens with the clips of the offered products already on disk. */
+    private fun warmUpHeroClips() {
+        val currencyId = params.cryptoCurrency.id
+        val offeredIds = summarySupplier(params.userWalletId)
+            .filterNot { it.isPending(currencyId) }
+            .map { summaries -> summaries[currencyId].map { it.productId } }
+        val isShown = uiState.map { it != EarnBannerUM.Hidden }
+
+        modelScope.launch {
+            combine(offeredIds, isDarkTheme.filterNotNull(), isShown) { ids, isDark, isBannerShown ->
+                if (isBannerShown) heroClips.urlsOf(ids, isDark) else emptyList()
+            }
+                .distinctUntilChanged()
+                .collectLatest { urls -> heroClips.download(urls) }
+        }
     }
 
     /** `null` while products are loading: the sheet may still get more rows. */
