@@ -134,6 +134,7 @@ internal class MoneyAccountDetailsScreenComponent(
                 params = MoneyAccountAddFundsOptionsComponent.Params(
                     userWalletId = params.userWalletId,
                     depositAddress = navigation.depositAddress,
+                    product = navigation.product,
                     listener = model,
                 ),
             )

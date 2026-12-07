@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
+import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.utils.annotations.RemoveWithToggle
@@ -30,6 +31,7 @@ internal class MoneyAccountAddFundsOptionsComponent(
     data class Params(
         val userWalletId: UserWalletId,
         val depositAddress: String?,
+        val product: TangemPayProduct,
         val listener: MoneyAccountAddFundsOptionsListener,
     )
 }
@@ -37,7 +39,7 @@ internal class MoneyAccountAddFundsOptionsComponent(
 internal interface MoneyAccountAddFundsOptionsListener {
     fun onSwapClick()
     fun onReceiveClick(depositAddress: String)
-    fun onBankDetailsClick()
+    fun onBankDetailsClick(product: TangemPayProduct)
 
     @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onBankDetailsLoaded(bankCredentials: List<BankCredentials>)

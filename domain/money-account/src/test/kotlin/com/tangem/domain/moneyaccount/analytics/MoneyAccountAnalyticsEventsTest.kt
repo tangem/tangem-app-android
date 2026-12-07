@@ -256,6 +256,11 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("method" to "bank_transfer", "currency" to "mxn"),
             ),
             MethodModel(
+                method = AddFundsMethod.BANK_TRANSFER,
+                currency = DepositCurrency.EUR,
+                expectedParams = mapOf("method" to "bank_transfer", "currency" to "eur"),
+            ),
+            MethodModel(
                 method = AddFundsMethod.WALLET,
                 currency = DepositCurrency.USD,
                 expectedParams = mapOf("method" to "wallet"),

@@ -234,7 +234,10 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     private fun openAddFundsOptions() {
         val account = currentState ?: return
         bottomSheetNavigation.activate(
-            MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = account.balance?.depositAddress),
+            MoneyAccountDetailsNavigation.AddFundsOptions(
+                depositAddress = account.balance?.depositAddress,
+                product = TangemPayProduct.BANKING_ACCOUNT,
+            ),
         )
     }
 
@@ -299,9 +302,9 @@ internal class MoneyAccountDetailsModel @Inject constructor(
             .map { details -> onBankDetailsLoaded(details.credentials) }
     }
 
-    override fun onBankDetailsClick() {
+    override fun onBankDetailsClick(product: TangemPayProduct) {
         bottomSheetNavigation.dismiss()
-        router.push(MoneyAccountDetailsRoute.BankDetails())
+        router.push(MoneyAccountDetailsRoute.BankDetails(product = product))
     }
 
     @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
