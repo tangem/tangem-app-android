@@ -5,6 +5,8 @@ import arrow.core.none
 import arrow.core.right
 import arrow.core.some
 import com.google.common.truth.Truth.assertThat
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.common.ui.account.AccountTitleUM
@@ -2316,6 +2318,45 @@ internal class EarnFlowModelTest {
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Analytics {
+
+        @Test
+        fun `GIVEN offer analytics params WHEN deposit screen opened and Max pressed THEN both events carry them`() =
+            runTest {
+                // Arrange
+                coEvery { session.screenAnalytics(action = Deposit()) } returns
+                    EarnScreenAnalytics(rate = createRate("0.055"))
+                val vaultProduct = testFlowProduct.copy(
+                    analytics = EarnProductAnalytics(
+                        category = "Vault",
+                        product = "Vault",
+                        params = mapOf("Vault" to "v1", "Network" to "ethereum"),
+                    ),
+                )
+                val model = createModel(
+                    action = Deposit(),
+                    source = EarnEntrySource.EarnBanner,
+                    flowProduct = vaultProduct,
+                )
+                advanceUntilIdle()
+
+                // Act
+                model.onMaxValueClick()
+                advanceUntilIdle()
+
+                // Assert
+                val sent = mutableListOf<AnalyticsEvent>()
+                verify { analyticsEventHandler.send(capture(sent)) }
+                assertThat(sent.filterIsInstance<EarnFlowAnalyticsEvent>().map { it.id to it.params }).containsExactly(
+                    "[Vault] Deposit Screen Opened" to mapOf(
+                        "Source" to "Earn Banner",
+                        "Current APY" to "5.50",
+                        "Vault" to "v1",
+                        "Network" to "ethereum",
+                    ),
+                    "[Vault] Button - Max" to mapOf("Screen" to "Deposit", "Vault" to "v1", "Network" to "ethereum"),
+                ).inOrder()
+                model.onDestroy()
+            }
 
         @Test
         fun `GIVEN deposit from the banner WHEN created THEN deposit screen opened is sent once with the rate`() =

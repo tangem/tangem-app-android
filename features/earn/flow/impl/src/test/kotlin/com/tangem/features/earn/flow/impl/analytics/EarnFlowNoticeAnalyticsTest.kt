@@ -1,6 +1,8 @@
 package com.tangem.features.earn.flow.impl.analytics
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import io.mockk.Runs
 import io.mockk.clearMocks
 import io.mockk.every
@@ -16,7 +18,7 @@ internal class EarnFlowNoticeAnalyticsTest {
 
     private val analytics = EarnFlowNoticeAnalytics(
         analyticsEventHandler = analyticsEventHandler,
-        category = "ETH Lending",
+        analytics = EarnProductAnalytics(category = "ETH Lending", product = "Lending"),
     )
 
     private fun balanceEvent(screen: EarnFlowScreen) =
@@ -29,6 +31,29 @@ internal class EarnFlowNoticeAnalyticsTest {
     fun setUp() {
         clearMocks(analyticsEventHandler)
         every { analyticsEventHandler.send(any()) } just Runs
+    }
+
+    @Test
+    fun `GIVEN offer analytics params WHEN insufficient balance shown THEN the notice carries them`() {
+        // Arrange
+        val vaultAnalytics = EarnProductAnalytics(
+            category = "Vault",
+            product = "Vault",
+            params = mapOf("Vault" to "v1", "Network" to "ethereum"),
+        )
+        val vaultNotices = EarnFlowNoticeAnalytics(analyticsEventHandler, vaultAnalytics)
+
+        // Act
+        vaultNotices.update(EarnFlowScreen.Deposit, setOf(EarnFlowNotice.InsufficientBalance))
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                EarnFlowAnalyticsEvent.InsufficientBalance(category = "Vault", screen = EarnFlowScreen.Deposit)
+                    .withOfferParams(vaultAnalytics),
+            )
+        }
+        verify(exactly = 1) { analyticsEventHandler.send(any()) }
     }
 
     @Test

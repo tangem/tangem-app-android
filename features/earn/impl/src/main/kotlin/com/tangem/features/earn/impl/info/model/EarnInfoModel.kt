@@ -41,6 +41,7 @@ import com.tangem.features.earn.impl.widgets.calculator.EarnCalculatorSheetCompo
 import com.tangem.features.earn.impl.widgets.calculator.EarnCalculatorSheetConfig
 import com.tangem.features.earn.impl.widgets.chart.EarnApyChartComponent
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.analytics.toAnalyticsApy
 import com.tangem.features.earn.product.api.navigation.EarnFlowOpener
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
@@ -348,15 +349,16 @@ internal class EarnInfoModel @Inject constructor(
         val position = (ready.position as? EarnPositionState.Known)?.position ?: return
         if (!isOpenedSent.compareAndSet(false, true)) return
 
+        val analytics = product.analytics(productParams)
         modelScope.launch {
             analyticsEventHandler.send(
                 EarnInfoAnalyticsEvent.InfoScreenOpened(
-                    category = product.analytics.category,
+                    category = analytics.category,
                     source = params.source,
                     positionBucket = usdValuation.bucket(params.cryptoCurrency, position.cryptoAmount),
                     earnedBucket = position.earned?.let { usdValuation.bucket(params.cryptoCurrency, it) },
                     currentApy = ready.rate?.toAnalyticsApy(),
-                ),
+                ).withOfferParams(analytics),
             )
         }
     }
@@ -379,13 +381,13 @@ internal class EarnInfoModel @Inject constructor(
     }
 
     private fun sendInfoEvent(event: (category: String) -> EarnAnalyticsEvent) {
-        val category = product?.analytics?.category ?: return
-        analyticsEventHandler.send(event(category))
+        val analytics = product?.analytics(productParams) ?: return
+        analyticsEventHandler.send(event(analytics.category).withOfferParams(analytics))
     }
 
     private fun sendProductEvent(event: (product: String) -> EarnAnalyticsEvent) {
-        val name = product?.analytics?.product ?: return
-        analyticsEventHandler.send(event(name))
+        val analytics = product?.analytics(productParams) ?: return
+        analyticsEventHandler.send(event(analytics.product).withOfferParams(analytics))
     }
 
     private fun activateChartOnce(ready: EarnProductState.Ready) {

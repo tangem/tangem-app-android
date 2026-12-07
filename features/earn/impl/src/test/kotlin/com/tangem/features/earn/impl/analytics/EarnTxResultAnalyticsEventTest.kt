@@ -39,6 +39,7 @@ internal class EarnTxResultAnalyticsEventTest {
             event = EarnTxResultAnalyticsEvent.TransactionFailed(
                 category = "ETH Lending",
                 params = mapOf("Transaction Type" to "Withdraw", "With Upgrade" to "true"),
+                errorCode = "Reverted",
             ),
             expectedId = "[ETH Lending] Error - Transaction Failed",
             expectedParams = mapOf(
@@ -49,9 +50,23 @@ internal class EarnTxResultAnalyticsEventTest {
         ),
         EventModel(
             name = "failed without params",
-            event = EarnTxResultAnalyticsEvent.TransactionFailed(category = "ETH Staking", params = emptyMap()),
+            event = EarnTxResultAnalyticsEvent.TransactionFailed(
+                category = "ETH Staking",
+                params = emptyMap(),
+                errorCode = "Reverted",
+            ),
             expectedId = "[ETH Staking] Error - Transaction Failed",
             expectedParams = mapOf("Error Code" to "Reverted"),
+        ),
+        EventModel(
+            name = "returned vault withdrawal",
+            event = EarnTxResultAnalyticsEvent.TransactionFailed(
+                category = "Vault",
+                params = mapOf("Transaction Type" to "Withdraw"),
+                errorCode = "Returned",
+            ),
+            expectedId = "[Vault] Error - Transaction Failed",
+            expectedParams = mapOf("Transaction Type" to "Withdraw", "Error Code" to "Returned"),
         ),
     )
 

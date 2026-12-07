@@ -138,6 +138,30 @@ internal class VaultEarnProductTest {
         }
 
         @Test
+        fun `GIVEN vault offer WHEN offer analytics requested THEN Vault and Network added`() {
+            // Act
+            val actual = product.analytics(paramsOf(vaultOfferId("a")))
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                EarnProductAnalytics(
+                    category = "Vault",
+                    product = "Vault",
+                    params = mapOf("Vault" to "a", "Network" to "ethereum"),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN bare vault id WHEN offer analytics requested THEN no vault params`() {
+            // Act
+            val actual = product.analytics(paramsOf(VaultEarnProduct.ID))
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnProductAnalytics(category = "Vault", product = "Vault"))
+        }
+
+        @Test
         fun `GIVEN product WHEN id requested THEN plain vault key`() {
             // Act
             val actual = product.id
