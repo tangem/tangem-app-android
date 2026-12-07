@@ -3,6 +3,7 @@ package com.tangem.features.moneyaccount.main.di
 import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.features.moneyaccount.main.model.MoneyAccountActivationModel
+import com.tangem.features.moneyaccount.main.model.MoneyAccountEurVerifiedModel
 import com.tangem.features.moneyaccount.main.model.MoneyAccountRowModel
 import dagger.Binds
 import dagger.Module
@@ -23,4 +24,9 @@ internal interface MoneyAccountMainModelModule {
     @IntoMap
     @ClassKey(MoneyAccountRowModel::class)
     fun bindMoneyAccountRowModel(model: MoneyAccountRowModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(MoneyAccountEurVerifiedModel::class)
+    fun bindMoneyAccountEurVerifiedModel(model: MoneyAccountEurVerifiedModel): Model
 }

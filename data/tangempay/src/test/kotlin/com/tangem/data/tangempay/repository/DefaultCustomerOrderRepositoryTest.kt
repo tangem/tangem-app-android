@@ -11,7 +11,9 @@ import com.tangem.domain.tangempay.model.PlasticCardOrder
 import com.tangem.domain.tangempay.model.ShippingAddress
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.spend.datasource.tangempay.TangemPayApi
+import com.tangem.spend.datasource.tangempay.models.request.AccountIssueWalletSignatureRequest
 import com.tangem.spend.datasource.tangempay.models.request.OrderRequest
+import com.tangem.spend.datasource.tangempay.models.response.AccountIssueWalletMessageResponse
 import com.tangem.spend.datasource.tangempay.models.response.OrderResponse
 import io.mockk.CapturingSlot
 import io.mockk.clearMocks
@@ -175,6 +177,49 @@ internal class DefaultCustomerOrderRepositoryTest {
             coVerify(exactly = 0) { tangemPayApi.createOrder(any(), any(), any()) }
         }
 
+    @Test
+    fun `GIVEN backend returns a wallet message WHEN getAccountIssueWalletMessage THEN the message is returned`() =
+        runTest {
+            // Arrange
+            coEvery { tangemPayApi.getAccountIssueWalletMessage(AUTH_HEADER, ORDER_ID) } returns
+                ApiResponse.Success(AccountIssueWalletMessageResponse(AccountIssueWalletMessageResponse.Result(MESSAGE)))
+
+            // Act
+            val result = repository.getAccountIssueWalletMessage(userWalletId, ORDER_ID)
+
+            // Assert
+            assertThat(result).isEqualTo(MESSAGE.right())
+        }
+
+    @Test
+    fun `GIVEN a signature without prefix WHEN submitAccountIssueWalletSignature THEN it is sent with 0x prefix`() =
+        runTest {
+            // Arrange
+            coEvery {
+                tangemPayApi.submitAccountIssueWalletSignature(any(), any(), any(), any())
+            } returns ApiResponse.Success(Unit)
+
+            // Act
+            val result = repository.submitAccountIssueWalletSignature(
+                userWalletId = userWalletId,
+                orderId = ORDER_ID,
+                message = MESSAGE,
+                signature = "abcdef",
+                idempotencyKey = IDEMPOTENCY_KEY,
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(Unit.right())
+            coVerify(exactly = 1) {
+                tangemPayApi.submitAccountIssueWalletSignature(
+                    authHeader = AUTH_HEADER,
+                    idempotencyKey = IDEMPOTENCY_KEY,
+                    orderId = ORDER_ID,
+                    body = AccountIssueWalletSignatureRequest(message = MESSAGE, signature = "0xabcdef"),
+                )
+            }
+        }
+
     private fun captureCreateOrderBody(): CapturingSlot<OrderRequest> {
         val body = slot<OrderRequest>()
         coEvery {
@@ -232,5 +277,6 @@ internal class DefaultCustomerOrderRepositoryTest {
         const val SPEC_NAME = "SP_000010"
         const val ORDER_ID = "order-1"
         const val IDEMPOTENCY_KEY = "6f1c9e2a-0b3d-4c5e-8a7b-9d0e1f2a3b4c"
+        const val MESSAGE = "MoonPay wallet ownership message"
     }
 }

@@ -1,8 +1,10 @@
 package com.tangem.data.tangempay.datasource
 
 import arrow.core.Either
+import com.tangem.common.extensions.toHexString
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.data.wallets.cold.UserWalletIdPreflightReadFilter
+import com.tangem.domain.card.common.tangempay.TangemPayUtilities
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
@@ -56,5 +58,13 @@ internal class DefaultTangemPayAuthDataSource @Inject constructor(
             }
             is UserWallet.Hot -> tangemPayHotSdkManager.getWithdrawalSignature(hotWallet = userWallet, hash = hash)
         }
+    }
+
+    override suspend fun signPersonalMessage(
+        userWallet: UserWallet,
+        message: String,
+    ): Either<Throwable, WithdrawalSignatureResult> {
+        val hash = TangemPayUtilities.hashPersonalMessage(message.toByteArray(Charsets.UTF_8)).toHexString()
+        return getWithdrawalSignature(userWallet = userWallet, hash = hash)
     }
 }

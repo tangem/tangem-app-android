@@ -2058,6 +2058,7 @@
   <string name="money_account_eur_main_status_dialog_accept_terms_notice_multiple">By tapping Agree, you allow Paera to share your verification data with MoonPay and accept the %1$s and %2$s</string>
   <string name="money_account_eur_main_status_dialog_accept_terms_title">Terms and data sharing</string>
   <string name="money_account_eur_main_status_dialog_not_started_description">Receive SEPA transfers with your own bank details. Separate balance, your card stays as it is. Ready in up to 2 days.</string>
+  <string name="money_account_eur_verified_description">We\'re opening your EUR account</string>
   <string name="money_account_main_details_button">Details</string>
   <string name="money_account_main_name">USD account</string>
   <string name="money_account_main_status_action_required">Action required</string>
