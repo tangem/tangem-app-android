@@ -5,7 +5,6 @@ import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -73,8 +72,7 @@ internal sealed class TokenSentimentUM {
         data class CantLoadData(
             override val indicators: ImmutableList<TokenIndicatorUM>,
         ) : Empty() {
-            // TODO localise ([REDACTED_TASK_KEY]): use R.string.token_summary_can_not_load_data_of_token once translated
-            override val message: TextReference = stringReference("Can't load data of the token")
+            override val message: TextReference = resourceReference(R.string.token_summary_can_not_load_data_of_token)
             override val hasScale: Boolean = false
         }
     }
