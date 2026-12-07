@@ -9,15 +9,22 @@ import com.tangem.domain.markets.CoinCategory
 internal class DeeplinkCategoryFilter {
 
     private var categoryId: String? = null
+    private var shouldReset: Boolean = false
 
-    fun park(categoryId: String?) {
+    /** With [shouldReset] and no [categoryId] the tab is asked for "All", the pick the user made earlier dropped. */
+    fun park(categoryId: String?, shouldReset: Boolean = false) {
         this.categoryId = categoryId
+        this.shouldReset = shouldReset
     }
 
     fun take(categories: List<CoinCategory>): CategorySelection? {
-        val parked = categoryId ?: return null
+        val parked = categoryId
+        val isReset = shouldReset
         categoryId = null
+        shouldReset = false
 
-        return categories.resolveDeeplinkSelection(categoryId = parked)
+        val resolved = categories.resolveDeeplinkSelection(categoryId = parked)
+
+        return resolved ?: CategorySelection().takeIf { isReset }
     }
 }
