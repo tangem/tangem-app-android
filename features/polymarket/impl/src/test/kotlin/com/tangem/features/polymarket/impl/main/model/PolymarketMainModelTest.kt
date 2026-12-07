@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.main.model
 
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.ui.extensions.stringReference
@@ -143,6 +144,10 @@ internal class PolymarketMainModelTest {
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PolymarketMainModelTest.isBalanceHidden
+    }
     private val getCategoriesUseCase: GetPolymarketCategoriesUseCase = mockk()
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val getEventsBatchFlowUseCase: GetPolymarketEventsBatchFlowUseCase = mockk()
@@ -2465,6 +2470,23 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
+    fun `GIVEN balances shown WHEN the user hides them THEN the state is marked hidden`() = runTest {
+        // Arrange
+        isBalanceHidden.value = false
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val wasHidden = model.uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.isBalanceHidden).isTrue()
+    }
+
+    @Test
     fun `GIVEN a known positions value WHEN the balance label is tapped THEN the header switches to total`() = runTest {
         // Arrange
         statusFlow.value = activeStatus(depositAddress = DEPOSIT_ADDRESS, positions = positions(amount = "2.5"))
@@ -3134,6 +3156,7 @@ internal class PolymarketMainModelTest {
             fastTradingBannerFactory = fakeFastTradingBanner.factory(testScope.createTestingCoroutineDispatcherProvider()),
             remoteOnboardingStory = remoteOnboardingStory,
             analyticsEventHandler = analyticsEventHandler,
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
             polymarketFeatureToggles = featureToggles,
             walletLinkGate = walletLinkGate,
             serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },

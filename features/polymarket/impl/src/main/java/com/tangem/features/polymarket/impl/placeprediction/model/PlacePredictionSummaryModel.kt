@@ -5,6 +5,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
@@ -14,6 +15,8 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPredic
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.toStatusRoute
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +34,7 @@ internal class PlacePredictionSummaryModel @Inject constructor(
     orderSubmitterFactory: PlacePredictionOrderSubmitter.Factory,
     buttonStyleFactory: PlacePredictionButtonStyle.Factory,
     private val quoteFreshness: PlacePredictionQuoteFreshness,
+    getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model(), PlacePredictionSummaryIntents {
 
     private val order = paramsContainer.require<PreparedPrediction>()
@@ -57,6 +61,12 @@ internal class PlacePredictionSummaryModel @Inject constructor(
         scope = modelScope,
         heading = PredictionFeeSheetUM.Heading.Fee,
     )
+
+    init {
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
+            .launchIn(modelScope)
+    }
 
     fun onResume() {
         buttonStyle.checkSessionKey()

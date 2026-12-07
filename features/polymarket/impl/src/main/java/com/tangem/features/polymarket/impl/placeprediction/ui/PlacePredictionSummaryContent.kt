@@ -94,6 +94,7 @@ internal fun PlacePredictionSummaryContent(
                 amountValue = state.amountValue,
                 payout = state.quote.payout(),
                 order = state.order,
+                isBalanceHidden = state.isBalanceHidden,
             )
             PredictionMarketBlock(state = state.market)
             PredictionDetailsBlock(state = state, onFeeClick = intents::onFeeClick)

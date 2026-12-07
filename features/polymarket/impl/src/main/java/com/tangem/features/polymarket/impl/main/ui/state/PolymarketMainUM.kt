@@ -20,6 +20,7 @@ import kotlinx.collections.immutable.persistentListOf
 @Immutable
 internal data class PolymarketMainUM(
     val balance: PredictionBalanceUM,
+    val isBalanceHidden: Boolean,
     val categories: ImmutableList<PolymarketCategoryTabUM>,
     val content: PolymarketFeedContentUM,
     val pullToRefreshConfig: PullToRefreshConfig,

@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 
 import arrow.core.right
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -143,6 +144,10 @@ internal abstract class PlacePredictionModelTestBase {
 
     protected val statusFlow = MutableStateFlow<PredictionAccountStatusValue>(value = activeStatus())
     protected val awaitingFundsFlow = MutableStateFlow(false)
+    protected val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PlacePredictionModelTestBase.isBalanceHidden
+    }
 
     protected val models = mutableListOf<Model>()
 
@@ -182,6 +187,7 @@ internal abstract class PlacePredictionModelTestBase {
         serverNowMillis = { nowMillis }
         statusFlow.value = activeStatus()
         awaitingFundsFlow.value = false
+        isBalanceHidden.value = false
         every { statusSupplier(userWalletId = USER_WALLET_ID) } returns statusFlow
         every { balancePoller.subscribe(userWalletId = any()) } returns emptyFlow()
         every { fundingWindow.isAwaitingFunds(USER_WALLET_ID) } returns awaitingFundsFlow
@@ -273,6 +279,7 @@ internal abstract class PlacePredictionModelTestBase {
                     ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
                     declines = PolymarketWalletLinkDeclines(),
                 ),
+                getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
             )
         }
 
@@ -314,6 +321,7 @@ internal abstract class PlacePredictionModelTestBase {
             orderSubmitterFactory = createOrderSubmitterFactory(testScope),
             buttonStyleFactory = createButtonStyleFactory(testScope.createTestingCoroutineDispatcherProvider()),
             quoteFreshness = createQuoteFreshness(),
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
         ).also(models::add)
 
     protected fun createOrderSubmitterFactory(
