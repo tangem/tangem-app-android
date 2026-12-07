@@ -851,7 +851,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 fromCryptoCurrency = moneyToken,
                 screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
                 fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = USD),
             )
 
             // Act
@@ -874,7 +874,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 fromCryptoCurrency = moneyToken,
                 screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
                 fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = USD),
                 toCryptoCurrency = transfer.currency,
             )
 
@@ -1044,7 +1044,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 fromCryptoCurrency = eurToken,
                 screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
                 fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = EUR),
                 toCryptoCurrency = testModel.expectedToCurrency,
             )
 

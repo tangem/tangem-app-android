@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.toNetworkId
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -1044,7 +1045,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             )
 
             // Act
-            val model = createModel(accountFlow = AccountFlow.MoneyWithdraw)
+            val model = createModel(accountFlow = USD_MONEY_WITHDRAW)
             advanceUntilIdle()
 
             // Assert
@@ -1071,7 +1072,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         )
 
         // Act
-        val model = createModel(accountFlow = AccountFlow.MoneyWithdraw)
+        val model = createModel(accountFlow = USD_MONEY_WITHDRAW)
         advanceUntilIdle()
 
         // Assert
@@ -1093,7 +1094,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         stubTransferState()
         stubTransferStateBuilderPassthrough()
         coEvery { swapTransferInteractor.loadFee(any(), any(), any()) } returns mockk<TransactionFee>().right()
-        val model = createModel(accountFlow = AccountFlow.MoneyWithdraw, dispatchers = deferredDispatchers())
+        val model = createModel(accountFlow = USD_MONEY_WITHDRAW, dispatchers = deferredDispatchers())
         advanceUntilIdle()
         model.enterAmount("5")
         advanceUntilIdle()
@@ -1111,7 +1112,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
     fun `GIVEN a money withdraw WHEN the transfer is sent THEN the account and its history are read again`() = runTest {
         // Arrange
         val model = createTopUpTransferModel(
-            accountFlow = AccountFlow.MoneyWithdraw,
+            accountFlow = USD_MONEY_WITHDRAW,
             toAccount = Account.Personal.createMainAccount(userWalletId),
             fromAccount = Account.Money(userWalletId),
         )
@@ -3010,6 +3011,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
     }
 
     private companion object {
+        val USD_MONEY_WITHDRAW = AccountFlow.MoneyWithdraw(MoneyAccountCurrency.USD)
+
         @JvmStatic
         fun provideTransferFeeTypes() = listOf(
             AnalyticsParam.FeeType.Normal,
@@ -3018,7 +3021,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         )
 
         @JvmStatic
-        fun provideWithdrawFlows() = listOf(AccountFlow.Withdraw, AccountFlow.MoneyWithdraw)
+        fun provideWithdrawFlows() = listOf(AccountFlow.Withdraw, USD_MONEY_WITHDRAW)
 
         @JvmStatic
         fun provideWithdrawalRefusals() = listOf(
@@ -3061,13 +3064,13 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
                 expectedTypes = listOf(ExchangeProviderType.CEX, ExchangeProviderType.DEX),
             ),
             ProviderFilter(
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = USD_MONEY_WITHDRAW,
                 source = "money account",
                 createSourceAccount = { userWalletId -> Account.Money(userWalletId) },
                 expectedTypes = listOf(ExchangeProviderType.CEX),
             ),
             ProviderFilter(
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = USD_MONEY_WITHDRAW,
                 source = "money account the pair does not match",
                 createSourceAccount = { userWalletId -> Account.Money(userWalletId) },
                 expectedTypes = listOf(ExchangeProviderType.CEX),

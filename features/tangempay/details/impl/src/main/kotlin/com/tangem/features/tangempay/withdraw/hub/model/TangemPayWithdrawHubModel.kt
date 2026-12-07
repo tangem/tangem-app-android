@@ -232,14 +232,14 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     }
 
     private fun openWithdrawSwap(toCryptoCurrency: CryptoCurrency? = null) {
-        when (params.sourceAccount) {
+        when (val account = params.sourceAccount) {
             is BankWithdrawSourceAccount.Payment -> openPaymentAccountSwap(toCryptoCurrency)
             is BankWithdrawSourceAccount.Money -> router.push(
                 buildWithdrawSwapRoute(
                     userWalletId = params.userWalletId,
                     cryptoCurrency = cryptoCurrency,
                     toCryptoCurrency = toCryptoCurrency,
-                    accountFlow = AccountFlow.MoneyWithdraw,
+                    accountFlow = AccountFlow.MoneyWithdraw(currency = account.currency),
                     screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
                 ),
             )

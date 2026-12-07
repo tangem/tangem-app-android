@@ -1,6 +1,7 @@
 package com.tangem.features.swap
 
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.serialization.SerializedBigDecimal
 import com.tangem.domain.models.wallet.UserWalletId
@@ -33,8 +34,9 @@ data class SwapFeatureEntry(
      * CollectiblesWithdraw anchors the Collectibles vault's USDC as the concrete FROM; the vault is a program
      * account, so the debit is signed by the account's owner key, not by the token's own derivation.
      * MoneyTopUp anchors the Money account's USDC as the concrete TO at its deposit address.
-     * MoneyWithdraw anchors the Money account's USDC as the concrete FROM, spent with the wallet's key at the
-     * account's derivation path.
+     * MoneyWithdraw anchors the token of the Money account in [MoneyWithdraw.currency] as the concrete FROM, spent
+     * with the wallet's key at the account's derivation path. A wallet holds one Money account per currency, and the
+     * token the entry point passes may be a legacy one the account does not hold, so the currency names the account.
      */
     sealed interface AccountFlow {
         data object TopUp : AccountFlow
@@ -51,6 +53,6 @@ data class SwapFeatureEntry(
 
         data object MoneyTopUp : AccountFlow
 
-        data object MoneyWithdraw : AccountFlow
+        data class MoneyWithdraw(val currency: MoneyAccountCurrency) : AccountFlow
     }
 }
