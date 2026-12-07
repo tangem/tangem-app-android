@@ -255,7 +255,7 @@ private fun sportsPreviewEvent(): PolymarketEventUM = plainPreviewEvent().copy(
         homeScore = "2",
         awayScore = "1",
         period = "1/2",
-        isLive = true,
+        isLiveBadgeShown = true,
     ),
     rows = persistentListOf(
         PolymarketEventRowUM(

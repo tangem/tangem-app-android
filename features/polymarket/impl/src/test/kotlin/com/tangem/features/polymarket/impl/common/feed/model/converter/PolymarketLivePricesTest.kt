@@ -159,7 +159,7 @@ internal class PolymarketLivePricesTest {
         val ended = converter.convert(event.copy(isLive = true), game.copy(isLive = false, isEnded = true), quotes)
 
         // Assert
-        assertThat(actual.sports?.isLive).isFalse()
+        assertThat(actual.sports?.isLiveBadgeShown).isFalse()
         assertThat(actual.rows.single().outcomes.map { it.price })
             .containsExactly(stringReference("36¢"), stringReference("32¢"), stringReference("34¢")).inOrder()
         assertThat(clicks).containsExactly(

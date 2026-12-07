@@ -139,5 +139,5 @@ internal fun PolymarketSportsState.Game.toSportsUM(): PolymarketSportsUM = Polym
     homeScore = score?.home?.toString(),
     awayScore = score?.away?.toString(),
     period = period?.takeIf(String::isNotBlank),
-    isLive = showsLiveBadge(isLive = isLive, isEnded = isEnded, period = period),
+    isLiveBadgeShown = showsLiveBadge(isLive = isLive, isEnded = isEnded, period = period),
 )

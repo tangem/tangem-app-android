@@ -50,7 +50,7 @@ internal class PolymarketSportsCardMappingTest {
             val assets = if (model.isAwayLeading) listOf("away", "home") else listOf("home", "away")
             assertThat(listOf(actual.sports?.home?.name, actual.sports?.away?.name))
                 .containsExactlyElementsIn(names.map(::stringReference)).inOrder()
-            assertThat(actual.sports?.isLive).isEqualTo(model.shouldShowLiveBadge)
+            assertThat(actual.sports?.isLiveBadgeShown).isEqualTo(model.shouldShowLiveBadge)
             assertThat(listOf(actual.sports?.homeScore, actual.sports?.awayScore))
                 .containsExactlyElementsIn(scores).inOrder()
             assertThat(actual.sports?.period).isEqualTo(model.game.period)

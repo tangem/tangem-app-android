@@ -20,7 +20,7 @@ internal fun PolymarketSoccerUM.Content.withGame(
     return copy(sports = sports, kickoff = event.kickoff(game, sports))
 }
 
-internal fun PolymarketSoccerEvent.kickoff(
+private fun PolymarketSoccerEvent.kickoff(
     game: PolymarketSportsState.Game?,
     sports: PolymarketSportsUM,
 ): TextReference? {
@@ -38,7 +38,7 @@ internal fun PolymarketSoccerEvent.sportsUM(game: PolymarketSportsState.Game?): 
         homeScore = displayScore?.left?.toString(),
         awayScore = displayScore?.right?.toString(),
         period = period.shown(),
-        isLive = showsLiveBadge(isLive = isLive, isEnded = isEnded == true, period = period),
+        isLiveBadgeShown = showsLiveBadge(isLive = isLive, isEnded = isEnded == true, period = period),
     )
     if (game == null || game.gameId != gameId) return baseline
     val merged = game.toSportsUM()

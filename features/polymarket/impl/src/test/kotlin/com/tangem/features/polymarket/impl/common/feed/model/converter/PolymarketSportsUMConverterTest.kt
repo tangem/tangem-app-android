@@ -36,7 +36,7 @@ internal class PolymarketSportsUMConverterTest {
         assertThat(actual).isEqualTo(PolymarketSportsUM(
             home = PolymarketSportsUM.Team(stringReference("São Paulo"), "home.png"),
             away = PolymarketSportsUM.Team(stringReference("Away"), "away.png"),
-            homeScore = "1", awayScore = "2", period = "Q3", isLive = true,
+            homeScore = "1", awayScore = "2", period = "Q3", isLiveBadgeShown = true,
         ))
     }
 
@@ -55,9 +55,9 @@ internal class PolymarketSportsUMConverterTest {
         val homeUM = PolymarketSportsUM.Team(stringReference("São Paulo"), "home.png")
         val awayUM = PolymarketSportsUM.Team(stringReference("Away"), "away.png")
         val expectedSports = if (model.isAwayLeading) {
-            PolymarketSportsUM(awayUM, homeUM, homeScore = "2", awayScore = "1", period = "Q3", isLive = true)
+            PolymarketSportsUM(awayUM, homeUM, homeScore = "2", awayScore = "1", period = "Q3", isLiveBadgeShown = true)
         } else {
-            PolymarketSportsUM(homeUM, awayUM, homeScore = "1", awayScore = "2", period = "Q3", isLive = true)
+            PolymarketSportsUM(homeUM, awayUM, homeScore = "1", awayScore = "2", period = "Q3", isLiveBadgeShown = true)
         }
         val expectedAssets = if (model.isAwayLeading) listOf("away", "home") else listOf("home", "away")
         val expectedTitles = if (model.isAwayLeading) listOf("AWY", "SAO1") else listOf("SAO1", "AWY")
@@ -139,7 +139,7 @@ internal class PolymarketSportsUMConverterTest {
         val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true, isSportsEnabled = true).convert(createEvent(), game)
 
         // Assert
-        assertThat(actual.sports?.isLive).isFalse()
+        assertThat(actual.sports?.isLiveBadgeShown).isFalse()
         assertThat(actual.sports?.period).isEqualTo(period)
         assertThat(actual.rows.single().outcomes).hasSize(2)
     }

@@ -71,7 +71,7 @@ internal class PolymarketSoccerSportsTest {
         // Assert
         val header = event.sportsUM(game)
         assertThat(header).isEqualTo(event.sportsUM(null).copy(
-            homeScore = "3", awayScore = "1", period = "2H", isLive = true,
+            homeScore = "3", awayScore = "1", period = "2H", isLiveBadgeShown = true,
         ))
         assertThat(values.last().events.getValue("main")).isEqualTo(game)
         assertThat(scores.subscriptionCount.value).isEqualTo(0)
@@ -125,7 +125,7 @@ internal class PolymarketSoccerSportsTest {
         val header = event.sportsUM(game)
 
         // Assert
-        assertThat(header.isLive).isEqualTo(period == "HT")
+        assertThat(header.isLiveBadgeShown).isEqualTo(period == "HT")
         assertThat(header.period).isEqualTo(period)
     }
 
@@ -142,7 +142,7 @@ internal class PolymarketSoccerSportsTest {
         val header = event.sportsUM(null)
 
         // Assert
-        assertThat(header.isLive).isEqualTo(isLiveBadgeShown)
+        assertThat(header.isLiveBadgeShown).isEqualTo(isLiveBadgeShown)
         assertThat(header.period).isEqualTo(period)
     }
 

@@ -23,14 +23,13 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
         isMyBetsShown: Boolean = false,
         game: PolymarketSportsState.Game? = null,
     ): PolymarketSoccerUM.Content {
-        val sports = event.sportsUM(game)
         return PolymarketSoccerUM.Content(
             title = stringReference(event.title),
             league = stringReference(event.league.name),
-            kickoff = event.kickoff(game, sports),
+            kickoff = null,
             volume = stringReference(event.volume.formatPolymarketVolume()),
             change24h = PolymarketEventFormatting.transformChange24h(event.volume, event.volume24h),
-            sports = sports,
+            sports = event.sportsUM(game = null),
             tabs = event.tabs.map { tab ->
                 TangemTabItemUM.Content(
                     id = tab.key.value,
@@ -60,6 +59,6 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
             } else {
                 null
             },
-        )
+        ).withGame(event, game)
     }
 }
