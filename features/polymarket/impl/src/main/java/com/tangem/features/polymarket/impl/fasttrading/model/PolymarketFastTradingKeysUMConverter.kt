@@ -115,7 +115,11 @@ internal class PolymarketFastTradingKeysUMConverter(
         val isAssessedRenewDue = context.isOwnRenewDue.takeIf { isThisDevice }
         val isExpiringSoon = baseStatus.isExpiryShown() && key.isExpiringSoon(context.now, isAssessedRenewDue)
         val isListed = address in context.listedSigners
-        val baseActions = if (isThisDevice) {
+        val isOutOfTradingTerms = baseStatus == FastTradingKeyStatusUM.ReconnectNeeded &&
+            key.address !in context.missingOnExchange
+        val baseActions = if (isThisDevice && isOutOfTradingTerms) {
+            persistentListOf(revoke)
+        } else if (isThisDevice) {
             thisDeviceActionsFor(
                 revoke = revoke,
                 status = baseStatus,
@@ -235,12 +239,9 @@ internal class PolymarketFastTradingKeysUMConverter(
             is FastTradingKeyStatusUM.Paused,
             -> listOfNotNull(FastTradingKeyActionUM.Extend.takeIf { isExpiringSoon }, revoke)
             is FastTradingKeyStatusUM.Expired -> listOfNotNull(reactivate ?: revokeIfListed)
-            FastTradingKeyStatusUM.ReconnectNeeded -> if (reactivate == null) {
-                listOf(revoke)
-            } else {
-                listOfNotNull(reactivate, revokeIfListed)
-            }
-            FastTradingKeyStatusUM.Unknown -> listOfNotNull(reactivate, revokeIfListed)
+            FastTradingKeyStatusUM.ReconnectNeeded,
+            FastTradingKeyStatusUM.Unknown,
+            -> listOfNotNull(reactivate, revokeIfListed)
             else -> actionsFor(revoke = revoke, status = status, isListed = isListed)
         }
         return actions.toImmutableList()

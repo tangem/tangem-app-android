@@ -1440,6 +1440,24 @@ internal class PolymarketFastTradingKeysUMConverterTest {
         }
 
         @Test
+        fun `GIVEN own unlisted key to reconnect while another key pends WHEN convert THEN only the notice is shown`() {
+            // Arrange
+            val ownKey = ownKey(validUntil = DEFAULT_VALID_UNTIL)
+            val overview = createOverview(
+                sessionKeys = listOf(ownKey, createKey(status = PolymarketSessionKeyStatus.PENDING)),
+                missingOnExchange = setOf(OWN_ADDRESS),
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(ownKey),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDevice).isEmpty()
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.ChangeInProgress)
+        }
+
+        @Test
         fun `GIVEN this device key to reconnect and nothing settles WHEN convert THEN no notice is shown`() {
             // Arrange
             val ownKey = ownKey(validUntil = DEFAULT_VALID_UNTIL)
