@@ -25,4 +25,42 @@ data class EarnTxAnalytics(
 ) {
     val isReported: Boolean
         get() = params.isNotEmpty()
+
+    val amountBucket: String?
+        get() = confirmedParams[EarnTxParam.AMOUNT_BUCKET]
 }
+
+sealed interface EarnTxOperation {
+    data object Deposit : EarnTxOperation
+    data class Withdraw(val isEntire: Boolean) : EarnTxOperation
+}
+
+/** @param params what only the product reports, e.g. whether the transaction upgrades its contract */
+fun earnTxAnalytics(
+    operation: EarnTxOperation,
+    amountBucket: String?,
+    params: Map<String, String> = emptyMap(),
+): EarnTxAnalytics = EarnTxAnalytics(
+    params = mapOf(EarnTxParam.TRANSACTION_TYPE to operation.transactionType) + params,
+    confirmedParams = buildMap {
+        amountBucket?.let { put(EarnTxParam.AMOUNT_BUCKET, it) }
+        if (operation is EarnTxOperation.Withdraw) {
+            put(EarnTxParam.WITHDRAW_TYPE, if (operation.isEntire) WITHDRAW_FULL else WITHDRAW_PARTIAL)
+        }
+    },
+)
+
+private val EarnTxOperation.transactionType: String
+    get() = when (this) {
+        EarnTxOperation.Deposit -> "Deposit"
+        is EarnTxOperation.Withdraw -> "Withdraw"
+    }
+
+internal object EarnTxParam {
+    const val TRANSACTION_TYPE = "Transaction Type"
+    const val AMOUNT_BUCKET = "Amount Bucket"
+    const val WITHDRAW_TYPE = "Withdraw Type"
+}
+
+private const val WITHDRAW_FULL = "Full"
+private const val WITHDRAW_PARTIAL = "Partial"

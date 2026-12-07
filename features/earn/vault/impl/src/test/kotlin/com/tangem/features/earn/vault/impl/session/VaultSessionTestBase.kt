@@ -7,6 +7,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.account.toUM
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultMode
@@ -16,6 +17,9 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountName
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.earn.api.EarnFeatureToggles
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
+import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
+import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.Deposit
 import com.tangem.features.earn.product.api.session.EarnAmount
@@ -72,6 +76,8 @@ internal abstract class VaultSessionTestBase {
     protected val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     protected val toggles: EarnFeatureToggles = mockk()
     protected val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase = mockk()
+    protected val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    protected val usdValuation: EarnUsdValuation = mockk()
     protected val accountName = AccountName.DefaultMain.toUM().value
 
     private var nowMillis = NOW_MILLIS
@@ -109,8 +115,11 @@ internal abstract class VaultSessionTestBase {
             getUserWalletUseCase,
             toggles,
             getAccountCurrencyStatusUseCase,
+            analyticsEventHandler,
+            usdValuation,
         )
         nowMillis = NOW_MILLIS
+        coEvery { usdValuation.bucket(any(), any()) } returns null
         every { toggles.isGauntletVaultEnabled } returns true
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(userWallet.walletId, currency) } returns None
         every { vaultSupplier(userWallet.walletId) } returns flowOf(snapshotOf(state))
@@ -134,6 +143,8 @@ internal abstract class VaultSessionTestBase {
         getUserWalletUseCase = getUserWalletUseCase,
         toggles = toggles,
         sentResults = VaultSentResults(getAccountCurrencyStatusUseCase),
+        analyticsEventHandler = analyticsEventHandler,
+        usdValuation = usdValuation,
         timeProvider = timeProvider,
     )
 
@@ -183,7 +194,17 @@ internal abstract class VaultSessionTestBase {
         )
     }
 
-    private companion object {
+    protected companion object {
         const val NOW_MILLIS = 1_764_324_000_000L
+        val OFFER_ANALYTICS = EarnProductAnalytics(
+            category = "Vault",
+            product = "Vault",
+            params = mapOf("Vault" to "gteth", "Network" to "ethereum"),
+        )
+        val DEPOSIT_TX = EarnTxAnalytics(params = mapOf("Transaction Type" to "Deposit"))
+        val PARTIAL_WITHDRAW_TX = EarnTxAnalytics(
+            params = mapOf("Transaction Type" to "Withdraw"),
+            confirmedParams = mapOf("Withdraw Type" to "Partial"),
+        )
     }
 }
