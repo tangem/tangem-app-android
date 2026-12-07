@@ -5,16 +5,16 @@
 # https://github.com/tangem/tangem-sdk-android/
 # https://github.com/tangem/vico
 
-tangemBlockchainSdk = "releases-6.12-1826"
+tangemBlockchainSdk = "develop-1824"
 #tangemBlockchainSdk = "0.0.1" # Keep it! - used for local builds
-tangemCardSdk = "releases-6.12-697"
+tangemCardSdk = "develop-696"
 #tangemCardSdk = "0.0.1" # Keep it! - used for local builds ^
 tangemVico = "tangem-master-21"
 #tangemVico = "0.0.1" # Keep it! - used for local builds ^
 tangemHotSdk = "develop-557"
 
 #tangemHotSdk = "0.0.1" # Keep it! - used for local builds ^
-tangemUsedeskSdk = "main-13"
+tangemUsedeskSdk = "main-14"
 #tangemUsedeskSdk = "0.0.1" # Keep it! - used for local builds ^
 
 [libraries]
