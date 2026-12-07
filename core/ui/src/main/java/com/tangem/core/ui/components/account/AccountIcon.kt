@@ -31,7 +31,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.assets.il_account_gacha
-import com.tangem.core.ui.res.generated.assets.il_account_magic_ball
+import com.tangem.core.ui.res.generated.assets.il_account_predictions
 import com.tangem.core.ui.res.generated.assets.il_account_safe
 import com.tangem.core.ui.res.generated.icons.Icons
 
@@ -95,10 +95,11 @@ private fun AccountIllustrationIcon(
     color: Color,
     size: AccountIconSize,
     modifier: Modifier = Modifier,
+    glyphTint: Color = TangemTheme.colors3.text.staticDark.primary.copy(alpha = ACCOUNT_GLYPH_ALPHA),
 ) {
     AccountGlyphIcon(
         imageVector = imageVector,
-        glyphTint = TangemTheme.colors3.text.staticDark.primary.copy(alpha = ACCOUNT_GLYPH_ALPHA),
+        glyphTint = glyphTint,
         color = color,
         size = size,
         isIllustration = true,
@@ -248,6 +249,7 @@ fun PredictionAccountResIcon(size: AccountIconSize, modifier: Modifier = Modifie
         color = PredictionAccountIcon.color,
         size = size,
         modifier = modifier,
+        glyphTint = PredictionAccountIcon.glyphTint,
     )
 }
 
@@ -275,9 +277,10 @@ fun MoneyAccountResIcon(color: Color, size: AccountIconSize, modifier: Modifier 
 object PredictionAccountIcon {
 
     val imageVector: ImageVector
-        get() = Icons.il_account_magic_ball
+        get() = Icons.il_account_predictions
     val color: Color
         @Composable get() = TangemTheme.colors3.bg.accent.violet
+    val glyphTint: Color = Color.Unspecified
 }
 
 /** Art of the Collectibles account, shared by the account icon and the wallet row, so both change together. */
