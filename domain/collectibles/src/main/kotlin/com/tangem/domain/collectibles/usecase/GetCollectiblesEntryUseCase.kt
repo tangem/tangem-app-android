@@ -16,6 +16,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
+/** Shared by both reads: without the document the status answers at once, so a separate status budget sits idle */
+private val ENTRY_READ_TIMEOUT = 7.seconds
+
 /**
  * Which wallet the collectibles open on, and whether on onboarding.
  *
@@ -23,9 +26,6 @@ import kotlin.time.Duration.Companion.seconds
  * unlocked. A wallet whose account waits for the address sync ([CollectiblesAccountStatusValue.MissedDerivation])
  * is offered disabled, since the owner key is not on this device yet.
  */
-private val BACKEND_DOCUMENT_TIMEOUT = 5.seconds
-private val STATUS_LOADING_TIMEOUT = 2.seconds
-
 class GetCollectiblesEntryUseCase @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier,
@@ -60,15 +60,11 @@ class GetCollectiblesEntryUseCase @Inject constructor(
     }
 
     private suspend fun readStatus(userWalletId: UserWalletId): CollectiblesAccountStatusValue? {
-        withTimeoutOrNull(BACKEND_DOCUMENT_TIMEOUT) {
+        return withTimeoutOrNull(ENTRY_READ_TIMEOUT) {
             collectiblesAccountRepository.awaitAccountsDocument(userWalletId)
-        }
-
-        val statuses = collectiblesAccountStatusSupplier(userWalletId)
-
-        return withTimeoutOrNull(STATUS_LOADING_TIMEOUT) {
-            statuses.firstOrNull { it !is CollectiblesAccountStatusValue.Loading }
-        } ?: statuses.firstOrNull()
+            collectiblesAccountStatusSupplier(userWalletId)
+                .firstOrNull { it !is CollectiblesAccountStatusValue.Loading }
+        } ?: collectiblesAccountStatusSupplier(userWalletId).firstOrNull()
     }
 
     private fun UserWallet.isEligible(): Boolean = !isLocked && isMultiCurrency
