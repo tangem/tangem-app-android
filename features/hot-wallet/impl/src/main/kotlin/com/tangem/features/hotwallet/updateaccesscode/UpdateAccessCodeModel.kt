@@ -93,7 +93,7 @@ internal class UpdateAccessCodeModel @Inject constructor(
         isAccessCodeUpdateStarted.value = true
     }
 
-    override fun onAccessCodeUpdated(userWalletId: UserWalletId) {
+    override fun onAccessCodeUpdated(userWalletId: UserWalletId, accessCode: String) {
         stackNavigation.push(UpdateAccessCodeRoute.SetupFinished)
     }
 
