@@ -2,17 +2,18 @@ package com.tangem.data.offramp
 
 import com.tangem.Log
 import com.tangem.common.core.TangemSdkError
+import com.tangem.utils.coroutines.runSuspendCatching
 import kotlinx.coroutines.delay
 import java.io.IOException
 
 internal suspend fun <T> performRequest(block: suspend () -> T): Result<T> {
-    return try {
-        val result = retryIO { block() }
-        Result.success(result)
-    } catch (ex: Exception) {
-        Log.network { "performRequest ERROR: ${ex.localizedMessage}" }
-        Result.failure(TangemSdkError.NetworkError("Network error. Cause: ${ex.localizedMessage}"))
-    }
+    return block.runSuspendCatching { retryIO(block = this) }.fold(
+        onSuccess = { Result.success(it) },
+        onFailure = { ex ->
+            Log.network { "performRequest ERROR: ${ex.localizedMessage}" }
+            Result.failure(TangemSdkError.NetworkError("Network error. Cause: ${ex.localizedMessage}"))
+        },
+    )
 }
 
 private suspend fun <T> retryIO(
