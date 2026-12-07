@@ -8,6 +8,9 @@ import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.Amou
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.BalanceBand
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositRail
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckResult
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckScreen
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckWaitBand
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientType
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.SendMethod
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
@@ -16,10 +19,15 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.tangempay.MockBankCredentials
 import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 internal class MoneyAccountAnalyticsEventsTest {
 
@@ -435,6 +443,123 @@ internal class MoneyAccountAnalyticsEventsTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RecipientCheckFinished {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN check outcome WHEN event created THEN id and params match the spec`(model: RecipientCheckModel) {
+            // Act
+            val event = MoneyAccountAnalyticsEvents.OfframpRecipientCheckFinished(
+                orderId = "order-1",
+                rail = BankRail.SEPA,
+                result = model.result,
+                shownOn = model.shownOn,
+                waitBand = model.waitBand,
+            )
+
+            // Assert
+            assertThat(event.id).isEqualTo("[VA Transfer] VA Offramp Recipient Check Finished")
+            assertThat(event.params).isEqualTo(model.expectedParams)
+        }
+
+        @Test
+        fun `GIVEN one order read on both places WHEN events created THEN they share one one-time id`() {
+            // Act
+            val onWaitScreen = recipientCheckFinished(orderId = "order-1", shownOn = RecipientCheckScreen.WAIT_SCREEN)
+            val onBanner = recipientCheckFinished(orderId = "order-1", shownOn = RecipientCheckScreen.BANNER)
+            val otherOrder = recipientCheckFinished(orderId = "order-2", shownOn = RecipientCheckScreen.BANNER)
+
+            // Assert
+            assertThat(onBanner.oneTimeEventId).isEqualTo(onWaitScreen.oneTimeEventId)
+            assertThat(otherOrder.oneTimeEventId).isNotEqualTo(onWaitScreen.oneTimeEventId)
+        }
+
+        private fun recipientCheckFinished(orderId: String, shownOn: RecipientCheckScreen) =
+            MoneyAccountAnalyticsEvents.OfframpRecipientCheckFinished(
+                orderId = orderId,
+                rail = BankRail.SEPA,
+                result = RecipientCheckResult.READY,
+                shownOn = shownOn,
+                waitBand = RecipientCheckWaitBand.UNDER_30_SECONDS,
+            )
+
+        private fun provideTestModels() = listOf(
+            RecipientCheckModel(
+                result = RecipientCheckResult.READY,
+                shownOn = RecipientCheckScreen.WAIT_SCREEN,
+                waitBand = RecipientCheckWaitBand.UNDER_30_SECONDS,
+                expectedParams = mapOf(
+                    "rail" to "sepa",
+                    "result" to "ready",
+                    "shown_on" to "wait_screen",
+                    "wait_band" to "<30s",
+                ),
+            ),
+            RecipientCheckModel(
+                result = RecipientCheckResult.READY,
+                shownOn = RecipientCheckScreen.BANNER,
+                waitBand = RecipientCheckWaitBand.FROM_1_HOUR_TO_24_HOURS,
+                expectedParams = mapOf(
+                    "rail" to "sepa",
+                    "result" to "ready",
+                    "shown_on" to "banner",
+                    "wait_band" to "1h-24h",
+                ),
+            ),
+            RecipientCheckModel(
+                result = RecipientCheckResult.REFUSED,
+                shownOn = RecipientCheckScreen.WAIT_SCREEN,
+                waitBand = RecipientCheckWaitBand.FROM_30_SECONDS_TO_1_HOUR,
+                expectedParams = mapOf(
+                    "rail" to "sepa",
+                    "result" to "refused",
+                    "shown_on" to "wait_screen",
+                    "wait_band" to "30s-1h",
+                    "reason" to "unspecified",
+                ),
+            ),
+            RecipientCheckModel(
+                result = RecipientCheckResult.REFUSED,
+                shownOn = RecipientCheckScreen.BANNER,
+                waitBand = RecipientCheckWaitBand.OVER_24_HOURS,
+                expectedParams = mapOf(
+                    "rail" to "sepa",
+                    "result" to "refused",
+                    "shown_on" to "banner",
+                    "wait_band" to ">24h",
+                    "reason" to "unspecified",
+                ),
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RecipientCheckWaitBandOf {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN wait for the check WHEN band picked THEN band value matches the spec`(model: WaitBandModel) {
+            // Act
+            val actual = RecipientCheckWaitBand.of(model.wait)
+
+            // Assert
+            assertThat(actual.value).isEqualTo(model.expectedValue)
+        }
+
+        private fun provideTestModels() = listOf(
+            WaitBandModel(wait = (-5).seconds, expectedValue = "<30s"),
+            WaitBandModel(wait = 29.seconds, expectedValue = "<30s"),
+            WaitBandModel(wait = 30.seconds, expectedValue = "30s-1h"),
+            WaitBandModel(wait = 59.minutes, expectedValue = "30s-1h"),
+            WaitBandModel(wait = 1.hours, expectedValue = "1h-24h"),
+            WaitBandModel(wait = 24.hours, expectedValue = "1h-24h"),
+            WaitBandModel(wait = 24.hours + 1.seconds, expectedValue = ">24h"),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class AmountErrorShown {
 
         @ParameterizedTest
@@ -585,6 +710,15 @@ internal class MoneyAccountAnalyticsEventsTest {
     )
 
     data class ReasonModel(val reason: AmountErrorReason, val expectedValue: String)
+
+    data class RecipientCheckModel(
+        val result: RecipientCheckResult,
+        val shownOn: RecipientCheckScreen,
+        val waitBand: RecipientCheckWaitBand,
+        val expectedParams: Map<String, String>,
+    )
+
+    data class WaitBandModel(val wait: Duration, val expectedValue: String)
 
     data class SendMethodModel(val rail: BankRail, val expectedValue: String)
 

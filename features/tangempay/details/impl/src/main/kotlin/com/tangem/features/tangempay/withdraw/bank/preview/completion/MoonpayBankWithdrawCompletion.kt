@@ -4,6 +4,8 @@ import arrow.core.getOrElse
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckResult
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckScreen
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.model.OrderDetails
@@ -41,23 +43,25 @@ import kotlin.time.Duration.Companion.seconds
 internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     @Assisted private val userWalletId: UserWalletId,
     @Assisted private val productInstanceId: String,
-    @Assisted private val onNetworkFeeChanged: (BigDecimal) -> Unit,
+    @Assisted onNetworkFeeChanged: (BigDecimal) -> Unit,
     @Assisted private val newRecipientListener: NewRecipientListener,
     private val startOrderUseCase: StartOrderUseCase,
     private val orders: MoonpayWithdrawOrders,
-    private val bankWithdrawTransfer: BankWithdrawTransfer,
+    bankWithdrawTransfer: BankWithdrawTransfer,
     private val currentTimeProvider: CurrentTimeProvider,
+    private val recipientCheckAnalytics: RecipientCheckAnalyticsSender,
 ) : BankWithdrawCompletion {
 
     private var attempt: OrderAttempt? = null
 
     private var blockingOrderId: String? = null
 
-    private var isTransferOutcomeUnknown = false
-
-    private var isEarlierSendUnresolved = false
-
-    private var outcomeToAcknowledge: List<BankWithdrawAttempt> = emptyList()
+    private val payment = MoonpayOrderPayment(
+        userWalletId = userWalletId,
+        onNetworkFeeChanged = onNetworkFeeChanged,
+        orders = orders,
+        bankWithdrawTransfer = bankWithdrawTransfer,
+    )
 
     override suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
         val request = draft.toPayoutRequest() ?: return
@@ -69,15 +73,10 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     }
 
     override suspend fun complete(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
-        if (isTransferOutcomeUnknown) {
-            onState(CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown))
+        payment.begin()?.let { refusal ->
+            onState(refusal)
             return
         }
-        if (isEarlierSendUnresolved) {
-            onState(CompletionState.WithdrawalInProgress)
-            return
-        }
-        outcomeToAcknowledge = emptyList()
         val request = draft.toPayoutRequest() ?: return
         val order = readyOrderFor(request)
         if (order == null) {
@@ -102,8 +101,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     }
 
     override suspend fun acknowledgeOutcome() {
-        bankWithdrawTransfer.acknowledge(userWalletId = userWalletId, shown = outcomeToAcknowledge)
-        outcomeToAcknowledge = emptyList()
+        payment.acknowledgeOutcome()
     }
 
     override suspend fun cancelOrder(): Boolean {
@@ -236,12 +234,24 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             }
             is CheckOutcome.Ready -> {
                 logger.i("MoonPay payout order ${outcome.order.id} awaits the transfer")
+                reportCheckFinished(
+                    orderId = outcome.order.id,
+                    orderCreatedAtMillis = outcome.order.createdAtMillis ?: current.withdrawDraft?.createdAtMillis,
+                    result = RecipientCheckResult.READY,
+                    request = request,
+                )
                 attempt = current.copy(ready = outcome.order)
                 request.newRecipientDetails?.let(newRecipientListener::onSaved)
                 onState(CompletionState.Idle)
             }
-            CheckOutcome.Rejected -> {
-                logger.e("MoonPay payout order ${current.orderId} refused the recipient")
+            is CheckOutcome.Rejected -> {
+                logger.e("MoonPay payout order ${outcome.orderId} refused the recipient")
+                reportCheckFinished(
+                    orderId = outcome.orderId,
+                    orderCreatedAtMillis = outcome.createdAtMillis ?: current.withdrawDraft?.createdAtMillis,
+                    result = RecipientCheckResult.REFUSED,
+                    request = request,
+                )
                 attempt = null
                 request.newRecipientDetails?.let { newRecipientListener.onRejected(it, errorCode = null) }
                 onState(CompletionState.Failed(PreviewFailure.RecipientRejected))
@@ -253,6 +263,22 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
                 onState(CompletionState.Failed(PreviewFailure.General))
             }
         }
+    }
+
+    private fun reportCheckFinished(
+        orderId: String,
+        orderCreatedAtMillis: Long?,
+        result: RecipientCheckResult,
+        request: PayoutRequest,
+    ) {
+        val createdAtMillis = orderCreatedAtMillis ?: return
+        recipientCheckAnalytics.send(
+            orderId = orderId,
+            orderCreatedAtMillis = createdAtMillis,
+            rail = request.destination.rail,
+            result = result,
+            shownOn = RecipientCheckScreen.WAIT_SCREEN,
+        )
     }
 
     private suspend fun keepDraftCurrent(request: PayoutRequest) {
@@ -271,60 +297,25 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         onState: (CompletionState) -> Unit,
     ) {
         val current = attempt ?: return
-        val confirmed = (current.withdrawDraft ?: request.toWithdrawDraft(order.id)).withChargeOf(request)
-        var isTransferReported = false
-        val result = bankWithdrawTransfer.send(
-            userWalletId = userWalletId,
-            token = request.token,
-            request = BankWithdrawSendRequest(
-                productInstanceId = productInstanceId,
-                idempotencyKey = current.idempotencyKey,
-                rail = request.destination.rail,
-                isRecipientSaved = request.recipient is BankOfframpRecipient.Saved,
-                bankAccountId = bankAccountId,
-                depositAddress = order.depositAddress,
-                amount = request.charge.sourceAmount,
-                fee = request.charge.railFee,
+        payment.pay(
+            transfer = MoonpayTransfer(
+                token = request.token,
+                request = BankWithdrawSendRequest(
+                    productInstanceId = productInstanceId,
+                    idempotencyKey = current.idempotencyKey,
+                    rail = request.destination.rail,
+                    isRecipientSaved = request.recipient is BankOfframpRecipient.Saved,
+                    bankAccountId = bankAccountId,
+                    depositAddress = order.depositAddress,
+                    amount = request.charge.sourceAmount,
+                    fee = request.charge.railFee,
+                ),
+                maxNetworkFee = request.networkFee,
+                confirmedDraft = (current.withdrawDraft ?: request.toWithdrawDraft(order.id)).withChargeOf(request),
             ),
-            maxNetworkFee = request.networkFee,
-            onSigned = {
-                isTransferReported = true
-                orders.reportTransferSent(userWalletId = userWalletId, draft = confirmed)
-            },
+            onOrderSpent = { attempt = null },
+            onState = onState,
         )
-        onTransferResult(result = result, isTransferReported = isTransferReported, onState = onState)
-    }
-
-    private fun onTransferResult(
-        result: BankWithdrawSendResult,
-        isTransferReported: Boolean,
-        onState: (CompletionState) -> Unit,
-    ) {
-        when (result) {
-            is BankWithdrawSendResult.Sent -> {
-                outcomeToAcknowledge = listOfNotNull(result.accepted)
-                attempt = null
-                onState(CompletionState.Completed)
-            }
-            BankWithdrawSendResult.Cancelled -> onState(CompletionState.Idle)
-            BankWithdrawSendResult.NotSent -> {
-                if (isTransferReported) attempt = null
-                onState(CompletionState.Failed(PreviewFailure.General))
-            }
-            BankWithdrawSendResult.OutcomeUnknown -> {
-                isTransferOutcomeUnknown = true
-                onState(CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown))
-            }
-            is BankWithdrawSendResult.EarlierSendUnresolved -> {
-                isEarlierSendUnresolved = true
-                outcomeToAcknowledge = result.unseen
-                onState(CompletionState.WithdrawalInProgress)
-            }
-            is BankWithdrawSendResult.NetworkFeeIncreased -> {
-                onNetworkFeeChanged(result.networkFee)
-                onState(CompletionState.Idle)
-            }
-        }
     }
 
     private fun PayoutRequest.toWithdrawDraft(orderId: String) = newWithdrawDraft(
@@ -352,6 +343,84 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     }
 }
 
+/**
+ * Pays an order whose recipient passed the check, and refuses the next payment while an earlier send is unresolved
+ * or its outcome unknown.
+ */
+private class MoonpayOrderPayment(
+    private val userWalletId: UserWalletId,
+    private val onNetworkFeeChanged: (BigDecimal) -> Unit,
+    private val orders: MoonpayWithdrawOrders,
+    private val bankWithdrawTransfer: BankWithdrawTransfer,
+) {
+
+    private var isTransferOutcomeUnknown = false
+
+    private var isEarlierSendUnresolved = false
+
+    private var outcomeToAcknowledge: List<BankWithdrawAttempt> = emptyList()
+
+    /** The state a new payment is refused with; without one, the last outcome is no longer to acknowledge. */
+    fun begin(): CompletionState? {
+        if (isTransferOutcomeUnknown) return CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown)
+        if (isEarlierSendUnresolved) return CompletionState.WithdrawalInProgress
+        outcomeToAcknowledge = emptyList()
+        return null
+    }
+
+    /** [onOrderSpent] runs once the order can take no other transfer: it is paid, or its transfer already reported. */
+    suspend fun pay(transfer: MoonpayTransfer, onOrderSpent: () -> Unit, onState: (CompletionState) -> Unit) {
+        var isTransferReported = false
+        val result = bankWithdrawTransfer.send(
+            userWalletId = userWalletId,
+            token = transfer.token,
+            request = transfer.request,
+            maxNetworkFee = transfer.maxNetworkFee,
+            onSigned = {
+                isTransferReported = true
+                orders.reportTransferSent(userWalletId = userWalletId, draft = transfer.confirmedDraft)
+            },
+        )
+        when (result) {
+            is BankWithdrawSendResult.Sent -> {
+                outcomeToAcknowledge = listOfNotNull(result.accepted)
+                onOrderSpent()
+                onState(CompletionState.Completed)
+            }
+            BankWithdrawSendResult.Cancelled -> onState(CompletionState.Idle)
+            BankWithdrawSendResult.NotSent -> {
+                if (isTransferReported) onOrderSpent()
+                onState(CompletionState.Failed(PreviewFailure.General))
+            }
+            BankWithdrawSendResult.OutcomeUnknown -> {
+                isTransferOutcomeUnknown = true
+                onState(CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown))
+            }
+            is BankWithdrawSendResult.EarlierSendUnresolved -> {
+                isEarlierSendUnresolved = true
+                outcomeToAcknowledge = result.unseen
+                onState(CompletionState.WithdrawalInProgress)
+            }
+            is BankWithdrawSendResult.NetworkFeeIncreased -> {
+                onNetworkFeeChanged(result.networkFee)
+                onState(CompletionState.Idle)
+            }
+        }
+    }
+
+    suspend fun acknowledgeOutcome() {
+        bankWithdrawTransfer.acknowledge(userWalletId = userWalletId, shown = outcomeToAcknowledge)
+        outcomeToAcknowledge = emptyList()
+    }
+}
+
+private data class MoonpayTransfer(
+    val token: CryptoCurrency.Token,
+    val request: BankWithdrawSendRequest,
+    val maxNetworkFee: BigDecimal,
+    val confirmedDraft: MoonpayWithdrawDraft,
+)
+
 private fun OrderPollingState.toCheckOutcome(): CheckOutcome? = when (this) {
     OrderPollingState.Pending -> null
     is OrderPollingState.Loaded -> order.toCheckOutcome()
@@ -367,11 +436,12 @@ private fun TangemPayOrder.toCheckOutcome(): CheckOutcome? = when (val state = t
             id = id,
             depositAddress = state.depositAddress,
             bankAccountId = (details as? OrderDetails.BankOfframpMoonpay)?.bankAccountId,
+            createdAtMillis = createdAt?.millis,
         ),
     )
     MoonpayOfframpOrderState.Canceled,
     MoonpayOfframpOrderState.Failed,
-    -> CheckOutcome.Rejected
+    -> CheckOutcome.Rejected(orderId = id, createdAtMillis = createdAt?.millis)
     MoonpayOfframpOrderState.Completed,
     null,
     -> CheckOutcome.Lost
@@ -449,11 +519,16 @@ private data class OrderAttempt(
     val ready: ReadyOrder? = null,
 )
 
-private data class ReadyOrder(val id: String, val depositAddress: String, val bankAccountId: String?)
+private data class ReadyOrder(
+    val id: String,
+    val depositAddress: String,
+    val bankAccountId: String?,
+    val createdAtMillis: Long?,
+)
 
 private sealed interface CheckOutcome {
     data class Ready(val order: ReadyOrder) : CheckOutcome
-    data object Rejected : CheckOutcome
+    data class Rejected(val orderId: String, val createdAtMillis: Long?) : CheckOutcome
     data object Lost : CheckOutcome
     data class Foreign(val orderId: String) : CheckOutcome
     data object AlreadyPaid : CheckOutcome
