@@ -3,6 +3,7 @@ package com.tangem.data.polymarket
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.grow.datasource.polymarket.PolymarketApiResponseObserver
+import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.time.CurrentTimeProvider
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -33,7 +34,10 @@ internal class DefaultPolymarketServerClock @Inject constructor(
     override fun onResponse(response: ApiResponse<*>, sentAtMillis: Long) {
         val serverMillis = response.headers[DATE_HEADER]?.firstOrNull()?.toEpochMillisOrNull() ?: return
         val roundTripMillis = deviceClock.nowMillis() - sentAtMillis
-        if (roundTripMillis !in 0..MAX_ROUND_TRIP_MILLIS) return
+        if (roundTripMillis !in 0..MAX_ROUND_TRIP_MILLIS) {
+            TangemLogger.i("Polymarket backend answered after $roundTripMillis ms, keeping the previous server time")
+            return
+        }
 
         val measured = serverMillis - (sentAtMillis + roundTripMillis / 2)
 
