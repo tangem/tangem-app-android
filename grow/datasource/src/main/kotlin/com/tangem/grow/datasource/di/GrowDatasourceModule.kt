@@ -45,6 +45,7 @@ import com.tangem.grow.datasource.yield.local.YieldMarketsStore
 import com.tangem.grow.datasource.yield.models.YieldSupplyMarketTokenDto
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.info.AppInfoProvider
+import com.tangem.utils.time.CurrentTimeProvider
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -390,6 +391,7 @@ internal object GrowDatasourceModule {
         factory: RetrofitFactory,
         networkFeatureToggles: NetworkFeatureToggles,
         responseObserver: PolymarketApiResponseObserver,
+        deviceClock: CurrentTimeProvider,
     ): PolymarketApi {
         // Polymarket BFF Discovery lives on the main Tangem gateway — reuse the TangemTech config.
         val api: PolymarketApi = factory.build(
@@ -400,7 +402,7 @@ internal object GrowDatasourceModule {
                 serialization = networkFeatureToggles.serialization,
             ),
         )
-        return ObservedPolymarketApi(delegate = api, observer = responseObserver)
+        return ObservedPolymarketApi(delegate = api, observer = responseObserver, deviceClock = deviceClock)
     }
 
     @Provides

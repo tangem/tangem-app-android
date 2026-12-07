@@ -14,9 +14,11 @@ import kotlin.math.abs
 /**
  * Follows the backend's clock by the `Date` header of its answers, which tells how far the device clock is off.
  *
- * The header counts whole seconds and an answer takes time to arrive, so readings of an unchanged clock differ by
- * up to a second or so. A reading therefore replaces the current one only when it is [NOISE_MILLIS] away or more:
- * following every answer would nudge the clock on each poll and make a countdown skip or repeat a second.
+ * A reading is set against the middle of the round trip, and an answer slower than [MAX_ROUND_TRIP_MILLIS] is
+ * ignored: its date could be stamped anywhere in that time and would expire fresh deadlines.
+ * The header counts whole seconds, so readings of an unchanged clock differ by up to a second or so. A reading
+ * therefore replaces the current one only when it is [NOISE_MILLIS] away or more: following every answer would
+ * nudge the clock on each poll and make a countdown skip or repeat a second.
  */
 @Singleton
 internal class DefaultPolymarketServerClock @Inject constructor(
@@ -28,9 +30,12 @@ internal class DefaultPolymarketServerClock @Inject constructor(
     override fun nowMillis(): Long = deviceClock.nowMillis() + offsetMillis.get()
 
     /** An answer without a readable date leaves the clock as it was; a failed answer counts like any other. */
-    override fun onResponse(response: ApiResponse<*>) {
+    override fun onResponse(response: ApiResponse<*>, sentAtMillis: Long) {
         val serverMillis = response.headers[DATE_HEADER]?.firstOrNull()?.toEpochMillisOrNull() ?: return
-        val measured = serverMillis - deviceClock.nowMillis()
+        val roundTripMillis = deviceClock.nowMillis() - sentAtMillis
+        if (roundTripMillis !in 0..MAX_ROUND_TRIP_MILLIS) return
+
+        val measured = serverMillis - (sentAtMillis + roundTripMillis / 2)
 
         offsetMillis.updateAndGet { current -> if (abs(measured - current) >= NOISE_MILLIS) measured else current }
     }
@@ -43,5 +48,6 @@ internal class DefaultPolymarketServerClock @Inject constructor(
         /** OkHttp hands header names over in lower case. */
         const val DATE_HEADER = "date"
         const val NOISE_MILLIS = 2_000L
+        const val MAX_ROUND_TRIP_MILLIS = 10_000L
     }
 }
