@@ -17,6 +17,7 @@ import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWi
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.DetailRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeeRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeesUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.PoweredByUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RateLockUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCardUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RouteUM
@@ -128,13 +129,13 @@ internal object TangemPayBankWithdrawPreviewData {
                     icon = AccountIconUM.Money,
                 ),
             ),
-            route = transfer.route.copy(fee = "$1.03"),
+            route = transfer.route.copy(fee = "~$1.03"),
             fees = FeesUM(
                 rows = persistentListOf(
                     FeeRowUM(label = resourceReference(R.string.tangempay_bank_transfer_fee_ach), value = "$1"),
                     FeeRowUM(label = stringReference("Polygon network"), value = "~$0.03"),
                 ),
-                total = "$1.03",
+                total = "~$1.03",
             ),
             sendingSummary = stringReference("Fees include ACH service charge and estimated network fee"),
         ),
@@ -152,7 +153,7 @@ internal object TangemPayBankWithdrawPreviewData {
             FeeRowUM(label = stringReference("SPEI $0.50 + 1%"), value = "$5.56"),
             FeeRowUM(label = stringReference("Polygon network"), value = "~$0.01"),
         ),
-        total = "$5.57",
+        total = "~$5.57",
     )
 
     val summarySpeiQuoted = summaryMoneyAccount.copy(
@@ -161,7 +162,7 @@ internal object TangemPayBankWithdrawPreviewData {
                 rail = BankRail.SPEI,
                 title = stringReference("SPEI"),
                 eta = resourceReference(R.string.tangempay_withdraw_bank_eta_within_minutes),
-                fee = "$5.57",
+                fee = "~$5.57",
             ),
             conversion = speiConversion,
             fees = speiFees,
@@ -232,6 +233,52 @@ internal object TangemPayBankWithdrawPreviewData {
     )
 
     val summarySepa = summaryMoneyAccount.copy(
+        transfer = requireNotNull(summaryMoneyAccount.transfer).copy(
+            amount = transfer.amount.copy(
+                from = BankWithdrawFromUM(
+                    title = resourceReference(R.string.money_account_eur_main_name),
+                    icon = AccountIconUM.Money,
+                ),
+                balance = "€1,250.00",
+                amount = "€500.00",
+            ),
+            route = RouteUM(
+                rail = BankRail.SEPA,
+                title = stringReference("SEPA"),
+                eta = stringReference("1–2 business days"),
+                fee = "~€1.03",
+            ),
+            fees = FeesUM(
+                rows = persistentListOf(
+                    FeeRowUM(label = stringReference("Transaction Fee (0%)"), value = "€0"),
+                    FeeRowUM(label = stringReference("Banking Fee (SEPA)"), value = "€1"),
+                    FeeRowUM(label = stringReference("Network Fee"), value = "~€0.03"),
+                ),
+                total = "~€1.03",
+                poweredBy = PoweredByUM(provider = "MoonPay", onClick = {}),
+            ),
+            sendingSummary = stringReference("Fees include SEPA service charge and estimated network fee"),
+        ),
+        recipientCards = persistentListOf(
+            RecipientCardUM(
+                rows = persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Commerzbank Aktiengesellschaft"),
+                ),
+                onClick = {},
+            ),
+            RecipientCardUM(
+                rows = persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Saburo"),
+                    DetailRowUM(label = BankWithdrawFormField.LastName.label, value = "Arasaka"),
+                    DetailRowUM(label = BankWithdrawFormField.Country.label, value = "Germany"),
+                    DetailRowUM(label = BankWithdrawFormField.City.label, value = "Berlin"),
+                    DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "Friedrichstraße 43–45"),
+                    DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "10117"),
+                ),
+                onClick = {},
+            ),
+        ),
         sendText = stringReference("Send €501.03"),
         cancelTransfer = CancelTransferUM(isInProgress = false, onClick = {}),
     )

@@ -6,6 +6,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -108,6 +109,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
     private var outcomeUnknownCount = 0
     private val sendAttempts = mutableListOf<BankWithdrawDraft>()
     private val callback: TangemPayBankWithdrawPreviewComponent.ModelCallback = mockk()
+    private val urlOpener: UrlOpener = mockk(relaxed = true)
 
     @BeforeEach
     fun resetMocks() {
@@ -121,6 +123,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             analytics,
             onCloseFlow,
             callback,
+            urlOpener,
         )
         completedCount = 0
         outcomeUnknownCount = 0
@@ -1229,11 +1232,6 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         private fun recipientCheck(model: TangemPayBankWithdrawPreviewModel): RecipientCheck =
             model.uiState.value as RecipientCheck
 
-        private fun sepaDraft() = savedRecipientDraft().copy(
-            destination = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
-            networkFee = BigDecimal("0.03"),
-        )
-
         private fun newSepaDraft() = newRecipientDraft().copy(
             destination = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
             networkFee = BigDecimal("0.03"),
@@ -1247,6 +1245,24 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         val cancelTransfer: (TangemPayBankWithdrawPreviewModel) -> CancelTransferUM,
     ) {
         override fun toString(): String = name
+    }
+
+    @Nested
+    inner class MoonpayProvider {
+
+        @Test
+        fun `GIVEN SEPA transfer WHEN powered by MoonPay tapped THEN MoonPay site opens`() {
+            // Arrange
+            val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
+            val poweredBy = requireNotNull(summary(model).transfer?.fees?.poweredBy)
+
+            // Act
+            poweredBy.onClick()
+
+            // Assert
+            verify(exactly = 1) { urlOpener.openUrl("https://www.moonpay.com") }
+            model.onDestroy()
+        }
     }
 
     @Nested
@@ -1793,6 +1809,11 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
 
     private fun summary(model: TangemPayBankWithdrawPreviewModel): Summary = model.uiState.value as Summary
 
+    private fun sepaDraft() = savedRecipientDraft().copy(
+        destination = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
+        networkFee = BigDecimal("0.03"),
+    )
+
     private fun country(code: String, name: String) =
         TangemPayCountry(code = code, name = name, flagUrl = null, isSuggested = false, hasRegions = false)
 
@@ -1844,6 +1865,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             dispatchers = dispatchers,
             router = router,
             uiMessageSender = uiMessageSender,
+            urlOpener = urlOpener,
             completionFactory = completionFactory,
             getUserWalletUseCase = getUserWalletUseCase,
             withdrawAnalyticsFactory = withdrawAnalyticsFactory(),

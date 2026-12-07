@@ -906,6 +906,31 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     }
 
     @Test
+    fun `GIVEN EUR account WHEN SEPA order sent twice THEN transfer confirmed once with SEPA`() {
+        // Arrange
+        val sentEvents = mutableListOf<AnalyticsEvent>()
+        every { analytics.send(capture(sentEvents)) } returns Unit
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = EUR_ACCOUNT)
+        val draft = savedRecipientDraft().copy(destination = offrampDestination(rail = BankRail.SEPA))
+        val sendConfirmed = MoneyAccountAnalyticsEvents.SendConfirmed(
+            amountBand = MoneyAccountAnalyticsEvents.AmountBand.FROM_100_TO_1K,
+            method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_SEPA,
+        )
+
+        // Act
+        model.onSendAttempted(draft)
+        model.onSendAttempted(draft.copy(networkFee = BigDecimal("0.07")))
+
+        // Assert
+        assertThat(sentEvents).containsExactly(
+            MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.SEPA),
+            sendConfirmed,
+            sendConfirmed,
+        ).inOrder()
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN payment account WHEN quote, recipient and send results reported THEN no money account event sent`() {
         // Arrange
         val model = createModel(entry = BankWithdrawEntry.NewPersonal)
@@ -987,6 +1012,11 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
             UserWalletId("011"),
             productInstanceId = "instance-1",
             currency = MoneyAccountCurrency.USD,
+        )
+        val EUR_ACCOUNT = BankWithdrawSourceAccount.Money(
+            userWalletId = UserWalletId("011"),
+            productInstanceId = "instance-eur",
+            currency = MoneyAccountCurrency.EUR,
         )
         const val INVALID_RECIPIENT_ERROR_CODE = 104_130_100
         val TRANSFER_CONFIRMED_ACH = MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.ACH)

@@ -11,6 +11,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.recents.RecentTokenTransfer
 import com.tangem.features.tangempay.details.impl.R
@@ -285,6 +286,19 @@ internal class TangemPayWithdrawHubUMFactoryTest {
 
         // Assert
         assertThat(actual.isAvailable).isTrue()
+    }
+
+    @Test
+    fun `GIVEN saved SEPA account WHEN create THEN its recent shows the masked IBAN`() {
+        // Arrange
+        val account = bankAccount(id = "acc-1", accountNumber = "DE89370400440532013000", rail = BankRail.SEPA)
+        val recents = RecentsState.Loaded(accounts = listOf(account), hasMoreAccounts = false)
+
+        // Act
+        val actual = create(options = OptionsState.Unavailable, recents = recents).bankSection as BankSectionUM.Content
+
+        // Assert
+        assertThat((actual.recents as RecentsUM.Content).recipients.single().accountNumber).isEqualTo("DE89 … 3000")
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -39,6 +40,7 @@ import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWi
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.Failed
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeeRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeesUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.PoweredByUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RateLockUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCardUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCheck
@@ -77,6 +79,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         onRailClick = { railClicks++ },
         onCheckLaterClick = {},
         onCancelTransferClick = {},
+        onProviderClick = {},
     )
     private val factory = factoryFor(account = BankWithdrawSourceAccount.Payment(userWalletId))
 
@@ -583,7 +586,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         FooterModel(
             account = MONEY_ACCOUNT,
             networkFee = BigDecimal("0.03"),
-            expectedRailFee = "$1.03",
+            expectedRailFee = "~$1.03",
             expectedSummary = resourceReference(
                 R.string.money_account_send_fees_footer,
                 wrappedList(resourceReference(R.string.tangempay_bank_transfer_fee_ach)),
@@ -919,7 +922,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
         // Assert
         val transfer = requireNotNull(actual.transfer)
-        assertThat(transfer.route.fee).isEqualTo("$5.59")
+        assertThat(transfer.route.fee).isEqualTo("~$5.59")
         assertThat(transfer.conversion).isEqualTo(
             ConversionUM(
                 rate = "1 USD = 18.7 MXN",
@@ -929,7 +932,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                 ),
             ),
         )
-        assertThat(transfer.fees).isEqualTo(speiFees(railFee = "$5.56", total = "$5.59"))
+        assertThat(transfer.fees).isEqualTo(speiFees(railFee = "$5.56", total = "~$5.59"))
         assertThat(transfer.sendingSummary).isEqualTo(
             resourceReference(R.string.money_account_send_fees_footer, wrappedList(stringReference("SPEI"))),
         )
@@ -1072,19 +1075,19 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             destination = offrampDestination(),
             expectedRailLabel = resourceReference(R.string.tangempay_bank_transfer_fee_ach),
             expectedRailFee = "$1",
-            expectedTotal = "$1.03",
+            expectedTotal = "~$1.03",
         ),
         FeeBreakdownModel(
             destination = offrampDestination(rail = BankRail.WIRE, fee = BigDecimal("11.00")),
             expectedRailLabel = resourceReference(R.string.tangempay_bank_transfer_fee_fedwire),
             expectedRailFee = "$11",
-            expectedTotal = "$11.03",
+            expectedTotal = "~$11.03",
         ),
         FeeBreakdownModel(
             destination = offrampDestination(rail = BankRail.WIRE, fee = BigDecimal("11.00"), feeName = "FedWire"),
             expectedRailLabel = stringReference("FedWire"),
             expectedRailFee = "$11",
-            expectedTotal = "$11.03",
+            expectedTotal = "~$11.03",
         ),
     )
 
@@ -1092,6 +1095,45 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         val destination: OfframpDestination,
         val expectedRailLabel: TextReference,
         val expectedRailFee: String,
+        val expectedTotal: String,
+    )
+
+    @ParameterizedTest
+    @MethodSource("provideEstimatedTotalModels")
+    fun `GIVEN exact rail fee and estimated network fee WHEN create THEN fees total is approximate`(
+        model: EstimatedTotalModel,
+    ) {
+        // Arrange
+        val accountFactory = factoryFor(account = model.account)
+
+        // Act
+        val actual = accountFactory.create(draft = model.draft, state = PreviewState()) as Summary
+
+        // Assert
+        val fees = requireNotNull(actual.transfer?.fees)
+        assertThat(fees.rows.map { it.value }).containsExactlyElementsIn(model.expectedRowValues).inOrder()
+        assertThat(fees.total).isEqualTo(model.expectedTotal)
+    }
+
+    private fun provideEstimatedTotalModels() = listOf(
+        EstimatedTotalModel(
+            account = EUR_ACCOUNT,
+            draft = sepaDraft().copy(networkFee = BigDecimal("0.02")),
+            expectedRowValues = listOf("€0", "€1", "~€0.02"),
+            expectedTotal = "~€1.02",
+        ),
+        EstimatedTotalModel(
+            account = MONEY_ACCOUNT,
+            draft = savedDraft().copy(networkFee = BigDecimal("0.02")),
+            expectedRowValues = listOf("$1", "~$0.02"),
+            expectedTotal = "~$1.02",
+        ),
+    )
+
+    internal data class EstimatedTotalModel(
+        val account: BankWithdrawSourceAccount,
+        val draft: BankWithdrawDraft,
+        val expectedRowValues: List<String>,
         val expectedTotal: String,
     )
 
@@ -1148,6 +1190,142 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         railLabel = combinedReference(stringReference("SPEI"), stringReference(" $0.50 + 1%")),
         railFee = railFee,
         total = total,
+    )
+
+    @ParameterizedTest
+    @MethodSource("provideSepaCardModels")
+    fun `GIVEN SEPA recipient WHEN create THEN masked IBAN sits with the bank name and no bank card follows`(
+        model: SepaCardModel,
+    ) {
+        // Act
+        val actual = eurFactory().create(draft = model.draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.recipientCards.map { it.rows }).containsExactlyElementsIn(model.expectedRows).inOrder()
+    }
+
+    private fun provideSepaCardModels() = listOf(
+        SepaCardModel(
+            draft = sepaDraft().copy(
+                recipient = bankAccount(
+                    id = "acc-1",
+                    beneficiary = Beneficiary.Individual(firstName = "Saburo", lastName = "Arasaka"),
+                    accountNumber = "DE89370400440532013000",
+                    rail = BankRail.SEPA,
+                ),
+            ),
+            expectedRows = listOf(
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Test Bank"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Saburo"),
+                    DetailRowUM(label = BankWithdrawFormField.LastName.label, value = "Arasaka"),
+                    DetailRowUM(label = BankWithdrawFormField.Country.label, value = "US"),
+                    DetailRowUM(label = BankWithdrawFormField.Region.label, value = "NY"),
+                    DetailRowUM(label = BankWithdrawFormField.City.label, value = "New York"),
+                    DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Main St"),
+                    DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "10001"),
+                ),
+            ),
+        ),
+        SepaCardModel(
+            draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination()),
+            expectedRows = listOf(
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "FR14 … 2606"),
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "BNP Paribas"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Anna"),
+                    DetailRowUM(label = BankWithdrawFormField.LastName.label, value = "Müller"),
+                    DetailRowUM(label = BankWithdrawFormField.Country.label, value = "FR"),
+                    DetailRowUM(label = BankWithdrawFormField.Region.label, value = "Île-de-France"),
+                    DetailRowUM(label = BankWithdrawFormField.City.label, value = "Paris"),
+                    DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Rue de Rivoli"),
+                    DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "75001"),
+                ),
+            ),
+        ),
+    )
+
+    internal data class SepaCardModel(
+        val draft: BankWithdrawDraft,
+        val expectedRows: List<ImmutableList<DetailRowUM>>,
+    )
+
+    @Test
+    fun `GIVEN EUR account WHEN create THEN SEPA and network fees listed and Send names the total`() {
+        // Arrange
+        val accountFactory = factoryFor(account = EUR_ACCOUNT)
+
+        // Act
+        val actual = accountFactory.create(draft = sepaDraft(), state = PreviewState()) as Summary
+
+        // Assert
+        val transfer = requireNotNull(actual.transfer)
+        assertThat(transfer.fees).isEqualTo(
+            moonpayFees(percentage = "0%", transactionFee = "€0", bankingFee = "€1", total = "~€1.03"),
+        )
+        assertThat(transfer.route.fee).isEqualTo("~€1.03")
+        assertThat(transfer.sendingSummary).isEqualTo(
+            resourceReference(R.string.money_account_send_fees_footer, wrappedList(stringReference("SEPA"))),
+        )
+        assertThat(actual.sendText).isEqualTo(
+            resourceReference(R.string.money_account_send_send_button, wrappedList("€501.03")),
+        )
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideSepaTariffModels")
+    fun `GIVEN SEPA tariff WHEN create THEN transaction and banking fees split the rail fee`(model: SepaTariffModel) {
+        // Arrange
+        val draft = sepaDraft().copy(destination = model.destination)
+
+        // Act
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.fees).isEqualTo(model.expected)
+    }
+
+    private fun provideSepaTariffModels() = listOf(
+        SepaTariffModel(
+            destination = sepaDestination(),
+            expected = moonpayFees(percentage = "0%", transactionFee = "€0", bankingFee = "€1", total = "~€1.03"),
+        ),
+        SepaTariffModel(
+            destination = offrampDestination(
+                rail = BankRail.SEPA,
+                fee = BigDecimal("1"),
+                calculationType = FeeCalculationType.PERCENTAGE,
+                feeCurrency = "EUR",
+                fixedFeeAmount = BigDecimal("0.50"),
+            ),
+            expected = moonpayFees(percentage = "1%", transactionFee = "€5.06", bankingFee = "€0.50", total = "~€5.59"),
+        ),
+    )
+
+    internal data class SepaTariffModel(val destination: OfframpDestination, val expected: FeesUM)
+
+    private fun moonpayFees(percentage: String, transactionFee: String, bankingFee: String, total: String) = FeesUM(
+        rows = persistentListOf(
+            FeeRowUM(
+                label = resourceReference(R.string.money_account_send_fees_transaction_fee, wrappedList(percentage)),
+                value = transactionFee,
+            ),
+            FeeRowUM(
+                label = resourceReference(
+                    R.string.money_account_send_fees_banking_fee,
+                    wrappedList(stringReference("SEPA")),
+                ),
+                value = bankingFee,
+            ),
+            FeeRowUM(label = resourceReference(R.string.money_account_send_fees_network_fee), value = "~€0.03"),
+        ),
+        total = total,
+        poweredBy = PoweredByUM(provider = "MoonPay", onClick = callbacks.onProviderClick),
     )
 
     private fun eurFactory() = factoryFor(account = EUR_ACCOUNT)

@@ -4,6 +4,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
 
 /**
  * The IBAN of a SEPA recipient: the field keeps it compact and upper-case, as the partner stores it, and it is
@@ -105,6 +107,16 @@ internal object IbanFormat {
         return remainder == 1
     }
 }
+
+internal val BankAccountDetails.shownAccountNumber: String
+    get() = when (rail) {
+        BankRail.SEPA -> IbanFormat.mask(accountNumber)
+        BankRail.ACH,
+        BankRail.WIRE,
+        BankRail.SPEI,
+        null,
+        -> accountNumber
+    }
 
 /** Shows a compact IBAN in groups of four, as banks print it, without putting the spaces into the value. */
 internal object IbanVisualTransformation : VisualTransformation {

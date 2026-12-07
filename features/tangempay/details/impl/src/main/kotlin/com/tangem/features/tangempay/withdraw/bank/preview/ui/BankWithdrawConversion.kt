@@ -61,7 +61,7 @@ internal fun CaptionedRow(label: TextReference, value: String?, divider: Boolean
             if (value == null) {
                 TangemShimmer(style = TangemTheme.typography3.body.medium)
             } else {
-                TangemRowText(text = value, role = TangemRowTextRole.Title)
+                TangemRowText(text = value, role = TangemRowTextRole.Title, maxLines = Int.MAX_VALUE)
             }
         },
     )

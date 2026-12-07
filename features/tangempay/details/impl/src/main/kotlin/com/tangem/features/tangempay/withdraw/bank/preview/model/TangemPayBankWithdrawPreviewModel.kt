@@ -5,6 +5,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
@@ -13,6 +14,7 @@ import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.Amou
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.tangempay.common.MoonpayEurDisclaimerLinks
 import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAnalytics
@@ -60,6 +62,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
     private val uiMessageSender: UiMessageSender,
+    private val urlOpener: UrlOpener,
     completionFactory: BankWithdrawCompletionFactory,
     private val getUserWalletUseCase: GetUserWalletUseCase,
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
@@ -96,6 +99,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
             onRailClick = ::onRailClick,
             onCheckLaterClick = ::onCheckLaterClick,
             onCancelTransferClick = ::onCancelTransferClick,
+            onProviderClick = ::onProviderClick,
         ),
     )
 
@@ -327,6 +331,10 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
             val isCancelled = state.value.isBlockedByAnotherWithdrawal || completion.cancelOrder()
             onCancelFinished(isCancelled = isCancelled, onCancelled = params.onCloseFlow)
         }
+    }
+
+    private fun onProviderClick() {
+        urlOpener.openUrl(MoonpayEurDisclaimerLinks.SITE)
     }
 
     private fun onCancelBlockingOrderClick() {

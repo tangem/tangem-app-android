@@ -13,6 +13,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.recents.RecentTokenTransfer
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
+import com.tangem.features.tangempay.withdraw.bank.form.model.shownAccountNumber
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.hub.model.OptionsState
 import com.tangem.features.tangempay.withdraw.hub.model.RecentsState
@@ -143,7 +144,7 @@ internal class TangemPayWithdrawHubUMFactory(
             id = account.id,
             initial = name.take(1).uppercase(),
             name = name,
-            accountNumber = account.details.accountNumber,
+            accountNumber = account.details.shownAccountNumber,
         )
     }
 
