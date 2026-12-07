@@ -10,23 +10,28 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.Locale
+import java.util.TimeZone
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MarketHeaderUMTest {
 
     private val defaultLocale = Locale.getDefault()
+    private val defaultTimeZone = TimeZone.getDefault()
 
     @BeforeEach
-    fun pinLocale() {
+    fun pinLocaleAndTimeZone() {
         Locale.setDefault(Locale.US)
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
     }
 
     @AfterEach
-    fun restoreLocale() {
+    fun restoreLocaleAndTimeZone() {
         Locale.setDefault(defaultLocale)
+        TimeZone.setDefault(defaultTimeZone)
     }
 
     @ParameterizedTest
@@ -72,10 +77,13 @@ internal class MarketHeaderUMTest {
         PriceLabelModel(outcomePrice = null, isPriceUnavailable = false, entryPrice = null, expected = null),
     )
 
-    @Test
-    fun `GIVEN market ending at midnight UTC WHEN resolutionDay THEN shows the same calendar day as the position`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["2026-09-10T00:00:00Z", "2026-09-10T23:59:59Z"])
+    fun `GIVEN market ending on a UTC day WHEN resolutionDay THEN shows that calendar day like the position`(
+        endDateIso: String,
+    ) {
         // Arrange
-        val endDate = Instant.parse("2026-09-10T00:00:00Z")
+        val endDate = Instant.parse(endDateIso)
         val header = header(outcomePrice = QUOTE_PRICE, isPriceUnavailable = false)
             .copy(resolutionDateMillis = endDate.toEpochMilli())
 
