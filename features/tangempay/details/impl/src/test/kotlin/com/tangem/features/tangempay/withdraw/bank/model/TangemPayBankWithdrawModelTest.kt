@@ -17,6 +17,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderRequest
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
@@ -39,6 +40,7 @@ import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithd
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.savedRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.speiDestination
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.test.core.ProvideTestModels
@@ -66,6 +68,7 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     private val getBankAccountsUseCase: GetBankAccountsUseCase = mockk()
     private val getTangemPayCountriesUseCase: GetTangemPayCountriesUseCase = mockk()
     private val getTangemPayRegionsUseCase: GetTangemPayRegionsUseCase = mockk()
+    private val moonpayWithdrawOrders: MoonpayWithdrawOrders = mockk()
     private val onWithdrawSent: () -> Unit = mockk(relaxed = true)
     private val dispatchers = TestingCoroutineDispatcherProvider()
 
@@ -77,6 +80,7 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
             getTangemPayRegionsUseCase,
             analytics,
             onWithdrawSent,
+            moonpayWithdrawOrders,
         )
         coEvery { getBankAccountsUseCase(userWalletId, any(), any()) } returns emptyList<BankAccount>().right()
         coEvery { getTangemPayCountriesUseCase() } returns emptyList<TangemPayCountry>().right()
@@ -150,6 +154,38 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
         // Assert
         assertThat(model.draft.value).isEqualTo(BankWithdrawDraft(entry = BankWithdrawEntry.Saved("acc-2"), recipient = saved))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN resumed order with a kept draft WHEN model created THEN its recipient and amount restored`() {
+        // Arrange
+        val saved = bankAccount(id = "acc-2")
+        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
+        coEvery { getBankAccountsUseCase(userWalletId, any()) } returns listOf(saved).right()
+        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns keptDraft()
+
+        // Act
+        val model = createModel(entry)
+
+        // Assert
+        assertThat(model.draft.value).isEqualTo(
+            BankWithdrawDraft(entry = entry, recipient = saved, amount = BigDecimal("500.00")),
+        )
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN resumed order without a kept draft WHEN model created THEN the amount stays empty`() {
+        // Arrange
+        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
+        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns null
+
+        // Act
+        val model = createModel(entry)
+
+        // Assert
+        assertThat(model.draft.value.amount).isNull()
         model.onDestroy()
     }
 
@@ -1005,9 +1041,24 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         getTangemPayCountriesUseCase = getTangemPayCountriesUseCase,
         getTangemPayRegionsUseCase = getTangemPayRegionsUseCase,
         withdrawAnalyticsFactory = withdrawAnalyticsFactory(),
+        moonpayWithdrawOrders = moonpayWithdrawOrders,
+    )
+
+    private fun keptDraft() = MoonpayWithdrawDraft(
+        orderId = RESUMED_ORDER_ID,
+        productInstanceId = "instance-eur",
+        amount = BigDecimal("500.00"),
+        railFee = BigDecimal("1.00"),
+        networkFee = BigDecimal("0.01"),
+        currency = "EUR",
+        recipientName = "Anna Schmidt",
+        accountNumberTail = "3000",
+        createdAtMillis = 0L,
+        transferReportKey = "report-key",
     )
 
     private companion object {
+        const val RESUMED_ORDER_ID = "order-1"
         val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(
             UserWalletId("011"),
             productInstanceId = "instance-1",

@@ -22,6 +22,7 @@ import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFi
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormResult
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
 import com.tangem.features.tangempay.withdraw.bank.preview.TangemPayBankWithdrawPreviewComponent
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.NewRecipientListener
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -43,6 +44,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     private val getTangemPayCountriesUseCase: GetTangemPayCountriesUseCase,
     private val getTangemPayRegionsUseCase: GetTangemPayRegionsUseCase,
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
+    private val moonpayWithdrawOrders: MoonpayWithdrawOrders,
 ) : Model(), TangemPayBankWithdrawPreviewComponent.ModelCallback {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawComponent.Params>()
@@ -85,6 +87,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     init {
         loadSavedAccounts()
         prefetchResidency()
+        restoreResumedAmount()
     }
 
     fun onRecipientSelected(account: BankAccount) {
@@ -177,6 +180,15 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         if (!params.sourceAccount.isEurAccount) return null
         val options = params.options.value
         return options.destinations.singleOrNull()
+    }
+
+    private fun restoreResumedAmount() {
+        val orderId = (params.entry as? BankWithdrawEntry.Saved)?.resumedOrderId ?: return
+        modelScope.launch {
+            val kept = moonpayWithdrawOrders.findDraft(userWalletId = params.userWalletId, orderId = orderId)
+                ?: return@launch
+            draft.update { current -> if (current.amount == null) current.copy(amount = kept.amount) else current }
+        }
     }
 
     /** The wizard's address steps open two pickers; warming them here keeps the first tap instant. */

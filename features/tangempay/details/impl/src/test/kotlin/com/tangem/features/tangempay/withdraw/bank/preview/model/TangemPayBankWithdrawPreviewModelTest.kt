@@ -367,6 +367,31 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         }
 
         @ParameterizedTest
+        @MethodSource("provideGotItModels")
+        fun `GIVEN withdrawal in progress WHEN its sheet is closed THEN only the EUR flow closes and only once`(
+            model: GotItModel,
+        ) {
+            // Arrange
+            completionReports(CompletionState.Sending, CompletionState.WithdrawalInProgress)
+            val previewModel = createModel(draft = sepaDraft(), sourceAccount = model.sourceAccount)
+            summary(previewModel).onSendClick()
+
+            // Act
+            tapLastMessageButton(text = resourceReference(CoreUiR.string.common_got_it))
+            lastBottomSheet().onDismissRequest()
+
+            // Assert
+            verify(exactly = model.expectedCloses) { onCloseFlow() }
+            previewModel.onDestroy()
+        }
+
+        private fun provideGotItModels() = listOf(
+            GotItModel(name = "EUR account", sourceAccount = EUR_ACCOUNT, expectedCloses = 1),
+            GotItModel(name = "USD money account", sourceAccount = MONEY_ACCOUNT, expectedCloses = 0),
+            GotItModel(name = "payment account", sourceAccount = sourceAccount, expectedCloses = 0),
+        )
+
+        @ParameterizedTest
         @MethodSource("provideAcknowledgeModels")
         fun `GIVEN send outcome WHEN reported THEN acknowledged only where the customer sees it`(
             model: AcknowledgeModel,
@@ -1223,12 +1248,6 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             }
         }
 
-        private fun tapLastMessageButton(text: TextReference) {
-            val sheet = lastBottomSheet()
-            val button = sheet.elements.filterIsInstance<MessageBottomSheetUM.Button>().first { it.text == text }
-            requireNotNull(button.onClick).invoke(sheet.closeScope)
-        }
-
         private fun recipientCheck(model: TangemPayBankWithdrawPreviewModel): RecipientCheck =
             model.uiState.value as RecipientCheck
 
@@ -1809,6 +1828,12 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
 
     private fun summary(model: TangemPayBankWithdrawPreviewModel): Summary = model.uiState.value as Summary
 
+    private fun tapLastMessageButton(text: TextReference) {
+        val sheet = lastBottomSheet()
+        val button = sheet.elements.filterIsInstance<MessageBottomSheetUM.Button>().first { it.text == text }
+        requireNotNull(button.onClick).invoke(sheet.closeScope)
+    }
+
     private fun sepaDraft() = savedRecipientDraft().copy(
         destination = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
         networkFee = BigDecimal("0.03"),
@@ -1816,6 +1841,14 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
 
     private fun country(code: String, name: String) =
         TangemPayCountry(code = code, name = name, flagUrl = null, isSuggested = false, hasRegions = false)
+
+    data class GotItModel(
+        val name: String,
+        val sourceAccount: BankWithdrawSourceAccount,
+        val expectedCloses: Int,
+    ) {
+        override fun toString(): String = name
+    }
 
     data class CountryNameModel(
         val countries: Either<TangemPayApiError, List<TangemPayCountry>>?,

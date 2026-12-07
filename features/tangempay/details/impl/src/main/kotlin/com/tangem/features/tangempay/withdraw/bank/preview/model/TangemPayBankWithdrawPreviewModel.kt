@@ -15,7 +15,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.tangempay.common.MoonpayEurDisclaimerLinks
-import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAnalytics
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
@@ -115,6 +114,10 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     private var isScreenVisible = false
 
     private var expiredQuoteId: String? = null
+
+    private val isWithdrawalShownOnAccount = params.sourceAccount.isEurAccount
+
+    private var isFlowClosed = false
 
     private val isBusy: Boolean get() = state.value.isSending || state.value.isCancellingTransfer
 
@@ -303,9 +306,16 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
 
     private fun showWithdrawalInProgress() {
         acknowledgeOutcomeIfVisible()
-        showMessage(
-            TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.WithdrawInProgress),
+        val message = TangemPayMessagesFactory.createWithdrawalInProgressMessage(
+            onDismissed = { if (isWithdrawalShownOnAccount) closeFlowOnce() },
         )
+        showMessage(message)
+    }
+
+    private fun closeFlowOnce() {
+        if (isFlowClosed) return
+        isFlowClosed = true
+        params.onCloseFlow()
     }
 
     private fun showActiveWithdrawal() {
