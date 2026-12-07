@@ -198,6 +198,7 @@ sealed class MoneyAccountStatusValue {
         @SerialName("deposit_address") val depositAddress: String,
         @SerialName("currency_code") val currencyCode: String,
         @SerialName("fiat_rate") val fiatRate: SerializedBigDecimal?,
+        @SerialName("fiat_rate_usd") val fiatRateUSD: SerializedBigDecimal? = null,
         @Transient val contributions: List<BalanceContribution> = emptyList(),
     ) {
         val displayedAmount: BigDecimal

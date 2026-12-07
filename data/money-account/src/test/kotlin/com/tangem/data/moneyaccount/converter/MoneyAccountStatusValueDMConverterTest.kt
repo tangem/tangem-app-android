@@ -37,6 +37,7 @@ internal class MoneyAccountStatusValueDMConverterTest {
                 depositAddress = "0xdeposit",
                 currencyCode = "USD",
                 fiatRate = BigDecimal.ONE,
+                fiatRateUSD = BigDecimal.TEN,
             ),
             customerId = "customer-1",
             productInstanceId = "instance-1",
