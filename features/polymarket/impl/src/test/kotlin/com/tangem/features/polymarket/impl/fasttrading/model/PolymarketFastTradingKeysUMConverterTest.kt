@@ -134,6 +134,20 @@ internal class PolymarketFastTradingKeysUMConverterTest {
             ),
             StatusModel(
                 status = PolymarketSessionKeyStatus.ACTIVE,
+                validUntil = NOW.plus(Duration.ofDays(20)),
+                scopes = listOf("CLOB", "ALL"),
+                expected = FastTradingKeyStatusUM.ReconnectNeeded,
+                isExpiringSoon = false,
+            ),
+            StatusModel(
+                status = PolymarketSessionKeyStatus.ACTIVE,
+                validUntil = NOW.plus(Duration.ofDays(20)),
+                missingOnExchange = setOf(OTHER_ADDRESS),
+                expected = FastTradingKeyStatusUM.ReconnectNeeded,
+                isExpiringSoon = false,
+            ),
+            StatusModel(
+                status = PolymarketSessionKeyStatus.ACTIVE,
                 isEnabled = false,
                 scopes = listOf("ALL"),
                 expected = FastTradingKeyStatusUM.ReconnectNeeded,
@@ -1093,7 +1107,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 deviceState = { PolymarketSessionKeyDeviceState.Reenable(it) },
                 missingOnExchange = setOf(OWN_ADDRESS),
                 expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
-                expectedActions = listOf(FastTradingKeyActionUM.Reactivate),
+                expectedActions = listOf(FastTradingKeyActionUM.Reactivate, OWN_REVOKE),
             ),
             OwnActionsModel(
                 key = ownKey(validUntil = NOW.plus(Duration.ofDays(20))),
@@ -1101,7 +1115,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 missingOnExchange = setOf(OWN_ADDRESS),
                 expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
                 isExpiringSoon = false,
-                expectedActions = listOf(FastTradingKeyActionUM.Reactivate),
+                expectedActions = listOf(FastTradingKeyActionUM.Reactivate, OWN_REVOKE),
             ),
             OwnActionsModel(
                 key = ownKey(validUntil = DEFAULT_VALID_UNTIL),
@@ -1115,6 +1129,19 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 key = ownKey(validUntil = DEFAULT_VALID_UNTIL).copy(scopes = listOf("CLOB", "ALL")),
                 listedSigners = setOf(OWN_ADDRESS),
                 expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
+                expectedActions = listOf(OWN_REVOKE),
+            ),
+            OwnActionsModel(
+                key = ownKey(validUntil = DEFAULT_VALID_UNTIL).copy(scopes = listOf("CLOB", "ALL")),
+                expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
+                expectedActions = listOf(OWN_REVOKE),
+            ),
+            OwnActionsModel(
+                key = ownKey(validUntil = NOW.plus(Duration.ofDays(20))).copy(scopes = listOf("CLOB", "ALL")),
+                deviceState = { PolymarketSessionKeyDeviceState.Active(it, isRenewDue = true) },
+                listedSigners = setOf(OWN_ADDRESS),
+                expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
+                isExpiringSoon = false,
                 expectedActions = listOf(OWN_REVOKE),
             ),
             OwnActionsModel(
