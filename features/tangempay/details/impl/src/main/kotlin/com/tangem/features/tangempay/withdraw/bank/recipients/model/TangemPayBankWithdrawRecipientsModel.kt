@@ -14,6 +14,7 @@ import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAnalytics
+import com.tangem.features.tangempay.withdraw.bank.model.recipientsRail
 import com.tangem.features.tangempay.withdraw.bank.recipients.TangemPayBankWithdrawRecipientsComponent
 import com.tangem.features.tangempay.withdraw.bank.recipients.state.TangemPayBankWithdrawRecipientsUM
 import com.tangem.features.tangempay.withdraw.bank.recipients.state.TangemPayBankWithdrawRecipientsUMFactory
@@ -72,6 +73,7 @@ internal class TangemPayBankWithdrawRecipientsModel @Inject constructor(
             getBankAccountsUseCase(
                 userWalletId = params.userWalletId,
                 includeSpeiRecipients = params.sourceAccount is BankWithdrawSourceAccount.Money,
+                rail = params.sourceAccount.recipientsRail,
             ).fold(
                 ifLeft = ::closeOnLoadFailure,
                 ifRight = { accounts ->

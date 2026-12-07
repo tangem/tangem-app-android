@@ -17,6 +17,9 @@ import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
+import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFooterUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -383,6 +386,60 @@ internal class PolymarketSearchModelTest {
         val card = (model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single()
         assertThat(card.cryptoWindow != null).isEqualTo(isCryptoUpDownEnabled)
         assertThat(card.rows.isEmpty()).isEqualTo(isCryptoUpDownEnabled)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a crypto window among the results WHEN its outcome tapped THEN quick order opens with the toggle on`(
+        isCryptoUpDownEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        val model = createModel(testScope = this, isCryptoUpDownEnabled = isCryptoUpDownEnabled)
+        val quickOrders = FakeSlotHost(model.quickOrderNavigation)
+        val event = createCryptoEvent(index = 1)
+        val windowEndMillis = event.cryptoWindow?.end?.toEpochMilli()
+        model.uiState.value.onQueryChange("bitcoin")
+        advanceUntilIdle()
+        batchState.value = resultsOf(event)
+        advanceUntilIdle()
+        val card = (model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single()
+
+        // Act
+        val outcomes = card.cryptoWindow?.outcomes ?: card.rows.single().outcomes
+        outcomes.first().onClick()
+
+        // Assert
+        if (isCryptoUpDownEnabled) {
+            assertThat(quickOrders.configuration).isEqualTo(
+                PolymarketQuickOrderConfig(
+                    order = PlacePredictionComponent.Params.Buy(
+                        userWalletId = userWalletId,
+                        eventId = "w1",
+                        marketId = "market-1",
+                        assetId = "up-1",
+                        closesAtMillis = windowEndMillis,
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                    ),
+                    eventTitle = "Bitcoin Up or Down 1",
+                    windowEndMillis = windowEndMillis,
+                ),
+            )
+            verify(exactly = 0) { router.push(any(), any()) }
+        } else {
+            assertThat(quickOrders.configuration).isNull()
+            verify {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = userWalletId,
+                        eventId = "w1",
+                        marketId = "market-1",
+                        assetId = "up-1",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                    ),
+                    any(),
+                )
+            }
+        }
     }
 
     @Test

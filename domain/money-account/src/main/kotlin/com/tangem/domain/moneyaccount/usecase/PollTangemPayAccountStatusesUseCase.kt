@@ -74,10 +74,25 @@ class PollTangemPayAccountStatusesUseCase(
                 -> true
             }
 
+        val MoneyAccountEurActivationState.isTerminal: Boolean
+            get() = when (this) {
+                is MoneyAccountEurActivationState.Issuing -> false
+                is MoneyAccountEurActivationState.AwaitingKyc -> !kycStatus.isInProgress
+
+                MoneyAccountEurActivationState.NotStarted,
+                MoneyAccountEurActivationState.Unavailable,
+                is MoneyAccountEurActivationState.Failed,
+                MoneyAccountEurActivationState.Completed,
+                MoneyAccountEurActivationState.Deactivated,
+                -> true
+            }
+
         val TangemPayCustomerState.isTerminal: Boolean
             get() = when (this) {
                 TangemPayCustomerState.KycInProgress -> false
-                is TangemPayCustomerState.Accounts -> paymentAccount.isTerminal && moneyAccount.isTerminal
+                is TangemPayCustomerState.Accounts -> paymentAccount.isTerminal &&
+                    moneyAccountUsd.isTerminal &&
+                    moneyAccountEur?.isTerminal != false
 
                 TangemPayCustomerState.Blocked,
                 TangemPayCustomerState.KycRequired,

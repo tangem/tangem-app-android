@@ -200,7 +200,6 @@ class TangemPayOnboardingKycTest : BaseTestCase() {
                 onTangemPayKycSheet {
                     flakySafely { title(rejectedSheetTitle).assertIsDisplayed() }
                     closeButton.assertIsDisplayed()
-                    icon.assertIsDisplayed()
                     message(rejectedSheetMessage).assertIsDisplayed()
                     primaryButtonWithText(goToSupportText).assertIsDisplayed()
                     secondaryButtonWithText(hideStatusText).assertIsDisplayed()

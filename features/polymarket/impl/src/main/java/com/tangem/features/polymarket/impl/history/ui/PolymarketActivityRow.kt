@@ -18,6 +18,7 @@ import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
@@ -28,7 +29,11 @@ import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivityRo
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivityRowUM.Type
 
 @Composable
-internal fun PolymarketActivityRow(state: PolymarketActivityRowUM, modifier: Modifier = Modifier) {
+internal fun PolymarketActivityRow(
+    state: PolymarketActivityRowUM,
+    isBalanceHidden: Boolean,
+    modifier: Modifier = Modifier,
+) {
     TangemRow(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = TangemRowVerticalAlignment.Center,
@@ -40,7 +45,9 @@ internal fun PolymarketActivityRow(state: PolymarketActivityRowUM, modifier: Mod
                     includeInnerPaddings = false,
                     contentLead = TangemRowContentLead.Start,
                     titleSlot = { ActivityLabel(text = state.title, type = state.type) },
-                    valueSlot = { ActivityLabel(text = state.amount, type = state.type) },
+                    valueSlot = {
+                        ActivityLabel(text = state.amount.orMaskWithStars(isBalanceHidden), type = state.type)
+                    },
                 )
                 PolymarketActivitySubtitle(subtitle = state.subtitle)
             }

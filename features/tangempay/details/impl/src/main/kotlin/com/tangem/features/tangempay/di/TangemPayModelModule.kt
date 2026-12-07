@@ -39,6 +39,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.TangemPayBankWithdrawMo
 import com.tangem.features.tangempay.withdraw.bank.preview.model.TangemPayBankWithdrawPreviewModel
 import com.tangem.features.tangempay.withdraw.bank.recipients.model.TangemPayBankWithdrawRecipientsModel
 import com.tangem.features.tangempay.withdraw.hub.model.TangemPayWithdrawHubModel
+import com.tangem.features.tangempay.withdraw.pending.model.TangemPayPendingWithdrawalsModel
 import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.Binds
 import dagger.Module
@@ -201,6 +202,11 @@ internal interface TangemPayModelModule {
     @IntoMap
     @ClassKey(TangemPayWithdrawHubModel::class)
     fun bindTangemPayWithdrawHubModel(model: TangemPayWithdrawHubModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(TangemPayPendingWithdrawalsModel::class)
+    fun bindTangemPayPendingWithdrawalsModel(model: TangemPayPendingWithdrawalsModel): Model
 
     @Binds
     @IntoMap

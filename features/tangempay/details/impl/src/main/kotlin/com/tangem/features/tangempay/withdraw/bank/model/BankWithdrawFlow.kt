@@ -21,7 +21,7 @@ internal object BankWithdrawFlow {
         TangemPayBankWithdrawInnerRoute.Preview,
     )
 
-    private val NEW_SPEI_RECIPIENT_STEPS = listOf(
+    private val NEW_OWN_ACCOUNT_RECIPIENT_STEPS = listOf(
         TangemPayBankWithdrawInnerRoute.Amount,
         TangemPayBankWithdrawInnerRoute.RecipientDetails,
         TangemPayBankWithdrawInnerRoute.Preview,
@@ -59,7 +59,7 @@ internal object BankWithdrawFlow {
     fun steps(draft: BankWithdrawDraft): List<TangemPayBankWithdrawInnerRoute> = when {
         !draft.entry.startsNewRecipient() -> steps(draft.entry)
         draft.recipient != null -> SAVED_STEPS
-        draft.destination?.rail == BankRail.SPEI -> NEW_SPEI_RECIPIENT_STEPS
+        draft.destination?.rail.isOwnAccountOnly() -> NEW_OWN_ACCOUNT_RECIPIENT_STEPS
         else -> steps(draft.entry)
     }
 
@@ -96,6 +96,9 @@ internal object BankWithdrawFlow {
         }
         else -> this
     }
+
+    /** SPEI and SEPA pay only the customer's own account, so their recipient has no transfer or account type. */
+    private fun BankRail?.isOwnAccountOnly(): Boolean = this == BankRail.SPEI || this == BankRail.SEPA
 
     private fun BankWithdrawEntry.startsNewRecipient(): Boolean =
         this == BankWithdrawEntry.NewPersonal || this == BankWithdrawEntry.NewBusiness

@@ -137,6 +137,7 @@ private fun TextField(state: FieldUM.Text, modifier: Modifier = Modifier) {
         state = inputState(error = state.error),
         placeholder = state.placeholder,
         hint = state.helperText,
+        visualTransformation = state.field.visualTransformation,
         keyboardOptions = state.keyboardOptions,
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
         contentType = state.contentType,
@@ -198,6 +199,8 @@ private class FormPreviewProvider : PreviewParameterProvider<TangemPayBankWithdr
         TangemPayBankWithdrawFormPreviewData.personalFreeTextRegion,
         TangemPayBankWithdrawFormPreviewData.personalUsRegion,
         TangemPayBankWithdrawFormPreviewData.speiPersonal,
+        TangemPayBankWithdrawFormPreviewData.sepaPersonal,
+        TangemPayBankWithdrawFormPreviewData.sepaIbanOutsideSepa,
         TangemPayBankWithdrawFormPreviewData.businessBank,
     )
 }

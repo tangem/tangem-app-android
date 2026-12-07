@@ -8,6 +8,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.repository.BankOfframpRepository
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -70,6 +71,20 @@ internal class GetBankAccountsUseCaseTest {
             // Assert
             assertThat(actual).isEqualTo(listOf(spei, ach).right())
         }
+
+    @Test
+    fun `GIVEN SEPA rail WHEN invoke THEN the EUR account's recipients requested and returned`() = runTest {
+        // Arrange
+        val sepa = bankAccount(id = "1", details = bankAccountDetails(rail = BankRail.SEPA))
+        coEvery { repository.getBankAccounts(TEST_USER_WALLET_ID, BankRail.SEPA) } returns listOf(sepa).right()
+
+        // Act
+        val actual = useCase(TEST_USER_WALLET_ID, includeSpeiRecipients = false, rail = BankRail.SEPA)
+
+        // Assert
+        assertThat(actual).isEqualTo(listOf(sepa).right())
+        coVerify(exactly = 1) { repository.getBankAccounts(TEST_USER_WALLET_ID, BankRail.SEPA) }
+    }
 
     @Test
     fun `GIVEN repository error WHEN invoke THEN error is returned`() = runTest {

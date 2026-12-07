@@ -129,6 +129,9 @@ internal class MockBankOfframpOrderRepository(
             BankRail.SPEI -> raise(
                 BankOfframpError.Unknown(cause = IllegalArgumentException("SPEI is withdrawn by quote, not by route")),
             )
+            BankRail.SEPA -> raise(
+                BankOfframpError.Unknown(cause = IllegalArgumentException("SEPA is withdrawn by order, not by route")),
+            )
         }
         return BankOfframpRoute(
             depositAddress = FAKE_ROUTE_DEPOSIT_ADDRESS,

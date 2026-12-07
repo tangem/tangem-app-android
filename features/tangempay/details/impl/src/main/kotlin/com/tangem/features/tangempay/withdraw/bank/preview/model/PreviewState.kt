@@ -10,9 +10,22 @@ internal data class PreviewState(
     val isColdWallet: Boolean = true,
     val isBalanceHidden: Boolean = false,
     val quote: LockedQuote? = null,
+    val isCancellingTransfer: Boolean = false,
+    /**
+     * The country picker's names by country code, in the app language: a saved recipient comes back with codes. Null
+     * while the list loads; empty when it failed, which leaves the codes.
+     */
+    val countryNames: Map<String, String>? = emptyMap(),
 ) {
 
     val isSending: Boolean get() = completion == CompletionState.Sending
+
+    val isCheckingRecipient: Boolean get() = completion == CompletionState.CheckingRecipient
+
+    val isRecipientCheckOutlasting: Boolean get() = completion == CompletionState.RecipientCheckContinues
+
+    val isBlockedByAnotherWithdrawal: Boolean
+        get() = completion is CompletionState.ActiveOrderFound || completion == CompletionState.WithdrawalInProgress
 
     val failure: PreviewFailure? get() = (completion as? CompletionState.Failed)?.failure
 }
@@ -40,6 +53,7 @@ internal enum class PreviewFailure {
     UnsupportedConfiguration,
     General,
     TransferOutcomeUnknown,
+    RecipientRejected,
 }
 
 internal fun BankOfframpError.toFailure(): PreviewFailure = when (this) {

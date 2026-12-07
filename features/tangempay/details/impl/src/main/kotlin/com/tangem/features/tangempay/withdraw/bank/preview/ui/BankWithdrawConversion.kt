@@ -52,7 +52,7 @@ internal fun BankWithdrawSectionTitle(text: TextReference) {
 }
 
 @Composable
-private fun CaptionedRow(label: TextReference, value: String?, divider: Boolean) {
+internal fun CaptionedRow(label: TextReference, value: String?, divider: Boolean) {
     // Figma puts the caption label above the body value, so the row roles are swapped on purpose.
     TangemRow(
         divider = divider,
@@ -61,7 +61,7 @@ private fun CaptionedRow(label: TextReference, value: String?, divider: Boolean)
             if (value == null) {
                 TangemShimmer(style = TangemTheme.typography3.body.medium)
             } else {
-                TangemRowText(text = value, role = TangemRowTextRole.Title)
+                TangemRowText(text = value, role = TangemRowTextRole.Title, maxLines = Int.MAX_VALUE)
             }
         },
     )

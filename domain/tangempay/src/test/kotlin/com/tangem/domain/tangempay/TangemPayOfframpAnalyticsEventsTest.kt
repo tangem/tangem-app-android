@@ -209,6 +209,11 @@ internal class TangemPayOfframpAnalyticsEventsTest {
             expectedParams = emptyMap(),
         ),
         EventModel(
+            event = TangemPayAnalyticsEvents.Offramp.SendSuccessScreenShowed(rail = BankRail.SEPA),
+            expectedId = "[$CATEGORY] Send Success Screen Showed",
+            expectedParams = emptyMap(),
+        ),
+        EventModel(
             event = TangemPayAnalyticsEvents.Offramp.SendSuccessScreenShowed(rail = null),
             expectedId = "[$CATEGORY] Send Success Screen Showed",
             expectedParams = emptyMap(),

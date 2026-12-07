@@ -74,7 +74,7 @@ internal class TangemPayBankWithdrawFormUMFactory(
                 SuggestionUM(
                     id = account.id,
                     matchedPrefix = prefix,
-                    accountNumberSuffix = account.details.accountNumber.removePrefix(prefix),
+                    accountNumberSuffix = BankAccountSuggestions.numberOf(account).removePrefix(prefix),
                     name = account.details.beneficiary.toShortName(),
                     onClick = { callbacks.onSuggestionClick(account) },
                 )
@@ -121,6 +121,9 @@ internal class TangemPayBankWithdrawFormUMFactory(
         BankWithdrawFieldError.InvalidRoutingNumber ->
             resourceReference(R.string.tangempay_withdraw_bank_field_error_routing_number)
         BankWithdrawFieldError.InvalidClabe -> resourceReference(R.string.tangempay_withdraw_bank_field_error_clabe)
+        BankWithdrawFieldError.InvalidIban -> resourceReference(R.string.tangempay_withdraw_bank_field_error_iban)
+        BankWithdrawFieldError.IbanOutsideSepa ->
+            resourceReference(R.string.tangempay_withdraw_bank_field_error_iban_not_sepa)
         BankWithdrawFieldError.NonLatin -> resourceReference(R.string.tangempay_order_data_field_latin_only)
     }
 

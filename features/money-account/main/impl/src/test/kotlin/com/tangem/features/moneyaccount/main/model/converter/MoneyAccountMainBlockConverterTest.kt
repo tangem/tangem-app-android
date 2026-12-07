@@ -82,35 +82,46 @@ internal class MoneyAccountMainBlockConverterTest {
 
         // Assert
         assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_activating))
-        verify(exactly = if (model.isCompleteVerification) 1 else 0) {
+        verify(exactly = if (model.expectedIntent == ExpectedIntent.ACCEPT_TERMS) 1 else 0) {
+            moneyAccountIntents.onMoneyAccountAcceptTermsClicked(
+                userWalletId = USER_WALLET_ID,
+                orderId = "order",
+                termsDocuments = listOf(TERMS_DOCUMENT),
+            )
+        }
+        verify(exactly = if (model.expectedIntent == ExpectedIntent.COMPLETE_VERIFICATION) 1 else 0) {
             moneyAccountIntents.onMoneyAccountCompleteVerificationClicked()
         }
-        verify(exactly = if (model.isCompleteVerification) 0 else 1) {
+        verify(exactly = if (model.expectedIntent == ExpectedIntent.ACTIVATING) 1 else 0) {
             moneyAccountIntents.onMoneyAccountActivatingClicked()
         }
     }
 
     private fun provideActionRequiredModels() = listOf(
         ActionRequiredModel(
-            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.COMPLETE_VERIFICATION,
-            isCompleteVerification = true,
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(
+                termsDocuments = listOf(TERMS_DOCUMENT),
+            ),
+            expectedIntent = ExpectedIntent.ACCEPT_TERMS,
         ),
         ActionRequiredModel(
-            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.ACCEPT_TERMS,
-            isCompleteVerification = false,
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification,
+            expectedIntent = ExpectedIntent.COMPLETE_VERIFICATION,
         ),
         ActionRequiredModel(
-            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE,
-            isCompleteVerification = false,
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
+            expectedIntent = ExpectedIntent.ACTIVATING,
         ),
     )
 
     data class ActionRequiredModel(
         val action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action,
-        val isCompleteVerification: Boolean,
+        val expectedIntent: ExpectedIntent,
     ) {
-        override fun toString(): String = action.name
+        override fun toString(): String = action::class.java.simpleName
     }
+
+    enum class ExpectedIntent { ACCEPT_TERMS, COMPLETE_VERIFICATION, ACTIVATING }
 
     @Test
     fun `GIVEN not started onboarding WHEN details clicked THEN activation opened`() {
@@ -322,5 +333,10 @@ internal class MoneyAccountMainBlockConverterTest {
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("0011")
+        val TERMS_DOCUMENT = MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument(
+            id = "doc-1",
+            displayName = "Terms and Conditions",
+            url = "https://example.com/terms",
+        )
     }
 }

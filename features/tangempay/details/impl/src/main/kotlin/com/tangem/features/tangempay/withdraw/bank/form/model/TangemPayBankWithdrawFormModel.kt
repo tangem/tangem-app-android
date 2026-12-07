@@ -8,6 +8,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.withdraw.bank.form.TangemPayBankWithdrawFormComponent
 import com.tangem.features.tangempay.withdraw.bank.form.state.TangemPayBankWithdrawFormUM
 import com.tangem.features.tangempay.withdraw.bank.form.state.TangemPayBankWithdrawFormUMFactory
@@ -133,7 +134,11 @@ internal class TangemPayBankWithdrawFormModel @Inject constructor(
     }
 
     private fun onValueChange(field: BankWithdrawFormField, value: String) {
-        val input = if (field == BankWithdrawFormField.Clabe) value.filter { it in '0'..'9' } else value
+        val input = when (field) {
+            BankWithdrawFormField.Clabe -> value.filter { it in '0'..'9' }
+            BankWithdrawFormField.Iban -> IbanFormat.sanitize(value)
+            else -> value
+        }
         val staleFields = BankWithdrawFormValidator.dependentFieldsOf(field) + field
         // Typing replaces whatever was picked, so the name is blanked instead of dropped: a dropped key would
         // fall through to the draft and resurface the previous pick's name.
@@ -154,7 +159,7 @@ internal class TangemPayBankWithdrawFormModel @Inject constructor(
         // A blur can arrive after the next field has already reported focus, so only its own field is cleared.
         state.update { if (it.focusedField == field) it.copy(focusedField = null) else it }
         reportFieldFilled(field)
-        val error = BankWithdrawFormValidator.validate(field = field, values = currentValues()) ?: return
+        val error = BankWithdrawFormValidator.validate(field = field, values = currentValues(), rail = rail()) ?: return
         state.update { it.copy(errors = it.errors + (field to error)) }
     }
 
@@ -187,7 +192,7 @@ internal class TangemPayBankWithdrawFormModel @Inject constructor(
         // The field being typed in never blurs before Continue, so its fill is reported here instead.
         state.value.focusedField?.let(::reportFieldFilled)
         val values = currentValues()
-        val errors = BankWithdrawFormValidator.validateAll(fields = form.fields, values = values)
+        val errors = BankWithdrawFormValidator.validateAll(fields = form.fields, values = values, rail = rail())
         if (errors.isNotEmpty()) {
             state.update { it.copy(errors = errors, focusedField = null) }
         } else {
@@ -200,6 +205,8 @@ internal class TangemPayBankWithdrawFormModel @Inject constructor(
     private fun onRevealFieldsClick() {
         state.update { it.copy(focusedField = null) }
     }
+
+    private fun rail(): BankRail? = form.draft.value.destination?.rail
 
     /** This screen's fields, the user's local edits layered over the draft's current values. */
     private fun currentValues(): Map<BankWithdrawFormField, String> = state.value.values(form.fields, form.draft.value)

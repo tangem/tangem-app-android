@@ -35,6 +35,7 @@ import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.rememberLastNonNull
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -46,16 +47,25 @@ import com.tangem.features.polymarket.impl.common.ui.PolymarketCardIcon
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivityDetailsUM
 
 @Composable
-internal fun PolymarketActivityDetailsSheet(state: PolymarketActivityDetailsUM?, onDismiss: () -> Unit) {
+internal fun PolymarketActivityDetailsSheet(
+    state: PolymarketActivityDetailsUM?,
+    isBalanceHidden: Boolean,
+    onDismiss: () -> Unit,
+) {
     val displayed = rememberLastNonNull(state) ?: return
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
-    var measuredSize by remember(displayed, density, configuration) { mutableStateOf<ActivityDetailsSize?>(null) }
+    var measuredSize by remember(
+        displayed,
+        isBalanceHidden,
+        density,
+        configuration,
+    ) { mutableStateOf<ActivityDetailsSize?>(null) }
     val size = measuredSize
     if (size == null) {
         MeasureActivityDetails(
             header = { ActivityDetailsHeader(displayed, onDismiss) },
-            body = { ActivityDetailsBody(displayed) },
+            body = { ActivityDetailsBody(displayed, isBalanceHidden) },
             onMeasure = { measuredSize = it },
         )
         return
@@ -71,19 +81,27 @@ internal fun PolymarketActivityDetailsSheet(state: PolymarketActivityDetailsUM?,
             ActivityDetailsHeader(displayed, onDismiss, Modifier.height(with(density) { size.headerHeight.toDp() }))
         },
     ) {
-        ActivityDetailsBody(displayed, Modifier.height(with(density) { size.bodyHeight.toDp() }))
+        ActivityDetailsBody(displayed, isBalanceHidden, Modifier.height(with(density) { size.bodyHeight.toDp() }))
     }
 }
 
 @Composable
-private fun ActivityDetailsBody(displayed: PolymarketActivityDetailsUM, modifier: Modifier = Modifier) {
+private fun ActivityDetailsBody(
+    displayed: PolymarketActivityDetailsUM,
+    isBalanceHidden: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(bottom = 16.dp),
     ) {
-        ActivityDetailsSummary(displayed, Modifier.padding(horizontal = 16.dp).padding(top = 32.dp, bottom = 48.dp))
+        ActivityDetailsSummary(
+            state = displayed,
+            isBalanceHidden = isBalanceHidden,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(top = 32.dp, bottom = 48.dp),
+        )
         displayed.rows.forEachIndexed { index, row ->
             TangemRow(
                 divider = index < displayed.rows.lastIndex,
@@ -93,7 +111,7 @@ private fun ActivityDetailsBody(displayed: PolymarketActivityDetailsUM, modifier
                 },
                 valueSlot = {
                     Text(
-                        text = row.value.resolveReference(),
+                        text = row.value.orMaskWithStars(isBalanceHidden && row.isUserAmount).resolveReference(),
                         style = TangemTheme.typography3.body.medium,
                         color = TangemTheme.colors3.text.secondary,
                         textAlign = TextAlign.End,
@@ -128,7 +146,11 @@ private fun ActivityDetailsHeader(
 }
 
 @Composable
-private fun ActivityDetailsSummary(state: PolymarketActivityDetailsUM, modifier: Modifier = Modifier) {
+private fun ActivityDetailsSummary(
+    state: PolymarketActivityDetailsUM,
+    isBalanceHidden: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -155,7 +177,7 @@ private fun ActivityDetailsSummary(state: PolymarketActivityDetailsUM, modifier:
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             state.headline?.let { ActivityHeadline(it) }
-            state.amount?.let { ActivityHeadline(it) }
+            state.amount?.let { ActivityHeadline(it.orMaskWithStars(isBalanceHidden)) }
         }
         state.marketTitle?.let { title ->
             Text(

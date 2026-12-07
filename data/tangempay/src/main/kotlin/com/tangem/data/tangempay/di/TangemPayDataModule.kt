@@ -20,6 +20,7 @@ import com.tangem.data.tangempay.store.CashbackSummaryStore
 import com.tangem.data.tangempay.store.DefaultAccountRecentsStore
 import com.tangem.data.tangempay.store.DefaultBankWithdrawAttemptStore
 import com.tangem.data.tangempay.store.DefaultKycAdditionalInfoPopupStore
+import com.tangem.data.tangempay.store.DefaultMoonpayWithdrawDraftStore
 import com.tangem.data.tangempay.store.DefaultTangemPayKycStore
 import com.tangem.data.tangempay.store.PaymentAccountStatusesStore
 import com.tangem.data.tangempay.store.TangemPayStorage
@@ -287,6 +288,14 @@ internal interface TangemPayDataModule {
 
         @Provides
         @Singleton
+        fun provideProduceTangemPayHotInitialDataUseCase(
+            repository: OnboardingRepository,
+        ): ProduceTangemPayHotInitialDataUseCase {
+            return ProduceTangemPayHotInitialDataUseCase(repository = repository)
+        }
+
+        @Provides
+        @Singleton
         fun provideIsTangemPaySyncRequiredUseCase(
             paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
             paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
@@ -334,6 +343,31 @@ internal interface TangemPayDataModule {
             @NetworkJson json: Json,
         ): BankWithdrawAttemptStore {
             return DefaultBankWithdrawAttemptStore(
+                prefs = prefs,
+                spendPreferencesKeys = spendPreferencesKeys,
+                json = json,
+            )
+        }
+
+        @Provides
+        fun provideReportMoonpayTransferSentUseCase(
+            orderRepository: TangemPayOrderRepository,
+            moonpayWithdrawDraftStore: MoonpayWithdrawDraftStore,
+        ): ReportMoonpayTransferSentUseCase {
+            return ReportMoonpayTransferSentUseCase(
+                orderRepository = orderRepository,
+                draftStore = moonpayWithdrawDraftStore,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideMoonpayWithdrawDraftStore(
+            prefs: AppPreferencesStore,
+            spendPreferencesKeys: SpendPreferencesKeys,
+            @NetworkJson json: Json,
+        ): MoonpayWithdrawDraftStore {
+            return DefaultMoonpayWithdrawDraftStore(
                 prefs = prefs,
                 spendPreferencesKeys = spendPreferencesKeys,
                 json = json,

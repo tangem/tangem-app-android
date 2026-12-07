@@ -11,10 +11,13 @@ import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MoneyAccountStatusValueDMConverterTest {
 
     private val cryptoCurrency: CryptoCurrency.Token = mockk()
@@ -37,6 +40,7 @@ internal class MoneyAccountStatusValueDMConverterTest {
                 depositAddress = "0xdeposit",
                 currencyCode = "USD",
                 fiatRate = BigDecimal.ONE,
+                fiatRateUSD = BigDecimal.TEN,
             ),
             customerId = "customer-1",
             productInstanceId = "instance-1",
@@ -120,14 +124,17 @@ internal class MoneyAccountStatusValueDMConverterTest {
         assertThat(restored).isEqualTo(expected)
     }
 
-    @Test
-    fun `GIVEN action required onboarding WHEN cached and restored THEN action required from cache`() {
+    @ParameterizedTest
+    @MethodSource("provideActionRequiredModels")
+    fun `GIVEN action required onboarding WHEN cached and restored THEN action required from cache`(
+        model: ActionRequiredModel,
+    ) {
         // Arrange
         val actionRequired = MoneyAccountStatusValue.Onboarding.ActionRequired(
             source = StatusSource.ACTUAL,
             customerId = "customer-1",
             orderId = "order-1",
-            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE,
+            action = model.action,
         )
 
         // Act
@@ -143,10 +150,52 @@ internal class MoneyAccountStatusValueDMConverterTest {
             MoneyAccountStatusValueDM.ActionRequired(
                 customerId = "customer-1",
                 orderId = "order-1",
-                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.SIGN_WALLET_MESSAGE,
+                action = model.actionDM,
             ),
         )
         assertThat(restored).isEqualTo(actionRequired.copy(source = StatusSource.CACHE))
+    }
+
+    private fun provideActionRequiredModels() = listOf(
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(
+                termsDocuments = listOf(
+                    MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument(
+                        id = "doc-1",
+                        displayName = "Terms and Conditions",
+                        url = "https://example.com/terms",
+                    ),
+                ),
+            ),
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.AcceptTerms(
+                termsDocuments = listOf(
+                    MoneyAccountStatusValueDM.ActionRequired.TermsDocumentDM(
+                        id = "doc-1",
+                        displayName = "Terms and Conditions",
+                        url = "https://example.com/terms",
+                    ),
+                ),
+            ),
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification,
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteVerification,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.SignWalletMessage,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc,
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteAdditionalKyc,
+        ),
+    )
+
+    data class ActionRequiredModel(
+        val action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action,
+        val actionDM: MoneyAccountStatusValueDM.ActionRequired.ActionDM,
+    ) {
+        override fun toString(): String = action::class.java.simpleName
     }
 
     @Test

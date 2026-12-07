@@ -30,7 +30,7 @@ internal class PolymarketSportsUMConverterTest {
         val game = createGame()
 
         // Act
-        val actual = PolymarketSportsUMConverter(false) { _, _, _ -> }.convert(createEvent(), game)
+        val actual = PolymarketSportsUMConverter(false) { _, _, _, _ -> }.convert(createEvent(), game)
 
         // Assert
         assertThat(actual).isEqualTo(PolymarketSportsUM(
@@ -91,7 +91,7 @@ internal class PolymarketSportsUMConverterTest {
         val game = createGame().copy(score = null)
 
         // Act
-        val actual = PolymarketSportsUMConverter(false) { _, _, _ -> }.convert(createEvent(), game)
+        val actual = PolymarketSportsUMConverter(false) { _, _, _, _ -> }.convert(createEvent(), game)
 
         // Assert
         assertThat(actual.homeScore).isNull()
@@ -260,6 +260,30 @@ internal class PolymarketSportsUMConverterTest {
             assertThat(actual.sports).isNull()
             assertThat(actual.rows).hasSize(3)
         }
+    }
+
+    @Test
+    fun `GIVEN a game outcome click WHEN a score card outcome tapped THEN it gets the event and the game`() {
+        // Arrange
+        val clicks = mutableListOf<Pair<String, PolymarketSportsState.Game>>()
+        val event = createEvent()
+        val game = createGame()
+        val converter = PolymarketEventUMConverter(
+            onEventClick = {},
+            onOutcomeClick = { _, _, _ -> error("not a score card outcome") },
+            isPhaseTwoEnabled = true,
+            isSportsEnabled = true,
+            onGameOutcomeClick = { clickedEvent, clickedGame, _, assetId ->
+                clicks += assetId to clickedGame
+                assertThat(clickedEvent).isEqualTo(event)
+            },
+        )
+
+        // Act
+        converter.convert(event, game).rows.single().outcomes.forEach { it.onClick() }
+
+        // Assert
+        assertThat(clicks).containsExactly("home" to game, "away" to game).inOrder()
     }
 
     private fun provideTestModels() = listOf(
