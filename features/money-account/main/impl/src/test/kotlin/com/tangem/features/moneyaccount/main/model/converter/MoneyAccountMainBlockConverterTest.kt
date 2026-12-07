@@ -60,6 +60,7 @@ internal class MoneyAccountMainBlockConverterTest {
 
         // Assert
         assertThat(result.subtitle).isEqualTo(resourceReference(model.expectedSubtitleRes))
+        assertThat(result.isActionRequired).isFalse()
         verify(exactly = 1) { moneyAccountIntents.onMoneyAccountActivatingClicked() }
     }
 
@@ -81,7 +82,8 @@ internal class MoneyAccountMainBlockConverterTest {
         result.onClick()
 
         // Assert
-        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_activating))
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.tangempay_action_required_title))
+        assertThat(result.isActionRequired).isTrue()
         verify(exactly = if (model.expectedIntent == ExpectedIntent.ACCEPT_TERMS) 1 else 0) {
             moneyAccountIntents.onMoneyAccountAcceptTermsClicked(
                 userWalletId = USER_WALLET_ID,
@@ -90,7 +92,11 @@ internal class MoneyAccountMainBlockConverterTest {
             )
         }
         verify(exactly = if (model.expectedIntent == ExpectedIntent.COMPLETE_VERIFICATION) 1 else 0) {
-            moneyAccountIntents.onMoneyAccountCompleteVerificationClicked()
+            moneyAccountIntents.onMoneyAccountCompleteVerificationClicked(
+                userWalletId = USER_WALLET_ID,
+                orderId = "order",
+                verificationUrl = VERIFICATION_URL,
+            )
         }
         verify(exactly = if (model.expectedIntent == ExpectedIntent.COMPLETE_ADDITIONAL_KYC) 1 else 0) {
             moneyAccountIntents.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = USER_WALLET_ID)
@@ -108,7 +114,9 @@ internal class MoneyAccountMainBlockConverterTest {
             expectedIntent = ExpectedIntent.ACCEPT_TERMS,
         ),
         ActionRequiredModel(
-            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification,
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification(
+                verificationUrl = VERIFICATION_URL,
+            ),
             expectedIntent = ExpectedIntent.COMPLETE_VERIFICATION,
         ),
         ActionRequiredModel(
@@ -339,6 +347,7 @@ internal class MoneyAccountMainBlockConverterTest {
     }
 
     private companion object {
+        const val VERIFICATION_URL = "https://example.com/verify"
         val USER_WALLET_ID = UserWalletId("0011")
         val TERMS_DOCUMENT = MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument(
             id = "doc-1",

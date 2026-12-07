@@ -129,7 +129,7 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
                         }
 
                     val resolved = accounts.associateWith { account ->
-                        resolveMoneyAccountStatusFromSummaryUseCase(summary, account.currency)
+                        resolveMoneyAccountStatusFromSummaryUseCase(userWalletId, summary, account.currency)
                     }
                     val opened = fetchOpenedAccounts(userWalletId, resolved.filterValues { it == null }.keys)
 

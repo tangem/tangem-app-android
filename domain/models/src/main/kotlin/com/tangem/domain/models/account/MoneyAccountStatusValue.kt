@@ -88,7 +88,9 @@ sealed class MoneyAccountStatusValue {
 
                 @Serializable
                 @SerialName("complete_verification")
-                data object CompleteVerification : Action()
+                data class CompleteVerification(
+                    @SerialName("verification_url") val verificationUrl: String,
+                ) : Action()
 
                 @Serializable
                 @SerialName("sign_wallet_message")

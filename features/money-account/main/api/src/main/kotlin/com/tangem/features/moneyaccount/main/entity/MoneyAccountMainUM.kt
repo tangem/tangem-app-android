@@ -14,6 +14,7 @@ sealed interface MoneyAccountMainUM {
 
     data class Onboarding(
         val subtitle: TextReference,
+        val isActionRequired: Boolean,
         val onClick: () -> Unit,
     ) : MoneyAccountMainUM
 

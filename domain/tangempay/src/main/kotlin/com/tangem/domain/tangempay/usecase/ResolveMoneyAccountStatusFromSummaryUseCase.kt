@@ -4,20 +4,30 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.Action as RequiredAction
+import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Activating.Step as ActivatingStep
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Failed.Reason as FailedReason
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountEur.Activation.FailureReason as MoneyAccountEurFailureReason
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd.Activation.FailureReason as MoneyAccountUsdFailureReason
 import com.tangem.domain.tangempay.model.MoneyAccountActivationState
 import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
+import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState
 import com.tangem.domain.tangempay.model.TangemPayCustomerState
+import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.utils.TangemPayCustomerStateConverter
 
-class ResolveMoneyAccountStatusFromSummaryUseCase {
+class ResolveMoneyAccountStatusFromSummaryUseCase(
+    private val orderRepository: TangemPayOrderRepository,
+) {
 
-    operator fun invoke(summary: CustomerSummary, currency: MoneyAccountCurrency): MoneyAccountStatusValue? {
+    suspend operator fun invoke(
+        userWalletId: UserWalletId,
+        summary: CustomerSummary,
+        currency: MoneyAccountCurrency,
+    ): MoneyAccountStatusValue? {
         val state = TangemPayCustomerStateConverter.convert(summary)
         return when (state) {
             TangemPayCustomerState.KycRequired,
@@ -36,6 +46,7 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
                     isFormer = true,
                 )
                 MoneyAccountCurrency.EUR -> eurAccount(
+                    userWalletId = userWalletId,
                     moneyAccount = state.moneyAccountEur,
                     paymentAccount = state.paymentAccount,
                     summary = summary,
@@ -50,6 +61,7 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
                     isFormer = false,
                 )
                 MoneyAccountCurrency.EUR -> eurAccount(
+                    userWalletId = userWalletId,
                     moneyAccount = state.moneyAccountEur,
                     paymentAccount = state.paymentAccount,
                     summary = summary,
@@ -98,7 +110,8 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
         }
     }
 
-    private fun eurAccount(
+    private suspend fun eurAccount(
+        userWalletId: UserWalletId,
         paymentAccount: PaymentAccountActivationState,
         moneyAccount: MoneyAccountEurActivationState?,
         summary: CustomerSummary,
@@ -125,7 +138,11 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
                 isFormer = isFormer,
             )
 
-            is MoneyAccountEurActivationState.Issuing -> eurIssuing(step = moneyAccount.step, summary = summary)
+            is MoneyAccountEurActivationState.Issuing -> eurIssuing(
+                userWalletId = userWalletId,
+                step = moneyAccount.step,
+                summary = summary,
+            )
 
             MoneyAccountEurActivationState.Deactivated,
             MoneyAccountEurActivationState.Completed,
@@ -133,38 +150,72 @@ class ResolveMoneyAccountStatusFromSummaryUseCase {
         }
     }
 
-    private fun eurIssuing(
+    private suspend fun eurIssuing(
+        userWalletId: UserWalletId,
         step: MoneyAccountEurActivationState.Issuing.Step,
         summary: CustomerSummary,
-    ): MoneyAccountStatusValue.Onboarding {
+    ): MoneyAccountStatusValue {
+        val orderId = summary.moneyAccountEur?.orderId
+
+        if (orderId == null) {
+            return activating(summary = summary, step = step.toActivatingStep())
+        }
+
         val action = when (step) {
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_ADDITIONAL_KYC -> {
                 RequiredAction.CompleteAdditionalKyc
             }
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_VERIFICATION_ACTION -> {
-                RequiredAction.CompleteVerification
+                val verificationUrl = getVerificationUrl(userWalletId = userWalletId, orderId = orderId)
+                if (verificationUrl == null) {
+                    return MoneyAccountStatusValue.Error.Unavailable
+                } else {
+                    RequiredAction.CompleteVerification(verificationUrl = verificationUrl)
+                }
             }
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_TERMS_ACCEPTANCE -> {
-                // TODO v_rodionov: #[REDACTED_TASK_KEY] pass terms documents from the order instead of an empty list
-                RequiredAction.AcceptTerms(termsDocuments = emptyList())
+                val termsDocuments = getTermsDocuments(userWalletId = userWalletId, orderId = orderId)
+                if (termsDocuments == null) {
+                    return MoneyAccountStatusValue.Error.Unavailable
+                } else {
+                    RequiredAction.AcceptTerms(termsDocuments = termsDocuments)
+                }
             }
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_WALLET_SIGNATURE -> RequiredAction.SignWalletMessage
             MoneyAccountEurActivationState.Issuing.Step.ISSUING,
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_DEPOSIT,
-            -> null
+            -> return activating(summary = summary, step = step.toActivatingStep())
         }
-        val orderId = summary.moneyAccountEur?.orderId
 
-        return if (action != null && orderId != null) {
-            MoneyAccountStatusValue.Onboarding.ActionRequired(
-                source = StatusSource.ACTUAL,
-                customerId = summary.customerId,
-                orderId = orderId,
-                action = action,
-            )
-        } else {
-            activating(summary = summary, step = step.toActivatingStep())
-        }
+        return MoneyAccountStatusValue.Onboarding.ActionRequired(
+            source = StatusSource.ACTUAL,
+            customerId = summary.customerId,
+            orderId = orderId,
+            action = action,
+        )
+    }
+
+    private suspend fun getTermsDocuments(userWalletId: UserWalletId, orderId: String): List<TermsDocument>? {
+        return getMoonpayOrderDetails(userWalletId = userWalletId, orderId = orderId)
+            ?.termsDocuments
+            ?.takeIf { it.isNotEmpty() }
+            ?.map { document ->
+                TermsDocument(id = document.id, displayName = document.displayName, url = document.url)
+            }
+    }
+
+    private suspend fun getVerificationUrl(userWalletId: UserWalletId, orderId: String): String? {
+        return getMoonpayOrderDetails(userWalletId = userWalletId, orderId = orderId)
+            ?.verificationUrl
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    private suspend fun getMoonpayOrderDetails(
+        userWalletId: UserWalletId,
+        orderId: String,
+    ): OrderDetails.AccountIssueBankingMoonpay? {
+        val order = orderRepository.getOrder(userWalletId = userWalletId, orderId = orderId).getOrNull()
+        return order?.details as? OrderDetails.AccountIssueBankingMoonpay
     }
 
     private fun MoneyAccountEurActivationState.Issuing.Step.toActivatingStep(): ActivatingStep = when (this) {

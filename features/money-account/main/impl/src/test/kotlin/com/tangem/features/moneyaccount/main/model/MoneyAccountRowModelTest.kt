@@ -1,6 +1,8 @@
 package com.tangem.features.moneyaccount.main.model
 
+import arrow.core.Either
 import arrow.core.left
+import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -9,6 +11,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModalContentUM
@@ -35,6 +38,8 @@ import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUseCase
+import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
@@ -46,6 +51,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.coVerifyOrder
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.flow.flowOf
@@ -56,8 +62,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MoneyAccountRowModelTest {
 
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier = mockk()
@@ -67,6 +77,8 @@ internal class MoneyAccountRowModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val router: Router = mockk(relaxUnitFun = true)
     private val callback: MoneyAccountRowComponent.ModelCallback = mockk(relaxUnitFun = true)
+    private val urlOpener: UrlOpener = mockk(relaxUnitFun = true)
+    private val completeMoneyAccountVerificationUseCase: CompleteMoneyAccountVerificationUseCase = mockk()
 
     private val userWalletId = UserWalletId(stringValue = "0123456789ABCDEF")
 
@@ -80,6 +92,8 @@ internal class MoneyAccountRowModelTest {
             analyticsEventHandler,
             router,
             callback,
+            urlOpener,
+            completeMoneyAccountVerificationUseCase,
         )
     }
 
@@ -158,7 +172,11 @@ internal class MoneyAccountRowModelTest {
         val model = createModel(scope = this)
 
         // Act
-        model.onMoneyAccountCompleteVerificationClicked()
+        model.onMoneyAccountCompleteVerificationClicked(
+            userWalletId = userWalletId,
+            orderId = ORDER_ID,
+            verificationUrl = VERIFICATION_URL,
+        )
 
         // Assert
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
@@ -185,13 +203,47 @@ internal class MoneyAccountRowModelTest {
         val model = createModel(scope = this)
 
         // Act
-        model.onMoneyAccountCompleteVerificationClicked()
+        model.onMoneyAccountCompleteVerificationClicked(
+            userWalletId = userWalletId,
+            orderId = ORDER_ID,
+            verificationUrl = VERIFICATION_URL,
+        )
 
         // Assert
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
         val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
         assertThat(content.title)
             .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideCompleteVerificationResults")
+    fun `GIVEN action required modal WHEN provide information clicked THEN verification completed and url opened`(
+        result: Either<TangemPayApiError, Unit>,
+    ) = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        coEvery { completeMoneyAccountVerificationUseCase(userWalletId, ORDER_ID) } returns result
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+        model.onMoneyAccountCompleteVerificationClicked(
+            userWalletId = userWalletId,
+            orderId = ORDER_ID,
+            verificationUrl = VERIFICATION_URL,
+        )
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val provideInformationButton = (message.captured as ModalMessage).messageModalUM.buttons.single()
+
+        // Act
+        provideInformationButton.onClick { }
+        advanceUntilIdle()
+
+        // Assert
+        coVerifyOrder {
+            completeMoneyAccountVerificationUseCase(userWalletId = userWalletId, orderId = ORDER_ID)
+            urlOpener.openUrl(VERIFICATION_URL)
+        }
         model.onDestroy()
     }
 
@@ -384,6 +436,11 @@ internal class MoneyAccountRowModelTest {
         model.onDestroy()
     }
 
+    private fun provideCompleteVerificationResults(): List<Either<TangemPayApiError, Unit>> = listOf(
+        Unit.right(),
+        TangemPayApiError.ServerUnavailable.left(),
+    )
+
     private fun accountStatusList(vararg statuses: AccountStatus): AccountStatusList = mockk {
         every { accountStatuses } returns statuses.toList()
     }
@@ -431,11 +488,15 @@ internal class MoneyAccountRowModelTest {
             paySupportRouting = PaySupportRouting(),
             analyticsEventHandler = analyticsEventHandler,
             router = router,
+            urlOpener = urlOpener,
+            completeMoneyAccountVerificationUseCase = completeMoneyAccountVerificationUseCase,
         )
     }
 
     private companion object {
         const val CUSTOMER_ID = "id"
         const val SUPPORT_ADDRESS = "support@tangem.com"
+        const val ORDER_ID = "order-1"
+        const val VERIFICATION_URL = "https://www.moonpay.com/verify"
     }
 }

@@ -9,6 +9,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
@@ -31,6 +32,7 @@ import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUseCase
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
@@ -42,6 +44,9 @@ import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountCurrenc
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockConverter
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockIntents
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.coroutines.JobHolder
+import com.tangem.utils.coroutines.saveIn
+import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +69,8 @@ internal class MoneyAccountRowModel @Inject constructor(
     private val paySupportRouting: PaySupportRouting,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val router: Router,
+    private val urlOpener: UrlOpener,
+    private val completeMoneyAccountVerificationUseCase: CompleteMoneyAccountVerificationUseCase,
 ) : Model(),
     MoneyAccountMainBlockIntents,
     MoneyAccountActivationComponent.ModelCallback,
@@ -73,6 +80,7 @@ internal class MoneyAccountRowModel @Inject constructor(
     private val states = mutableMapOf<UserWalletId, StateFlow<MoneyAccountMainUM>>()
     private val currencyRowStates = mutableMapOf<UserWalletId, StateFlow<MoneyAccountCurrencyRowUM>>()
     private val appearance = MoneyAccountCurrencyAppearanceConverter().convert(params.currency)
+    private val completeVerificationJobHolder = JobHolder()
 
     val bottomSheetNavigation = SlotNavigation<MoneyAccountRowSheetConfig>()
 
@@ -125,8 +133,25 @@ internal class MoneyAccountRowModel @Inject constructor(
         uiMessageSender.send(modal)
     }
 
-    override fun onMoneyAccountCompleteVerificationClicked() {
-        showActionRequiredModal(onProvideInformationClick = {})
+    override fun onMoneyAccountCompleteVerificationClicked(
+        userWalletId: UserWalletId,
+        orderId: String,
+        verificationUrl: String,
+    ) {
+        showActionRequiredModal(
+            onProvideInformationClick = {
+                completeVerification(userWalletId = userWalletId, orderId = orderId, verificationUrl = verificationUrl)
+            },
+        )
+    }
+
+    private fun completeVerification(userWalletId: UserWalletId, orderId: String, verificationUrl: String) {
+        if (completeVerificationJobHolder.isActive) return
+
+        modelScope.launch {
+            completeMoneyAccountVerificationUseCase(userWalletId = userWalletId, orderId = orderId)
+            urlOpener.openUrl(verificationUrl)
+        }.saveIn(completeVerificationJobHolder)
     }
 
     override fun onMoneyAccountCompleteAdditionalKycClicked(userWalletId: UserWalletId) {

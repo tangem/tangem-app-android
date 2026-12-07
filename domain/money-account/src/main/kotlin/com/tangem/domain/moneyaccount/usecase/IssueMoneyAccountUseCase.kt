@@ -23,10 +23,9 @@ class IssueMoneyAccountUseCase(
     suspend operator fun invoke(
         userWalletId: UserWalletId,
         currency: MoneyAccountCurrency,
-    ): Either<IssueMoneyAccountError, Unit> =
-        issue(userWalletId, currency).onRight {
-            appCoroutineScope.launch { pollTangemPayAccountStatusesUseCase(userWalletId).collect() }
-        }
+    ): Either<IssueMoneyAccountError, Unit> = issue(userWalletId, currency).onRight {
+        appCoroutineScope.launch { pollTangemPayAccountStatusesUseCase(userWalletId).collect() }
+    }
 
     private suspend fun issue(
         userWalletId: UserWalletId,

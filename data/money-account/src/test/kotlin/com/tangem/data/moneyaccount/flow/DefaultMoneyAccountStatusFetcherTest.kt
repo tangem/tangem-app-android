@@ -101,9 +101,9 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             getMoneyAccountBalanceUseCase(USER_WALLET_ID, any(), cryptoCurrency)
         } returns IllegalStateException().left()
         coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH) } returns summary.right()
-        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.USD) } returns null
-        every {
-            resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.EUR)
+        coEvery { resolveMoneyAccountStatusFromSummaryUseCase(USER_WALLET_ID, summary, MoneyAccountCurrency.USD) } returns null
+        coEvery {
+            resolveMoneyAccountStatusFromSummaryUseCase(USER_WALLET_ID, summary, MoneyAccountCurrency.EUR)
         } returns MoneyAccountStatusValue.Empty
         coEvery { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) } returns true.right()
         coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo().right()
@@ -120,7 +120,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             customerId = CUSTOMER_ID,
             step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
         )
-        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.USD) } returns resolved
+        coEvery { resolveMoneyAccountStatusFromSummaryUseCase(USER_WALLET_ID, summary, MoneyAccountCurrency.USD) } returns resolved
 
         // Act
         fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
@@ -139,7 +139,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             orderId = ORDER_ID,
             action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(termsDocuments = emptyList()),
         )
-        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.EUR) } returns resolved
+        coEvery { resolveMoneyAccountStatusFromSummaryUseCase(USER_WALLET_ID, summary, MoneyAccountCurrency.EUR) } returns resolved
 
         // Act
         fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
@@ -156,7 +156,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         model: EurOpenedAccountModel,
     ) = runTest {
         // Arrange
-        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.USD) } returns activating()
+        coEvery { resolveMoneyAccountStatusFromSummaryUseCase(USER_WALLET_ID, summary, MoneyAccountCurrency.USD) } returns activating()
         stubEurOpened()
         coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo(
             eurAccountStatus = model.eurAccountStatus,
@@ -241,7 +241,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
 
         // Assert
         verifyStored(MoneyAccountStatusValue.Empty)
-        coVerify(exactly = 0) { resolveMoneyAccountStatusFromSummaryUseCase(any(), any()) }
+        coVerify(exactly = 0) { resolveMoneyAccountStatusFromSummaryUseCase(any(), any(), any()) }
         coVerify(exactly = 0) { onboardingRepository.getCustomerInfo(any()) }
     }
 
@@ -788,7 +788,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
     }
 
     private fun stubEurOpened() {
-        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.EUR) } returns null
+        coEvery { resolveMoneyAccountStatusFromSummaryUseCase(USER_WALLET_ID, summary, MoneyAccountCurrency.EUR) } returns null
         every { moneyAccountCurrencyFactory.create(USER_WALLET_ID, MoneyAccountCurrency.EUR) } returns eurCryptoCurrency
         coEvery { contributionsFetcher.fetch(USER_WALLET_ID, eurCryptoCurrency) } returns Unit
         coEvery {
