@@ -51,10 +51,13 @@ internal class MoneyAccountBankDetailsAnalytics(
     private fun RequisiteField.toFieldName(): String = when (this) {
         RequisiteField.ACCOUNT_NUMBER -> "account_number"
         RequisiteField.CLABE -> "clabe"
+        RequisiteField.IBAN -> "iban"
+        RequisiteField.BIC -> "bic"
         RequisiteField.ROUTING_NUMBER -> "routing_number"
         RequisiteField.BENEFICIARY_NAME -> "beneficiary"
         RequisiteField.BENEFICIARY_ADDRESS -> "beneficiary_address"
         RequisiteField.BANK_NAME -> "bank_name"
         RequisiteField.BANK_ADDRESS -> "bank_address"
+        RequisiteField.PAYMENT_REFERENCE -> "payment_reference"
     }
 }

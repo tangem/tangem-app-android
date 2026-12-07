@@ -60,7 +60,7 @@ internal val personalFormValues: Map<BankWithdrawFormField, String> = mapOf(
 )
 
 internal fun paymentToken(
-    networkId: String = "polygon",
+    networkId: String = "polygon-pos",
     networkName: String = "Polygon",
     contractAddress: String = USDC_POLYGON,
     symbol: String = "USDC",

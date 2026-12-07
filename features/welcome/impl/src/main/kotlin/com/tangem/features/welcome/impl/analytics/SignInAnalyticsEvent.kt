@@ -1,4 +1,4 @@
-package com.tangem.core.analytics.models.event
+package com.tangem.features.welcome.impl.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -6,30 +6,26 @@ import com.tangem.core.analytics.models.CriticalEvent
 import com.tangem.core.analytics.models.MobileContextExcluded
 import com.tangem.core.analytics.models.TrackingContextExcludedEvent
 
-sealed class SignIn(
+internal sealed class SignInAnalyticsEvent(
     event: String,
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = "Sign In", event = event, params = params) {
 
-    /**
-     * Tracks the user landing on the app's sign-in screen when a saved card exists.
-     */
-    class ScreenOpened(walletsCount: Int) : SignIn(
+    /** Tracks the user landing on the app's sign-in screen when a saved card exists. */
+    class ScreenOpened(walletsCount: Int) : SignInAnalyticsEvent(
         event = "Sign In Screen Opened",
-        params = mapOf(
-            AnalyticsParam.WALLETS_COUNT to walletsCount.toString(),
-        ),
+        params = mapOf(AnalyticsParam.WALLETS_COUNT to walletsCount.toString()),
     ), CriticalEvent, TrackingContextExcludedEvent
 
-    class ButtonBiometricSignIn : SignIn(event = "Button - Biometric Sign In")
+    class ButtonBiometricSignIn : SignInAnalyticsEvent(event = "Button - Biometric Sign In")
 
     class ButtonUnlockAllWithBiometric :
-        SignIn(event = "Button - Unlock All With Biometric"),
+        SignInAnalyticsEvent(event = "Button - Unlock All With Biometric"),
         MobileContextExcluded
 
     data class ErrorBiometricUpdated(
         val isFromUnlockAll: Boolean,
-    ) : SignIn(event = "Error - Biometric Updated"), TrackingContextExcludedEvent {
+    ) : SignInAnalyticsEvent(event = "Error - Biometric Updated"), TrackingContextExcludedEvent {
 
         override val isTrackingContextExcluded: Boolean
             get() = isFromUnlockAll
@@ -38,7 +34,7 @@ sealed class SignIn(
     class ButtonWallet(
         signInType: AnalyticsParam.SignInType,
         walletsCount: Int,
-    ) : SignIn(
+    ) : SignInAnalyticsEvent(
         event = "Button - Wallet",
         params = buildMap {
             put(AnalyticsParam.WALLETS_COUNT, walletsCount.toString())
@@ -47,11 +43,9 @@ sealed class SignIn(
     )
 
     class ButtonAddWallet(
-        val sources: AnalyticsParam.ScreensSources,
-    ) : SignIn(
+        source: AnalyticsParam.ScreensSources,
+    ) : SignInAnalyticsEvent(
         event = "Button - Add Wallet",
-        params = mapOf(
-            AnalyticsParam.SOURCE to sources.value,
-        ),
+        params = mapOf(AnalyticsParam.SOURCE to source.value),
     ), TrackingContextExcludedEvent
 }

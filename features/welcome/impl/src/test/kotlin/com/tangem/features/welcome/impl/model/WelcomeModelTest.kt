@@ -1,6 +1,7 @@
 package com.tangem.features.welcome.impl.model
 
 import arrow.core.Either
+import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
@@ -8,7 +9,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.SignIn
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -30,6 +30,7 @@ import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.utils.UserWalletsFetcher
+import com.tangem.features.welcome.impl.analytics.SignInAnalyticsEvent
 import com.tangem.features.welcome.impl.ui.state.WelcomeUM
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.core.getEmittedValues
@@ -108,6 +109,36 @@ internal class WelcomeModelTest {
     }
 
     @Test
+    fun `GIVEN saved wallets WHEN model created THEN screen opened sent with the wallet count`() = runTest {
+        // Act
+        val model = createModel()
+
+        // Assert
+        assertThat(sentEvents).containsExactly(SignInAnalyticsEvent.ScreenOpened(walletsCount = 1))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN biometric unlock cancelled WHEN unlock with biometric clicked THEN the button event is sent`() =
+        runTest {
+            // Arrange
+            coEvery { canUseBiometryUseCase.strict() } returns true
+            coEvery { walletsRepository.useBiometricAuthentication() } returns true
+            coEvery { userWalletsListRepository.unlockAllWallets() } returns UnlockWalletError.UserCancelled.left()
+            val model = createModel()
+            sentEvents.clear()
+
+            // Act
+            model.selectWalletState().onUnlockWithBiometricClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sentEvents).containsExactly(SignInAnalyticsEvent.ButtonUnlockAllWithBiometric())
+            coVerify(exactly = 2) { userWalletsListRepository.unlockAllWallets() }
+            model.onDestroy()
+        }
+
+    @Test
     fun `GIVEN wallet selection WHEN add wallet clicked THEN the add wallet sheet is requested`() =
         runTest {
             // Arrange
@@ -121,7 +152,8 @@ internal class WelcomeModelTest {
 
             // Assert
             assertThat(sheetRequests).containsExactly(Unit)
-            assertThat(sentEvents).containsExactly(SignIn.ButtonAddWallet(AnalyticsParam.ScreensSources.SignIn))
+            assertThat(sentEvents)
+                .containsExactly(SignInAnalyticsEvent.ButtonAddWallet(AnalyticsParam.ScreensSources.SignIn))
             coVerify(exactly = 0) { scanCardProcessor.scan(any()) }
             model.onDestroy()
         }
@@ -196,7 +228,7 @@ internal class WelcomeModelTest {
 
             // Assert
             coVerify(exactly = 1) { nonBiometricUnlockWalletUseCase(walletId, AnalyticsParam.ScreensSources.SignIn) }
-            assertThat(sentEvents.filterIsInstance<SignIn.ButtonWallet>()).hasSize(1)
+            assertThat(sentEvents.filterIsInstance<SignInAnalyticsEvent.ButtonWallet>()).hasSize(1)
             model.onDestroy()
         }
 
@@ -308,6 +340,7 @@ internal class WelcomeModelTest {
             scanCardProcessor = scanCardProcessor,
             messageSender = uiMessageSender,
             addressSyncAvailability = addressSyncAvailability,
+            unlockWalletErrorHandler = mockk(relaxed = true),
         )
         advanceUntilIdle()
         return model

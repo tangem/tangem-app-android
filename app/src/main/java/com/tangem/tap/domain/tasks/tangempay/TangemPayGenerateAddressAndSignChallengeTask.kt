@@ -58,11 +58,11 @@ class TangemPayGenerateAddressAndSignChallengeTask @Inject constructor(
         }
         val address = TangemPayUtilities.generateAddressFromExtendedKey(extendedPublicKey = customerWalletKey)
 
-        val moneyAccountKey = when (
-            val derivationResult = runDerivationTask(session, publicKey, TangemPayUtilities.moneyAccountDerivationPath)
-        ) {
-            is CompletionResult.Failure<*> -> return CompletionResult.Failure(derivationResult.error)
-            is CompletionResult.Success<ExtendedPublicKey> -> derivationResult.data
+        val moneyAccountKeys = TangemPayUtilities.moneyAccountDerivationPaths.associateWith { derivationPath ->
+            when (val derivationResult = runDerivationTask(session, publicKey, derivationPath)) {
+                is CompletionResult.Failure<*> -> return CompletionResult.Failure(derivationResult.error)
+                is CompletionResult.Success<ExtendedPublicKey> -> derivationResult.data
+            }
         }
 
         val userWalletId = UserWalletIdBuilder.walletPublicKey(publicKey)
@@ -99,11 +99,7 @@ class TangemPayGenerateAddressAndSignChallengeTask @Inject constructor(
                     customerWalletAddress = address,
                     authTokens = authTokens,
                 ),
-                moneyAccountDerivedKeys = mapOf(
-                    publicKey.toMapKey() to ExtendedPublicKeysMap(
-                        mapOf(TangemPayUtilities.moneyAccountDerivationPath to moneyAccountKey),
-                    ),
-                ),
+                moneyAccountDerivedKeys = mapOf(publicKey.toMapKey() to ExtendedPublicKeysMap(moneyAccountKeys)),
             ),
         )
     }

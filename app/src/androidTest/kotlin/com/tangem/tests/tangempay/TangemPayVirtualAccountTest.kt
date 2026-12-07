@@ -60,6 +60,7 @@ class TangemPayVirtualAccountTest : BaseTestCase() {
     private val bankCredentialsScenario = "tangem_pay_bank_credentials"
     private val bankCredentialsSuccessState = "Started"
     private val bankCredentialsErrorState = "Error"
+    private val bankCredentialsNoDepositLimitState = "NoDepositLimit"
 
     private val bankCredentialsEndpointPattern = "/bff-v2/v1/account/bank-credentials/mock-va-product-id"
 
@@ -410,6 +411,48 @@ class TangemPayVirtualAccountTest : BaseTestCase() {
                     "Retry should request $bankCredentialsEndpointPattern again",
                     credentialsRequestsAfter > credentialsRequestsBefore,
                 )
+            }
+        }
+    }
+
+    @AllureId("13993")
+    @DisplayName("Tangem Pay: virtual account details hide the daily deposit limit without deposit_limit")
+    @Test
+    fun virtualAccountRequisitesHideDailyDepositLimitTest() {
+        setupHooks(
+            additionalBeforeSection = {
+                setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_SCENARIO, eligibilityState)
+                setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_CHANNELS_SCENARIO, channelsVirtualAccountState)
+                setWireMockScenarioState(balanceScenario, balanceInitialState)
+                setWireMockScenarioState(historyScenario, historyInitialState)
+                setWireMockScenarioState(feesScenario, feesBothState)
+                setWireMockScenarioState(accountScenario, accountActiveState)
+                setWireMockScenarioState(bankCredentialsScenario, bankCredentialsNoDepositLimitState)
+            }
+        ).run {
+            step("Open Tangem Pay payment account") { openTangemPay() }
+            step("Open the virtual account banking details") { openTangemPayVirtualAccountRequisites() }
+            step("Assert banking details match the bank-credentials response") {
+                assertVirtualAccountRequisite(
+                    field = VirtualAccountRequisitesBottomSheetPageObject.ACCOUNT_NUMBER,
+                    expectedValue = expectedAccountNumber,
+                )
+                assertVirtualAccountRequisite(
+                    field = VirtualAccountRequisitesBottomSheetPageObject.ROUTING_NUMBER,
+                    expectedValue = expectedRoutingNumber,
+                )
+            }
+            step("Assert 'Limitations' block is not displayed") {
+                onVirtualAccountRequisitesBottomSheet { limitationsTitle.assertDoesNotExist() }
+            }
+            step("Assert 'Daily deposits' row is not displayed") {
+                onVirtualAccountRequisitesBottomSheet { depositLimitTitle.assertDoesNotExist() }
+            }
+            step("Assert daily deposit limit hint is not displayed") {
+                onVirtualAccountRequisitesBottomSheet { depositLimitSubtitle.assertDoesNotExist() }
+            }
+            step("Assert '$dailyDepositLimit' is not displayed") {
+                onVirtualAccountRequisitesBottomSheet { textContaining(dailyDepositLimit).assertDoesNotExist() }
             }
         }
     }

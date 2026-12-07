@@ -13,6 +13,7 @@ import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.TangemPayInitialCredentials
+import com.tangem.domain.tangempay.model.TangemPayInitialData
 import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
@@ -23,6 +24,8 @@ interface OnboardingRepository {
     suspend fun isTangemPayInitialDataProduced(userWalletId: UserWalletId): Boolean
 
     suspend fun produceInitialData(userWalletId: UserWalletId)
+
+    suspend fun storeInitialData(userWalletId: UserWalletId, initialData: TangemPayInitialData)
 
     suspend fun storeInitialCredentials(userWalletId: UserWalletId, initialCredentials: TangemPayInitialCredentials)
 

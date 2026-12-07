@@ -79,9 +79,9 @@ internal class YieldModePromoBottomSheetModelTest {
             pluralReference(R.plurals.yield_module_main_promo_tokens_count, count = 36, formatArgs = wrappedList(36)),
         )
         assertThat(state.tokenIconUrls).containsExactly(
-            "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/tether.png",
             "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/usd-coin.png",
             "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/dai.png",
+            "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/tether.png",
         ).inOrder()
         model.onDestroy()
     }

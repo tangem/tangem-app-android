@@ -110,7 +110,7 @@ internal class JointSendDelegateTest {
             currencyStatus = coinStatus(BigDecimal.TEN),
             amount = BigDecimal.ONE,
             destinationUM = createDestinationContent(),
-            feeToken = null,
+            feeTokenStatus = null,
         )
 
         // Assert
@@ -144,7 +144,7 @@ internal class JointSendDelegateTest {
                 currencyStatus = coinStatus(BigDecimal.TEN),
                 amount = BigDecimal.ONE,
                 destinationUM = DestinationUM.Empty(),
-                feeToken = null,
+                feeTokenStatus = null,
             )
 
             // Assert
@@ -451,7 +451,7 @@ internal class JointSendDelegateTest {
             currencyStatus = usdcStatus(BigDecimal.TEN),
             amount = BigDecimal.ONE,
             destinationUM = createDestinationContent(),
-            feeToken = fixtureUsdc,
+            feeTokenStatus = usdcStatus(BigDecimal.TEN),
         )
 
         // Assert
@@ -493,7 +493,7 @@ internal class JointSendDelegateTest {
             currencyStatus = usdcStatus(balance = BigDecimal.TEN, yieldSupply = ACTIVE_YIELD_SUPPLY),
             amount = BigDecimal.ONE,
             destinationUM = createDestinationContent(),
-            feeToken = null,
+            feeTokenStatus = null,
         )
 
         // Assert
@@ -516,7 +516,7 @@ internal class JointSendDelegateTest {
             currencyStatus = usdcStatus(balance = BigDecimal.TEN, yieldSupply = ACTIVE_YIELD_SUPPLY),
             amount = BigDecimal.ONE,
             destinationUM = createDestinationContent(),
-            feeToken = null,
+            feeTokenStatus = null,
         )
 
         // Assert
@@ -565,6 +565,73 @@ internal class JointSendDelegateTest {
         assertThat(actual.leftOrNull()).isInstanceOf(GetFeeError.DataError::class.java)
         coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
     }
+
+    @Test
+    fun `GIVEN a fee token in Yield Mode WHEN the operation is created THEN the fee is withdrawn from its module`() =
+        runTest {
+            // Arrange
+            val account = jointAccount()
+            val gasToken = USDC_GAS_TOKEN
+            coEvery {
+                gasTokenResolver.resolve(fixtureCoin.network, fixtureUsdc.contractAddress, fixtureUsdc.id.rawCurrencyId)
+            } returns gasToken.right()
+            coEvery { networkReader.getYieldModuleAddress(userWalletId, fixtureCoin.network) } returns
+                FIXTURE_MODULE.right()
+            val prepared = prepared(verdict = JointOperationBlockaidGate.Verdict.Safe)
+            coEvery {
+                createJointOperationUseCase.prepare(account, fixtureCoin.network, any(), gasToken, FIXTURE_MODULE)
+            } returns prepared.right()
+
+            // Act
+            val actual = delegate.prepareOperation(
+                account = account,
+                currencyStatus = coinStatus(BigDecimal.TEN),
+                amount = BigDecimal.ONE,
+                destinationUM = createDestinationContent(),
+                feeTokenStatus = usdcStatus(balance = BigDecimal.TEN, yieldSupply = ACTIVE_YIELD_SUPPLY),
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(prepared.right())
+            coVerify(exactly = 1) {
+                createJointOperationUseCase.prepare(account, fixtureCoin.network, any(), gasToken, FIXTURE_MODULE)
+            }
+        }
+
+    @Test
+    fun `GIVEN a fee token in Yield Mode WHEN the extended fee is loaded THEN the withdraw is part of the fee`() =
+        runTest {
+            // Arrange
+            val coinSafeTx = createSafeTx()
+            val tokenSafeTx = coinSafeTx.copy(
+                safeTxGas = coinSafeTx.safeTxGas + BigInteger.valueOf(90_000),
+                gasPrice = BigInteger.valueOf(120),
+                gasToken = fixtureUsdc.contractAddress,
+            )
+            coEvery { gasBuilder.build(userWalletId, fixtureUsdc.network, any(), SafeGasToken.Coin) } returns
+                coinSafeTx.right()
+            coEvery {
+                gasTokenResolver.resolve(fixtureUsdc.network, fixtureUsdc.contractAddress, fixtureUsdc.id.rawCurrencyId)
+            } returns USDC_GAS_TOKEN.right()
+            coEvery { networkReader.getYieldModuleAddress(userWalletId, fixtureUsdc.network) } returns
+                FIXTURE_MODULE.right()
+            coEvery {
+                gasBuilder.buildWithFeeWithdraw(userWalletId, fixtureUsdc.network, any(), USDC_GAS_TOKEN, FIXTURE_MODULE)
+            } returns tokenSafeTx.right()
+
+            // Act
+            val actual = loadFeeExtended(
+                feeCurrencyStatus = usdcStatus(balance = BigDecimal("1000"), yieldSupply = ACTIVE_YIELD_SUPPLY),
+            )
+
+            // Assert
+            val expectedFee = JointSendFeeConverter(
+                network = fixtureUsdc.network,
+                feeToken = fixtureUsdc,
+                gasToken = USDC_GAS_TOKEN,
+            ).convert(tokenSafeTx)
+            assertThat(actual.getOrNull()?.transactionFee).isEqualTo(expectedFee)
+        }
 
     private fun stubYieldSend(): JointYieldIntent.Send {
         val intent = JointYieldIntent.Send(

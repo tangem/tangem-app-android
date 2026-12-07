@@ -106,7 +106,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
     private val moneyTokenRecentsFlow = MutableStateFlow<List<RecentTokenTransfer>>(emptyList())
     private val opened = mutableListOf<Pair<BankWithdrawEntry, StateFlow<BankWithdrawOptions>>>()
 
-    private val moneySourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID)
+    private val moneySourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD)
 
     private val loadFailure: Either<BankOfframpError, RecentBankAccounts> =
         BankOfframpError.Unknown(cause = null).left()
@@ -138,7 +138,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         moneyTokenRecentsFlow.value = emptyList()
         opened.clear()
         every { currencyFactory.create(userWalletId) } returns token
-        every { moneyCurrencyFactory.create(userWalletId) } returns moneyToken
+        every { moneyCurrencyFactory.create(userWalletId, USD) } returns moneyToken
         coEvery { withdrawRepository.hasWithdrawOrder(userWalletId) } returns false
         coEvery { getRecentBankAccountsUseCase(userWalletId, any()) } returns recentBankAccounts().right()
         coEvery { getBankOfframpOptionsUseCase(userWalletId, any()) } returns offrampOptions().right()
@@ -440,7 +440,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 expectedProduct = TangemPayProduct.PAYMENT_ACCOUNT,
             ),
             ProductModel(
-                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID),
+                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD),
                 expectedProduct = TangemPayProduct.BANKING_ACCOUNT,
             ),
         )
@@ -603,7 +603,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             runTest {
                 // Arrange
                 val model = createModel(
-                    sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID),
+                    sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD),
                     dispatchers = createTestingCoroutineDispatcherProvider(),
                 )
                 model.onWithdrawSent()
@@ -628,14 +628,14 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 expectedHistoryReloads = 0,
             ),
             RefreshModel(
-                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID),
+                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD),
                 elapsedMillis = ON_CHAIN_REFRESH_DELAY_MILLIS - 1,
                 expectedPaymentRefreshes = 0,
                 expectedMoneyRefreshes = 0,
                 expectedHistoryReloads = 0,
             ),
             RefreshModel(
-                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID),
+                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD),
                 elapsedMillis = ON_CHAIN_REFRESH_DELAY_MILLIS,
                 expectedPaymentRefreshes = 0,
                 expectedMoneyRefreshes = 1,
@@ -733,7 +733,9 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             )
             coEvery { getBankOfframpOptionsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
                 offrampOptions(destinations = listOf(offrampDestination(), spei)).right()
-            val model = createModel(sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID))
+            val model = createModel(
+                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD),
+            )
 
             // Act
             model.bankContent().toPersonalAccount.onClick()
@@ -757,7 +759,9 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         @Test
         fun `GIVEN money account with balance WHEN to personal account clicked THEN wizard opened with its USDC`() {
             // Arrange
-            val model = createModel(sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID))
+            val model = createModel(
+                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD),
+            )
 
             // Act
             model.bankContent().toPersonalAccount.onClick()
@@ -880,7 +884,9 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         @Test
         fun `GIVEN money account without bank transfer WHEN model created THEN no bank section and nothing requested`() {
             // Act
-            val model = createModel(sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = null))
+            val model = createModel(
+                sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = null, currency = USD),
+            )
 
             // Assert
             assertThat(model.uiState.value.bankSection).isNull()

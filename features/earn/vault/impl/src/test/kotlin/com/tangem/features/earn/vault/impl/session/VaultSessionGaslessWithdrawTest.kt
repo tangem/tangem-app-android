@@ -15,7 +15,6 @@ import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.models.paidIn
-import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
 import com.tangem.features.earn.product.api.session.EarnFeeSelection
 import com.tangem.features.earn.product.api.session.EarnFlowAction
 import com.tangem.features.earn.product.api.session.EarnSessionError
@@ -227,7 +226,7 @@ internal class VaultSessionGaslessWithdrawTest : VaultSessionTestBase() {
         val ref = (actual[1] as EarnSigningStep.Sent).ref
         assertThat(ref.id).isEqualTo(HASH)
         assertThat(actual).containsExactly(
-            EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
+            EarnSigningStep.AwaitingConfirmation(null, PARTIAL_WITHDRAW_TX),
             EarnSigningStep.Sent(ref),
             EarnSigningStep.Done(ref, withdrawingResult()),
         ).inOrder()
@@ -248,7 +247,7 @@ internal class VaultSessionGaslessWithdrawTest : VaultSessionTestBase() {
 
             // Assert
             assertThat(actual).containsExactly(
-                EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
+                EarnSigningStep.AwaitingConfirmation(null, PARTIAL_WITHDRAW_TX),
                 vaultOutcomeUnknown("withdraw-1"),
             ).inOrder()
             coVerify(exactly = 1) { vaultFetcher(any()) }

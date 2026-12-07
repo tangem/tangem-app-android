@@ -86,9 +86,9 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
         is BankWithdrawSourceAccount.Money -> account.productInstanceId != null
     }
 
-    private val cryptoCurrency: CryptoCurrency.Token = when (params.sourceAccount) {
+    private val cryptoCurrency: CryptoCurrency.Token = when (val account = params.sourceAccount) {
         is BankWithdrawSourceAccount.Payment -> tangemPayCurrencyFactory.create(params.userWalletId)
-        is BankWithdrawSourceAccount.Money -> moneyAccountCurrencyFactory.create(params.userWalletId)
+        is BankWithdrawSourceAccount.Money -> moneyAccountCurrencyFactory.create(params.userWalletId, account.currency)
     }
 
     private val umFactory = TangemPayWithdrawHubUMFactory(

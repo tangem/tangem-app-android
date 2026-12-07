@@ -2,6 +2,7 @@ package com.tangem.data.moneyaccount.converter
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -18,7 +19,7 @@ internal class MoneyAccountStatusValueDMConverterTest {
 
     private val cryptoCurrency: CryptoCurrency.Token = mockk()
     private val moneyAccountCurrencyFactory: MoneyAccountCurrencyFactory = mockk {
-        every { create(USER_WALLET_ID) } returns cryptoCurrency
+        every { create(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns cryptoCurrency
     }
 
     private val converter = MoneyAccountStatusValueDMConverter(
@@ -45,7 +46,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         )
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = converter.convert(active))
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = converter.convert(active),
+        )
 
         // Assert
         assertThat(restored).isEqualTo(active.copy(source = StatusSource.CACHE, isBankOfframpAvailable = null))
@@ -57,7 +62,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         val cached = MoneyAccountStatusValueDM.ActiveAccount(customerId = "customer-1", balance = null)
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(restored).isEqualTo(MoneyAccountStatusValue.Error.Unavailable)
@@ -74,7 +83,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
 
         // Act
         val cached = converter.convert(failed)
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(cached).isEqualTo(
@@ -92,7 +105,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         val cached = MoneyAccountStatusValueDM.Failed(customerId = "customer-1", reason = null)
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         val expected = MoneyAccountStatusValue.Onboarding.Failed(
@@ -115,7 +132,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
 
         // Act
         val cached = converter.convert(actionRequired)
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(cached).isEqualTo(
@@ -138,7 +159,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
 
         // Act
         val cached = converter.convert(notStarted)
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(cached).isEqualTo(MoneyAccountStatusValueDM.Empty)
@@ -159,7 +184,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
 
         // Act
         val cached = converter.convert(activating)
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(restored).isEqualTo(activating.copy(source = StatusSource.CACHE))
@@ -179,7 +208,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         )
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = converter.convert(active))
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = converter.convert(active),
+        )
 
         // Assert
         assertThat(restored).isEqualTo(active.copy(source = StatusSource.CACHE, error = null))
@@ -191,7 +224,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         val active = activeWithKycAdditionalInfoRequired()
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = converter.convert(active))
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = converter.convert(active),
+        )
 
         // Assert
         assertThat(restored).isEqualTo(active.copy(source = StatusSource.CACHE))

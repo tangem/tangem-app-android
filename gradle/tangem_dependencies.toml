@@ -14,7 +14,7 @@ tangemVico = "tangem-master-21"
 tangemHotSdk = "develop-557"
 
 #tangemHotSdk = "0.0.1" # Keep it! - used for local builds ^
-tangemUsedeskSdk = "main-13"
+tangemUsedeskSdk = "main-14"
 #tangemUsedeskSdk = "0.0.1" # Keep it! - used for local builds ^
 
 [libraries]

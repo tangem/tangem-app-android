@@ -48,6 +48,7 @@ dependencies {
     api(projects.domain.settings)
     api(projects.domain.socialLogin)
     api(projects.domain.staking)
+    implementation(projects.domain.tangempay)
     api(projects.domain.tokens)
     api(projects.domain.wallets)
     implementation(projects.domain.feedback.models)

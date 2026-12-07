@@ -28,6 +28,7 @@ dependencies {
 
     /** Features */
     implementation(projects.features.introduction.api)
+    implementation(projects.features.welcome.api)
     implementation(projects.features.jointAccount.api)
     implementation(projects.features.account.api)
     implementation(projects.features.feed.api)

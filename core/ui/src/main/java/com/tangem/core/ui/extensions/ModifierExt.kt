@@ -130,10 +130,10 @@ fun Modifier.dropWhenNoRoom(minRoom: Dp): Modifier {
     val minRoomPx = with(LocalDensity.current) { minRoom.roundToPx() }
 
     return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
         if (constraints.maxHeight < minRoomPx) {
             layout(width = 0, height = 0) {}
         } else {
-            val placeable = measurable.measure(constraints)
             layout(width = placeable.width, height = placeable.height) {
                 placeable.place(x = 0, y = 0)
             }

@@ -166,10 +166,21 @@ internal class OrderRequestConverterTest {
         ),
         ConvertModel(
             name = "banking account issue",
-            request = CustomerOrderRequest.AccountIssueBanking(
+            request = CustomerOrderRequest.AccountIssueBankingUsd(
                 depositCredentials = MoneyAccountDepositCredentials(address = DEPOSIT_ADDRESS, signature = SIGNATURE),
             ),
-            expected = OrderRequest.BankingAccountIssue(depositAddress = DEPOSIT_ADDRESS, signature = SIGNATURE),
+            expected = OrderRequest.RainBankingAccountIssue(depositAddress = DEPOSIT_ADDRESS, signature = SIGNATURE),
+        ),
+        ConvertModel(
+            name = "moonpay banking account issue",
+            request = CustomerOrderRequest.AccountIssueBankingEur(
+                depositCredentials = MoneyAccountDepositCredentials(address = DEPOSIT_ADDRESS, signature = SIGNATURE),
+            ),
+            expected = OrderRequest.MoonpayBankingAccountIssue(
+                depositAddress = DEPOSIT_ADDRESS,
+                signature = SIGNATURE,
+                specificationName = "SP_000013",
+            ),
         ),
     )
 

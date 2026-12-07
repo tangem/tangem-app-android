@@ -11,9 +11,9 @@ import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
-import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.extensions.TextReference
@@ -36,6 +36,7 @@ import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.ui.EarnHowItWorksUM
 import com.tangem.features.earn.api.ui.EarnRowInfoUM
 import com.tangem.features.earn.impl.R
+import com.tangem.features.earn.impl.VAULT_OFFER_ANALYTICS
 import com.tangem.features.earn.impl.analytics.EarnAddFundsSource
 import com.tangem.features.earn.impl.analytics.EarnInfoAnalyticsEvent
 import com.tangem.features.earn.impl.analytics.EarnPickerAnalyticsEvent
@@ -52,9 +53,11 @@ import com.tangem.features.earn.impl.overview.EarnProductsRegistry
 import com.tangem.features.earn.impl.overview.USER_WALLET_ID
 import com.tangem.features.earn.impl.widgets.calculator.EarnCalculatorComponent
 import com.tangem.features.earn.impl.widgets.calculator.EarnCalculatorSheetConfig
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
-import com.tangem.features.earn.product.api.navigation.EarnNavigator
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
+import com.tangem.features.earn.product.api.navigation.EarnNavigator
 import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
 import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnApyHistory
@@ -85,6 +88,7 @@ import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
@@ -1005,6 +1009,46 @@ internal class EarnInfoModelTest {
         }
 
         @Test
+        fun `GIVEN offer with params WHEN shown, period changed and Withdraw clicked THEN every Info event carries them`() =
+            runTest {
+                // Arrange
+                product = InfoProduct(
+                    delegate = createFakeEarnProduct(FakeEarnProductPreset.Lending),
+                    initialState = knownState(),
+                    offerParams = VAULT_OFFER_ANALYTICS.params,
+                )
+                coEvery { usdValuation.bucket(ethereum, any()) } returns null
+                val model = createModel()
+                advanceUntilIdle()
+
+                // Act
+                model.onPeriodChange(EarnPeriod(id = "3m", label = stringReference("3M")))
+                requireNotNull(model.uiState.value).secondary.first().onClick()
+
+                // Assert
+                verifyOrder {
+                    analyticsEventHandler.send(
+                        EarnInfoAnalyticsEvent.InfoScreenOpened(
+                            category = "ETH Lending",
+                            source = EarnEntrySource.TokenPage,
+                            positionBucket = null,
+                            earnedBucket = null,
+                            currentApy = "5.50",
+                        ).withOfferParams(VAULT_OFFER_ANALYTICS),
+                    )
+                    analyticsEventHandler.send(
+                        EarnInfoAnalyticsEvent.ChartPeriod(category = "ETH Lending", period = "3M")
+                            .withOfferParams(VAULT_OFFER_ANALYTICS),
+                    )
+                    analyticsEventHandler.send(
+                        EarnInfoAnalyticsEvent.InfoScreenAction(category = "ETH Lending", action = InfoAction.Withdraw)
+                            .withOfferParams(VAULT_OFFER_ANALYTICS),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN shown WHEN onPeriodChange 3m THEN Chart Period 3M`() = runTest {
             // Arrange
             val model = createModel()
@@ -1640,7 +1684,11 @@ internal class EarnInfoModelTest {
         initialState: EarnProductState,
         private val customState: Flow<EarnProductState>? = null,
         override val hasVariants: Boolean = false,
+        private val offerParams: Map<String, String> = emptyMap(),
     ) : EarnProduct by delegate {
+
+        override fun analytics(params: EarnProduct.Params): EarnProductAnalytics =
+            delegate.analytics.copy(params = offerParams)
 
         val stateFlow = MutableStateFlow(initialState)
 

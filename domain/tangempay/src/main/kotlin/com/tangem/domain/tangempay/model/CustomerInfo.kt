@@ -30,11 +30,6 @@ data class CustomerInfo(
     /** Transitional single-card accessor — returns the first card, or null if none. */
     val cardInfo: CardInfo? get() = cards.firstOrNull()
 
-    val paymentAccountProductInstance: ProductInstance?
-        get() = productInstances.firstOrNull { product ->
-            product.specificationDataType == ProductInstance.SpecificationDataType.CARD
-        }
-
     val virtualAccountProductInstance: ProductInstance?
         get() = productInstances.firstOrNull { product ->
             product.specificationDataType == ProductInstance.SpecificationDataType.ACCOUNT &&

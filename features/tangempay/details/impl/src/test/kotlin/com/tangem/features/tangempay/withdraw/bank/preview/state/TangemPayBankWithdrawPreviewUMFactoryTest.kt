@@ -8,6 +8,7 @@ import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
@@ -381,7 +382,11 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             ),
         ),
         FromModel(
-            account = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"),
+            account = BankWithdrawSourceAccount.Money(
+                userWalletId,
+                productInstanceId = "instance-1",
+                currency = MoneyAccountCurrency.USD,
+            ),
             expected = BankWithdrawFromUM(
                 title = resourceReference(R.string.money_account_main_name),
                 icon = AccountIconUM.Money,
@@ -909,6 +914,10 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     )
 
     private companion object {
-        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(
+            UserWalletId("011"),
+            productInstanceId = "instance-1",
+            currency = MoneyAccountCurrency.USD,
+        )
     }
 }

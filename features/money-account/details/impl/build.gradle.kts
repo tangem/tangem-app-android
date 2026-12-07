@@ -31,6 +31,7 @@ dependencies {
     implementation(projects.domain.moneyAccount)
     api(projects.domain.moneyAccount.models)
     implementation(projects.domain.txhistory)
+    implementation(projects.domain.txhistory.models)
     implementation(projects.domain.tangempay)
     implementation(projects.domain.tangempay.models)
     implementation(projects.domain.wallets)

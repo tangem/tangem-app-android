@@ -160,7 +160,7 @@ internal class EarnOfferEntryModelTest {
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         paramsContainer = MutableParamsContainer(value = type),
         router = router,
-        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
+        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler, mockk(relaxed = true)),
         getBestEarnOfferUseCase = getBestEarnOfferUseCase,
     )
 

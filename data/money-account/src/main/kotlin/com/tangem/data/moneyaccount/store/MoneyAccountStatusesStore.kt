@@ -105,7 +105,13 @@ internal class MoneyAccountStatusesStore(
         return buildMap {
             cachedStatuses.forEach { (key, statusDM) ->
                 val account = parseKey(key)
-                runCatching { converter.convertBack(userWalletId = account.userWalletId, value = statusDM) }
+                runCatching {
+                    converter.convertBack(
+                        userWalletId = account.userWalletId,
+                        currency = account.currency,
+                        value = statusDM,
+                    )
+                }
                     .onSuccess { statusValue -> put(key, AccountStatus.Money(account, statusValue)) }
             }
         }
