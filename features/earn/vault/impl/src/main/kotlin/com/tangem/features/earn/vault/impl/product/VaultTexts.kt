@@ -142,4 +142,4 @@ internal object VaultTexts {
 
 /** The backend names a market after its token, which every vault screen already shows next to the name */
 internal val VaultMarketState.vaultName: String
-    get() = market.name.removePrefix("${currency.symbol} ")
+    get() = market.name.removePrefix("${market.token.symbol} ")

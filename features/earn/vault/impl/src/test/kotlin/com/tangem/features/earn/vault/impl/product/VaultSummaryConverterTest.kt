@@ -201,6 +201,21 @@ internal class VaultSummaryConverterTest {
         }
 
         @Test
+        fun `GIVEN wallet symbol differs from the market token WHEN convert THEN title drops the token prefix`() {
+            // Arrange
+            val named = state("a", name = "WETH Enhanced Yield")
+            val state = named.copy(market = named.market.copy(token = named.market.token.copy(symbol = "WETH")))
+
+            // Act
+            val actual = summaryOf(state).title
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                resourceReference(R.string.earn_vault_info_title, wrappedList("Enhanced Yield")),
+            )
+        }
+
+        @Test
         fun `GIVEN market name without token symbol prefix WHEN convert THEN label keeps the name`() {
             // Act
             val actual = summaryOf(state("a", name = "Enhanced Yield")).card?.label
