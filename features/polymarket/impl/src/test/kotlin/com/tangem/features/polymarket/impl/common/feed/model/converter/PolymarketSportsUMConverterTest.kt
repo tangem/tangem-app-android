@@ -130,7 +130,7 @@ internal class PolymarketSportsUMConverterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["CAN", "POST", "INT", "AB", "int", "Post"])
+    @ValueSource(strings = ["CAN", "POST", "INT", "AB", "SUS", "int", "Post", "sus"])
     fun `GIVEN stopped provider period WHEN mapped THEN only the Live badge is hidden`(period: String) {
         // Arrange
         val game = createGame().copy(period = period)

@@ -5,6 +5,7 @@ import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.model.PolymarketTeam
 import com.tangem.features.polymarket.impl.common.PolymarketTeamMatcher
+import com.tangem.features.polymarket.impl.common.feed.model.converter.showsLiveBadge
 import com.tangem.features.polymarket.impl.common.feed.model.converter.toSportsUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketSportsUM
 
@@ -16,7 +17,7 @@ internal fun PolymarketSoccerEvent.sportsUM(game: PolymarketSportsState.Game?): 
         homeScore = displayScore?.left?.toString(),
         awayScore = displayScore?.right?.toString(),
         period = period.shown(),
-        isLive = isLive && isEnded != true,
+        isLive = showsLiveBadge(isLive = isLive, isEnded = isEnded == true, period = period),
     )
     if (game == null || game.gameId != gameId) return baseline
     val merged = game.toSportsUM()

@@ -139,7 +139,10 @@ internal fun PolymarketSportsState.Game.toSportsUM(): PolymarketSportsUM = Polym
     homeScore = score?.home?.toString(),
     awayScore = score?.away?.toString(),
     period = period?.takeIf(String::isNotBlank),
-    isLive = isLive && !isEnded && period?.uppercase(Locale.ROOT) !in NO_LIVE_PERIODS,
+    isLive = showsLiveBadge(isLive = isLive, isEnded = isEnded, period = period),
 )
 
-private val NO_LIVE_PERIODS = setOf("CAN", "POST", "INT", "AB")
+internal fun showsLiveBadge(isLive: Boolean, isEnded: Boolean, period: String?): Boolean =
+    isLive && !isEnded && period?.uppercase(Locale.ROOT) !in STOPPED_PERIODS
+
+private val STOPPED_PERIODS = setOf("CAN", "POST", "INT", "AB", "SUS")
