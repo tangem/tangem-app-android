@@ -70,12 +70,12 @@ interface TangemTechApi {
         @Header("If-Match") eTag: String? = null,
     ): ApiResponse<Unit>
 
-    /** Rejects a body that carries `notifyStatus` with 400 */
+    /** A body that carries `notifyStatus` gets 400 */
     @PUT("/api/v2/wallets/{walletId}/tokens")
     suspend fun saveTokensV2(
         @Path("walletId") walletId: String,
         @Body userTokens: UserTokensResponse,
-        @Header("If-Match") eTag: String? = null,
+        @Header("If-Match") eTag: String?,
     ): ApiResponse<Unit>
 
     @GET("/api/v1/notification-preferences/{wallet_id}")
