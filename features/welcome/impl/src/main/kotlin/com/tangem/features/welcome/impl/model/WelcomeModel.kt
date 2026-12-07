@@ -1,13 +1,11 @@
 package com.tangem.features.welcome.impl.model
 
 import com.tangem.common.core.TangemError
-import com.tangem.common.ui.userwallet.handle
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.SignIn
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -37,7 +35,10 @@ import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.utils.UserWalletsFetcher
+import com.tangem.features.welcome.impl.analytics.SignInAnalyticsEvent
 import com.tangem.features.welcome.impl.ui.state.WelcomeUM
+import com.tangem.features.welcome.unlock.UnlockWalletErrorHandler
+import com.tangem.features.welcome.unlock.handle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -68,6 +69,7 @@ internal class WelcomeModel @Inject constructor(
     private val scanCardProcessor: ScanCardProcessor,
     private val messageSender: UiMessageSender,
     private val addressSyncAvailability: AddressSyncAvailability,
+    private val unlockWalletErrorHandler: UnlockWalletErrorHandler,
 ) : Model() {
 
     val uiState: StateFlow<WelcomeUM>
@@ -96,7 +98,7 @@ internal class WelcomeModel @Inject constructor(
             userWalletsListRepository.load()
             wallets.value = walletsFetcher.userWallets.first()
 
-            analyticsEventHandler.send(SignIn.ScreenOpened(wallets.value.size))
+            analyticsEventHandler.send(SignInAnalyticsEvent.ScreenOpened(wallets.value.size))
 
             launch {
                 walletsFetcher.userWallets
@@ -155,7 +157,7 @@ internal class WelcomeModel @Inject constructor(
                 shouldShowUnlockWithBiometricButton = canUnlockWithBiometrics(),
                 addWalletClick = ::addWalletClick,
                 onUnlockWithBiometricClick = {
-                    analyticsEventHandler.send(SignIn.ButtonUnlockAllWithBiometric())
+                    analyticsEventHandler.send(SignInAnalyticsEvent.ButtonUnlockAllWithBiometric())
                     modelScope.launch {
                         userWalletsListRepository.unlockAllWallets()
                             .onRight {
@@ -181,7 +183,7 @@ internal class WelcomeModel @Inject constructor(
     }
 
     private fun addWalletClick() {
-        analyticsEventHandler.send(SignIn.ButtonAddWallet(AnalyticsParam.ScreensSources.SignIn))
+        analyticsEventHandler.send(SignInAnalyticsEvent.ButtonAddWallet(AnalyticsParam.ScreensSources.SignIn))
         addWalletSheetRequests.tryEmit(Unit)
     }
 
@@ -274,7 +276,7 @@ internal class WelcomeModel @Inject constructor(
                 else -> AnalyticsParam.SignInType.AccessCode
             }
             analyticsEventHandler.send(
-                event = SignIn.ButtonWallet(
+                event = SignInAnalyticsEvent.ButtonWallet(
                     signInType = signInType,
                     walletsCount = userWallets.size,
                 ),
@@ -325,15 +327,15 @@ internal class WelcomeModel @Inject constructor(
         isFromUnlockAll: Boolean,
         onUserCancelled: suspend () -> Unit = { },
     ) {
-        handle(
+        unlockWalletErrorHandler.handle(
+            error = this,
+            isFromUnlockAll = isFromUnlockAll,
             onAlreadyUnlocked = {
                 // this should not happen, as we check for locked state before this
                 specificWalletId?.let { userWalletsListRepository.select(it) }
                 leaveLockScreen(WalletFeatureEntry)
             },
             onUserCancelled = { onUserCancelled() },
-            analyticsEventHandler = analyticsEventHandler,
-            isFromUnlockAll = isFromUnlockAll,
             showMessage = uiMessageSender::send,
         )
     }
