@@ -8,6 +8,7 @@ import com.tangem.features.feed.earn.model.EarnFeedTabModel
 import com.tangem.features.feed.earn.model.filters.EarnNetworkFilterModel
 import com.tangem.features.feed.earn.model.filters.EarnTypeFilterModel
 import com.tangem.features.feed.earn.model.search.EarnFeedSearchTabModel
+import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -41,6 +42,7 @@ internal interface ModelModule {
     @Binds
     @IntoMap
     @ClassKey(EarnTypeModel::class)
+    @RemoveWithToggle("TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED")
     fun bindEarnTypeModel(model: EarnTypeModel): Model
 
     @Binds

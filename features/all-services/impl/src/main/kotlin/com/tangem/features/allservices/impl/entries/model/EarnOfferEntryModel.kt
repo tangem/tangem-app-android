@@ -13,6 +13,7 @@ import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.domain.earn.usecase.GetBestEarnOfferUseCase
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.earn.PreselectedEarnType
+import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.allservices.impl.R
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
@@ -37,6 +38,7 @@ internal class EarnOfferEntryModel @Inject constructor(
     private val router: Router,
     private val analyticsSender: AllServicesAnalyticsSender,
     private val getBestEarnOfferUseCase: GetBestEarnOfferUseCase,
+    private val allServicesFeatureToggles: AllServicesFeatureToggles,
 ) : Model() {
 
     private val type = paramsContainer.require<EarnType>()
@@ -85,6 +87,7 @@ internal class EarnOfferEntryModel @Inject constructor(
             FeedFeatureEntry.Earn(
                 preselectedEarnType = preselectedType,
                 isTypeLocked = true,
+                shouldContinueInFeed = allServicesFeatureToggles.isPhaseTwoEnabled,
                 source = AnalyticsParam.ScreensSources.AllServices,
             ),
         )

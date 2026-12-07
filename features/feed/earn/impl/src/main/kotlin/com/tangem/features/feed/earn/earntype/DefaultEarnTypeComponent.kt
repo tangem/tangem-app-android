@@ -17,12 +17,17 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.feed.earn.EarnTypeComponent
 import com.tangem.features.feed.earn.earntype.intro.EarnTypeIntroComponent
 import com.tangem.features.feed.earn.earntype.list.EarnTypeListComponent
+import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.serialization.Serializable
 
 /** The intro gives its place to the list, so closing or going back from the list lands where Earn was opened from. */
+@RemoveWithToggle(
+    toggleName = "TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED",
+    description = "Keep only the intro: drop the stack, the List step and the list factory",
+)
 internal class DefaultEarnTypeComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted private val params: EarnTypeComponent.Params,
