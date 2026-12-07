@@ -96,6 +96,7 @@ class JointOperationPayloadFactory(
             }
 
         return singleCall(call = singleCall, safeAddress = safeAddress, feeModuleAddress = feeModuleAddress)
+            .map { payload -> payload.copy(isGasSimulated = true) }
     }
 
     private companion object {
@@ -109,9 +110,11 @@ class JointOperationPayloadFactory(
  * @property innerCalls the calls [call] packs when it is a `multiSend`; empty for a single call
  * @property feeModuleAddress the Yield Module the fee is withdrawn from; the withdraw is appended when the
  * `SafeTx` is built, so [call] does not carry it
+ * @property isGasSimulated the gas of a single [call] comes from the simulation, as it always does for a batch
  */
-class JointOperationPayload(
+data class JointOperationPayload(
     val call: SafeInnerCall,
     val innerCalls: List<SafeInnerCall> = emptyList(),
     val feeModuleAddress: String? = null,
+    val isGasSimulated: Boolean = false,
 )
