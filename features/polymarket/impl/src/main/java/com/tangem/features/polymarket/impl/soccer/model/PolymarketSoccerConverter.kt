@@ -59,6 +59,6 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
             } else {
                 null
             },
-        ).withGame(event, game)
+        ).withGame(event = event, game = game)
     }
 }

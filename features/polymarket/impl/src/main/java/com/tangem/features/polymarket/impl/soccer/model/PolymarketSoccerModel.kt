@@ -403,7 +403,7 @@ internal class PolymarketSoccerModel @Inject constructor(
             )
         }
         val content = uiState.value as? PolymarketSoccerUM.Content
-        if (content != null) uiState.value = content.withGame(loaded, game)
+        if (content != null) uiState.value = content.withGame(event = loaded, game = game)
         if (game?.isStale == true) staleReporter.report()
         val shouldRefresh = state.resnapshotRevision > resnapshotRevision || shouldRequestFinalSnapshot
         resnapshotRevision = state.resnapshotRevision
