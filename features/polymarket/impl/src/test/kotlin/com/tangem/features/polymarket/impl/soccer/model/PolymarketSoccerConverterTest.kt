@@ -2,9 +2,12 @@ package com.tangem.features.polymarket.impl.soccer.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketSportsUM
 import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 internal class PolymarketSoccerConverterTest {
     @Test
@@ -94,5 +97,57 @@ internal class PolymarketSoccerConverterTest {
 
         // Assert
         assertThat(actual.myBets).isNull()
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "false, false, , true",
+        "true, false, SUS, false",
+        "true, false, 1H, false",
+        "false, true, FT, false",
+    )
+    fun `GIVEN a match phase without a score WHEN converted THEN kickoff shows only before the match`(
+        isLive: Boolean,
+        isEnded: Boolean,
+        period: String?,
+        isKickoffShown: Boolean,
+    ) {
+        // Arrange
+        val event = soccerEvent(emptyList()).copy(
+            score = null, isLive = isLive, isEnded = isEnded, period = period,
+            startTime = java.time.Instant.parse("2026-11-12T20:00:00Z"),
+        )
+
+        // Act
+        val actual = PolymarketSoccerConverter {}.convert(event, PolymarketSoccerSelection().reconcile(event))
+
+        // Assert
+        assertThat(actual.kickoff != null).isEqualTo(isKickoffShown)
+    }
+
+    @ParameterizedTest
+    @CsvSource("true, false, SUS", "false, true, FT")
+    fun `GIVEN a prematch REST event WHEN the socket game starts or ends without a score THEN kickoff is hidden`(
+        isLive: Boolean,
+        isEnded: Boolean,
+        period: String,
+    ) {
+        // Arrange
+        val event = soccerEvent(emptyList()).copy(
+            score = null, isLive = false, period = null, startTime = java.time.Instant.parse("2026-11-12T20:00:00Z"),
+        )
+        val content = PolymarketSoccerConverter {}.convert(event, PolymarketSoccerSelection().reconcile(event))
+        val game = PolymarketSportsState.Game(
+            "game", null, period, isLive, isEnded,
+            PolymarketSportsState.Team(event.teams[0], 0), PolymarketSportsState.Team(event.teams[1], 1), false,
+        )
+
+        // Act
+        val actual = content.withGame(event, game)
+
+        // Assert
+        assertThat(content.kickoff).isNotNull()
+        assertThat(actual.kickoff).isNull()
+        assertThat(actual.sports.isLive).isFalse()
     }
 }

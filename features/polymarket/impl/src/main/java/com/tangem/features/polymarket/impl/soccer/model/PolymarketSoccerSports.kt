@@ -1,13 +1,34 @@
 package com.tangem.features.polymarket.impl.soccer.model
 
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.model.PolymarketTeam
+import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting
 import com.tangem.features.polymarket.impl.common.PolymarketTeamMatcher
-import com.tangem.features.polymarket.impl.common.feed.model.converter.showsLiveBadge
+import com.tangem.features.polymarket.impl.common.showsLiveBadge
 import com.tangem.features.polymarket.impl.common.feed.model.converter.toSportsUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketSportsUM
+import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
+
+internal fun PolymarketSoccerUM.Content.withGame(
+    event: PolymarketSoccerEvent,
+    game: PolymarketSportsState.Game?,
+): PolymarketSoccerUM.Content {
+    val sports = event.sportsUM(game)
+    return copy(sports = sports, kickoff = event.kickoff(game, sports))
+}
+
+internal fun PolymarketSoccerEvent.kickoff(
+    game: PolymarketSportsState.Game?,
+    sports: PolymarketSportsUM,
+): TextReference? {
+    val matched = game?.takeIf { it.gameId == gameId }
+    val hasStarted = isLive || isEnded == true || matched?.isLive == true || matched?.isEnded == true
+    if (hasStarted || sports.homeScore != null) return null
+    return startTime?.let { stringReference(PolymarketEventFormatting.formatEasternDate(it.toString())) }
+}
 
 internal fun PolymarketSoccerEvent.sportsUM(game: PolymarketSportsState.Game?): PolymarketSportsUM {
     val teams = teams.map { PolymarketSportsUM.Team(stringReference(displayName(it)), it.logoUrl) }

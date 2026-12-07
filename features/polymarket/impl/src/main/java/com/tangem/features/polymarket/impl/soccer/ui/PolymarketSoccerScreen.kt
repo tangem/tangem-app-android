@@ -206,7 +206,7 @@ private fun SoccerHeader(state: PolymarketSoccerUM.Content) {
             style = TangemTheme.typography3.heading.medium,
         )
         EventMetaRow(categoryLabel = state.league, totalVolume = state.volume, change24h = state.change24h)
-        if (!state.sports.isLive && state.sports.homeScore == null && state.kickoff != null) {
+        if (state.kickoff != null) {
             Text(
                 text = state.kickoff.resolveReference(),
                 color = TangemTheme.colors3.text.secondary,

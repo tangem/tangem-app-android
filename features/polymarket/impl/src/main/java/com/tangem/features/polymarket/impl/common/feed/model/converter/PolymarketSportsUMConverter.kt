@@ -9,6 +9,7 @@ import com.tangem.features.polymarket.impl.common.buyPrice
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.model.PolymarketTeam
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.showsLiveBadge
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeButtonTitle
 import com.tangem.features.polymarket.impl.common.PolymarketTeamMatcher
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
@@ -18,7 +19,6 @@ import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketSports
 import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
-import java.util.Locale
 
 internal typealias PolymarketGameOutcomeClick = (
     event: PolymarketEvent,
@@ -141,8 +141,3 @@ internal fun PolymarketSportsState.Game.toSportsUM(): PolymarketSportsUM = Polym
     period = period?.takeIf(String::isNotBlank),
     isLive = showsLiveBadge(isLive = isLive, isEnded = isEnded, period = period),
 )
-
-internal fun showsLiveBadge(isLive: Boolean, isEnded: Boolean, period: String?): Boolean =
-    isLive && !isEnded && period?.uppercase(Locale.ROOT) !in STOPPED_PERIODS
-
-private val STOPPED_PERIODS = setOf("CAN", "POST", "INT", "AB", "SUS")

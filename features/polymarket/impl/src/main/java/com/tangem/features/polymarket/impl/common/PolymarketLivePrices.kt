@@ -4,11 +4,15 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import java.math.BigDecimal
+import java.util.Locale
 
 internal fun PolymarketEvent.isLiveForQuotes(game: PolymarketSportsState.Game?): Boolean {
     val currentGame = game?.takeIf { it.gameId == gameId }
     return currentGame?.let { it.isLive && !it.isEnded } ?: (isLive && isEnded != true)
 }
+
+internal fun showsLiveBadge(isLive: Boolean, isEnded: Boolean, period: String?): Boolean =
+    isLive && !isEnded && period?.uppercase(Locale.ROOT) !in STOPPED_PERIODS
 
 internal fun PolymarketLiveQuote?.buyPrice(restPrice: BigDecimal?): BigDecimal? =
     if (this?.status == PolymarketLiveQuote.Status.LIVE) bestAsk else restPrice
@@ -30,3 +34,5 @@ internal fun PolymarketLiveQuote?.midpoint(): BigDecimal? {
 }
 
 private val MAX_MIDPOINT_SPREAD = BigDecimal("0.10")
+
+private val STOPPED_PERIODS = setOf("CAN", "POST", "INT", "AB", "SUS")
