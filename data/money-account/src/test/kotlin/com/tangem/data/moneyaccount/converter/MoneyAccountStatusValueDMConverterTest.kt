@@ -164,7 +164,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
 
         // Act
         val cached = converter.convert(actionRequired)
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(restored).isEqualTo(actionRequired.copy(source = StatusSource.CACHE))
