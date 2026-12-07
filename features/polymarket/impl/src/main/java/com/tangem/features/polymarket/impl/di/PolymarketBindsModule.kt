@@ -54,6 +54,7 @@ import com.tangem.features.polymarket.impl.placeprediction.model.PlacePrediction
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSummaryModel
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSlippageModel
 import com.tangem.features.polymarket.impl.onboarding.model.PolymarketOnboardingModel
+import com.tangem.features.polymarket.impl.onboarding.walletchoice.model.PolymarketWalletChoiceModel
 import com.tangem.features.polymarket.impl.quickorder.model.PolymarketQuickOrderModel
 import dagger.Binds
 import dagger.Module
@@ -170,6 +171,11 @@ internal interface PolymarketModelModule {
     @IntoMap
     @ClassKey(PolymarketEntryModel::class)
     fun bindPolymarketEntryModel(impl: PolymarketEntryModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(PolymarketWalletChoiceModel::class)
+    fun bindPolymarketWalletChoiceModel(impl: PolymarketWalletChoiceModel): Model
 
     @Binds
     @IntoMap

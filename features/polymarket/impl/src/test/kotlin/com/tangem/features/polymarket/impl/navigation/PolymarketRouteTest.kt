@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.navigation
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.models.wallet.UserWalletId
 import org.junit.jupiter.api.Test
 
@@ -10,6 +11,15 @@ internal class PolymarketRouteTest {
     fun `GIVEN entry at the root WHEN settledUserWalletId THEN null is returned`() {
         // Act
         val actual = listOf(PolymarketRoute.Entry).settledUserWalletId
+
+        // Assert
+        assertThat(actual).isNull()
+    }
+
+    @Test
+    fun `GIVEN the wallet-less welcome at the root WHEN settledUserWalletId THEN null is returned`() {
+        // Act
+        val actual = listOf(PolymarketRoute.Welcome(AnalyticsParam.ScreensSources.AllServices)).settledUserWalletId
 
         // Assert
         assertThat(actual).isNull()
