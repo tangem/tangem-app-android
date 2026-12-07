@@ -146,6 +146,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             depositAddress = depositAddress,
             currencyCode = currencyCode,
             fiatRate = fiatRate,
+            fiatRateUSD = fiatRateUSD,
         )
     }
 
@@ -155,6 +156,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             depositAddress = depositAddress,
             currencyCode = currencyCode,
             fiatRate = fiatRate,
+            fiatRateUSD = fiatRateUSD,
         )
     }
 }

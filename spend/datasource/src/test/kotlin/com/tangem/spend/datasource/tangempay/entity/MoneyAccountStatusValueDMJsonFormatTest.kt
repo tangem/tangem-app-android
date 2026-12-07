@@ -106,6 +106,25 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
     }
 
     @Test
+    fun `GIVEN balance cached without fiat_rate_usd WHEN decode THEN usd rate is null`() {
+        // Arrange
+        val cached = """{"__type":"active_account","customer_id":"cust-2","product_instance_id":"pi-2",""" +
+            """"balance":$BALANCE_JSON,"is_kyc_additional_info_required":false}"""
+
+        // Act
+        val actual = json.decodeFromString(MoneyAccountStatusValueDM.serializer(), cached)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            MoneyAccountStatusValueDM.ActiveAccount(
+                customerId = "cust-2",
+                productInstanceId = "pi-2",
+                balance = BALANCE.copy(fiatRateUSD = null),
+            ),
+        )
+    }
+
+    @Test
     fun `GIVEN status in the previous Moshi format WHEN decode THEN it fails`() {
         // Act
         val error = runCatching {
@@ -136,10 +155,10 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
             status = MoneyAccountStatusValueDM.ActiveAccount(
                 customerId = "cust-2",
                 productInstanceId = "pi-2",
-                balance = BALANCE,
+                balance = BALANCE_WITH_USD_RATE,
             ),
             json = """{"__type":"active_account","customer_id":"cust-2","product_instance_id":"pi-2",""" +
-                """"balance":$BALANCE_JSON,"is_kyc_additional_info_required":false}""",
+                """"balance":$BALANCE_WITH_USD_RATE_JSON,"is_kyc_additional_info_required":false}""",
         ),
         FormatModel(
             status = MoneyAccountStatusValueDM.ActiveAccount(
@@ -164,5 +183,8 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
         )
         const val BALANCE_JSON =
             """{"crypto_amount":"101.56","deposit_address":"0xabc","currency_code":"USD","fiat_rate":"0.95"}"""
+        val BALANCE_WITH_USD_RATE = BALANCE.copy(fiatRateUSD = BigDecimal("1.08"))
+        const val BALANCE_WITH_USD_RATE_JSON = """{"crypto_amount":"101.56","deposit_address":"0xabc",""" +
+            """"currency_code":"USD","fiat_rate":"0.95","fiat_rate_usd":"1.08"}"""
     }
 }
