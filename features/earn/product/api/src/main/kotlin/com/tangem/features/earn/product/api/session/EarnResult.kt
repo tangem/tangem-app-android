@@ -34,7 +34,8 @@ sealed interface EarnResultAsset {
     /** The currency logo next to the provider logo. */
     data object Logos : EarnResultAsset
 
-    data class Status(val kind: TangemStatusIcon.Kind) : EarnResultAsset
+    /** @property isInProgress the operation is still settling: the icon takes the info color, not the success one */
+    data class Status(val kind: TangemStatusIcon.Kind, val isInProgress: Boolean = false) : EarnResultAsset
 }
 
 data class EarnResultButton(val text: TextReference, val exit: EarnFlowExit)

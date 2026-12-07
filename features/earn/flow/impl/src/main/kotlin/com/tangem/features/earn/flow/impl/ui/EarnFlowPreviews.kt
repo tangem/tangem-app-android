@@ -133,6 +133,7 @@ internal data class EarnPreview(val preset: EarnPreviewPreset, val action: EarnP
     )
 
     fun confirm() = EarnConfirmUM(
+        title = stringReference(if (isWithdraw) "Withdrawal" else "Enhanced Yield Vault"),
         icons = icons,
         amountFiat = stringReference("$800"),
         amountCrypto = stringReference("0.5 ETH"),
@@ -178,7 +179,10 @@ internal data class EarnPreview(val preset: EarnPreviewPreset, val action: EarnP
 
     private fun withdrawResult() = EarnResultUM(
         icons = icons,
-        asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
+        asset = EarnResultAsset.Status(
+            kind = TangemStatusIcon.Kind.Checkmark,
+            isInProgress = preset == EarnPreviewPreset.Vault,
+        ),
         variant = if (preset == EarnPreviewPreset.Vault) {
             TangemStatusScreen.Variant.Info
         } else {

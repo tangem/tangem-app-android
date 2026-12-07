@@ -84,6 +84,7 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
         ).inOrder()
         assertThat(actual.withdrawMode).isNull()
         assertThat(actual.isEstimate).isFalse()
+        assertThat(actual.amountSymbol).isEqualTo("WETH")
     }
 
     @Test
@@ -192,7 +193,7 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
         assertThat(actual).containsExactly(
             EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
             EarnSigningStep.Sent(ref),
-            EarnSigningStep.Done(ref, vaultUnwrappingResult(held, currency)),
+            EarnSigningStep.Done(ref, vaultUnwrappingResult(held, currency, fee)),
         ).inOrder()
         coVerify(exactly = 0) { vaultFetcher(any()) }
         verify(exactly = 0) { analyticsEventHandler.send(any()) }

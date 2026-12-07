@@ -190,6 +190,17 @@ internal class VaultSummaryConverterTest {
         }
 
         @Test
+        fun `GIVEN market name with token symbol prefix WHEN convert THEN title is the vault without the prefix`() {
+            // Act
+            val actual = summaryOf(state("a", name = "ETH Enhanced Yield")).title
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                resourceReference(R.string.earn_vault_info_title, wrappedList("Enhanced Yield")),
+            )
+        }
+
+        @Test
         fun `GIVEN market name without token symbol prefix WHEN convert THEN label keeps the name`() {
             // Act
             val actual = summaryOf(state("a", name = "Enhanced Yield")).card?.label
@@ -270,7 +281,7 @@ internal class VaultSummaryConverterTest {
         position = position,
         source = source,
         onClickAction = onClickAction,
-        title = stringReference(vaultId),
+        title = resourceReference(R.string.earn_vault_info_title, wrappedList(vaultId)),
         card = EarnProductCard(
             label = resourceReference(R.string.earn_yield_picker_card_vault_label, wrappedList(vaultId)),
             withdrawals = INSTANT,

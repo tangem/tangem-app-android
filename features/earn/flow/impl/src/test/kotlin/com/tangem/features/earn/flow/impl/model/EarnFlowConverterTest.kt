@@ -14,6 +14,8 @@ import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.format.bigdecimal.crypto
+import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.NetworkAddress
@@ -446,6 +448,18 @@ internal class EarnFlowConverterTest {
 
             // Assert
             assertThat(actual).isEqualTo(stringReference("≈ ${(exact as TextReference.Str).value}"))
+        }
+
+        @Test
+        fun `GIVEN plan paying out another token WHEN confirm THEN crypto amount has its symbol`() {
+            // Act
+            val actual = confirm(plan = TestPlan(amountSymbol = "WETH")).amountCrypto
+
+            // Assert
+            val expected = BigDecimal("0.5").format {
+                crypto("WETH", testStatus().currency.decimals, ignoreSymbolPosition = true)
+            }
+            assertThat(actual).isEqualTo(stringReference(expected))
         }
 
         @Test

@@ -7,6 +7,7 @@ import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 
 @Suppress("TooManyFunctions")
 internal object VaultTexts {
@@ -32,7 +33,7 @@ internal object VaultTexts {
 
     val alwaysYoursText: TextReference = resourceReference(R.string.earn_vault_how_it_works_always_yours_text)
 
-    const val FALLBACK_VAULT_NAME = "ETH Enhanced Yield"
+    const val FALLBACK_VAULT_NAME = "Enhanced Yield"
 
     val withdrawalFailedTitle: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_title)
 
@@ -69,7 +70,7 @@ internal object VaultTexts {
         resourceReference(R.string.earn_vault_deposited_subtitle, wrappedList(vaultName))
 
     fun withdrawalReturned(amount: String, vaultName: String): TextReference =
-        resourceReference(R.string.earn_vault_withdrawal_returned_message, wrappedList(amount, vaultName))
+        resourceReference(R.string.earn_vault_withdrawal_returned_message, wrappedList(amount, vaultTitle(vaultName)))
 
     fun withdrawAfterDeposit(lock: String): TextReference =
         resourceReference(R.string.earn_vault_withdraw_after_deposit, wrappedList(lock))
@@ -138,3 +139,7 @@ internal object VaultTexts {
         )
     }
 }
+
+/** The backend names a market after its token, which every vault screen already shows next to the name */
+internal val VaultMarketState.vaultName: String
+    get() = market.name.removePrefix("${currency.symbol} ")

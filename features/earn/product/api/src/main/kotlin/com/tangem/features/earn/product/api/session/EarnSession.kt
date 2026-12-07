@@ -2,6 +2,7 @@ package com.tangem.features.earn.product.api.session
 
 import arrow.core.Either
 import com.tangem.blockchain.common.transaction.TransactionFee
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
@@ -49,6 +50,12 @@ interface EarnSession {
      * Must not throw: the flow calls it without a catch.
      */
     suspend fun howItWorks(): EarnHowItWorks? = null
+
+    /**
+     * The name of the current offer when it depends on live data; `null` leaves the title of the product.
+     * Must not throw: the flow calls it without a catch.
+     */
+    suspend fun title(): TextReference? = null
 
     fun interface Factory {
 

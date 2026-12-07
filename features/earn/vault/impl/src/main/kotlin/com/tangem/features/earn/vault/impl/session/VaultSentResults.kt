@@ -6,6 +6,7 @@ import com.tangem.domain.models.account.AccountName
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.EarnResult
 import com.tangem.features.earn.vault.impl.product.VaultTexts
+import com.tangem.features.earn.vault.impl.product.vaultName
 import com.tangem.features.earn.vault.impl.rate.displayedRate
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.transaction.VerifiedVaultBatch
@@ -21,17 +22,17 @@ internal class VaultSentResults @Inject constructor(
                 amount = batch.preparation.amount,
                 currency = params.currency,
                 info = VaultDepositResultInfo(
-                    vaultName = state?.market?.name ?: VaultTexts.FALLBACK_VAULT_NAME,
+                    vaultName = state?.vaultName ?: VaultTexts.FALLBACK_VAULT_NAME,
                     accountName = accountName(params),
                     rate = state?.market?.displayedRate()?.fraction,
                 ),
             )
             is VerifiedVaultBatch.Withdrawal -> plan.withdrawingResult(batch, params.currency)
-            is VerifiedVaultBatch.Unwrap -> vaultUnwrappingResult(batch.amount, params.currency)
+            is VerifiedVaultBatch.Unwrap -> vaultUnwrappingResult(batch.amount, params.currency, plan.fee)
         }
 
     fun trackContext(state: VaultMarketState, withdrawal: VaultWithdrawalInfo?) = VaultTxContext(
-        vaultName = state.market.name,
+        vaultName = state.vaultName,
         rate = state.market.displayedRate()?.fraction,
         withdrawal = withdrawal,
     )

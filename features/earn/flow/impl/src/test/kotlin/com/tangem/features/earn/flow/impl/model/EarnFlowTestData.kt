@@ -139,6 +139,7 @@ internal data class TestPlan(
     override val quoteTtl: Duration? = null,
     override val notice: TextReference? = null,
     override val isEstimate: Boolean = false,
+    override val amountSymbol: String? = null,
 ) : EarnPlan
 
 internal data class TestVerifiedPlan(override val plan: EarnPlan) : VerifiedPlan
