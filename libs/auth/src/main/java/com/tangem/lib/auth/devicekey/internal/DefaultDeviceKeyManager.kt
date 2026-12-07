@@ -5,6 +5,7 @@ import android.security.keystore.KeyProperties
 import arrow.core.None
 import arrow.core.Option
 import com.tangem.crypto.Secp256r1
+import com.tangem.lib.auth.devicekey.DeviceKey
 import com.tangem.lib.auth.devicekey.DeviceKeyManager
 import com.tangem.lib.auth.devicekey.DeviceKeySigningException
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -15,6 +16,9 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
  * Keeps the key of older app versions, which went to StrongBox whenever the device had one, under [LEGACY_KEY_ALIAS]
@@ -26,6 +30,10 @@ internal class DefaultDeviceKeyManager(
     private val strongBoxKeyDetector: StrongBoxKeyDetector,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : DeviceKeyManager {
+
+    // Calls that pick the key in use read or sign with it under the read lock, so completeMigration can't delete the
+    // legacy key between the pick and the keystore operation
+    private val keyInUseLock = ReentrantReadWriteLock()
 
     override suspend fun generateIfMissing(): Boolean = withContext(dispatchers.io) {
         try {
@@ -46,26 +54,16 @@ internal class DefaultDeviceKeyManager(
                 TangemLogger.e("Failed to get device public key", e)
                 None
             },
-            f = { getEncodedPublicKeyBytes(activeAlias()) },
+            f = { keyInUseLock.read { getEncodedPublicKeyBytes(activeAlias()) } },
         )
     }
 
-    override suspend fun getPublicKeyRawPoint(): Option<ByteArray> = withContext(dispatchers.io) {
-        Option.catch(
-            recover = { e ->
-                TangemLogger.e("Failed to get device public key", e)
-                None
-            },
-            f = ::getPublicKeyRawPointBytes,
-        )
-    }
-
-    override suspend fun sign(data: ByteArray): ByteArray = withContext(dispatchers.io) {
-        Secp256r1.toByte64(computeDerSignature(data, ::activeAlias))
+    override suspend fun <T> withKey(block: (DeviceKey) -> T): T = withContext(dispatchers.io) {
+        keyInUseLock.read { block(KeystoreDeviceKey(alias = activeAlias())) }
     }
 
     override suspend fun signDer(data: ByteArray): ByteArray = withContext(dispatchers.io) {
-        computeDerSignature(data, ::activeAlias)
+        keyInUseLock.read { computeDerSignature(data, ::activeAlias) }
     }
 
     override suspend fun isMigrationRequired(): Boolean = withContext(dispatchers.io) {
@@ -109,10 +107,12 @@ internal class DefaultDeviceKeyManager(
 
     override suspend fun completeMigration() {
         withContext(dispatchers.io) {
-            check(keyStore.containsAlias(KEY_ALIAS)) { "No device key to migrate to" }
-            if (keyStore.containsAlias(LEGACY_KEY_ALIAS)) {
-                keyStore.deleteEntry(LEGACY_KEY_ALIAS)
-                TangemLogger.i("Device key migrated")
+            keyInUseLock.write {
+                check(keyStore.containsAlias(KEY_ALIAS)) { "No device key to migrate to" }
+                if (keyStore.containsAlias(LEGACY_KEY_ALIAS)) {
+                    keyStore.deleteEntry(LEGACY_KEY_ALIAS)
+                    TangemLogger.i("Device key migrated")
+                }
             }
         }
     }
@@ -161,8 +161,8 @@ internal class DefaultDeviceKeyManager(
     }
 
     /** Raw uncompressed EC point (0x04 || x || y) sliced from the SPKI encoding — used for the DPoP JWK. */
-    private fun getPublicKeyRawPointBytes(): ByteArray {
-        val encoded = getEncodedPublicKeyBytes(activeAlias())
+    private fun getPublicKeyRawPointBytes(alias: String): ByteArray {
+        val encoded = getEncodedPublicKeyBytes(alias)
         check(encoded.size >= EC_UNCOMPRESSED_POINT_SIZE) {
             "Invalid encoded public key: expected at least $EC_UNCOMPRESSED_POINT_SIZE bytes, got ${encoded.size}"
         }
@@ -171,6 +171,13 @@ internal class DefaultDeviceKeyManager(
             "Invalid EC public key: expected uncompressed point prefix 0x04, got 0x${"%02x".format(point[0])}"
         }
         return point
+    }
+
+    private inner class KeystoreDeviceKey(private val alias: String) : DeviceKey {
+
+        override fun getPublicKeyRawPoint(): ByteArray = getPublicKeyRawPointBytes(alias)
+
+        override fun sign(data: ByteArray): ByteArray = Secp256r1.toByte64(computeDerSignature(data) { alias })
     }
 
     private companion object {
