@@ -8,6 +8,7 @@ import com.tangem.store.datasource.markets.models.response.GetCoinIndicatorsResp
 import com.tangem.store.datasource.markets.models.response.GetCoinIndicatorsResponse.Asset.Indicator
 import com.tangem.core.local.datastore.RuntimeStateStore
 import com.tangem.domain.markets.CoinIndicators
+import com.tangem.domain.markets.CoinIndicatorsFetchException
 import com.tangem.domain.markets.MarketIndicators
 import com.tangem.store.datasource.markets.models.response.MarketIndicatorsResponse
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -15,6 +16,7 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -137,6 +139,108 @@ internal class DefaultMarketIndicatorsRepositoryTest {
         assertThat(result.isLeft()).isTrue()
         assertThat(store.get().value.keys).containsExactly("ETH")
     }
+
+    @Test
+    fun `GIVEN symbols over the length limit WHEN fetchCoinIndicators THEN request is split into chunks within 200 chars`() =
+        runTest {
+            // Arrange — 40 four-char symbols joined by commas are 199 chars, the 41st overflows the limit
+            val symbols = (1..41).map { "S${it.toString().padStart(3, '0')}" }
+            val requested = mutableListOf<String?>()
+            coEvery { marketsApi.getCoinIndicators(any(), any()) } answers {
+                requested += firstArg<String?>()
+                success()
+            }
+
+            // Act
+            val result = repository.fetchCoinIndicators(symbols = symbols, indicators = null)
+
+            // Assert
+            assertThat(result.isRight()).isTrue()
+            assertThat(requested.map { it!!.length }.all { it <= 200 }).isTrue()
+            assertThat(requested.flatMap { it!!.split(",") }).containsExactlyElementsIn(symbols).inOrder()
+            assertThat(requested).hasSize(2)
+        }
+
+    @Test
+    fun `GIVEN symbols exactly at the limit WHEN fetchCoinIndicators THEN a single request is sent`() = runTest {
+        // Arrange — 39 four-char symbols and one five-char symbol joined by commas are exactly 200 chars
+        val symbols = (1..39).map { "S${it.toString().padStart(3, '0')}" } + "S0040"
+        coEvery { marketsApi.getCoinIndicators(any(), any()) } returns success()
+
+        // Act
+        repository.fetchCoinIndicators(symbols = symbols, indicators = null)
+
+        // Assert
+        assertThat(symbols.joinToString(",")).hasLength(200)
+        coVerify(exactly = 1) { marketsApi.getCoinIndicators(symbols = symbols.joinToString(","), indicators = null) }
+    }
+
+    @Test
+    fun `GIVEN one chunk fails WHEN fetchCoinIndicators THEN other chunks are stored and Left is returned`() = runTest {
+        // Arrange
+        val symbols = (1..41).map { "S${it.toString().padStart(3, '0')}" }
+        val firstChunk = symbols.take(40).joinToString(",")
+        coEvery { marketsApi.getCoinIndicators(symbols = firstChunk, indicators = null) } returns
+            success(asset(symbol = "S001"))
+        coEvery { marketsApi.getCoinIndicators(symbols = "S041", indicators = null) } throws
+            RuntimeException("api down")
+
+        // Act
+        val result = repository.fetchCoinIndicators(symbols = symbols, indicators = null)
+
+        // Assert
+        assertThat(result.leftOrNull()).isInstanceOf(CoinIndicatorsFetchException::class.java)
+        assertThat((result.leftOrNull() as CoinIndicatorsFetchException).failedSymbols).containsExactly("S041")
+        assertThat(store.get().value.keys).containsExactly("S001")
+    }
+
+    @Test
+    fun `GIVEN an overlong symbol among others WHEN fetchCoinIndicators THEN it is skipped and the rest are requested`() =
+        runTest {
+            // Arrange
+            val overlong = "X".repeat(201)
+            val requested = mutableListOf<String?>()
+            coEvery { marketsApi.getCoinIndicators(any(), any()) } answers {
+                requested += firstArg<String?>()
+                success()
+            }
+
+            // Act
+            val result = repository.fetchCoinIndicators(symbols = listOf("BTC", overlong, "ETH"), indicators = null)
+
+            // Assert
+            assertThat(result.isRight()).isTrue()
+            assertThat(requested).containsExactly("BTC,ETH")
+        }
+
+    @Test
+    fun `GIVEN only overlong symbols WHEN fetchCoinIndicators THEN no request is sent`() = runTest {
+        // Arrange
+        coEvery { marketsApi.getCoinIndicators(any(), any()) } returns success()
+
+        // Act
+        val result = repository.fetchCoinIndicators(symbols = listOf("X".repeat(201)), indicators = null)
+
+        // Assert
+        assertThat(result.isRight()).isTrue()
+        coVerify(exactly = 0) { marketsApi.getCoinIndicators(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN cancellation during first chunk WHEN fetchCoinIndicators THEN it is rethrown and later chunks are not requested`() =
+        runTest {
+            // Arrange
+            coEvery { marketsApi.getCoinIndicators(any(), any()) } throws CancellationException("cancelled")
+            val symbols = listOf("A".repeat(100), "B".repeat(100), "C".repeat(100))
+
+            // Act
+            val exception = runCatching { repository.fetchCoinIndicators(symbols = symbols, indicators = null) }
+                .exceptionOrNull()
+
+            // Assert
+            assertThat(exception).isInstanceOf(CancellationException::class.java)
+            coVerify(exactly = 1) { marketsApi.getCoinIndicators(any(), any()) }
+        }
 
     @Test
     fun `GIVEN a populated response WHEN getMarketIndicators THEN returns the converted indicators`() = runTest {

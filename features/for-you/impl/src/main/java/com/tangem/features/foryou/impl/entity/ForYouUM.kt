@@ -12,6 +12,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.foryou.impl.components.state.DonutSegmentColor
 import com.tangem.features.foryou.impl.components.state.MarketChartUM
 import com.tangem.features.foryou.impl.model.ForYouNotification
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -19,8 +20,10 @@ internal data class ForYouUM(
     val portfolioReviewUM: PortfolioReviewUM,
     val earnOpportunities: EarnOpportunitiesUM,
     val notifications: ImmutableList<ForYouNotification>,
+    @RemoveWithToggle("AND_19861_FOR_YOU_PERIOD_DROPDOWN_ENABLED", "Replaced by periodDropdown, which becomes non-null")
     val periodPickerUM: ImmutableList<TangemSegmentedControl.Item>,
     val portfolioFilter: TangemFilterItemUM,
+    val periodDropdown: ForYouPeriodDropdownUM? = null,
 )
 
 @Immutable

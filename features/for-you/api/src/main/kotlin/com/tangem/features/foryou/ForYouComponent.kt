@@ -21,7 +21,11 @@ interface ForYouComponent {
     )
 
     interface ForYouModelCallbacks {
-        fun onTokenClick(userWalletId: UserWalletId, currency: CryptoCurrency)
+        /**
+         * @param selectedPeriodId id of the [com.tangem.features.foryou.model.ForYouPeriod] the token outlook
+         * should open on; `null` — the screen's default
+         */
+        fun onTokenClick(userWalletId: UserWalletId, currency: CryptoCurrency, selectedPeriodId: String?)
         fun onAllEarnTokensClick()
     }
 
