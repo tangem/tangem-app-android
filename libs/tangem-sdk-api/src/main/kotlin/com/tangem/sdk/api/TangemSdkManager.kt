@@ -20,6 +20,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.model.TangemPayInitialData
 import com.tangem.domain.tangempay.model.MoneyAccountActivationData
+import com.tangem.domain.tangempay.model.WalletKeysAndTangemPayData
 import com.tangem.operations.derivation.DerivationTaskResponse
 import com.tangem.operations.preflightread.PreflightReadFilter
 import com.tangem.operations.wallet.CreateWalletResponse
@@ -170,7 +171,13 @@ interface TangemSdkManager {
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, TangemPayInitialData>
 
+    suspend fun deriveWalletKeysAndProduceTangemPayData(
+        userWallet: UserWallet.Cold,
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+    ): Either<Throwable, WalletKeysAndTangemPayData>
+
     suspend fun tangemPayProduceMoneyAccountData(
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, MoneyAccountActivationData>
 

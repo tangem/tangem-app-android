@@ -135,7 +135,7 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
 
     private suspend fun fetchAccount(account: Account.Money): MoneyAccountStatusValue = coroutineScope {
         val userWalletId = account.userWalletId
-        val cryptoCurrency = moneyAccountCurrencyFactory.create(userWalletId)
+        val cryptoCurrency = moneyAccountCurrencyFactory.create(userWalletId, account.currency)
         val balanceDeferred = async { getMoneyAccountBalanceUseCase.invoke(userWalletId, cryptoCurrency) }
         val contributionsDeferred = async { contributionsFetcher.fetch(userWalletId, cryptoCurrency) }
         val channelsDeferred = async { onboardingRepository.fetchCustomerEligibility(userWalletId) }

@@ -31,6 +31,7 @@ import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.ConfirmJointAccountUseCase
 import com.tangem.domain.jointaccount.usecase.CreateJointAccountUseCase
 import com.tangem.domain.jointaccount.usecase.CreateJointOperationUseCase
+import com.tangem.domain.jointaccount.usecase.JointOperationPayloadFactory
 import com.tangem.domain.jointaccount.usecase.GetJointAccountInvitePreviewUseCase
 import com.tangem.domain.jointaccount.usecase.IssueJointAccountInviteUseCase
 import com.tangem.domain.jointaccount.usecase.GetJointAccountSupportedNetworksUseCase
@@ -142,11 +143,15 @@ internal object JointAccountDomainModule {
         networkReader: JointNetworkReader,
         refundReceiverProvider: JointRefundReceiverProvider,
         batchGasEstimator: JointBatchGasEstimator,
+        batchCodec: JointBatchPayloadCodec,
+        yieldCodec: JointYieldPayloadCodec,
     ): SafeTxGasBuilder {
         return SafeTxGasBuilder(
             networkReader = networkReader,
             refundReceiverProvider = refundReceiverProvider,
             batchGasEstimator = batchGasEstimator,
+            batchCodec = batchCodec,
+            yieldCodec = yieldCodec,
         )
     }
 
@@ -172,9 +177,7 @@ internal object JointAccountDomainModule {
         gasBuilder: SafeTxGasBuilder,
         compositionChecker: SafeCompositionChecker,
         networkReader: JointNetworkReader,
-        payloadCodec: JointTransferPayloadCodec,
-        batchCodec: JointBatchPayloadCodec,
-        yieldCodec: JointYieldPayloadCodec,
+        payloadFactory: JointOperationPayloadFactory,
         callsReader: JointOperationCallsReader,
         blockaidGate: JointOperationBlockaidGate,
         ownerAddressResolver: JointOwnerAddressResolver,
@@ -188,15 +191,25 @@ internal object JointAccountDomainModule {
             gasBuilder = gasBuilder,
             compositionChecker = compositionChecker,
             networkReader = networkReader,
-            payloadCodec = payloadCodec,
-            batchCodec = batchCodec,
-            yieldCodec = yieldCodec,
+            payloadFactory = payloadFactory,
             callsReader = callsReader,
             blockaidGate = blockaidGate,
             ownerAddressResolver = ownerAddressResolver,
             supportedNetworksRepository = supportedNetworksRepository,
         )
     }
+
+    @Provides
+    @Singleton
+    fun provideJointOperationPayloadFactory(
+        payloadCodec: JointTransferPayloadCodec,
+        batchCodec: JointBatchPayloadCodec,
+        yieldCodec: JointYieldPayloadCodec,
+    ): JointOperationPayloadFactory = JointOperationPayloadFactory(
+        payloadCodec = payloadCodec,
+        batchCodec = batchCodec,
+        yieldCodec = yieldCodec,
+    )
 
     @Provides
     @Singleton

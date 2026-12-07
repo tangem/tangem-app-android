@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
@@ -302,7 +303,11 @@ internal class BankWithdrawChargeTest {
     private fun provideSourceAccountModels() = listOf(
         SourceAccountModel(account = BankWithdrawSourceAccount.Payment(USER_WALLET_ID), expected = false),
         SourceAccountModel(
-            account = BankWithdrawSourceAccount.Money(USER_WALLET_ID, productInstanceId = "instance-1"),
+            account = BankWithdrawSourceAccount.Money(
+                USER_WALLET_ID,
+                productInstanceId = "instance-1",
+                currency = MoneyAccountCurrency.USD,
+            ),
             expected = true,
         ),
     )

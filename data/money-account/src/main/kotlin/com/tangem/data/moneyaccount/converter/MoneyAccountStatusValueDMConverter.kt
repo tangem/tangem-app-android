@@ -1,6 +1,7 @@
 package com.tangem.data.moneyaccount.converter
 
 import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.Action as RequiredAction
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Activating.Step as ActivatingStep
@@ -51,7 +52,11 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
         }
     }
 
-    fun convertBack(userWalletId: UserWalletId, value: MoneyAccountStatusValueDM?): MoneyAccountStatusValue {
+    fun convertBack(
+        userWalletId: UserWalletId,
+        currency: MoneyAccountCurrency,
+        value: MoneyAccountStatusValueDM?,
+    ): MoneyAccountStatusValue {
         return when (value) {
             is MoneyAccountStatusValueDM.Empty -> MoneyAccountStatusValue.Empty
             is MoneyAccountStatusValueDM.Activating -> MoneyAccountStatusValue.Onboarding.Activating(
@@ -73,7 +78,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             is MoneyAccountStatusValueDM.ActiveAccount -> value.productInstanceId?.let { productInstanceId ->
                 MoneyAccountStatusValue.Account.Active(
                     source = StatusSource.CACHE,
-                    cryptoCurrency = moneyAccountCurrencyFactory.create(userWalletId),
+                    cryptoCurrency = moneyAccountCurrencyFactory.create(userWalletId, currency),
                     balance = value.balance?.toDomain(),
                     customerId = value.customerId,
                     productInstanceId = productInstanceId,

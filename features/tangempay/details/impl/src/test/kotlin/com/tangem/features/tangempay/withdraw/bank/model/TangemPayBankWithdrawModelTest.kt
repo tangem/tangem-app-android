@@ -5,6 +5,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
 import com.tangem.domain.models.wallet.UserWalletId
@@ -648,7 +649,11 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
     private fun provideSpeiRecipientsModels() = listOf(
         SpeiRecipientsModel(
-            sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"),
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                userWalletId,
+                productInstanceId = "instance-1",
+                currency = MoneyAccountCurrency.USD,
+            ),
             expectedIncludeSpei = true,
         ),
         SpeiRecipientsModel(sourceAccount = BankWithdrawSourceAccount.Payment(userWalletId), expectedIncludeSpei = false),
@@ -927,7 +932,11 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     )
 
     private companion object {
-        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(
+            UserWalletId("011"),
+            productInstanceId = "instance-1",
+            currency = MoneyAccountCurrency.USD,
+        )
         const val INVALID_RECIPIENT_ERROR_CODE = 104_130_100
         val TRANSFER_CONFIRMED_ACH = MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.ACH)
         val SEND_CONFIRMED_ACH = MoneyAccountAnalyticsEvents.SendConfirmed(

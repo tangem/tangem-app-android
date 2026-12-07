@@ -183,6 +183,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
                     closesAtMillis = configuration.closesAtMillis,
                     outcomePresentation = configuration.outcomePresentation,
                     orderOrigin = configuration.orderOrigin,
+                    shouldReturnToMainOnFullClose = configuration.shouldReturnToMainOnFullClose,
                 )
                 is PolymarketRoute.PlacePrediction -> PlacePredictionComponent.Params.Buy(
                     userWalletId = configuration.userWalletId,

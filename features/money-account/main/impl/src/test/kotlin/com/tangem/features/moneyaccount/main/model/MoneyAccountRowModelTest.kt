@@ -9,7 +9,14 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
+import com.tangem.core.ui.R
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.modal.TangemModalContentUM
+import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.ModalMessage
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_lightning_28
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
@@ -138,6 +145,51 @@ internal class MoneyAccountRowModelTest {
             val contactSupportButton = (message.captured as ModalMessage).messageModalUM.buttons.single()
             contactSupportButton.onClick { }
         }
+    }
+
+    @Test
+    fun `GIVEN eur toggle on WHEN complete verification clicked THEN action required modal sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountCompleteVerificationClicked()
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val modal = (message.captured as ModalMessage).messageModalUM
+        assertThat(modal.content).isEqualTo(
+            TangemModalContentUM.Status(
+                variant = TangemModalStatus.Variant.Warning,
+                title = resourceReference(R.string.money_account_main_status_dialog_action_required_title),
+                description = resourceReference(R.string.money_account_main_status_dialog_action_required_description),
+                asset = TangemModalContentUM.Status.Asset.Glyph(Icons.ic_lightning_28),
+            ),
+        )
+        assertThat(modal.buttons.map { it.text to it.variant }).containsExactly(
+            resourceReference(R.string.tangempay_kyc_additional_info_button) to TangemButton.Variant.Primary,
+        )
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle off WHEN complete verification clicked THEN activating modal sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns false
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountCompleteVerificationClicked()
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
+        assertThat(content.title)
+            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+        model.onDestroy()
     }
 
     @Test

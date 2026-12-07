@@ -10,7 +10,7 @@ import com.tangem.core.ui.theme.AppThemeModeHolder
 import com.tangem.data.offramp.converter.PendingOfframpEntryConverter
 import com.tangem.data.offramp.model.PendingOfframpEntry
 import com.tangem.data.offramp.models.MoonPayAvailableCurrency
-import com.tangem.domain.card.common.TapWorkarounds.isStart2Coin
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.common.extensions.withIOContext
 import com.tangem.domain.core.utils.lceContent
 import com.tangem.domain.core.utils.lceError
@@ -110,7 +110,7 @@ internal class DefaultOfframpRepository(
 
     override fun availableForSell(cryptoCurrency: CryptoCurrency): Boolean {
         val userWallet = userWalletProvider() ?: return false
-        val isExchangeSupported = userWallet !is UserWallet.Cold || !userWallet.scanResponse.card.isStart2Coin
+        val isExchangeSupported = userWallet !is UserWallet.Cold || !userWallet.cardTypesResolver.isStart2Coin()
 
         if (!isExchangeSupported) return false
         if (!isSellAllowed()) return false

@@ -1,7 +1,7 @@
 package com.tangem.data.common.tokens
 
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.demo.models.DemoConfig
 import com.tangem.domain.models.wallet.UserWallet
 
@@ -28,7 +28,7 @@ fun getDefaultWalletBlockchains(
                 listOf(Blockchain.Bitcoin, Blockchain.Ethereum) + extraBlockchains
             }
 
-            if (card.isTestCard) {
+            if (userWallet.cardTypesResolver.isTestCard()) {
                 blockchainsInternal = blockchainsInternal.mapNotNull { it.getTestnetVersion() }
             }
 

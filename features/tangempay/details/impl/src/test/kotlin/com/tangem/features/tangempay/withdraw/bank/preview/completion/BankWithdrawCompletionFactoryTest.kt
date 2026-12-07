@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.withdraw.bank.preview.completion
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
@@ -167,7 +168,11 @@ internal class BankWithdrawCompletionFactoryTest {
         // Arrange
         val states = mutableListOf<CompletionState>()
         val completion = factory.create(
-            sourceAccount = BankWithdrawSourceAccount.Money(userWalletId = userWalletId, productInstanceId = null),
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                userWalletId = userWalletId,
+                productInstanceId = null,
+                currency = MoneyAccountCurrency.USD,
+            ),
             scope = backgroundScope,
             callbacks = callbacks,
         )
@@ -234,6 +239,7 @@ internal class BankWithdrawCompletionFactoryTest {
         sourceAccount = BankWithdrawSourceAccount.Money(
             userWalletId = userWalletId,
             productInstanceId = PRODUCT_INSTANCE_ID,
+            currency = MoneyAccountCurrency.USD,
         ),
         scope = backgroundScope,
         callbacks = callbacks,

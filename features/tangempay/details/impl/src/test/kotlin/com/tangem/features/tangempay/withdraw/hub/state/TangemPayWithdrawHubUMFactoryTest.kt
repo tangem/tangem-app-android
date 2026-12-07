@@ -6,6 +6,7 @@ import com.tangem.common.ui.account.toUM
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
@@ -418,7 +419,11 @@ internal class TangemPayWithdrawHubUMFactoryTest {
             ),
         ),
         SourceModel(
-            sourceAccount = BankWithdrawSourceAccount.Money(USER_WALLET_ID, productInstanceId = "instance-1"),
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                USER_WALLET_ID,
+                productInstanceId = "instance-1",
+                currency = MoneyAccountCurrency.USD,
+            ),
             expectedTitle = resourceReference(R.string.common_send),
             expectedSwapSubtitle = null,
             expectedUnavailableSubtitle = resourceReference(R.string.money_account_send_bank_transfer_unavailable),
@@ -439,7 +444,11 @@ internal class TangemPayWithdrawHubUMFactoryTest {
         ),
         BankSectionModel(
             options = OptionsState.NotOffered,
-            sourceAccount = BankWithdrawSourceAccount.Money(USER_WALLET_ID, productInstanceId = null),
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                USER_WALLET_ID,
+                productInstanceId = null,
+                currency = MoneyAccountCurrency.USD,
+            ),
             expectedBankSection = null,
         ),
     )

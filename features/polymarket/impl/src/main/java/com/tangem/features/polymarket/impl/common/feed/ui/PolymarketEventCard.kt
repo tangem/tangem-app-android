@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.toButtonAppearance
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.pluralStringResourceSafe
@@ -45,6 +46,8 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
 private val ChipShape = RoundedCornerShape(50.dp)
+private const val ROOMY_OUTCOME_COUNT = 2
+private val CompactOutcomePadding = 8.dp
 
 /** Figma caps the feed's outcome label at about five characters so the market title keeps its room. */
 private val OutcomeButtonMaxWidth = 88.dp
@@ -161,6 +164,8 @@ private fun MarketTitle(title: TextReference) {
 
 @Composable
 internal fun PolymarketEventOutcomes(outcomes: ImmutableList<PolymarketOutcomeUM>, isExpanded: Boolean) {
+    val isCrowded = isExpanded && outcomes.size > ROOMY_OUTCOME_COUNT
+    val label = if (isCrowded) PolymarketOutcomeButton.Label.Stacked else PolymarketOutcomeButton.Label.Inline
     val buttons: @Composable () -> Unit = {
         // The first outcome carries the info appearance, the second the error one — driven by
         // position, not by label, since upstream labels aren't always "Yes"/"No".
@@ -178,6 +183,8 @@ internal fun PolymarketEventOutcomes(outcomes: ImmutableList<PolymarketOutcomeUM
                 size = PolymarketOutcomeButton.Size.X9,
                 isEnabled = outcome.isEnabled,
                 onClick = outcome.onClick,
+                horizontalPadding = CompactOutcomePadding.takeIf { isCrowded },
+                label = label,
             )
         }
     }
@@ -255,7 +262,29 @@ private fun sportsPreviewEvent(): PolymarketEventUM = plainPreviewEvent().copy(
             marketId = "match-winner",
             title = null,
             probability = null,
-            outcomes = previewOutcomes(first = "ERI", second = "RSA"),
+            outcomes = persistentListOf(
+                PolymarketOutcomeUM(
+                    assetId = "home",
+                    title = stringReference("ERI"),
+                    price = stringReference("36¢"),
+                    accent = PolymarketOutcomeAccent.Info,
+                    onClick = {},
+                ),
+                PolymarketOutcomeUM(
+                    assetId = "draw",
+                    title = stringReference("Draw"),
+                    price = stringReference("30¢"),
+                    accent = PolymarketOutcomeAccent.Neutral,
+                    onClick = {},
+                ),
+                PolymarketOutcomeUM(
+                    assetId = "away",
+                    title = stringReference("RSA"),
+                    price = stringReference("34¢"),
+                    accent = PolymarketOutcomeAccent.Error,
+                    onClick = {},
+                ),
+            ),
         ),
     ),
 )
