@@ -10,7 +10,6 @@ import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -126,9 +125,6 @@ internal class TangemPayDetailsModel @Inject constructor(
         onOpenMenu = ::onOpenMenu,
         intents = this,
         isColdWallet = getUserWalletUseCase(userWalletId).getOrNull()?.isColdWallet == true,
-        isCardRemovalAnimated = tangemPayFeatureToggles.isCardActionsEnabled,
-        isDsMenuEnabled = tangemPayFeatureToggles.isCardActionsEnabled,
-        isPlasticOnItsWayEnabled = tangemPayFeatureToggles.isPlasticOnItsWayEnabled,
     )
 
     private val baseState = MutableStateFlow(
@@ -347,12 +343,9 @@ internal class TangemPayDetailsModel @Inject constructor(
         sendFeatureIsBetaSupportEmail(paySupportContext = trackSupportRequest(PaySupportSource.VIRTUAL_ACCOUNT_ERROR))
     }
 
-    private fun trackSupportRequest(source: PaySupportSource): PaySupportContext? {
+    private fun trackSupportRequest(source: PaySupportSource): PaySupportContext {
         val paySupportContext = paySupportRouting.context(source = source, status = currentStatus.value.value)
-        analytics.send(
-            paySupportContext?.toRequestSupportEvent()
-                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-        )
+        analytics.send(paySupportContext.toRequestSupportEvent())
         return paySupportContext
     }
 

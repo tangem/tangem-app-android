@@ -27,7 +27,6 @@ data class CustomerMeResponse(
         @SerialName("country") val country: String? = null,
         @SerialName("phone_mask") val phoneMask: String? = null,
         @SerialName("email") val email: String? = null,
-        @SerialName("emboss_name") val embossName: String? = null,
     )
 
     @Serializable
@@ -95,6 +94,7 @@ data class CustomerMeResponse(
          */
         @SerialName("product_specification_data_type") val specificationDataType: SpecificationDataType =
             SpecificationDataType.UNKNOWN,
+        @SerialName("banking_account_currency") val bankingAccountCurrency: String? = null,
     ) {
         @Serializable
         enum class SpecificationDataType {

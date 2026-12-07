@@ -5,14 +5,22 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
+import com.tangem.common.ui.amountScreen.utils.getFiatString
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.format.bigdecimal.BigDecimalFormatConstants
+import com.tangem.core.ui.format.bigdecimal.crypto
+import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.earn.vault.EarnVaultUnwrapDismissStore
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.yield.supply.YieldSupplyWrappedNativeFactory
@@ -31,6 +39,7 @@ import com.tangem.features.earn.vault.impl.supplier.VaultSupplier
 import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory
 import com.tangem.features.earn.vault.impl.unwrap.ui.state.VaultUnwrapNoticeUM
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -44,7 +53,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 internal class VaultUnwrapNoticeModelTest {
@@ -272,6 +284,67 @@ internal class VaultUnwrapNoticeModelTest {
         }
         model.onDestroy()
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ShownTexts {
+
+        private val amount = owed.format { crypto("WETH", coin.decimals, ignoreSymbolPosition = true) }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN wallet type WHEN notice shown THEN WETH title and description for the signing flow`(
+            model: WalletTextModel,
+        ) = runTest {
+            // Arrange
+            every { getUserWalletUseCase(userWallet.walletId) } returns Either.Right(model.wallet)
+            coEvery { fees.cheapestUnwrapFee(model.wallet, coin, any()) } returns BigDecimal("0.001")
+
+            // Act
+            val notice = createModel()
+
+            // Assert
+            val shown = notice.uiState.value as VaultUnwrapNoticeUM.Shown
+            assertThat(shown.title)
+                .isEqualTo(resourceReference(R.string.earn_vault_unwrap_notice_title, wrappedList("WETH")))
+            assertThat(shown.description).isEqualTo(
+                resourceReference(
+                    model.descriptionId,
+                    wrappedList(amount, getFiatString(owed, owedState.fiatRate, AppCurrency.Default), "ETH"),
+                ),
+            )
+            notice.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN no fiat rate WHEN notice shown THEN description has empty fiat sign`() = runTest {
+            // Arrange
+            snapshots.value = snapshotOf(owedState.copy(fiatRate = null))
+
+            // Act
+            val notice = createModel()
+
+            // Assert
+            val shown = notice.uiState.value as VaultUnwrapNoticeUM.Shown
+            assertThat(shown.description).isEqualTo(
+                resourceReference(
+                    R.string.earn_vault_unwrap_notice_text_card_tap,
+                    wrappedList(amount, BigDecimalFormatConstants.EMPTY_BALANCE_SIGN, "ETH"),
+                ),
+            )
+            notice.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            WalletTextModel(wallet = userWallet, descriptionId = R.string.earn_vault_unwrap_notice_text_card_tap),
+            WalletTextModel(
+                wallet = mockk<UserWallet.Hot>(relaxed = true),
+                descriptionId = R.string.earn_vault_unwrap_notice_text_one_step,
+            ),
+        )
+    }
+
+    data class WalletTextModel(val wallet: UserWallet, val descriptionId: Int)
 
     private fun TestScope.createModel(currency: CryptoCurrency = coin): VaultUnwrapNoticeModel {
         val model = VaultUnwrapNoticeModel(

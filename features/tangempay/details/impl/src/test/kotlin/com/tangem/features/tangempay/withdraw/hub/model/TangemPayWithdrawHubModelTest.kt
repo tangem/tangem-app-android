@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -17,7 +18,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
@@ -46,7 +46,6 @@ import com.tangem.features.tangempay.withdraw.bank.availableNetwork
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourcesObserver
-import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSpeiAvailability
 import com.tangem.features.tangempay.withdraw.bank.moneyAccountStatus
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.offrampOptions
@@ -93,8 +92,6 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
     private val moneyCurrencyFactory: MoneyAccountCurrencyFactory = mockk()
     private val withdrawRepository: TangemPayWithdrawRepository = mockk()
     private val getRecentBankAccountsUseCase: GetRecentBankAccountsUseCase = mockk()
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
-    private val speiAvailability = BankWithdrawSpeiAvailability(moneyAccountFeatureToggles)
     private val getRecentTokenTransfersUseCase: GetRecentTokenTransfersUseCase = mockk()
     private val getBankOfframpOptionsUseCase: GetBankOfframpOptionsUseCase = mockk()
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier = mockk()
@@ -118,8 +115,6 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(moneyAccountFeatureToggles)
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
         clearMocks(
             token,
             moneyToken,
@@ -148,7 +143,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         coEvery { getRecentBankAccountsUseCase(userWalletId, any()) } returns recentBankAccounts().right()
         coEvery { getBankOfframpOptionsUseCase(userWalletId, any()) } returns offrampOptions().right()
         every { paymentAccountStatusSupplier(userWalletId) } returns statusFlow
-        every { moneyAccountStatusSupplier(userWalletId) } returns flowOf(moneyAccountStatus(userWalletId))
+        every { moneyAccountStatusSupplier(userWalletId, USD) } returns flowOf(moneyAccountStatus(userWalletId))
         coEvery { paymentAccountStatusFetcher(userWalletId) } returns Unit.right()
         coEvery { moneyAccountStatusFetcher(userWalletId) } returns Unit.right()
         every {
@@ -729,9 +724,8 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
     inner class MoneyAccount {
 
         @Test
-        fun `GIVEN money account and MXN on WHEN model created THEN CLABE recipients among recents and SPEI offered`() {
+        fun `GIVEN money account WHEN model created THEN CLABE recipients among recents and SPEI offered`() {
             // Arrange
-            every { moneyAccountFeatureToggles.isMxnEnabled } returns true
             val spei = offrampDestination(
                 rail = BankRail.SPEI,
                 fee = BigDecimal("1"),
@@ -751,10 +745,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         }
 
         @Test
-        fun `GIVEN payment account and MXN on WHEN model created THEN CLABE recipients stay out of recents`() {
-            // Arrange
-            every { moneyAccountFeatureToggles.isMxnEnabled } returns true
-
+        fun `GIVEN payment account WHEN model created THEN CLABE recipients stay out of recents`() {
             // Act
             val model = createModel()
 
@@ -772,7 +763,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             model.bankContent().toPersonalAccount.onClick()
 
             // Assert
-            assertThat(opened.single().second.value).isEqualTo(bankWithdrawOptions())
+            assertThat(opened.single().second.value).isEqualTo(bankWithdrawOptions(isLimitedPerRail = true))
             model.onDestroy()
         }
 
@@ -901,7 +892,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         @Test
         fun `GIVEN money account without bank off-ramp channel WHEN model created THEN bank section unavailable`() {
             // Arrange
-            every { moneyAccountStatusSupplier(userWalletId) } returns
+            every { moneyAccountStatusSupplier(userWalletId, USD) } returns
                 flowOf(moneyAccountStatus(userWalletId, activeMoneyAccount(isBankOfframpAvailable = false)))
 
             // Act
@@ -1034,10 +1025,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         bankWithdrawSourcesObserver = BankWithdrawSourcesObserver(
             paymentAccountStatusSupplier = paymentAccountStatusSupplier,
             moneyAccountStatusSupplier = moneyAccountStatusSupplier,
-            speiAvailability = speiAvailability,
-            moneyAccountFeatureToggles = moneyAccountFeatureToggles,
         ),
-        speiAvailability = speiAvailability,
         paymentAccountStatusFetcher = paymentAccountStatusFetcher,
         moneyAccountStatusFetcher = moneyAccountStatusFetcher,
         txHistoryContentUpdateEmitter = txHistoryContentUpdateEmitter,

@@ -8,7 +8,6 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.isColdWallet
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -64,7 +63,6 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     private val currentTimeProvider: CurrentTimeProvider,
-    moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawPreviewComponent.Params>()
@@ -86,8 +84,6 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
 
     private val umFactory = TangemPayBankWithdrawPreviewUMFactory(
         sourceAccount = params.sourceAccount,
-        isMxnEnabled = moneyAccountFeatureToggles.isMxnEnabled,
-        isBankWithdrawFeeBreakdownEnabled = moneyAccountFeatureToggles.isBankWithdrawFeeBreakdownEnabled,
         callbacks = TangemPayBankWithdrawPreviewUMFactory.Callbacks(
             onBackClick = ::onBackClick,
             onCloseClick = ::onCloseClick,

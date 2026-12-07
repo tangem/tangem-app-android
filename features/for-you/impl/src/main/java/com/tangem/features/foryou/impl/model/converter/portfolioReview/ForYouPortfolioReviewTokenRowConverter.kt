@@ -5,9 +5,9 @@ import com.tangem.common.getTotalCryptoAmount
 import com.tangem.common.getTotalFiatAmount
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.core.ui.R
-import com.tangem.core.ui.ds.badge.TangemBadgeUM
-import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.styledResourceReference
@@ -53,6 +53,7 @@ internal class ForYouPortfolioReviewTokenRowConverter(
     private val onTokenClick: (UserWalletId, CryptoCurrency) -> Unit,
     private val isBalanceHidden: Boolean = false,
     private val titleBadge: TangemBadgeUM? = null,
+    private val isTitleBadgeLoading: Boolean = false,
 ) : Converter<List<CryptoCurrencyStatus>, TangemTokenRowUM> {
 
     private val iconConverter = CryptoCurrencyToIconStateConverter()
@@ -104,6 +105,7 @@ internal class ForYouPortfolioReviewTokenRowConverter(
     private fun toRowTitle(currency: CryptoCurrency): TangemTokenRowUM.TitleUM = TangemTokenRowUM.TitleUM.Content(
         text = stringReference(currency.name),
         badge = titleBadge,
+        isBadgeLoading = isTitleBadgeLoading,
     )
 
     /**

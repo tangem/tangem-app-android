@@ -8,7 +8,6 @@ import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.AccountFee
 import com.tangem.domain.tangempay.model.AccountFeeGroupType
@@ -33,30 +32,27 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 internal class GetBankDetailsUseCaseTest {
 
     private val onboardingRepository: OnboardingRepository = mockk()
     private val getOnrampFeesUseCase: GetOnrampFeesUseCase = mockk()
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
 
     private val useCase = GetBankDetailsUseCase(
         onboardingRepository = onboardingRepository,
         getOnrampFeesUseCase = getOnrampFeesUseCase,
-        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     )
 
     private val userWalletId = UserWalletId("011")
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(onboardingRepository, getOnrampFeesUseCase, moneyAccountFeatureToggles)
+        clearMocks(onboardingRepository, getOnrampFeesUseCase)
         every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns null
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
-        coEvery { onboardingRepository.getBankCredentials(userWalletId, MONEY_INSTANCE_ID) } returns CREDENTIALS.right()
         coEvery { onboardingRepository.getAllBankCredentials(userWalletId, MONEY_INSTANCE_ID) } returns ROUTES.right()
+        coEvery { onboardingRepository.getAllBankCredentials(userWalletId, EUR_INSTANCE_ID) } returns
+            EUR_ROUTES.right()
         coEvery { onboardingRepository.getBankCredentials(userWalletId, PAYMENT_INSTANCE_ID) } returns
             CREDENTIALS.right()
         coEvery { getOnrampFeesUseCase(userWalletId, TangemPayProduct.PAYMENT_ACCOUNT) } returns FEES.right()
@@ -66,38 +62,26 @@ internal class GetBankDetailsUseCaseTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class MoneyAccount {
 
-        @ParameterizedTest
-        @MethodSource("provideRailsModels")
-        fun `GIVEN saved profile with active account WHEN invoke THEN routes of the enabled rails without fees`(
-            model: RailsModel,
-        ) = runTest {
+        @Test
+        fun `GIVEN saved profile with active account WHEN invoke THEN routes of all rails without fees`() = runTest {
             // Arrange
             every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()
-            every { moneyAccountFeatureToggles.isMxnEnabled } returns model.isMxnEnabled
 
             // Act
             val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT)
 
             // Assert
-            assertThat(actual).isEqualTo(BankDetails(credentials = model.expected, onrampFees = null).right())
-            coVerify(exactly = model.singleRouteRequests) {
-                onboardingRepository.getBankCredentials(userWalletId, MONEY_INSTANCE_ID)
-            }
-            coVerify(exactly = model.allRailsRequests) {
-                onboardingRepository.getAllBankCredentials(userWalletId, MONEY_INSTANCE_ID)
-            }
+            assertThat(actual).isEqualTo(BankDetails(credentials = ROUTES, onrampFees = null).right())
+            coVerify(exactly = 0) { onboardingRepository.getBankCredentials(any(), any()) }
+            coVerify(exactly = 1) { onboardingRepository.getAllBankCredentials(userWalletId, MONEY_INSTANCE_ID) }
             coVerify(exactly = 0) { onboardingRepository.getCustomerInfo(any()) }
             coVerify(exactly = 0) { getOnrampFeesUseCase(any(), any()) }
         }
 
-        @ParameterizedTest
-        @ValueSource(booleans = [false, true])
-        fun `GIVEN credentials request fails WHEN invoke THEN its error returned`(isMxnEnabled: Boolean) = runTest {
+        @Test
+        fun `GIVEN credentials request fails WHEN invoke THEN its error returned`() = runTest {
             // Arrange
             every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()
-            every { moneyAccountFeatureToggles.isMxnEnabled } returns isMxnEnabled
-            coEvery { onboardingRepository.getBankCredentials(userWalletId, MONEY_INSTANCE_ID) } returns
-                TangemPayApiError.ServerUnavailable.left()
             coEvery { onboardingRepository.getAllBankCredentials(userWalletId, MONEY_INSTANCE_ID) } returns
                 TangemPayApiError.ServerUnavailable.left()
 
@@ -137,7 +121,7 @@ internal class GetBankDetailsUseCaseTest {
             val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT)
 
             // Assert
-            assertThat(actual).isEqualTo(BankDetails(credentials = listOf(CREDENTIALS), onrampFees = null).right())
+            assertThat(actual).isEqualTo(BankDetails(credentials = ROUTES, onrampFees = null).right())
         }
 
         private fun provideTestModels() = listOf(
@@ -150,16 +134,12 @@ internal class GetBankDetailsUseCaseTest {
                     ),
                 ),
             ),
-        )
-
-        private fun provideRailsModels() = listOf(
-            RailsModel(
-                isMxnEnabled = false,
-                expected = listOf(CREDENTIALS),
-                singleRouteRequests = 1,
-                allRailsRequests = 0,
+            customerInfo(instances = listOf(eurAccountInstance(), paymentAccountInstance())),
+            customerInfo(
+                instances = listOf(
+                    moneyAccountInstance(currency = CustomerInfo.ProductInstance.BankingAccountCurrency.UNKNOWN),
+                ),
             ),
-            RailsModel(isMxnEnabled = true, expected = ROUTES, singleRouteRequests = 0, allRailsRequests = 1),
         )
 
         private fun provideProfilesWithInactiveAccount() = listOf(
@@ -180,7 +160,6 @@ internal class GetBankDetailsUseCaseTest {
             runTest {
                 // Arrange
                 every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()
-                every { moneyAccountFeatureToggles.isMxnEnabled } returns true
 
                 // Act
                 val actual = useCase(userWalletId, TangemPayProduct.PAYMENT_ACCOUNT)
@@ -251,7 +230,7 @@ internal class GetBankDetailsUseCaseTest {
 
             // Assert
             assertThat(actual).isEqualTo(type.expectedDetails().right())
-            coVerify(exactly = 1) { onboardingRepository.getBankCredentials(userWalletId, type.instanceId()) }
+            type.verifyCredentialsRequested(times = 1)
         }
 
     @ParameterizedTest
@@ -285,6 +264,7 @@ internal class GetBankDetailsUseCaseTest {
         // Assert
         assertThat(actual).isEqualTo(TangemPayApiError.ServerUnavailable.left())
         coVerify(exactly = 0) { onboardingRepository.getBankCredentials(any(), any()) }
+        coVerify(exactly = 0) { onboardingRepository.getAllBankCredentials(any(), any()) }
         coVerify(exactly = 0) { getOnrampFeesUseCase(any(), any()) }
     }
 
@@ -299,27 +279,114 @@ internal class GetBankDetailsUseCaseTest {
         useCase(userWalletId, type)
 
         // Assert
-        coVerify(exactly = 2) { onboardingRepository.getBankCredentials(userWalletId, type.instanceId()) }
+        type.verifyCredentialsRequested(times = 2)
     }
 
-    @Test
-    fun `GIVEN EUR account WHEN invoke THEN activation required error without requests`() = runTest {
-        // Act
-        val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT_EUR)
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class EurAccount {
 
-        // Assert
-        assertThat(actual).isEqualTo(TangemPayApiError.ProductInstanceNotFoundActivationRequired.left())
-        coVerify(exactly = 0) { onboardingRepository.getCustomerInfo(any()) }
-        coVerify(exactly = 0) { onboardingRepository.getBankCredentials(any(), any()) }
-        coVerify(exactly = 0) { getOnrampFeesUseCase(any(), any()) }
+        @Test
+        fun `GIVEN saved profile with EUR account WHEN invoke THEN its routes of all rails without fees`() = runTest {
+            // Arrange
+            every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()
+
+            // Act
+            val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+            // Assert
+            assertThat(actual).isEqualTo(BankDetails(credentials = EUR_ROUTES, onrampFees = null).right())
+            coVerify(exactly = 1) { onboardingRepository.getAllBankCredentials(userWalletId, EUR_INSTANCE_ID) }
+            coVerify(exactly = 0) { onboardingRepository.getAllBankCredentials(userWalletId, MONEY_INSTANCE_ID) }
+            coVerify(exactly = 0) { onboardingRepository.getBankCredentials(any(), any()) }
+            coVerify(exactly = 0) { onboardingRepository.getCustomerInfo(any()) }
+            coVerify(exactly = 0) { getOnrampFeesUseCase(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN no saved profile WHEN invoke THEN the EUR instance of the fetched profile used`() = runTest {
+            // Arrange
+            coEvery { onboardingRepository.getCustomerInfo(userWalletId) } returns customerInfo().right()
+
+            // Act
+            val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+            // Assert
+            assertThat(actual).isEqualTo(BankDetails(credentials = EUR_ROUTES, onrampFees = null).right())
+            coVerify(exactly = 1) { onboardingRepository.getAllBankCredentials(userWalletId, EUR_INSTANCE_ID) }
+        }
+
+        @Test
+        fun `GIVEN routes of other rails next to the sepa one WHEN invoke THEN only the sepa route returned`() =
+            runTest {
+                // Arrange
+                every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()
+                coEvery { onboardingRepository.getAllBankCredentials(userWalletId, EUR_INSTANCE_ID) } returns
+                    (ROUTES + EUR_ROUTES).right()
+
+                // Act
+                val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+                // Assert
+                assertThat(actual).isEqualTo(BankDetails(credentials = EUR_ROUTES, onrampFees = null).right())
+            }
+
+        @Test
+        fun `GIVEN only routes of other rails WHEN invoke THEN the load error returned`() = runTest {
+            // Arrange
+            every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()
+            coEvery { onboardingRepository.getAllBankCredentials(userWalletId, EUR_INSTANCE_ID) } returns
+                ROUTES.right()
+
+            // Act
+            val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+            // Assert
+            assertThat(actual).isEqualTo(TangemPayApiError.UnknownWithoutCode.left())
+        }
+
+        @Test
+        fun `GIVEN credentials request fails WHEN invoke THEN its error returned`() = runTest {
+            // Arrange
+            every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns customerInfo()
+            coEvery { onboardingRepository.getAllBankCredentials(userWalletId, EUR_INSTANCE_ID) } returns
+                TangemPayApiError.ServerUnavailable.left()
+
+            // Act
+            val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+            // Assert
+            assertThat(actual).isEqualTo(TangemPayApiError.ServerUnavailable.left())
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no EUR account instance WHEN invoke THEN activation required error without credentials request`(
+            info: CustomerInfo,
+        ) = runTest {
+            // Arrange
+            coEvery { onboardingRepository.getCustomerInfo(userWalletId) } returns info.right()
+
+            // Act
+            val actual = useCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+            // Assert
+            assertThat(actual).isEqualTo(TangemPayApiError.ProductInstanceNotFoundActivationRequired.left())
+            coVerify(exactly = 0) { onboardingRepository.getBankCredentials(any(), any()) }
+            coVerify(exactly = 0) { onboardingRepository.getAllBankCredentials(any(), any()) }
+        }
+
+        private fun provideTestModels() = listOf(
+            customerInfo(instances = emptyList()),
+            customerInfo(instances = listOf(moneyAccountInstance(), paymentAccountInstance())),
+            customerInfo(
+                instances = listOf(
+                    moneyAccountInstance(currency = CustomerInfo.ProductInstance.BankingAccountCurrency.USD),
+                    moneyAccountInstance(currency = CustomerInfo.ProductInstance.BankingAccountCurrency.UNKNOWN),
+                ),
+            ),
+        )
     }
-
-    data class RailsModel(
-        val isMxnEnabled: Boolean,
-        val expected: List<BankCredentials>,
-        val singleRouteRequests: Int,
-        val allRailsRequests: Int,
-    )
 
     data class FailureModel(
         val credentials: Either<TangemPayApiError, BankCredentials>,
@@ -330,17 +397,30 @@ internal class GetBankDetailsUseCaseTest {
     private fun TangemPayProduct.instanceId() = when (this) {
         TangemPayProduct.BANKING_ACCOUNT -> MONEY_INSTANCE_ID
         TangemPayProduct.PAYMENT_ACCOUNT -> PAYMENT_INSTANCE_ID
-        TangemPayProduct.BANKING_ACCOUNT_EUR -> error("The EUR account has no bank details")
+        TangemPayProduct.BANKING_ACCOUNT_EUR -> EUR_INSTANCE_ID
+    }
+
+    private fun TangemPayProduct.verifyCredentialsRequested(times: Int) = when (this) {
+        TangemPayProduct.PAYMENT_ACCOUNT -> coVerify(exactly = times) {
+            onboardingRepository.getBankCredentials(userWalletId, PAYMENT_INSTANCE_ID)
+        }
+        TangemPayProduct.BANKING_ACCOUNT,
+        TangemPayProduct.BANKING_ACCOUNT_EUR,
+        -> coVerify(exactly = times) { onboardingRepository.getAllBankCredentials(userWalletId, instanceId()) }
     }
 
     private fun TangemPayProduct.expectedDetails() = when (this) {
-        TangemPayProduct.BANKING_ACCOUNT -> BankDetails(credentials = listOf(CREDENTIALS), onrampFees = null)
+        TangemPayProduct.BANKING_ACCOUNT -> BankDetails(credentials = ROUTES, onrampFees = null)
         TangemPayProduct.PAYMENT_ACCOUNT -> BankDetails(credentials = listOf(CREDENTIALS), onrampFees = FEES)
-        TangemPayProduct.BANKING_ACCOUNT_EUR -> error("The EUR account has no bank details")
+        TangemPayProduct.BANKING_ACCOUNT_EUR -> BankDetails(credentials = EUR_ROUTES, onrampFees = null)
     }
 
     private fun customerInfo(
-        instances: List<CustomerInfo.ProductInstance> = listOf(moneyAccountInstance(), paymentAccountInstance()),
+        instances: List<CustomerInfo.ProductInstance> = listOf(
+            eurAccountInstance(),
+            moneyAccountInstance(),
+            paymentAccountInstance(),
+        ),
         state: CustomerInfo.State = CustomerInfo.State.ACTIVE,
     ) = CustomerInfo(
         customerId = "customer",
@@ -355,11 +435,18 @@ internal class GetBankDetailsUseCaseTest {
 
     private fun moneyAccountInstance(
         status: CustomerInfo.ProductInstance.Status = CustomerInfo.ProductInstance.Status.ACTIVE,
+        currency: CustomerInfo.ProductInstance.BankingAccountCurrency? = null,
     ) = accountInstance(
         id = MONEY_INSTANCE_ID,
         status = status,
         paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_BANKING_ACCOUNT,
-    )
+    ).copy(bankingAccountCurrency = currency)
+
+    private fun eurAccountInstance() = accountInstance(
+        id = EUR_INSTANCE_ID,
+        status = CustomerInfo.ProductInstance.Status.ACTIVE,
+        paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_BANKING_ACCOUNT,
+    ).copy(bankingAccountCurrency = CustomerInfo.ProductInstance.BankingAccountCurrency.EUR)
 
     private fun paymentAccountInstance() = accountInstance(
         id = PAYMENT_INSTANCE_ID,
@@ -381,14 +468,17 @@ internal class GetBankDetailsUseCaseTest {
         status = status,
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.ACCOUNT,
         paymentAccountType = paymentAccountType,
+        bankingAccountCurrency = null,
     )
 
     private companion object {
         const val MONEY_INSTANCE_ID = "pi_money_account"
         const val PAYMENT_INSTANCE_ID = "pi_virtual_account"
+        const val EUR_INSTANCE_ID = "pi_eur_account"
 
         val CREDENTIALS = MockBankCredentials.bankCredentials()
         val ROUTES = listOf(CREDENTIALS, MockBankCredentials.speiBankCredentials())
+        val EUR_ROUTES = listOf(MockBankCredentials.sepaBankCredentials())
         val FEES = listOf(
             AccountFee(
                 type = "ACH_ONRAMP",

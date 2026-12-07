@@ -23,7 +23,6 @@ import com.tangem.domain.tokens.model.analytics.TokenReceiveNewAnalyticsEvent
 import com.tangem.domain.transaction.usecase.GetReverseResolvedEnsAddressUseCase
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.tokenreceive.TokenReceiveComponent
-import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.tokenreceive.component.TokenReceiveModelCallback
 import com.tangem.features.tokenreceive.entity.ReceiveAddress
 import com.tangem.features.tokenreceive.entity.ReceiveAddress.Type.Ens
@@ -52,7 +51,6 @@ internal class TokenReceiveModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
     private val analyticsEventHandler: AnalyticsEventHandler,
-    featureToggles: TokenReceiveFeatureToggles,
     getAddFundsUpdateVariant: GetAddFundsUpdateVariantUseCase,
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
     private val router: Router,
@@ -60,8 +58,7 @@ internal class TokenReceiveModel @Inject constructor(
 
     val params = paramsContainer.require<TokenReceiveComponent.Params>()
 
-    val isNewScreenShown = featureToggles.isAddFundsReceiveEnabled &&
-        params.isNewScreenAllowed &&
+    val isNewScreenShown = params.isNewScreenAllowed &&
         getAddFundsUpdateVariant() == AddFundsUpdateVariant.TREATMENT
 
     private val tokenReceiveStateFactory = TokenReceiveStateFactory(

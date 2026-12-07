@@ -27,6 +27,12 @@ interface ABTestsManager {
     fun getCachedValue(key: String): String?
 
     /**
+     * The value of [target] already on the device: never waits for a fetch. An assigned value tracks an exposure;
+     * [defaultValue], with no exposure, if there is none yet.
+     */
+    fun getCachedValue(key: String, defaultValue: String, target: ABTestTarget): String
+
+    /**
      * Whether the variants on the device were fetched for [userId] in this launch and no other user was set since.
      * Until then they may be another user's, left by an earlier launch.
      */

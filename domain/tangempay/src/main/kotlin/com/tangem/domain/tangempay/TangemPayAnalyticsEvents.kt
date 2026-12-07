@@ -33,6 +33,12 @@ sealed class TangemPayAnalyticsEvents(
         },
     ), AppsFlyerIncludedEvent
 
+    class UsdAccountOnboardingScreenOpened(source: AnalyticsParam.ScreensSources) : TangemPayAnalyticsEvents(
+        categoryName = "USD Account",
+        event = "Onboarding Screen Opened",
+        params = mapOf(AnalyticsParam.SOURCE to source.value),
+    )
+
     class ShortForHwActivationScreenOpened : TangemPayAnalyticsEvents(
         categoryName = "Visa Onboarding",
         event = "Visa Short For HW Activation Screen Opened",

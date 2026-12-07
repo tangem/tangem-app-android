@@ -111,7 +111,6 @@ internal class EarnPositionTest {
         address = address,
         amounts = emptyMap(),
         pendingTransactions = pendingTransactions,
-        yieldSupplyStatuses = emptyMap(),
         source = source,
     )
 

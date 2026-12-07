@@ -186,6 +186,43 @@ internal class JointOperationDisplayGateTest {
     }
 
     @Test
+    fun `GIVEN a transfer closed by a withdraw of the fee WHEN isShown THEN it is verified against the module`() =
+        runTest {
+            // Arrange
+            val feeWithdraw = JointYieldIntent.Withdraw(
+                tokenContract = RECIPIENT,
+                moduleAddress = YIELD_MODULE,
+                amountWei = BigInteger.TEN,
+            )
+
+            // Act
+            val actual = gate.isShown(
+                account = account,
+                jointAccount = JOINT_ACCOUNT,
+                operation = OPERATION,
+                network = network,
+                transfer = transfer.copy(feeWithdraw = feeWithdraw),
+            )
+
+            // Assert
+            assertThat(actual).isTrue()
+            verify(exactly = 1) {
+                verifier.verify(
+                    jointAccount = JOINT_ACCOUNT,
+                    operation = OPERATION,
+                    displayed = JointOperationIntent.Transfer(transfer = DISPLAYED, feeWithdraw = feeWithdraw),
+                    ownerAddress = ALICE,
+                    refundBounds = any(),
+                    yieldBounds = JointOperationVerifier.YieldBounds(
+                        moduleAddress = YIELD_MODULE,
+                        factoryAddress = YIELD_FACTORY,
+                        maxNetworkFee = null,
+                    ),
+                )
+            }
+        }
+
+    @Test
     fun `GIVEN a Yield operation WHEN isShown THEN it is verified against the Safe's module and factory`() = runTest {
         // Act
         val actual = isYieldShown()

@@ -57,7 +57,6 @@ dependencies {
     implementation(projects.domain.core)
     implementation(projects.domain.jointAccount)
     implementation(projects.domain.models)
-    implementation(projects.features.jointAccount.api)
     runtimeOnly(projects.domain.account)
     runtimeOnly(projects.domain.card)
     runtimeOnly(projects.domain.staking)

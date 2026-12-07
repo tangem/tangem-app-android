@@ -2,8 +2,13 @@ package com.tangem.grow.datasource.earnvault.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
-/** A standalone Unwrap has no prepared batch and sends a fresh [batchId] */
+/**
+ * A standalone Unwrap has no prepared batch and sends a fresh [batchId]. [transactions] come with
+ * [EarnVaultFeeModeDto.ETH], [gaslessPayload] with [EarnVaultFeeModeDto.GASLESS]: the gasless service request,
+ * which the backend forwards as is
+ */
 @Serializable
 data class EarnVaultRegisterTransactionsBody(
     @SerialName("vaultId")
@@ -18,6 +23,8 @@ data class EarnVaultRegisterTransactionsBody(
     val feeMode: EarnVaultFeeModeDto,
     @SerialName("transactions")
     val transactions: List<EarnVaultSignedTransactionDto>? = null,
+    @SerialName("gaslessPayload")
+    val gaslessPayload: JsonElement? = null,
 )
 
 /** [replacesTxHash] is set on a Speed up replacement */

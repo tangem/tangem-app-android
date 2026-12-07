@@ -2,6 +2,7 @@ package com.tangem.core.ui.test
 
 object MoneyAccountTestTags {
     const val MAIN_ROW = "MONEY_ACCOUNT_MAIN_ROW"
+    const val MAIN_ROW_EUR = "MONEY_ACCOUNT_MAIN_ROW_EUR"
     const val MAIN_ROW_CACHE_ICON = "MONEY_ACCOUNT_MAIN_ROW_CACHE_ICON"
     const val DETAILS_CONTENT = "MONEY_ACCOUNT_DETAILS_CONTENT"
     const val DETAILS_MENU_BUTTON = "MONEY_ACCOUNT_DETAILS_MENU_BUTTON"

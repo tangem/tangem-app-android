@@ -5,8 +5,12 @@ import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.format.bigdecimal.crypto
+import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.domain.models.network.TxInfo
@@ -46,6 +50,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
@@ -55,6 +60,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
     private val positionBalance = BigDecimal("2")
     private val withdraw = Withdraw()
     private val withdrawState: VaultMarketState = state.copy(
+        market = state.market.copy(withdrawalPeriod = WITHDRAWAL_HOURS.hours),
         position = VaultPositionState.Loaded(VaultTestFactory.createPosition(balance = positionBalance)),
     )
     private val instantBatch = verifiedWithdrawal(batchId = "withdraw-1")
@@ -105,19 +111,43 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             rows = listOf(
                 EarnRow(
                     label = resourceReference(R.string.earn_withdrawal_result_period),
-                    value = EarnValue.Text(stringReference("Up to 72 hours")),
+                    value = EarnValue.Text(QUEUED_PERIOD),
                 ),
             ),
             withdrawMode = WithdrawMode.Queued(expectedBy = null),
-            notice = stringReference("Withdrawals may take up to 72 hours"),
+            notice = QUEUED_NOTICE,
             isEstimate = true,
             action = withdraw,
             amount = null,
             batch = queued,
             transactions = withdrawSteps,
             preparedAt = now,
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD),
         )
         assertThat(actual).isEqualTo(Either.Right(expected))
+    }
+
+    @Test
+    fun `GIVEN queued preparation without period WHEN prepare THEN usually instant period and no notice`() = runTest {
+        // Arrange
+        givenState(withdrawState.copy(market = withdrawState.market.copy(withdrawalPeriod = Duration.ZERO)))
+        val queued = verifiedWithdrawal(batchId = "withdraw-1", mode = EarnVaultMode.QUEUED)
+        coEvery { transactions.prepareWithdraw(userWallet, any(), any()) } returns Either.Right(queued)
+        every { transactions.build(queued, any()) } returns Either.Right(withdrawSteps)
+
+        // Act
+        val actual = createSession().prepare(withdraw, exactAmount, feeSelection).getOrNull() as VaultPlan
+
+        // Assert
+        assertThat(actual.rows).containsExactly(
+            EarnRow(
+                label = resourceReference(R.string.earn_withdrawal_result_period),
+                value = EarnValue.Text(INSTANT_PERIOD),
+            ),
+        )
+        assertThat(actual.notice).isNull()
+        assertThat(actual.withdrawal)
+            .isEqualTo(VaultWithdrawalInfo(expectedBy = null, fee = fee, period = INSTANT_PERIOD))
     }
 
     @Test
@@ -133,17 +163,18 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             rows = listOf(
                 EarnRow(
                     label = resourceReference(R.string.earn_withdrawal_result_period),
-                    value = EarnValue.Text(resourceReference(R.string.earn_product_details_usually_instant)),
+                    value = EarnValue.Text(INSTANT_PERIOD),
                 ),
             ),
             withdrawMode = WithdrawMode.Instant,
-            notice = stringReference("This withdrawal will be instant."),
+            notice = instantNotice(amount),
             isEstimate = false,
             action = withdraw,
             amount = amount,
             batch = instantBatch,
             transactions = withdrawSteps,
             preparedAt = now,
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = INSTANT_PERIOD),
         )
         assertThat(actual).isEqualTo(Either.Right(expected))
     }
@@ -166,14 +197,53 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             rows = listOf(
                 EarnRow(
                     label = resourceReference(R.string.earn_withdrawal_result_period),
-                    value = EarnValue.Text(stringReference("Up to 72 hours")),
+                    value = EarnValue.Text(QUEUED_PERIOD),
                 ),
             ),
             withdrawMode = WithdrawMode.Queued(expectedBy = null),
-            notice = stringReference("Withdrawals may take up to 72 hours"),
+            notice = QUEUED_NOTICE,
             isEstimate = true,
             batch = queued,
             preparedAt = plan.preparedAt + 61.seconds,
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD),
+        )
+        assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
+    }
+
+    @Test
+    fun `GIVEN queued plan and longer market period now WHEN verify THEN changed`() = runTest {
+        // Arrange
+        val queued = verifiedWithdrawal(batchId = "withdraw-1", mode = EarnVaultMode.QUEUED)
+        coEvery { transactions.prepareWithdraw(userWallet, any(), any()) } returns Either.Right(queued)
+        every { transactions.build(queued, any()) } returns Either.Right(withdrawSteps)
+        val session = createSession()
+        val plan = session.prepare(withdraw, exactAmount, feeSelection).getOrNull() as VaultPlan
+        givenState(withdrawState.copy(market = withdrawState.market.copy(withdrawalPeriod = LONGER_HOURS.hours)))
+        advanceClock(61.seconds)
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        val longerPeriod = pluralReference(
+            R.plurals.earn_vault_withdrawal_period_up_to,
+            LONGER_HOURS,
+            wrappedList(LONGER_HOURS),
+        )
+        val expectedPlan = plan.copy(
+            rows = listOf(
+                EarnRow(
+                    label = resourceReference(R.string.earn_withdrawal_result_period),
+                    value = EarnValue.Text(longerPeriod),
+                ),
+            ),
+            notice = pluralReference(
+                R.plurals.earn_vault_withdrawal_queued_notice,
+                LONGER_HOURS,
+                wrappedList(LONGER_HOURS),
+            ),
+            preparedAt = plan.preparedAt + 61.seconds,
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = longerPeriod),
         )
         assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
     }
@@ -214,6 +284,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         // Assert
         val expectedPlan = plan.copy(
             expectedAmount = lower,
+            notice = instantNotice(lower),
             batch = newBatch,
             preparedAt = plan.preparedAt + 61.seconds,
         )
@@ -237,6 +308,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         // Assert
         val expectedPlan = plan.copy(
             expectedAmount = higher,
+            notice = instantNotice(higher),
             batch = newBatch,
             preparedAt = plan.preparedAt + 61.seconds,
         )
@@ -297,7 +369,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         assertThat(actual).isEqualTo(
             Either.Left(
                 EarnSessionError.Rejected(
-                    stringReference("Funds from your recent deposit can't be withdrawn yet. Try again later."),
+                    resourceReference(R.string.earn_vault_units_locked),
                 ),
             ),
         )
@@ -340,11 +412,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         // Assert
         assertThat(actual).isEqualTo(
             EarnVerification.Rejected(
-                EarnSessionError.Rejected(
-                    stringReference(
-                        "Your previous vault transaction is still processing. Try again once it is confirmed.",
-                    ),
-                ),
+                EarnSessionError.Rejected(resourceReference(R.string.earn_vault_previous_transaction_processing)),
             ),
         )
     }
@@ -427,8 +495,9 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             assertThat(sent.ref.id).isEqualTo("0xredeem")
             val done = awaitItem() as EarnSigningStep.Done
             assertThat(done.ref).isEqualTo(sent.ref)
-            assertThat(done.result.subtitle)
-                .isEqualTo(stringReference("You received WETH. Unwrap it to ETH on the Ethereum page."))
+            assertThat(done.result.subtitle).isEqualTo(
+                resourceReference(R.string.earn_vault_unwrap_pending, wrappedList("WETH", "ETH", "Ethereum")),
+            )
             assertThat(done.result).isEqualTo(vaultUnwrapPendingResult(amount, currency, "WETH", fee))
             awaitComplete()
         }
@@ -533,11 +602,8 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
                 EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
                 EarnSigningStep.PartlySent(
                     lastSentHash = "0xapprove",
-                    title = stringReference("Withdrawal failed"),
-                    message = stringReference(
-                        "We couldn't complete your withdrawal. " +
-                            "Your funds are safe and still earning in the vault. Please try again later.",
-                    ),
+                    title = resourceReference(R.string.earn_vault_withdrawal_failed_title),
+                    message = resourceReference(R.string.earn_vault_withdrawal_failed_message),
                 ),
             ).inOrder()
         }
@@ -601,11 +667,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
 
         // Assert
         assertThat(target.captured.context.withdrawal).isEqualTo(
-            VaultWithdrawalInfo(
-                mode = EarnVaultMode.INSTANT,
-                expectedBy = null,
-                fee = fee,
-            ),
+            VaultWithdrawalInfo(expectedBy = null, fee = fee, period = INSTANT_PERIOD),
         )
     }
 
@@ -646,18 +708,18 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             val actual = createSession().prepare(withdraw, exactAmount, feeSelection)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Left(EarnSessionError.Rejected(stringReference(model.reason))))
+            assertThat(actual).isEqualTo(Either.Left(EarnSessionError.Rejected(model.reason)))
             coVerify(exactly = 0) { transactions.prepareWithdraw(any(), any(), any()) }
         }
 
         private fun provideTestModels() = listOf(
             BlockedModel(
                 state = { it.copy(hasPendingTx = true) },
-                reason = "Your previous vault transaction is still processing. Try again once it is confirmed.",
+                reason = resourceReference(R.string.earn_vault_previous_transaction_processing),
             ),
             BlockedModel(
                 state = { it.copy(market = it.market.copy(isWithdrawalsEnabled = false)) },
-                reason = "Withdrawals are paused by the provider.",
+                reason = resourceReference(R.string.earn_vault_withdrawals_paused),
             ),
         )
     }
@@ -705,11 +767,12 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
     private fun instantWithdrawingResult() = vaultWithdrawingResult(
         amount = amount,
         currency = currency,
-        info = VaultWithdrawalInfo(
-            mode = EarnVaultMode.INSTANT,
-            expectedBy = null,
-            fee = fee,
-        ),
+        info = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = INSTANT_PERIOD),
+    )
+
+    private fun instantNotice(expectedAmount: BigDecimal) = resourceReference(
+        R.string.earn_vault_withdrawal_instant_notice,
+        wrappedList(expectedAmount.format { crypto(currency) }),
     )
 
     private suspend fun verifiedPlan(session: VaultSession): VerifiedPlan {
@@ -723,7 +786,23 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
 
     data class ExactAmountModel(val amount: BigDecimal, val requested: BigDecimal?)
 
-    data class BlockedModel(val state: (VaultMarketState) -> VaultMarketState, val reason: String)
+    data class BlockedModel(val state: (VaultMarketState) -> VaultMarketState, val reason: TextReference)
 
     data class MaxAmountModel(val position: VaultPositionState, val expected: Either<EarnSessionError, BigDecimal>)
+
+    private companion object {
+        const val WITHDRAWAL_HOURS = 48
+        const val LONGER_HOURS = 72
+        val INSTANT_PERIOD = resourceReference(R.string.earn_product_details_usually_instant)
+        val QUEUED_PERIOD = pluralReference(
+            R.plurals.earn_vault_withdrawal_period_up_to,
+            WITHDRAWAL_HOURS,
+            wrappedList(WITHDRAWAL_HOURS),
+        )
+        val QUEUED_NOTICE = pluralReference(
+            R.plurals.earn_vault_withdrawal_queued_notice,
+            WITHDRAWAL_HOURS,
+            wrappedList(WITHDRAWAL_HOURS),
+        )
+    }
 }

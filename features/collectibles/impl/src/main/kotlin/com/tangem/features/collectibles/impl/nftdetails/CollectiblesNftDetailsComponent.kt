@@ -18,6 +18,7 @@ import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesRegionRestrictionsSheetComponent
 import com.tangem.features.collectibles.impl.nftdetails.model.CollectiblesNftDetailsModel
+import com.tangem.features.collectibles.impl.nftdetails.physicaldelivery.CollectiblesPhysicalDeliveryComingSoonSheetComponent
 import com.tangem.features.collectibles.impl.nftdetails.ui.CollectiblesNftDetailsScreen
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -62,6 +63,8 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
             onBackClick = model::onBackClick,
             onCloseClick = model::onCloseClick,
             onBuybackClick = model::onBuybackClick,
+            onPhysicalDeliveryClick = model::onPhysicalDeliveryClick,
+            onCardTap = model::onCardTap,
             modifier = modifier,
         )
 
@@ -78,6 +81,12 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
             countryCode = config.countryCode,
             onDismiss = { dismissBottomSheet(config) },
         )
+        CollectiblesNftDetailsBottomSheetConfig.PhysicalDeliveryComingSoon ->
+            CollectiblesPhysicalDeliveryComingSoonSheetComponent(
+                appComponentContext = childByContext(componentContext),
+                onPartnerClick = model::onPhysicalDeliveryPartnerClick,
+                onDismiss = { dismissBottomSheet(config) },
+            )
     }
 
     // A sheet's dismissal arrives twice; the late one must not close a sheet opened since

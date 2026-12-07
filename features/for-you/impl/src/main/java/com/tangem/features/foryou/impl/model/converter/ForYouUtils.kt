@@ -1,12 +1,12 @@
 package com.tangem.features.foryou.impl.model.converter
 
 import com.tangem.blockchainsdk.compatibility.getTokenIdIfL2Network
-import com.tangem.core.ui.ds.badge.TangemBadgeColor
-import com.tangem.core.ui.ds.badge.TangemBadgeSize
-import com.tangem.core.ui.ds.badge.TangemBadgeType
-import com.tangem.core.ui.ds.badge.TangemBadgeUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.common.getTotalFiatAmount
 import com.tangem.domain.account.models.AccountStatusList
+import com.tangem.domain.account.status.model.AccountCryptoCurrencyStatus
 import com.tangem.domain.markets.CoinIndicators
 import com.tangem.domain.markets.SentimentOutlook
 import com.tangem.domain.markets.hasEnoughIndicatorsForOutlook
@@ -20,6 +20,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.entity.ForYouEarnOpportunitiesType
 import com.tangem.utils.extensions.isZero
+import com.tangem.utils.extensions.orZero
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -32,6 +33,47 @@ internal const val FOR_YOU_TOP_EARN_TOKENS_COUNT = 5
  * already-active tokens still leaves enough candidates to fill the list.
  */
 internal const val TOP_EARN_TOKENS_BATCH_SIZE = 30
+
+/** Id of the portfolio review's collapsed-assets row, shared by the converter and the model. */
+internal const val FOR_YOU_OTHER_ROW_ID = "for_you_other_assets"
+
+/** Number of top assets the portfolio review lists individually; the rest go to the "Other" row. */
+internal const val FOR_YOU_TOP_HOLDINGS_COUNT = 10
+
+/**
+ * Ranks the portfolio's assets by their summed fiat balance, descending. Assets we positively know are
+ * empty (a resolved, priced zero fiat balance) are dropped; currencies whose fiat we couldn't determine
+ * (unreachable / no-address / no-quote / still-loading) are kept so they can be rendered with the
+ * appropriate treatment instead of hiding a token the user actually holds.
+ *
+ * Each asset is the list of its holdings (across networks and accounts) paired with their summed balance.
+ */
+internal fun List<AccountCryptoCurrencyStatus>.rankForYouAssets():
+    List<Pair<List<AccountCryptoCurrencyStatus>, BigDecimal>> {
+    return filterNot { it.status.getTotalFiatAmount()?.isZero() == true }
+        .groupBy { it.status.forYouGroupKey() }
+        .map { (_, networks) -> networks to networks.sumOf { it.status.getTotalFiatAmount().orZero() } }
+        .sortedByDescending { (_, assetBalance) -> assetBalance }
+}
+
+/** Whether every holding has a resolved zero fiat balance — the portfolio review then shows its empty state. */
+internal fun List<AccountCryptoCurrencyStatus>.hasOnlyZeroBalances(): Boolean =
+    all { it.status.getTotalFiatAmount()?.isZero() == true }
+
+/**
+ * Uppercase symbols of the assets the portfolio review lists individually (its rows with an outlook badge):
+ * the top holdings, or — for a portfolio with only zero balances — the first assets of its empty state.
+ */
+internal fun List<AccountCryptoCurrencyStatus>.displayedAssetSymbols(): Set<String> {
+    val displayedAssets = if (hasOnlyZeroBalances()) {
+        groupBy { it.status.forYouGroupKey() }.values.take(FOR_YOU_TOP_EARN_TOKENS_COUNT)
+    } else {
+        rankForYouAssets().take(FOR_YOU_TOP_HOLDINGS_COUNT).map { (holdings, _) -> holdings }
+    }
+    return displayedAssets.flatMapTo(
+        sortedSetOf(),
+    ) { holdings -> holdings.map { it.status.currency.symbol.uppercase() } }
+}
 
 /**
  * Cross-network grouping key for the portfolio review: the same asset on different networks (e.g. USDC
@@ -90,17 +132,17 @@ internal fun forYouSentimentBadge(
     if (coinIndicators == null || coinIndicators.shouldHideBadge()) return null
     if (isOutlookStatesEnabled && !coinIndicators.hasEnoughIndicatorsForOutlook(timeframe)) return null
 
-    val (text, color) = when (coinIndicators.sentimentOutlook(timeframe)) {
-        SentimentOutlook.POSITIVE -> resourceReference(R.string.common_positive) to TangemBadgeColor.Green
-        SentimentOutlook.NEGATIVE -> resourceReference(R.string.common_negative) to TangemBadgeColor.Red
-        SentimentOutlook.NEUTRAL -> resourceReference(R.string.common_neutral) to TangemBadgeColor.Blue
+    val (text, status) = when (coinIndicators.sentimentOutlook(timeframe)) {
+        SentimentOutlook.POSITIVE -> resourceReference(R.string.common_positive) to TangemBadge.Status.Success
+        SentimentOutlook.NEGATIVE -> resourceReference(R.string.common_negative) to TangemBadge.Status.Error
+        SentimentOutlook.NEUTRAL -> resourceReference(R.string.common_neutral) to TangemBadge.Status.Info
     }
 
     return TangemBadgeUM(
         text = text,
-        size = TangemBadgeSize.X4,
-        type = TangemBadgeType.Tinted,
-        color = color,
+        size = TangemBadge.Size.X4,
+        variant = TangemBadge.Variant.Tinted,
+        status = status,
     )
 }
 

@@ -16,6 +16,8 @@ class PolymarketLiveBuyTerms private constructor(
         BigDecimal.ZERO
     }
 
+    fun isOffTick(price: BigDecimal): Boolean = price.remainder(tickSize).signum() != 0
+
     fun quote(book: PolymarketBuyBook, amount: BigDecimal, slippagePercent: BigDecimal): PredictionOrderQuote? {
         val stake = amount.setScale(SIZE_SCALE, RoundingMode.DOWN)
         if (stake.signum() <= 0 || slippagePercent !in BigDecimal.ZERO..HUNDRED) return null

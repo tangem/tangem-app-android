@@ -20,12 +20,14 @@ import kotlinx.coroutines.flow.update
 import org.joda.time.DateTime
 import java.math.BigDecimal
 
+@Suppress("LongParameterList")
 internal class QuotesStateUpdater(
     private val currentAppCurrency: Provider<AppCurrency>,
     private val state: MutableStateFlow<MarketsTokenDetailsUM>,
     private val currentQuotes: MutableStateFlow<TokenQuotes>,
     private val lastUpdatedTimestamp: MutableStateFlow<Long>,
     private val currentTokenInfo: MutableStateFlow<TokenMarketInfo?>,
+    private val hasCurrentPrice: MutableStateFlow<Boolean>,
     private val onPricePerformanceIntervalChanged: (PriceChangeInterval) -> Unit,
 ) {
     private val pricePerformanceConverter = PricePerformanceConverter(
@@ -34,7 +36,12 @@ internal class QuotesStateUpdater(
     )
 
     suspend fun updateQuotes(newQuotes: TokenQuotes) {
-        val triggerPriceChangeType = getFormattedPriceChange(
+        // wait until marker is removed
+        state.first { it.isMarkerSet.not() }
+
+        // A screen opened without a price starts on a zero placeholder: the first load is not a price change
+        val triggerPriceChangeType = resolvePriceChangeType(
+            isPricePlaceholder = !hasCurrentPrice.value,
             currentPrice = currentQuotes.value.currentPrice,
             updatedPrice = newQuotes.currentPrice,
         )
@@ -52,10 +59,8 @@ internal class QuotesStateUpdater(
         val percent = newQuotes.getPercentByInterval(interval = state.value.selectedInterval)
         val priceChangeType = percent.percentChangeType()
 
-        // wait until marker is removed
-        state.first { it.isMarkerSet.not() }
-
         currentQuotes.value = newQuotes
+        hasCurrentPrice.value = true
         lastUpdatedTimestamp.value = DateTime.now().millis
 
         state.update { stateToUpdate ->
@@ -94,4 +99,14 @@ internal class QuotesStateUpdater(
             this
         }
     }
+}
+
+internal fun resolvePriceChangeType(
+    isPricePlaceholder: Boolean,
+    currentPrice: BigDecimal,
+    updatedPrice: BigDecimal,
+): PriceChangeType = if (isPricePlaceholder) {
+    PriceChangeType.NEUTRAL
+} else {
+    getFormattedPriceChange(currentPrice = currentPrice, updatedPrice = updatedPrice)
 }

@@ -8,6 +8,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.getJavaCurrencyByCode
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.yieldSupply
@@ -16,7 +17,6 @@ import com.tangem.utils.converter.Converter
 
 internal class MoneyAccountMainBlockConverter(
     private val moneyAccountIntents: MoneyAccountMainBlockIntents,
-    private val isYieldModeEnabled: Boolean,
 ) : Converter<AccountStatus.Money, MoneyAccountMainUM> {
 
     override fun convert(value: AccountStatus.Money): MoneyAccountMainUM {
@@ -45,7 +45,10 @@ internal class MoneyAccountMainBlockConverter(
                     )
                 },
             )
-            is MoneyAccountStatusValue.Account.Active -> statusValue.toUM(userWalletId)
+            is MoneyAccountStatusValue.Account.Active -> statusValue.toUM(
+                userWalletId = userWalletId,
+                currency = value.account.currency,
+            )
         }
     }
 
@@ -56,10 +59,13 @@ internal class MoneyAccountMainBlockConverter(
         }
     }
 
-    private fun MoneyAccountStatusValue.Account.Active.toUM(userWalletId: UserWalletId): MoneyAccountMainUM {
+    private fun MoneyAccountStatusValue.Account.Active.toUM(
+        userWalletId: UserWalletId,
+        currency: MoneyAccountCurrency,
+    ): MoneyAccountMainUM {
         val subtitleRes = when {
             isKycAdditionalInfoRequired -> R.string.tangempay_action_required_title
-            !isYieldModeEnabled -> R.string.money_account_main_status_active_v2
+            currency == MoneyAccountCurrency.EUR -> currency.transferRailRes()
             cryptoCurrencyStatus?.value?.yieldSupply != null -> R.string.money_account_main_status_yield_mode_enabled
             else -> R.string.money_account_main_status_yield_mode_disabled
         }

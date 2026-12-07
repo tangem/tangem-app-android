@@ -7,12 +7,14 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.ui.extensions.orMaskWithStars
+import com.tangem.core.ui.format.bigdecimal.BigDecimalFormatConstants
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.earn.vault.EarnVaultUnwrapDismissStore
+import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.yield.supply.YieldSupplyWrappedNativeFactory
 import com.tangem.features.earn.api.EarnFeatureEntry
@@ -178,11 +180,12 @@ internal class VaultUnwrapNoticeModel @Inject constructor(
             getFiatString(value = candidate.owed, rate = rate, appCurrency = appCurrency)
         }
         return VaultUnwrapNoticeUM.Shown(
-            title = VaultUnwrapTexts.noticeTitle(currency.symbol),
+            title = VaultUnwrapTexts.noticeTitle(WRAPPED_SYMBOL),
             description = VaultUnwrapTexts.noticeDescription(
                 amount = amount.orMaskWithStars(isBalanceHidden),
-                fiat = fiat?.orMaskWithStars(isBalanceHidden),
+                fiat = fiat?.orMaskWithStars(isBalanceHidden) ?: BigDecimalFormatConstants.EMPTY_BALANCE_SIGN,
                 coinSymbol = currency.symbol,
+                isHotWallet = getUserWalletUseCase(params.userWalletId).getOrNull()?.isHotWallet == true,
             ),
             icon = wrappedNativeFactory.create(currency.network)?.let(iconConverter::convert),
             onUnwrapClick = { openUnwrap(candidate) },

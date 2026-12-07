@@ -55,6 +55,7 @@ internal class SafeTxGasBuilderTest {
             networkReader.estimateGasLimit(userWalletId, network, to = any(), value = any(), data = any())
         } returns BigInteger.valueOf(100_000).right()
         coEvery { networkReader.getGasPrice(userWalletId, network) } returns GAS_PRICE_ESTIMATE.right()
+        coEvery { networkReader.getChainId(network) } returns POLYGON_CHAIN_ID.right()
     }
 
     @ParameterizedTest
@@ -62,6 +63,7 @@ internal class SafeTxGasBuilderTest {
     fun build(model: BuildModel) = runTest {
         // Arrange
         coEvery { networkReader.getCode(userWalletId, network) } returns model.code.right()
+        coEvery { networkReader.getChainId(network) } returns model.chainId.right()
 
         // Act
         val actual = buildForCoin()
@@ -86,6 +88,7 @@ internal class SafeTxGasBuilderTest {
         val code: String,
         val expectedBaseGas: BigInteger,
         val expectedNonce: BigInteger,
+        val chainId: Long = POLYGON_CHAIN_ID,
     )
 
     private fun provideTestModels() = listOf(
@@ -100,6 +103,31 @@ internal class SafeTxGasBuilderTest {
             code = "0x",
             expectedBaseGas = BigInteger.valueOf(410_000),
             expectedNonce = BigInteger.ZERO,
+        ),
+        // Optimism and Base: the executor is refunded for 100 000 more gas, with and without the deployment
+        BuildModel(
+            code = DEPLOYED_CODE,
+            expectedBaseGas = BigInteger.valueOf(210_000),
+            expectedNonce = BigInteger.valueOf(5),
+            chainId = OPTIMISM_CHAIN_ID,
+        ),
+        BuildModel(
+            code = "0x",
+            expectedBaseGas = BigInteger.valueOf(510_000),
+            expectedNonce = BigInteger.ZERO,
+            chainId = OPTIMISM_CHAIN_ID,
+        ),
+        BuildModel(
+            code = DEPLOYED_CODE,
+            expectedBaseGas = BigInteger.valueOf(210_000),
+            expectedNonce = BigInteger.valueOf(5),
+            chainId = BASE_CHAIN_ID,
+        ),
+        BuildModel(
+            code = "0x",
+            expectedBaseGas = BigInteger.valueOf(510_000),
+            expectedNonce = BigInteger.ZERO,
+            chainId = BASE_CHAIN_ID,
         ),
     )
 
@@ -415,6 +443,9 @@ internal class SafeTxGasBuilderTest {
         build(userWalletId = userWalletId, network = network, call = CALL, gasToken = SafeGasToken.Coin)
 
     private companion object {
+        const val POLYGON_CHAIN_ID = 137L
+        const val OPTIMISM_CHAIN_ID = 10L
+        const val BASE_CHAIN_ID = 8453L
         const val USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
         const val MODULE = "0x2222222222222222222222222222222222222222"
 

@@ -34,11 +34,9 @@ import com.tangem.datasource.local.onramp.pairs.OnrampPairsStore
 import com.tangem.datasource.local.onramp.paymentmethods.OnrampPaymentMethodsStore
 import com.tangem.datasource.local.onramp.quotes.OnrampQuotesStore
 import com.tangem.datasource.local.preferences.AppPreferencesStore
-import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.datasource.local.preferences.utils.getObject
 import com.tangem.datasource.local.preferences.utils.getObjectSyncOrNull
 import com.tangem.datasource.local.preferences.utils.storeObject
-import com.tangem.store.datasource.txhistory.db.dao.ExpressHistoryDao
 import com.tangem.domain.express.models.ExpressAsset
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWallet
@@ -51,6 +49,8 @@ import com.tangem.domain.onramp.model.error.OnrampRedirectError
 import com.tangem.domain.onramp.repositories.OnrampRepository
 import com.tangem.domain.tokens.model.Amount
 import com.tangem.domain.walletmanager.WalletManagersFacade
+import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
+import com.tangem.store.datasource.txhistory.db.dao.ExpressHistoryDao
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.NonCancellable
@@ -344,6 +344,7 @@ internal class DefaultOnrampRepository(
                                         provider = provider,
                                         countryCode = response.countryCode,
                                         isRestricted = response.isRestricted,
+                                        maxDurationSeconds = response.maxDuration,
                                     )
                                 },
                                 onError = { error ->

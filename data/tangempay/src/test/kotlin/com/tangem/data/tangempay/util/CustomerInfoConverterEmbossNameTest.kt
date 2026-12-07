@@ -70,7 +70,7 @@ internal class CustomerInfoConverterEmbossNameTest {
         productInstances = emptyList(),
         cards = cards,
         customerTariffPlan = null,
-        profile = CustomerMeResponse.Profile(embossName = "PROFILE NAME"),
+        profile = null,
     )
 
     private fun card(embossName: String?, id: String? = "card_1") = CustomerMeResponse.Card(

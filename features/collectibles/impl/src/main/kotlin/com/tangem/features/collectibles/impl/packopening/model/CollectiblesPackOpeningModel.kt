@@ -4,6 +4,7 @@ import coil.request.Disposable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -36,6 +37,12 @@ import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.account.CollectiblesVaultBalance
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesCardAnalyticsParams
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.CardSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ErrorSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.PackUnopenedSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.buyback.BuybackBlockaidDelegate
@@ -97,6 +104,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     playerFactory: PackRevealVideoPlayer.Factory,
     paramsContainer: ParamsContainer,
     private val blockaid: BuybackBlockaidDelegate,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model(), BuybackBlockaidHost by blockaid {
 
     private val params = paramsContainer.require<CollectiblesPackOpeningComponent.Params>()
@@ -142,6 +150,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
             sellBack = sellBackButtonConverter.convert(BuybackState.Unavailable),
             onPackAnimationFinished = ::onPackAnimationFinished,
             onRevealTap = ::onRevealTap,
+            onCardTap = ::onCardTap,
             onSurfaceAttached = player::attachSurface,
             onSurfaceDetached = player::detachSurface,
         ),
@@ -264,6 +273,10 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     }
 
     private fun onApproveClick() {
+        machine?.let { machine ->
+            analyticsEventHandler.send(CollectiblesAnalyticsEvent.ApproveClicked(machine, params.isTurboEnabled))
+        }
+
         // Re-checked on tap, the same rule the button is drawn by
         if (!hasEnoughFunds()) {
             showErrorToast(resourceReference(R.string.collectibles_confirm_order_not_enough_funds_button))
@@ -335,19 +348,34 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
 
     private fun showOpenPackError(failure: OpenPackStep.Failed) {
         when (failure) {
-            is OpenPackStep.Failed.PackUnopened -> bottomSheetNavigation.activate(
-                CollectiblesConfirmOrderBottomSheetConfig.PackUnopened(failure.txId),
-            )
-            OpenPackStep.Failed.LowInventory -> bottomSheetNavigation.activate(
-                CollectiblesConfirmOrderBottomSheetConfig.LowInventory,
-            )
-            is OpenPackStep.Failed.OpenFailed -> router.replaceCurrent(CollectiblesRoute.PackOpenFailed(failure.txId))
+            is OpenPackStep.Failed.PackUnopened -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.PackUnopenedShown(PackUnopenedSource.Spin))
+                bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.PackUnopened(failure.txId))
+            }
+            OpenPackStep.Failed.LowInventory -> {
+                machine?.let { machine ->
+                    analyticsEventHandler.send(CollectiblesAnalyticsEvent.LowInventory(machine, params.isTurboEnabled))
+                }
+                bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.LowInventory)
+            }
+            is OpenPackStep.Failed.OpenFailed -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.FailedToOpenPack())
+                router.replaceCurrent(CollectiblesRoute.PackOpenFailed(failure.txId))
+            }
             OpenPackStep.Failed.Refunded,
             OpenPackStep.Failed.Refunding,
-            -> bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.RefundOnTheWay)
-            OpenPackStep.Failed.PurchaseFailed,
-            OpenPackStep.Failed.Unexpected,
-            -> showErrorToast(resourceReference(R.string.common_something_went_wrong))
+            -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.RefundOnTheWayShown())
+                bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.RefundOnTheWay)
+            }
+            OpenPackStep.Failed.PurchaseFailed -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.PurchasePack))
+                showErrorToast(resourceReference(R.string.common_something_went_wrong))
+            }
+            OpenPackStep.Failed.Unexpected -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.OpenPack))
+                showErrorToast(resourceReference(R.string.common_something_went_wrong))
+            }
         }
     }
 
@@ -435,6 +463,12 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     private fun onKeepCardClick() {
         if (isBuybackRunning()) return
 
+        val card = openedCard()
+        val machine = machine
+        if (card != null && machine != null) {
+            analyticsEventHandler.send(CollectiblesAnalyticsEvent.KeepCardClicked(card, machine.categoryId))
+        }
+
         messageSender.send(
             TangemToastMessage(
                 label = resourceReference(R.string.collectibles_open_pack_keep_card_success),
@@ -486,10 +520,20 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
         val offer = (buyback.value as? BuybackState.Available)?.offer ?: return
         val pack = (openPackStep.value as? OpenPackStep.Opened)?.pack ?: return
 
+        analyticsEventHandler.send(
+            CollectiblesAnalyticsEvent.BuybackClicked(
+                card = CollectiblesCardAnalyticsParams.from(pack),
+                source = CardSource.AfterPurchase,
+                categoryId = machine?.categoryId,
+            ),
+        )
         buyback.value = BuybackState.InProgress(offer)
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
             val isAllowed = handleRegionStatus(status) { countryCode ->
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(countryCode, RegionRestrictionSource.Buyback),
+                )
                 bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted(countryCode))
             }
             if (!isAllowed) {
@@ -548,11 +592,13 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
                 buyback.value = BuybackState.Available(offer)
             }
             BuybackError.Unexpected -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Buyback))
                 buyback.value = BuybackState.Available(offer)
                 showErrorToast(resourceReference(R.string.unexpected_error_description))
             }
             // The sale may have landed, so the offer is asked for once more instead of being polled
             BuybackError.NotConfirmed -> {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Buyback))
                 showErrorToast(resourceReference(R.string.common_something_went_wrong))
                 recheckBuybackOffer(nftAddress)
             }
@@ -586,6 +632,15 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     }
 
     private fun isBuybackRunning(): Boolean = buyback.value is BuybackState.InProgress
+
+    private fun onCardTap() {
+        openedCard()?.let { card -> analyticsEventHandler.send(CollectiblesAnalyticsEvent.CardTapped(card)) }
+    }
+
+    private fun openedCard(): CollectiblesCardAnalyticsParams? {
+        val pack = (openPackStep.value as? OpenPackStep.Opened)?.pack ?: return null
+        return CollectiblesCardAnalyticsParams.from(pack)
+    }
 
     private data class RevealState(
         val stage: Stage = Stage.Order,

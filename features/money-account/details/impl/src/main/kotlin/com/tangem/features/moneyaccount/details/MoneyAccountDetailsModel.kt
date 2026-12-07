@@ -24,6 +24,7 @@ import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.ReceiveAddressModel
 import com.tangem.domain.models.TokenReceiveConfig
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
@@ -44,7 +45,6 @@ import com.tangem.domain.tangempay.model.KycAdditionalInfoAccount
 import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
 import com.tangem.domain.wallets.usecase.GetExploreUrlUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.addfunds.options.MoneyAccountAddFundsOptionsListener
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
@@ -80,7 +80,6 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     private val analytics: AnalyticsEventHandler,
     @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val getBankDetailsUseCase: GetBankDetailsUseCase,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
     private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter,
     private val renewTangemPaySessionUseCase: RenewTangemPaySessionUseCase,
@@ -101,7 +100,6 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         onRefresh = ::onRefresh,
         onTxHistoryReload = ::onTxHistoryReload,
         onRenewSession = ::onRenewSession,
-        isYieldModeEnabled = moneyAccountFeatureToggles.isYieldModeEnabled,
         onProvideKycInformationClick = ::onProvideKycInformationClick,
         isColdWallet = getUserWalletUseCase(params.userWalletId).getOrNull()?.isColdWallet == true,
     )
@@ -124,7 +122,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     )
 
     init {
-        moneyAccountStatusSupplier.invoke(params.userWalletId)
+        moneyAccountStatusSupplier.invoke(params.userWalletId, MoneyAccountCurrency.USD)
             .map { it.value }
             .onEach { value ->
                 when (value) {
@@ -311,8 +309,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     override fun onBankDetailsLoaded(bankCredentials: List<BankCredentials>) {
         analytics.send(
             MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(
-                currency = MoneyAccountAnalyticsEvents.DepositCurrency.singleOf(bankCredentials)
-                    .takeIf { moneyAccountFeatureToggles.isMxnEnabled },
+                currency = MoneyAccountAnalyticsEvents.DepositCurrency.singleOf(bankCredentials),
             ),
         )
         bottomSheetNavigation.dismiss()

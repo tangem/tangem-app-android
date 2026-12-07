@@ -8,6 +8,7 @@ import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.test.mock.collectibles.MockCollectibles
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
@@ -230,12 +231,14 @@ internal class SingleAccountStatusListProducerSpecialAccountsTest {
                 )
             },
             moneyAccountStatusSupplier = mockk<MoneyAccountStatusSupplier> {
-                every { this@mockk.invoke(userWalletId = walletId) } returns flowOf(
-                    AccountStatus.Money(
-                        account = Account.Money(walletId),
-                        value = MoneyAccountStatusValue.Empty,
-                    ),
-                )
+                every { this@mockk.invoke(userWalletId = walletId, currency = any()) } answers {
+                    flowOf(
+                        AccountStatus.Money(
+                            account = Account.Money(walletId, secondArg()),
+                            value = MoneyAccountStatusValue.Empty,
+                        ),
+                    )
+                }
             },
             predictionAccountStatusSupplier = predictionAccountStatusSupplier,
             collectiblesAccountStatusSupplier = collectiblesAccountStatusSupplier,
@@ -273,13 +276,12 @@ internal class SingleAccountStatusListProducerSpecialAccountsTest {
             ),
             amounts = mapOf(currency.id to NetworkStatus.Amount.Loaded(value = BigDecimal.TEN)),
             pendingTransactions = emptyMap(),
-            yieldSupplyStatuses = emptyMap(),
             source = StatusSource.ACTUAL,
         ),
     )
 
     private fun accountListWithSpecialAccounts(): AccountList = accountList()
         .plus(Account.Payment(walletId)).getOrNull()!!
-        .plus(Account.Money(walletId)).getOrNull()!!
+        .plus(Account.Money(walletId, USD)).getOrNull()!!
         .plus(Account.Prediction(walletId)).getOrNull()!!
 }

@@ -31,7 +31,6 @@ import com.tangem.features.polymarket.impl.common.feed.model.converter.Polymarke
 import com.tangem.features.polymarket.impl.common.feed.model.converter.isBrowsedBySubcategories
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerController
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.kind
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -54,7 +53,7 @@ internal class PolymarketCategoryModel @Inject constructor(
     private val router: Router,
     private val messageSender: UiMessageSender,
     private val regionAccess: PredictionRegionAccess,
-    fastTradingBannerSource: PolymarketFastTradingBannerSource,
+    fastTradingBannerFactory: PolymarketFastTradingBannerController.Factory,
     getEvents: GetPolymarketEventsBatchFlowUseCase,
     observeSports: ObservePolymarketSportsStateUseCase,
     observeQuotes: ObservePolymarketLiveQuotesUseCase,
@@ -104,11 +103,9 @@ internal class PolymarketCategoryModel @Inject constructor(
         shouldCacheFeeds = false,
     )
 
-    private val fastTradingBanner = PolymarketFastTradingBannerController(
+    private val fastTradingBanner = fastTradingBannerFactory.create(
         scope = modelScope,
-        dispatchers = dispatchers,
         userWalletId = params.userWalletId,
-        source = fastTradingBannerSource,
         router = router,
         onUnknownSignersReview = null,
     )

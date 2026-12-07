@@ -105,7 +105,9 @@ internal class BlockchainProvidersViewModel @Inject constructor(
                 blockchainSymbol = blockchain.currency,
                 providers = providers.map(BlockchainProvidersUM::ProviderUM).toImmutableList(),
                 isExpanded = false,
+                canRemoveProvider = providers.size > 1,
                 onDrop = { prev, current -> onDrop(blockchain.id, prev, current) },
+                onRemoveProviderClick = { index -> onRemoveProviderClick(id = blockchain.id, index = index) },
                 addPublicProviderDialog = AddPublicProviderDialogUM(
                     hasError = false,
                     onValueChange = { onPublicProviderUrlChange(id = blockchain.id, url = it) },
@@ -210,6 +212,18 @@ internal class BlockchainProvidersViewModel @Inject constructor(
                 blockchain = Blockchain.fromId(id),
                 providers = listOf(ProviderType.Public(url = url)) + providers.map(ProviderUM::type),
             )
+        }
+    }
+
+    private fun onRemoveProviderClick(id: String, index: Int) {
+        val providers = state.value
+            .blockchainProviders.first { it.blockchainId == id }
+            .providers
+            .filterIndexed { providerIndex, _ -> providerIndex != index }
+            .map(ProviderUM::type)
+
+        viewModelScope.launch {
+            manager.update(blockchain = Blockchain.fromId(id), providers = providers)
         }
     }
 

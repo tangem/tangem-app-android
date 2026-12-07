@@ -74,6 +74,19 @@ internal class CustomerMeProductInstanceParsingTest {
         assertThat(actual.specificationDataType).isEqualTo(ProductInstance.SpecificationDataType.UNKNOWN)
     }
 
+    @Test
+    fun `GIVEN banking account currency WHEN parsed THEN currency is read`() {
+        // Arrange
+        val raw = """{"id":"$INSTANCE_ID","updated_at":"2026-01-02T03:04:05Z","payment_account_id":"pa-1",""" +
+            """"banking_account_currency":"EUR"}"""
+
+        // Act
+        val actual = json.decodeFromString(ProductInstance.serializer(), raw)
+
+        // Assert
+        assertThat(actual.bankingAccountCurrency).isEqualTo("EUR")
+    }
+
     private fun productInstanceJson(status: String, specificationType: String): String =
         """{"id":"$INSTANCE_ID","status":$status,"updated_at":"2026-01-02T03:04:05Z",""" +
             """"payment_account_id":"pa-1","product_specification_data_type":$specificationType}"""

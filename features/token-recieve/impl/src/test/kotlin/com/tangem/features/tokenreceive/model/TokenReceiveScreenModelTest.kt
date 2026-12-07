@@ -21,7 +21,6 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.model.analytics.TokenReceiveCopyActionSource
 import com.tangem.domain.tokens.model.analytics.TokenReceiveNewAnalyticsEvent
-import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.tokenreceive.component.TokenReceiveScreenComponent
 import com.tangem.features.tokenreceive.entity.ReceiveAddress
 import com.tangem.features.tokenreceive.impl.R
@@ -29,7 +28,6 @@ import com.tangem.features.tokenreceive.ui.state.TokenReceiveUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -48,7 +46,6 @@ internal class TokenReceiveScreenModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val callback: TokenReceiveScreenComponent.ModelCallback = mockk(relaxed = true)
-    private val featureToggles: TokenReceiveFeatureToggles = mockk()
 
     private val defaultAddress = ReceiveAddress(
         value = "0x3987734c3379A3E2e3eF21c3C8090Cc7aBCD6260",
@@ -63,8 +60,7 @@ internal class TokenReceiveScreenModelTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(analyticsEventHandler, messageSender, callback, featureToggles)
-        every { featureToggles.isReceiveHelperEnabled } returns true
+        clearMocks(analyticsEventHandler, messageSender, callback)
     }
 
     @ParameterizedTest
@@ -199,12 +195,9 @@ internal class TokenReceiveScreenModelTest {
 
     @ParameterizedTest
     @MethodSource("provideReceiveHelperModels")
-    fun `GIVEN receive helper config and toggle WHEN model created THEN how to receive row follows both`(
+    fun `GIVEN receive helper config WHEN model created THEN how to receive row follows it`(
         model: ReceiveHelperModel,
     ) {
-        // Arrange
-        every { featureToggles.isReceiveHelperEnabled } returns model.isToggleEnabled
-
         // Act
         val screenModel = createModel(
             receiveState = MutableStateFlow(createReceiveState(listOf(defaultAddress))),
@@ -217,14 +210,12 @@ internal class TokenReceiveScreenModelTest {
     }
 
     private fun provideReceiveHelperModels() = listOf(
-        ReceiveHelperModel(shouldShowReceiveHelper = true, isToggleEnabled = true, isRowShown = true),
-        ReceiveHelperModel(shouldShowReceiveHelper = true, isToggleEnabled = false, isRowShown = false),
-        ReceiveHelperModel(shouldShowReceiveHelper = false, isToggleEnabled = true, isRowShown = false),
+        ReceiveHelperModel(shouldShowReceiveHelper = true, isRowShown = true),
+        ReceiveHelperModel(shouldShowReceiveHelper = false, isRowShown = false),
     )
 
     data class ReceiveHelperModel(
         val shouldShowReceiveHelper: Boolean,
-        val isToggleEnabled: Boolean,
         val isRowShown: Boolean,
     )
 
@@ -280,7 +271,6 @@ internal class TokenReceiveScreenModelTest {
             dispatchers = TestingCoroutineDispatcherProvider(),
             analyticsEventHandler = analyticsEventHandler,
             messageSender = messageSender,
-            featureToggles = featureToggles,
         )
     }
 

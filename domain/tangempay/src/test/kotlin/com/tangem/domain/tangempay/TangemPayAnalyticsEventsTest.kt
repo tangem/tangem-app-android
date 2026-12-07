@@ -2,6 +2,7 @@ package com.tangem.domain.tangempay
 
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.models.account.TangemPayTariffPlan
 import com.tangem.domain.models.kyc.KycCase
 import com.tangem.domain.models.kyc.KycSource
@@ -184,6 +185,13 @@ internal class TangemPayAnalyticsEventsTest {
                 "first_product_listed" to "card",
                 "Source" to "All Services",
             ),
+        ),
+        EventModel(
+            event = TangemPayAnalyticsEvents.UsdAccountOnboardingScreenOpened(
+                source = AnalyticsParam.ScreensSources.AllServices,
+            ),
+            expectedId = "[USD Account] Onboarding Screen Opened",
+            expectedParams = mapOf("Source" to "All Services"),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.ActivationScreenOpened(

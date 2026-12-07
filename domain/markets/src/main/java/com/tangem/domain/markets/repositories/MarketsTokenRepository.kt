@@ -34,10 +34,15 @@ interface MarketsTokenRepository {
         languageCode: String,
     ): TokenMarketInfo
 
+    /**
+     * @param keepMissingChanges `false` turns a price change the api did not send into zero, as every caller always
+     * got it; `true` leaves it `null`
+     */
     suspend fun getTokenQuotes(
         fiatCurrencyCode: String,
         tokenId: CryptoCurrency.RawID,
         tokenSymbol: String,
+        keepMissingChanges: Boolean = false,
     ): TokenQuotes
 
     suspend fun createCryptoCurrency(

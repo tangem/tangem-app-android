@@ -8,6 +8,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.pushZooming
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
@@ -17,6 +18,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.models.wallet.isMultiCurrency
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
@@ -24,6 +26,8 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.CollectiblesBlockComponent
+import com.tangem.features.feed.components.v2.blocks.FeedVideoBannerComponent
+import com.tangem.features.feed.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -53,6 +57,14 @@ internal class CollectiblesBlockModel @Inject constructor(
     portfolioFetcherFactory: PortfolioFetcher.Factory,
     featureToggles: CollectiblesFeatureToggles,
 ) : Model() {
+
+    val bannerParams = FeedVideoBannerComponent.Params(
+        caption = resourceReference(R.string.collectibles_entrance_card_title),
+        message = resourceReference(R.string.collectibles_entrance_card_subtitle),
+        poster = R.drawable.ill_collectibles_feed_banner_poster,
+        video = R.raw.collectibles_feed_banner,
+        diagnosticsSubject = "Collectibles feed banner video",
+    )
 
     val isVisible: StateFlow<Boolean> = if (featureToggles.isCollectiblesEnabled) {
         observeEnterableWallet()
@@ -154,7 +166,11 @@ internal class CollectiblesBlockModel @Inject constructor(
         }
 
         router.pushZooming(
-            route = CollectiblesFeatureEntry(userWalletId = userWalletId, startRoute = startRoute),
+            route = CollectiblesFeatureEntry(
+                userWalletId = userWalletId,
+                startRoute = startRoute,
+                source = CollectiblesEntrySource.Shtorka,
+            ),
             sourceKey = CollectiblesBlockComponent.SHARED_TRANSITION_KEY,
         )
     }
