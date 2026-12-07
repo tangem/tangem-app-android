@@ -16,6 +16,12 @@ interface TokenSummaryComponent : ComposableModularBottomSheetContentComponent {
 
     interface TokenSummaryModelCallbacks {
         fun onDismiss()
+
+        /**
+         * Opens the token page in Market data for a token of the user's portfolio. A [Token.Market] summary is itself
+         * opened from that page, so it goes back to it through [onDismiss] instead.
+         */
+        fun onMarketDataClick(currency: CryptoCurrency)
     }
 
     /**

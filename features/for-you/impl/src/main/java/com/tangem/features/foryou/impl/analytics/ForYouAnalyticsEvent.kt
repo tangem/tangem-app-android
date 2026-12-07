@@ -71,6 +71,22 @@ internal sealed class ForYouAnalyticsEvent(
         params = tokenParams(token, blockchain),
     )
 
+    data class GoToTokenPage(
+        private val token: String,
+        private val blockchain: String?,
+    ) : ForYouAnalyticsEvent(
+        event = "Go To Token Page",
+        params = tokenParams(token, blockchain),
+    )
+
+    data class TokenPageOpenedDirectly(
+        private val token: String,
+        private val blockchain: String?,
+    ) : ForYouAnalyticsEvent(
+        event = "Token Page Opened Directly",
+        params = tokenParams(token, blockchain),
+    )
+
     data class PriceBlockShown(
         private val token: String,
         private val blockchain: String?,
