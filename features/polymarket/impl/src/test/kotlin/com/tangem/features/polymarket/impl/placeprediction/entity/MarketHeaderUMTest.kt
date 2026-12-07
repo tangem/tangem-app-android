@@ -6,10 +6,12 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import java.time.Instant
 import java.util.Locale
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -69,6 +71,32 @@ internal class MarketHeaderUMTest {
         PriceLabelModel(outcomePrice = null, isPriceUnavailable = false, entryPrice = "85¢", expected = null),
         PriceLabelModel(outcomePrice = null, isPriceUnavailable = false, entryPrice = null, expected = null),
     )
+
+    @Test
+    fun `GIVEN market ending at midnight UTC WHEN resolutionDay THEN shows the same calendar day as the position`() {
+        // Arrange
+        val endDate = Instant.parse("2026-09-10T00:00:00Z")
+        val header = header(outcomePrice = QUOTE_PRICE, isPriceUnavailable = false)
+            .copy(resolutionDateMillis = endDate.toEpochMilli())
+
+        // Act
+        val actual = header.resolutionDay()
+
+        // Assert
+        assertThat(actual).isEqualTo("Sep 10, 2026")
+    }
+
+    @Test
+    fun `GIVEN no resolution date WHEN resolutionDay THEN returns null`() {
+        // Arrange
+        val header = header(outcomePrice = QUOTE_PRICE, isPriceUnavailable = false)
+
+        // Act
+        val actual = header.resolutionDay()
+
+        // Assert
+        assertThat(actual).isNull()
+    }
 
     @ParameterizedTest
     @MethodSource("provideExecutionPriceModels")
