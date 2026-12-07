@@ -122,6 +122,9 @@ internal class PlacePredictionComponent(
 
         val outcomePresentation: PolymarketOutcomePresentation?
 
+        val shouldReturnToMainOnFullClose: Boolean
+            get() = false
+
         val analyticsOrder: PredictionsAnalytics.Order
             get() = PredictionsAnalytics.Order(action = side.toAnalyticsAction(), origin = orderOrigin)
 
@@ -150,7 +153,7 @@ internal class PlacePredictionComponent(
             override val outcomePresentation: PolymarketOutcomePresentation? = null,
             override val orderOrigin: PredictionsAnalytics.OrderOrigin =
                 PredictionsAnalytics.OrderOrigin.PositionDetails,
-            val shouldReturnToMainOnFullClose: Boolean = false,
+            override val shouldReturnToMainOnFullClose: Boolean = false,
         ) : Params {
 
             override val assetId: String = positionId.assetId

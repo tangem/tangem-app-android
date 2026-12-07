@@ -32,20 +32,16 @@ internal data class PreparedPrediction(
 internal suspend fun PreparedPrediction.toStatusRoute(
     result: PlaceResultUM,
     current: PlacePredictionUM,
-): PlacePredictionRoute.Status {
-    val shouldReturnToMain =
-        (params as? PlacePredictionComponent.Params.Sell)?.shouldReturnToMainOnFullClose == true
-    return PlacePredictionRoute.Status(
-        result = result,
-        market = state.market.withExecutionPriceOf(result = result, side = params.side).copy(
-            resolutionDateMillis = state.market.resolutionDateMillis ?: awaitLiveResolutionDateMillis(),
-        ),
-        side = params.side,
-        userWalletId = params.userWalletId,
-        positionId = positionId,
-        shouldReturnToMainOnClose = shouldReturnToMain && current.closesPosition(result = result),
-    )
-}
+): PlacePredictionRoute.Status = PlacePredictionRoute.Status(
+    result = result,
+    market = state.market.withExecutionPriceOf(result = result, side = params.side).copy(
+        resolutionDateMillis = state.market.resolutionDateMillis ?: awaitLiveResolutionDateMillis(),
+    ),
+    side = params.side,
+    userWalletId = params.userWalletId,
+    positionId = positionId,
+    shouldReturnToMainOnClose = params.shouldReturnToMainOnFullClose && current.closesPosition(result = result),
+)
 
 internal fun PlacePredictionUM.closesPosition(result: PlaceResultUM): Boolean {
     val held = ((order as? OrderSideUM.Sell)?.position as? SellPositionUM.Held)?.available ?: return false
