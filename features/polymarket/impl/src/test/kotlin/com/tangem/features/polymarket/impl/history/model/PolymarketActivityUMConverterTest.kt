@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -87,7 +88,9 @@ internal class PolymarketActivityUMConverterTest {
         // Assert
         assertThat(actual.type).isEqualTo(PolymarketActivityRowUM.Type.SPLIT)
         assertThat(actual.title).isEqualTo(resourceReference(R.string.prediction_positions_split))
-        assertThat(actual.subtitle).isEqualTo(PolymarketActivitySubtitleUM.Plain(stringReference(activity.marketTitle)))
+        assertThat(actual.subtitle).isEqualTo(
+            PolymarketActivitySubtitleUM.Plain(stringReference("Aurora Gaming • Counter-Strike: 1WIN vs Aurora Gaming")),
+        )
         assertThat(actual.amount).isEqualTo(stringReference("+ $12.00"))
     }
 
@@ -124,7 +127,7 @@ internal class PolymarketActivityUMConverterTest {
     }
 
     @Test
-    fun `GIVEN a trade with a market and a hash WHEN converted THEN shows the market title instead of the hash`() {
+    fun `GIVEN a trade with a market and a hash WHEN converted THEN shows the market instead of the hash`() {
         // Arrange
         val activity = historyTrade(PolymarketActivity.Type.BUY).copy(transactionHash = "0xtransaction")
 
@@ -132,7 +135,77 @@ internal class PolymarketActivityUMConverterTest {
         val actual = PolymarketActivityUMConverter(clock).convert(listOf(activity)).single().activities.single()
 
         // Assert
-        assertThat(actual.subtitle).isEqualTo(PolymarketActivitySubtitleUM.Plain(stringReference(activity.marketTitle)))
+        assertThat(actual.subtitle).isEqualTo(
+            PolymarketActivitySubtitleUM.Plain(stringReference("Aurora Gaming • Counter-Strike: 1WIN vs Aurora Gaming")),
+        )
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideOutcomeSubtitleModels")
+    fun `GIVEN a trade row with a chosen outcome WHEN converted THEN the subtitle leads with the outcome`(
+        case: OutcomeSubtitleCase,
+    ) {
+        // Arrange
+        val activity = historyTrade(case.type).copy(redeemResult = case.redeemResult)
+
+        // Act
+        val actual = PolymarketActivityUMConverter(clock).convert(listOf(activity)).single().activities.single()
+
+        // Assert
+        assertThat(actual.subtitle).isEqualTo(
+            PolymarketActivitySubtitleUM.Plain(stringReference("Aurora Gaming • Counter-Strike: 1WIN vs Aurora Gaming")),
+        )
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideMissingOutcomes")
+    fun `GIVEN a trade row without an outcome WHEN converted THEN the subtitle shows only the market`(
+        outcome: String?,
+    ) {
+        // Arrange
+        val trade = historyTrade(PolymarketActivity.Type.BUY)
+        val activity = trade.copy(market = requireNotNull(trade.market).copy(outcome = outcome))
+
+        // Act
+        val actual = PolymarketActivityUMConverter(clock).convert(listOf(activity)).single().activities.single()
+
+        // Assert
+        assertThat(actual.subtitle).isEqualTo(
+            PolymarketActivitySubtitleUM.Plain(stringReference("Counter-Strike: 1WIN vs Aurora Gaming")),
+        )
+    }
+
+    @Test
+    fun `GIVEN a won redemption with an outcome WHEN converted THEN keeps the won description without the outcome`() {
+        // Arrange
+        val activity = historyTrade(PolymarketActivity.Type.REDEEM)
+            .copy(redeemResult = PolymarketActivity.RedeemResult.WON)
+
+        // Act
+        val actual = PolymarketActivityUMConverter(clock).convert(listOf(activity)).single().activities.single()
+
+        // Assert
+        assertThat(actual.subtitle).isEqualTo(
+            PolymarketActivitySubtitleUM.Plain(
+                resourceReference(
+                    R.string.prediction_history_won_description,
+                    wrappedList("Counter-Strike: 1WIN vs Aurora Gaming"),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN a trade with an outcome but no market title WHEN converted THEN does not show the outcome alone`() {
+        // Arrange
+        val trade = historyTrade(PolymarketActivity.Type.SELL)
+        val activity = trade.copy(market = requireNotNull(trade.market).copy(title = "", event = null))
+
+        // Act
+        val actual = PolymarketActivityUMConverter(clock).convert(listOf(activity)).single().activities.single()
+
+        // Assert
+        assertThat(actual.subtitle).isEqualTo(PolymarketActivitySubtitleUM.Plain(stringReference("")))
     }
 
     @Test
@@ -232,6 +305,20 @@ internal class PolymarketActivityUMConverterTest {
             amount = "5",
             expected = MINUS,
         ),
+    )
+
+    private fun provideOutcomeSubtitleModels() = listOf(
+        OutcomeSubtitleCase(PolymarketActivity.Type.BUY),
+        OutcomeSubtitleCase(PolymarketActivity.Type.SELL),
+        OutcomeSubtitleCase(PolymarketActivity.Type.REDEEM, PolymarketActivity.RedeemResult.LOST),
+        OutcomeSubtitleCase(PolymarketActivity.Type.REDEEM, PolymarketActivity.RedeemResult.SPLIT),
+    )
+
+    private fun provideMissingOutcomes() = listOf(null, "", " ")
+
+    data class OutcomeSubtitleCase(
+        val type: PolymarketActivity.Type,
+        val redeemResult: PolymarketActivity.RedeemResult? = null,
     )
 
     data class RowAmountCase(

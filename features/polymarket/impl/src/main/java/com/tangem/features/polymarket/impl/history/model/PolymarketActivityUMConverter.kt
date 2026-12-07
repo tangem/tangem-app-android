@@ -11,6 +11,7 @@ import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivityRo
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivityRowUM.Type
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivitySubtitleUM
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM.DateGroup
+import com.tangem.utils.StringsSigns.DOT
 import com.tangem.utils.StringsSigns.MINUS
 import com.tangem.utils.StringsSigns.PLUS
 import kotlinx.collections.immutable.ImmutableList
@@ -111,11 +112,14 @@ internal val PolymarketActivity.historyIconUrl: String?
 private fun PolymarketActivity.rowSubtitle(): PolymarketActivitySubtitleUM {
     val hash = transactionHash?.takeIf(String::isNotBlank)
     val isWon = redeemResult == PolymarketActivity.RedeemResult.WON
+    val outcome = market?.outcome?.takeIf(String::isNotBlank)
     return when {
         marketTitle.isBlank() && hash != null -> PolymarketActivitySubtitleUM.TransactionHash(hash)
-        isWon && marketTitle.isNotBlank() -> PolymarketActivitySubtitleUM.Plain(
+        marketTitle.isBlank() -> PolymarketActivitySubtitleUM.Plain(stringReference(marketTitle))
+        isWon -> PolymarketActivitySubtitleUM.Plain(
             resourceReference(R.string.prediction_history_won_description, wrappedList(marketTitle)),
         )
+        outcome != null -> PolymarketActivitySubtitleUM.Plain(stringReference("$outcome $DOT $marketTitle"))
         else -> PolymarketActivitySubtitleUM.Plain(stringReference(marketTitle))
     }
 }
