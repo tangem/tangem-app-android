@@ -434,6 +434,7 @@ internal class GetWalletNotificationsFactory @Inject constructor(
                     clickIntents.onGenerateMissedAddressesClick(
                         userWalletId = userWallet.walletId,
                         missedAddressCurrencies = currencies,
+                        isCollectiblesOwnerKeyMissing = missingCollectiblesOwnerKeysCount > 0,
                     )
                 },
             ),

@@ -14,6 +14,8 @@ import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
+import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
+import com.tangem.features.feed.components.v2.blocks.analytics.ProductCard
 import com.tangem.features.feed.components.v2.blocks.model.CollectiblesBlockModel
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +31,7 @@ internal class CollectiblesBlockComponent(
     shtorkaExpansion: StateFlow<ShtorkaExpansion>,
     isOnScreen: Flow<Boolean>,
     isRowSettled: Flow<Boolean>,
+    private val blocksAnalytics: FeedBlocksAnalytics,
 ) : FeedBlockComponent(context = context, key = KEY) {
 
     private val model: CollectiblesBlockModel = getOrCreateModel()
@@ -36,6 +39,8 @@ internal class CollectiblesBlockComponent(
     override val size: FeedBlock.Size = FeedBlock.Size.Large
 
     override val isVisible: StateFlow<Boolean> = model.isVisible
+
+    override val productCard: ProductCard = ProductCard.Collectibles
 
     private val bottomSheetSlot = childSlot(
         source = model.bottomSheetNavigation,
@@ -50,8 +55,13 @@ internal class CollectiblesBlockComponent(
         shtorkaExpansion = shtorkaExpansion,
         isOnScreen = isOnScreen,
         isRowSettled = isRowSettled,
-        onClick = model::onClick,
+        onClick = ::onClick,
     )
+
+    private fun onClick() {
+        blocksAnalytics.onProductCardClicked(productCard)
+        model.onClick()
+    }
 
     @Composable
     override fun Content(modifier: Modifier) {
