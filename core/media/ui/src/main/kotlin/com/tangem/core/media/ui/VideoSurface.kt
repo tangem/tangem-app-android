@@ -19,8 +19,6 @@ import kotlin.math.roundToInt
 /**
  * A video filling its bounds like [ContentScale.Crop], covered by [poster] until its first frame is on screen.
  *
- * @param type TextureView when the video moves or fades with its parent: SurfaceView ignores the parent's alpha and
- *  transforms
  * @param poster stays for good if the video fails before its first frame; ideally that frame itself
  */
 @Composable
