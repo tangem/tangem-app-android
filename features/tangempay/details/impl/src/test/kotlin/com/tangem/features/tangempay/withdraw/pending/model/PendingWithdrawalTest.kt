@@ -54,12 +54,26 @@ internal class PendingWithdrawalTest {
         }
 
         @Test
-        fun `GIVEN orders of different dates WHEN pending withdrawals built THEN newest first and undated last`() {
+        fun `GIVEN orders of one status and different dates WHEN built THEN newest first and undated last`() {
             // Arrange
             val payouts = listOf(
                 MoonpayPayout(order = order(id = "old", createdAt = CREATED_AT), draft = null),
                 MoonpayPayout(order = order(id = "undated", createdAt = null), draft = null),
                 MoonpayPayout(order = order(id = "new", createdAt = CREATED_AT.plusMinutes(5)), draft = null),
+            )
+
+            // Act
+            val actual = payouts.toPendingWithdrawals().map(PendingWithdrawal::orderId)
+
+            // Assert
+            assertThat(actual).containsExactly("new", "old", "undated").inOrder()
+        }
+
+        @Test
+        fun `GIVEN order without a date WHEN pending withdrawals built THEN the draft date places it`() {
+            // Arrange
+            val payouts = listOf(
+                MoonpayPayout(order = order(id = "order-dated", createdAt = CREATED_AT), draft = draft("order-dated")),
                 MoonpayPayout(
                     order = order(id = "draft-dated", createdAt = null),
                     draft = draft(orderId = "draft-dated", createdAtMillis = CREATED_AT.plusMinutes(1).millis),
@@ -70,7 +84,40 @@ internal class PendingWithdrawalTest {
             val actual = payouts.toPendingWithdrawals().map(PendingWithdrawal::orderId)
 
             // Assert
-            assertThat(actual).containsExactly("new", "draft-dated", "old", "undated").inOrder()
+            assertThat(actual).containsExactly("draft-dated", "order-dated").inOrder()
+        }
+
+        @Test
+        fun `GIVEN mixed statuses WHEN pending withdrawals built THEN ready rejected checking in progress`() {
+            // Arrange
+            val payouts = listOf(
+                MoonpayPayout(order = order(id = "in-progress", createdAt = CREATED_AT.plusMinutes(3)), draft = null),
+                MoonpayPayout(
+                    order = order(
+                        id = "checking",
+                        step = OrderStep.INITIALIZATION,
+                        createdAt = CREATED_AT.plusMinutes(2),
+                    ),
+                    draft = draft(orderId = "checking"),
+                ),
+                MoonpayPayout(
+                    order = rejectedOrder(id = "rejected", createdAt = CREATED_AT.plusMinutes(1)),
+                    draft = draft(orderId = "rejected"),
+                ),
+                MoonpayPayout(order = order(id = "ready-old", createdAt = CREATED_AT), draft = draft("ready-old")),
+                MoonpayPayout(
+                    order = order(id = "ready-new", createdAt = CREATED_AT.plusMinutes(4)),
+                    draft = draft("ready-new"),
+                ),
+            )
+
+            // Act
+            val actual = payouts.toPendingWithdrawals().map(PendingWithdrawal::orderId)
+
+            // Assert
+            assertThat(actual)
+                .containsExactly("ready-new", "ready-old", "rejected", "checking", "in-progress")
+                .inOrder()
         }
 
         private fun provideTestModels() = listOf(
@@ -155,11 +202,12 @@ internal class PendingWithdrawalTest {
 
     data class StatusModel(val payout: MoonpayPayout, val expected: PendingWithdrawalStatus?)
 
-    private fun rejectedOrder(id: String = ORDER_ID) = order(
+    private fun rejectedOrder(id: String = ORDER_ID, createdAt: DateTime? = CREATED_AT) = order(
         id = id,
         status = TangemPayOrder.Status.CANCELED,
         step = OrderStep.BANK_ACCOUNT_REGISTRATION,
         errorCode = "UNKNOWN",
+        createdAt = createdAt,
     )
 
     private fun canceledOrder(id: String = ORDER_ID) = order(id = id, status = TangemPayOrder.Status.CANCELED)
