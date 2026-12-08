@@ -61,6 +61,7 @@ import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.offrampOptions
 import com.tangem.features.tangempay.withdraw.bank.offrampSource
 import com.tangem.features.tangempay.withdraw.bank.paymentToken
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.ActiveMoonpayOrder
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
 import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.features.tangempay.withdraw.hub.recentBankAccounts
@@ -322,6 +323,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             verify(exactly = 1) { uiMessageSender.send(any<BottomSheetMessage>()) }
             verify(exactly = 0) { router.pop() }
             verify(exactly = 0) { router.push(any()) }
+            coVerify(exactly = 0) { moonpayWithdrawOrders.findActiveOrder(any(), any()) }
             model.onDestroy()
         }
 
@@ -899,6 +901,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             // Assert
             verify(exactly = 1) { router.push(expectedRoute) }
             coVerify(exactly = 0) { withdrawRepository.hasWithdrawOrder(any()) }
+            coVerify(exactly = 0) { moonpayWithdrawOrders.findActiveOrder(any(), any()) }
             model.onDestroy()
         }
 
@@ -1030,6 +1033,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         fun stubSepaRecipients() {
             coEvery { getRecentBankAccountsUseCase(userWalletId, any(), BankRail.SEPA) } returns
                 recentBankAccounts(recents = listOf(sepaRecipient), hasMoreAccounts = true).right()
+            coEvery { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) } returns null
         }
 
         @Test
@@ -1071,7 +1075,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
 
         @ParameterizedTest
         @MethodSource("provideEurSwapEntryModels")
-        fun `GIVEN EUR account WHEN a swap entry clicked THEN swap from its EURC pushed and on chain reported`(
+        fun `GIVEN EUR account without an active order WHEN a swap entry clicked THEN swap from its EURC pushed`(
             testModel: EurSwapEntryModel,
         ) {
             // Arrange
@@ -1099,6 +1103,30 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                     ),
                 )
             }
+            coVerify(exactly = 1) { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) }
+            verify(exactly = 0) { uiMessageSender.send(any()) }
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideEurSwapEntryModels")
+        fun `GIVEN EUR account with an active order WHEN a swap entry clicked THEN in progress shown and no navigation`(
+            testModel: EurSwapEntryModel,
+        ) {
+            // Arrange
+            coEvery { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) } returns
+                ActiveMoonpayOrder(orderId = RESUMED_ORDER_ID, isAwaitingTransfer = false, draft = null)
+            moneyTokenRecentsFlow.value = listOf(recentTransfer())
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Act
+            testModel.click(model)
+
+            // Assert
+            assertThat(lastMessageTitle()).isEqualTo(
+                resourceReference(CoreUiR.string.tangempay_card_details_withdraw_in_progress_title),
+            )
+            verify(exactly = 0) { router.push(any()) }
             model.onDestroy()
         }
 
