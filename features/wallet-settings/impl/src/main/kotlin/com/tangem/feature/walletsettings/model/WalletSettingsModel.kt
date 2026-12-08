@@ -655,7 +655,9 @@ internal class WalletSettingsModel @Inject constructor(
     private fun manualBackupState(isBackedUp: Boolean): Boolean? =
         isBackedUp.takeIf { hotWalletFeatureToggles.isGoogleDriveBackupEnabled }
 
-    private suspend fun resolveCloudBackupState(userWallet: UserWallet.Hot): AnalyticsParam.CloudBackupState? {
+    private suspend fun resolveCloudBackupState(
+        userWallet: UserWallet.Hot,
+    ): WalletSettingsAnalyticEvents.CloudBackupState? {
         if (!hotWalletFeatureToggles.isGoogleDriveBackupEnabled) return null
 
         return getCloudBackupStatusUseCase(userWallet.walletId.stringValue).toAnalyticsState()
@@ -708,7 +710,7 @@ internal class WalletSettingsModel @Inject constructor(
                 event = WalletSettingsAnalyticEvents.NoticeBackupFirst(
                     source = AnalyticsParam.ScreensSources.WalletSettings.value,
                     action = WalletSettingsAnalyticEvents.NoticeBackupFirst.Action.Remove,
-                    cloudBackupState = AnalyticsParam.CloudBackupState.Incomplete
+                    cloudBackupState = WalletSettingsAnalyticEvents.CloudBackupState.Incomplete
                         .takeIf { hotWalletFeatureToggles.isGoogleDriveBackupEnabled },
                     isBackedUp = manualBackupState(isBackedUp = false),
                     isSocialBackedUp = socialBackupState(),

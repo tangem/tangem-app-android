@@ -22,6 +22,7 @@ import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
 import com.tangem.features.hotwallet.CreateMobileWalletComponent
 import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -134,7 +135,7 @@ internal class CreateMobileWalletModelTest {
             analyticsEventHandler.send(
                 onboardingAnalyticsEvents.walletCreatedSuccessfully(
                     source = AnalyticsParam.ScreensSources.Intro,
-                    creationType = AnalyticsParam.WalletCreationType.NewSeed,
+                    creationType = WalletCreationType.NewSeed,
                     seedPhraseLength = 12,
                     passPhraseState = AnalyticsParam.EmptyFull.Empty,
                     referralId = null,

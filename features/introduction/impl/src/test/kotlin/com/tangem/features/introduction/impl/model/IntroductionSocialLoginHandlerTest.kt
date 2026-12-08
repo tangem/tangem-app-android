@@ -35,6 +35,7 @@ import com.tangem.features.introduction.impl.analytics.SocialLoginAnalyticsEvent
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.stubAnalyticsEventsFactory
@@ -449,16 +450,16 @@ internal class IntroductionSocialLoginHandlerTest {
         verify(exactly = 0) { analyticsEventHandler.send(match { it.event == "onboardingFinished" }) }
     }
 
-    data class WalletCreatedModel(val outcome: SocialLoginOutcome, val creationType: AnalyticsParam.WalletCreationType)
+    data class WalletCreatedModel(val outcome: SocialLoginOutcome, val creationType: WalletCreationType)
 
     private fun provideWalletCreatedModels() = listOf(
         WalletCreatedModel(
             outcome = SocialLoginOutcome.WalletCreated(WALLET_ID),
-            creationType = AnalyticsParam.WalletCreationType.NewSeed,
+            creationType = WalletCreationType.NewSeed,
         ),
         WalletCreatedModel(
             outcome = SocialLoginOutcome.WalletRestored(WALLET_ID),
-            creationType = AnalyticsParam.WalletCreationType.SeedImport,
+            creationType = WalletCreationType.SeedImport,
         ),
     )
 

@@ -20,7 +20,7 @@ internal class DefaultExternalOnboardingAnalyticsEvents @Inject constructor() : 
     override fun buttonCreateWallet(): AnalyticsEvent = OnboardingAnalyticsEvent.CreateWallet.ButtonCreateWallet()
 
     override fun walletCreatedSuccessfully(
-        creationType: AnalyticsParam.WalletCreationType,
+        creationType: ExternalOnboardingAnalyticsEvents.WalletCreationType,
         seedPhraseLength: Int?,
         passPhraseState: AnalyticsParam.EmptyFull,
         referralId: String?,
@@ -47,9 +47,12 @@ internal class DefaultExternalOnboardingAnalyticsEvents @Inject constructor() : 
         OnboardingAnalyticsEvent.Backup.Finished(backupType)
 
     override fun importWalletRequest(
-        cloudBackup: AnalyticsParam.CloudBackupAvailability,
+        isCloudBackupAvailable: Boolean,
         isSelectedWalletUnrelated: Boolean,
-    ): AnalyticsEvent = OnboardingAnalyticsEvent.Backup.ImportWalletRequest(cloudBackup, isSelectedWalletUnrelated)
+    ): AnalyticsEvent = OnboardingAnalyticsEvent.Backup.ImportWalletRequest(
+        isCloudBackupAvailable = isCloudBackupAvailable,
+        isSelectedWalletUnrelated = isSelectedWalletUnrelated,
+    )
 
     override fun selectCloudBackupScreen(backupCount: Int): AnalyticsEvent =
         OnboardingAnalyticsEvent.Backup.SelectCloudBackupScreen(backupCount)

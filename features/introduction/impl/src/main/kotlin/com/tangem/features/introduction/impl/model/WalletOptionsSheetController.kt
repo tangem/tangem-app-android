@@ -87,17 +87,11 @@ internal abstract class WalletOptionsSheetController(
     protected fun openImportStep() {
         analyticsEventHandler.send(
             onboardingAnalyticsEvents.importWalletRequest(
-                cloudBackup = cloudBackupAvailability(),
+                isCloudBackupAvailable = hotWalletFeatureToggles.isGoogleDriveBackupEnabled,
                 isSelectedWalletUnrelated = isSelectedWalletUnrelated,
             ),
         )
         showStep { importStep(isCloudLoading = false) }
-    }
-
-    private fun cloudBackupAvailability() = if (hotWalletFeatureToggles.isGoogleDriveBackupEnabled) {
-        AnalyticsParam.CloudBackupAvailability.Available
-    } else {
-        AnalyticsParam.CloudBackupAvailability.Unavailable
     }
 
     private fun currentStep(): HaveWalletUM.Step? = (host.haveWalletSheetConfig?.content as? HaveWalletUM)?.step

@@ -39,12 +39,6 @@ sealed class AnalyticsParam {
         data object BlockchainSdk : Error("Blockchain Sdk Error")
     }
 
-    enum class ShtorkaState(val value: String) {
-        Collapsed("Collapsed"),
-        Half("Half"),
-        Full("Full"),
-    }
-
     @Serializable
     enum class ScreensSources(val value: String) {
         Settings("Settings"),
@@ -218,12 +212,6 @@ sealed class AnalyticsParam {
         }
     }
 
-    sealed class WalletCreationType(val value: String) {
-        data object PrivateKey : WalletCreationType(value = "Private Key")
-        data object NewSeed : WalletCreationType(value = "New Seed")
-        data object SeedImport : WalletCreationType(value = "Seed Import")
-    }
-
     sealed class WalletType(val value: String) {
         data object MultiCurrency : WalletType(value = "Multicurrency")
         class SingleCurrency(currencyName: String) : WalletType(currencyName)
@@ -266,35 +254,11 @@ sealed class AnalyticsParam {
         AccessCode("Access Code"),
     }
 
-    enum class WalletsType(val value: String) {
-        Mobile("Mobile"),
-        Cold("Cold"),
-        Multiple("Multiple"),
-    }
-
     /** Way a mobile wallet secret is backed up: by hand, to a password cloud backup, or through social login */
     enum class BackupType(val value: String) {
         Manual("Manual"),
         Cloud("Cloud"),
         SocialLogin("Social Login"),
-    }
-
-    /**
-     * Cloud backup state of a wallet as it is shown to the user.
-     *
-
-     * no cloud access or the file is gone.
-     */
-    enum class CloudBackupState(val value: String) {
-        Incomplete("Incomplete"),
-        Done("Done"),
-        ActionRequired("Action Required"),
-    }
-
-    /** Whether a cloud backup can be offered at all — i.e. the platform supports it */
-    enum class CloudBackupAvailability(val value: String) {
-        Available("Available"),
-        Unavailable("Unavailable"),
     }
 
     companion object Key {

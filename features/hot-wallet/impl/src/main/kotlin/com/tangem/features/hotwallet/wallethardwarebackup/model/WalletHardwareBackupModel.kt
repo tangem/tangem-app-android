@@ -106,7 +106,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
     }
 
     private fun saveSeedPhraseBeforeUpgradeBS(
-        cloudBackupState: AnalyticsParam.CloudBackupState?,
+        cloudBackupState: WalletSettingsAnalyticEvents.CloudBackupState?,
         isSocialBackedUp: Boolean,
     ) = run {
         analyticsEventHandler.send(
@@ -195,7 +195,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
         }
     }
 
-    private suspend fun resolveCloudBackupState(): AnalyticsParam.CloudBackupState? {
+    private suspend fun resolveCloudBackupState(): WalletSettingsAnalyticEvents.CloudBackupState? {
         if (!hotWalletFeatureToggles.isGoogleDriveBackupEnabled) return null
 
         return getCloudBackupStatusUseCase(params.userWalletId.stringValue).toAnalyticsState()

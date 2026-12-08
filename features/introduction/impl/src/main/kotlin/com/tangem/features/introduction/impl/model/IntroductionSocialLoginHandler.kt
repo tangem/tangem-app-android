@@ -37,6 +37,7 @@ import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.features.introduction.impl.ui.state.WalletOptionUM
 import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlin.time.Duration.Companion.seconds
@@ -217,8 +218,8 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
     ) {
         // Before the selection: the wallet is saved either way, and a retry would come back as a restore.
         val creationType = when (outcome) {
-            is SocialLoginOutcome.WalletCreated -> AnalyticsParam.WalletCreationType.NewSeed
-            is SocialLoginOutcome.WalletRestored -> AnalyticsParam.WalletCreationType.SeedImport
+            is SocialLoginOutcome.WalletCreated -> WalletCreationType.NewSeed
+            is SocialLoginOutcome.WalletRestored -> WalletCreationType.SeedImport
         }
         sendWalletCreated(creationType)
 
@@ -251,7 +252,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
         router.replaceAll(WalletFeatureEntry)
     }
 
-    private suspend fun sendWalletCreated(creationType: AnalyticsParam.WalletCreationType) {
+    private suspend fun sendWalletCreated(creationType: WalletCreationType) {
         analyticsEventHandler.send(
             onboardingAnalyticsEvents.walletCreatedSuccessfully(
                 source = AnalyticsParam.ScreensSources.SocialLogin,
