@@ -18,7 +18,6 @@ import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
@@ -745,7 +744,7 @@ internal class MoneyAccountDetailsModelTest {
             advanceUntilIdle()
 
             // Act
-            model.menuItem(stringReference("Terms and Limits")).onClick()
+            model.menuItem(resourceReference(R.string.money_account_menu_item_terms)).onClick()
 
             // Assert
             verify(exactly = 1) {
