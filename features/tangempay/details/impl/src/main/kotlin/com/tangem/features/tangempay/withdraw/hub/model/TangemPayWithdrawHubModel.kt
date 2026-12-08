@@ -298,12 +298,12 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     }
 
     private fun onUnavailableBankClick() {
-        val errorType = if (state.value.options == OptionsState.NothingToWithdraw) {
-            TangemPayDetailsErrorType.NothingToWithdraw
+        val message = if (state.value.options == OptionsState.NothingToWithdraw) {
+            WithdrawHubMessages.createNothingToWithdrawMessage()
         } else {
-            TangemPayDetailsErrorType.ServiceUnavailable
+            TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.ServiceUnavailable)
         }
-        uiMessageSender.send(TangemPayMessagesFactory.createErrorMessage(errorType = errorType))
+        uiMessageSender.send(message)
     }
 
     private fun sendMoneyAccountOnChainOptionSelected() {
