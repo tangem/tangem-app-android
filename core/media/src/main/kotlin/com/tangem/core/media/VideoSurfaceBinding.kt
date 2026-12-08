@@ -5,9 +5,7 @@ import android.view.TextureView
 import android.view.View
 import androidx.media3.common.Player
 
-/**
- * Binds [player] to the screen's SurfaceView or TextureView and releases both off the frames of the exit transition.
- */
+/** Binds [player] to a SurfaceView or TextureView; unbinding and release wait out the exit transition. */
 internal class VideoSurfaceBinding(
     private val player: Player,
     private val teardownScheduler: VideoTeardownScheduler,
