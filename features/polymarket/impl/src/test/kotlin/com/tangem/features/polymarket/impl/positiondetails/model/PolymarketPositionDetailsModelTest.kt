@@ -11,6 +11,7 @@ import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.ModalMessage
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.model.PolymarketAddresses
@@ -65,6 +66,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -84,6 +86,10 @@ internal class PolymarketPositionDetailsModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val addresses: PolymarketAddresses = mockk()
     private val wallet = UserWalletId("022")
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PolymarketPositionDetailsModelTest.isBalanceHidden
+    }
     private val position = createPolymarketPosition()
     private val models = mutableListOf<PolymarketPositionDetailsModel>()
 
@@ -100,6 +106,22 @@ internal class PolymarketPositionDetailsModelTest {
     @AfterEach
     fun tearDown() {
         unmockkStatic(BigDecimal?::formatPolymarketVolume)
+    }
+
+    @Test
+    fun `GIVEN balances shown WHEN the user hides them THEN the position details is marked hidden`() = runTest {
+        // Arrange
+        val model = createModel()
+        runCurrent()
+        val wasHidden = model.uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.isBalanceHidden).isTrue()
     }
 
     @Test
@@ -1429,6 +1451,7 @@ internal class PolymarketPositionDetailsModelTest {
             regionAccess = regionAccess,
             urlOpener = mockk(relaxed = true),
             polymarketFeatureToggles = featureToggles,
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
         ).also(models::add)
     }
 

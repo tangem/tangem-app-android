@@ -131,7 +131,7 @@ private fun positionDetails() = Content.Data(
         ),
         payout = Payout(
             value = stringReference("$1,250.00"),
-            profit = stringReference("+$450.00 profit"),
+            profitAmount = stringReference("+$450.00"),
         ),
         priceRange = PriceRange(
             minLabel = stringReference("0%"),

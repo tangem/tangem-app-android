@@ -42,6 +42,7 @@ import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -94,6 +95,7 @@ internal fun PolymarketPositionDetailsScreen(state: PolymarketPositionDetailsUM,
                     PolymarketPositionDetailsPhaseTwoContent(
                         state = content,
                         phaseTwo = phaseTwo,
+                        isBalanceHidden = state.isBalanceHidden,
                         contentPadding = contentPadding,
                         footerHeight = footerHeight,
                     )
@@ -101,6 +103,7 @@ internal fun PolymarketPositionDetailsScreen(state: PolymarketPositionDetailsUM,
             } else {
                 PositionDetailsBody(
                     content = content,
+                    isBalanceHidden = state.isBalanceHidden,
                     contentPadding = contentPadding,
                     footerHeight = footerHeight,
                 )
@@ -114,9 +117,19 @@ internal fun PolymarketPositionDetailsScreen(state: PolymarketPositionDetailsUM,
 }
 
 @Composable
-private fun PositionDetailsBody(content: Content, contentPadding: PaddingValues, footerHeight: Int) {
+private fun PositionDetailsBody(
+    content: Content,
+    isBalanceHidden: Boolean,
+    contentPadding: PaddingValues,
+    footerHeight: Int,
+) {
     when (content) {
-        is Content.Data -> PositionDetailsContent(content, contentPadding, footerHeight)
+        is Content.Data -> PositionDetailsContent(
+            state = content,
+            isBalanceHidden = isBalanceHidden,
+            contentPadding = contentPadding,
+            footerHeight = footerHeight,
+        )
         else -> Box(
             modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
@@ -140,7 +153,12 @@ private fun PositionDetailsBody(content: Content, contentPadding: PaddingValues,
 }
 
 @Composable
-private fun PositionDetailsContent(state: Content.Data, contentPadding: PaddingValues, footerHeight: Int) {
+private fun PositionDetailsContent(
+    state: Content.Data,
+    isBalanceHidden: Boolean,
+    contentPadding: PaddingValues,
+    footerHeight: Int,
+) {
     var explanation by rememberSaveable { mutableStateOf<Pnl?>(null) }
     val bottomPadding = with(LocalDensity.current) { footerHeight.toDp() } + 16.dp
     Column(
@@ -148,11 +166,19 @@ private fun PositionDetailsContent(state: Content.Data, contentPadding: PaddingV
             .padding(contentPadding).padding(horizontal = 16.dp).padding(bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PolymarketPositionSummary(state.summary, modifier = Modifier.padding(bottom = 20.dp))
+        PolymarketPositionSummary(
+            state = state.summary,
+            isBalanceHidden = isBalanceHidden,
+            modifier = Modifier.padding(bottom = 20.dp),
+        )
         state.notice?.let { PolymarketPositionNotice(it) }
         state.event?.let { PositionEventCard(it) }
-        PolymarketPositionMetrics(state = state.metrics, onPnlClick = { explanation = it })
-        PositionInformation(state.information)
+        PolymarketPositionMetrics(
+            state = state.metrics,
+            isBalanceHidden = isBalanceHidden,
+            onPnlClick = { explanation = it },
+        )
+        PositionInformation(state = state.information, isBalanceHidden = isBalanceHidden)
     }
     PolymarketPositionPnlSheet(pnl = explanation, onDismiss = { explanation = null })
 }
@@ -217,9 +243,13 @@ internal fun PositionEventCard(state: PolymarketPositionDetailsUM.Event) {
 }
 
 @Composable
-private fun PositionInformation(state: PolymarketPositionDetailsUM.Information) {
+private fun PositionInformation(state: PolymarketPositionDetailsUM.Information, isBalanceHidden: Boolean) {
     Column {
-        PositionInfoRow(resourceReference(R.string.prediction_positions_invested), state.invested, divider = true)
+        PositionInfoRow(
+            title = resourceReference(R.string.prediction_positions_invested),
+            value = state.invested.orMaskWithStars(isBalanceHidden),
+            divider = true,
+        )
         PositionInfoRow(
             title = resourceReference(R.string.prediction_positions_status),
             value = state.status,

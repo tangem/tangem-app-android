@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.positionresult
 
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.polymarket.impl.placeprediction.entity.MarketHeaderUM
@@ -18,15 +19,18 @@ internal object PolymarketPositionResultStubData {
             resolutionDateMillis = null,
         ),
         result = PolymarketPositionResultUM.Result.Won,
-        title = stringReference("You Won $4400.10"),
+        titleAmount = "$4400.10",
         resolvedAt = stringReference("2 May 2024 at 9:41"),
         invested = PolymarketPositionResultUM.Metric(
             title = resourceReference(R.string.prediction_positions_invested),
             value = stringReference("$500"),
         ),
-        profit = PolymarketPositionResultUM.Metric(
+        profit = PolymarketPositionResultUM.Profit(
             title = resourceReference(R.string.prediction_position_result_profit),
-            value = stringReference("▲ $245.00 (2.08%)"),
+            change = TangemPriceChange.State(
+                value = stringReference("$245.00 (2.08%)"),
+                direction = TangemPriceChange.Direction.Up,
+            ),
         ),
         footerNote = resourceReference(R.string.prediction_position_result_balance_note),
         action = PolymarketPositionResultUM.Action.Claim(
@@ -37,7 +41,7 @@ internal object PolymarketPositionResultStubData {
 
     val lost = won.copy(
         result = PolymarketPositionResultUM.Result.Lost,
-        title = stringReference("Loss $4400.10"),
+        titleAmount = "$4400.10",
         invested = null,
         profit = null,
         footerNote = resourceReference(R.string.prediction_position_result_close_note),
@@ -54,7 +58,7 @@ internal object PolymarketPositionResultStubData {
 
     val splitWithProfit = won.copy(
         result = PolymarketPositionResultUM.Result.Split,
-        title = stringReference("Split $4400.10"),
+        titleAmount = "$4400.10",
     )
 
     val splitWithoutProfit = splitWithProfit.copy(profit = null)

@@ -1,10 +1,10 @@
 package com.tangem.features.polymarket.impl.positionresult.model
 
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
@@ -46,7 +46,10 @@ internal class PolymarketPositionResultConverter(
                 resolutionDateMillis = null,
             ),
             result = result,
-            title = title(value = value, result = result),
+            titleAmount = when (result) {
+                PolymarketPositionResultUM.Result.Lost -> value.initialValue
+                PolymarketPositionResultUM.Result.Won, PolymarketPositionResultUM.Result.Split -> value.currentValue
+            }.formatPolymarketMoney(),
             resolvedAt = value.endDate?.let { stringReference(dateFormatter.format(it)) },
             invested = if (hasPayout) {
                 PolymarketPositionResultUM.Metric(
@@ -61,22 +64,6 @@ internal class PolymarketPositionResultConverter(
             action = action(isRedeemable = value.isRedeemable, hasPayout = hasPayout),
         )
     }
-
-    private fun title(value: PolymarketPosition.Open, result: PolymarketPositionResultUM.Result): TextReference =
-        when (result) {
-            PolymarketPositionResultUM.Result.Won -> resourceReference(
-                R.string.prediction_position_result_won_title,
-                wrappedList(value.currentValue.formatPolymarketMoney()),
-            )
-            PolymarketPositionResultUM.Result.Lost -> resourceReference(
-                R.string.prediction_position_result_loss_title,
-                wrappedList(value.initialValue.formatPolymarketMoney()),
-            )
-            PolymarketPositionResultUM.Result.Split -> resourceReference(
-                R.string.prediction_position_result_split_title,
-                wrappedList(value.currentValue.formatPolymarketMoney()),
-            )
-        }
 
     private fun footerNote(isRedeemable: Boolean, hasPayout: Boolean): TextReference? = when {
         isRedeemable && hasPayout -> resourceReference(R.string.prediction_position_result_balance_note)
@@ -97,20 +84,19 @@ internal class PolymarketPositionResultConverter(
         )
     }
 
-    private fun profit(value: PolymarketPosition.Open): PolymarketPositionResultUM.Metric {
-        val direction = when (value.cashPnl.signum()) {
-            1 -> "▲ "
-            -1 -> "▼ "
-            else -> ""
-        }
-        return PolymarketPositionResultUM.Metric(
-            title = resourceReference(R.string.prediction_position_result_profit),
+    private fun profit(value: PolymarketPosition.Open) = PolymarketPositionResultUM.Profit(
+        title = resourceReference(R.string.prediction_position_result_profit),
+        change = TangemPriceChange.State(
             value = stringReference(
-                "$direction${value.cashPnl.abs().formatPolymarketMoney()} " +
-                    "(${value.percentPnl.abs().formatSlippagePercent()})",
+                "${value.cashPnl.abs().formatPolymarketMoney()} (${value.percentPnl.abs().formatSlippagePercent()})",
             ),
-        )
-    }
+            direction = when (value.cashPnl.signum()) {
+                1 -> TangemPriceChange.Direction.Up
+                -1 -> TangemPriceChange.Direction.Down
+                else -> TangemPriceChange.Direction.Neutral
+            },
+        ),
+    )
 }
 
 internal val PolymarketPosition.Open.canOpenPositionResult: Boolean

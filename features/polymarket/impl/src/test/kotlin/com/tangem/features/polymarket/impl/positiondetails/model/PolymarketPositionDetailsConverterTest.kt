@@ -269,7 +269,7 @@ internal class PolymarketPositionDetailsConverterTest {
                 ),
                 payout = PolymarketPositionDetailsUM.Payout(
                     value = stringReference("$1,250.00"),
-                    profit = resourceReference(R.string.prediction_positions_profit_amount, wrappedList("+$450.00")),
+                    profitAmount = stringReference("+$450.00"),
                 ),
                 priceRange = PolymarketPositionDetailsUM.PriceRange(
                     minLabel = stringReference("0%"),
@@ -337,7 +337,7 @@ internal class PolymarketPositionDetailsConverterTest {
             ),
         )
         assertThat(actual.payout).isEqualTo(
-            PolymarketPositionDetailsUM.Payout(value = stringReference("$100.00"), profit = null),
+            PolymarketPositionDetailsUM.Payout(value = stringReference("$100.00"), profitAmount = null),
         )
         assertThat(actual.realizedPnl).isEqualTo(
             TangemPriceChange.State(stringReference("-$5.00"), TangemPriceChange.Direction.Down),
