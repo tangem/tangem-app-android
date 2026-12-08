@@ -66,7 +66,7 @@ internal class CollectiblesOnboardingUMConverter(
             ),
             collectiblesTitle = TextReference.Res(R.string.collectibles_welcome_legal_collector_crypt_terms),
             tangemTitle = resourceReference(R.string.collectibles_welcome_legal_tangem_terms),
-            privacyTitle = TextReference.Res(R.string.collectibles_welcome_legal_privacy_notice),
+            privacyTitle = TextReference.Res(R.string.collectibles_welcome_legal_privacy_policy),
             createAccountButtonText = TextReference.Res(R.string.collectibles_welcome_create_account_button),
             isCreatingAccount = false,
             isHotWallet = isHotWallet,
