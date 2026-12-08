@@ -34,6 +34,7 @@ internal class BankWithdrawFormFieldAnalyticsTest {
         NameModel(field = BankWithdrawFormField.AccountNumber, expected = "Account Number"),
         NameModel(field = BankWithdrawFormField.RoutingNumber, expected = "Routing Number"),
         NameModel(field = BankWithdrawFormField.Clabe, expected = "CLABE"),
+        NameModel(field = BankWithdrawFormField.Iban, expected = "IBAN"),
         NameModel(field = BankWithdrawFormField.FirstName, expected = "First Name"),
         NameModel(field = BankWithdrawFormField.LastName, expected = "Last Name"),
         NameModel(field = BankWithdrawFormField.BusinessName, expected = "Business Name"),

@@ -10,6 +10,7 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountCurrency.EUR
 import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
@@ -230,6 +231,20 @@ internal class MoneyAccountTransferTest {
             }
 
         @Test
+        fun `GIVEN token held by the EUR account WHEN send THEN sent from the EUR account`() = runTest {
+            // Arrange
+            coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId, USD) } returns null
+            accountTokenStatus(currency = EUR)
+
+            // Act
+            val actual = send()
+
+            // Assert
+            assertThat(actual).isEqualTo(TX_HASH.right())
+            coVerify(exactly = 1) { moneyAccountStatusSupplier.getSyncOrNull(userWalletId, EUR) }
+        }
+
+        @Test
         fun `GIVEN executor nonce and signed listener WHEN send THEN both reach the gasless send as given`() = runTest {
             // Arrange
             val onSigned: suspend (GaslessSignedMessage) -> Unit = {}
@@ -427,18 +442,24 @@ internal class MoneyAccountTransferTest {
         )
     }
 
-    private fun accountTokenStatus(balance: BigDecimal = BALANCE, fiatRate: BigDecimal? = BigDecimal.ONE) {
+    private fun accountTokenStatus(
+        balance: BigDecimal = BALANCE,
+        fiatRate: BigDecimal? = BigDecimal.ONE,
+        currency: MoneyAccountCurrency = USD,
+    ) {
         val accountValue = activeMoneyAccount(
             token = token,
             balance = moneyAccountBalance(cryptoAmount = balance, fiatRate = fiatRate),
         )
-        coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId, USD) } returns moneyAccountStatus(accountValue)
+        coEvery { moneyAccountStatusSupplier.getSyncOrNull(userWalletId, currency) } returns
+            moneyAccountStatus(value = accountValue, currency = currency)
     }
 
-    private fun moneyAccountStatus(value: MoneyAccountStatusValue) = AccountStatus.Money(
-        account = Account.Money(userWalletId, USD),
-        value = value,
-    )
+    private fun moneyAccountStatus(value: MoneyAccountStatusValue, currency: MoneyAccountCurrency = USD) =
+        AccountStatus.Money(
+            account = Account.Money(userWalletId, currency),
+            value = value,
+        )
 
     private fun transferBuiltTo(destination: String, amount: BigDecimal) {
         coEvery {

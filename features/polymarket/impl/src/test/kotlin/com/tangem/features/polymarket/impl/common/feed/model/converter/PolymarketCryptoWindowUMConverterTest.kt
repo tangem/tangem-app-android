@@ -227,7 +227,7 @@ internal class PolymarketCryptoWindowUMConverterTest {
 
     private fun createConverter() = PolymarketCryptoWindowUMConverter(
         clock = { clockMillis },
-        onOutcomeClick = { eventId, marketId, assetId -> clickedOutcomes += Triple(eventId, marketId, assetId) },
+        onOutcomeClick = { event, marketId, assetId -> clickedOutcomes += Triple(event.id, marketId, assetId) },
     )
 
     private fun PolymarketCryptoWindowUMConverter.convert(

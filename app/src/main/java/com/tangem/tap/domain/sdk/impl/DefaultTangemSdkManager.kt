@@ -24,6 +24,7 @@ import com.tangem.core.res.getStringSafe
 import com.tangem.crypto.bip39.DefaultMnemonic
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
+import com.tangem.data.wallets.cold.UserWalletIdPreflightReadFilter
 import com.tangem.domain.card.common.TwinCardNumber
 import com.tangem.domain.card.common.TwinsHelper
 import com.tangem.domain.card.common.util.cardTypesResolver
@@ -68,7 +69,7 @@ internal class DefaultTangemSdkManager(
     private val cardSdkConfigRepository: CardSdkConfigRepository,
     private val resources: Resources,
     private val tangemPayChallengeTask: TangemPayGenerateAddressAndSignChallengeTask,
-    private val tangemPayMoneyAccountTask: TangemPayGenerateMoneyAccountAddressTask,
+    private val tangemPayMoneyAccountTaskFactory: TangemPayGenerateMoneyAccountAddressTask.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val analyticsErrorHandler: AnalyticsErrorHandler,
     private val cardContextInterceptorFactory: CardContextInterceptor.Factory,
@@ -639,11 +640,33 @@ internal class DefaultTangemSdkManager(
         }
     }
 
+    override suspend fun deriveWalletKeysAndProduceTangemPayData(
+        userWallet: UserWallet.Cold,
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+    ): Either<Throwable, WalletKeysAndTangemPayData> {
+        val result = runTaskAsyncReturnOnMain(
+            runnable = DeriveWalletKeysAndTangemPayTask(
+                scanResponse = userWallet.scanResponse,
+                derivations = derivations,
+                tangemPayTask = tangemPayChallengeTask,
+            ),
+            initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
+            preflightReadFilter = UserWalletIdPreflightReadFilter(userWallet),
+            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.Derivation),
+        )
+
+        return when (result) {
+            is CompletionResult.Failure<*> -> result.error.left()
+            is CompletionResult.Success<WalletKeysAndTangemPayData> -> result.data.right()
+        }
+    }
+
     override suspend fun tangemPayProduceMoneyAccountData(
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, MoneyAccountActivationData> {
         val result = runTaskAsyncReturnOnMain(
-            runnable = tangemPayMoneyAccountTask,
+            runnable = tangemPayMoneyAccountTaskFactory.create(moneyAccountDerivationPath = derivationPath),
             cardId = null,
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
             preflightReadFilter = preflightReadFilter,

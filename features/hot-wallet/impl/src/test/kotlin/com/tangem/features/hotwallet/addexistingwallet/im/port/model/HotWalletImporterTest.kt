@@ -7,7 +7,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.crypto.bip39.Mnemonic
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
@@ -23,11 +22,13 @@ import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
 import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -59,6 +60,7 @@ internal class HotWalletImporterTest {
     private val syncWalletWithRemoteUseCase: SyncWalletWithRemoteUseCase = mockk()
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val appsFlyerRepository: AppsFlyerRepository = mockk(relaxed = true)
     private val isWalletAlreadySavedUseCase: IsWalletAlreadySavedUseCase = mockk()
     private val getHotWalletAdditionRestrictionUseCase: GetHotWalletAdditionRestrictionUseCase = mockk()
@@ -72,6 +74,7 @@ internal class HotWalletImporterTest {
         syncWalletWithRemoteUseCase = syncWalletWithRemoteUseCase,
         startAssetsDiscoveryUseCase = startAssetsDiscoveryUseCase,
         analyticsEventHandler = analyticsEventHandler,
+        onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         appsFlyerRepository = appsFlyerRepository,
         isWalletAlreadySavedUseCase = isWalletAlreadySavedUseCase,
         getHotWalletAdditionRestrictionUseCase = getHotWalletAdditionRestrictionUseCase,
@@ -363,8 +366,8 @@ internal class HotWalletImporterTest {
             // Assert
             assertThat(actual).isEqualTo(USER_WALLET.walletId.right())
             assertThat(sentEvents).containsExactly(
-                OnboardingAnalyticsEvent.Onboarding.Finished(source = model.expectedSource),
-                OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
+                onboardingAnalyticsEvents.onboardingFinished(source = model.expectedSource),
+                onboardingAnalyticsEvents.walletCreatedSuccessfully(
                     source = model.expectedSource,
                     creationType = AnalyticsParam.WalletCreationType.SeedImport,
                     seedPhraseLength = SEED_PHRASE_LENGTH,

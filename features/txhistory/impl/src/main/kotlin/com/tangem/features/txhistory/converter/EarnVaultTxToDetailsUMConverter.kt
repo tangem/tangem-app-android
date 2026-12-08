@@ -19,8 +19,9 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
 /**
- * The network fee is what all of the operation's loaded on-chain transactions (approval, deposit or redeem,
- * settlement) cost together.
+ * The network fee is what the user paid: a gasless operation shows its fee transfer, any other the native fees of the
+ * transactions the wallet signed itself — the operation's own hash and its steps (approval, deposit or redeem). The
+ * keeper's settlement and the relayer's gas are not the user's.
  */
 internal class EarnVaultTxToDetailsUMConverter(
     private val currency: CryptoCurrency,
@@ -65,12 +66,17 @@ internal class EarnVaultTxToDetailsUMConverter(
 
     /** One on-chain transaction can surface as several legs (sibling events of one hash), so each hash pays once. */
     private fun EarnVaultTx.feeRow(): TxHistoryDetailsUM.InfoRowUM? {
+        val approximateMark = legs.firstOrNull()?.txInfo?.approximateMark() ?: return null
+        legs.firstNotNullOfOrNull { it.txInfo.gaslessFeeAmount() }?.let { gaslessFee ->
+            return gaslessFeeRow(amount = gaslessFee, approximateMark = approximateMark, currency = currency)
+        }
+
         val fees = legs
-            .filter { it.txInfo.fee?.value != null }
+            .filter { it.txInfo.isPaidByUser(operation, currency) && it.txInfo.fee?.value != null }
             .distinctBy { it.txInfo.txHash.lowercase() }
             .mapNotNull { it.txInfo.fee }
         val feeAmount: SdkAmount = fees.firstOrNull() ?: return null
         val total = feeAmount.copy(value = fees.sumOf { requireNotNull(it.value) })
-        return nativeFeeRow(fee = total, approximateMark = legs.first().txInfo.approximateMark())
+        return nativeFeeRow(fee = total, approximateMark = approximateMark)
     }
 }

@@ -240,11 +240,90 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             runCurrent()
 
             // Act
-            val actual = runner.isInFlight(USER_WALLET_ID)
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
 
             // Assert
             assertThat(actual).isTrue()
         }
+
+        @Test
+        fun `GIVEN a revocation of another key runs WHEN asked about the held key THEN nothing is in flight`() =
+            runTest {
+                // Arrange
+                every { manage.revoke(USER_WALLET_ID, FOREIGN) } returns flow { awaitCancellation() }
+                val runner = runner()
+                runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.Revoke(FOREIGN))
+                runCurrent()
+
+                // Act
+                val actual = runner.isInFlight(USER_WALLET_ID, OWN)
+
+                // Assert
+                assertThat(actual).isFalse()
+            }
+
+        @Test
+        fun `GIVEN a revocation of the held key runs WHEN asked in another letter case THEN it is in flight`() =
+            runTest {
+                // Arrange
+                every { manage.revoke(USER_WALLET_ID, OWN) } returns flow { awaitCancellation() }
+                val runner = runner()
+                runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.Revoke(OWN))
+                runCurrent()
+
+                // Act
+                val actual = runner.isInFlight(USER_WALLET_ID, OWN.uppercase().replace("0X", "0x"))
+
+                // Assert
+                assertThat(actual).isTrue()
+            }
+
+        @Test
+        fun `GIVEN a toggle of another key runs WHEN asked about the held key THEN nothing is in flight`() = runTest {
+            // Arrange
+            coEvery { manage.setEnabled(USER_WALLET_ID, FOREIGN, false) } coAnswers { awaitCancellation() }
+            val runner = runner()
+            runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.SetEnabled(FOREIGN, isEnabled = false))
+            runCurrent()
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @Test
+        fun `GIVEN an activation runs WHEN asked about any held key THEN it is in flight`() = runTest {
+            // Arrange
+            every { manage.enable(USER_WALLET_ID) } returns flow { awaitCancellation() }
+            val runner = runner()
+            runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.Activate)
+            runCurrent()
+
+            // Act
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
+
+            // Assert
+            assertThat(actual).isTrue()
+        }
+
+        @Test
+        fun `GIVEN a revocation of another key runs and a kept renewal pair may still land WHEN asked THEN it is in flight`() =
+            runTest {
+                // Arrange
+                every { manage.revoke(USER_WALLET_ID, FOREIGN) } returns flow { awaitCancellation() }
+                pendingAuthorizations.store(USER_WALLET_ID, createPendingAuthorization(deadline = FUTURE_DEADLINE))
+                val runner = runner()
+                runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.Revoke(FOREIGN))
+                runCurrent()
+
+                // Act
+                val actual = runner.isInFlight(USER_WALLET_ID, OWN)
+
+                // Assert
+                assertThat(actual).isTrue()
+            }
 
         @Test
         fun `GIVEN the operation finished WHEN asked THEN nothing is in flight`() = runTest {
@@ -257,7 +336,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             advanceUntilIdle()
 
             // Act
-            val actual = runner.isInFlight(USER_WALLET_ID)
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
 
             // Assert
             assertThat(actual).isFalse()
@@ -276,7 +355,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             advanceUntilIdle()
 
             // Act
-            val actual = runner.isInFlight(USER_WALLET_ID)
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
 
             // Assert
             assertThat(actual).isFalse()
@@ -291,7 +370,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             advanceUntilIdle()
 
             // Act
-            val actual = runner.isInFlight(USER_WALLET_ID)
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
 
             // Assert
             assertThat(actual).isFalse()
@@ -306,7 +385,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             runCurrent()
 
             // Act
-            val actual = runner.isInFlight(USER_WALLET_ID)
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
 
             // Assert
             assertThat(actual).isFalse()
@@ -320,7 +399,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
                 val runner = runner()
 
                 // Act
-                val actual = runner.isInFlight(USER_WALLET_ID)
+                val actual = runner.isInFlight(USER_WALLET_ID, OWN)
 
                 // Assert
                 assertThat(actual).isTrue()
@@ -333,7 +412,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             val runner = runner()
 
             // Act
-            val actual = runner.isInFlight(USER_WALLET_ID)
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
 
             // Assert
             assertThat(actual).isFalse()
@@ -349,7 +428,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             }
 
             // Act
-            val actual = runner.isInFlight(USER_WALLET_ID)
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
 
             // Assert
             assertThat(actual).isTrue()
@@ -362,7 +441,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             val runner = runner()
 
             // Act
-            val actual = runner.isInFlight(USER_WALLET_ID)
+            val actual = runner.isInFlight(USER_WALLET_ID, OWN)
 
             // Assert
             assertThat(actual).isTrue()

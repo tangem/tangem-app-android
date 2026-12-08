@@ -6,19 +6,23 @@ import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerKeysRepository
 import com.tangem.domain.jointaccount.repository.JointOwnerKeysRepository
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.derivations.DerivationsRepository
+import com.tangem.domain.wallets.derivations.HotMapDerivationsRepository
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
 
 /**
- * Derives [currencies]' missing network keys together with the wallet's missing joint-account and collectibles
- * owner keys in a single [DerivationsRepository.derivePublicKeys] call, so a Cold wallet only needs one NFC tap.
+ * Finds, derives and stores [currencies]' missing network keys together with the wallet's missing joint-account
+ * and collectibles owner keys, so a Cold wallet only needs one NFC tap.
  *
  * Reports what the card actually did as a [DerivationOutcome], so callers can tell a card that derived nothing
  * from one that derived at least a part of what was asked.
  */
 class DeriveCurrencyAndOwnerKeysUseCase(
     private val derivationsRepository: DerivationsRepository,
+    private val hotDerivationsRepository: HotMapDerivationsRepository,
     private val jointOwnerKeysRepository: JointOwnerKeysRepository,
     private val collectiblesOwnerKeysRepository: CollectiblesOwnerKeysRepository,
 ) {
@@ -38,11 +42,50 @@ class DeriveCurrencyAndOwnerKeysUseCase(
         }
     }
 
+    suspend operator fun invoke(
+        userWallet: UserWallet.Hot,
+        currencies: List<CryptoCurrency>,
+        unlockHotWallet: UnlockHotWallet,
+    ): Either<Throwable, DerivationOutcome> {
+        return Either.catch {
+            val derivations = findMissingDerivations(userWallet.walletId, currencies)
+
+            if (!derivations.hasPaths()) return@catch DerivationOutcome.NOTHING_MISSING
+
+            val derivedKeys = hotDerivationsRepository.derivePublicKeysWithUnlock(
+                userWallet = userWallet,
+                derivations = derivations,
+                unlockHotWallet = unlockHotWallet,
+            )
+            derivationsRepository.storeDerivedKeys(userWallet.walletId, derivedKeys)
+
+            if (derivedKeys.derivedNothing()) DerivationOutcome.NOTHING_DERIVED else DerivationOutcome.DERIVED
+        }
+    }
+
     suspend fun hasMissingKeys(
         userWalletId: UserWalletId,
         currencies: List<CryptoCurrency>,
     ): Either<Throwable, Boolean> {
         return Either.catch { findMissingDerivations(userWalletId, currencies).hasPaths() }
+    }
+
+    suspend fun getMissingDerivations(
+        userWalletId: UserWalletId,
+        currencies: List<CryptoCurrency>,
+    ): Either<Throwable, Map<ByteArrayKey, List<DerivationPath>>> {
+        return Either.catch { findMissingDerivations(userWalletId, currencies) }
+    }
+
+    suspend fun storeDerivedKeys(
+        userWalletId: UserWalletId,
+        derivedKeys: Map<ByteArrayKey, ExtendedPublicKeysMap>,
+    ): Either<Throwable, DerivationOutcome> {
+        return Either.catch {
+            derivationsRepository.storeDerivedKeys(userWalletId, derivedKeys)
+
+            if (derivedKeys.derivedNothing()) DerivationOutcome.NOTHING_DERIVED else DerivationOutcome.DERIVED
+        }
     }
 
     private suspend fun findMissingDerivations(

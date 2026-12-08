@@ -18,6 +18,7 @@ class GetPredictionOrderSessionKeyWindowUseCase(
         router.sessionKeySigningWindow(userWalletId = userWalletId)?.let { return it }
         val heldAddress = sessionKeyStore.heldAddress(userWalletId) ?: return null
         if (tradingStore.isRefused(userWalletId, heldAddress)) return null
+        if (router.isOperationInFlight(userWalletId = userWalletId, sessionKeyAddress = heldAddress)) return null
 
         stateService.refreshAndAwait(userWalletId)
         return router.sessionKeySigningWindow(userWalletId = userWalletId)

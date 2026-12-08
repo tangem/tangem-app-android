@@ -5,7 +5,6 @@ import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
@@ -33,6 +32,7 @@ import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -63,6 +63,7 @@ internal class CreateWalletStartModel @Inject constructor(
     private val tangemShopOpener: TangemShopOpener,
     private val trackingContextProxy: TrackingContextProxy,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val appsFlyerRepository: AppsFlyerRepository,
     private val addressSyncAvailability: AddressSyncAvailability,
 ) : Model() {
@@ -119,7 +120,7 @@ internal class CreateWalletStartModel @Inject constructor(
     private fun onStartWithMobileWalletClick() {
         trackingContextProxy.addHotWalletContext()
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.Onboarding.ButtonMobileWallet(
+            event = onboardingAnalyticsEvents.buttonMobileWallet(
                 source = AnalyticsParam.ScreensSources.CreateWalletIntro.value,
             ),
         )

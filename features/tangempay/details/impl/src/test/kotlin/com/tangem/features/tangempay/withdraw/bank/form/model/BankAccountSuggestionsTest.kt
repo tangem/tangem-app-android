@@ -47,7 +47,14 @@ internal class BankAccountSuggestionsTest {
         rail = null,
     )
 
-    private val accounts = listOf(basit, arasaka, saburo, hanako, panam, unknownRail)
+    private val anna = bankAccount(
+        id = "acc-7",
+        beneficiary = Beneficiary.Individual(firstName = "Anna", lastName = "Müller"),
+        accountNumber = "DE89 3704 0044 0532 0130 00",
+        rail = BankRail.SEPA,
+    )
+
+    private val accounts = listOf(basit, arasaka, saburo, hanako, panam, unknownRail, anna)
 
     @ParameterizedTest
     @ProvideTestModels
@@ -72,6 +79,20 @@ internal class BankAccountSuggestionsTest {
 
         // Assert
         assertThat(actual).containsExactly(arasaka, basit).inOrder()
+    }
+
+    @Test
+    fun `GIVEN IBAN saved with spaces WHEN compact prefix typed THEN SEPA recipient suggested by compact number`() {
+        // Act
+        val actual = BankAccountSuggestions.match(
+            accounts = accounts,
+            field = BankWithdrawFormField.Iban,
+            prefix = "DE893704",
+        )
+
+        // Assert
+        assertThat(actual).containsExactly(anna)
+        assertThat(BankAccountSuggestions.numberOf(anna)).isEqualTo("DE89370400440532013000")
     }
 
     @Test
@@ -116,6 +137,7 @@ internal class BankAccountSuggestionsTest {
     private fun provideTestModels() = listOf(
         FieldRailModel(field = BankWithdrawFormField.AccountNumber, expected = listOf(arasaka, basit, unknownRail)),
         FieldRailModel(field = BankWithdrawFormField.Clabe, expected = listOf(hanako, panam)),
+        FieldRailModel(field = BankWithdrawFormField.Iban, expected = emptyList()),
         FieldRailModel(field = BankWithdrawFormField.RoutingNumber, expected = emptyList()),
     )
 

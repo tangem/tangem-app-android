@@ -271,6 +271,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 closesAtMillis = event?.takeIf { it.id == loaded.eventId }?.cryptoWindow?.end?.toEpochMilli(),
                 outcomePresentation = outcomePresentationFor(loaded),
                 orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                shouldReturnToMainOnFullClose = true,
             ),
         )
     }

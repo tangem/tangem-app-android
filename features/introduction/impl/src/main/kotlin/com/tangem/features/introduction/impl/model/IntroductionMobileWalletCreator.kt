@@ -2,7 +2,6 @@ package com.tangem.features.introduction.impl.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.navigation.Router
@@ -13,6 +12,7 @@ import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
@@ -25,6 +25,7 @@ internal class IntroductionMobileWalletCreator @Inject constructor(
     private val createHotWalletUseCase: CreateHotWalletUseCase,
     private val referral: IntroductionReferral,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val router: Router,
     @GlobalUiMessageSender private val messageSender: UiMessageSender,
 ) {
@@ -35,10 +36,10 @@ internal class IntroductionMobileWalletCreator @Inject constructor(
         beforeOpen: suspend () -> Unit,
         onFailed: () -> Unit,
     ) {
-        analyticsEventHandler.send(OnboardingAnalyticsEvent.Onboarding.Started(source = source))
+        analyticsEventHandler.send(onboardingAnalyticsEvents.onboardingStarted(source = source))
         // No mobile wallet screen opens any more, but the funnel the analysts read still starts with these two.
-        analyticsEventHandler.send(OnboardingAnalyticsEvent.SeedPhrase.CreateMobileScreenOpened(source = source))
-        analyticsEventHandler.send(OnboardingAnalyticsEvent.CreateWallet.ButtonCreateWallet())
+        analyticsEventHandler.send(onboardingAnalyticsEvents.createMobileScreenOpened(source = source))
+        analyticsEventHandler.send(onboardingAnalyticsEvents.buttonCreateWallet())
         createHotWalletUseCase(auth = HotAuth.NoAuth, mnemonicType = MnemonicType.Words12).fold(
             ifLeft = { error ->
                 val cause = (error as? CreateHotWalletError.Failed)?.cause
@@ -63,9 +64,9 @@ internal class IntroductionMobileWalletCreator @Inject constructor(
             },
             ifRight = {
                 val referralId = referral.readId()
-                analyticsEventHandler.send(OnboardingAnalyticsEvent.Onboarding.Finished(source = source))
+                analyticsEventHandler.send(onboardingAnalyticsEvents.onboardingFinished(source = source))
                 analyticsEventHandler.send(
-                    OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
+                    onboardingAnalyticsEvents.walletCreatedSuccessfully(
                         source = source,
                         creationType = AnalyticsParam.WalletCreationType.NewSeed,
                         seedPhraseLength = SEED_PHRASE_LENGTH,

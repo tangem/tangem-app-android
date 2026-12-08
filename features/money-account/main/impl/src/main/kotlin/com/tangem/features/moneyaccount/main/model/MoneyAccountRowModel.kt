@@ -17,6 +17,7 @@ import com.tangem.core.ui.message.modalMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_28
 import com.tangem.core.ui.res.generated.icons.ic_heart_broken_28
+import com.tangem.core.ui.res.generated.icons.ic_lightning_28
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
@@ -25,11 +26,13 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
+import com.tangem.features.moneyaccount.main.component.MoneyAccountTermsComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountCurrencyRowUM
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountCurrencyAppearanceConverter
@@ -58,7 +61,10 @@ internal class MoneyAccountRowModel @Inject constructor(
     private val paySupportRouting: PaySupportRouting,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val router: Router,
-) : Model(), MoneyAccountMainBlockIntents, MoneyAccountActivationComponent.ModelCallback {
+) : Model(),
+    MoneyAccountMainBlockIntents,
+    MoneyAccountActivationComponent.ModelCallback,
+    MoneyAccountTermsComponent.ModelCallback {
 
     private val params = paramsContainer.require<MoneyAccountRowComponent.Params>()
     private val states = mutableMapOf<UserWalletId, StateFlow<MoneyAccountMainUM>>()
@@ -116,6 +122,47 @@ internal class MoneyAccountRowModel @Inject constructor(
         uiMessageSender.send(modal)
     }
 
+    override fun onMoneyAccountCompleteVerificationClicked() {
+        if (!moneyAccountFeatureToggles.isEurEnabled) {
+            onMoneyAccountActivatingClicked()
+            return
+        }
+
+        val modal = modalMessage {
+            status {
+                variant = TangemModalStatus.Variant.Warning
+                title = resourceReference(R.string.money_account_main_status_dialog_action_required_title)
+                description = resourceReference(R.string.money_account_main_status_dialog_action_required_description)
+                glyph(Icons.ic_lightning_28)
+            }
+            primaryButton {
+                text = resourceReference(R.string.tangempay_kyc_additional_info_button)
+                onClick { }
+            }
+        }
+
+        uiMessageSender.send(modal)
+    }
+
+    override fun onMoneyAccountAcceptTermsClicked(
+        userWalletId: UserWalletId,
+        orderId: String,
+        termsDocuments: List<TermsDocument>,
+    ) {
+        if (!moneyAccountFeatureToggles.isEurEnabled) {
+            onMoneyAccountActivatingClicked()
+            return
+        }
+
+        bottomSheetNavigation.activate(
+            MoneyAccountRowSheetConfig.AcceptTerms(
+                userWalletId = userWalletId,
+                orderId = orderId,
+                termsDocuments = termsDocuments,
+            ),
+        )
+    }
+
     override fun onMoneyAccountFailedClicked(userWalletId: UserWalletId, customerId: String) {
         val modal = modalMessage {
             status {
@@ -138,7 +185,7 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     override fun onMoneyAccountClicked(userWalletId: UserWalletId) {
         params.callback.onMoneyAccountOpened(userWalletId = userWalletId)
-        router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId))
+        router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId, currency = params.currency))
     }
 
     fun onBottomSheetShown() {
@@ -146,6 +193,10 @@ internal class MoneyAccountRowModel @Inject constructor(
     }
 
     override fun onActivationDismiss() {
+        bottomSheetNavigation.dismiss()
+    }
+
+    override fun onTermsDismiss() {
         bottomSheetNavigation.dismiss()
     }
 

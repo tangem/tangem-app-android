@@ -12,6 +12,7 @@ dependencies {
 
     /* Project - Domain */
     api(projects.domain.models)
+    api(projects.core.analytics.models)
 
     /* Project - Core */
     api(projects.core.decompose)

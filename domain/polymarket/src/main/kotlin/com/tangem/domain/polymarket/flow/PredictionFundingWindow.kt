@@ -11,6 +11,8 @@ interface PredictionFundingWindow {
 
     fun isOpen(userWalletId: UserWalletId): Flow<Boolean>
 
+    fun isAwaitingFunds(userWalletId: UserWalletId): Flow<Boolean>
+
     /** Closes an open window once the balance settles or the window elapses; runs for as long as it is collected. */
     suspend fun watch(userWalletId: UserWalletId)
 }

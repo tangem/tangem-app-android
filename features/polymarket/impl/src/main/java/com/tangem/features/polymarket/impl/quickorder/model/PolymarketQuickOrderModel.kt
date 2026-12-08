@@ -140,6 +140,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     fun onPause() {
         tickJob.cancel()
         quoteEngine.onPause()
+        buttonStyle.stopSessionKeyChecks()
     }
 
     fun isSubmitting(): Boolean = orderSubmitter.isSubmitting()

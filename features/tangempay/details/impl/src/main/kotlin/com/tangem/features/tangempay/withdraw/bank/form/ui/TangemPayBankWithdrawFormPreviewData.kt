@@ -122,6 +122,30 @@ internal object TangemPayBankWithdrawFormPreviewData {
         ),
     )
 
+    val sepaPersonal: TangemPayBankWithdrawFormUM = create(
+        draft = personalDraft,
+        step = TangemPayBankWithdrawInnerRoute.RecipientDetails,
+        fields = BankWithdrawFormFields.recipientDetails(isBusiness = false, rail = BankRail.SEPA),
+        state = FormState(
+            edits = mapOf(
+                BankWithdrawFormField.Iban to "DE89370400440532013000",
+                BankWithdrawFormField.BankName to "Commerzbank",
+                BankWithdrawFormField.FirstName to "Anna",
+                BankWithdrawFormField.LastName to "Müller",
+            ),
+        ),
+    )
+
+    val sepaIbanOutsideSepa: TangemPayBankWithdrawFormUM = create(
+        draft = personalDraft,
+        step = TangemPayBankWithdrawInnerRoute.RecipientDetails,
+        fields = BankWithdrawFormFields.recipientDetails(isBusiness = false, rail = BankRail.SEPA),
+        state = FormState(
+            edits = mapOf(BankWithdrawFormField.Iban to "GE29NB0000000101904917"),
+            errors = mapOf(BankWithdrawFormField.Iban to BankWithdrawFieldError.IbanOutsideSepa),
+        ),
+    )
+
     val businessBank: TangemPayBankWithdrawFormUM = create(
         draft = businessDraft,
         step = TangemPayBankWithdrawInnerRoute.BankDetails,

@@ -1,12 +1,14 @@
 package com.tangem.data.tangempay.datasource
 
 import arrow.core.Either
+import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.data.wallets.cold.UserWalletIdPreflightReadFilter
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
 import com.tangem.domain.tangempay.model.TangemPayInitialData
 import com.tangem.domain.tangempay.model.MoneyAccountActivationData
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.sdk.api.TangemSdkManager
 import javax.inject.Inject
 
@@ -25,15 +27,29 @@ internal class DefaultTangemPayAuthDataSource @Inject constructor(
         }
     }
 
+    override suspend fun produceHotInitialData(
+        hotWallet: UserWallet.Hot,
+        unlockHotWallet: UnlockHotWallet,
+    ): Either<Throwable, TangemPayInitialData> {
+        return tangemPayHotSdkManager.produceInitialData(hotWallet = hotWallet, unlockHotWallet = unlockHotWallet)
+    }
+
     override suspend fun produceMoneyAccountData(
         userWallet: UserWallet,
+        derivationPath: DerivationPath,
     ): Either<Throwable, MoneyAccountActivationData> {
         return when (userWallet) {
             is UserWallet.Cold -> {
                 val preflightReadFilter = UserWalletIdPreflightReadFilter(userWallet)
-                tangemSdkManager.tangemPayProduceMoneyAccountData(preflightReadFilter = preflightReadFilter)
+                tangemSdkManager.tangemPayProduceMoneyAccountData(
+                    derivationPath = derivationPath,
+                    preflightReadFilter = preflightReadFilter,
+                )
             }
-            is UserWallet.Hot -> tangemPayHotSdkManager.produceMoneyAccountData(userWallet)
+            is UserWallet.Hot -> tangemPayHotSdkManager.produceMoneyAccountData(
+                hotWallet = userWallet,
+                derivationPath = derivationPath,
+            )
         }
     }
 

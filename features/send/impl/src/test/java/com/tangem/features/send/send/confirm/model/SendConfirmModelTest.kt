@@ -1332,9 +1332,10 @@ internal class SendConfirmModelTest : SendModelTestBase() {
         private fun stubJointCreation(feeTokens: MutableList<CryptoCurrency.Token?>) {
             coEvery { jointSendDelegate.findJointAccount(any(), jointAccount) } returns storedJointAccount
             coEvery { jointSendDelegate.isSafeDeployed(any(), any()) } returns true
-            coEvery {
-                jointSendDelegate.prepareOperation(jointAccount, any(), any(), any(), captureNullable(feeTokens))
-            } returns prepared().right()
+            coEvery { jointSendDelegate.prepareOperation(jointAccount, any(), any(), any(), any()) } answers {
+                feeTokens += arg<CryptoCurrencyStatus?>(n = 4)?.currency as? CryptoCurrency.Token
+                prepared().right()
+            }
         }
 
         @Test

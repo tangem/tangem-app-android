@@ -20,13 +20,10 @@ internal sealed class EarnTxResultAnalyticsEvent(
     class TransactionFailed(
         category: String,
         params: Map<String, String>,
+        errorCode: String,
     ) : EarnTxResultAnalyticsEvent(
         category = category,
         event = "Error - Transaction Failed",
-        params = params + (AnalyticsParam.ERROR_CODE to REVERTED),
+        params = params + (AnalyticsParam.ERROR_CODE to errorCode),
     )
-
-    private companion object {
-        const val REVERTED = "Reverted"
-    }
 }

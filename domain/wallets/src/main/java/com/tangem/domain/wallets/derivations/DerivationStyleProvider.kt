@@ -1,7 +1,7 @@
 package com.tangem.domain.wallets.derivations
 
 import com.tangem.blockchain.common.derivation.DerivationStyle
-import com.tangem.domain.card.common.TapWorkarounds.isWallet2
+import com.tangem.domain.card.common.extensions.isWallet2
 import com.tangem.domain.models.scan.CardDTO
 
 interface DerivationStyleProvider {

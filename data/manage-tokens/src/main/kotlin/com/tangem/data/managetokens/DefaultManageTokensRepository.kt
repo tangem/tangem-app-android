@@ -20,7 +20,6 @@ import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
 import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
 import com.tangem.datasource.api.tangemTech.models.orDefault
 import com.tangem.data.managetokens.testnet.TestnetTokensStorage
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
 import com.tangem.domain.card.common.extensions.*
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -89,7 +88,7 @@ internal class DefaultManageTokensRepository(
                 val page = distinctPages.startPage(isFirstPage = isFirstBatchFetching)
                 val userWallet = request.params.userWalletId?.let(userWalletsListRepository::getSyncStrict)
 
-                if (userWallet is UserWallet.Cold && userWallet.scanResponse.card.isTestCard) {
+                if (userWallet is UserWallet.Cold && userWallet.cardTypesResolver.isTestCard()) {
                     fetchTestnetCurrencies(userWallet, request.params)
                 } else {
                     fetchCurrencies(

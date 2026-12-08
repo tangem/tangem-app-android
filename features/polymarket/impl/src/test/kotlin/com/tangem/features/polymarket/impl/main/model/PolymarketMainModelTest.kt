@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.main.model
 
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.ui.extensions.stringReference
@@ -143,6 +144,10 @@ internal class PolymarketMainModelTest {
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PolymarketMainModelTest.isBalanceHidden
+    }
     private val getCategoriesUseCase: GetPolymarketCategoriesUseCase = mockk()
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val getEventsBatchFlowUseCase: GetPolymarketEventsBatchFlowUseCase = mockk()
@@ -178,7 +183,7 @@ internal class PolymarketMainModelTest {
         value = activeStatus(depositAddress = DEPOSIT_ADDRESS),
     )
 
-    private val isFundingOpen = MutableStateFlow(false)
+    private val awaitingFundsFlow = MutableStateFlow(false)
 
     private val batchState = MutableStateFlow(
         BatchListState<Int, PolymarketEventsBatch>(data = emptyList(), status = PaginationStatus.InitialLoading),
@@ -201,8 +206,8 @@ internal class PolymarketMainModelTest {
         clearMocks(balancePoller)
         every { balancePoller.subscribe(any()) } returns emptyFlow()
         clearMocks(fundingWindow)
-        isFundingOpen.value = false
-        every { fundingWindow.isOpen(USER_WALLET_ID) } returns isFundingOpen
+        awaitingFundsFlow.value = false
+        every { fundingWindow.isAwaitingFunds(USER_WALLET_ID) } returns awaitingFundsFlow
         clearMocks(walletLinkGate)
         coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns true
         clearMocks(analyticsEventHandler)
@@ -1804,17 +1809,17 @@ internal class PolymarketMainModelTest {
         }
 
     @Test
-    fun `GIVEN funding window opens WHEN state observed THEN awaiting funds banner shown and hidden with it`() =
+    fun `GIVEN funds are awaited WHEN state observed THEN awaiting funds banner shown and hidden with it`() =
         runTest {
             // Arrange
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
             // Act
-            isFundingOpen.value = true
+            awaitingFundsFlow.value = true
             advanceUntilIdle()
             val whileOpen = model.uiState.value.isAwaitingFunds
-            isFundingOpen.value = false
+            awaitingFundsFlow.value = false
             advanceUntilIdle()
 
             // Assert
@@ -2462,6 +2467,23 @@ internal class PolymarketMainModelTest {
         assertThat(whileResumed).isEqualTo(1)
         assertThat(subscribers.value).isEqualTo(0)
         model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN balances shown WHEN the user hides them THEN the state is marked hidden`() = runTest {
+        // Arrange
+        isBalanceHidden.value = false
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val wasHidden = model.uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.isBalanceHidden).isTrue()
     }
 
     @Test
@@ -3134,6 +3156,7 @@ internal class PolymarketMainModelTest {
             fastTradingBannerFactory = fakeFastTradingBanner.factory(testScope.createTestingCoroutineDispatcherProvider()),
             remoteOnboardingStory = remoteOnboardingStory,
             analyticsEventHandler = analyticsEventHandler,
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
             polymarketFeatureToggles = featureToggles,
             walletLinkGate = walletLinkGate,
             serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },

@@ -23,5 +23,5 @@ internal data class PolymarketActivityDetailsUM(
     enum class FundingDirection { Deposit, Withdraw }
 
     @Immutable
-    data class Row(val title: TextReference, val value: TextReference)
+    data class Row(val title: TextReference, val value: TextReference, val isUserAmount: Boolean)
 }

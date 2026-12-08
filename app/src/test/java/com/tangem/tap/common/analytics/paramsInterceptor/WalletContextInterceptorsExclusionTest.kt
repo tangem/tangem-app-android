@@ -5,8 +5,7 @@ import com.tangem.common.test.domain.card.MockScanResponseFactory
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
-import com.tangem.core.analytics.models.event.SignIn
+import com.tangem.core.analytics.models.TrackingContextExcludedEvent
 import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.card.configs.GenericCardConfig
 import com.tangem.domain.tokens.model.analytics.TokenScreenAnalyticsEvent
@@ -58,16 +57,6 @@ internal class WalletContextInterceptorsExclusionTest {
             expected = Applied(card = false, mobileWallet = false),
         ),
         ExclusionModel(
-            name = "sign in screen opened",
-            event = SignIn.ScreenOpened(walletsCount = 1),
-            expected = Applied(card = false, mobileWallet = false),
-        ),
-        ExclusionModel(
-            name = "add wallet",
-            event = SignIn.ButtonAddWallet(sources = AnalyticsParam.ScreensSources.SignIn),
-            expected = Applied(card = false, mobileWallet = false),
-        ),
-        ExclusionModel(
             name = "scan card",
             event = IntroductionProcess.ButtonScanCard(source = AnalyticsParam.ScreensSources.Intro),
             expected = Applied(card = false, mobileWallet = false),
@@ -76,11 +65,6 @@ internal class WalletContextInterceptorsExclusionTest {
             name = "import existing wallet",
             event = IntroductionProcess.ButtonImportExistingWallet(),
             expected = Applied(card = false, mobileWallet = true),
-        ),
-        ExclusionModel(
-            name = "unlock all with biometric",
-            event = SignIn.ButtonUnlockAllWithBiometric(),
-            expected = Applied(card = true, mobileWallet = false),
         ),
         ExclusionModel(
             name = "quick top up",
@@ -93,29 +77,13 @@ internal class WalletContextInterceptorsExclusionTest {
             expected = Applied(card = true, mobileWallet = false),
         ),
         ExclusionModel(
-            name = "biometric updated from unlock all",
-            event = SignIn.ErrorBiometricUpdated(isFromUnlockAll = true),
+            name = "event excluded by its own instance",
+            event = PerInstanceExcludedEvent(isTrackingContextExcluded = true),
             expected = Applied(card = false, mobileWallet = false),
         ),
         ExclusionModel(
-            name = "biometric updated from one wallet",
-            event = SignIn.ErrorBiometricUpdated(isFromUnlockAll = false),
-            expected = Applied(card = true, mobileWallet = true),
-        ),
-        ExclusionModel(
-            name = "import wallet request for an unrelated wallet",
-            event = OnboardingAnalyticsEvent.Backup.ImportWalletRequest(
-                cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
-                isSelectedWalletUnrelated = true,
-            ),
-            expected = Applied(card = false, mobileWallet = false),
-        ),
-        ExclusionModel(
-            name = "import wallet request for the selected wallet",
-            event = OnboardingAnalyticsEvent.Backup.ImportWalletRequest(
-                cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
-                isSelectedWalletUnrelated = false,
-            ),
+            name = "event kept by its own instance",
+            event = PerInstanceExcludedEvent(isTrackingContextExcluded = false),
             expected = Applied(card = true, mobileWallet = true),
         ),
     )
@@ -125,4 +93,8 @@ internal class WalletContextInterceptorsExclusionTest {
     }
 
     internal data class Applied(val card: Boolean, val mobileWallet: Boolean)
+
+    private class PerInstanceExcludedEvent(
+        override val isTrackingContextExcluded: Boolean,
+    ) : AnalyticsEvent(category = "Test", event = "Per Instance Exclusion"), TrackingContextExcludedEvent
 }

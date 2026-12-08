@@ -147,6 +147,47 @@ internal class CustomerSummaryConverterTest {
             ),
         ),
         ConvertModel(
+            name = "eur awaiting deposit -> mapped",
+            response = createResponse(
+                bankingAccountEur = bankingAccountEur(
+                    id = EUR_ACCOUNT_ID,
+                    orderId = EUR_ORDER_ID,
+                    activation = activation(status = "PROCESSING", step = "AWAITING_DEPOSIT"),
+                ),
+            ),
+            expected = createExpected(
+                moneyAccountEur = MoneyAccountEur(
+                    id = EUR_ACCOUNT_ID,
+                    orderId = EUR_ORDER_ID,
+                    activation = MoneyAccountEur.Activation(
+                        status = MoneyAccountEur.Activation.Status.PROCESSING,
+                        step = MoneyAccountEur.Activation.Step.AWAITING_DEPOSIT,
+                        failureReason = null,
+                    ),
+                ),
+            ),
+        ),
+        ConvertModel(
+            name = "eur awaiting kyc -> mapped",
+            response = createResponse(
+                bankingAccountEur = bankingAccountEur(
+                    orderId = EUR_ORDER_ID,
+                    activation = activation(status = "PROCESSING", step = "AWAITING_KYC"),
+                ),
+            ),
+            expected = createExpected(
+                moneyAccountEur = MoneyAccountEur(
+                    id = null,
+                    orderId = EUR_ORDER_ID,
+                    activation = MoneyAccountEur.Activation(
+                        status = MoneyAccountEur.Activation.Status.PROCESSING,
+                        step = MoneyAccountEur.Activation.Step.AWAITING_KYC,
+                        failureReason = null,
+                    ),
+                ),
+            ),
+        ),
+        ConvertModel(
             name = "eur failed by expiry -> mapped",
             response = createResponse(
                 bankingAccountEur = bankingAccountEur(
@@ -170,7 +211,7 @@ internal class CustomerSummaryConverterTest {
             name = "eur unrecognised values -> UNKNOWN",
             response = createResponse(
                 bankingAccountEur = bankingAccountEur(
-                    activation = activation(status = "PAUSED", step = "AWAITING_KYC", failureReason = "RAIN_REJECTED"),
+                    activation = activation(status = "PAUSED", step = "AWAITING_FUNDS", failureReason = "RAIN_REJECTED"),
                 ),
             ),
             expected = createExpected(

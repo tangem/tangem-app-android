@@ -16,7 +16,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.card.BackupValidator
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
@@ -242,7 +242,8 @@ internal class MultiWalletFinalizeModel @Inject constructor(
         val iconScanRes = if (isRing) R.drawable.img_hand_scan_ring else null
         if (isRing) hasRing = true
 
-        val primaryCard = multiWalletState.value.currentScanResponse.card
+        val primaryScanResponse = multiWalletState.value.currentScanResponse
+        val primaryCard = primaryScanResponse.card
         // Derivation via defaultDerivations is needed only for V8+ cards (publicKey is null before
         // backup, so keys can't be derived at wallet creation); for older firmware the default keys
         // are already derived in CreateProductWalletTask
@@ -252,7 +253,7 @@ internal class MultiWalletFinalizeModel @Inject constructor(
             derivationsHelper.getDefaultDerivationsWithCurves(
                 derivationStyleProvider = primaryCard.derivationStyleProvider,
                 cardId = primaryCard.cardId,
-                isTestCard = primaryCard.isTestCard,
+                isTestCard = primaryScanResponse.cardTypesResolver.isTestCard(),
                 curves = backupService.primaryCreatedCurves,
             )
         } else {

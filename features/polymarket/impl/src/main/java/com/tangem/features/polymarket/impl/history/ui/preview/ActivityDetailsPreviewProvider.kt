@@ -24,7 +24,7 @@ private fun PolymarketActivityDetailsPreview(
     @PreviewParameter(ActivityDetailsPreviewProvider::class) state: PolymarketActivityDetailsUM,
 ) {
     TangemThemePreviewRedesign(alwaysShowBottomSheets = LocalInspectionMode.current) {
-        PolymarketActivityDetailsSheet(state = state, onDismiss = {})
+        PolymarketActivityDetailsSheet(state = state, isBalanceHidden = false, onDismiss = {})
     }
 }
 
@@ -44,10 +44,14 @@ private fun activityDetailsPreviews(): List<PolymarketActivityDetailsUM> {
         outcomePrice = stringReference("67¢"),
         outcomeStatus = TangemBadge.Status.Error,
         rows = persistentListOf(
-            Row(resourceReference(R.string.prediction_positions_quantity), stringReference("248.50")),
-            Row(stringReference("Price"), stringReference("$0.67")),
-            Row(stringReference("Fees"), stringReference("$0.55")),
-            Row(stringReference("Notional Gross"), stringReference("$166.50")),
+            Row(
+                resourceReference(R.string.prediction_positions_quantity),
+                stringReference("248.50"),
+                isUserAmount = true,
+            ),
+            Row(stringReference("Price"), stringReference("$0.67"), isUserAmount = false),
+            Row(stringReference("Fees"), stringReference("$0.55"), isUserAmount = true),
+            Row(stringReference("Notional Gross"), stringReference("$166.50"), isUserAmount = true),
         ),
         onGoToPrediction = {},
     )

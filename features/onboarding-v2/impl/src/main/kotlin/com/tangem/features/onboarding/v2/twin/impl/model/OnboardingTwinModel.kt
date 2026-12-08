@@ -1,5 +1,6 @@
 package com.tangem.features.onboarding.v2.twin.impl.model
 
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.common.CompletionResult
 import com.tangem.common.KeyPair
@@ -9,7 +10,6 @@ import com.tangem.common.extensions.hexToBytes
 import com.tangem.common.extensions.toHexString
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model

@@ -36,6 +36,7 @@ internal data class PlacePredictionUM(
     val submit: SubmitUM,
     val placeAction: PlaceActionUM,
     val isAwaitingFunds: Boolean = false,
+    val isBalanceHidden: Boolean = false,
     val isAmountFromFraction: Boolean = false,
     val placeButtonStyle: PlaceButtonStyleUM = PlaceButtonStyleUM.HOLD,
     val holdResetKey: Int = 0,
@@ -59,7 +60,7 @@ internal data class PlacePredictionUM(
                 PredictionOrderSide.BUY -> OrderSideUM.Buy(balance = null, hasSufficientBalance = false)
                 PredictionOrderSide.SELL -> OrderSideUM.Sell(
                     position = SellPositionUM.Loading,
-                    proceeds = SharesProceedsUM.Unavailable,
+                    proceeds = SharesProceedsUM.Loading,
                     balance = null,
                 )
             },

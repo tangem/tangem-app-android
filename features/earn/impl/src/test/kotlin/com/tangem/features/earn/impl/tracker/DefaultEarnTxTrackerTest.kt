@@ -21,6 +21,7 @@ import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.EarnSession
 import com.tangem.features.earn.product.api.session.EarnTxRef
+import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.test.core.ProvideTestModels
@@ -38,6 +39,7 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -150,11 +152,101 @@ internal class DefaultEarnTxTrackerTest {
         val expected = EarnTxResultAnalyticsEvent.TransactionFailed(
             category = "ETH Lending",
             params = mapOf("Transaction Type" to "Deposit", "With Upgrade" to "false"),
+            errorCode = "Reverted",
         )
         verify(exactly = 1) { analyticsEventHandler.send(expected) }
         confirmVerified(analyticsEventHandler)
         assertThat(store.all()).isEmpty()
     }
+
+    @ParameterizedTest
+    @MethodSource("provideFailureCodeModels")
+    fun `GIVEN onSent WHEN track gives Failed with a detail THEN Failed carries the error code of that detail`(
+        model: FailureCodeModel,
+    ) = runTest {
+        // Arrange
+        val store = createStore()
+        val tracker = createTracker(store)
+        every { session.track(ref) } returns flowOf(EarnTxStatus(TransactionStatus.Failed, detail = model.detail))
+
+        // Act
+        tracker.onSent(ref)
+        advanceUntilIdle()
+
+        // Assert
+        val expected = EarnTxResultAnalyticsEvent.TransactionFailed(
+            category = "ETH Lending",
+            params = mapOf("Transaction Type" to "Deposit", "With Upgrade" to "false"),
+            errorCode = model.expectedCode,
+        )
+        verify(exactly = 1) { analyticsEventHandler.send(expected) }
+        confirmVerified(analyticsEventHandler)
+    }
+
+    @Test
+    fun `GIVEN onSent WHEN track gives awaiting settlement THEN one Confirmed without waiting for the settlement`() =
+        runTest {
+            // Arrange
+            val store = createStore()
+            val tracker = createTracker(store)
+            val settlement = CompletableDeferred<Unit>()
+            every { session.track(ref) } returns flow {
+                emit(EarnTxStatus(TransactionStatus.Unconfirmed))
+                emit(EarnTxStatus(TransactionStatus.Unconfirmed, detail = EarnStatusDetail.AwaitingSettlement(null)))
+                settlement.await()
+                emit(EarnTxStatus(TransactionStatus.Confirmed))
+            }
+
+            // Act
+            tracker.onSent(ref)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(expectedConfirmed) }
+            confirmVerified(analyticsEventHandler)
+            assertThat(store.all()).isEmpty()
+        }
+
+    @Test
+    fun `GIVEN product with offer analytics params WHEN track gives Confirmed THEN Confirmed carries them`() = runTest {
+        // Arrange
+        val withOfferParams = createProduct(
+            id = LENDING_ID,
+            category = "ETH Lending",
+            offerParams = mapOf("Vault" to "v1", "Network" to "ethereum"),
+        )
+        val store = createStore()
+        val tracker = createTracker(store, products = setOf(withOfferParams, staking, multiOffer))
+        every { session.track(ref) } returns statuses(TransactionStatus.Confirmed)
+
+        // Act
+        tracker.onSent(ref)
+        advanceUntilIdle()
+
+        // Assert
+        val expected = EarnTxResultAnalyticsEvent.TransactionConfirmed(
+            category = "ETH Lending",
+            params = mapOf(
+                "Transaction Type" to "Deposit",
+                "With Upgrade" to "false",
+                "Amount Bucket" to "250-1K",
+                "Vault" to "v1",
+                "Network" to "ethereum",
+            ),
+        )
+        verify(exactly = 1) { analyticsEventHandler.send(expected) }
+    }
+
+    private fun provideFailureCodeModels() = listOf(
+        FailureCodeModel(detail = EarnStatusDetail.Returned, expectedCode = "Returned"),
+        FailureCodeModel(
+            detail = EarnStatusDetail.ErrorCode("INSUFFICIENT_LIQUIDITY"),
+            expectedCode = "INSUFFICIENT_LIQUIDITY",
+        ),
+        FailureCodeModel(detail = null, expectedCode = "Reverted"),
+    )
+
+    internal data class FailureCodeModel(val detail: EarnStatusDetail?, val expectedCode: String)
 
     @Test
     fun `GIVEN a stored record WHEN resume THEN track continues and reports the result`() = runTest {
@@ -509,6 +601,26 @@ internal class DefaultEarnTxTrackerTest {
 
     @ParameterizedTest
     @MethodSource("provideSettledStatuses")
+    fun `GIVEN a ref without analytics WHEN track gives a settled status THEN no event and the record is removed`(
+        status: TransactionStatus,
+    ) = runTest {
+        // Arrange
+        val store = createStore()
+        val tracker = createTracker(store)
+        val unreported = ref.copy(analytics = EarnTxAnalytics())
+        every { session.track(unreported) } returns statuses(TransactionStatus.Unconfirmed, status)
+
+        // Act
+        tracker.onSent(unreported)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        assertThat(store.all()).isEmpty()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideSettledStatuses")
     fun `GIVEN onSent WHEN track gives a settled status THEN the token history reloads at once`(
         status: TransactionStatus,
     ) = runTest {
@@ -664,9 +776,12 @@ internal class DefaultEarnTxTrackerTest {
         override fun toString(): String = name
     }
 
-    private fun TestScope.createTracker(store: EarnTxStore) = DefaultEarnTxTracker(
+    private fun TestScope.createTracker(
+        store: EarnTxStore,
+        products: Set<EarnProduct> = setOf(lending, staking, multiOffer),
+    ) = DefaultEarnTxTracker(
         store = store,
-        registry = { EarnProductsRegistry(products = setOf(lending, staking, multiOffer), rateSources = emptySet()) },
+        registry = { EarnProductsRegistry(products = products, rateSources = emptySet()) },
         sessionFactories = {
             mapOf(LENDING_ID.value to sessionFactory, MULTI_OFFER_ID.value to multiOfferSessionFactory)
         },
@@ -703,11 +818,14 @@ internal class DefaultEarnTxTrackerTest {
         id: EarnProductId,
         category: String,
         hasVariants: Boolean = false,
+        offerParams: Map<String, String> = emptyMap(),
     ): EarnProduct = mockk {
         every { this@mockk.id } returns id
         every { this@mockk.hasVariants } returns hasVariants
         every { rank } returns 0
         every { analytics } returns EarnProductAnalytics(category = category, product = id.value)
+        every { analytics(any()) } returns
+            EarnProductAnalytics(category = category, product = id.value, params = offerParams)
     }
 
     private fun createRef(

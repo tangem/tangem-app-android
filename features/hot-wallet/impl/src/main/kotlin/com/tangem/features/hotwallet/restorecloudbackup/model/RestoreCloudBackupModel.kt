@@ -1,7 +1,6 @@
 package com.tangem.features.hotwallet.restorecloudbackup.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -28,6 +27,7 @@ import com.tangem.domain.cloudbackup.restore.CloudRestoreResultHolder
 import com.tangem.features.hotwallet.restorecloudbackup.RestoreCloudBackupComponent
 import com.tangem.features.hotwallet.restorecloudbackup.entity.BackupRowUM
 import com.tangem.features.hotwallet.restorecloudbackup.entity.RestoreCloudBackupUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -59,6 +59,7 @@ internal class RestoreCloudBackupModel @Inject constructor(
     private val hotWalletImporter: HotWalletImporter,
     private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val getBackupPasswordUseCase: GetBackupPasswordUseCase,
     private val userWalletsListRepository: UserWalletsListRepository,
 ) : Model() {
@@ -122,14 +123,14 @@ internal class RestoreCloudBackupModel @Inject constructor(
             buildEnterPasswordUM()
         } else {
             analyticsEventHandler.send(
-                event = OnboardingAnalyticsEvent.Backup.SelectCloudBackupScreen(backupCount = loaded.size),
+                event = onboardingAnalyticsEvents.selectCloudBackupScreen(backupCount = loaded.size),
             )
             buildBackupListUM(loaded)
         }
     }
 
     private fun sendEnterPasswordScreenEvent() {
-        analyticsEventHandler.send(event = OnboardingAnalyticsEvent.Backup.EnterCloudBackupPasswordScreen())
+        analyticsEventHandler.send(event = onboardingAnalyticsEvents.enterCloudBackupPasswordScreen())
     }
 
     private fun buildBackupListUM(list: List<CloudBackupInfo>): RestoreCloudBackupUM.BackupList =
@@ -223,7 +224,7 @@ internal class RestoreCloudBackupModel @Inject constructor(
         restoreCloudBackupUseCase(backup.fileId, password, accountName = accountEmail).fold(
             ifLeft = { error ->
                 if (error == CloudBackupError.WrongPassword) {
-                    analyticsEventHandler.send(OnboardingAnalyticsEvent.Backup.WrongCloudBackupPassword())
+                    analyticsEventHandler.send(onboardingAnalyticsEvents.wrongCloudBackupPassword())
                     showWrongPassword()
                 } else {
                     showError(error)
@@ -339,7 +340,7 @@ internal class RestoreCloudBackupModel @Inject constructor(
 
     private fun showError(error: CloudBackupError) {
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.Backup.ImportCloudBackupError(
+            event = onboardingAnalyticsEvents.importCloudBackupError(
                 errorMessage = error.analyticsMessage(),
             ),
         )

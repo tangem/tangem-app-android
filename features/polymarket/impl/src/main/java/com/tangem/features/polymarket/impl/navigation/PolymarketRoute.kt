@@ -117,6 +117,8 @@ internal sealed interface PolymarketRoute : Route {
      *  has none and cannot be quoted, so such a row must not build this route
      * @property closesAtMillis end of the position's crypto Up/Down window, when the screen that opens the sale
      *  has read it: the sale then has its deadline before it asks for the first price
+     * @property shouldReturnToMainOnFullClose whether closing the entire position should pop to [Main] instead of
+     *  returning to the caller (used by [PositionDetails], which no longer has a position to show)
      */
     data class ClosePosition(
         val userWalletId: UserWalletId,
@@ -125,6 +127,7 @@ internal sealed interface PolymarketRoute : Route {
         val closesAtMillis: Long? = null,
         val outcomePresentation: PolymarketOutcomePresentation? = null,
         val orderOrigin: PredictionsAnalytics.OrderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+        val shouldReturnToMainOnFullClose: Boolean = false,
     ) : Trade
 
     /**

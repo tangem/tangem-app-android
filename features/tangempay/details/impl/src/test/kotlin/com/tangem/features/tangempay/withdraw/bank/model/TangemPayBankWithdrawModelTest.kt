@@ -5,6 +5,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
 import com.tangem.domain.models.wallet.UserWalletId
@@ -16,6 +17,8 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderRequest
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
+import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
@@ -33,9 +36,11 @@ import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormResult
+import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.savedRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.speiDestination
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.test.core.ProvideTestModels
@@ -54,6 +59,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import java.util.Currency
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
@@ -62,6 +68,7 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     private val getBankAccountsUseCase: GetBankAccountsUseCase = mockk()
     private val getTangemPayCountriesUseCase: GetTangemPayCountriesUseCase = mockk()
     private val getTangemPayRegionsUseCase: GetTangemPayRegionsUseCase = mockk()
+    private val moonpayWithdrawOrders: MoonpayWithdrawOrders = mockk()
     private val onWithdrawSent: () -> Unit = mockk(relaxed = true)
     private val dispatchers = TestingCoroutineDispatcherProvider()
 
@@ -73,10 +80,30 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
             getTangemPayRegionsUseCase,
             analytics,
             onWithdrawSent,
+            moonpayWithdrawOrders,
         )
-        coEvery { getBankAccountsUseCase(userWalletId, any()) } returns emptyList<BankAccount>().right()
+        coEvery { getBankAccountsUseCase(userWalletId, any(), any()) } returns emptyList<BankAccount>().right()
         coEvery { getTangemPayCountriesUseCase() } returns emptyList<TangemPayCountry>().right()
         coEvery { getTangemPayRegionsUseCase(any()) } returns emptyList<TangemPayRegion>().right()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideStepCounterModels")
+    fun `GIVEN new personal transfer WHEN wizard opens THEN the amount step counts the steps of the source rail`(
+        model: StepCounterModel,
+    ) {
+        // Act
+        val wizard = createModel(
+            entry = BankWithdrawEntry.NewPersonal,
+            sourceAccount = model.sourceAccount,
+            options = model.options,
+        )
+
+        // Assert
+        val draft = wizard.draft.value
+        assertThat(draft.destination).isEqualTo(model.expectedDestination)
+        assertThat(BankWithdrawFlow.stepCounter(draft = draft, step = TangemPayBankWithdrawInnerRoute.Amount))
+            .isEqualTo(model.expectedCounter)
     }
 
     @Test
@@ -127,6 +154,38 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
         // Assert
         assertThat(model.draft.value).isEqualTo(BankWithdrawDraft(entry = BankWithdrawEntry.Saved("acc-2"), recipient = saved))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN resumed order with a kept draft WHEN model created THEN its recipient and amount restored`() {
+        // Arrange
+        val saved = bankAccount(id = "acc-2")
+        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
+        coEvery { getBankAccountsUseCase(userWalletId, any()) } returns listOf(saved).right()
+        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns keptDraft()
+
+        // Act
+        val model = createModel(entry)
+
+        // Assert
+        assertThat(model.draft.value).isEqualTo(
+            BankWithdrawDraft(entry = entry, recipient = saved, amount = BigDecimal("500.00")),
+        )
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN resumed order without a kept draft WHEN model created THEN the amount stays empty`() {
+        // Arrange
+        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
+        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns null
+
+        // Act
+        val model = createModel(entry)
+
+        // Assert
+        assertThat(model.draft.value.amount).isNull()
         model.onDestroy()
     }
 
@@ -648,7 +707,11 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
     private fun provideSpeiRecipientsModels() = listOf(
         SpeiRecipientsModel(
-            sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"),
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                userWalletId,
+                productInstanceId = "instance-1",
+                currency = MoneyAccountCurrency.USD,
+            ),
             expectedIncludeSpei = true,
         ),
         SpeiRecipientsModel(sourceAccount = BankWithdrawSourceAccount.Payment(userWalletId), expectedIncludeSpei = false),
@@ -879,6 +942,31 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     }
 
     @Test
+    fun `GIVEN EUR account WHEN SEPA order sent twice THEN transfer confirmed once with SEPA`() {
+        // Arrange
+        val sentEvents = mutableListOf<AnalyticsEvent>()
+        every { analytics.send(capture(sentEvents)) } returns Unit
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = EUR_ACCOUNT)
+        val draft = savedRecipientDraft().copy(destination = offrampDestination(rail = BankRail.SEPA))
+        val sendConfirmed = MoneyAccountAnalyticsEvents.SendConfirmed(
+            amountBand = MoneyAccountAnalyticsEvents.AmountBand.FROM_100_TO_1K,
+            method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_SEPA,
+        )
+
+        // Act
+        model.onSendAttempted(draft)
+        model.onSendAttempted(draft.copy(networkFee = BigDecimal("0.07")))
+
+        // Assert
+        assertThat(sentEvents).containsExactly(
+            MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.SEPA),
+            sendConfirmed,
+            sendConfirmed,
+        ).inOrder()
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN payment account WHEN quote, recipient and send results reported THEN no money account event sent`() {
         // Arrange
         val model = createModel(entry = BankWithdrawEntry.NewPersonal)
@@ -905,6 +993,35 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     private fun quoteShown(band: MoneyAccountAnalyticsEvents.AmountBand) =
         MoneyAccountAnalyticsEvents.OfframpQuoteShown(rail = BankRail.SPEI, amountBand = band)
 
+    private fun provideStepCounterModels(): List<StepCounterModel> {
+        val sepa = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")
+        return listOf(
+            StepCounterModel(
+                sourceAccount = BankWithdrawSourceAccount.Money(
+                    userWalletId = userWalletId,
+                    productInstanceId = "instance-eur",
+                    currency = MoneyAccountCurrency.EUR,
+                ),
+                options = bankWithdrawOptions(destinations = listOf(sepa), currency = Currency.getInstance("EUR")),
+                expectedDestination = sepa,
+                expectedCounter = BankWithdrawFlow.StepCounter(current = 1, total = 2),
+            ),
+            StepCounterModel(
+                sourceAccount = MONEY_ACCOUNT,
+                options = bankWithdrawOptions(),
+                expectedDestination = null,
+                expectedCounter = BankWithdrawFlow.StepCounter(current = 1, total = 5),
+            ),
+        )
+    }
+
+    internal data class StepCounterModel(
+        val sourceAccount: BankWithdrawSourceAccount,
+        val options: BankWithdrawOptions,
+        val expectedDestination: OfframpDestination?,
+        val expectedCounter: BankWithdrawFlow.StepCounter,
+    )
+
     private fun createModel(
         entry: BankWithdrawEntry,
         sourceAccount: BankWithdrawSourceAccount = BankWithdrawSourceAccount.Payment(userWalletId),
@@ -924,10 +1041,34 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         getTangemPayCountriesUseCase = getTangemPayCountriesUseCase,
         getTangemPayRegionsUseCase = getTangemPayRegionsUseCase,
         withdrawAnalyticsFactory = withdrawAnalyticsFactory(),
+        moonpayWithdrawOrders = moonpayWithdrawOrders,
+    )
+
+    private fun keptDraft() = MoonpayWithdrawDraft(
+        orderId = RESUMED_ORDER_ID,
+        productInstanceId = "instance-eur",
+        amount = BigDecimal("500.00"),
+        railFee = BigDecimal("1.00"),
+        networkFee = BigDecimal("0.01"),
+        currency = "EUR",
+        recipientName = "Anna Schmidt",
+        accountNumberTail = "3000",
+        createdAtMillis = 0L,
+        transferReportKey = "report-key",
     )
 
     private companion object {
-        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+        const val RESUMED_ORDER_ID = "order-1"
+        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(
+            UserWalletId("011"),
+            productInstanceId = "instance-1",
+            currency = MoneyAccountCurrency.USD,
+        )
+        val EUR_ACCOUNT = BankWithdrawSourceAccount.Money(
+            userWalletId = UserWalletId("011"),
+            productInstanceId = "instance-eur",
+            currency = MoneyAccountCurrency.EUR,
+        )
         const val INVALID_RECIPIENT_ERROR_CODE = 104_130_100
         val TRANSFER_CONFIRMED_ACH = MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.ACH)
         val SEND_CONFIRMED_ACH = MoneyAccountAnalyticsEvents.SendConfirmed(

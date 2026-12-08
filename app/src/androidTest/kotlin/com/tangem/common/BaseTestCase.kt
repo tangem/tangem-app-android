@@ -165,6 +165,11 @@ abstract class BaseTestCase : TestCase(
                     value = false
                 )
             }
+            // A fresh install raises the shtorka over Main 2 s after launch (TWI-1961) and covers the screen.
+            // A test of the auto-open itself sets this back to false in `additionalPreferencesSection`.
+            appPreferencesStore.editData { mutablePreferences ->
+                mutablePreferences.set(key = storePreferencesKeys.shtorkaAutoOpenDisabledKey, value = true)
+            }
             additionalPreferencesSection?.let { section -> appPreferencesStore.editData { section(it) } }
         }
         // Repositories edit their DataStores themselves, which would hang inside the preferences transaction above

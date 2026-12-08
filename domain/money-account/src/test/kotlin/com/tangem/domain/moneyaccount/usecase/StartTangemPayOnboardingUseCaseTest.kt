@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.TangemPayTariffPlan
 import com.tangem.domain.models.account.TangemPayTariffPlanTransition
 import com.tangem.domain.models.tangempay.TangemPayProduct
@@ -82,7 +83,7 @@ internal class StartTangemPayOnboardingUseCaseTest {
     fun `GIVEN banking account available WHEN invoke THEN creates order with credentials and starts polling`() =
         runTest {
             // Arrange
-            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID) } returns CREDENTIALS.right()
+            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns CREDENTIALS.right()
             coEvery { createOnboardingOrderUseCase(any(), any(), any()) } returns Unit.right()
 
             // Act
@@ -119,7 +120,7 @@ internal class StartTangemPayOnboardingUseCaseTest {
 
             // Assert
             assertThat(actual).isEqualTo(Unit.right())
-            coVerify(exactly = 0) { activateMoneyAccountUseCase(any()) }
+            coVerify(exactly = 0) { activateMoneyAccountUseCase(any(), any()) }
             coVerify(exactly = 1) {
                 createOnboardingOrderUseCase(
                     userWalletId = USER_WALLET_ID,
@@ -137,7 +138,7 @@ internal class StartTangemPayOnboardingUseCaseTest {
     ) =
         runTest {
             // Arrange
-            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID) } returns model.activationError.left()
+            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns model.activationError.left()
 
             // Act
             val actual = useCase(
@@ -163,7 +164,7 @@ internal class StartTangemPayOnboardingUseCaseTest {
     fun `GIVEN banking account available WHEN order created THEN signature and order created events sent`() =
         runTest {
             // Arrange
-            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID) } returns CREDENTIALS.right()
+            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns CREDENTIALS.right()
             coEvery { createOnboardingOrderUseCase(any(), any(), any()) } returns Unit.right()
 
             // Act
@@ -192,7 +193,7 @@ internal class StartTangemPayOnboardingUseCaseTest {
     fun `GIVEN order created WHEN products finish at different times THEN each reported when it finished`() =
         runTest {
             // Arrange
-            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID) } returns CREDENTIALS.right()
+            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns CREDENTIALS.right()
             coEvery { createOnboardingOrderUseCase(any(), any(), any()) } returns Unit.right()
             every { pollTangemPayAccountStatusesUseCase(USER_WALLET_ID) } returns flow {
                 delay(30.seconds)
@@ -235,7 +236,7 @@ internal class StartTangemPayOnboardingUseCaseTest {
     fun `GIVEN account active after 40 minutes WHEN polling ends THEN late result kept and card polling stopped`() =
         runTest {
             // Arrange
-            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID) } returns CREDENTIALS.right()
+            coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns CREDENTIALS.right()
             coEvery { createOnboardingOrderUseCase(any(), any(), any()) } returns Unit.right()
             every { pollTangemPayAccountStatusesUseCase(USER_WALLET_ID) } returns flow {
                 delay(40.minutes)
@@ -276,7 +277,7 @@ internal class StartTangemPayOnboardingUseCaseTest {
     fun `GIVEN hot wallet WHEN signature requested THEN hot wallet type reported`() = runTest {
         // Arrange
         coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(wallet<UserWallet.Hot>())
-        coEvery { activateMoneyAccountUseCase(USER_WALLET_ID) } returns MoneyAccountActivationError.UserCancelled.left()
+        coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns MoneyAccountActivationError.UserCancelled.left()
 
         // Act
         useCase(
@@ -378,7 +379,11 @@ internal class StartTangemPayOnboardingUseCaseTest {
     private fun accounts(
         paymentAccount: PaymentAccountActivationState,
         moneyAccount: MoneyAccountActivationState,
-    ) = TangemPayCustomerState.Accounts(paymentAccount = paymentAccount, moneyAccount = moneyAccount)
+    ) = TangemPayCustomerState.Accounts(
+        paymentAccount = paymentAccount,
+        moneyAccountUsd = moneyAccount,
+        moneyAccountEur = null,
+    )
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("aabbcc112233")

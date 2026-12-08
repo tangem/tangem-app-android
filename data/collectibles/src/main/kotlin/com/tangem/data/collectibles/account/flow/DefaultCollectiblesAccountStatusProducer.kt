@@ -64,7 +64,8 @@ internal class DefaultCollectiblesAccountStatusProducer @AssistedInject construc
         ) { stored, isListed, isOwnerKeyMissing, usdcRate ->
             when {
                 stored is CollectiblesAccountStatusValue.NotOnboarded -> CollectiblesAccountStatusValue.NotOnboarded
-                !isListed && !stored.isAccountCreated -> CollectiblesAccountStatusValue.NotOnboarded
+                !stored.isAccountCreated && isListed == null -> CollectiblesAccountStatusValue.Loading
+                !stored.isAccountCreated && isListed == false -> CollectiblesAccountStatusValue.NotOnboarded
                 isOwnerKeyMissing -> CollectiblesAccountStatusValue.MissedDerivation
                 else -> priced(stored = stored, usdcRate = usdcRate)
             }
@@ -72,17 +73,16 @@ internal class DefaultCollectiblesAccountStatusProducer @AssistedInject construc
             .flowOn(dispatchers.default)
     }
 
-    /** The saved document is read first: the flow of it stays silent while there is none */
-    private fun isListedOnBackend(): Flow<Boolean> {
+    private fun isListedOnBackend(): Flow<Boolean?> {
         return flow {
-            emit(walletAccountsFetcher.getSaved(userWalletId = params.userWalletId).hasCollectiblesRecord())
+            emit(walletAccountsFetcher.getSaved(userWalletId = params.userWalletId)?.hasCollectiblesRecord())
             emitAll(walletAccountsFetcher.get(userWalletId = params.userWalletId).map { it.hasCollectiblesRecord() })
         }
             .distinctUntilChanged()
     }
 
-    private fun GetWalletAccountsResponse?.hasCollectiblesRecord(): Boolean {
-        return this?.accounts.orEmpty().any(WalletAccountDTO::isCollectibles)
+    private fun GetWalletAccountsResponse.hasCollectiblesRecord(): Boolean {
+        return accounts.any(WalletAccountDTO::isCollectibles)
     }
 
     /** A locked wallet is not asked: its keys are out of reach, which says nothing about the derivation */

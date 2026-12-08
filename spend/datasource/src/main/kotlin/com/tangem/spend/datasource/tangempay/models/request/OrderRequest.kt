@@ -93,11 +93,45 @@ data class OrderRequest(
 
     @Serializable
     @SerialName("ACCOUNT_ISSUE_BANKING_RAIN")
-    data class BankingAccountIssue(
+    data class RainBankingAccountIssue(
         @SerialName("deposit_address") val depositAddress: String,
         @SerialName("signature") val signature: String,
         @SerialName("specification_name") val specificationName: String = "SP_000012",
     ) : Data
+
+    @Serializable
+    @SerialName("ACCOUNT_ISSUE_BANKING_MOONPAY")
+    data class MoonpayBankingAccountIssue(
+        @SerialName("deposit_address") val depositAddress: String,
+        @SerialName("signature") val signature: String,
+        @SerialName("specification_name") val specificationName: String = "SP_000013",
+    ) : Data
+
+    @Serializable
+    @SerialName("BANK_OFFRAMP_ROUTE_MOONPAY")
+    data class BankOfframpMoonpay(
+        @SerialName("product_instance_id") val productInstanceId: String,
+        @SerialName("bank_account_id") val bankAccountId: String? = null,
+        @SerialName("bank_account") val bankAccount: MoonpayBankAccount? = null,
+    ) : Data
+
+    @Serializable
+    data class MoonpayBankAccount(
+        @SerialName("iban") val iban: String,
+        @SerialName("bank_name") val bankName: String,
+        @SerialName("holder") val holder: BankOfframpPlaceOrderRequest.Beneficiary,
+        @SerialName("holder_address") val holderAddress: MoonpayHolderAddress,
+        @SerialName("third_party") val isThirdParty: Boolean,
+    )
+
+    @Serializable
+    data class MoonpayHolderAddress(
+        @SerialName("street") val street: String,
+        @SerialName("city") val city: String,
+        @SerialName("state") val state: String,
+        @SerialName("postal_code") val postalCode: String,
+        @SerialName("country_code") val countryCode: String,
+    )
 
     @Serializable
     @SerialName("ONBOARDING_RAIN")

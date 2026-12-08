@@ -6,7 +6,6 @@ import com.tangem.common.card.EllipticCurve
 import com.tangem.common.card.FirmwareVersion
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.CardTypesResolver
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
 import com.tangem.domain.card.configs.CardConfig
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.wallet.UserWallet
@@ -54,7 +53,7 @@ fun CardDTO.supportedBlockchains(
         Blockchain.entries
     }
     return supportedBlockchains
-        .filter { isTestCard == it.isTestnet() }
+        .filter { cardTypesResolver.isTestCard() == it.isTestnet() }
         .filterNot(::isBlockchainUnsupported)
         .filter { it !in excludedBlockchains }
 }
@@ -92,7 +91,7 @@ fun CardDTO.supportedTokens(
         }
     }
 
-    return tokensSupportedByCard.filter { isTestCard == it.isTestnet() }
+    return tokensSupportedByCard.filter { cardTypesResolver.isTestCard() == it.isTestnet() }
 }
 
 fun UserWallet.canHandleToken(supportedTokens: List<Blockchain>, blockchain: Blockchain): Boolean {

@@ -34,7 +34,7 @@ internal class BankWithdrawOptionsTest {
 
     @ParameterizedTest
     @MethodSource("provideDestinationModels")
-    fun `GIVEN recipient rail WHEN destinationsFor THEN a CLABE takes SPEI only and a US account all but SPEI`(
+    fun `GIVEN recipient rail WHEN destinationsFor THEN a CLABE takes SPEI, an IBAN SEPA and a US account ACH and wire`(
         model: DestinationsModel,
     ) {
         // Arrange
@@ -66,6 +66,14 @@ internal class BankWithdrawOptionsTest {
         DestinationsModel(recipientRail = null, offered = listOf(SPEI, ACH), expected = listOf(ACH)),
         DestinationsModel(recipientRail = BankRail.SPEI, offered = listOf(ACH, WIRE), expected = emptyList()),
         DestinationsModel(recipientRail = BankRail.ACH, offered = listOf(SPEI), expected = emptyList()),
+        DestinationsModel(
+            recipientRail = BankRail.SEPA,
+            offered = listOf(ACH, WIRE, SPEI, SEPA),
+            expected = listOf(SEPA),
+        ),
+        DestinationsModel(recipientRail = BankRail.SEPA, offered = listOf(ACH, WIRE), expected = emptyList()),
+        DestinationsModel(recipientRail = BankRail.WIRE, offered = listOf(SEPA, WIRE), expected = listOf(WIRE)),
+        DestinationsModel(recipientRail = null, offered = listOf(SEPA, SPEI), expected = emptyList()),
     )
 
     data class DestinationsModel(
@@ -100,6 +108,7 @@ internal class BankWithdrawOptionsTest {
         val ACH = offrampDestination(rail = BankRail.ACH)
         val WIRE = offrampDestination(rail = BankRail.WIRE)
         val SPEI = offrampDestination(rail = BankRail.SPEI)
+        val SEPA = offrampDestination(rail = BankRail.SEPA)
         val MONEY_ACCOUNT_LIMITS = AmountLimits(min = BigDecimal("10"), max = null, currency = "USD")
         val DEFAULT_LIMITS = AmountLimits(min = BigDecimal("1.00"), max = BigDecimal("10000.00"), currency = "USD")
     }

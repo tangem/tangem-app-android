@@ -11,6 +11,7 @@ import com.tangem.data.tangempay.store.TangemPayStorage
 import com.tangem.domain.models.tangempay.TangemPayEligibilityType
 import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
 import com.tangem.domain.models.tangempay.TangemPayProduct
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.AccountFee
 import com.tangem.domain.tangempay.model.AccountFeeGroupType
@@ -20,6 +21,8 @@ import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.TangemPayInitialCredentials
+import com.tangem.domain.tangempay.model.TangemPayInitialData
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.test.mock.tangempay.MockBankCredentials
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -82,6 +85,25 @@ internal class MockAwareOnboardingRepository @Inject constructor(
             return
         }
         real.produceInitialData(userWalletId)
+    }
+
+    override suspend fun produceHotInitialData(
+        hotWallet: UserWallet.Hot,
+        unlockHotWallet: UnlockHotWallet,
+    ): Either<Throwable, Unit> {
+        if (isAuthMockMode) {
+            tangemPayStorage.storeCheckCustomerWalletResult(userWalletId = hotWallet.walletId, isPaeraCustomer = true)
+            return Unit.right()
+        }
+        return real.produceHotInitialData(hotWallet = hotWallet, unlockHotWallet = unlockHotWallet)
+    }
+
+    override suspend fun storeInitialData(userWalletId: UserWalletId, initialData: TangemPayInitialData) {
+        if (isAuthMockMode) {
+            tangemPayStorage.storeCheckCustomerWalletResult(userWalletId = userWalletId, isPaeraCustomer = true)
+            return
+        }
+        real.storeInitialData(userWalletId = userWalletId, initialData = initialData)
     }
 
     override suspend fun storeInitialCredentials(

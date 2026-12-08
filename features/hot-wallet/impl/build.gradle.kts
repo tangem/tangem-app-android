@@ -16,6 +16,7 @@ dependencies {
     api(projects.features.onboardingV2.api)
     api(projects.features.pushNotifications.api)
     implementation(projects.features.storiesV2.api)
+    implementation(projects.features.welcome.api)
     implementation(projects.features.details.api)
     implementation(projects.features.disclaimer.api)
     implementation(projects.features.introduction.api)

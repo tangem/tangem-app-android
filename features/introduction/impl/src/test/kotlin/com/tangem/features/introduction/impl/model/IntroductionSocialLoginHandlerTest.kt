@@ -7,7 +7,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -35,8 +34,10 @@ import com.tangem.features.hotwallet.SocialLoginUseCase
 import com.tangem.features.introduction.impl.analytics.SocialLoginAnalyticsEvents
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.Called
 import io.mockk.Runs
 import io.mockk.every
@@ -75,6 +76,7 @@ internal class IntroductionSocialLoginHandlerTest {
     private val socialLoginUseCase: SocialLoginUseCase = mockk(relaxed = true)
     private val userWalletsListRepository: UserWalletsListRepository = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxed = true)
     private val referral: IntroductionReferral = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
@@ -90,6 +92,7 @@ internal class IntroductionSocialLoginHandlerTest {
         socialLoginUseCase = socialLoginUseCase,
         userWalletsListRepository = userWalletsListRepository,
         analyticsEventHandler = analyticsEventHandler,
+        onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         trackingContextProxy = trackingContextProxy,
         referral = referral,
         urlOpener = urlOpener,
@@ -413,6 +416,7 @@ internal class IntroductionSocialLoginHandlerTest {
     ) = runTest {
         // Arrange
         coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns model.outcome.right()
+        coEvery { referral.readId() } returns REFERRAL_ID
         val events = mutableListOf<AnalyticsEvent>()
         every { analyticsEventHandler.send(capture(events)) } just Runs
 
@@ -420,9 +424,14 @@ internal class IntroductionSocialLoginHandlerTest {
         handler.signIn(PROVIDER, host)
 
         // Assert
-        val created = events.filterIsInstance<OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully>()
-        assertThat(created.single().params["Creation Type"]).isEqualTo(model.creationType)
-        assertThat(created.single().params[AnalyticsParam.SOURCE]).isEqualTo("Social Login")
+        val expected = onboardingAnalyticsEvents.walletCreatedSuccessfully(
+            creationType = model.creationType,
+            seedPhraseLength = 12,
+            passPhraseState = AnalyticsParam.EmptyFull.Empty,
+            referralId = REFERRAL_ID,
+            source = AnalyticsParam.ScreensSources.SocialLogin,
+        )
+        assertThat(events.filter { it.event == "walletCreatedSuccessfully" }).containsExactly(expected)
     }
 
     @ParameterizedTest
@@ -437,14 +446,20 @@ internal class IntroductionSocialLoginHandlerTest {
         handler.signIn(PROVIDER, host)
 
         // Assert
-        verify(exactly = 0) { analyticsEventHandler.send(ofType<OnboardingAnalyticsEvent.Onboarding.Finished>()) }
+        verify(exactly = 0) { analyticsEventHandler.send(match { it.event == "onboardingFinished" }) }
     }
 
-    data class WalletCreatedModel(val outcome: SocialLoginOutcome, val creationType: String)
+    data class WalletCreatedModel(val outcome: SocialLoginOutcome, val creationType: AnalyticsParam.WalletCreationType)
 
     private fun provideWalletCreatedModels() = listOf(
-        WalletCreatedModel(outcome = SocialLoginOutcome.WalletCreated(WALLET_ID), creationType = "New Seed"),
-        WalletCreatedModel(outcome = SocialLoginOutcome.WalletRestored(WALLET_ID), creationType = "Seed Import"),
+        WalletCreatedModel(
+            outcome = SocialLoginOutcome.WalletCreated(WALLET_ID),
+            creationType = AnalyticsParam.WalletCreationType.NewSeed,
+        ),
+        WalletCreatedModel(
+            outcome = SocialLoginOutcome.WalletRestored(WALLET_ID),
+            creationType = AnalyticsParam.WalletCreationType.SeedImport,
+        ),
     )
 
     @Test
@@ -459,7 +474,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(ofType<OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully>())
+            analyticsEventHandler.send(match { it.event == "walletCreatedSuccessfully" })
         }
     }
 
@@ -996,6 +1011,7 @@ internal class IntroductionSocialLoginHandlerTest {
         val PROVIDER = SocialLoginProvider.Google
         val WALLET_ID = UserWalletId(stringValue = "011")
         val SELECT_ERROR = SelectWalletError.UnableToSelectUserWallet
+        const val REFERRAL_ID = "ref-42"
         const val CONSENT_TEXT = "Teilen Sie meine E-Mail mit Tangem"
         const val STAGE_MIN_DISPLAY_MS = 3_000L
     }

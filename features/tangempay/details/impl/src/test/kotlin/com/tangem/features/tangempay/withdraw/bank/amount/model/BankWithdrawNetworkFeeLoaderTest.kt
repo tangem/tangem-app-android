@@ -2,6 +2,7 @@ package com.tangem.features.tangempay.withdraw.bank.amount.model
 
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransfer
@@ -43,7 +44,11 @@ internal class BankWithdrawNetworkFeeLoaderTest {
         coEvery { moneyAccountTransfer.estimateFee(userWalletId, token) } returns BigDecimal("0.01107").right()
 
         // Act
-        val actual = loader.load(BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"), token)
+        val actual = loader.load(BankWithdrawSourceAccount.Money(
+            userWalletId,
+            productInstanceId = "instance-1",
+            currency = MoneyAccountCurrency.USD,
+        ), token)
 
         // Assert
         assertThat(actual).isEqualTo(BigDecimal("0.01107").right())

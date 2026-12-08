@@ -59,6 +59,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
@@ -699,26 +700,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
             }
 
         @Test
-        fun `GIVEN ACTIVE with PENDING AND deactivated payment product WHEN invoke THEN Deactivated`() = runTest {
-            // Arrange
-            val deactivatedCard = cardProductInstance.copy(status = CustomerInfo.ProductInstance.Status.DEACTIVATED)
-            stubHappyPath(
-                buildCustomerInfo(
-                    productInstances = listOf(deactivatedCard),
-                    paymentAccount = paymentAccount,
-                    kycStatus = KycStatus.PENDING,
-                ),
-            )
-            val storedStatuses = captureStoredStatuses()
-
-            // Act
-            fetcher.invoke(params)
-
-            // Assert
-            assertThat(storedStatuses.last().value).isInstanceOf(PaymentAccountStatusValue.Deactivated::class.java)
-        }
-
-        @Test
         fun `GIVEN cached Loaded with flag WHEN customer info fails THEN Loaded with flag kept as ONLY_CACHE`() =
             runTest {
                 // Arrange
@@ -1254,6 +1235,61 @@ internal class DefaultPaymentAccountStatusFetcherTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ClosedCards {
+
+        private val secondCardProductInstance = cardProductInstance.copy(id = "pi_card_2", cardId = "card_2")
+
+        @Test
+        fun `GIVEN first of two cards deactivated WHEN invoke THEN stores Loaded`() = runTest {
+            // Arrange
+            val customerInfo = buildCustomerInfo(
+                productInstances = listOf(
+                    cardProductInstance.copy(status = CustomerInfo.ProductInstance.Status.DEACTIVATED),
+                    secondCardProductInstance,
+                ),
+                paymentAccount = paymentAccount,
+                cards = listOf(createCardInfo(cardId = "card_2")),
+            )
+            stubHappyPath(customerInfo)
+            val storedStatuses = captureStoredStatuses()
+
+            // Act
+            fetcher.invoke(params)
+
+            // Assert
+            assertThat(storedStatuses.last().value).isInstanceOf(PaymentAccountStatusValue.Loaded::class.java)
+        }
+
+        @ParameterizedTest
+        @EnumSource(
+            value = CustomerInfo.ProductInstance.Status::class,
+            names = ["DEACTIVATING", "DEACTIVATED", "CANCELED"],
+        )
+        fun `GIVEN active customer with every card closed WHEN invoke THEN stores Loaded`(
+            closedStatus: CustomerInfo.ProductInstance.Status,
+        ) = runTest {
+            // Arrange
+            val customerInfo = buildCustomerInfo(
+                productInstances = listOf(
+                    cardProductInstance.copy(status = closedStatus),
+                    secondCardProductInstance.copy(status = closedStatus),
+                ),
+                paymentAccount = paymentAccount,
+                cards = emptyList(),
+            )
+            stubHappyPath(customerInfo)
+            val storedStatuses = captureStoredStatuses()
+
+            // Act
+            fetcher.invoke(params)
+
+            // Assert
+            assertThat(storedStatuses.last().value).isInstanceOf(PaymentAccountStatusValue.Loaded::class.java)
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class FrozenState {
 
         @Test
@@ -1762,7 +1798,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
             }
 
         @Test
-        fun `GIVEN deactivated instance and no balances WHEN invoke THEN stores Deactivated without balance`() =
+        fun `GIVEN former customer and no balances WHEN invoke THEN stores Deactivated without balance`() =
             runTest {
                 // Arrange
                 val customerInfo = buildCustomerInfo(
@@ -1772,6 +1808,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
                     paymentAccount = paymentAccount,
                     cards = emptyList(),
                     fiatBalance = null,
+                    state = CustomerInfo.State.FORMER,
                 )
                 stubHappyPath(customerInfo)
                 val storedStatuses = captureStoredStatuses()

@@ -6,7 +6,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.OneTimeEventStore
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -41,6 +40,7 @@ import com.tangem.features.introduction.IntroductionComponent
 import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.introduction.impl.R
 import com.tangem.features.introduction.impl.ui.state.CreateWalletUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.storiesv2.StoriesV2PendingAction
 import com.tangem.features.storiesv2.StoriesV2Result
 import com.tangem.features.storiesv2.StoryV2ActionTarget
@@ -52,6 +52,7 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.store.features.adoffer.api.AdOfferService
 import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.Called
@@ -89,6 +90,7 @@ internal class IntroductionModelTest {
 
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val video: LoopingVideoController = mockk(relaxed = true)
     private val videoFactory: LoopingVideoController.Factory = mockk()
     private var onVideoFailed: ((Throwable, Boolean) -> Unit)? = null
@@ -672,7 +674,7 @@ internal class IntroductionModelTest {
             }
             verify { router wasNot Called }
             assertThat(sentEvents.last()).isEqualTo(
-                OnboardingAnalyticsEvent.Onboarding.ButtonMobileWallet(
+                onboardingAnalyticsEvents.buttonMobileWallet(
                     source = AnalyticsParam.ScreensSources.CreateWalletIntro.value,
                 ),
             )
@@ -838,7 +840,7 @@ internal class IntroductionModelTest {
 
             // Assert
             coVerify(exactly = 0) { mobileWalletCreator.createAndOpen(any(), any(), any()) }
-            assertThat(sentEvents.filterIsInstance<OnboardingAnalyticsEvent.Onboarding.ButtonMobileWallet>())
+            assertThat(sentEvents.filter { it.event == "buttonMobileWallet" })
                 .isEmpty()
         }
 
@@ -1028,7 +1030,7 @@ internal class IntroductionModelTest {
                 IntroductionProcess.ButtonIHaveWallet(),
                 IntroductionProcess.IHaveWalletIntroScreenOpened(),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                OnboardingAnalyticsEvent.Backup.ImportWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
             ).inOrder()
         }
 
@@ -2064,7 +2066,7 @@ internal class IntroductionModelTest {
 
             // Assert
             assertThat(sentEvents.last()).isEqualTo(
-                OnboardingAnalyticsEvent.Backup.ImportWalletRequest(AnalyticsParam.CloudBackupAvailability.Unavailable),
+                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Unavailable),
             )
         }
 
@@ -2138,7 +2140,7 @@ internal class IntroductionModelTest {
                 IntroductionProcess.ButtonIHaveWallet(),
                 IntroductionProcess.IHaveWalletIntroScreenOpened(),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                OnboardingAnalyticsEvent.Backup.ImportWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
                 SheetDismissed(SheetDismissed.Sheet.ImportExisting, SheetDismissed.DismissReason.BackButton),
             ).inOrder()
         }
@@ -2177,10 +2179,10 @@ internal class IntroductionModelTest {
                 IntroductionProcess.ButtonIHaveWallet(),
                 IntroductionProcess.IHaveWalletIntroScreenOpened(),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                OnboardingAnalyticsEvent.Backup.ImportWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
                 SheetDismissed(SheetDismissed.Sheet.ImportExisting, SheetDismissed.DismissReason.BackButton),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                OnboardingAnalyticsEvent.Backup.ImportWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
             ).inOrder()
         }
 
@@ -2201,7 +2203,7 @@ internal class IntroductionModelTest {
                 IntroductionProcess.ButtonIHaveWallet(),
                 IntroductionProcess.IHaveWalletIntroScreenOpened(),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                OnboardingAnalyticsEvent.Backup.ImportWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
             ).inOrder()
         }
 
@@ -2534,6 +2536,7 @@ internal class IntroductionModelTest {
         paramsContainer = MutableParamsContainer(IntroductionComponent.Params(launchMode, entryReason)),
         videoFactory = videoFactory,
         analyticsEventHandler = analyticsEventHandler,
+        onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         entryReasonTracker = entryReasonTracker,
         router = router,
         isHotWalletCreationSupported = isHotWalletCreationSupported,

@@ -1,6 +1,6 @@
 package com.tangem.tap.domain.walletregistration
 
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
+import com.tangem.domain.card.common.extensions.isTangemTwins
 import com.tangem.domain.models.scan.CardDTO
 
 /**
