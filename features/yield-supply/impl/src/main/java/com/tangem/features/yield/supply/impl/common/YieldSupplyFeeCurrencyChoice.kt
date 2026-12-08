@@ -24,6 +24,7 @@ internal data class YieldSupplyFeeCurrencyChoice(
     val calls: List<TransactionData.Uncompiled>,
     val feeCurrencyId: CryptoCurrency.ID,
     val gaslessFee: TransactionFeeExtended?,
+    val hiddenFeeTokenId: CryptoCurrency.ID? = null,
 ) {
 
     /**
@@ -55,6 +56,7 @@ internal data class YieldSupplyFeeCurrencyChoice(
             analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.Earning,
             callback = callback,
             shouldShowOnlyTokenOption = true,
+            hiddenFeeTokenId = hiddenFeeTokenId,
         )
     }
 

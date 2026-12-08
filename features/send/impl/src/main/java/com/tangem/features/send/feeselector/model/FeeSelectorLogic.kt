@@ -429,6 +429,7 @@ internal class FeeSelectorLogic @AssistedInject constructor(
                 network = params.cryptoCurrencyStatus.currency.network,
                 sentCurrencyStatus = params.cryptoCurrencyStatus,
                 nativeFeeAmount = nativeFeeAmount,
+                hiddenFeeTokenId = (params as? FeeSelectorParams.FeeSelectorDetailsParams)?.hiddenFeeTokenId,
             ).bind()
         }
     }
