@@ -21,6 +21,7 @@ import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
 import com.tangem.features.earn.product.api.navigation.EarnRoute
 import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnApyHistory
+import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnPeriod
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
@@ -81,11 +82,17 @@ internal class VaultEarnProduct @Inject constructor(
     override val title: TextReference = resourceReference(R.string.common_vaults)
 
     override val provider: EarnProvider = EarnProvider(
-        title = stringReference("Gauntlet"),
+        title = stringReference(CURATOR_NAME),
         icon = ImageReference.Res(CoreUiR.drawable.img_yield_gauntlet_40),
     )
 
     override val analytics: EarnProductAnalytics = VAULT_ANALYTICS
+
+    override val legal: EarnLegal = EarnLegal.CuratorTerms(
+        curatorName = CURATOR_NAME,
+        curatorTermsUrl = CURATOR_TERMS_URL,
+        tangemTermsUrl = TANGEM_TERMS_URL,
+    )
 
     override val hasVariants: Boolean = true
 
@@ -208,5 +215,8 @@ internal class VaultEarnProduct @Inject constructor(
         val ID = EarnProductId(VAULT_PRODUCT_KEY)
 
         private val NO_APY_HISTORY = EarnApyHistory(points = emptyList(), average = null)
+        private const val CURATOR_NAME = "Gauntlet"
+        private const val CURATOR_TERMS_URL = "https://www.gauntlet.xyz/tos"
+        private const val TANGEM_TERMS_URL = "https://tangem.com/tangem_tos.html"
     }
 }

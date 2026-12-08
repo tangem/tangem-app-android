@@ -176,7 +176,7 @@ internal class LendingEarnProductTest {
 
             // Assert
             assertThat(actual).isEqualTo(
-                EarnLegal(
+                EarnLegal.Documents(
                     termsOfUseUrl = "https://fake.example/terms",
                     privacyPolicyUrl = "https://fake.example/privacy",
                 ),

@@ -22,6 +22,8 @@ import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.features.earn.api.ui.EarnRowUM
 import com.tangem.features.earn.flow.api.EarnFlowProduct
+import com.tangem.features.earn.flow.impl.ui.state.EarnLegalLinkUM
+import com.tangem.features.earn.flow.impl.ui.state.EarnLegalUM
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnRow
@@ -570,15 +572,50 @@ internal class EarnFlowConverterTest {
         fun `GIVEN product with legal links WHEN confirm THEN legal opens each document`() {
             // Arrange
             val opened = mutableListOf<String>()
-            val product = testFlowProduct.copy(legal = EarnLegal(termsOfUseUrl = "tos", privacyPolicyUrl = "pp"))
+            val product = testFlowProduct.copy(
+                legal = EarnLegal.Documents(termsOfUseUrl = "tos", privacyPolicyUrl = "pp"),
+            )
 
             // Act
-            val legal = requireNotNull(confirm(product = product, onLegalClick = { opened += it }).legal)
+            val legal = confirm(product = product, onLegalClick = { opened += it }).legal as EarnLegalUM.Documents
             legal.onClick(legal.termsOfUseUrl)
             legal.onClick(legal.privacyPolicyUrl)
 
             // Assert
             assertThat(opened).containsExactly("tos", "pp").inOrder()
+        }
+
+        @Test
+        fun `GIVEN curator terms and deposit WHEN confirm THEN agreement names curator and Tangem terms`() {
+            // Arrange
+            val opened = mutableListOf<String>()
+            val product = testFlowProduct.copy(legal = CURATOR_TERMS)
+
+            // Act
+            val legal = confirm(action = Deposit(), product = product, onLegalClick = { opened += it }).legal
+                as EarnLegalUM.Agreement
+            legal.links.forEach { legal.onClick(it.url) }
+
+            // Assert
+            val curatorTerms = resourceReference(R.string.earn_vault_curator_terms, wrappedList("Gauntlet"))
+            val tangemTerms = resourceReference(R.string.common_tangem_terms)
+            assertThat(legal.caption).isEqualTo(
+                resourceReference(R.string.earn_vault_terms_agreement, wrappedList(curatorTerms, tangemTerms)),
+            )
+            assertThat(legal.links).containsExactly(
+                EarnLegalLinkUM(title = curatorTerms, url = "https://curator/tos"),
+                EarnLegalLinkUM(title = tangemTerms, url = "https://tangem/tos"),
+            ).inOrder()
+            assertThat(opened).containsExactly("https://curator/tos", "https://tangem/tos").inOrder()
+        }
+
+        @Test
+        fun `GIVEN curator terms and withdrawal WHEN confirm THEN no legal line`() {
+            // Act
+            val actual = confirm(action = Withdraw(), product = testFlowProduct.copy(legal = CURATOR_TERMS)).legal
+
+            // Assert
+            assertThat(actual).isNull()
         }
 
         @Test
@@ -641,6 +678,11 @@ private const val TEST_EXPLORER_URL = "https://etherscan.io/tx/0xhash"
 private val PLAN_NOTICE = stringReference("From the plan")
 private val ACTION_NOTICE = stringReference("From the action")
 private val EARNINGS_LABEL = stringReference("Projected earnings")
+private val CURATOR_TERMS = EarnLegal.CuratorTerms(
+    curatorName = "Gauntlet",
+    curatorTermsUrl = "https://curator/tos",
+    tangemTermsUrl = "https://tangem/tos",
+)
 
 private fun testHowItWorks() = EarnHowItWorks(
     title = stringReference("How it works"),

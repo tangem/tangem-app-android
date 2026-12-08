@@ -21,8 +21,22 @@ internal data class EarnConfirmUM(
     val isHoldToConfirm: Boolean = false,
 )
 
-internal data class EarnLegalUM(
-    val termsOfUseUrl: String,
-    val privacyPolicyUrl: String,
-    val onClick: (String) -> Unit,
-)
+internal sealed interface EarnLegalUM {
+
+    val onClick: (String) -> Unit
+
+    data class Documents(
+        val termsOfUseUrl: String,
+        val privacyPolicyUrl: String,
+        override val onClick: (String) -> Unit,
+    ) : EarnLegalUM
+
+    /** [caption] names the title of every link, which opens its url */
+    data class Agreement(
+        val caption: TextReference,
+        val links: ImmutableList<EarnLegalLinkUM>,
+        override val onClick: (String) -> Unit,
+    ) : EarnLegalUM
+}
+
+internal data class EarnLegalLinkUM(val title: TextReference, val url: String)

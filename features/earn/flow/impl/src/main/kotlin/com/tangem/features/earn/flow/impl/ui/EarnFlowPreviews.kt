@@ -140,7 +140,7 @@ internal data class EarnPreview(val preset: EarnPreviewPreset, val action: EarnP
         rows = if (isWithdraw) persistentListOf() else depositRows(),
         notice = notice,
         notifications = notifications,
-        legal = EarnLegalUM(termsOfUseUrl = "", privacyPolicyUrl = "", onClick = {}),
+        legal = EarnLegalUM.Documents(termsOfUseUrl = "", privacyPolicyUrl = "", onClick = {}),
         stepLabel = null,
         primary = TangemButtonUM(
             text = actionLabel,
