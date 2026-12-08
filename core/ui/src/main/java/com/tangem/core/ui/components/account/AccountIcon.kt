@@ -88,18 +88,19 @@ fun AccountResIcon(imageVector: ImageVector, color: Color, size: AccountIconSize
     )
 }
 
-/** Draws an `il_account_*` illustration so its glyph matches the plain icons of the same [size]. */
+/**
+ * Draws an `il_account_*` illustration in its own colours, so its glyph matches the plain icons of the same [size].
+ */
 @Composable
 private fun AccountIllustrationIcon(
     imageVector: ImageVector,
     color: Color,
     size: AccountIconSize,
     modifier: Modifier = Modifier,
-    glyphTint: Color = TangemTheme.colors3.text.staticDark.primary.copy(alpha = ACCOUNT_GLYPH_ALPHA),
 ) {
     AccountGlyphIcon(
         imageVector = imageVector,
-        glyphTint = glyphTint,
+        glyphTint = Color.Unspecified,
         color = color,
         size = size,
         isIllustration = true,
@@ -249,7 +250,6 @@ fun PredictionAccountResIcon(size: AccountIconSize, modifier: Modifier = Modifie
         color = PredictionAccountIcon.color,
         size = size,
         modifier = modifier,
-        glyphTint = PredictionAccountIcon.glyphTint,
     )
 }
 
@@ -280,7 +280,6 @@ object PredictionAccountIcon {
         get() = Icons.il_account_predictions
     val color: Color
         @Composable get() = TangemTheme.colors3.bg.accent.violet
-    val glyphTint: Color = Color.Unspecified
 }
 
 /** Art of the Collectibles account, shared by the account icon and the wallet row, so both change together. */
