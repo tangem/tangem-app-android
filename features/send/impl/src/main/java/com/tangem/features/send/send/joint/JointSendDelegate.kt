@@ -100,7 +100,7 @@ internal class JointSendDelegate @Inject constructor(
             .inCoin(
                 userWalletId = userWalletId,
                 network = currencyStatus.currency.network,
-                call = feeCall.call,
+                calls = listOf(feeCall.call),
                 isGasSimulated = feeCall.isGasSimulated,
             )
             .bind()
@@ -128,7 +128,7 @@ internal class JointSendDelegate @Inject constructor(
             userWalletId = userWalletId,
             account = account,
             network = currencyStatus.currency.network,
-            call = feeCall.call,
+            calls = listOf(feeCall.call),
             isGasSimulated = feeCall.isGasSimulated,
             feeCoinStatus = feeCoinStatus,
             pickedFeeCurrencyStatus = feeCurrencyStatus,

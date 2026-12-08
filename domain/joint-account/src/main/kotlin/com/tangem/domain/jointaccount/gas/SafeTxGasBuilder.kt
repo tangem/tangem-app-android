@@ -72,6 +72,40 @@ class SafeTxGasBuilder(
     )
 
     /**
+     * The form the creation path gives an operation: one call travels as it is, several as a `multiSend`.
+     *
+     * @param isGasSimulated as in [build]; several calls are always priced by the simulation
+     */
+    suspend fun buildCalls(
+        userWalletId: UserWalletId,
+        network: Network,
+        calls: List<SafeInnerCall>,
+        gasToken: SafeGasToken,
+        isGasSimulated: Boolean = false,
+    ): Either<Throwable, SafeTx> = either {
+        ensure(calls.isNotEmpty()) { IllegalStateException("An operation carries at least one call") }
+
+        val singleCall = calls.singleOrNull()
+        if (singleCall != null) {
+            build(
+                userWalletId = userWalletId,
+                network = network,
+                call = singleCall,
+                gasToken = gasToken,
+                isGasSimulated = isGasSimulated,
+            ).bind()
+        } else {
+            buildBatch(
+                userWalletId = userWalletId,
+                network = network,
+                multiSendCall = pack(calls).bind(),
+                innerCalls = calls,
+                gasToken = gasToken,
+            ).bind()
+        }
+    }
+
+    /**
      * [gasToken] is held by the Yield Module at [moduleAddress], so the batch ends with a withdraw of the whole
      * refund: the Safe has it by the time it pays the executor. The refund is known only once the gas is, so the
      * gas is estimated over a withdraw of a token amount and the real one is written in afterwards.
@@ -116,7 +150,7 @@ class SafeTxGasBuilder(
 
     private fun pack(calls: List<SafeInnerCall>): Either<Throwable, SafeInnerCall> = either {
         ensureNotNull(batchCodec.encode(calls)) {
-            IllegalStateException("The batch with the withdraw of the fee cannot be encoded")
+            IllegalStateException("The batch cannot be encoded")
         }
     }
 

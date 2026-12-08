@@ -24,6 +24,8 @@ import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
+import com.tangem.domain.transaction.models.YieldModuleSameTokenRule
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -33,6 +35,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.math.BigInteger
 
@@ -69,7 +73,7 @@ internal class EstimateJointOperationFeeUseCaseTest {
             stubCoinSafeTx(safeTx)
 
             // Act
-            val actual = useCase.inCoin(userWalletId, network, call, isGasSimulated = false)
+            val actual = useCase.inCoin(userWalletId, network, listOf(call), isGasSimulated = false)
 
             // Assert
             assertThat(actual).isEqualTo(JointOperationFeeConverter(network = network).convert(safeTx).right())
@@ -80,11 +84,11 @@ internal class EstimateJointOperationFeeUseCaseTest {
             // Arrange
             val safeTx = createSafeTx()
             coEvery {
-                gasBuilder.build(userWalletId, network, call, SafeGasToken.Coin, isGasSimulated = true)
+                gasBuilder.buildCalls(userWalletId, network, listOf(call), SafeGasToken.Coin, isGasSimulated = true)
             } returns safeTx.right()
 
             // Act
-            val actual = useCase.inCoin(userWalletId, network, call, isGasSimulated = true)
+            val actual = useCase.inCoin(userWalletId, network, listOf(call), isGasSimulated = true)
 
             // Assert
             assertThat(actual).isEqualTo(JointOperationFeeConverter(network = network).convert(safeTx).right())
@@ -94,10 +98,12 @@ internal class EstimateJointOperationFeeUseCaseTest {
         fun `GIVEN the build fails WHEN priced in the coin THEN the cause is wrapped into a data error`() = runTest {
             // Arrange
             val cause = IllegalStateException("node is down")
-            coEvery { gasBuilder.build(userWalletId, network, call, SafeGasToken.Coin, any()) } returns cause.left()
+            coEvery {
+                gasBuilder.buildCalls(userWalletId, network, listOf(call), SafeGasToken.Coin, any())
+            } returns cause.left()
 
             // Act
-            val actual = useCase.inCoin(userWalletId, network, call, isGasSimulated = false)
+            val actual = useCase.inCoin(userWalletId, network, listOf(call), isGasSimulated = false)
 
             // Assert
             assertThat(actual).isEqualTo(GetFeeError.DataError(cause).left())
@@ -105,6 +111,7 @@ internal class EstimateJointOperationFeeUseCaseTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Invoke {
 
         @Test
@@ -284,24 +291,120 @@ internal class EstimateJointOperationFeeUseCaseTest {
             assertThat(actual.getOrNull()?.transactionFee).isEqualTo(expectedFee)
         }
 
+        @Test
+        fun `GIVEN several calls and a fee token in Yield Mode WHEN invoke THEN all of them precede the withdraw`() =
+            runTest {
+                // Arrange
+                val calls = listOf(call, call.copy(data = "0x02"))
+                val tokenSafeTx = createSafeTx()
+                    .copy(gasPrice = BigInteger.valueOf(120), gasToken = usdc.contractAddress)
+                stubCoinSafeTx(createSafeTx(), calls = calls)
+                coEvery { gasTokenResolver.resolve(any(), any(), any()) } returns USDC_GAS_TOKEN.right()
+                coEvery { networkReader.getYieldModuleAddress(userWalletId, network) } returns MODULE.right()
+                coEvery {
+                    gasBuilder.buildWithFeeWithdraw(userWalletId, network, calls, USDC_GAS_TOKEN, MODULE)
+                } returns tokenSafeTx.right()
+
+                // Act
+                val actual = estimate(
+                    feeCurrencyStatus = usdcStatus(balance = BigDecimal("1000"), yieldSupply = ACTIVE_YIELD_SUPPLY),
+                    calls = calls,
+                )
+
+                // Assert
+                val expectedFee =
+                    JointOperationFeeConverter(network = network, feeToken = usdc, gasToken = USDC_GAS_TOKEN)
+                        .convert(tokenSafeTx)
+                assertThat(actual.getOrNull()?.transactionFee).isEqualTo(expectedFee)
+            }
+
+        @Test
+        fun `GIVEN the token leaving Yield Mode pays WHEN invoke THEN nothing is withdrawn for the fee`() = runTest {
+            // Arrange
+            stubCoinSafeTx(createSafeTx())
+            coEvery { gasTokenResolver.resolve(any(), any(), any()) } returns USDC_GAS_TOKEN.right()
+
+            // Act
+            val actual = estimate(
+                feeCurrencyStatus = usdcStatus(balance = BigDecimal("1000"), yieldSupply = ACTIVE_YIELD_SUPPLY),
+                yieldSwitch = JointYieldSwitchFee(tokenId = usdc.id, rule = YieldModuleSameTokenRule.Exit),
+            )
+
+            // Assert
+            val tokenFee = actual.getOrNull()?.transactionFee?.normal as Fee.Ethereum.TokenCurrency
+            assertThat(tokenFee.amount.value).isEqualTo(BigDecimal("10.400000"))
+            coVerify(exactly = 0) { gasBuilder.buildWithFeeWithdraw(any(), any(), any(), any(), any()) }
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN the token entering Yield Mode pays WHEN invoke THEN a unit is left to be supplied`(
+            model: EnterModel,
+        ) = runTest {
+            // Arrange
+            stubCoinSafeTx(createSafeTx())
+            coEvery { gasTokenResolver.resolve(any(), any(), any()) } returns USDC_GAS_TOKEN.right()
+
+            // Act
+            val actual = estimate(
+                feeCurrencyStatus = usdcStatus(balance = model.balance),
+                yieldSwitch = JointYieldSwitchFee(
+                    tokenId = model.switchedToken.id,
+                    rule = YieldModuleSameTokenRule.Enter,
+                ),
+            )
+
+            // Assert
+            assertThat(actual.isRight()).isEqualTo(model.isCovered)
+        }
+
+        // The fee of the fixture is 10.4 USDC
+        private fun provideTestModels() = listOf(
+            EnterModel(name = "exactly the fee", balance = BigDecimal("10.4"), switchedToken = usdc, isCovered = false),
+            EnterModel(
+                name = "the fee and a unit",
+                balance = BigDecimal("10.400001"),
+                switchedToken = usdc,
+                isCovered = true,
+            ),
+            EnterModel(
+                name = "exactly the fee, another token enters",
+                balance = BigDecimal("10.4"),
+                switchedToken = createToken(id = "dai", contractAddress = "0x6b175474e89094c44da98b954eedeac495271d0f"),
+                isCovered = true,
+            ),
+        )
+
         private suspend fun estimate(
             feeCurrencyStatus: CryptoCurrencyStatus?,
             coinBalance: BigDecimal = BigDecimal("1000"),
             account: Account.Joint = stubJointAccount(),
+            calls: List<SafeInnerCall> = listOf(call),
+            yieldSwitch: JointYieldSwitchFee? = null,
         ) = useCase(
             userWalletId = userWalletId,
             account = account,
             network = network,
-            call = call,
+            calls = calls,
             isGasSimulated = false,
             feeCoinStatus = coinStatus(coinBalance),
             pickedFeeCurrencyStatus = feeCurrencyStatus,
+            yieldSwitch = yieldSwitch,
         )
     }
 
-    private fun stubCoinSafeTx(safeTx: SafeTx) {
+    class EnterModel(
+        private val name: String,
+        val balance: BigDecimal,
+        val switchedToken: CryptoCurrency.Token,
+        val isCovered: Boolean,
+    ) {
+        override fun toString(): String = name
+    }
+
+    private fun stubCoinSafeTx(safeTx: SafeTx, calls: List<SafeInnerCall> = listOf(call)) {
         coEvery {
-            gasBuilder.build(userWalletId, network, call, SafeGasToken.Coin, isGasSimulated = false)
+            gasBuilder.buildCalls(userWalletId, network, calls, SafeGasToken.Coin, isGasSimulated = false)
         } returns safeTx.right()
     }
 

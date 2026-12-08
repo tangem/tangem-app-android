@@ -19,6 +19,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -341,6 +342,73 @@ internal class SafeTxGasBuilderTest {
             innerCalls = innerCalls,
             gasToken = SafeGasToken.Coin,
         )
+    }
+
+    @Nested
+    inner class BuildCalls {
+
+        @Test
+        fun `GIVEN several calls WHEN buildCalls THEN they are built as the batch of their multiSend`() = runTest {
+            // Arrange
+            every { batchCodec.encode(INNER_CALLS) } returns MULTI_SEND_CALL
+            coEvery { batchGasEstimator.estimate(userWalletId, network, INNER_CALLS) } returns
+                JointBatchGasEstimate.Estimated(gas = BigInteger.valueOf(400_000))
+            val expected = builder.buildBatch(
+                userWalletId = userWalletId,
+                network = network,
+                multiSendCall = MULTI_SEND_CALL,
+                innerCalls = INNER_CALLS,
+                gasToken = SafeGasToken.Coin,
+            )
+
+            // Act
+            val actual = builder.buildCalls(userWalletId, network, INNER_CALLS, SafeGasToken.Coin)
+
+            // Assert
+            assertThat(expected.isRight()).isTrue()
+            assertThat(actual).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN one call WHEN buildCalls THEN it is built as it is`() = runTest {
+            // Arrange
+            val call = INNER_CALLS.first()
+            coEvery { batchGasEstimator.estimate(userWalletId, network, listOf(call)) } returns
+                JointBatchGasEstimate.Estimated(gas = BigInteger.valueOf(200_000))
+            val expected = builder.build(userWalletId, network, call, SafeGasToken.Coin, isGasSimulated = true)
+
+            // Act
+            val actual = builder.buildCalls(userWalletId, network, listOf(call), SafeGasToken.Coin, isGasSimulated = true)
+
+            // Assert
+            assertThat(expected.isRight()).isTrue()
+            assertThat(actual).isEqualTo(expected)
+            verify(exactly = 0) { batchCodec.encode(any()) }
+        }
+
+        @Test
+        fun `GIVEN no calls WHEN buildCalls THEN a failure without packing or any estimate`() = runTest {
+            // Act
+            val actual = builder.buildCalls(userWalletId, network, emptyList(), SafeGasToken.Coin)
+
+            // Assert
+            assertThat(actual.isLeft()).isTrue()
+            verify(exactly = 0) { batchCodec.encode(any()) }
+            coVerify(exactly = 0) { batchGasEstimator.estimate(any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN calls that cannot be packed WHEN buildCalls THEN a failure without any estimate`() = runTest {
+            // Arrange
+            every { batchCodec.encode(INNER_CALLS) } returns null
+
+            // Act
+            val actual = builder.buildCalls(userWalletId, network, INNER_CALLS, SafeGasToken.Coin)
+
+            // Assert
+            assertThat(actual.isLeft()).isTrue()
+            coVerify(exactly = 0) { batchGasEstimator.estimate(any(), any(), any()) }
+        }
     }
 
     @Nested

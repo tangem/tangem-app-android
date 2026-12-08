@@ -20,12 +20,13 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
+import com.tangem.domain.transaction.models.YieldModuleSameTokenRule
 import com.tangem.utils.extensions.orZero
 import com.tangem.utils.logging.TangemLogger
 import java.math.BigDecimal
 
 /**
- * The fee the Safe of [Account.Joint] refunds for an operation carrying one call. The estimate reuses the
+ * The fee the Safe of [Account.Joint] refunds for an operation carrying the given calls. The estimate reuses the
  * [SafeTxGasBuilder] the creation path signs with, so both see the same figure.
  */
 class EstimateJointOperationFeeUseCase(
@@ -35,17 +36,17 @@ class EstimateJointOperationFeeUseCase(
     private val gasTokenResolver: JointGasTokenResolver,
 ) {
 
-    /** @param isGasSimulated as in [SafeTxGasBuilder.build] */
+    /** @param isGasSimulated as in [SafeTxGasBuilder.buildCalls] */
     suspend fun inCoin(
         userWalletId: UserWalletId,
         network: Network,
-        call: SafeInnerCall,
+        calls: List<SafeInnerCall>,
         isGasSimulated: Boolean,
     ): Either<GetFeeError, TransactionFee> {
         return buildCoinSafeTx(
             userWalletId = userWalletId,
             network = network,
-            call = call,
+            calls = calls,
             isGasSimulated = isGasSimulated,
         ).map(JointOperationFeeConverter(network = network)::convert)
     }
@@ -56,22 +57,25 @@ class EstimateJointOperationFeeUseCase(
      * then the account's Smart Gas token with the largest balance that covers it does. The coin figure is always
      * kept as the native fee, which the fee-token list compares with the coin balance.
      *
-     * @param isGasSimulated as in [SafeTxGasBuilder.build]
+     * @param isGasSimulated as in [SafeTxGasBuilder.buildCalls]
+     * @param yieldSwitch set when the operation turns Yield Mode of a token on or off: that token then pays the fee
+     * by the rule the switch names
      */
     @Suppress("LongParameterList")
     suspend operator fun invoke(
         userWalletId: UserWalletId,
         account: Account.Joint,
         network: Network,
-        call: SafeInnerCall,
+        calls: List<SafeInnerCall>,
         isGasSimulated: Boolean,
         feeCoinStatus: CryptoCurrencyStatus,
         pickedFeeCurrencyStatus: CryptoCurrencyStatus?,
+        yieldSwitch: JointYieldSwitchFee? = null,
     ): Either<GetFeeError, TransactionFeeExtended> = either {
         val coinSafeTx = buildCoinSafeTx(
             userWalletId = userWalletId,
             network = network,
-            call = call,
+            calls = calls,
             isGasSimulated = isGasSimulated,
         ).bind()
         val nativeFee = JointOperationFeeConverter(network = network).convert(coinSafeTx)
@@ -81,7 +85,13 @@ class EstimateJointOperationFeeUseCase(
             nativeFee = nativeFee,
         )
 
-        val quote = TokenQuote(userWalletId = userWalletId, call = call, coinSafeTx = coinSafeTx, nativeFee = nativeFee)
+        val quote = TokenQuote(
+            userWalletId = userWalletId,
+            calls = calls,
+            coinSafeTx = coinSafeTx,
+            nativeFee = nativeFee,
+            yieldSwitch = yieldSwitch,
+        )
         if (pickedFeeCurrencyStatus != null) {
             if (pickedFeeCurrencyStatus.currency !is CryptoCurrency.Token) return@either coinFee
             return@either quoteInToken(quote = quote, tokenStatus = pickedFeeCurrencyStatus).bind()
@@ -133,8 +143,14 @@ class EstimateJointOperationFeeUseCase(
         val tokenFee = JointOperationFeeConverter(network = network, feeToken = feeToken, gasToken = gasToken)
             .convert(tokenSafeTx)
 
-        val feeTokenBalance = tokenStatus.value.amount.orZero()
-        ensure(feeTokenBalance >= tokenFee.normal.amount.value.orZero()) { GetFeeError.GaslessError.NotEnoughFunds }
+        val feeAmount = tokenFee.normal.amount.value.orZero()
+        // A token entering Yield Mode must keep at least one minimal unit to be supplied after the fee
+        val reserved = if (quote.switchRule(feeToken) == YieldModuleSameTokenRule.Enter) {
+            BigDecimal.ONE.movePointLeft(feeToken.decimals)
+        } else {
+            BigDecimal.ZERO
+        }
+        ensure(tokenStatus.value.amount.orZero() >= feeAmount + reserved) { GetFeeError.GaslessError.NotEnoughFunds }
 
         TransactionFeeExtended(transactionFee = tokenFee, feeTokenId = feeToken.id, nativeFee = quote.nativeFee)
     }
@@ -144,7 +160,9 @@ class EstimateJointOperationFeeUseCase(
         gasToken: SafeGasToken,
         tokenStatus: CryptoCurrencyStatus,
     ): Either<GetFeeError, SafeTx> = either {
-        if (gasToken !is SafeGasToken.Token || tokenStatus.value.yieldSupply == null) {
+        // A token leaving Yield Mode is back on the account by the time the Safe pays, so nothing is withdrawn for it
+        val isReturnedByOperation = quote.switchRule(tokenStatus.currency) == YieldModuleSameTokenRule.Exit
+        if (gasToken !is SafeGasToken.Token || tokenStatus.value.yieldSupply == null || isReturnedByOperation) {
             // The same reading the builder would price in the token: its coin price already carries the margin
             return@either quote.coinSafeTx.copy(
                 gasPrice = gasToken.gasPriceInTokenCurrency(coinGasPrice = quote.coinSafeTx.gasPrice),
@@ -163,7 +181,7 @@ class EstimateJointOperationFeeUseCase(
             .buildWithFeeWithdraw(
                 userWalletId = quote.userWalletId,
                 network = network,
-                calls = listOf(quote.call),
+                calls = quote.calls,
                 gasToken = gasToken,
                 moduleAddress = moduleAddress,
             )
@@ -174,23 +192,37 @@ class EstimateJointOperationFeeUseCase(
     private suspend fun buildCoinSafeTx(
         userWalletId: UserWalletId,
         network: Network,
-        call: SafeInnerCall,
+        calls: List<SafeInnerCall>,
         isGasSimulated: Boolean,
     ): Either<GetFeeError, SafeTx> = gasBuilder
-        .build(
+        .buildCalls(
             userWalletId = userWalletId,
             network = network,
-            call = call,
+            calls = calls,
             gasToken = SafeGasToken.Coin,
             isGasSimulated = isGasSimulated,
         )
         .mapLeft(GetFeeError::DataError)
 
-    /** What pricing the fee in a token starts from: the call the operation carries and its fee in the coin */
+    /** What pricing the fee in a token starts from: the calls the operation carries and its fee in the coin */
     private class TokenQuote(
         val userWalletId: UserWalletId,
-        val call: SafeInnerCall,
+        val calls: List<SafeInnerCall>,
         val coinSafeTx: SafeTx,
         val nativeFee: TransactionFee,
-    )
+        val yieldSwitch: JointYieldSwitchFee?,
+    ) {
+
+        fun switchRule(feeCurrency: CryptoCurrency): YieldModuleSameTokenRule? {
+            return yieldSwitch?.rule?.takeIf { yieldSwitch.tokenId == feeCurrency.id }
+        }
+    }
 }
+
+/**
+ * The token whose Yield Mode an operation turns on or off, and how it may pay the fee of that operation
+ *
+ * @property rule as for a personal account: [YieldModuleSameTokenRule.Enter] leaves a part to be supplied,
+ * [YieldModuleSameTokenRule.Exit] pays from what the operation itself returns to the account
+ */
+data class JointYieldSwitchFee(val tokenId: CryptoCurrency.ID, val rule: YieldModuleSameTokenRule)

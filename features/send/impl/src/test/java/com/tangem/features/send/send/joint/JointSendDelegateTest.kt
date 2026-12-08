@@ -154,7 +154,7 @@ internal class JointSendDelegateTest {
         // Arrange
         val fee: TransactionFee = mockk()
         coEvery {
-            estimateJointOperationFeeUseCase.inCoin(userWalletId, fixtureCoin.network, TRANSFER_CALL, false)
+            estimateJointOperationFeeUseCase.inCoin(userWalletId, fixtureCoin.network, listOf(TRANSFER_CALL), false)
         } returns fee.right()
 
         // Act
@@ -198,7 +198,7 @@ internal class JointSendDelegateTest {
                     userWalletId = userWalletId,
                     account = account,
                     network = fixtureUsdc.network,
-                    call = TRANSFER_CALL,
+                    calls = listOf(TRANSFER_CALL),
                     isGasSimulated = false,
                     feeCoinStatus = feeCoinStatus,
                     pickedFeeCurrencyStatus = feeCurrencyStatus,
@@ -339,7 +339,7 @@ internal class JointSendDelegateTest {
             every { yieldCodec.encode(intent) } returns listOf(moduleCall)
             val fee: TransactionFee = mockk()
             coEvery {
-                estimateJointOperationFeeUseCase.inCoin(userWalletId, fixtureUsdc.network, moduleCall, true)
+                estimateJointOperationFeeUseCase.inCoin(userWalletId, fixtureUsdc.network, listOf(moduleCall), true)
             } returns fee.right()
 
             // Act
