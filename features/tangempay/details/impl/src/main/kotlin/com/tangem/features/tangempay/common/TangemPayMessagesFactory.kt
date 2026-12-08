@@ -60,6 +60,19 @@ internal object TangemPayMessagesFactory {
                     onClick { closeBs() }
                 }
             }
+            TangemPayDetailsErrorType.NothingToWithdraw -> bottomSheetMessage {
+                infoBlock {
+                    icon(R.drawable.img_attention_20) {
+                        backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Attention
+                    }
+                    title = TextReference.Res(R.string.common_insufficient_balance)
+                    body = TextReference.Res(R.string.token_button_unavailability_reason_empty_balance_send)
+                }
+                primaryButton {
+                    text = resourceReference(R.string.common_got_it)
+                    onClick { closeBs() }
+                }
+            }
         }
     }
 

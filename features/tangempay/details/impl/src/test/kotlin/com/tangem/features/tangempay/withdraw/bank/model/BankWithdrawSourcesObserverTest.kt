@@ -107,7 +107,7 @@ internal class BankWithdrawSourcesObserverTest {
                     bankWithdrawSource(token = usdtPolygon, fiatBalance = BigDecimal("5"), isAvailable = false),
                 ),
             )
-            assertThat(actual).containsExactly(expected)
+            assertThat(actual).containsExactly(BankWithdrawAvailability.Ready(expected))
         }
 
         @Test
@@ -133,7 +133,7 @@ internal class BankWithdrawSourcesObserverTest {
             val expected = bankWithdrawOptions(
                 sources = listOf(bankWithdrawSource(token = usdcPolygon, fiatBalance = BigDecimal("100"))),
             )
-            assertThat(actual).containsExactly(expected)
+            assertThat(actual).containsExactly(BankWithdrawAvailability.Ready(expected))
         }
 
         @Test
@@ -147,7 +147,8 @@ internal class BankWithdrawSourcesObserverTest {
             val actual = observer.observe(account, offrampOptions()).toList()
 
             // Assert
-            assertThat(actual).containsExactly(bankWithdrawOptions(sources = listOf(bankWithdrawSource(token = token))))
+            val expected = bankWithdrawOptions(sources = listOf(bankWithdrawSource(token = token)))
+            assertThat(actual).containsExactly(BankWithdrawAvailability.Ready(expected))
         }
 
         @Test
@@ -164,7 +165,9 @@ internal class BankWithdrawSourcesObserverTest {
             val actual = observer.observe(account, offrampOptions()).toList()
 
             // Assert
-            assertThat(actual).containsExactly(bankWithdrawOptions(currency = Currency.getInstance("EUR")))
+            assertThat(actual).containsExactly(
+                BankWithdrawAvailability.Ready(bankWithdrawOptions(currency = Currency.getInstance("EUR"))),
+            )
         }
 
         @Test
@@ -181,7 +184,9 @@ internal class BankWithdrawSourcesObserverTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN nothing the off-ramp takes WHEN observed THEN no options`(model: PaymentNoOptionsModel) = runTest {
+        fun `GIVEN no token to withdraw WHEN observed THEN nothing to withdraw only when every balance is known`(
+            model: PaymentNoOptionsModel,
+        ) = runTest {
             // Arrange
             emitPaymentStatus(model.status)
 
@@ -189,7 +194,7 @@ internal class BankWithdrawSourcesObserverTest {
             val actual = observer.observe(account, offrampOptions()).toList()
 
             // Assert
-            assertThat(actual).containsExactly(null)
+            assertThat(actual).containsExactly(model.expected)
         }
 
         private fun provideTestModels(): List<PaymentNoOptionsModel> = listOf(
@@ -204,7 +209,32 @@ internal class BankWithdrawSourcesObserverTest {
                 description = "every token without balance",
                 status = MockAccounts.createPaymentAccountStatus(
                     userWalletId = userWalletId,
-                    networks = listOf(availableNetwork(fiatBalance = BigDecimal.ZERO)),
+                    networks = listOf(
+                        availableNetwork(
+                            fiatBalance = BigDecimal.ZERO,
+                            extraStatuses = listOf(currencyStatus(usdtPolygon, fiatBalance = BigDecimal.ZERO)),
+                        ),
+                    ),
+                ),
+                expected = BankWithdrawAvailability.NothingToWithdraw,
+            ),
+            PaymentNoOptionsModel(
+                description = "a token without balance beside one without a fiat value",
+                status = MockAccounts.createPaymentAccountStatus(
+                    userWalletId = userWalletId,
+                    networks = listOf(
+                        availableNetwork(
+                            fiatBalance = BigDecimal.ZERO,
+                            extraStatuses = listOf(currencyStatus(usdtPolygon, fiatBalance = null)),
+                        ),
+                    ),
+                ),
+            ),
+            PaymentNoOptionsModel(
+                description = "every token without a fiat value",
+                status = MockAccounts.createPaymentAccountStatus(
+                    userWalletId = userWalletId,
+                    networks = listOf(availableNetwork(fiatBalance = null)),
                 ),
             ),
             PaymentNoOptionsModel(
@@ -269,7 +299,7 @@ internal class BankWithdrawSourcesObserverTest {
                 ),
                 isLimitedPerRail = true,
             )
-            assertThat(actual).containsExactly(expected)
+            assertThat(actual).containsExactly(BankWithdrawAvailability.Ready(expected))
         }
 
         @Test
@@ -287,24 +317,25 @@ internal class BankWithdrawSourcesObserverTest {
                 .toList()
 
             // Assert
-            assertThat(actual.single()?.destinations?.map { it.rail })
+            assertThat((actual.single() as BankWithdrawAvailability.Ready).options.destinations.map { it.rail })
                 .containsExactly(BankRail.ACH, BankRail.SPEI)
                 .inOrder()
         }
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN account the off-ramp cannot take from WHEN observed THEN no options`(model: MoneyNoOptionsModel) =
-            runTest {
-                // Arrange
-                emitMoneyStatus(model.value)
+        fun `GIVEN no token to withdraw WHEN observed THEN nothing to withdraw only when the balance is known zero`(
+            model: MoneyNoOptionsModel,
+        ) = runTest {
+            // Arrange
+            emitMoneyStatus(model.value)
 
-                // Act
-                val actual = observer.observe(account, model.offramp).toList()
+            // Act
+            val actual = observer.observe(account, model.offramp).toList()
 
-                // Assert
-                assertThat(actual).containsExactly(null)
-            }
+            // Assert
+            assertThat(actual).containsExactly(model.expected)
+        }
 
         private fun provideTestModels(): List<MoneyNoOptionsModel> = listOf(
             MoneyNoOptionsModel(
@@ -322,6 +353,14 @@ internal class BankWithdrawSourcesObserverTest {
             MoneyNoOptionsModel(
                 description = "zero balance",
                 value = activeMoneyAccount(token = usdcPolygon, balance = moneyAccountBalance(BigDecimal.ZERO)),
+                expected = BankWithdrawAvailability.NothingToWithdraw,
+            ),
+            MoneyNoOptionsModel(
+                description = "zero balance and no rail the account can take",
+                value = activeMoneyAccount(token = usdcPolygon, balance = moneyAccountBalance(BigDecimal.ZERO)),
+                offramp = offrampOptions(
+                    destinations = listOf(offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")),
+                ),
             ),
             MoneyNoOptionsModel(
                 description = "off-ramp does not accept the account token",
@@ -385,8 +424,43 @@ internal class BankWithdrawSourcesObserverTest {
                     defaultAmountLimits = AmountLimits(min = BigDecimal("10.00"), max = null, currency = "EUR"),
                     isLimitedPerRail = true,
                 )
-                assertThat(actual).containsExactly(expected)
+                assertThat(actual).containsExactly(BankWithdrawAvailability.Ready(expected))
             }
+
+        @Test
+        fun `GIVEN EUR account without EURC WHEN observed THEN nothing to withdraw`() = runTest {
+            // Arrange
+            val eurcBase = paymentToken(
+                networkId = "base",
+                networkName = "Base",
+                contractAddress = EURC_BASE,
+                symbol = "EURC",
+            )
+            val eurAccount = BankWithdrawSourceAccount.Money(
+                userWalletId = userWalletId,
+                productInstanceId = "instance-eur",
+                currency = EUR,
+            )
+            every { moneyAccountStatusSupplier(userWalletId, EUR) } returns flowOf(
+                AccountStatus.Money(
+                    account = Account.Money(userWalletId, EUR),
+                    value = activeMoneyAccount(
+                        token = eurcBase,
+                        balance = moneyAccountBalance(cryptoAmount = BigDecimal.ZERO, currencyCode = "EUR"),
+                    ),
+                ),
+            )
+            val offramp = offrampOptions(
+                sources = listOf(offrampSource("Base", BASE_CHAIN_ID, EURC_BASE)),
+                destinations = listOf(offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")),
+            )
+
+            // Act
+            val actual = observer.observe(eurAccount, offramp).toList()
+
+            // Assert
+            assertThat(actual).containsExactly(BankWithdrawAvailability.NothingToWithdraw)
+        }
 
         private fun provideFiatRateModels() = listOf(
             FiatRateModel(fiatRate = BigDecimal.ONE),
@@ -406,6 +480,7 @@ internal class BankWithdrawSourcesObserverTest {
     internal data class PaymentNoOptionsModel(
         val description: String,
         val status: AccountStatus.Payment,
+        val expected: BankWithdrawAvailability = BankWithdrawAvailability.Unavailable,
     )
 
     internal data class FiatRateModel(val fiatRate: BigDecimal?)
@@ -414,5 +489,6 @@ internal class BankWithdrawSourcesObserverTest {
         val description: String,
         val value: MoneyAccountStatusValue,
         val offramp: BankOfframpOptions = offrampOptions(),
+        val expected: BankWithdrawAvailability = BankWithdrawAvailability.Unavailable,
     )
 }

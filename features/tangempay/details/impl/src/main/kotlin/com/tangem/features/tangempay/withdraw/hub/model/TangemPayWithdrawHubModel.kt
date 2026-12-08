@@ -28,6 +28,7 @@ import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAvailability
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourcesObserver
 import com.tangem.features.tangempay.withdraw.bank.model.recipientsRail
@@ -205,11 +206,15 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
 
     /** Balances move while the hub is open, so the tokens the wizard may start from are resolved on every update. */
     private suspend fun observeAvailableSources(options: BankOfframpOptions) {
-        bankWithdrawSourcesObserver.observe(params.sourceAccount, options).collect { resolved ->
-            state.update { current ->
-                current.copy(options = resolved?.let(OptionsState::Ready) ?: OptionsState.Unavailable)
-            }
+        bankWithdrawSourcesObserver.observe(params.sourceAccount, options).collect { availability ->
+            state.update { current -> current.copy(options = availability.toOptionsState()) }
         }
+    }
+
+    private fun BankWithdrawAvailability.toOptionsState(): OptionsState = when (this) {
+        is BankWithdrawAvailability.Ready -> OptionsState.Ready(options)
+        BankWithdrawAvailability.NothingToWithdraw -> OptionsState.NothingToWithdraw
+        BankWithdrawAvailability.Unavailable -> OptionsState.Unavailable
     }
 
     fun onWithdrawSent() {
@@ -293,9 +298,12 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     }
 
     private fun onUnavailableBankClick() {
-        uiMessageSender.send(
-            TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.ServiceUnavailable),
-        )
+        val errorType = if (state.value.options == OptionsState.NothingToWithdraw) {
+            TangemPayDetailsErrorType.NothingToWithdraw
+        } else {
+            TangemPayDetailsErrorType.ServiceUnavailable
+        }
+        uiMessageSender.send(TangemPayMessagesFactory.createErrorMessage(errorType = errorType))
     }
 
     private fun sendMoneyAccountOnChainOptionSelected() {
