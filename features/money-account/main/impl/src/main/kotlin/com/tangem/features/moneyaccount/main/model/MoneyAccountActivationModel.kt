@@ -57,7 +57,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
                 isColdWallet = isColdWallet(),
                 isActivationInProgress = false,
                 onActivateClick = ::onActivateClick,
-                onTermsClick = ::onTermsClick,
+                onTermsClick = createTermsClick(),
                 onDismiss = ::onDismiss,
             ),
         )
@@ -74,11 +74,9 @@ internal class MoneyAccountActivationModel @Inject constructor(
             issueMoneyAccountUseCase(userWalletId = params.userWalletId, currency = params.currency)
                 .onRight {
                     params.callback.onActivationDismiss()
-                    router.push(
-                        TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
-                            product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
-                        ),
-                    )
+                    if (params.currency == MoneyAccountCurrency.USD) {
+                        openUsdSuccessScreen()
+                    }
                 }
                 .onLeft { error ->
                     uiState.update { it.copy(isActivationInProgress = false) }
@@ -87,6 +85,16 @@ internal class MoneyAccountActivationModel @Inject constructor(
                     }
                 }
         }.saveIn(activationJobHolder)
+    }
+
+    private fun openUsdSuccessScreen() {
+        val product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD
+        router.push(TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(product = product))
+    }
+
+    private fun createTermsClick(): (() -> Unit)? = when (params.currency) {
+        MoneyAccountCurrency.USD -> ::onTermsClick
+        MoneyAccountCurrency.EUR -> null
     }
 
     private fun onTermsClick() {

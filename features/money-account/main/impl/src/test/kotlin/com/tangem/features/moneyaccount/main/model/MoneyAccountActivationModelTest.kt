@@ -228,13 +228,30 @@ internal class MoneyAccountActivationModelTest {
             verify(exactly = 1) {
                 router.push(
                     TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
-                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD,
                     ),
                 )
             }
             verify(exactly = 0) { uiMessageSender.send(any()) }
             activationModel.onDestroy()
         }
+
+        @Test
+        fun `GIVEN EUR issuing succeeds WHEN activate clicked THEN sheet dismissed and success screen not opened`() =
+            runTest {
+                // Arrange
+                coEvery { issueMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.EUR) } returns Unit.right()
+                val activationModel = createModel(currency = MoneyAccountCurrency.EUR)
+
+                // Act
+                activationModel.uiState.value.onActivateClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { callback.onActivationDismiss() }
+                verify(exactly = 0) { router.push(any(), any()) }
+                activationModel.onDestroy()
+            }
 
         @Test
         fun `GIVEN issuing fails WHEN activate clicked THEN progress hidden and error dialog shown`() = runTest {
@@ -282,10 +299,23 @@ internal class MoneyAccountActivationModelTest {
         val activationModel = createModel()
 
         // Act
-        activationModel.uiState.value.onTermsClick()
+        activationModel.uiState.value.onTermsClick?.invoke()
 
         // Assert
         verify(exactly = 1) { urlOpener.openUrl(match { it.startsWith(TERMS_URL) }) }
+        activationModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN EUR currency WHEN model created THEN terms notice hidden`() = runTest {
+        // Arrange
+        val activationModel = createModel(currency = MoneyAccountCurrency.EUR)
+
+        // Act
+        val onTermsClick = activationModel.uiState.value.onTermsClick
+
+        // Assert
+        assertThat(onTermsClick).isNull()
         activationModel.onDestroy()
     }
 

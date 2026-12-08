@@ -199,7 +199,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
             ifRight = {
                 router.replaceCurrent(
                     TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
-                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD,
                     ),
                 )
             },

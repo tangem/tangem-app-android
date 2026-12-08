@@ -38,10 +38,13 @@ internal class TangemPayGroupConverter(
         val groupAccountId = paymentStatus.account.accountId
         val isExpanded = expandedAccounts.contains(groupAccountId)
 
-        val balances = listOfNotNull(paymentStatus.value.availableBalance()) +
-            visibleMoneyStatuses.mapNotNull { it.value.availableBalance() }
+        val moneyUsdBalances = visibleMoneyStatuses
+            .mapNotNull { it.activeBalance() }
+            .map { (currency, balance) -> balance.toUsd(currency) }
 
-        val shouldShowBalance = balances.isNotEmpty() && visibleMoneyStatuses.none { it.hasNonUsdBalance() }
+        val balances = listOfNotNull(paymentStatus.value.availableBalance()) + moneyUsdBalances.filterNotNull()
+
+        val shouldShowBalance = balances.isNotEmpty() && moneyUsdBalances.none { it == null }
 
         val isActionRequired = tangemPayMainUM.isActionRequired() ||
             visibleMoneyStatuses.any { it.value.isActionRequired() }
@@ -87,18 +90,23 @@ internal class TangemPayGroupConverter(
         else -> null
     }
 
-    private fun MoneyAccountStatusValue.availableBalance(): BigDecimal? = when (this) {
-        is MoneyAccountStatusValue.Account.Active -> balance?.cryptoAmount
-        else -> null
+    private fun AccountStatus.Money.activeBalance(): Pair<MoneyAccountCurrency, MoneyAccountStatusValue.Balance>? {
+        val balance = (value as? MoneyAccountStatusValue.Account.Active)?.balance ?: return null
+        return account.currency to balance
     }
 
-    private fun AccountStatus.Money.hasNonUsdBalance(): Boolean =
-        account.currency != MoneyAccountCurrency.USD && value is MoneyAccountStatusValue.Account.Active
+    private fun MoneyAccountStatusValue.Balance.toUsd(currency: MoneyAccountCurrency): BigDecimal? = when (currency) {
+        MoneyAccountCurrency.USD -> cryptoAmount
+        MoneyAccountCurrency.EUR -> fiatRateUSD?.takeIf { it.signum() > 0 }?.let(cryptoAmount::multiply)
+    }
 
     private fun TangemPayMainUM.isActionRequired(): Boolean = this is TangemPayMainUM.Content && isActionRequired
 
-    private fun MoneyAccountStatusValue.isActionRequired(): Boolean =
-        this is MoneyAccountStatusValue.Account.Active && isKycAdditionalInfoRequired
+    private fun MoneyAccountStatusValue.isActionRequired(): Boolean = when (this) {
+        is MoneyAccountStatusValue.Account.Active -> isKycAdditionalInfoRequired
+        is MoneyAccountStatusValue.Onboarding.ActionRequired -> true
+        else -> false
+    }
 
     private fun PaymentAccountStatusValue.isRefreshing(): Boolean =
         this is PaymentAccountStatusValue.Loading || source == StatusSource.CACHE

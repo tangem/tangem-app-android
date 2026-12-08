@@ -81,7 +81,7 @@ internal class MoneyAccountEurVerifiedModelTest {
         verify(exactly = 1) {
             router.replaceCurrent(
                 TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
-                    product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                    product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_EUR,
                 ),
                 any(),
             )
