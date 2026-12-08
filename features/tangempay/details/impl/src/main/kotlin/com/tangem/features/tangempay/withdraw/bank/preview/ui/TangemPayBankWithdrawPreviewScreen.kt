@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.withdraw.bank.preview.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +42,8 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.ds2.loader.TangemLoader
+import com.tangem.core.ui.ds2.loader.TangemLoaderSize
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
@@ -81,11 +84,9 @@ private fun RecipientCheckScreen(state: TangemPayBankWithdrawPreviewUM.Recipient
         title = resourceReference(R.string.tangempay_withdraw_bank_recipient_check_title),
         description = resourceReference(R.string.tangempay_withdraw_bank_recipient_check_description),
         asset = {
-            TangemStatusIcon(
-                kind = TangemStatusIcon.Kind.Info,
-                modifier = Modifier.size(StatusIconSize),
-                tint = TangemTheme.colors3.icon.status.info,
-            )
+            Box(modifier = Modifier.size(StatusIconSize), contentAlignment = Alignment.Center) {
+                TangemLoader(color = TangemTheme.colors3.icon.status.info, size = TangemLoaderSize.X32)
+            }
         },
         details = statusRows(state.rows),
         footer = {
@@ -99,7 +100,7 @@ private fun RecipientCheckScreen(state: TangemPayBankWithdrawPreviewUM.Recipient
                     cancelOrder = state.cancelTransfer,
                 )
                 TangemButton(
-                    variant = TangemButton.Variant.Primary,
+                    variant = TangemButton.Variant.Secondary,
                     size = TangemButton.Size.X12,
                     text = resourceReference(R.string.tangempay_withdraw_bank_recipient_check_later),
                     isEnabled = !state.cancelTransfer.isInProgress,
@@ -244,6 +245,7 @@ private fun SummaryScreen(state: TangemPayBankWithdrawPreviewUM.Summary, modifie
                     RecipientInfo(cards = state.recipientCards)
                 }
                 transfer?.conversion?.let { conversion -> BankWithdrawConversion(conversion = conversion) }
+                transfer?.exchangeRate?.let { rate -> BankWithdrawExchangeRate(rate = rate) }
                 transfer?.fees?.let { fees -> BankWithdrawFees(fees = fees) }
             }
         }

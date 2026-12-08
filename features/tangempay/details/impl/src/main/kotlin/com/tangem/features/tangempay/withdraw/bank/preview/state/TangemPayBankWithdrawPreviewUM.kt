@@ -67,6 +67,7 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         val amount: AmountCardUM,
         val route: RouteUM,
         val conversion: ConversionUM?,
+        val exchangeRate: String?,
         val fees: FeesUM?,
         val sendingSummary: TextReference,
     )

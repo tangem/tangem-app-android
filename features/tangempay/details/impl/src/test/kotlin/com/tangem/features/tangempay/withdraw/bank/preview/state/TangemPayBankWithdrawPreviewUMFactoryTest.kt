@@ -516,6 +516,34 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     )
 
     @ParameterizedTest
+    @MethodSource("provideExchangeRateModels")
+    fun `GIVEN source account WHEN create THEN exchange rate shown only for the EUR account`(
+        model: ExchangeRateModel,
+    ) {
+        // Act
+        val actual = factoryFor(account = model.account).create(draft = model.draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.exchangeRate).isEqualTo(model.expected)
+    }
+
+    private fun provideExchangeRateModels() = listOf(
+        ExchangeRateModel(account = EUR_ACCOUNT, draft = sepaDraft(), expected = "1 EURC = 1 EUR"),
+        ExchangeRateModel(account = MONEY_ACCOUNT, draft = savedDraft(), expected = null),
+        ExchangeRateModel(
+            account = BankWithdrawSourceAccount.Payment(userWalletId),
+            draft = savedDraft(),
+            expected = null,
+        ),
+    )
+
+    internal data class ExchangeRateModel(
+        val account: BankWithdrawSourceAccount,
+        val draft: BankWithdrawDraft,
+        val expected: String?,
+    )
+
+    @ParameterizedTest
     @MethodSource("provideFromModels")
     fun `GIVEN source account WHEN create THEN amount card is from that account`(model: FromModel) {
         // Arrange

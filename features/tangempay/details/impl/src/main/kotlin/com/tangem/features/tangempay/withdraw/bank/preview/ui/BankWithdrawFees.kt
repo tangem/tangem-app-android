@@ -39,6 +39,15 @@ internal fun BankWithdrawFees(fees: TangemPayBankWithdrawPreviewUM.FeesUM) {
 }
 
 @Composable
+internal fun BankWithdrawExchangeRate(rate: String) {
+    FeeRow(
+        label = resourceReference(R.string.tangempay_bank_transfer_details_exchange_rate),
+        value = rate,
+        divider = false,
+    )
+}
+
+@Composable
 private fun PoweredBy(poweredBy: TangemPayBankWithdrawPreviewUM.PoweredByUM) {
     TangemPayLegalLinksText(
         fullText = stringResourceSafe(R.string.money_account_powered_by, poweredBy.provider),

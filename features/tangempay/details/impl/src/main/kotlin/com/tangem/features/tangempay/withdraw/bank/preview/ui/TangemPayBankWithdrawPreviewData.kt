@@ -52,6 +52,7 @@ internal object TangemPayBankWithdrawPreviewData {
             fee = "$1",
         ),
         conversion = null,
+        exchangeRate = null,
         fees = null,
         sendingSummary = stringReference("You are sending $501 including a ACH fee of $1"),
     )
@@ -248,6 +249,7 @@ internal object TangemPayBankWithdrawPreviewData {
                 eta = stringReference("1–2 business days"),
                 fee = "~€1.03",
             ),
+            exchangeRate = "1 EURC = 1 EUR",
             fees = FeesUM(
                 rows = persistentListOf(
                     FeeRowUM(label = stringReference("Transaction Fee (0%)"), value = "€0"),

@@ -23,6 +23,7 @@ import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayO
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUMConverter
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayRouteFeeUMConverter
+import com.tangem.features.tangempay.common.EURC_EXCHANGE_RATE
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
@@ -37,8 +38,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-private const val SEPA_EXCHANGE_RATE = "1 EURC = 1 EUR"
 
 @Suppress("LongParameterList")
 @Stable
@@ -185,7 +184,7 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
             ),
             minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials),
             processingTime = credentials.toProcessingTime(),
-            exchangeRate = stringReference(SEPA_EXCHANGE_RATE).takeIf { credentials.isSepa },
+            exchangeRate = stringReference(EURC_EXCHANGE_RATE).takeIf { credentials.isSepa },
         )
         if (hasOnrampFees) {
             return selected.copy(dailyDepositLimit = dailyDepositLimitConverter.convert(credentials))

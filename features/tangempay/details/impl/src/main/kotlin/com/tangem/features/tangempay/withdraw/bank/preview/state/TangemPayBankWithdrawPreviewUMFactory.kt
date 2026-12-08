@@ -14,6 +14,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
+import com.tangem.features.tangempay.common.EURC_EXCHANGE_RATE
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.amount.state.feeText
@@ -196,6 +197,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             } else {
                 null
             },
+            exchangeRate = EURC_EXCHANGE_RATE.takeIf { isEurAccount },
             fees = fees,
             sendingSummary = if (isNetworkFeeCharged) {
                 resourceReference(R.string.money_account_send_fees_footer, wrappedList(railTitle))
