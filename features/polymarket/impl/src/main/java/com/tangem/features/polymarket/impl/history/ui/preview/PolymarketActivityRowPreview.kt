@@ -109,7 +109,10 @@ private fun layoutCases(): List<ActivityRowPreviewCase> {
             name = "Long event title",
             state = bought.copy(
                 subtitle = Plain(
-                    stringReference("Will Ethereum reach a new all-time high before the end of September 2026?"),
+                    stringReference(
+                        "Ethereum above the previous all-time high on Coinbase • " +
+                            "Will Ethereum reach a new all-time high before the end of September 2026?",
+                    ),
                 ),
             ),
         ),
@@ -172,7 +175,7 @@ private fun activityRow(type: Type, amount: String) = PolymarketActivityRowUM(
             Type.SPLIT -> R.string.prediction_positions_split
         },
     ),
-    subtitle = Plain(stringReference("Will Ethereum reach $5,000 before September 30?")),
+    subtitle = Plain(stringReference("Yes • Will Ethereum reach $5,000 before September 30?")),
     amount = stringReference(amount),
     onClick = {},
 )

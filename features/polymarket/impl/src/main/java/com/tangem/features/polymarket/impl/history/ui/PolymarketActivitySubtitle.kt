@@ -36,7 +36,7 @@ internal fun PolymarketActivitySubtitle(subtitle: PolymarketActivitySubtitleUM, 
             text = subtitle.text.resolveReference(),
             color = TangemTheme.colors3.text.secondary,
             style = TangemTheme.typography3.caption.medium,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = modifier,
         )
