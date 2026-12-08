@@ -54,7 +54,10 @@ class TotalBalanceTest : BaseTestCase() {
             // enough (30s) for the balance to still be loading by the time this runs.
             step("Assert shimmer instead of Total balance is displayed") {
                 flakySafely {
-                    onMainScreen { totalBalanceShimmer.assertIsDisplayed() }
+                    onMainScreen {
+                        expandHeader()
+                        totalBalanceShimmer.assertIsDisplayed()
+                    }
                 }
             }
         }

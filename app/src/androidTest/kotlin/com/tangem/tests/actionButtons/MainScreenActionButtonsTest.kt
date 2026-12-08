@@ -449,8 +449,8 @@ class MainScreenActionButtonsTest : BaseTestCase() {
             step("Assert 'Swap' token screen title is displayed") {
                 onSwapTokenScreen { title.assertIsDisplayed() }
             }
-            step("Press 'Back' button") {
-                device.uiDevice.pressBack()
+            step("Click on close button on 'Swap' token screen") {
+                onSwapTokenScreen { closeButton.performClick() }
             }
             step("Assert 'Transfer' button is displayed") {
                 onMainScreen { transferButton.assertIsDisplayed() }
