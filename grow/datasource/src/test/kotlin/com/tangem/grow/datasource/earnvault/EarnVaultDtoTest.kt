@@ -247,7 +247,7 @@ internal class EarnVaultDtoTest {
         }
 
         @Test
-        fun `GIVEN one market with a field of wrong type WHEN markets parsed THEN it is skipped and others kept`() {
+        fun `GIVEN one market with a field of wrong type WHEN markets parsed THEN it is null and others kept`() {
             // Arrange
             val malformed = marketJson("vaultId" to JsonPrimitive("broken"), "chainId" to JsonObject(emptyMap()))
             val body = """{"items":[$malformed,$ETH_MARKET_JSON]}"""
@@ -256,7 +256,7 @@ internal class EarnVaultDtoTest {
             val actual = json.decodeFromString<EarnVaultMarketsResponse>(body)
 
             // Assert
-            assertThat(actual).isEqualTo(EarnVaultMarketsResponse(items = listOf(createEthMarket())))
+            assertThat(actual).isEqualTo(EarnVaultMarketsResponse(items = listOf(null, createEthMarket())))
         }
 
         @Test

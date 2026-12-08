@@ -268,7 +268,8 @@ internal class DefaultEarnVaultRepository @Inject constructor(
             .bind()
 
     private suspend fun readMarkets(): Either<EarnVaultError, Unit> = either {
-        val evmMarkets = bodyOf(api.getMarkets()).items.filter { it.chainFamily == EarnVaultChainFamilyDto.EVM }
+        val items = bodyOf(api.getMarkets()).items
+        val evmMarkets = items.filterNotNull().filter { it.chainFamily == EarnVaultChainFamilyDto.EVM }
         val converted = evmMarkets
             .mapNotNull { dto ->
                 runCatching { marketConverter.convert(dto) }
@@ -276,7 +277,7 @@ internal class DefaultEarnVaultRepository @Inject constructor(
                     .getOrNull()
             }
         // An empty list means "no markets", so a list nothing could be read from must not replace the previous one
-        if (evmMarkets.isNotEmpty() && converted.isEmpty()) {
+        if ((evmMarkets.isNotEmpty() || null in items) && converted.isEmpty()) {
             raise(EarnVaultError.Parsing(IllegalStateException("No Earn vault market could be read")))
         }
         markets.store(converted)

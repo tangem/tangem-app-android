@@ -181,6 +181,22 @@ internal class DefaultEarnVaultRepositoryTest {
     }
 
     @Test
+    fun `GIVEN every market undecodable WHEN updateMarkets THEN Parsing and previous list kept`() = runTest {
+        // Arrange
+        givenMarkets(createMarketDto(vaultId = "ok"))
+        val repository = createRepository()
+        repository.updateMarkets()
+        givenMarkets(null)
+
+        // Act
+        val result = repository.updateMarkets()
+
+        // Assert
+        assertThat(result.leftOrNull()).isInstanceOf(EarnVaultError.Parsing::class.java)
+        assertThat(repository.marketsFlow().first()).containsExactly(createMarket(vaultId = "ok"))
+    }
+
+    @Test
     fun `GIVEN empty market list WHEN updateMarkets THEN empty list stored`() = runTest {
         // Arrange
         givenMarkets()
@@ -1006,7 +1022,7 @@ internal class DefaultEarnVaultRepositoryTest {
         )
     }
 
-    private fun givenMarkets(vararg markets: EarnVaultMarketDto) {
+    private fun givenMarkets(vararg markets: EarnVaultMarketDto?) {
         coEvery { api.getMarkets() } returns ApiResponse.Success(EarnVaultMarketsResponse(items = markets.toList()))
     }
 
