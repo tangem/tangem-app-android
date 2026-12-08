@@ -4,6 +4,7 @@ import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
+import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting
 import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
 import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
@@ -20,13 +21,12 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
         held: PolymarketHeldOutcomes = PolymarketHeldOutcomes(),
         isMyBetsEnabled: Boolean = false,
         isMyBetsShown: Boolean = false,
+        game: PolymarketSportsState.Game? = null,
     ): PolymarketSoccerUM.Content {
         return PolymarketSoccerUM.Content(
             title = stringReference(event.title),
             league = stringReference(event.league.name),
-            kickoff = event.startTime?.let { startTime ->
-                stringReference(PolymarketEventFormatting.formatEasternDate(startTime.toString()))
-            },
+            kickoff = null,
             volume = stringReference(event.volume.formatPolymarketVolume()),
             change24h = PolymarketEventFormatting.transformChange24h(event.volume, event.volume24h),
             sports = event.sportsUM(game = null),
@@ -59,6 +59,6 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
             } else {
                 null
             },
-        )
+        ).withGame(event = event, game = game)
     }
 }

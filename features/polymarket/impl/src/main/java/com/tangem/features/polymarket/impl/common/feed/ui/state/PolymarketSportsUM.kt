@@ -10,7 +10,7 @@ internal data class PolymarketSportsUM(
     val homeScore: String?,
     val awayScore: String?,
     val period: String?,
-    val isLive: Boolean,
+    val isLiveBadgeShown: Boolean,
 ) {
     @Immutable
     data class Team(val name: TextReference, val logoUrl: String?)

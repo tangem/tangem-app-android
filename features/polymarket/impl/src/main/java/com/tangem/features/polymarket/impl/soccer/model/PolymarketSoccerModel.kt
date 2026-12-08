@@ -379,12 +379,10 @@ internal class PolymarketSoccerModel @Inject constructor(
             held = positions.state.value,
             isMyBetsEnabled = toggles.isPolymarketSportsEnabled,
             isMyBetsShown = myBetsSheet.isShown,
+            game = sportsGame,
         )
         if (content.myBets == null) myBetsSheet.close()
-        uiState.value = content.copy(
-            isDescriptionExpanded = isDescriptionExpanded,
-            sports = loaded.sportsUM(sportsGame),
-        ).withPrices(prices.state.value)
+        uiState.value = content.copy(isDescriptionExpanded = isDescriptionExpanded).withPrices(prices.state.value)
     }
 
     private fun updateSports(state: PolymarketSportsState) {
@@ -405,7 +403,7 @@ internal class PolymarketSoccerModel @Inject constructor(
             )
         }
         val content = uiState.value as? PolymarketSoccerUM.Content
-        if (content != null) uiState.value = content.copy(sports = loaded.sportsUM(game))
+        if (content != null) uiState.value = content.withGame(event = loaded, game = game)
         if (game?.isStale == true) staleReporter.report()
         val shouldRefresh = state.resnapshotRevision > resnapshotRevision || shouldRequestFinalSnapshot
         resnapshotRevision = state.resnapshotRevision

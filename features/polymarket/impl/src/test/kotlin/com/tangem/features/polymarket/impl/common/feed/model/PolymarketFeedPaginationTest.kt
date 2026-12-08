@@ -93,7 +93,7 @@ internal class PolymarketFeedPaginationTest {
 
             // Assert
             assertThat(finished?.homeScore).isEqualTo("2")
-            assertThat(finished?.isLive).isFalse()
+            assertThat(finished?.isLiveBadgeShown).isFalse()
             assertThat(refreshes).containsExactly(true to finished, true to finished)
             assertThat(seen).isNotEmpty()
             assertThat(seen.all { it == finished }).isTrue()
@@ -133,7 +133,7 @@ internal class PolymarketFeedPaginationTest {
             assertThat(emptyContent).isEqualTo(PolymarketFeedContentUM.Empty)
             assertThat(emptySubscriptions).isEqualTo(0)
             assertThat(controller.sports()?.homeScore).isEqualTo("1")
-            assertThat(controller.sports()?.isLive).isTrue()
+            assertThat(controller.sports()?.isLiveBadgeShown).isTrue()
             assertThat(frames.subscriptionCount.value).isEqualTo(1)
         }
 
@@ -159,7 +159,7 @@ internal class PolymarketFeedPaginationTest {
 
         // Assert
         assertThat(controller.sports()?.homeScore).isEqualTo("1")
-        assertThat(controller.sports()?.isLive).isTrue()
+        assertThat(controller.sports()?.isLiveBadgeShown).isTrue()
         verify { scores.observeLiveScores(setOf("22")) }
         assertThat(frames.subscriptionCount.value).isEqualTo(1)
     }

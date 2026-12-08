@@ -1022,7 +1022,7 @@ internal class PolymarketSoccerModelTest {
         runCurrent()
 
         // Assert
-        assertThat(content().sports.isLive).isFalse()
+        assertThat(content().sports.isLiveBadgeShown).isFalse()
         assertThat(content().cards).isSameInstanceAs(originalCards)
         assertThat(content().tabs).isSameInstanceAs(originalTabs)
         repeat(2) { advanceTimeBy(10_000); runCurrent() }
@@ -1075,8 +1075,33 @@ internal class PolymarketSoccerModelTest {
         runCurrent()
 
         // Assert
-        assertThat(content().sports.isLive).isTrue()
+        assertThat(content().sports.isLiveBadgeShown).isTrue()
         coVerify(exactly = 3) { getPrices(any(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a prematch REST match WHEN the socket game goes live without a score THEN kickoff is hidden`() = runTest {
+        // Arrange
+        val event = soccerEvent(emptyList()).copy(
+            score = null, isLive = false, period = null, startTime = Instant.parse("2026-11-12T20:00:00Z"),
+        )
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
+        val model = createModel()
+        model.onResume()
+        runCurrent()
+        val prematchKickoff = content().kickoff
+
+        // Act
+        sports.value = PolymarketSportsState(
+            mapOf("main" to soccerGame(event, ended = false).copy(score = null, period = "SUS")),
+        )
+        runCurrent()
+
+        // Assert
+        assertThat(prematchKickoff).isNotNull()
+        assertThat(content().kickoff).isNull()
+        assertThat(content().sports.isLiveBadgeShown).isFalse()
         model.onDestroy()
     }
 
