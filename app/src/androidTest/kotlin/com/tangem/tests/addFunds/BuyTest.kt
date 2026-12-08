@@ -2,6 +2,7 @@ package com.tangem.tests.addFunds
 
 import com.tangem.common.BaseTestCase
 import com.tangem.common.extensions.assertTextContainsSafe
+import com.tangem.common.extensions.clickAndWaitFor
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.domain.models.scan.ProductType
@@ -35,7 +36,13 @@ class BuyTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add Funds' button") {
-                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
+                onMainScreen {
+                    expandHeader()
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onAddFundsBottomSheet { userTokenWithTitle(token).assertIsDisplayed() } },
+                    )
+                }
             }
             step("Click on $token in Wallet list") {
                 onAddFundsBottomSheet { userTokenWithTitle(token).clickWithAssertion() }
