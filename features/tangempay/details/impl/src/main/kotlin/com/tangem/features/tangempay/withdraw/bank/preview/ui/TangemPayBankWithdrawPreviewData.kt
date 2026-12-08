@@ -300,7 +300,8 @@ internal object TangemPayBankWithdrawPreviewData {
         description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description),
         icon = TangemStatusIcon.Kind.Warning,
         onCloseClick = {},
-        onRetryClick = null,
+        onRetryClick = {},
+        retryText = resourceReference(R.string.alert_button_try_again),
         rows = transferRows,
     )
 }

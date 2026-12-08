@@ -1242,6 +1242,45 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             model.onDestroy()
         }
 
+        @Test
+        fun `GIVEN typed recipient rejected WHEN Try again tapped THEN its form reopens and Confirm shows it`() {
+            // Arrange
+            preparationReports(
+                CompletionState.CheckingRecipient,
+                CompletionState.Failed(PreviewFailure.RecipientRejected),
+            )
+            val model = createModel(draft = typedSepaDraft(), sourceAccount = EUR_ACCOUNT)
+
+            // Act
+            requireNotNull((model.uiState.value as Failed).onRetryClick).invoke()
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(TangemPayBankWithdrawInnerRoute.Edit(BankWithdrawEditTarget.RecipientDetails), any())
+            }
+            val shownValues = summary(model).recipientCards.flatMap(RecipientCardUM::rows).map { it.value }
+            assertThat(shownValues).containsAtLeast("Saburo", "Arasaka", "Night City")
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN Try again tapped WHEN Send tapped on Confirm THEN the recipient is checked again`() {
+            // Arrange
+            preparationReports(
+                CompletionState.CheckingRecipient,
+                CompletionState.Failed(PreviewFailure.RecipientRejected),
+            )
+            val model = createModel(draft = typedSepaDraft(), sourceAccount = EUR_ACCOUNT)
+            requireNotNull((model.uiState.value as Failed).onRetryClick).invoke()
+
+            // Act
+            summary(model).onSendClick()
+
+            // Assert
+            coVerify(exactly = 1) { completion.complete(typedSepaDraft(), any()) }
+            model.onDestroy()
+        }
+
         private fun preparationReports(vararg states: CompletionState) {
             coEvery { completion.prepare(any(), any()) } coAnswers {
                 states.forEach(secondArg<(CompletionState) -> Unit>())
@@ -1255,6 +1294,14 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             destination = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
             networkFee = BigDecimal("0.03"),
         )
+
+        private fun typedSepaDraft() = newSepaDraft().let { draft ->
+            draft.copy(
+                newRecipient = draft.newRecipient.copy(
+                    fields = draft.newRecipient.fields + (BankWithdrawFormField.Iban to "DE89 3704 0044 0532 0130 00"),
+                ),
+            )
+        }
     }
 
     data class CancelTransferModel(

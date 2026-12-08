@@ -349,7 +349,8 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description),
             icon = TangemStatusIcon.Kind.Warning,
             onCloseClick = callbacks.onCloseClick,
-            onRetryClick = null,
+            onRetryClick = callbacks.onFixRecipientClick.takeIf { draft.recipient == null },
+            retryText = resourceReference(R.string.alert_button_try_again),
             rows = createTransferRows(draft = draft, charge = charge),
         )
     }
@@ -375,6 +376,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         val onCloseClick: () -> Unit,
         val onSendClick: () -> Unit,
         val onRetryClick: () -> Unit,
+        val onFixRecipientClick: () -> Unit,
         val onEditClick: (BankWithdrawEditTarget) -> Unit,
         val onRailClick: () -> Unit,
         val onCheckLaterClick: () -> Unit,

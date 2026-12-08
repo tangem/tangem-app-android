@@ -160,7 +160,7 @@ private fun FailedScreen(state: TangemPayBankWithdrawPreviewUM.Failed, modifier:
                     TangemButton(
                         variant = TangemButton.Variant.Secondary,
                         size = TangemButton.Size.X12,
-                        text = resourceReference(R.string.common_retry),
+                        text = state.retryText,
                         onClick = onRetryClick,
                     )
                 }
