@@ -57,16 +57,29 @@ internal class DefaultEarnProjectionTest {
         }
 
         @Test
-        fun `GIVEN negative rate WHEN project THEN result equals the zero rate result`() {
+        fun `GIVEN negative rate WHEN project 1 year without top-up THEN total shrinks by the rate and earned is negative`() {
             // Arrange
-            val negative = DefaultEarnProjection(netRate = BigDecimal("-0.05"))
-            val zero = DefaultEarnProjection(netRate = BigDecimal.ZERO)
+            val projection = DefaultEarnProjection(netRate = BigDecimal("-0.12"))
 
             // Act
-            val actual = negative.project(INITIAL, TOP_UP, EarnHorizon.Year1)
+            val actual = projection.project(INITIAL, BigDecimal.ZERO, EarnHorizon.Year1)
 
             // Assert
-            assertThat(actual).isEqualTo(zero.project(INITIAL, TOP_UP, EarnHorizon.Year1))
+            assertThat(actual.total).isEqualTo(BigDecimal("2200.00"))
+            assertThat(actual.earned).isEqualTo(BigDecimal("-300.00"))
+        }
+
+        @Test
+        fun `GIVEN rate of minus 100 percent or below WHEN project 1 year THEN the balance is lost without failing`() {
+            // Arrange
+            val projection = DefaultEarnProjection(netRate = BigDecimal("-1.5"))
+
+            // Act
+            val actual = projection.project(INITIAL, BigDecimal.ZERO, EarnHorizon.Year1)
+
+            // Assert
+            assertThat(actual.total).isEqualTo(BigDecimal("0.00"))
+            assertThat(actual.earned).isEqualTo(BigDecimal("-2500.00"))
         }
 
         @Test
@@ -192,7 +205,7 @@ internal class DefaultEarnProjectionTest {
         private fun provideTestModels() = listOf(
             YearlyEstimateModel(name = "MAC-26", rate = "0.04675", amount = "800", expected = "37.40"),
             YearlyEstimateModel(name = "confirm amount", rate = "0.04675", amount = "2130.88", expected = "99.62"),
-            YearlyEstimateModel(name = "negative rate", rate = "-0.05", amount = "800", expected = "0.00"),
+            YearlyEstimateModel(name = "negative rate", rate = "-0.05", amount = "800", expected = "-40.00"),
         )
     }
 

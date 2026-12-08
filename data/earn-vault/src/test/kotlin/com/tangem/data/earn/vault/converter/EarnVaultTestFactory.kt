@@ -167,6 +167,7 @@ internal object EarnVaultTestFactory {
         expectedBy: String? = null,
         errorCode: EarnVaultTransactionErrorCodeDto? = null,
         settlementTxHash: String? = null,
+        withdrawMode: EarnVaultModeDto? = null,
     ) = EarnVaultTransactionDto(
         id = id,
         vaultId = "gteth",
@@ -182,5 +183,6 @@ internal object EarnVaultTestFactory {
         expectedBy = expectedBy,
         errorCode = errorCode,
         settlementTxHash = settlementTxHash,
+        withdrawMode = withdrawMode,
     )
 }

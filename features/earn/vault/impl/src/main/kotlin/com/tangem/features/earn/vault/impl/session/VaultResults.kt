@@ -30,6 +30,7 @@ import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.vault.impl.product.VaultTexts
 import com.tangem.features.earn.vault.impl.product.VaultUnwrapTexts
+import com.tangem.utils.StringsSigns
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
 
@@ -41,10 +42,12 @@ internal data class VaultDepositResultInfo(
     val rate: BigDecimal?,
 )
 
+/** @property isQueued the vault pays out later, an amount set at the settlement */
 internal data class VaultWithdrawalInfo(
     val expectedBy: Instant?,
     val fee: Fee,
     val period: TextReference,
+    val isQueued: Boolean = false,
 )
 
 /**
@@ -71,7 +74,14 @@ internal fun vaultWithdrawingResult(amount: BigDecimal, currency: CryptoCurrency
     EarnResult(
         title = resourceReference(
             id = R.string.earn_withdrawal_result_in_progress,
-            formatArgs = wrappedList(amount.format { crypto(currency) }),
+            formatArgs = wrappedList(
+                withdrawnAmountText(
+                    amount = amount,
+                    currency = currency,
+                    isQueued = info?.isQueued == true,
+                    isInProgress = true,
+                ),
+            ),
         ),
         subtitle = null,
         chip = null,
@@ -170,7 +180,12 @@ private fun EarnVaultTransaction.completedStatus(
         EarnTxStatus(
             status = TxInfo.TransactionStatus.Confirmed,
             detail = EarnStatusDetail.Received(received),
-            result = withdrawDoneResult(received, currency, context.withdrawal),
+            result = withdrawDoneResult(
+                amount = received,
+                currency = currency,
+                info = context.withdrawal,
+                isQueued = context.withdrawal?.isQueued ?: isQueued,
+            ),
         )
     }
     VaultOperation.Unwrap -> EarnTxStatus(
@@ -201,10 +216,17 @@ private fun goToYieldButton() =
 
 private fun goToTokenButton() = EarnResultButton(resourceReference(R.string.common_go_to_token), EarnFlowExit.ToToken)
 
-private fun withdrawDoneResult(amount: BigDecimal, currency: CryptoCurrency, info: VaultWithdrawalInfo?) = EarnResult(
+private fun withdrawDoneResult(
+    amount: BigDecimal,
+    currency: CryptoCurrency,
+    info: VaultWithdrawalInfo?,
+    isQueued: Boolean,
+) = EarnResult(
     title = resourceReference(
         id = R.string.earn_withdrawal_result_withdrawn,
-        formatArgs = wrappedList(amount.format { crypto(currency) }),
+        formatArgs = wrappedList(
+            withdrawnAmountText(amount = amount, currency = currency, isQueued = isQueued, isInProgress = false),
+        ),
     ),
     subtitle = null,
     chip = null,
@@ -214,6 +236,24 @@ private fun withdrawDoneResult(amount: BigDecimal, currency: CryptoCurrency, inf
     asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
     isExplorerShown = true,
 )
+
+/**
+ * A queued withdrawal of a coin is settled in its wrapped token, and its amount is known only at the settlement. A
+ * transaction without the session's context takes the mode the backend reported.
+ */
+private fun withdrawnAmountText(
+    amount: BigDecimal,
+    currency: CryptoCurrency,
+    isQueued: Boolean,
+    isInProgress: Boolean,
+): String {
+    val formatted = if (isQueued && currency is CryptoCurrency.Coin) {
+        amount.format { crypto(WRAPPED_SYMBOL, currency.decimals) }
+    } else {
+        amount.format { crypto(currency) }
+    }
+    return if (isQueued && isInProgress) "${StringsSigns.APPROXIMATE} $formatted" else formatted
+}
 
 private fun unwrapDoneResult(amount: BigDecimal, currency: CryptoCurrency) = EarnResult(
     title = VaultUnwrapTexts.unwrapped(

@@ -296,6 +296,25 @@ internal class EarnApyChartConverterTest {
     }
 
     @Test
+    fun `GIVEN average kept out of the header WHEN convert THEN the header shows only the current rate`() {
+        // Act
+        val actual = convert(history, params = params(isAverageInHeader = false))
+
+        // Assert
+        assertThat(actual.isAverageInHeader).isFalse()
+        assertThat(actual.average).isNotNull()
+    }
+
+    @Test
+    fun `GIVEN default params WHEN convert THEN the header shows the average`() {
+        // Act
+        val actual = convert(history, params = params())
+
+        // Assert
+        assertThat(actual.isAverageInHeader).isTrue()
+    }
+
+    @Test
     fun `GIVEN one point WHEN convert THEN one bar and no exception`() {
         // Act
         val actual = convert(history.copy(points = history.points.take(1)))
@@ -539,6 +558,7 @@ internal class EarnApyChartConverterTest {
         hasCalculator: Boolean = false,
         rate: EarnProductRate? = rate("0.055", EarnRateType.APY),
         rateType: EarnRateType = EarnRateType.APY,
+        isAverageInHeader: Boolean = true,
     ) = EarnApyChartComponent.Params(
         periods = periods,
         defaultPeriod = periods[2],
@@ -547,6 +567,7 @@ internal class EarnApyChartConverterTest {
         rateType = rateType,
         hasCalculator = hasCalculator,
         callback = callback,
+        isAverageInHeader = isAverageInHeader,
     )
 
     private fun rate(fraction: String, type: EarnRateType) = EarnProductRate(BigDecimal(fraction), type)

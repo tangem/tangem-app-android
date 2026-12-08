@@ -94,11 +94,14 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
         position != null -> EarnPositionState.Known(
             EarnPosition(
                 cryptoAmount = position.totalBalance,
-                earned = position.earned.takeUnless { position.isEarnedStale && !position.isStale },
+                // The backend may round a fresh position's earnings to a wei below zero
+                earned = position.earned.max(BigDecimal.ZERO)
+                    .takeUnless { position.isEarnedStale && !position.isStale },
                 description = null,
                 rows = emptyList(),
                 rewards = null,
                 freshness = freshness,
+                isEarnedShown = true,
             ),
         )
         positionState is VaultPositionState.Unknown -> EarnPositionState.Unknown

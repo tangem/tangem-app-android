@@ -25,6 +25,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.core.ui.utils.toTimeFormat
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.features.earn.api.ui.EarnRowUM
@@ -181,9 +182,7 @@ internal class EarnFlowConverter @Inject constructor() {
         amountFiat = appCurrency
             ?.let { getFiatReference(plan?.expectedAmount, status.value.fiatRate, it) }
             ?: TextReference.EMPTY,
-        amountCrypto = plan?.expectedAmount
-            ?.let { stringReference(it.format { crypto(status.currency, ignoreSymbolPosition = true) }) }
-            ?: TextReference.EMPTY,
+        amountCrypto = plan?.let { amountCryptoOf(it, status.currency) } ?: TextReference.EMPTY,
         rows = confirmRows(plan?.rows.orEmpty(), appCurrency, callbacks.onInfoClick),
         notice = plan?.notice ?: action.notice,
         notifications = notifications,
@@ -391,6 +390,13 @@ internal data class EarnFlowScreens(
     val resultCallbacks: EarnResultCallbacks,
     val onFeeReload: () -> Unit,
 )
+
+/** An estimated amount is settled later, so it is shown as approximate */
+private fun amountCryptoOf(plan: EarnPlan, currency: CryptoCurrency): TextReference {
+    val amount = plan.expectedAmount ?: return TextReference.EMPTY
+    val formatted = amount.format { crypto(currency, ignoreSymbolPosition = true) }
+    return stringReference(if (plan.isEstimate) "${StringsSigns.APPROXIMATE} $formatted" else formatted)
+}
 
 private val EarnFlowAction.isFromPosition: Boolean
     get() = (input as? EarnActionInput.Amount)?.source == EarnActionInput.Amount.Source.Position

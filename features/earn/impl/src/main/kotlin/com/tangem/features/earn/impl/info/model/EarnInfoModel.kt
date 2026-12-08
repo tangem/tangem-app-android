@@ -207,6 +207,8 @@ internal class EarnInfoModel @Inject constructor(
             reloads = chartReloads,
             hasCalculator = ready.projection != null,
             callback = this,
+            // The Info page labels the mean on the plot only, next to the current rate the header shows
+            isAverageInHeader = false,
         )
     }
 

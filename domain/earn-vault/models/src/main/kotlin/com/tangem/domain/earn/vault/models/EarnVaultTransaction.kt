@@ -6,6 +6,7 @@ import java.math.BigDecimal
 /**
  * @property txHash stays null on a gasless batch until the gasless service returns it
  * @property settlementTxHash the payout of a queued withdrawal, sent by the vault days after [txHash]
+ * @property isQueued the withdrawal is paid out later, by [settlementTxHash]
  */
 data class EarnVaultTransaction(
     val id: String,
@@ -19,6 +20,7 @@ data class EarnVaultTransaction(
     val expectedBy: Instant?,
     val completedAt: Instant?,
     val errorCode: EarnVaultTransactionErrorCode,
+    val isQueued: Boolean = false,
 )
 
 enum class EarnVaultTransactionType {
