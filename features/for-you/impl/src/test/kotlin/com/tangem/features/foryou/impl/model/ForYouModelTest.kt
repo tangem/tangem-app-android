@@ -1172,6 +1172,23 @@ internal class ForYouModelTest {
         }
 
         @Test
+        fun `GIVEN button toggle on and no indicator readings WHEN token clicked THEN outlook screen opens`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+            val currency = stubHeldToken(readings = emptyList())
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.clickAssetRow()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(tokenClicks).containsExactly(currency)
+            assertThat(marketDataClicks).isEmpty()
+        }
+
+        @Test
         fun `GIVEN button toggle on and response omits the symbol WHEN token clicked THEN outlook screen opens`() =
             runTest {
                 // Arrange

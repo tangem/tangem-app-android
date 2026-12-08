@@ -556,13 +556,14 @@ internal class ForYouModel @Inject constructor(
     }
 
     /**
-     * Readings that are not loaded yet or not enough are not "no outlook": the outlook screen explains them.
-     * A custom token has no market id, so Market data cannot open for it and the outlook screen stays.
+     * The backend calculates no outlook for the token (a stablecoin, say) when every reading is not available.
+     * Readings that are not loaded yet (none at all) or not enough are not "no outlook": the outlook screen explains
+     * them. A custom token has no market id, so Market data cannot open for it and the outlook screen stays.
      */
     private suspend fun hasNoOutlook(currency: CryptoCurrency): Boolean {
         if (currency.id.rawCurrencyId == null) return false
-        val indicators = getCoinIndicatorsUpdatesUseCase().first()[currency.symbol.uppercase()]
-        return indicators?.hasNoOutlook() == true
+        val indicators = getCoinIndicatorsUpdatesUseCase().first()[currency.symbol.uppercase()] ?: return false
+        return indicators.readings.isNotEmpty() && indicators.shouldHideBadge()
     }
 
     private fun onEarnOpportunitiesTokenClick(

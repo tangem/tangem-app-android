@@ -293,53 +293,6 @@ internal class CoinIndicatorsExtTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class HasNoOutlook {
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun hasNoOutlook(model: HideBadgeModel) {
-            // Arrange
-            val indicators = coinIndicators(readings = model.readings)
-
-            // Act
-            val actual = indicators.hasNoOutlook()
-
-            // Assert
-            assertThat(actual).isEqualTo(model.expectedHidden)
-        }
-
-        private fun provideTestModels() = listOf(
-            HideBadgeModel(
-                description = "no readings is a response that has not loaded, not a missing outlook",
-                readings = emptyList(),
-                expectedHidden = false,
-            ),
-            HideBadgeModel(
-                description = "all five indicators unavailable is a token without an outlook",
-                readings = Type.entries.map { reading(it, Timeframe.DAY, Signal.NOT_AVAILABLE) },
-                expectedHidden = true,
-            ),
-            HideBadgeModel(
-                description = "two loaded indicators with data keep the outlook",
-                readings = listOf(
-                    reading(Type.RSI, Timeframe.DAY, Signal.POSITIVE),
-                    reading(Type.MACD, Timeframe.DAY, Signal.NEUTRAL),
-                ),
-                expectedHidden = false,
-            ),
-            HideBadgeModel(
-                description = "an INSUFFICIENT_DATA reading keeps the outlook",
-                readings = listOf(
-                    reading(Type.RSI, Timeframe.DAY, Signal.INSUFFICIENT_DATA),
-                    reading(Type.MACD, Timeframe.DAY, Signal.NOT_AVAILABLE),
-                ),
-                expectedHidden = false,
-            ),
-        )
-    }
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class SentimentOutlook {
 
         @ParameterizedTest
