@@ -28,6 +28,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
+import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.awaitCancellation
@@ -217,20 +218,48 @@ internal class VaultMinDepositTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN selected fee WHEN of THEN minimum priced at that fee`(model: FeeModel) = runTest {
+        fun `GIVEN selected fee WHEN of THEN minimum priced at that fee for the supply gas`(model: FeeModel) = runTest {
             // Arrange
-            every { loadedValue.fiatRate } returns model.fiatRate
-            every { getSelectedAppCurrency.invokeOrDefault() } returns flowOf(model.appCurrency)
+            val nativeFee = slot<BigDecimal>()
+            coEvery { minAmount(userWalletId, loadedStatus, capture(nativeFee)) } returns BigDecimal("0.05").right()
 
             // Act
             val actual = minDeposit.of(userWalletId, currency, model.fee)
 
             // Assert
-            assertThat(actual).isEqualTo(model.expected)
+            assertThat(actual).isEqualTo(BigDecimal("0.05"))
+            assertThat(nativeFee.captured).isEqualToIgnoringScale(model.nativeFee)
         }
 
         @Test
-        fun `GIVEN no currency status WHEN of with fee THEN fee minimum alone`() = runTest {
+        fun `GIVEN dust above the fee minimum WHEN of with fee THEN dust minimum`() = runTest {
+            // Arrange
+            every { loadedValue.fiatRate } returns BigDecimal("2")
+            coEvery { minAmount(userWalletId, loadedStatus, any<BigDecimal>()) } returns BigDecimal("0.002").right()
+
+            // Act
+            val actual = minDeposit.of(userWalletId, currency, legacyFee)
+
+            // Assert
+            assertThat(actual).isEqualTo(BigDecimal("0.05"))
+        }
+
+        @Test
+        fun `GIVEN use case fails WHEN of with fee THEN null`() = runTest {
+            // Arrange
+            coEvery {
+                minAmount(userWalletId, loadedStatus, any<BigDecimal>())
+            } returns IllegalStateException("no rate").left()
+
+            // Act
+            val actual = minDeposit.of(userWalletId, currency, legacyFee)
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        @Test
+        fun `GIVEN no currency status WHEN of with fee THEN null`() = runTest {
             // Arrange
             stubStatus(accountStatusList, none())
 
@@ -238,19 +267,8 @@ internal class VaultMinDepositTest {
             val actual = minDeposit.of(userWalletId, currency, legacyFee)
 
             // Assert
-            assertThat(actual).isEqualTo(BigDecimal("0.04375"))
-        }
-
-        @Test
-        fun `GIVEN supplier never emits WHEN of with fee THEN fee minimum after timeout`() = runTest {
-            // Arrange
-            every { supplier(userWalletId) } returns flow { awaitCancellation() }
-
-            // Act
-            val actual = minDeposit.of(userWalletId, currency, legacyFee)
-
-            // Assert
-            assertThat(actual).isEqualTo(BigDecimal("0.04375"))
+            assertThat(actual).isNull()
+            coVerify(exactly = 0) { minAmount(any(), any(), any<BigDecimal>()) }
         }
 
         @Test
@@ -274,48 +292,20 @@ internal class VaultMinDepositTest {
         }
 
         private fun provideTestModels() = listOf(
-            // 350_000 gas * 4 gwei = 0.0014 ETH; * 1.25 / 0.04 = 0.04375
-            FeeModel(name = "legacy fee with an unknown rate", fee = legacyFee, expected = BigDecimal("0.04375")),
-            // 350_000 gas * 10 gwei = 0.0035 ETH; * 1.25 / 0.04 = 0.109375
-            FeeModel(name = "EIP-1559 fee priced at max fee", fee = eip1559Fee, expected = BigDecimal("0.109375")),
-            // dust 0.1 USD / 2000 = 0.00005 ETH, below the fee minimum
+            // 350_000 gas * 4 gwei
+            FeeModel(name = "legacy fee", fee = legacyFee, nativeFee = BigDecimal("0.0014")),
+            // 350_000 gas * 10 gwei
+            FeeModel(name = "EIP-1559 fee priced at max fee", fee = eip1559Fee, nativeFee = BigDecimal("0.0035")),
+            // 0.001 ETH over 240_000 gas, as the transaction builder derives a zero gas price
             FeeModel(
-                name = "dust below fee minimum",
-                fee = legacyFee,
-                fiatRate = BigDecimal("2000"),
-                expected = BigDecimal("0.04375"),
-            ),
-            // dust 0.1 USD / 1 = 0.1 ETH, above the fee minimum
-            FeeModel(
-                name = "dust above fee minimum",
-                fee = legacyFee,
-                fiatRate = BigDecimal.ONE,
-                expected = BigDecimal("0.1"),
-            ),
-            // dust of an unsupported app currency is the fee minimum itself
-            FeeModel(
-                name = "app currency without a dust floor",
-                fee = legacyFee,
-                fiatRate = BigDecimal.ONE,
-                appCurrency = AppCurrency(code = "JPY", name = "Japanese Yen", symbol = "¥"),
-                expected = BigDecimal("0.04375"),
-            ),
-            // 1 wei of gas price: 350_000 wei * 1.25 / 0.04 = 10_937_500 wei, kept at 18 decimals
-            FeeModel(
-                name = "tiny fee kept at currency decimals",
-                fee = legacyFee.copy(gasPrice = BigInteger.ONE),
-                expected = BigDecimal("0.0000000000109375"),
+                name = "legacy fee without a gas price",
+                fee = legacyFee.copy(gasPrice = BigInteger.ZERO),
+                nativeFee = BigDecimal("0.0014583333331"),
             ),
         )
     }
 
-    data class FeeModel(
-        val name: String,
-        val fee: Fee.Ethereum,
-        val expected: BigDecimal,
-        val fiatRate: BigDecimal = BigDecimal.ZERO,
-        val appCurrency: AppCurrency = AppCurrency.Default,
-    ) {
+    data class FeeModel(val name: String, val fee: Fee.Ethereum, val nativeFee: BigDecimal) {
         override fun toString(): String = name
     }
 

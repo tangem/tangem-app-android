@@ -48,6 +48,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultDepositPrepareBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultFeeModeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketsResponse
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionEntryDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultRegisterTransactionsBody
@@ -372,6 +373,27 @@ internal class DefaultEarnVaultRepositoryTest {
         assertThat(result).isEqualTo(EarnVaultError.Network(networkFailure).left())
         assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(previous)
     }
+
+    @Test
+    fun `GIVEN no position readable nor naming its market WHEN updatePositions THEN Parsing and previous kept`() =
+        runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
+            val repository = createRepository()
+            repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+            val previous = repository.positionsFlow(NETWORK, ADDRESS).first()
+            givenPositions(
+                EarnVaultPositionsResponse(items = listOf(EarnVaultPositionEntryDto.Malformed(market = null))),
+            )
+
+            // Act
+            val result = repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+
+            // Assert
+            assertThat(result.leftOrNull()).isInstanceOf(EarnVaultError.Parsing::class.java)
+            assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(previous)
+        }
 
     @Test
     fun `GIVEN read returned equal positions WHEN positionsFlow collected THEN every read emitted`() = runTest {

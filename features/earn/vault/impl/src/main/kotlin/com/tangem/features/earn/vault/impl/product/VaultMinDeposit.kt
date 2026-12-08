@@ -16,7 +16,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.yield.supply.YieldSupplyConst.YIELD_SUPPLY_EVM_CONSTANT_GAS_LIMIT
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetDustMinAmountUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyMinAmountUseCase
-import com.tangem.domain.yield.supply.yieldSupplyMinAmount
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
@@ -34,10 +33,26 @@ internal class VaultMinDeposit @Inject constructor(
 ) {
 
     /** Priced at the network's current fee, before the user picks one */
-    suspend fun of(userWalletId: UserWalletId, currency: CryptoCurrency): BigDecimal? {
+    suspend fun of(userWalletId: UserWalletId, currency: CryptoCurrency): BigDecimal? =
+        minimumOf(userWalletId, currency) { status -> minAmount(userWalletId, status) }
+
+    /** Priced at the [fee] the user picked */
+    suspend fun of(userWalletId: UserWalletId, currency: CryptoCurrency, fee: Fee.Ethereum): BigDecimal? {
+        val nativeFee = fee.withGasLimit(YIELD_SUPPLY_EVM_CONSTANT_GAS_LIMIT)?.amount?.value ?: run {
+            TangemLogger.e("Vault minimum deposit unavailable for ${currency.id.value}: fee $fee is not priced")
+            return null
+        }
+        return minimumOf(userWalletId, currency) { status -> minAmount(userWalletId, status, nativeFee) }
+    }
+
+    private suspend fun minimumOf(
+        userWalletId: UserWalletId,
+        currency: CryptoCurrency,
+        feeMinimum: suspend (CryptoCurrencyStatus) -> Either<Throwable, BigDecimal>,
+    ): BigDecimal? {
         val result = withTimeoutOrNull(VAULT_TIMEOUT) {
             statusOf(userWalletId, currency).flatMap { status ->
-                minAmount(userWalletId, status).map { feeMinimum -> withDust(feeMinimum, status) }
+                feeMinimum(status).map { minimum -> withDust(minimum, status) }
             }
         } ?: IllegalStateException("Timed out").left()
 
@@ -45,17 +60,6 @@ internal class VaultMinDeposit @Inject constructor(
             TangemLogger.e("Vault minimum deposit unavailable for ${currency.id.value}", error)
             null
         }
-    }
-
-    /** Priced at the [fee] the user picked; the dust floor is left out when the currency's rate is unknown */
-    suspend fun of(userWalletId: UserWalletId, currency: CryptoCurrency, fee: Fee.Ethereum): BigDecimal? {
-        val feeValue = fee.withGasLimit(YIELD_SUPPLY_EVM_CONSTANT_GAS_LIMIT)?.amount?.value ?: run {
-            TangemLogger.e("Vault minimum deposit unavailable for ${currency.id.value}: fee $fee is not priced")
-            return null
-        }
-        val feeMinimum = yieldSupplyMinAmount(fee = feeValue, decimals = currency.decimals)
-        val status = withTimeoutOrNull(VAULT_TIMEOUT) { statusOf(userWalletId, currency).getOrNull() }
-        return if (status != null) withDust(feeMinimum, status) else feeMinimum
     }
 
     private suspend fun withDust(feeMinimum: BigDecimal, status: CryptoCurrencyStatus): BigDecimal {

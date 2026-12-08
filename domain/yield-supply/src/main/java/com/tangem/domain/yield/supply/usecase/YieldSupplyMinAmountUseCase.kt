@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.Either.Companion.catch
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesProvider
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.quote.QuoteStatus
 import com.tangem.domain.models.wallet.UserWalletId
@@ -11,7 +12,6 @@ import com.tangem.domain.quotes.QuotesRepository
 import com.tangem.domain.transaction.FeeRepository
 import com.tangem.domain.yield.supply.YieldSupplyConst.YIELD_SUPPLY_EVM_CONSTANT_GAS_LIMIT
 import com.tangem.domain.yield.supply.fixFee
-import com.tangem.domain.yield.supply.yieldSupplyMinAmount
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -37,6 +37,28 @@ class YieldSupplyMinAmountUseCase(
     ): Either<Throwable, BigDecimal> = catch {
         val feeWithoutGas = feeRepository.getEthereumFeeWithoutGas(userWalletId, cryptoCurrencyStatus.currency)
 
+        minAmountOf(userWalletId, cryptoCurrencyStatus, isHeldOutsidePortfolio) { nativeCryptoCurrency ->
+            feeWithoutGas.fixFee(nativeCryptoCurrency, YIELD_SUPPLY_EVM_CONSTANT_GAS_LIMIT).amount.value
+                ?: error("Fee amount is missing")
+        }
+    }
+
+    /** The minimum at a [nativeFee] already priced for the supply gas, e.g. at the fee the user picked */
+    suspend operator fun invoke(
+        userWalletId: UserWalletId,
+        cryptoCurrencyStatus: CryptoCurrencyStatus,
+        nativeFee: BigDecimal,
+        isHeldOutsidePortfolio: Boolean = false,
+    ): Either<Throwable, BigDecimal> = catch {
+        minAmountOf(userWalletId, cryptoCurrencyStatus, isHeldOutsidePortfolio) { nativeFee }
+    }
+
+    private suspend fun minAmountOf(
+        userWalletId: UserWalletId,
+        cryptoCurrencyStatus: CryptoCurrencyStatus,
+        isHeldOutsidePortfolio: Boolean,
+        nativeFeeOf: (nativeCryptoCurrency: CryptoCurrency) -> BigDecimal,
+    ): BigDecimal {
         val fiatRate = cryptoCurrencyStatus.value.fiatRate ?: error("Fiat rate is missing")
         require(fiatRate > BigDecimal.ZERO) { "Fiat rate for token must be > 0" }
 
@@ -58,19 +80,23 @@ class YieldSupplyMinAmountUseCase(
             ?: error("Native fiat rate is missing")
         require(nativeFiatRate > BigDecimal.ZERO) { "Native fiat rate must be > 0" }
 
-        val nativeGas = feeWithoutGas.fixFee(
-            nativeCryptoCurrency,
-            YIELD_SUPPLY_EVM_CONSTANT_GAS_LIMIT,
-        )
-
         val rateRatio = nativeFiatRate.divide(
             fiatRate,
             cryptoCurrencyStatus.currency.decimals,
             RoundingMode.HALF_UP,
         )
 
-        val tokenValue = rateRatio.multiply(nativeGas.amount.value)
+        val tokenValue = rateRatio.multiply(nativeFeeOf(nativeCryptoCurrency))
 
-        yieldSupplyMinAmount(fee = tokenValue, decimals = cryptoCurrencyStatus.currency.decimals)
+        val feeBuffered = tokenValue.multiply(FEE_BUFFER_MULTIPLIER)
+
+        return feeBuffered
+            .divide(MAX_FEE_PERCENT, cryptoCurrencyStatus.currency.decimals, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+    }
+
+    private companion object {
+        val FEE_BUFFER_MULTIPLIER: BigDecimal = BigDecimal("1.25")
+        val MAX_FEE_PERCENT: BigDecimal = BigDecimal("0.04")
     }
 }

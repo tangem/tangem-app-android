@@ -116,6 +116,10 @@ internal class DefaultEarnVaultRepository @Inject constructor(
                 }
                 val response = bodyOf(api.getPositions(address = address, network = networkId, refresh = refresh))
                 val converted = positionsConverter.convert(EarnVaultPositionsConverter.Input(response, knownMarkets))
+                // Positions nothing could be read from must not replace the previous ones with a zero balance
+                if (response.items.isNotEmpty() && converted.items.isEmpty() && converted.unavailable.isEmpty()) {
+                    raise(EarnVaultError.Parsing(IllegalStateException("No Earn vault position could be read")))
+                }
                 positions.update { all ->
                     val merged = converted.keepingLastKnown(previous = all[key]?.positions)
                     all + (key to StoredPositions(positions = merged, readAt = currentTimeProvider.nowMillis()))
