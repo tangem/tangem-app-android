@@ -4,15 +4,14 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.features.onramp.deeplink.toContextualRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
-import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.components.fields.InputManager
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.marketing.ObserveDemandSurveyCompletedUseCase
 import com.tangem.domain.marketing.models.MarketingScreen
@@ -43,7 +42,6 @@ import com.tangem.features.onramp.main.entity.factory.OnrampOffersStateFactory
 import com.tangem.features.onramp.main.entity.factory.OnrampStateFactory
 import com.tangem.features.onramp.utils.sendOnrampErrorEvent
 import com.tangem.features.onramp.utils.sendProviderCalculatedEvent
-import com.tangem.features.onramp.utils.showDemoModeWarningIfNeeded
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -77,8 +75,7 @@ internal class OnrampMainComponentModel @Inject constructor(
     private val rampStateManager: RampStateManager,
     private val amountInputManager: InputManager,
     private val getOnrampOffersUseCase: GetOnrampOffersUseCase,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
-    private val messageSender: UiMessageSender,
+    private val demoModeGuard: DemoModeGuard,
     private val conciergeWaitlistListener: ConciergeWaitlistListener,
     private val observeDemandSurveyCompletedUseCase: ObserveDemandSurveyCompletedUseCase,
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
@@ -294,8 +291,7 @@ internal class OnrampMainComponentModel @Inject constructor(
             onrampOfferAdvantagesUM = onrampOfferAdvantagesUM,
             categoryUM = categoryUM,
         )
-        if (messageSender.showDemoModeWarningIfNeeded(userWallet, isDemoCardUseCase)) return
-        openRedirectPage(quote)
+        demoModeGuard.runUnlessDemo(userWallet) { openRedirectPage(quote) }
     }
 
     fun openRedirectPage(quote: OnrampProviderWithQuote.Data) {

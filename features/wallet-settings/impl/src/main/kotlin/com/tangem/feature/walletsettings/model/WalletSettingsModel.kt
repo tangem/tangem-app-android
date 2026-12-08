@@ -5,6 +5,7 @@ import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.OnOffState.Off
@@ -30,7 +31,6 @@ import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.cloudbackup.usecase.GetCloudBackupStateUseCase
 import com.tangem.domain.cloudbackup.usecase.GetCloudBackupStatusUseCase
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.jointaccount.polling.JointAccountPollingCoordinator
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountId
@@ -97,7 +97,7 @@ internal class WalletSettingsModel @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val trackingContextProxy: TrackingContextProxy,
     walletCardItemDelegateFactory: WalletCardItemDelegate.Factory,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
+    private val demoModeGuard: DemoModeGuard,
     getWalletNFTEnabledUseCase: GetWalletNFTEnabledUseCase,
     private val enableWalletNFTUseCase: EnableWalletNFTUseCase,
     private val disableWalletNFTUseCase: DisableWalletNFTUseCase,
@@ -418,11 +418,7 @@ internal class WalletSettingsModel @Inject constructor(
     }
 
     private fun onReferralClick(userWallet: UserWallet) {
-        if (userWallet is UserWallet.Cold && isDemoCardUseCase(userWallet.cardId)) {
-            messageSender.send(
-                DialogMessage(message = resourceReference(R.string.alert_demo_feature_disabled)),
-            )
-        } else {
+        demoModeGuard.runUnlessDemo(userWallet) {
             pushRoute(ReferralFeatureEntry(userWallet.walletId))
         }
     }

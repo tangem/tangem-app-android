@@ -22,6 +22,7 @@ import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.common.ui.backup.BackupErrorWarningSender
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.GlobalUiMessageSender
@@ -51,7 +52,6 @@ import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.dynamicaddresses.DynamicAddressesSupportedBlockchains
 import com.tangem.domain.dynamicaddresses.IsDynamicAddressesAvailableUseCase
 import com.tangem.domain.dynamicaddresses.IsXpubSupportedUseCase
@@ -158,7 +158,7 @@ internal class TokenDetailsModel @Inject constructor(
     private val getStakingAvailabilityUseCase: GetStakingAvailabilityUseCase,
     private val fetchStakingOptionsUseCase: FetchStakingOptionsUseCase,
     private val networkHasDerivationUseCase: NetworkHasDerivationUseCase,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
+    private val demoModeGuard: DemoModeGuard,
     private val backupErrorWarningSender: BackupErrorWarningSender,
     private val associateAssetUseCase: AssociateAssetUseCase,
     private val retryIncompleteTransactionUseCase: RetryIncompleteTransactionUseCase,
@@ -940,8 +940,8 @@ internal class TokenDetailsModel @Inject constructor(
             return
         }
 
-        showErrorIfDemoModeOrElse {
-            val status = cryptoCurrencyStatus ?: return@showErrorIfDemoModeOrElse
+        runUnlessDemo {
+            val status = cryptoCurrencyStatus ?: return@runUnlessDemo
 
             modelScope.launch {
                 offrampLauncher.launch(
@@ -1077,7 +1077,7 @@ internal class TokenDetailsModel @Inject constructor(
                 source = TokenScreenAnalyticsEvent.ButtonExplore.ExploreActionSource.Token,
             ),
         )
-        showErrorIfDemoModeOrElse(action = ::openExplorer)
+        runUnlessDemo(action = ::openExplorer)
     }
 
     private fun getAccountIndexOrNull(): Int? {
@@ -1112,16 +1112,12 @@ internal class TokenDetailsModel @Inject constructor(
         }
     }
 
-    private fun showErrorIfDemoModeOrElse(action: () -> Unit) {
-        if (userWallet is UserWallet.Cold && isDemoCardUseCase(cardId = userWallet.cardId)) {
-            bottomSheetNavigation.dismiss()
-
-            uiMessageSender.send(
-                message = SnackbarMessage(message = resourceReference(R.string.alert_demo_feature_disabled)),
-            )
-        } else {
-            action()
-        }
+    private fun runUnlessDemo(action: () -> Unit) {
+        demoModeGuard.runUnlessDemo(
+            userWallet = userWallet,
+            onBlocked = bottomSheetNavigation::dismiss,
+            action = action,
+        )
     }
 
     override fun onAddressTypeSelected(addressModel: AddressModel) {
