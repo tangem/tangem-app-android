@@ -1,7 +1,7 @@
 package com.tangem.features.feed.components.v2.blocks
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -96,10 +96,9 @@ internal class PredictionsBlockComponent(
 @Composable
 private fun PredictionsIcon() {
     FeedBlockIconBadge(background = PredictionAccountIcon.color) {
-        Icon(
+        Image(
             imageVector = PredictionAccountIcon.imageVector,
             contentDescription = null,
-            tint = PredictionAccountIcon.glyphTint,
             modifier = Modifier.requiredSize(48.dp),
         )
     }

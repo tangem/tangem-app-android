@@ -57,6 +57,7 @@ internal fun lightColors3() =
             transparent = TangemColors3.Bg.Transparent(
                 primary = TangemColorPalette.Opaque.Neutral95.`5`,
                 secondary = TangemColorPalette.Opaque.Neutral95.`10`,
+                fullscreen = Color(0x99F4F4F4),
                 onMaterial = TangemColors3.Bg.Transparent.OnMaterial(
                     primary = Color(0x99FFFFFF),
                     secondary = Color(0xCCFFFFFF),

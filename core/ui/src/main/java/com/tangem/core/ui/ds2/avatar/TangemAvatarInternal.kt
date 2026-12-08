@@ -42,8 +42,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_hands_12
 import com.tangem.core.ui.res.generated.icons.ic_user_20
 
-private const val ACCOUNT_GLYPH_ALPHA = 0.8f
-
 /**
  * Renders an avatar at already-resolved dimensions. Public callers go through `TangemAvatar(state, size)`;
  * this overload exists so a host that animates between two presets can pass interpolated [tokens].
@@ -96,7 +94,7 @@ private fun BoxScope.AvatarBody(state: TangemAvatar.UiState, tokens: AvatarToken
             }
             is AvatarAccountGlyph.Kind -> {
                 FilledBackground(color = glyph.kind.fillColor())
-                AccountKindGlyph(kind = glyph.kind, contentDescription = contentDescription)
+                AccountIllustration(imageVector = glyph.kind.icon(), contentDescription = contentDescription)
             }
         }
         is TangemAvatar.UiState.User -> if (state.initial == null) {
@@ -153,25 +151,11 @@ private fun BoxScope.AvatarBody(state: TangemAvatar.UiState, tokens: AvatarToken
 
 @Composable
 private fun BoxScope.AccountIllustration(imageVector: ImageVector, contentDescription: String?) {
-    Icon(
+    Image(
         imageVector = imageVector,
         contentDescription = contentDescription,
-        tint = TangemTheme.colors3.icon.staticDark.copy(alpha = ACCOUNT_GLYPH_ALPHA),
         modifier = Modifier.matchParentSize(),
     )
-}
-
-@Composable
-private fun BoxScope.AccountKindGlyph(kind: TangemAvatar.AccountKind, contentDescription: String?) {
-    if (kind.isTinted) {
-        AccountIllustration(imageVector = kind.icon(), contentDescription = contentDescription)
-    } else {
-        Image(
-            imageVector = kind.icon(),
-            contentDescription = contentDescription,
-            modifier = Modifier.matchParentSize(),
-        )
-    }
 }
 
 @Composable

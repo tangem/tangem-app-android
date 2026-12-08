@@ -80,6 +80,8 @@ function num(n) {
 //  • <mask> is only accepted with opaque white shapes, where it is equivalent to a clip path
 //    (Figma exports inside/outside strokes this way).
 //  • gradientTransform is limited to translate/rotate/uniform scale: a brush can't be skewed or stretched.
+//  • <use> is replaced by a copy of the shape it references, as SVG defines it (Figma exports inside strokes
+//    as a <use> plus a <mask> of another <use>); x/y/transform on it are not supported.
 
 const PRESENTATION_ATTRS = [
   'fill', 'fill-opacity', 'fill-rule', 'clip-rule',
@@ -98,6 +100,7 @@ const ELEMENT_ATTRS = {
   defs: ['id'],
   clipPath: ['id', 'clipPathUnits'],
   mask: ['id', 'fill', 'fill-opacity', 'fill-rule'],
+  use: ['xlink:href', 'href', ...PRESENTATION_ATTRS],
   linearGradient: ['id', 'gradientUnits', 'gradientTransform', 'x1', 'y1', 'x2', 'y2'],
   radialGradient: ['id', 'gradientUnits', 'gradientTransform', 'cx', 'cy', 'r'],
   stop: ['offset', 'stop-color', 'stop-opacity'],
@@ -106,6 +109,7 @@ const ELEMENT_ATTRS = {
 };
 
 const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse']);
+const USE_GROUP_ATTRS = ['opacity', 'clip-path', 'mask'];
 const NON_RENDERED = new Set(['defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'stop', 'title', 'desc']);
 const METADATA = new Set(['title', 'desc']);
 
@@ -151,6 +155,32 @@ function indexById(node, index = new Map()) {
   return index;
 }
 
+/**
+ * Replaces every <use> with a copy of the shape it references. The referenced shape's own attributes win over the
+ * ones <use> passes down, as in SVG; opacity, clip-path and mask apply to <use> as a group, which for one shape is
+ * the same as applying them to the shape, unless the shape has its own.
+ */
+function expandUses(node, defs) {
+  node.children = node.children.map((child) => {
+    if (child.name !== 'use') {
+      expandUses(child, defs);
+      return child;
+    }
+    const { 'xlink:href': xlinkHref, href = xlinkHref, ...useAttrs } = child.attrs;
+    const id = /^#(.+)$/.exec(href ?? '')?.[1];
+    const target = id != null ? defs.get(id) : null;
+    if (!target) throw new Error(`<use href="${href}"> must reference an element of this file`);
+    if (!SHAPES.has(target.name)) throw new Error(`<use> of <${target.name} id="${id}"> is not supported`);
+    const { id: _, ...targetAttrs } = target.attrs;
+    for (const name of USE_GROUP_ATTRS) {
+      if (useAttrs[name] != null && targetAttrs[name] != null) {
+        throw new Error(`<use href="${href}" ${name}> over a shape with its own ${name} is not supported`);
+      }
+    }
+    return { name: target.name, attrs: { ...useAttrs, ...targetAttrs }, children: [] };
+  });
+}
+
 /** Parse an SVG file into a normalized icon descriptor: a tree of paths and clipped groups. */
 function parseSvg(filePath) {
   const doc = parseXml(fs.readFileSync(filePath, 'utf8'));
@@ -171,6 +201,7 @@ function parseSvg(filePath) {
   if (!viewportW || !viewportH) throw new Error('Missing viewBox/width/height');
 
   const defs = indexById(doc);
+  expandUses(doc, defs);
   const rootCtx = { style: inheritStyle({}, svg.attrs), opacity: parseFloat(svg.attrs.opacity ?? '1') };
   const items = clipItems(collectItems(svg.children, rootCtx, defs), svg.attrs, defs);
   if (items.length === 0) throw new Error('No visible shapes found');

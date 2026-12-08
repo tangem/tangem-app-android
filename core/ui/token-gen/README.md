@@ -47,6 +47,7 @@ The build runs two scripts:
 
   Supported SVG subset — anything else **fails the build** instead of rendering differently from the design:
   - `<path>`, `<rect>`, `<circle>`, `<ellipse>` (`translate()` only on the last three); `<g>` without `transform`
+  - `<use>` of a shape in the same file, without `x`/`y`/`transform` (Figma's inside strokes)
   - presentation attributes `fill*`, `stroke*`, `opacity`, inherited from `<svg>`/`<g>` as in SVG;
     `<g opacity>` is pushed down into each child's alpha (exact while the children don't overlap)
   - `clip-path` → a clipped `group`; `<mask>` only with opaque white shapes, drawn as a clip
