@@ -7,9 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import com.tangem.common.ui.onboarding.OnboardingFooter
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
@@ -40,10 +40,10 @@ internal fun CollectiblesOnboardingFooter(
         Text(
             modifier = Modifier.fillMaxWidth(),
             text = resourceReference(
-                id = R.string.collectibles_welcome_legal_disclaimer,
+                id = R.string.collectibles_welcome_legal_disclaimer_v3,
                 formatArgs = wrappedList(
-                    termsLink(title = state.collectiblesTitle, onClick = state.onCollectiblesTermsClick),
                     termsLink(title = state.tangemTitle, onClick = state.onTangemTermsClick),
+                    termsLink(title = state.collectiblesTitle, onClick = state.onCollectiblesTermsClick),
                     termsLink(title = state.privacyTitle, onClick = state.onPrivacyNoticeClick),
                 ),
             ).resolveAnnotatedReference(),
@@ -66,11 +66,11 @@ internal fun CollectiblesOnboardingFooter(
 @Composable
 private fun termsLink(title: TextReference, onClick: () -> Unit): TextReference {
     val text = title.resolveReference()
-    val linkStyle = SpanStyle(color = TangemTheme.colors3.text.primary)
+    val linkStyles = TextLinkStyles(style = SpanStyle(color = TangemTheme.colors3.text.primary))
 
     return annotatedReference {
-        withLink(LinkAnnotation.Clickable(tag = text, linkInteractionListener = { onClick() })) {
-            withStyle(linkStyle) { append(text) }
+        withLink(LinkAnnotation.Clickable(tag = text, styles = linkStyles, linkInteractionListener = { onClick() })) {
+            append(text)
         }
     }
 }

@@ -508,13 +508,14 @@
   <string name="collectibles_welcome_faq_risks_question">What are the risks?</string>
   <string name="collectibles_welcome_faq_tap_answer">A one-time action: your card signs once to deploy a self-custodial spending account on Solana. That account only ever holds USDC for buying packs, which is what makes opening tapless. The cards you open are sent straight to your cold wallet, and selling or withdrawing always needs your card</string>
   <string name="collectibles_welcome_faq_tap_question">What happens when I tap my card?</string>
-  <string name="collectibles_welcome_legal_collector_crypt_terms">Collector Crypt T&amp;Cs</string>
+  <string name="collectibles_welcome_legal_collector_crypt_terms">Collector Crypt T&amp;C</string>
   <string name="collectibles_welcome_legal_collector_crypt_terms_v2">Collector Crypt Terms of Service</string>
   <string name="collectibles_welcome_legal_disclaimer">By continuing, you confirm that you have read and agree to the %1$s, %2$s and %3$s</string>
   <string name="collectibles_welcome_legal_disclaimer_v2">By tapping %1$s, you confirm that you are at least 18 years old and agree to the %2$s, including the %3$s that apply to the Gacha service. You also acknowledge the %4$s.</string>
+  <string name="collectibles_welcome_legal_disclaimer_v3">By creating Packs account, you agree to the %1$s, %2$s that apply to the Gacha service and acknowledge the %3$s.</string>
   <string name="collectibles_welcome_legal_privacy_notice">Privacy Notice</string>
   <string name="collectibles_welcome_legal_privacy_policy">Tangem Privacy Policy</string>
-  <string name="collectibles_welcome_legal_tangem_terms">Tangem T&amp;Cs</string>
+  <string name="collectibles_welcome_legal_tangem_terms">Tangem T&amp;C</string>
   <string name="collectibles_welcome_legal_tangem_terms_v2">Tangem Terms of Service</string>
   <string name="collectibles_welcome_reconnect_button">Reconnect</string>
   <string name="collectibles_welcome_reconnection_title">Reconnect Tangem Packs account</string>
@@ -2076,6 +2077,7 @@
   <string name="money_account_eur_main_status_dialog_accept_terms_notice_multiple">By tapping Agree, you allow Paera to share your verification data with MoonPay and accept the %1$s and %2$s</string>
   <string name="money_account_eur_main_status_dialog_accept_terms_title">Terms and data sharing</string>
   <string name="money_account_eur_main_status_dialog_not_started_description">Receive SEPA transfers with your own bank details. Separate balance, your card stays as it is. Ready in up to 2 days.</string>
+  <string name="money_account_eur_onboarding_success_title">EUR account is activating</string>
   <string name="money_account_eur_verified_description">We\'re opening your EUR account</string>
   <string name="money_account_main_details_button">Details</string>
   <string name="money_account_main_name">USD account</string>
