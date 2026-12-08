@@ -186,6 +186,7 @@ internal class TangemPayBankWithdrawComponent(
             draft = model.draft,
             options = params.options,
             isSavedAccountsLoaded = model.isSavedAccountsLoaded,
+            isResumedAmountLoaded = model.isResumedAmountLoaded,
             step = step,
             onContinue = { result ->
                 model.onAmountConfirmed(result)
