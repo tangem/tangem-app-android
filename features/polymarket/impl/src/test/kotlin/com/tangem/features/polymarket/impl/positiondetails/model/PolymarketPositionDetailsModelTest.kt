@@ -230,7 +230,8 @@ internal class PolymarketPositionDetailsModelTest {
     ) = runModelTest {
         // Arrange
         coEvery { repository.getPosition(addresses, position.id) } returns model.position.right()
-        coEvery { getEvent(any(), "event") } returns createEvent(markets = listOf(createMarket())).right()
+        coEvery { getEvent(any(), "event") } returns
+            createEvent(markets = listOf(createMarket(isAcceptingOrders = false))).right()
         val details = createModel()
         details.onResume()
         runCurrent()
@@ -1032,12 +1033,14 @@ internal class PolymarketPositionDetailsModelTest {
         value = PolymarketResolutionStatus::class,
         names = ["PENDING_RESOLUTION", "PROPOSED", "DISPUTED"],
     )
-    fun `GIVEN phase two and notice status WHEN loaded THEN Cash Out and Buy are disabled`(
+    fun `GIVEN phase two and notice status refusing orders WHEN loaded THEN Cash Out and Buy are disabled`(
         status: PolymarketResolutionStatus,
     ) = runModelTest {
         // Arrange
         coEvery { repository.getPosition(addresses, position.id) } returns
-            position.copy(resolutionStatus = status).right()
+            position.copy(resolutionStatus = status, isAcceptingOrders = false).right()
+        coEvery { getEvent(any(), "event") } returns
+            createEvent(markets = listOf(createMarket(isAcceptingOrders = false))).right()
         val model = createModel(isPhaseTwoEnabled = true)
 
         // Act
@@ -1045,6 +1048,7 @@ internal class PolymarketPositionDetailsModelTest {
         runCurrent()
 
         // Assert
+        assertThat(model.data().notice).isNotNull()
         assertThat(model.data().onClosePositionClick).isNull()
         assertThat(model.data().onBuyMoreClick).isNull()
     }
@@ -1052,14 +1056,67 @@ internal class PolymarketPositionDetailsModelTest {
     @ParameterizedTest
     @EnumSource(
         value = PolymarketResolutionStatus::class,
-        names = ["RESOLVED", "UNKNOWN"],
+        names = ["PENDING_RESOLUTION", "PROPOSED", "DISPUTED"],
     )
-    fun `GIVEN phase two and non-notice closed status WHEN tapped THEN market closed sheet opens`(
+    fun `GIVEN notice status while market accepts orders WHEN close and buy tapped THEN both open orders`(
         status: PolymarketResolutionStatus,
     ) = runModelTest {
         // Arrange
         coEvery { repository.getPosition(addresses, position.id) } returns
-            position.copy(resolutionStatus = status).right()
+            position.copy(resolutionStatus = status, isAcceptingOrders = true).right()
+        coEvery { getEvent(any(), "event") } returns
+            createEvent(markets = listOf(createMarket(isAcceptingOrders = true))).right()
+        val model = createModel(isPhaseTwoEnabled = true)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        requireNotNull(model.data().onClosePositionClick).invoke()
+        requireNotNull(model.data().onBuyMoreClick).invoke()
+
+        // Assert
+        assertThat(model.data().notice).isNotNull()
+        assertThat(model.uiState.value.isMarketClosedSheetShown).isFalse()
+        verify(exactly = 1) { router.push(any<PolymarketRoute.ClosePosition>(), any()) }
+        verify(exactly = 1) { router.push(any<PolymarketRoute.PlacePrediction>(), any()) }
+    }
+
+    @Test
+    fun `GIVEN phase two and notice status refusing orders while event loads WHEN loaded THEN Buy stays disabled`() =
+        runModelTest {
+            // Arrange
+            val event = CompletableDeferred<PolymarketEvent>()
+            coEvery { repository.getPosition(addresses, position.id) } returns
+                position.copy(resolutionStatus = PolymarketResolutionStatus.DISPUTED, isAcceptingOrders = false).right()
+            coEvery { getEvent(any(), "event") } coAnswers { event.await().right() }
+            val model = createModel(isPhaseTwoEnabled = true)
+
+            // Act
+            model.onResume()
+            runCurrent()
+            val buyWhileLoading = model.data().onBuyMoreClick
+            event.complete(createEvent(markets = listOf(createMarket(isAcceptingOrders = false))))
+            runCurrent()
+
+            // Assert
+            assertThat(buyWhileLoading).isNull()
+            assertThat(model.data().onBuyMoreClick).isNull()
+            assertThat(model.data().onClosePositionClick).isNull()
+        }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = PolymarketResolutionStatus::class,
+        names = ["RESOLVED", "UNKNOWN"],
+    )
+    fun `GIVEN phase two and non-notice status refusing orders WHEN tapped THEN market closed sheet opens`(
+        status: PolymarketResolutionStatus,
+    ) = runModelTest {
+        // Arrange
+        coEvery { repository.getPosition(addresses, position.id) } returns
+            position.copy(resolutionStatus = status, isAcceptingOrders = false).right()
+        coEvery { getEvent(any(), "event") } returns
+            createEvent(markets = listOf(createMarket(isAcceptingOrders = false))).right()
         val model = createModel(isPhaseTwoEnabled = true)
         model.onResume()
         runCurrent()
@@ -1412,17 +1469,24 @@ internal class PolymarketPositionDetailsModelTest {
         @JvmStatic
         fun provideClosedMarketModels() = listOf(
             ClosedMarketModel(
-                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.PENDING_RESOLUTION),
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.PENDING_RESOLUTION)
+                    .copy(isAcceptingOrders = false),
             ),
             ClosedMarketModel(
-                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.PROPOSED),
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.PROPOSED)
+                    .copy(isAcceptingOrders = false),
             ),
             ClosedMarketModel(
-                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.DISPUTED),
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.DISPUTED)
+                    .copy(isAcceptingOrders = false),
             ),
-            ClosedMarketModel(position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.UNKNOWN)),
             ClosedMarketModel(
-                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.RESOLVED),
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.UNKNOWN)
+                    .copy(isAcceptingOrders = false),
+            ),
+            ClosedMarketModel(
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.RESOLVED)
+                    .copy(isAcceptingOrders = false),
             ),
         )
 

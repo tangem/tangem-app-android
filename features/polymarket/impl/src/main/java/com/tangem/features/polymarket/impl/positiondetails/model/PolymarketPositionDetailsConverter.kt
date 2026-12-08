@@ -236,7 +236,7 @@ private val PolymarketPosition.Open.hasPayoutEstimate: Boolean
     get() = resolutionStatus != PolymarketResolutionStatus.RESOLVED && result == null && !isRedeemable
 
 internal val PolymarketPosition.Open.isMarketTradable: Boolean
-    get() = resolutionStatus == PolymarketResolutionStatus.OPEN && isAcceptingOrders
+    get() = isAcceptingOrders
 
 internal val PolymarketPosition.Open.canClosePosition: Boolean
     get() = marketId != null && size.signum() > 0

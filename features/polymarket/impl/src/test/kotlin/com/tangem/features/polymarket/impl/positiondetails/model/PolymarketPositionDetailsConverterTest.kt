@@ -81,7 +81,7 @@ internal class PolymarketPositionDetailsConverterTest {
         // Assert
         assertThat(actual.notice).isEqualTo(case.notice)
         assertThat(actual.information.status).isEqualTo(resourceReference(case.label))
-        assertThat(position.isMarketTradable).isEqualTo(case.isTradable)
+        assertThat(position.isMarketTradable).isTrue()
         assertThat(actual.metrics.priceChanges).isEqualTo(stringReference(case.expectedPriceChanges))
     }
 
@@ -370,7 +370,7 @@ internal class PolymarketPositionDetailsConverterTest {
     }
 
     private fun provideTestModels() = listOf(
-        StatusCase(PolymarketResolutionStatus.OPEN, null, R.string.prediction_positions_open, isTradable = true),
+        StatusCase(PolymarketResolutionStatus.OPEN, null, R.string.prediction_positions_open),
         StatusCase(
             PolymarketResolutionStatus.PENDING_RESOLUTION,
             Notice.Pending,
@@ -419,7 +419,6 @@ internal class PolymarketPositionDetailsConverterTest {
         val status: PolymarketResolutionStatus,
         val notice: Notice?,
         val label: Int,
-        val isTradable: Boolean = false,
         val result: PolymarketPositionResult? = null,
         val expectedPriceChanges: String = "0.1¢ → 99.9¢",
     )
