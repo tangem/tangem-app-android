@@ -6,7 +6,6 @@ import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_split_top_16
 import com.tangem.core.ui.res.generated.icons.ic_checkmark_16
@@ -15,18 +14,18 @@ import com.tangem.domain.polymarket.converter.PolymarketPositionStatusConverter
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionStatus
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
+import com.tangem.features.polymarket.impl.positions.ui.state.PolymarketPositionUM
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
 
-internal class PolymarketPositionBadgeConverter(private val shouldShowAmount: Boolean = true) :
-    Converter<PolymarketPosition, TangemBadgeUM?> {
+internal object PolymarketPositionBadgeConverter : Converter<PolymarketPosition, PolymarketPositionUM.Result?> {
 
-    override fun convert(value: PolymarketPosition): TangemBadgeUM? = when (value) {
+    override fun convert(value: PolymarketPosition): PolymarketPositionUM.Result? = when (value) {
         is PolymarketPosition.Open -> openBadge(value)
         is PolymarketPosition.Closed -> closedBadge(value)
     }
 
-    private fun openBadge(value: PolymarketPosition.Open): TangemBadgeUM? =
+    private fun openBadge(value: PolymarketPosition.Open): PolymarketPositionUM.Result? =
         when (PolymarketPositionStatusConverter.convert(value)) {
             PolymarketPositionStatus.WON -> badge(
                 label = R.string.prediction_positions_won,
@@ -55,7 +54,7 @@ internal class PolymarketPositionBadgeConverter(private val shouldShowAmount: Bo
             else -> null
         }
 
-    private fun closedBadge(value: PolymarketPosition.Closed): TangemBadgeUM =
+    private fun closedBadge(value: PolymarketPosition.Closed): PolymarketPositionUM.Result =
         when (PolymarketPositionStatusConverter.convert(value)) {
             PolymarketPositionStatus.WON -> badge(
                 label = R.string.prediction_positions_won,
@@ -95,18 +94,14 @@ internal class PolymarketPositionBadgeConverter(private val shouldShowAmount: Bo
         amount: BigDecimal? = null,
         icon: ImageVector? = null,
         variant: TangemBadge.Variant = TangemBadge.Variant.Tinted,
-    ) = TangemBadgeUM(
-        text = if (shouldShowAmount && amount != null) {
-            resourceReference(
-                R.string.prediction_positions_result_amount,
-                wrappedList(resourceReference(label), amount.abs().formatPolymarketMoney()),
-            )
-        } else {
-            resourceReference(label)
-        },
-        variant = variant,
-        status = status,
-        size = TangemBadge.Size.X6,
-        iconStart = icon?.let { TangemIconUM.Icon(imageVector = it) },
+    ) = PolymarketPositionUM.Result(
+        badge = TangemBadgeUM(
+            text = resourceReference(label),
+            variant = variant,
+            status = status,
+            size = TangemBadge.Size.X6,
+            iconStart = icon?.let { TangemIconUM.Icon(imageVector = it) },
+        ),
+        amount = amount?.abs()?.formatPolymarketMoney(),
     )
 }
