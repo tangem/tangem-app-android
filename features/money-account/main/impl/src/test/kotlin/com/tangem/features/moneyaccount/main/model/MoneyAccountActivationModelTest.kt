@@ -227,7 +227,7 @@ internal class MoneyAccountActivationModelTest {
             verify(exactly = 1) {
                 router.push(
                     TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
-                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD,
                     ),
                 )
             }
@@ -277,10 +277,23 @@ internal class MoneyAccountActivationModelTest {
         val activationModel = createModel()
 
         // Act
-        activationModel.uiState.value.onTermsClick()
+        activationModel.uiState.value.onTermsClick?.invoke()
 
         // Assert
         verify(exactly = 1) { urlOpener.openUrl(match { it.startsWith(TERMS_URL) }) }
+        activationModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN EUR currency WHEN model created THEN terms notice hidden`() = runTest {
+        // Arrange
+        val activationModel = createModel(currency = MoneyAccountCurrency.EUR)
+
+        // Act
+        val onTermsClick = activationModel.uiState.value.onTermsClick
+
+        // Assert
+        assertThat(onTermsClick).isNull()
         activationModel.onDestroy()
     }
 

@@ -244,7 +244,7 @@ internal class TangemPayGroupConverterTest {
     }
 
     @Test
-    fun `GIVEN active eur account WHEN convert THEN group balance hidden`() {
+    fun `GIVEN active eur account with usd rate WHEN convert THEN eur converted to usd and summed`() {
         // Arrange
         val converter = converter(expandedAccounts = emptySet())
 
@@ -253,7 +253,41 @@ internal class TangemPayGroupConverterTest {
             paymentStatus = paymentStatus(loadedValue(balance = BigDecimal("1545.35"))),
             moneyStatuses = listOf(
                 moneyStatus(activeValue(balance = BigDecimal("340.00"))),
-                moneyStatus(value = activeValue(balance = BigDecimal.TEN), currency = MoneyAccountCurrency.EUR),
+                moneyStatus(
+                    value = activeValue(balance = BigDecimal.TEN, fiatRateUSD = BigDecimal("1.15")),
+                    currency = MoneyAccountCurrency.EUR,
+                ),
+            ),
+            tangemPayMainUM = TangemPayMainUM.Loading,
+        ) as TangemPayGroupUM.Content
+
+        // Assert
+        assertThat(result).isEqualTo(
+            expectedContent(
+                balance = usd(BigDecimal("1896.85")),
+                isBalanceFlickering = false,
+                isExpanded = false,
+                onClick = result.onClick,
+                accountsCount = 3,
+            ),
+        )
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideMissingUsdRates")
+    fun `GIVEN active eur account without usd rate WHEN convert THEN group balance hidden`(fiatRateUSD: BigDecimal?) {
+        // Arrange
+        val converter = converter(expandedAccounts = emptySet())
+
+        // Act
+        val result = converter.convert(
+            paymentStatus = paymentStatus(loadedValue(balance = BigDecimal("1545.35"))),
+            moneyStatuses = listOf(
+                moneyStatus(activeValue(balance = BigDecimal("340.00"))),
+                moneyStatus(
+                    value = activeValue(balance = BigDecimal.TEN, fiatRateUSD = fiatRateUSD),
+                    currency = MoneyAccountCurrency.EUR,
+                ),
             ),
             tangemPayMainUM = TangemPayMainUM.Loading,
         ) as TangemPayGroupUM.Content
@@ -269,6 +303,8 @@ internal class TangemPayGroupConverterTest {
             ),
         )
     }
+
+    private fun provideMissingUsdRates() = listOf(null, BigDecimal.ZERO)
 
     @Test
     fun `GIVEN usd hidden and eur visible WHEN convert THEN group shown with eur only`() {
@@ -419,6 +455,7 @@ internal class TangemPayGroupConverterTest {
     private fun activeValue(
         balance: BigDecimal,
         isKycAdditionalInfoRequired: Boolean = false,
+        fiatRateUSD: BigDecimal? = null,
     ) = MoneyAccountStatusValue.Account.Active(
         source = StatusSource.ACTUAL,
         cryptoCurrency = mockk(relaxed = true),
@@ -427,6 +464,7 @@ internal class TangemPayGroupConverterTest {
             depositAddress = "0xdeposit",
             currencyCode = "USD",
             fiatRate = BigDecimal.ONE,
+            fiatRateUSD = fiatRateUSD,
         ),
         customerId = "customer",
         productInstanceId = "instance",

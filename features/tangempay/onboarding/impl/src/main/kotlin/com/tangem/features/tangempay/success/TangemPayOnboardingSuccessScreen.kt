@@ -31,15 +31,20 @@ internal fun TangemPayOnboardingSuccessScreen(
             TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY -> {
                 resourceReference(R.string.tangempay_onboarding_success_title)
             }
-            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT -> {
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD -> {
                 resourceReference(R.string.money_account_onboarding_success_title)
+            }
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_EUR -> {
+                resourceReference(R.string.money_account_eur_onboarding_success_title)
             }
         },
         description = when (product) {
             TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY -> {
                 resourceReference(R.string.tangempay_onboarding_success_description)
             }
-            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT -> {
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD,
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_EUR,
+            -> {
                 resourceReference(R.string.money_account_main_status_dialog_activating_description)
             }
         },

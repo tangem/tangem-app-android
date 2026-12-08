@@ -49,7 +49,8 @@ sealed interface TangemPayOnboardingFeatureEntry : FeatureEntry {
     ) : TangemPayOnboardingFeatureEntry {
         enum class Product {
             TANGEM_PAY,
-            MONEY_ACCOUNT,
+            MONEY_ACCOUNT_USD,
+            MONEY_ACCOUNT_EUR,
         }
     }
 }

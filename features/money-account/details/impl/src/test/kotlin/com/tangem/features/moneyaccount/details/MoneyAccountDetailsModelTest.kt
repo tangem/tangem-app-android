@@ -261,6 +261,30 @@ internal class MoneyAccountDetailsModelTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class YieldSupply {
+
+        @ParameterizedTest
+        @MethodSource("provideYieldSupplyModels")
+        fun `GIVEN active account WHEN loaded THEN yield supply is hosted only for the usd account`(
+            model: YieldSupplyModel,
+        ) = runTest {
+            // Act
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(detailsModel.uiState.value.yieldSupplyCurrency).isEqualTo(model.expectedCurrency)
+            detailsModel.onDestroy()
+        }
+
+        private fun provideYieldSupplyModels() = listOf(
+            YieldSupplyModel(currency = MoneyAccountCurrency.USD, expectedCurrency = token),
+            YieldSupplyModel(currency = MoneyAccountCurrency.EUR, expectedCurrency = null),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class PendingWithdrawals {
 
         @ParameterizedTest
@@ -1951,6 +1975,8 @@ internal class MoneyAccountDetailsModelTest {
     )
 
     data class AddFundsModel(val balance: MoneyAccountStatusValue.Balance?, val expectedDepositAddress: String?)
+
+    data class YieldSupplyModel(val currency: MoneyAccountCurrency, val expectedCurrency: CryptoCurrency.Token?)
 
     data class PendingWithdrawalsModel(val currency: MoneyAccountCurrency, val expectedProductInstanceId: String?)
 

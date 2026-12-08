@@ -138,7 +138,7 @@ private fun Footer(state: MoneyAccountActivationUM) {
                 onClick = state.onDismiss,
             )
         }
-        TermsNotice(onTermsClick = state.onTermsClick)
+        state.onTermsClick?.let { TermsNotice(onTermsClick = it) }
     }
 }
 
@@ -223,18 +223,22 @@ private fun MoneyAccountActivationBottomSheet_Eur_Preview() {
                     ),
                 ),
                 activateButtonText = resourceReference(R.string.common_get_started),
+                onTermsClick = null,
             ),
         )
     }
 }
 
-private fun previewState(header: MoneyAccountActivationUM.HeaderUM, activateButtonText: TextReference) =
-    MoneyAccountActivationUM(
-        header = header,
-        activateButtonText = activateButtonText,
-        isColdWallet = true,
-        isActivationInProgress = false,
-        onActivateClick = {},
-        onTermsClick = {},
-        onDismiss = {},
-    )
+private fun previewState(
+    header: MoneyAccountActivationUM.HeaderUM,
+    activateButtonText: TextReference,
+    onTermsClick: (() -> Unit)? = {},
+) = MoneyAccountActivationUM(
+    header = header,
+    activateButtonText = activateButtonText,
+    isColdWallet = true,
+    isActivationInProgress = false,
+    onActivateClick = {},
+    onTermsClick = onTermsClick,
+    onDismiss = {},
+)

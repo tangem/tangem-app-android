@@ -10,7 +10,7 @@ internal data class MoneyAccountActivationUM(
     val isColdWallet: Boolean,
     val isActivationInProgress: Boolean,
     val onActivateClick: () -> Unit,
-    val onTermsClick: () -> Unit,
+    val onTermsClick: (() -> Unit)?,
     val onDismiss: () -> Unit,
 ) {
 

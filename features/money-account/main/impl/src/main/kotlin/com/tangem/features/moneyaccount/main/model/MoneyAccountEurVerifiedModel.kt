@@ -66,10 +66,9 @@ internal class MoneyAccountEurVerifiedModel @Inject constructor(
                 .onRight { result ->
                     when (result) {
                         AccountIssueWalletSignResult.Signed -> {
-                            val money = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT
-                            router.replaceCurrent(
-                                TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(product = money),
-                            )
+                            val product =
+                                TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_EUR
+                            router.replaceCurrent(TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(product))
                         }
                         AccountIssueWalletSignResult.Cancelled -> {
                             uiState.update { it.copy(isActivationInProgress = false) }

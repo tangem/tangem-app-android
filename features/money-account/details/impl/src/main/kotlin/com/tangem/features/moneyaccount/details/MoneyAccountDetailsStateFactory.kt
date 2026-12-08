@@ -107,7 +107,7 @@ internal class MoneyAccountDetailsStateFactory(
                 )
             },
             txHistoryCurrency = account.cryptoCurrency,
-            yieldSupplyCurrency = account.cryptoCurrency,
+            yieldSupplyCurrency = account.cryptoCurrency.takeIf { accountCurrency == MoneyAccountCurrency.USD },
             pendingWithdrawalsProductInstanceId = (account as? MoneyAccountStatusValue.Account.Active)
                 ?.productInstanceId
                 ?.takeIf { accountCurrency == MoneyAccountCurrency.EUR },
