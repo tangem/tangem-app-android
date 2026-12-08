@@ -258,13 +258,18 @@ internal class MoneyAccountRowModel @Inject constructor(
     }
 
     private fun contactSupport(userWalletId: UserWalletId, customerId: String) {
-        val context = paySupportRouting.context(source = PaySupportSource.MONEY_ACCOUNT_FAILED, customerId = customerId)
+        val context = paySupportRouting.context(
+            source = PaySupportSource.MONEY_ACCOUNT_FAILED,
+            customerId = customerId,
+            moneyAccountCurrency = params.currency,
+        )
         analyticsEventHandler.send(context.toRequestSupportEvent())
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = customerId,
+                    currency = params.currency,
                 ),
                 paySupportContext = context,
             ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }

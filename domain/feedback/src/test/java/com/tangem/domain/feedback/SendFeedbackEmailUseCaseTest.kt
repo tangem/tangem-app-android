@@ -13,6 +13,7 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.feedback.repository.FeedbackRepository
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.test.core.ProvideTestModels
@@ -184,7 +185,7 @@ internal class SendFeedbackEmailUseCaseTest {
                 expectedAddress = "support@tangem.com",
             ),
             PayAddressModel(
-                type = FeedbackEmailType.TangemPay.MoneyAccountRequest(wallet, CUSTOMER_ID),
+                type = FeedbackEmailType.TangemPay.MoneyAccountRequest(wallet, CUSTOMER_ID, MoneyAccountCurrency.USD),
                 expectedAddress = "support@tangem.com",
             ),
             PayAddressModel(
