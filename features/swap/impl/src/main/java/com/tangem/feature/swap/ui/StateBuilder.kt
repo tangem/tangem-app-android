@@ -1242,6 +1242,7 @@ internal class StateBuilder(
         dataState: SwapProcessDataState,
         txUrl: String,
         onExploreClick: () -> Unit,
+        onStatusClick: () -> Unit,
     ): SwapStateHolder {
         val fromSwapCurrencyStatus = requireNotNull(dataState.fromSwapCurrencyStatus)
         val toSwapCurrencyStatus = requireNotNull(dataState.toSwapCurrencyStatus)
@@ -1258,7 +1259,7 @@ internal class StateBuilder(
                 txUrl = txUrl,
                 providerName = stringReference(providerState?.name.orEmpty()),
                 providerType = stringReference(providerState?.type.orEmpty()),
-                shouldShowStatusButton = false,
+                shouldShowStatusButton = providerState?.type == ExchangeProviderType.CEX.providerName,
                 isTransferMode = false,
                 providerIcon = providerState?.iconUrl.orEmpty(),
                 rate = providerState?.subtitle ?: TextReference.EMPTY,
@@ -1272,7 +1273,7 @@ internal class StateBuilder(
                 fromTokenIconState = iconStateConverter.convert(fromSwapCurrencyStatus.status),
                 toTokenIconState = iconStateConverter.convert(toSwapCurrencyStatus.status),
                 navigationUM = swapSuccessNavigation(txUrl = txUrl, exploreClick = onExploreClick),
-                onStatusButtonClick = {},
+                onStatusButtonClick = onStatusClick,
             ),
         )
     }
