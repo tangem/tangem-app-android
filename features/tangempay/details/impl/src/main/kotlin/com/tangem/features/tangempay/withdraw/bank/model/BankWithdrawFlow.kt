@@ -63,7 +63,8 @@ internal object BankWithdrawFlow {
         else -> steps(draft.entry)
     }
 
-    fun initialStep(entry: BankWithdrawEntry): TangemPayBankWithdrawInnerRoute = steps(entry).first()
+    fun initialStack(entry: BankWithdrawEntry): List<TangemPayBankWithdrawInnerRoute> =
+        if ((entry as? BankWithdrawEntry.Saved)?.resumedOrderId != null) SAVED_STEPS else listOf(steps(entry).first())
 
     fun nextStep(
         draft: BankWithdrawDraft,

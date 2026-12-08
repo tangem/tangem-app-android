@@ -103,7 +103,6 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
     private lateinit var draftFlow: MutableStateFlow<BankWithdrawDraft>
     private lateinit var optionsFlow: MutableStateFlow<BankWithdrawOptions>
     private lateinit var savedAccountsLoadedFlow: MutableStateFlow<Boolean>
-    private lateinit var resumedAmountLoadedFlow: MutableStateFlow<Boolean>
 
     @BeforeEach
     fun resetMocks() {
@@ -369,6 +368,34 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class NetworkFee {
+
+        @Test
+        fun `GIVEN amount step kept under Confirm WHEN not shown yet THEN no fee loaded and no screen reported`() {
+            // Act
+            val model = createModel(sourceAccount = moneyAccount, options = bankWithdrawOptions(), isVisible = false)
+
+            // Assert
+            coVerify(exactly = 0) { networkFeeLoader.load(any(), any()) }
+            verify(exactly = 0) { analytics.send(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN amount step kept under Confirm WHEN shown and shown again THEN fee loaded and screen reported once`() {
+            // Arrange
+            coEvery { networkFeeLoader.load(moneyAccount, any()) } returns NETWORK_FEE.right()
+            val model = createModel(sourceAccount = moneyAccount, options = bankWithdrawOptions(), isVisible = false)
+
+            // Act
+            model.onScreenVisibilityChanged(isVisible = true)
+            model.onScreenVisibilityChanged(isVisible = false)
+            model.onScreenVisibilityChanged(isVisible = true)
+
+            // Assert
+            coVerify(exactly = 1) { networkFeeLoader.load(moneyAccount, any()) }
+            verifySequence { analytics.send(MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.ACH)) }
+            model.onDestroy()
+        }
 
         @Test
         fun `GIVEN money account paying by SPEI WHEN max clicked THEN the most the balance covers with both fees`() {
@@ -995,141 +1022,6 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class ResumedOrder {
-
-        private val resumedDraft = BankWithdrawDraft(
-            entry = BankWithdrawEntry.Saved(bankAccountId = "acc-1", resumedOrderId = "order-1"),
-            recipient = bankAccount(),
-            amount = BigDecimal("500"),
-        )
-
-        @Test
-        fun `GIVEN resumed order whose kept amount still fits WHEN model created THEN it goes on to Confirm`() {
-            // Act
-            val model = createModel(draft = resumedDraft)
-
-            // Assert
-            val result = confirmed.single()
-            assertThat(result.amount).isEqualTo(BigDecimal("500"))
-            assertThat(result.source.token).isEqualTo(usdcPolygon)
-            assertThat(result.destination.rail).isEqualTo(BankRail.ACH)
-            model.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN resumed order whose kept amount is still looked up WHEN model created THEN loading and nothing passed`() {
-            // Act
-            val model = createModel(draft = resumedDraft.copy(amount = null), isResumedAmountLoaded = false)
-
-            // Assert
-            assertThat(model.uiState.value).isInstanceOf(TangemPayBankWithdrawAmountUM.Loading::class.java)
-            assertThat(confirmed).isEmpty()
-            model.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN resumed order whose kept amount is still looked up WHEN it arrives THEN it goes on to Confirm`() {
-            // Arrange
-            val model = createModel(draft = resumedDraft.copy(amount = null), isResumedAmountLoaded = false)
-
-            // Act
-            draftFlow.value = resumedDraft
-            resumedAmountLoadedFlow.value = true
-
-            // Assert
-            assertThat(confirmed.single().amount).isEqualTo(BigDecimal("500"))
-            model.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN resumed order whose recipient is still loading WHEN model created THEN loading and nothing passed`() {
-            // Act
-            val model = createModel(draft = resumedDraft.copy(recipient = null), isSavedAccountsLoaded = false)
-
-            // Assert
-            assertThat(model.uiState.value).isInstanceOf(TangemPayBankWithdrawAmountUM.Loading::class.java)
-            assertThat(confirmed).isEmpty()
-            model.onDestroy()
-        }
-
-        @ParameterizedTest
-        @MethodSource("stayingCases")
-        fun `GIVEN resumed order that cannot go on WHEN model created THEN the amount step stays`(model: StayingModel) {
-            // Arrange
-            coEvery { networkFeeLoader.load(any(), any()) } returns model.networkFee
-
-            // Act
-            val amountModel = createModel(draft = model.draft(resumedDraft), step = model.step)
-
-            // Assert
-            assertThat(confirmed).isEmpty()
-            assertThat(amountModel.uiState.value).isInstanceOf(model.expectedState)
-            amountModel.onDestroy()
-        }
-
-        private fun stayingCases() = listOf(
-            StayingModel(
-                name = "amount above the balance",
-                draft = { it.copy(amount = BigDecimal("5000")) },
-                expectedState = TangemPayBankWithdrawAmountUM.Content::class.java,
-            ),
-            StayingModel(
-                name = "no kept amount",
-                draft = { it.copy(amount = null) },
-                expectedState = TangemPayBankWithdrawAmountUM.Content::class.java,
-            ),
-            StayingModel(
-                name = "saved recipient not found",
-                draft = { it.copy(recipient = null) },
-                expectedState = TangemPayBankWithdrawAmountUM.Content::class.java,
-            ),
-            StayingModel(
-                name = "network fee unreachable",
-                networkFee = GetFeeError.UnknownError.left(),
-                expectedState = TangemPayBankWithdrawAmountUM.Unreachable::class.java,
-            ),
-            StayingModel(
-                name = "balance short of the network fee",
-                networkFee = GetFeeError.GaslessError.NotEnoughFunds.left(),
-                expectedState = TangemPayBankWithdrawAmountUM.Content::class.java,
-            ),
-            StayingModel(
-                name = "amount edited from Confirm",
-                step = TangemPayBankWithdrawInnerRoute.Edit(BankWithdrawEditTarget.Amount),
-                expectedState = TangemPayBankWithdrawAmountUM.Content::class.java,
-            ),
-        )
-
-        @Test
-        fun `GIVEN money account resumed order WHEN it goes on to Confirm THEN amount screen opened not sent`() {
-            // Act
-            val model = createModel(draft = resumedDraft, sourceAccount = moneyAccount, options = bankWithdrawOptions())
-
-            // Assert
-            assertThat(confirmed).hasSize(1)
-            verify(exactly = 0) { analytics.send(any()) }
-            model.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN money account resumed order WHEN the amount step stays THEN amount screen opened sent`() {
-            // Act
-            val model = createModel(
-                draft = resumedDraft.copy(amount = BigDecimal("5000")),
-                sourceAccount = moneyAccount,
-                options = bankWithdrawOptions(),
-            )
-
-            // Assert
-            verify(exactly = 1) {
-                analytics.send(MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.ACH))
-            }
-            model.onDestroy()
-        }
-    }
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Navigation {
 
         @Test
@@ -1742,12 +1634,11 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
         sourceAccount: BankWithdrawSourceAccount = paymentAccount,
         dispatchers: TestingCoroutineDispatcherProvider = this.dispatchers,
         isSavedAccountsLoaded: Boolean = true,
-        isResumedAmountLoaded: Boolean = true,
+        isVisible: Boolean = true,
     ): TangemPayBankWithdrawAmountModel {
         draftFlow = MutableStateFlow(draft)
         optionsFlow = MutableStateFlow(options)
         savedAccountsLoadedFlow = MutableStateFlow(isSavedAccountsLoaded)
-        resumedAmountLoadedFlow = MutableStateFlow(isResumedAmountLoaded)
         return TangemPayBankWithdrawAmountModel(
             paramsContainer = MutableParamsContainer(
                 TangemPayBankWithdrawAmountComponent.Params(
@@ -1755,7 +1646,6 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
                     draft = draftFlow,
                     options = optionsFlow,
                     isSavedAccountsLoaded = savedAccountsLoadedFlow,
-                    isResumedAmountLoaded = resumedAmountLoadedFlow,
                     step = step,
                     onContinue = confirmed::add,
                     onCloseFlow = onCloseFlow,
@@ -1767,21 +1657,11 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
             getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(isBalanceHidden) },
             networkFeeLoader = networkFeeLoader,
             urlOpener = urlOpener,
-        ).destroyAfterTest().also { it.onScreenVisibilityChanged(isVisible = true) }
+        ).destroyAfterTest().also { it.onScreenVisibilityChanged(isVisible = isVisible) }
     }
 
     private fun TangemPayBankWithdrawAmountModel.content(): TangemPayBankWithdrawAmountUM.Content =
         uiState.value as TangemPayBankWithdrawAmountUM.Content
-
-    data class StayingModel(
-        val name: String,
-        val draft: (BankWithdrawDraft) -> BankWithdrawDraft = { it },
-        val networkFee: Either<GetFeeError, BigDecimal> = BigDecimal.ZERO.right(),
-        val step: TangemPayBankWithdrawInnerRoute = TangemPayBankWithdrawInnerRoute.Amount,
-        val expectedState: Class<out TangemPayBankWithdrawAmountUM>,
-    ) {
-        override fun toString(): String = name
-    }
 
     data class ErrorHoldModel(val holdMillis: Long, val expectedEvents: Int)
 

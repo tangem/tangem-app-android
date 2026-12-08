@@ -54,6 +54,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.joda.time.DateTime
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -281,6 +282,48 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         assertThat(actual.transfer).isNotNull()
         assertThat(actual.recipientCards).isEmpty()
         assertThat(actual.isSendEnabled).isFalse()
+    }
+
+    @Test
+    fun `GIVEN resumed order whose recipient still loads WHEN create THEN transfer shown and recipient rows pending`() {
+        // Arrange
+        val draft = sepaDraft().copy(recipient = null)
+
+        // Act
+        val actual = factoryFor(account = EUR_ACCOUNT).create(draft = draft, state = PreviewState(isResuming = true))
+
+        // Assert
+        val summary = actual as Summary
+        assertThat(summary.transfer).isNotNull()
+        assertThat(summary.recipientCards).containsExactly(
+            pendingCard(BankWithdrawFormField.Iban),
+            pendingCard(
+                BankWithdrawFormField.FirstName,
+                BankWithdrawFormField.LastName,
+                BankWithdrawFormField.Country,
+                BankWithdrawFormField.Region,
+                BankWithdrawFormField.City,
+                BankWithdrawFormField.AddressLine1,
+                BankWithdrawFormField.PostalCode,
+            ),
+            pendingCard(BankWithdrawFormField.BankName),
+        ).inOrder()
+        assertThat(summary.isSendEnabled).isFalse()
+        assertThat(summary.deleteOrder).isNull()
+    }
+
+    @Test
+    fun `GIVEN resumed order with its recipient loaded WHEN resume not settled THEN Send and delete order wait`() {
+        // Act
+        val actual = factoryFor(account = EUR_ACCOUNT).create(
+            draft = sepaDraft(),
+            state = PreviewState(isResuming = true),
+        ) as Summary
+
+        // Assert
+        assertThat(actual.recipientCards.flatMap { it.rows }.all { it.value != null }).isTrue()
+        assertThat(actual.isSendEnabled).isFalse()
+        assertThat(actual.deleteOrder).isNull()
     }
 
     @Test
@@ -1423,6 +1466,11 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     private fun eurFactory() = factoryFor(account = EUR_ACCOUNT)
 
     private fun sepaDestination() = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")
+
+    private fun pendingCard(vararg fields: BankWithdrawFormField) = RecipientCardUM(
+        rows = fields.map { field -> DetailRowUM(label = field.label, value = null) }.toImmutableList(),
+        onClick = null,
+    )
 
     private fun sepaDraft() = savedDraft().copy(
         recipient = bankAccount(

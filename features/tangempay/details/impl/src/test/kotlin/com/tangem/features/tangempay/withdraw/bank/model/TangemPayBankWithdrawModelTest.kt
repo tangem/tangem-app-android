@@ -159,61 +159,95 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     }
 
     @Test
-    fun `GIVEN resumed order with a kept draft WHEN model created THEN its recipient and amount restored`() {
+    fun `GIVEN resumed order with a kept draft WHEN model created THEN its recipient, amount and fees restored`() {
         // Arrange
-        val saved = bankAccount(id = "acc-2")
-        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
-        coEvery { getBankAccountsUseCase(userWalletId, any()) } returns listOf(saved).right()
+        val saved = bankAccount(id = "acc-2", rail = BankRail.SEPA)
+        coEvery { getBankAccountsUseCase(userWalletId, any(), any()) } returns listOf(saved).right()
         coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns keptDraft()
 
         // Act
-        val model = createModel(entry)
+        val model = createResumedModel()
 
         // Assert
         assertThat(model.draft.value).isEqualTo(
-            BankWithdrawDraft(entry = entry, recipient = saved, amount = BigDecimal("500.00")),
+            BankWithdrawDraft(
+                entry = RESUMED_ENTRY,
+                recipient = saved,
+                amount = BigDecimal("500.00"),
+                source = bankWithdrawSource(),
+                destination = SEPA,
+                networkFee = BigDecimal("0.01"),
+            ),
         )
-        assertThat(model.isResumedAmountLoaded.value).isTrue()
         model.onDestroy()
     }
 
-    @Test
-    fun `GIVEN resumed order without a kept draft WHEN model created THEN the amount stays empty`() {
+    @ParameterizedTest
+    @MethodSource("provideResumeOutcomeModels")
+    fun `GIVEN resumed order WHEN saved accounts loaded THEN Confirm is kept only for a payable order`(
+        model: ResumeOutcomeModel,
+    ) {
         // Arrange
-        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
-        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns null
+        coEvery { getBankAccountsUseCase(userWalletId, any(), any()) } returns model.accounts.right()
+        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns model.kept
 
         // Act
-        val model = createModel(entry)
+        val wizard = createResumedModel()
 
         // Assert
-        assertThat(model.draft.value.amount).isNull()
-        assertThat(model.isResumedAmountLoaded.value).isTrue()
-        model.onDestroy()
+        assertThat(wizard.resumeState.value).isEqualTo(model.expected)
+        wizard.onDestroy()
     }
 
     @Test
-    fun `GIVEN resumed order whose kept draft is still looked up WHEN model created THEN its amount is not loaded`() {
+    fun `GIVEN saved accounts still loading WHEN resumed order kept THEN its amount shows while the resume waits`() {
         // Arrange
-        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
-        val lookup = CompletableDeferred<MoonpayWithdrawDraft?>()
-        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } coAnswers { lookup.await() }
+        val accounts = CompletableDeferred<List<BankAccount>>()
+        coEvery { getBankAccountsUseCase(userWalletId, any(), any()) } coAnswers { accounts.await().right() }
+        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns keptDraft()
 
         // Act
-        val model = createModel(entry)
+        val model = createResumedModel()
 
         // Assert
-        assertThat(model.isResumedAmountLoaded.value).isFalse()
+        assertThat(model.draft.value.amount).isEqualTo(BigDecimal("500.00"))
+        assertThat(model.resumeState.value).isEqualTo(ResumeState.LOADING)
         model.onDestroy()
     }
 
     @Test
-    fun `GIVEN saved entry without a resumed order WHEN model created THEN no amount is waited for`() {
+    fun `GIVEN resume in progress WHEN amount confirmed THEN the typed amount wins and the resume ends`() {
+        // Arrange
+        val accounts = CompletableDeferred<List<BankAccount>>()
+        coEvery { getBankAccountsUseCase(userWalletId, any(), any()) } coAnswers { accounts.await().right() }
+        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns keptDraft()
+        val model = createResumedModel()
+
+        // Act
+        model.onAmountConfirmed(
+            BankWithdrawAmountResult(
+                amount = BigDecimal("300"),
+                source = bankWithdrawSource(),
+                destination = SEPA,
+                networkFee = BigDecimal("0.02"),
+            ),
+        )
+        accounts.complete(emptyList())
+
+        // Assert
+        assertThat(model.draft.value.amount).isEqualTo(BigDecimal("300"))
+        assertThat(model.resumeState.value).isEqualTo(ResumeState.READY)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN saved entry without a resumed order WHEN model created THEN nothing is resumed`() {
         // Act
         val model = createModel(BankWithdrawEntry.Saved(bankAccountId = "acc-2"))
 
         // Assert
-        assertThat(model.isResumedAmountLoaded.value).isTrue()
+        assertThat(model.resumeState.value).isEqualTo(ResumeState.READY)
+        coVerify(exactly = 0) { moonpayWithdrawOrders.findDraft(any(), any()) }
         model.onDestroy()
     }
 
@@ -1072,10 +1106,40 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         moonpayWithdrawOrders = moonpayWithdrawOrders,
     )
 
-    private fun keptDraft() = MoonpayWithdrawDraft(
+    private fun createResumedModel(): TangemPayBankWithdrawModel = createModel(
+        entry = RESUMED_ENTRY,
+        sourceAccount = EUR_ACCOUNT,
+        options = bankWithdrawOptions(destinations = listOf(SEPA), currency = Currency.getInstance("EUR")),
+    )
+
+    private fun provideResumeOutcomeModels(): List<ResumeOutcomeModel> {
+        val recipient = bankAccount(id = "acc-2", rail = BankRail.SEPA)
+        return listOf(
+            ResumeOutcomeModel(kept = keptDraft(), accounts = listOf(recipient), expected = ResumeState.READY),
+            ResumeOutcomeModel(
+                kept = keptDraft(amount = BigDecimal("2325.00")),
+                accounts = listOf(recipient),
+                expected = ResumeState.FAILED,
+            ),
+            ResumeOutcomeModel(
+                kept = keptDraft(),
+                accounts = listOf(bankAccount(id = "acc-3", rail = BankRail.SEPA)),
+                expected = ResumeState.FAILED,
+            ),
+            ResumeOutcomeModel(kept = null, accounts = listOf(recipient), expected = ResumeState.FAILED),
+        )
+    }
+
+    internal data class ResumeOutcomeModel(
+        val kept: MoonpayWithdrawDraft?,
+        val accounts: List<BankAccount>,
+        val expected: ResumeState,
+    )
+
+    private fun keptDraft(amount: BigDecimal = BigDecimal("500.00")) = MoonpayWithdrawDraft(
         orderId = RESUMED_ORDER_ID,
         productInstanceId = "instance-eur",
-        amount = BigDecimal("500.00"),
+        amount = amount,
         railFee = BigDecimal("1.00"),
         networkFee = BigDecimal("0.01"),
         currency = "EUR",
@@ -1087,6 +1151,8 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
     private companion object {
         const val RESUMED_ORDER_ID = "order-1"
+        val RESUMED_ENTRY = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
+        val SEPA = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")
         val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(
             UserWalletId("011"),
             productInstanceId = "instance-1",

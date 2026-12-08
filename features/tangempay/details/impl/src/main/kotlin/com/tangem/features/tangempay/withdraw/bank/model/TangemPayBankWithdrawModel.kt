@@ -11,6 +11,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderRequest
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
+import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
@@ -26,9 +27,12 @@ import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWit
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.NewRecipientListener
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.coroutines.JobHolder
+import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -61,9 +65,10 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     val isSavedAccountsLoaded: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
-    /** True once the amount kept for a resumed order is looked up, found or not; at once without a resumed order. */
-    val isResumedAmountLoaded: StateFlow<Boolean>
-        field = MutableStateFlow(resumedOrderId() == null)
+    val resumeState: StateFlow<ResumeState>
+        field = MutableStateFlow(if (resumedOrderId() == null) ResumeState.READY else ResumeState.LOADING)
+
+    private val resumeJobHolder = JobHolder()
 
     val isSuccessShown: StateFlow<Boolean>
         field = MutableStateFlow(false)
@@ -91,7 +96,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     init {
         loadSavedAccounts()
         prefetchResidency()
-        restoreResumedAmount()
+        restoreResumedOrder()
     }
 
     fun onRecipientSelected(account: BankAccount) {
@@ -127,6 +132,8 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     }
 
     fun onAmountConfirmed(result: BankWithdrawAmountResult) {
+        resumeJobHolder.cancel()
+        resumeState.value = ResumeState.READY
         draft.update { current ->
             current.copy(
                 amount = result.amount,
@@ -188,15 +195,33 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
 
     private fun resumedOrderId(): String? = (params.entry as? BankWithdrawEntry.Saved)?.resumedOrderId
 
-    private fun restoreResumedAmount() {
+    private fun restoreResumedOrder() {
         val orderId = resumedOrderId() ?: return
         modelScope.launch {
             val kept = moonpayWithdrawOrders.findDraft(userWalletId = params.userWalletId, orderId = orderId)
             if (kept != null) {
-                draft.update { current -> if (current.amount == null) current.copy(amount = kept.amount) else current }
+                draft.update { it.restoredFrom(kept) }
+                isSavedAccountsLoaded.first { isLoaded -> isLoaded }
             }
-            isResumedAmountLoaded.value = true
-        }
+            resumeState.value = if (kept != null && draft.value.isCoveredByBalance()) {
+                ResumeState.READY
+            } else {
+                TangemLogger.withTag(TAG).i("Resumed order $orderId opens on the amount step")
+                ResumeState.FAILED
+            }
+        }.saveIn(resumeJobHolder)
+    }
+
+    private fun BankWithdrawDraft.restoredFrom(kept: MoonpayWithdrawDraft): BankWithdrawDraft = copy(
+        amount = kept.amount,
+        source = params.options.value.sources.firstOrNull(BankWithdrawSource::isAvailable),
+        networkFee = kept.networkFee,
+    )
+
+    private fun BankWithdrawDraft.isCoveredByBalance(): Boolean {
+        val total = scheduledCharge()?.total(networkFee) ?: return false
+        val balance = source?.fiatBalance ?: return false
+        return recipient != null && total <= balance
     }
 
     /** The wizard's address steps open two pickers; warming them here keeps the first tap instant. */

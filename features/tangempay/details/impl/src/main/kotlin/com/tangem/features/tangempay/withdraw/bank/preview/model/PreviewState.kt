@@ -16,6 +16,7 @@ internal data class PreviewState(
      * while the list loads; empty when it failed, which leaves the codes.
      */
     val countryNames: Map<String, String>? = emptyMap(),
+    val isResuming: Boolean = false,
 ) {
 
     val isSending: Boolean get() = completion == CompletionState.Sending
