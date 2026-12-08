@@ -1,5 +1,6 @@
 package com.tangem.features.earn.flow.impl.ui.state
 
+import androidx.compose.runtime.Immutable
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.TextReference
@@ -21,6 +22,7 @@ internal data class EarnConfirmUM(
     val isHoldToConfirm: Boolean = false,
 )
 
+@Immutable
 internal sealed interface EarnLegalUM {
 
     val onClick: (String) -> Unit
