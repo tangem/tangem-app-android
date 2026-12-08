@@ -155,6 +155,7 @@ internal abstract class YieldSupplyStartEarningModelTestBase : YieldSupplyAction
         ),
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         yieldSupplyTxHistoryUpdater = txHistoryUpdater,
+        jointRequestDelegate = jointRequestDelegate,
     )
 
     private fun actionUM(): YieldSupplyActionUM = YieldSupplyActionUM(
