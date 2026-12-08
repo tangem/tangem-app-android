@@ -7,7 +7,7 @@ import com.tangem.blockchainsdk.utils.ExcludedBlockchains
 import com.tangem.blockchainsdk.utils.getSupportedTransactionExtras
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.domain.card.common.extensions.canHandleToken
+import com.tangem.domain.card.common.extensions.blockchainSupport
 import com.tangem.domain.jointaccount.derivation.isJointAccountReservedPath
 import com.tangem.domain.models.account.DerivationIndex
 import com.tangem.domain.models.network.Network
@@ -52,10 +52,7 @@ class NetworkFactory @Inject constructor(
                 cardDerivationStyleProvider = userWallet.derivationStyleProvider,
                 accountIndex = accountIndex,
             ),
-            canHandleTokens = userWallet.canHandleToken(
-                blockchain = blockchain,
-                excludedBlockchains = excludedBlockchains,
-            ),
+            canHandleTokens = userWallet.blockchainSupport(excludedBlockchains).canHandleToken(blockchain),
             accountIndex = accountIndex,
         )
     }
@@ -73,10 +70,7 @@ class NetworkFactory @Inject constructor(
         return create(
             blockchain = blockchain,
             derivationPath = derivationPath,
-            canHandleTokens = userWallet.canHandleToken(
-                blockchain = blockchain,
-                excludedBlockchains = excludedBlockchains,
-            ),
+            canHandleTokens = userWallet.blockchainSupport(excludedBlockchains).canHandleToken(blockchain),
             shouldCheckChia = false,
         )
     }
@@ -92,10 +86,7 @@ class NetworkFactory @Inject constructor(
         return create(
             blockchain = blockchain,
             derivationPath = derivationPath,
-            canHandleTokens = userWallet.canHandleToken(
-                blockchain = blockchain,
-                excludedBlockchains = excludedBlockchains,
-            ),
+            canHandleTokens = userWallet.blockchainSupport(excludedBlockchains).canHandleToken(blockchain),
         )
     }
 

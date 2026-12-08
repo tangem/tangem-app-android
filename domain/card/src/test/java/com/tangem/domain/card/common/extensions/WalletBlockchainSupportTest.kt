@@ -16,6 +16,8 @@ import com.tangem.operations.attestation.Attestation
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.every
 import io.mockk.mockk
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.util.Date
@@ -26,15 +28,86 @@ internal class WalletBlockchainSupportTest {
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN wallet WHEN checking blockchains and tokens THEN supported ones are returned`(model: SupportModel) {
+        // Arrange
+        val blockchainSupport = model.wallet.blockchainSupport(model.excludedBlockchains)
+
         // Act
         val actual = SupportResult(
-            supported = model.wallet.supportedBlockchains(model.excludedBlockchains).filter { it in CHECKED }.toSet(),
-            blockchains = CHECKED.filter { model.wallet.canHandleBlockchain(it, model.excludedBlockchains) }.toSet(),
-            tokens = CHECKED.filter { model.wallet.canHandleToken(it, model.excludedBlockchains) }.toSet(),
+            supported = blockchainSupport.supportedBlockchains.filter { it in CHECKED }.toSet(),
+            blockchains = CHECKED.filter(blockchainSupport::canHandleBlockchain).toSet(),
+            tokens = CHECKED.filter(blockchainSupport::canHandleToken).toSet(),
         )
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
+    }
+
+    @Test
+    fun `GIVEN card without HD wallets WHEN canHandleToken THEN Robinhood, Igra and Arc are available`() {
+        // Arrange
+        val blockchainSupport = createColdWallet(
+            firmware = FIRMWARE_4_12,
+            curves = WALLET_1_CURVES,
+            isTangemWallet = true,
+        ).blockchainSupport(ExcludedBlockchains())
+
+        // Act
+        val actual = listOf(Blockchain.Robinhood, Blockchain.Igra, Blockchain.Arc)
+            .filter(blockchainSupport::canHandleToken)
+
+        // Assert
+        assertThat(actual).containsExactly(Blockchain.Robinhood, Blockchain.Igra, Blockchain.Arc)
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FirmwareFilter {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN card firmware WHEN supportedBlockchains THEN firmware-limited blockchains are filtered out`(
+            model: FirmwareModel,
+        ) {
+            // Act
+            val actual = model.wallet.blockchainSupport(ExcludedBlockchains()).supportedBlockchains
+
+            // Assert
+            assertThat(actual).containsAtLeastElementsIn(model.expectedContains)
+            assertThat(actual).containsNoneIn(model.expectedNotContains)
+        }
+
+        private fun provideTestModels() = listOf(
+            FirmwareModel(
+                description = "Wallet v3 (firmware 3.05d)",
+                wallet = createColdWallet(firmware = FIRMWARE_3_05, curves = listOf(EllipticCurve.Secp256k1)),
+                expectedContains = listOf(Blockchain.Ethereum, Blockchain.Robinhood, Blockchain.Igra, Blockchain.Arc),
+                expectedNotContains = listOf(Blockchain.Quai, Blockchain.Adi, Blockchain.SeiEvm),
+            ),
+            FirmwareModel(
+                description = "Multi White (firmware 4.12d)",
+                wallet = createColdWallet(firmware = FIRMWARE_4_12, curves = WALLET_1_CURVES, isTangemWallet = true),
+                expectedContains = listOf(Blockchain.Ethereum, Blockchain.Robinhood, Blockchain.Igra, Blockchain.Arc),
+                expectedNotContains = listOf(Blockchain.Quai, Blockchain.Adi, Blockchain.SeiEvm),
+            ),
+            FirmwareModel(
+                description = "Wallet 2.0 with HD wallets",
+                wallet = createColdWallet(firmware = FIRMWARE_6_33, curves = WALLET_2_CURVES, isTangemWallet = true),
+                expectedContains = listOf(
+                    Blockchain.Ethereum,
+                    Blockchain.Robinhood,
+                    Blockchain.Igra,
+                    Blockchain.Arc,
+                    Blockchain.Quai,
+                    Blockchain.Adi,
+                    Blockchain.SeiEvm,
+                ),
+                expectedNotContains = listOf(
+                    Blockchain.RobinhoodTestnet,
+                    Blockchain.IgraTestnet,
+                    Blockchain.ArcTestnet,
+                ),
+            ),
+        )
     }
 
     private fun provideTestModels() = listOf(
@@ -179,6 +252,15 @@ internal class WalletBlockchainSupportTest {
         val tokens: Set<Blockchain>,
     )
 
+    internal data class FirmwareModel(
+        val description: String,
+        val wallet: UserWallet,
+        val expectedContains: List<Blockchain>,
+        val expectedNotContains: List<Blockchain>,
+    ) {
+        override fun toString(): String = description
+    }
+
     private fun createExcludedBlockchains(vararg blockchains: Blockchain): ExcludedBlockchains = mockk {
         every { contains(any()) } answers { firstArg<Blockchain>() in blockchains }
     }
@@ -301,6 +383,7 @@ internal class WalletBlockchainSupportTest {
             EllipticCurve.Ed25519Slip0010,
         )
 
+        val FIRMWARE_3_05 = createFirmware(major = 3, minor = 5)
         val FIRMWARE_3_29 = createFirmware(major = 3, minor = 29)
         val FIRMWARE_4_12 = createFirmware(major = 4, minor = 12)
         val FIRMWARE_4_51 = createFirmware(major = 4, minor = 51)
