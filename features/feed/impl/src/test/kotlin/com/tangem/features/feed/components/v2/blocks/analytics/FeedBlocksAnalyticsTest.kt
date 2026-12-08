@@ -9,6 +9,7 @@ import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -72,45 +73,36 @@ internal class FeedBlocksAnalyticsTest {
     }
 
     @Test
-    fun `GIVEN full shtorka WHEN product card clicked THEN card and state reported`() {
+    fun `GIVEN full shtorka WHEN product card tapped THEN click reported before the card opens`() {
+        // Arrange
+        val open: () -> Unit = mockk(relaxed = true)
+
         // Act
-        analytics.onProductCardClicked(ProductCard.TangemPay)
+        analytics.onProductCardClick(blockKey = "predictions", open = open)
 
         // Assert
-        val event = capturedEvent()
-        assertThat(event.event).isEqualTo("Product Card Clicked")
-        assertThat(event.params).containsExactly(
-            "Product Card", "Tangem Pay",
-            "Shtorka State", "Full",
-        )
+        verifyOrder {
+            analyticsEventHandler.send(
+                match {
+                    it.id == "[Markets] Product Card Clicked" &&
+                        it.params == mapOf("Product Card" to "Predict", "Shtorka State" to "Full")
+                },
+            )
+            open()
+        }
     }
 
     @Test
-    fun `GIVEN full shtorka WHEN the Packs card clicked THEN Collectibles is reported`() {
+    fun `GIVEN a block that is no product card WHEN tapped THEN it opens without a click event`() {
+        // Arrange
+        val open: () -> Unit = mockk(relaxed = true)
+
         // Act
-        analytics.onProductCardClicked(ProductCard.Collectibles)
+        analytics.onProductCardClick(blockKey = "for_you", open = open)
 
         // Assert
-        val event = capturedEvent()
-        assertThat(event.id).isEqualTo("[Markets] Product Card Clicked")
-        assertThat(event.params).containsExactly(
-            "Product Card", "Collectibles",
-            "Shtorka State", "Full",
-        )
-    }
-
-    @Test
-    fun `GIVEN full shtorka WHEN the Packs card shown THEN Collectibles is reported`() {
-        // Act
-        analytics.onProductCardShown(ProductCard.Collectibles)
-
-        // Assert
-        val event = capturedEvent()
-        assertThat(event.id).isEqualTo("[Markets] Product Card Shown")
-        assertThat(event.params).containsExactly(
-            "Product Card", "Collectibles",
-            "Shtorka State", "Full",
-        )
+        verify(exactly = 1) { open() }
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
 
     @Test

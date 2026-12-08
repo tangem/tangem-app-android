@@ -52,6 +52,7 @@ internal enum class ProductCard(val value: String) {
     Earn("Earn"),
     ReferAFriend("Refer a Friend"),
     Collectibles("Collectibles"),
+    Predict("Predict"),
 }
 
 private const val PRODUCT_CARD = "Product Card"
