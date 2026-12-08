@@ -61,6 +61,10 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     val isSavedAccountsLoaded: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
+    /** True once the amount kept for a resumed order is looked up, found or not; at once without a resumed order. */
+    val isResumedAmountLoaded: StateFlow<Boolean>
+        field = MutableStateFlow(resumedOrderId() == null)
+
     val isSuccessShown: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
@@ -182,12 +186,16 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         return options.destinations.singleOrNull()
     }
 
+    private fun resumedOrderId(): String? = (params.entry as? BankWithdrawEntry.Saved)?.resumedOrderId
+
     private fun restoreResumedAmount() {
-        val orderId = (params.entry as? BankWithdrawEntry.Saved)?.resumedOrderId ?: return
+        val orderId = resumedOrderId() ?: return
         modelScope.launch {
             val kept = moonpayWithdrawOrders.findDraft(userWalletId = params.userWalletId, orderId = orderId)
-                ?: return@launch
-            draft.update { current -> if (current.amount == null) current.copy(amount = kept.amount) else current }
+            if (kept != null) {
+                draft.update { current -> if (current.amount == null) current.copy(amount = kept.amount) else current }
+            }
+            isResumedAmountLoaded.value = true
         }
     }
 

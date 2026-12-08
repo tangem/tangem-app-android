@@ -43,6 +43,7 @@ internal class TangemPayBankWithdrawAmountComponent(
         val draft: StateFlow<BankWithdrawDraft>,
         val options: StateFlow<BankWithdrawOptions>,
         val isSavedAccountsLoaded: StateFlow<Boolean>,
+        val isResumedAmountLoaded: StateFlow<Boolean>,
         val step: TangemPayBankWithdrawInnerRoute,
         val onContinue: (BankWithdrawAmountResult) -> Unit,
         val onCloseFlow: () -> Unit,

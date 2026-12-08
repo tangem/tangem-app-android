@@ -52,6 +52,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -172,6 +173,7 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         assertThat(model.draft.value).isEqualTo(
             BankWithdrawDraft(entry = entry, recipient = saved, amount = BigDecimal("500.00")),
         )
+        assertThat(model.isResumedAmountLoaded.value).isTrue()
         model.onDestroy()
     }
 
@@ -186,6 +188,32 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
         // Assert
         assertThat(model.draft.value.amount).isNull()
+        assertThat(model.isResumedAmountLoaded.value).isTrue()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN resumed order whose kept draft is still looked up WHEN model created THEN its amount is not loaded`() {
+        // Arrange
+        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
+        val lookup = CompletableDeferred<MoonpayWithdrawDraft?>()
+        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } coAnswers { lookup.await() }
+
+        // Act
+        val model = createModel(entry)
+
+        // Assert
+        assertThat(model.isResumedAmountLoaded.value).isFalse()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN saved entry without a resumed order WHEN model created THEN no amount is waited for`() {
+        // Act
+        val model = createModel(BankWithdrawEntry.Saved(bankAccountId = "acc-2"))
+
+        // Assert
+        assertThat(model.isResumedAmountLoaded.value).isTrue()
         model.onDestroy()
     }
 
