@@ -66,6 +66,11 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         bankWithdrawTransfer = bankWithdrawTransfer,
     )
 
+    override fun initialState(draft: BankWithdrawDraft): CompletionState {
+        val request = draft.toPayoutRequest() ?: return CompletionState.Idle
+        return if (readyOrderFor(request) == null) CompletionState.CheckingRecipient else CompletionState.Idle
+    }
+
     override suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
         val request = draft.toPayoutRequest() ?: return
         if (readyOrderFor(request) == null) {

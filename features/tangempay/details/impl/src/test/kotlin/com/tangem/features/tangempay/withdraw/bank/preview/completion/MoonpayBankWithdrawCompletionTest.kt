@@ -36,6 +36,7 @@ import com.tangem.domain.transaction.usecase.gasless.GetEvmTransactionExecutionU
 import com.tangem.domain.transaction.usecase.gasless.GetGaslessExecutorNonceUseCase
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.EURC_BASE
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransfer
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransferError
 import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
@@ -139,6 +140,70 @@ internal class MoonpayBankWithdrawCompletionTest {
         coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns emptyList<TangemPayOrder>().right()
         coEvery { getGaslessExecutorNonceUseCase(userWalletId, any(), any()) } returns EXECUTOR_NONCE.right()
         stubTransfer(result = TX_HASH.right(), isSigned = true)
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class InitialState {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN draft WHEN initial state THEN check only for a due order`(model: InitialStateModel) = runTest {
+            // Act
+            val state = createCompletion().initialState(model.draft)
+
+            // Assert
+            assertThat(state).isEqualTo(model.expected)
+        }
+
+        @Test
+        fun `GIVEN order ready for the recipient WHEN initial state THEN idle`() = runTest {
+            // Arrange
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+
+            // Act
+            val state = completion.initialState(draft)
+
+            // Assert
+            assertThat(state).isEqualTo(CompletionState.Idle)
+        }
+
+        @Test
+        fun `GIVEN order ready for another recipient WHEN initial state THEN recipient check`() = runTest {
+            // Arrange
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+
+            // Act
+            val state = completion.initialState(newRecipientDraft)
+
+            // Assert
+            assertThat(state).isEqualTo(CompletionState.CheckingRecipient)
+        }
+
+        private fun provideTestModels() = listOf(
+            InitialStateModel(
+                name = "new recipient",
+                draft = newRecipientDraft,
+                expected = CompletionState.CheckingRecipient,
+            ),
+            InitialStateModel(
+                name = "saved recipient",
+                draft = draft,
+                expected = CompletionState.CheckingRecipient,
+            ),
+            InitialStateModel(
+                name = "resumed order",
+                draft = resumedDraft,
+                expected = CompletionState.CheckingRecipient,
+            ),
+            InitialStateModel(
+                name = "no destination",
+                draft = draft.copy(destination = null),
+                expected = CompletionState.Idle,
+            ),
+        )
     }
 
     @Nested
@@ -1169,6 +1234,14 @@ internal class MoonpayBankWithdrawCompletionTest {
         feeCurrency = "EUR",
         fixedFeeAmount = fixedFeeAmount,
     )
+
+    internal data class InitialStateModel(
+        val name: String,
+        val draft: BankWithdrawDraft,
+        val expected: CompletionState,
+    ) {
+        override fun toString(): String = name
+    }
 
     internal data class CanceledModel(val errorCode: String?)
 
