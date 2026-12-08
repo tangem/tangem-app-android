@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultCollectiblesOwnerDeriverTest {
@@ -325,6 +326,47 @@ internal class DefaultCollectiblesOwnerDeriverTest {
             // Assert
             assertThat(result).isNull()
         }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class CanDeriveOwner {
+
+        @ParameterizedTest
+        @MethodSource("provideCanDeriveOwnerModels")
+        fun `GIVEN a wallet WHEN canDeriveOwner THEN tells whether it can hold the owner key`(
+            model: CanDeriveOwnerModel,
+        ) {
+            // Act
+            val actual = deriver.canDeriveOwner(model.wallet())
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideCanDeriveOwnerModels() = listOf(
+            CanDeriveOwnerModel(name = "cold wallet with HD and a Solana key", wallet = { coldWallet() }, expected = true),
+            CanDeriveOwnerModel(
+                name = "cold firmware without HD",
+                wallet = { coldWallet(firmwareSupportsHd = false) },
+                expected = false,
+            ),
+            CanDeriveOwnerModel(
+                name = "cold wallet without a Solana key",
+                wallet = { coldWallet(hasEdWallet = false) },
+                expected = false,
+            ),
+            CanDeriveOwnerModel(name = "hot wallet with a Solana key", wallet = { hotWallet() }, expected = true),
+            CanDeriveOwnerModel(
+                name = "hot wallet without a Solana key",
+                wallet = { hotWallet(hasEdWallet = false) },
+                expected = false,
+            ),
+        )
+    }
+
+    class CanDeriveOwnerModel(val name: String, val wallet: () -> UserWallet, val expected: Boolean) {
+        override fun toString(): String = name
     }
 
     internal data class DerivationFailureModel(

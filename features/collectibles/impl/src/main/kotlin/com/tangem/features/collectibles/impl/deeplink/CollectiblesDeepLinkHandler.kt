@@ -9,6 +9,7 @@ import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorRequester
 import com.tangem.features.wallet.WalletFeatureEntry
@@ -61,6 +62,7 @@ internal class CollectiblesDeepLinkHandler @Inject constructor(
 
     private suspend fun pickWallet(enterable: Set<UserWalletId>): UserWalletId? {
         val request = PortfolioSelectorRequester.Request(
+            fetcherMode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true),
             settings = PortfolioSelectorComponent.Settings(isWalletSelectionOnly = true, isDs3Modal = true),
             isEnabled = { wallet, _ -> wallet.walletId in enterable },
         )

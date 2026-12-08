@@ -1,5 +1,6 @@
 package com.tangem.domain.collectibles.usecase
 
+import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerDeriver
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -26,20 +27,23 @@ private val ENTRY_READ_TIMEOUT = 7.seconds
  * Which wallet the collectibles open on, and whether on onboarding.
  *
  * A locked wallet is never offered, even when it holds an account: its accounts cannot be read until it is
- * unlocked. A wallet whose account waits for the address sync ([CollectiblesAccountStatusValue.MissedDerivation])
- * is offered disabled, since the owner key is not on this device yet.
+ * unlocked. Neither is one that cannot hold the owner key ([CollectiblesOwnerDeriver.canDeriveOwner]).
+ *
+ * A wallet whose account waits for the address sync ([CollectiblesAccountStatusValue.MissedDerivation]) cannot be
+ * entered, since the owner key is not on this device yet: it is never opened and does not count as a choice.
  */
 class GetCollectiblesEntryUseCase @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier,
     private val collectiblesAccountRepository: CollectiblesAccountRepository,
+    private val collectiblesOwnerDeriver: CollectiblesOwnerDeriver,
 ) {
 
     /** [preferredWalletId] is opened without a choice when it can be entered, and ignored otherwise. */
     suspend operator fun invoke(preferredWalletId: UserWalletId? = null): Entry {
         val statuses = coroutineScope {
             userWalletsListRepository.userWalletsSync()
-                .filter { it.isEligible() }
+                .filter(::isEligible)
                 .map { wallet -> async { readStatus(wallet.walletId)?.let { status -> wallet.walletId to status } } }
                 .awaitAll()
                 .filterNotNull()
@@ -57,10 +61,14 @@ class GetCollectiblesEntryUseCase @Inject constructor(
 
         return options.firstOrNull { it.userWalletId == preferredWalletId } ?: when {
             options.isEmpty() -> Entry.None
-            statuses.size == 1 -> options.single()
+            options.size == 1 -> options.single()
             else -> Entry.ChooseWallet(options = options)
         }
     }
+
+    /** Whether [userWallet] is considered at all; its account status then decides whether it can be entered. */
+    fun isEligible(userWallet: UserWallet): Boolean = !userWallet.isLocked && userWallet.isMultiCurrency &&
+        collectiblesOwnerDeriver.canDeriveOwner(userWallet)
 
     private suspend fun readStatus(userWalletId: UserWalletId): CollectiblesAccountStatusValue? {
         return withTimeoutOrNull(ENTRY_READ_TIMEOUT) {
@@ -78,8 +86,6 @@ class GetCollectiblesEntryUseCase @Inject constructor(
             record?.takeIf { status is CollectiblesAccountStatusValue.Loading && it.isAccountCreated } ?: status
         }
     }
-
-    private fun UserWallet.isEligible(): Boolean = !isLocked && isMultiCurrency
 
     sealed interface Entry {
 
