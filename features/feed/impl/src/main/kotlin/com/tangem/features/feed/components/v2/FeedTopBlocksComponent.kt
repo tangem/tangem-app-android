@@ -10,13 +10,14 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.feature.walletsettings.component.AddAccountTypeComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.feed.components.v2.blocks.*
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedProductCardsByBlockKey
 import com.tangem.features.feed.components.v2.blocks.analytics.shownProductCards
-import com.tangem.features.feed.components.v2.blocks.order.FeedTopBlocksOrderModel
+import com.tangem.features.feed.components.v2.blocks.order.FeedTopBlocksSessionModel
 import com.tangem.features.feed.components.v2.blocks.order.leadingProductCardOnceSeen
 import com.tangem.features.feed.ui.v2.FeedTopBlocksContent
 import kotlinx.collections.immutable.ImmutableList
@@ -42,7 +43,7 @@ import kotlinx.coroutines.flow.take
  *
  * Order is the declaration order of [blocks] — a host decision, like `FeedTabsOrder` for the tabs — except for the
  * product cards (Pay, Earn, Predict, Packs, Referral), which follow it shifted to start after the card the previous
- * session led with (see [FeedTopBlocksOrderModel]).
+ * session led with (see [FeedTopBlocksSessionModel]).
  */
 @Stable
 internal class FeedTopBlocksComponent(
@@ -54,10 +55,16 @@ internal class FeedTopBlocksComponent(
     private val onUse: () -> Unit,
 ) : ComposableContentComponent, AppComponentContext by context {
 
-    private val orderModel: FeedTopBlocksOrderModel = getOrCreateModel()
+    private val sessionModel: FeedTopBlocksSessionModel = getOrCreateModel()
 
     private val blocksOnScreen = MutableStateFlow<Set<String>>(emptySet())
     private val isRowSettled = MutableStateFlow(false)
+    private val isAutoScrollHintAllowed = combine(
+        blocksAnalytics.shtorkaExpansion,
+        isRowSettled,
+    ) { expansion, isSettled ->
+        expansion != ShtorkaExpansion.PILL && isSettled
+    }.stateIn(scope = componentScope, started = SharingStarted.Eagerly, initialValue = false)
 
     private val blocks: List<FeedBlock> = listOf(
         ForYouBlockComponent(
@@ -111,7 +118,7 @@ internal class FeedTopBlocksComponent(
         flow = combine(flows = blocks.map { it.isVisible }) { visibility ->
             blocks.filterIndexed { index, _ -> visibility[index] }
         },
-        flow2 = orderModel.productCardKeys.filterNotNull(),
+        flow2 = sessionModel.productCardKeys.filterNotNull(),
     ) { visible, productCardKeys ->
         val (productCards, others) = visible.partition { it.key in FeedProductCardsByBlockKey }
         (others + productCards.sortedBy { productCardKeys.indexOf(it.key) }).toImmutableList()
@@ -128,7 +135,7 @@ internal class FeedTopBlocksComponent(
         }
             .filterNotNull()
             .take(1)
-            .onEach(orderModel::onFirstProductCardShown)
+            .onEach(sessionModel::onFirstProductCardShown)
             .launchIn(componentScope)
 
         combine(blocksOnScreen, blocksAnalytics.shtorkaExpansion, ::shownProductCards)
@@ -143,10 +150,13 @@ internal class FeedTopBlocksComponent(
     @Composable
     override fun Content(modifier: Modifier) {
         val visible by visibleBlocks.collectAsStateWithLifecycle()
+        val isHintAllowed by isAutoScrollHintAllowed.collectAsStateWithLifecycle()
 
         FeedTopBlocksContent(
             blocks = visible,
             onBlocksOnScreenChange = { keys -> blocksOnScreen.value = keys },
+            isAutoScrollHintAllowed = isHintAllowed,
+            useAutoScrollHint = sessionModel::useAutoScrollHint,
             onUse = onUse,
             modifier = modifier,
         )

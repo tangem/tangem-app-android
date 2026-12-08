@@ -11,11 +11,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
+ * What the top-blocks row keeps for a session: the product card order and the auto-scroll hint. A session is this
 
- * after unlock, and outlives configuration changes, so the order holds still within a session.
  */
 @ModelScoped
-internal class FeedTopBlocksOrderModel @Inject constructor(
+internal class FeedTopBlocksSessionModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val firstProductCardStore: FeedFirstProductCardStore,
 ) : Model() {
@@ -26,6 +26,7 @@ internal class FeedTopBlocksOrderModel @Inject constructor(
 
     private var previousFirst: String? = null
     private var isFirstShownTaken = false
+    private var isAutoScrollHintUsed = false
 
     init {
         modelScope.launch {
@@ -51,5 +52,12 @@ internal class FeedTopBlocksOrderModel @Inject constructor(
             runSuspendCatching { firstProductCardStore.set(blockKey) }
                 .onFailure { TangemLogger.e("Failed to save the first Shtorka product card", it) }
         }
+    }
+
+    /** `true` only for the first call of the session, so the hint never runs twice. */
+    fun useAutoScrollHint(): Boolean {
+        if (isAutoScrollHintUsed) return false
+        isAutoScrollHintUsed = true
+        return true
     }
 }
