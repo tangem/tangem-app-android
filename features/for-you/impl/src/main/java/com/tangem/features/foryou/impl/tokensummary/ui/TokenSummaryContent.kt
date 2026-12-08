@@ -190,9 +190,9 @@ private fun PriceBlock(priceBlock: TokenPriceUM, modifier: Modifier = Modifier) 
 
         SpacerH4()
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = priceBlock.periodCaption.resolveReference(),
@@ -356,6 +356,7 @@ private fun OutlookTitle(
     ) {
         Text(
             text = title,
+            modifier = Modifier.weight(1f, fill = false),
             color = TangemTheme.colors3.text.secondary,
             style = textStyle,
             maxLines = 1,
@@ -399,22 +400,22 @@ private fun SentimentCardBody(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             OutlookTitle(
                 title = OUTLOOK_CARD_TITLE,
                 isInfoVisible = tokenSentiment.isOutlookInfoVisible,
                 onClick = onOutlookInfoClick,
                 textStyle = TangemTheme.typography3.caption.medium,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.padding(end = 8.dp),
             )
             tokenSentiment.lastUpdateDate?.let { date ->
                 Text(
                     text = outlookCardUpdated(date),
-                    modifier = Modifier.padding(start = 8.dp),
                     color = TangemTheme.colors3.text.secondary,
                     style = TangemTheme.typography3.caption.medium,
                 )
