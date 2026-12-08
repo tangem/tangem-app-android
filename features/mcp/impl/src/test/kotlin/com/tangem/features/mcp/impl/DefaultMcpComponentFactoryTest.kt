@@ -62,14 +62,20 @@ internal class DefaultMcpComponentFactoryTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN intent request WHEN create THEN component receives the requested wallet`(request: McpRequest.Intent) {
+    fun `GIVEN intent request WHEN create THEN component receives the wallet and history flag`(
+        request: McpRequest.Intent,
+    ) {
         // Arrange
         val expected = when (request.source) {
             is McpRequest.Intent.Source.Express -> {
                 every {
                     intentFactory.create(
                         context,
-                        ExchangeIntentComponent.Params(intentId = request.id, walletId = request.walletId),
+                        ExchangeIntentComponent.Params(
+                            intentId = request.id,
+                            walletId = request.walletId,
+                            isFromHistory = request.isFromHistory,
+                        ),
                     )
                 } returns intentComponent
                 intentComponent
@@ -78,7 +84,11 @@ internal class DefaultMcpComponentFactoryTest {
                 every {
                     sendIntentFactory.create(
                         context,
-                        SendIntentComponent.Params(intentId = request.id, walletId = request.walletId),
+                        SendIntentComponent.Params(
+                            intentId = request.id,
+                            walletId = request.walletId,
+                            isFromHistory = request.isFromHistory,
+                        ),
                     )
                 } returns sendIntentComponent
                 sendIntentComponent
@@ -93,6 +103,10 @@ internal class DefaultMcpComponentFactoryTest {
     }
 
     private fun provideTestModels() = listOf(intentRequest, sendIntentRequest).flatMap { request ->
-        listOf(request, request.copy(walletId = UserWalletId("aabbcc")))
+        listOf(
+            request,
+            request.copy(walletId = UserWalletId("aabbcc")),
+            request.copy(walletId = UserWalletId("aabbcc"), isFromHistory = true),
+        )
     }
 }
