@@ -30,7 +30,8 @@ import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.R
-import com.tangem.features.polymarket.impl.common.resolveOutcomePresentation
+import com.tangem.features.polymarket.impl.common.matchPickPresentation
+import com.tangem.features.polymarket.impl.common.resolveMatchPick
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
 import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
@@ -221,10 +222,7 @@ internal class PolymarketSoccerModel @Inject constructor(
             marketId = target.marketId,
             assetId = target.assetId,
             market = loaded?.findChildMarket(marketId = target.marketId)?.withMatchIcon(loaded),
-            outcomePresentation = loaded?.resolveOutcomePresentation(
-                marketId = target.marketId,
-                assetId = target.assetId,
-            ),
+            outcomePresentation = loaded?.resolveMatchPick(marketId = target.marketId, assetId = target.assetId),
         )
     }
 
@@ -250,12 +248,17 @@ internal class PolymarketSoccerModel @Inject constructor(
     private fun cashOut(bet: PolymarketBetUM) {
         val loaded = event ?: return
         val market = loaded.findMarket(bet.marketId) ?: return
+        val betPresentation = matchPickPresentation(title = bet.outcome, accent = bet.accent)
         orders.cashOut(
             eventTitle = loaded.title,
             held = positions.state.value,
             assetId = bet.assetId,
             market = market,
-            outcomePresentation = loaded.resolveOutcomePresentation(bet.marketId, bet.assetId),
+            outcomePresentation = if (betPresentation.title != null) {
+                betPresentation
+            } else {
+                loaded.resolveMatchPick(marketId = bet.marketId, assetId = bet.assetId) ?: betPresentation
+            },
         )
     }
 

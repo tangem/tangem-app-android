@@ -71,7 +71,7 @@ internal class PolymarketPositionDetailsConverter :
                     },
                 ),
                 currentValue = stringReference(position.currentValue.formatPolymarketMoney()),
-                outcomeLabel = stringReference(outcomePresentation?.title ?: position.outcome),
+                outcomeLabel = outcomePresentation?.title ?: stringReference(position.outcome),
                 outcomeVariant = outcomeAccent.toBubbleVariant(),
                 payout = position.size.takeIf { position.hasPayoutEstimate }
                     ?.let { stringReference(it.formatPolymarketMoney()) },

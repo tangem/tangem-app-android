@@ -40,7 +40,7 @@ internal class PolymarketPositionResultConverter(
             market = MarketHeaderUM(
                 title = value.title,
                 imageUrl = value.iconUrl,
-                outcomeTitle = value.outcome,
+                outcomeTitle = stringReference(value.outcome),
                 outcomeAccent = value.outcomeAccent,
                 outcomePrice = value.avgPrice.formatPolymarketPrice(isResolved = true),
                 resolutionDateMillis = null,

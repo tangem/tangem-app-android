@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
@@ -435,7 +436,7 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
 
             // Assert
             assertThat(uiState.value.market.title).isEqualTo("Spread -1.5")
-            assertThat(uiState.value.market.outcomeTitle).isEqualTo("Yes")
+            assertThat(uiState.value.market.outcomeTitle).isEqualTo(stringReference("Yes"))
             coVerify(exactly = 0) { getEventUseCase(any(), eventId = any()) }
         }
 
@@ -478,7 +479,7 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
                 assetId = "hul-asset",
                 market = market,
                 outcomePresentation = PolymarketOutcomePresentation(
-                    title = "HUL +1.5",
+                    title = stringReference("HUL +1.5"),
                     accent = PolymarketOutcomeAccent.Info,
                 ),
             )
@@ -488,7 +489,7 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
             advanceUntilIdle()
 
             // Assert
-            assertThat(uiState.value.market.outcomeTitle).isEqualTo("HUL +1.5")
+            assertThat(uiState.value.market.outcomeTitle).isEqualTo(stringReference("HUL +1.5"))
             assertThat(uiState.value.market.outcomeAccent).isEqualTo(PolymarketOutcomeAccent.Info)
         }
 
@@ -517,7 +518,7 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
             advanceUntilIdle()
 
             // Assert
-            assertThat(uiState.value.market.outcomeTitle).isEqualTo("Hull City AFC +1.5")
+            assertThat(uiState.value.market.outcomeTitle).isEqualTo(stringReference("Hull City AFC +1.5"))
         }
 
     @Test
@@ -553,7 +554,7 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
             advanceUntilIdle()
 
             // Assert
-            assertThat(uiState.value.market.outcomeTitle).isEqualTo("HOM +1.5")
+            assertThat(uiState.value.market.outcomeTitle).isEqualTo(stringReference("HOM +1.5"))
             assertThat(uiState.value.market.outcomeAccent).isEqualTo(PolymarketOutcomeAccent.Info)
         }
 

@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.entity
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns.DASH_SIGN
@@ -41,7 +42,7 @@ internal class MarketHeaderUMTest {
         val header = MarketHeaderUM(
             title = "Will it rain?",
             imageUrl = null,
-            outcomeTitle = "Yes",
+            outcomeTitle = stringReference("Yes"),
             outcomePrice = model.outcomePrice,
             resolutionDateMillis = null,
             isPriceUnavailable = model.isPriceUnavailable,
@@ -208,7 +209,7 @@ internal class MarketHeaderUMTest {
         fun header(outcomePrice: String, isPriceUnavailable: Boolean, entryPrice: String? = "60¢") = MarketHeaderUM(
             title = "Will it rain?",
             imageUrl = null,
-            outcomeTitle = "Yes",
+            outcomeTitle = stringReference("Yes"),
             outcomePrice = outcomePrice,
             resolutionDateMillis = null,
             isPriceUnavailable = isPriceUnavailable,
