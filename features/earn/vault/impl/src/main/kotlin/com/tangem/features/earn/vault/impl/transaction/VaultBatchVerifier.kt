@@ -92,20 +92,23 @@ internal class VaultBatchVerifier @Inject constructor() {
         when (expectation) {
             is VaultBatchExpectation.Deposit -> {
                 ensure(call.spent == expectation.amount) { VaultTxError.Unverified("unexpected amount") }
-                leadingSteps.forEach { approval ->
-                    ensureApproval(
-                        step = approval,
-                        token = call.token,
-                        spender = market.vaultAddress,
-                        limit = call.spent,
-                    )
-                }
+                ensureApprovals(
+                    steps = leadingSteps,
+                    token = call.token,
+                    spender = market.vaultAddress,
+                    spent = call.spent,
+                )
             }
             is VaultBatchExpectation.InstantWithdrawal -> {
                 ensure(call.minOut >= expectation.minAmount) { VaultTxError.Unverified("unexpected amount") }
             }
-            is VaultBatchExpectation.QueuedWithdrawal -> leadingSteps.forEach { approval ->
-                ensureApproval(step = approval, token = market.vaultAddress, spender = provisioner, limit = call.spent)
+            is VaultBatchExpectation.QueuedWithdrawal -> {
+                ensureApprovals(
+                    steps = leadingSteps,
+                    token = market.vaultAddress,
+                    spender = provisioner,
+                    spent = call.spent,
+                )
             }
         }
     }.onLeft { error ->
@@ -127,11 +130,27 @@ internal class VaultBatchVerifier @Inject constructor() {
         return call
     }
 
+    /**
+     * An approval replaces the allowance, so the last one must cover exactly what the call spends: less reverts the
+     * call, more is left to the spender. An earlier one may only reset the allowance to zero, as some tokens require.
+     */
+    private fun Raise<VaultTxError.Unverified>.ensureApprovals(
+        steps: List<EarnVaultStep>,
+        token: String,
+        spender: String,
+        spent: BigInteger,
+    ) {
+        steps.forEachIndexed { index, step ->
+            val expected = if (index == steps.lastIndex) spent else BigInteger.ZERO
+            ensureApproval(step = step, token = token, spender = spender, amount = expected)
+        }
+    }
+
     private fun Raise<VaultTxError.Unverified>.ensureApproval(
         step: EarnVaultStep,
         token: String,
         spender: String,
-        limit: BigInteger,
+        amount: BigInteger,
     ) {
         ensureTarget(step, token)
         val approval = ensureNotNull(ApprovalERC20TokenCallData(step.data)) {
@@ -139,8 +158,10 @@ internal class VaultBatchVerifier @Inject constructor() {
         }
         ensure(approval.spenderAddress.equalsEvmAddress(spender)) { VaultTxError.Unverified("unexpected spender") }
         // An unlimited approval comes without an amount
-        val amount = approval.amount?.value
-        ensure(amount != null && amount <= limit.toBigDecimal()) { VaultTxError.Unverified("unexpected amount") }
+        val approved = approval.amount?.value
+        ensure(approved != null && approved.compareTo(amount.toBigDecimal()) == 0) {
+            VaultTxError.Unverified("unexpected amount")
+        }
     }
 
     private fun Raise<VaultTxError.Unverified>.ensureTarget(step: EarnVaultStep, target: String) {

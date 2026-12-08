@@ -155,8 +155,14 @@ internal class VaultBatchVerifierTest {
                 expectation = QUEUED_EXPECTATION,
             ),
             AcceptedModel(
-                name = "deposit approving less than it spends",
-                steps = listOf(createDepositApprove(amount = BigDecimal.ONE), createDeposit()),
+                name = "queued request resets the approval first",
+                mode = EarnVaultMode.QUEUED,
+                steps = listOf(
+                    createStep(to = VAULT, data = approveCalldata(spender = PROVISIONER, amount = BigDecimal.ZERO)),
+                    createStep(to = VAULT, data = approveCalldata(spender = PROVISIONER)),
+                    createStep(type = EarnVaultStepType.REQUEST_REDEEM),
+                ),
+                expectation = QUEUED_EXPECTATION,
             ),
             AcceptedModel(
                 name = "deposit to the owner in another case",
@@ -250,6 +256,18 @@ internal class VaultBatchVerifierTest {
             RejectedModel(
                 steps = listOf(createDepositApprove(spender = STRANGER), createDeposit()),
                 reason = "unexpected spender",
+            ),
+            RejectedModel(
+                steps = listOf(createDepositApprove(amount = BigDecimal.ONE), createDeposit()),
+                reason = "unexpected amount",
+            ),
+            RejectedModel(
+                steps = listOf(createDepositApprove(), createDepositApprove(), createDeposit()),
+                reason = "unexpected amount",
+            ),
+            RejectedModel(
+                steps = listOf(createDepositApprove(), createDepositApprove(amount = BigDecimal.ZERO), createDeposit()),
+                reason = "unexpected amount",
             ),
             RejectedModel(
                 steps = listOf(createStep(to = WETH, data = approveSelectorOnly), createDeposit()),
@@ -447,6 +465,14 @@ internal class VaultBatchVerifierTest {
                 mode = EarnVaultMode.QUEUED,
                 steps = listOf(
                     createStep(to = VAULT, data = approveCalldata(spender = PROVISIONER, amount = null)),
+                    createStep(type = EarnVaultStepType.REQUEST_REDEEM),
+                ),
+                reason = "unexpected amount",
+            ),
+            RejectedModel(
+                mode = EarnVaultMode.QUEUED,
+                steps = listOf(
+                    createStep(to = VAULT, data = approveCalldata(spender = PROVISIONER, amount = BigDecimal.ONE)),
                     createStep(type = EarnVaultStepType.REQUEST_REDEEM),
                 ),
                 reason = "unexpected amount",
