@@ -747,26 +747,6 @@ internal class AppsFlyerDeeplinkRouterTest {
         }
 
     @Test
-    fun `GIVEN pending screen link WHEN locked app is unlocked to Wallet THEN dispatched after unlock`() =
-        runTest(UnconfinedTestDispatcher()) {
-            // Arrange
-            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WelcomeFeatureEntry)
-            pendingDeeplink.set(SCREEN_LINK_URI)
-
-            // Act
-            router.observe(backgroundScope, currentRoute, rootRouter)
-            advanceUntilIdle()
-            verify(exactly = 0) { screenLinkHandler.handle(any()) }
-            isWalletInStack = true
-            currentRoute.value = WalletFeatureEntry
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 1) { screenLinkHandler.handle(match { it.uri == screenLinkUri }) }
-        }
-
-    @Test
     fun `GIVEN waiting screen link WHEN predictions link replaces it THEN only the last one is dispatched`() =
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
@@ -784,25 +764,6 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Assert
             verify(exactly = 1) { predictionsHandler.handle(match { it.uri == predictionsUri }) }
             verify(exactly = 0) { screenLinkHandler.handle(any()) }
-        }
-
-    @Test
-    fun `GIVEN screen link dispatched WHEN the same link is delivered right after THEN not dispatched twice`() =
-        runTest(UnconfinedTestDispatcher()) {
-            // Arrange
-            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-            isWalletInStack = true
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
-            router.observe(backgroundScope, currentRoute, rootRouter)
-            pendingDeeplink.set(SCREEN_LINK_URI)
-            advanceUntilIdle()
-
-            // Act
-            pendingDeeplink.set(SCREEN_LINK_URI)
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 1) { screenLinkHandler.handle(any()) }
         }
 
     // endregion

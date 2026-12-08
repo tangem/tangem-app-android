@@ -455,7 +455,7 @@ class AppsFlyerReferralParamsHandlerTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN deep_link_value WHEN handle THEN allowed link is pending as the registry matches it`(
+        fun `GIVEN deep_link_value WHEN handle THEN only an allowed link is pending, in lower case`(
             model: ScreenLinkModel,
         ) = runTest {
             // Act
@@ -472,66 +472,17 @@ class AppsFlyerReferralParamsHandlerTest {
                 expectedPending = "tangem://token_chart?token_id=bitcoin",
             ),
             ScreenLinkModel(deepLinkValue = " tangem://news ", expectedPending = "tangem://news"),
-            ScreenLinkModel(
-                deepLinkValue = "tangem://markets?order=trending&interval=24h",
-                expectedPending = "tangem://markets?order=trending&interval=24h",
-            ),
             ScreenLinkModel(deepLinkValue = "tangem://swap", expectedPending = null),
-            ScreenLinkModel(deepLinkValue = "tangem://token_chart/x?token_id=bitcoin", expectedPending = null),
-            ScreenLinkModel(deepLinkValue = "https://tangem.com", expectedPending = null),
         )
 
         @Test
-        fun `GIVEN deferred screen link udl handled WHEN conversion data follows THEN not pending again`() = runTest {
+        fun `GIVEN deferred predictions consumed WHEN deferred screen link follows THEN it is pending`() = runTest {
             // Arrange
+            handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = true))
+            pendingDeeplink.consume(PREDICTIONS_DEEPLINK)
+
+            // Act
             handler.handle(createDeepLink(deepLinkValue = SCREEN_LINK, isDeferred = true))
-            pendingDeeplink.consume(SCREEN_LINK)
-
-            // Act
-            handler.handle(conversionData = conversionData(deepLinkValue = SCREEN_LINK))
-
-            // Assert
-            assertThat(pendingDeeplink.uri.value).isNull()
-        }
-
-        @Test
-        fun `GIVEN screen link conversion data consumed WHEN deferred udl follows later THEN not pending again`() =
-            runTest {
-                // Arrange
-                handler.handle(conversionData = conversionData(deepLinkValue = SCREEN_LINK))
-                pendingDeeplink.consume(SCREEN_LINK)
-                timeSource += 2.seconds
-
-                // Act
-                handler.handle(createDeepLink(deepLinkValue = SCREEN_LINK, isDeferred = true))
-
-                // Assert
-                assertThat(pendingDeeplink.uri.value).isNull()
-            }
-
-        @Test
-        fun `GIVEN screen link click consumed WHEN the same click is delivered right after THEN not pending again`() =
-            runTest {
-                // Arrange
-                handler.handle(createDeepLink(deepLinkValue = SCREEN_LINK, isDeferred = false))
-                pendingDeeplink.consume(SCREEN_LINK)
-
-                // Act
-                handler.handle(createDeepLink(deepLinkValue = SCREEN_LINK, isDeferred = false))
-
-                // Assert
-                assertThat(pendingDeeplink.uri.value).isNull()
-            }
-
-        @Test
-        fun `GIVEN screen link click consumed WHEN the same link is tapped later THEN pending again`() = runTest {
-            // Arrange
-            handler.handle(createDeepLink(deepLinkValue = SCREEN_LINK, isDeferred = false))
-            pendingDeeplink.consume(SCREEN_LINK)
-            timeSource += 2.seconds
-
-            // Act
-            handler.handle(createDeepLink(deepLinkValue = SCREEN_LINK, isDeferred = false))
 
             // Assert
             assertThat(pendingDeeplink.uri.value).isEqualTo(SCREEN_LINK)

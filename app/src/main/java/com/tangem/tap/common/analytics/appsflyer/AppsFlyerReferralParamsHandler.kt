@@ -184,7 +184,6 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
             return
         }
         pendingDeeplink.set(deeplink)
-        TangemLogger.i("AppsFlyer deep link pending: $deeplink")
     }
 
     private fun storeNavigationDeeplink(deepLinkValue: String) {

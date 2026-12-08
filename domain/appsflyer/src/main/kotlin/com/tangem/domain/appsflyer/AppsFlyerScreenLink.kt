@@ -10,7 +10,10 @@ object AppsFlyerScreenLink {
 
     val ALLOWED_HOSTS: Set<String> = setOf("token_chart", "token_exchanges", "markets", "news")
 
-    private val LINK_REGEX = Regex("tangem://([a-z_]+)(\\?[^#\\s]*)?", RegexOption.IGNORE_CASE)
+    private val LINK_REGEX = Regex(
+        pattern = "tangem://(${ALLOWED_HOSTS.joinToString(separator = "|") { Regex.escape(it) }})(\\?[^#\\s]*)?",
+        option = RegexOption.IGNORE_CASE,
+    )
 
     /**
      * Returns the link with its scheme and host in lower case, the way deep link keys are matched, or `null` when
@@ -18,8 +21,7 @@ object AppsFlyerScreenLink {
      */
     fun parse(deepLinkValue: String?): String? {
         val (host, query) = deepLinkValue?.let(LINK_REGEX::matchEntire)?.destructured ?: return null
-        val normalizedHost = host.lowercase()
 
-        return "tangem://$normalizedHost$query".takeIf { normalizedHost in ALLOWED_HOSTS }
+        return "tangem://${host.lowercase()}$query"
     }
 }

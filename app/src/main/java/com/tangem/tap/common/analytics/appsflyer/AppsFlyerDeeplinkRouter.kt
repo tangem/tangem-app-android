@@ -36,10 +36,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Reactively routes AppsFlyer deep links persisted by [AppsFlyerReferralParamsHandler].
+ * Reactively routes AppsFlyer deep links: the ones [AppsFlyerReferralParamsHandler] persists and the one
+ * [PendingAppsFlyerDeeplink] holds in memory until the wallet screen exists.
  *
- * To add a deep link: add it to [AppsFlyerDeeplinkTarget] and a branch in [onDeeplinkPending]
- * (the `when` is exhaustive).
+ * To add a persisted deep link: add it to [AppsFlyerDeeplinkTarget] and a branch in [onDeeplinkPending]
+ * (the `when` is exhaustive). A view-only screen a OneLink may open goes to `AppsFlyerScreenLink.ALLOWED_HOSTS`.
  */
 @Singleton
 class AppsFlyerDeeplinkRouter @Inject constructor(

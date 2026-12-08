@@ -11,8 +11,8 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
- * Holds the `tangem://` deep link of an AppsFlyer click until the wallet screen exists. It lives in memory only: a
- * link that was not opened before the process died is dropped.
+ * Holds the `tangem://` deep link of an AppsFlyer click until [AppsFlyerDeeplinkRouter] opens it. It lives in memory
+ * only: a link that was not opened before the process died is dropped.
  */
 @Singleton
 class PendingAppsFlyerDeeplink(private val timeSource: TimeSource) {
@@ -25,13 +25,14 @@ class PendingAppsFlyerDeeplink(private val timeSource: TimeSource) {
     @Inject
     constructor() : this(timeSource = TimeSource.Monotonic)
 
-    /** Puts [deeplink] in place of the pending one. */
+    /** Puts [deeplink] in place of the pending one, unless it repeats the link received right before. */
     fun set(deeplink: String) {
         if (isRepeatedDelivery(deeplink)) {
             TangemLogger.i("AppsFlyer deep link is delivered again right after the same one, ignoring: $deeplink")
             return
         }
 
+        TangemLogger.i("AppsFlyer deep link pending: $deeplink")
         uri.value = deeplink
     }
 
