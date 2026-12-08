@@ -33,7 +33,7 @@ fun VideoSurface(
     // Up to Android 11 a SurfaceView punches its hole by clearing the whole clip, and AndroidView leaves it unbounded.
     Box(modifier = modifier.clipToBounds()) {
         // A controller swapped in gets a surface only from a new factory call.
-        key(state.onAvailable, state.key) {
+        key(state.onAvailable, state.key, type) {
             AndroidView(
                 modifier = Modifier.coverSize(aspectRatio = frameSize.aspectRatio),
                 factory = { context ->
