@@ -63,8 +63,9 @@ private val ACCOUNT_FIELDS = setOf(
     BankWithdrawFormField.RoutingNumber,
     BankWithdrawFormField.Clabe,
     BankWithdrawFormField.Iban,
-    BankWithdrawFormField.BankName,
 )
+
+private val SEPA_BANK_FIELDS = persistentListOf(BankWithdrawFormField.BankName)
 
 internal class TangemPayBankWithdrawPreviewUMFactory(
     sourceAccount: BankWithdrawSourceAccount,
@@ -116,7 +117,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             onBackClick = callbacks.onBackClick,
             onCloseClick = callbacks.onCloseClick,
             onSendClick = callbacks.onSendClick,
-            cancelTransfer = createCancelTransfer(state).takeIf { isEurAccount },
+            deleteOrder = createCancelTransfer(state).takeIf { isEurAccount },
         )
     }
 
@@ -266,11 +267,14 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             BankRail.WIRE,
             null,
             -> BankWithdrawFormFields.bankDetails to BankWithdrawEditTarget.BankDetails
-            BankRail.SPEI, BankRail.SEPA -> null
+            BankRail.SEPA -> SEPA_BANK_FIELDS to BankWithdrawEditTarget.RecipientDetails
+            BankRail.SPEI -> null
         }
+        val bankFields = bankCard?.first.orEmpty()
         val cards = listOfNotNull(
             recipientFields.filter { it in ACCOUNT_FIELDS } to BankWithdrawEditTarget.RecipientDetails,
-            recipientFields.filterNot { it in ACCOUNT_FIELDS } to BankWithdrawEditTarget.RecipientDetails,
+            recipientFields.filterNot { it in ACCOUNT_FIELDS || it in bankFields } to
+                BankWithdrawEditTarget.RecipientDetails,
             bankCard,
         )
         return cards.mapNotNull { (fields, target) ->
@@ -386,7 +390,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
 }
 
 private fun BankWithdrawFormField.displayed(value: String): String =
-    if (this == BankWithdrawFormField.Iban) IbanFormat.mask(value) else value
+    if (this == BankWithdrawFormField.Iban) IbanFormat.group(value) else value
 
 private fun BigDecimal.formatIn(currencyCode: String): String =
     runCatching { Currency.getInstance(currencyCode) }.getOrNull()?.let { formatFiat(it) }

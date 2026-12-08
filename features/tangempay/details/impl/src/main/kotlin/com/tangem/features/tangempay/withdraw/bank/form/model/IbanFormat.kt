@@ -17,6 +17,7 @@ internal object IbanFormat {
     private const val COUNTRY_LENGTH = 2
     private const val HEADER_LENGTH = 4
     private const val TAIL_LENGTH = 4
+    private const val GROUP_SIZE = 4
     private const val ELLIPSIS = "…"
     private const val LETTER_BASE = 10
     private const val DIGIT_SHIFT = 10
@@ -76,6 +77,8 @@ internal object IbanFormat {
         .take(MAX_LENGTH)
 
     fun normalize(iban: String): String = iban.filterNot(Char::isWhitespace).uppercase()
+
+    fun group(iban: String): String = normalize(iban).chunked(GROUP_SIZE).joinToString(separator = " ")
 
     fun mask(iban: String): String {
         val normalized = normalize(iban)

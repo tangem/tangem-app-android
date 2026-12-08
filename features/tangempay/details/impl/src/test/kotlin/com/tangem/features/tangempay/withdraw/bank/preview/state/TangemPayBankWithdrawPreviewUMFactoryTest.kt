@@ -494,7 +494,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideCancelTransferModels")
-    fun `GIVEN source account WHEN create THEN Confirm offers cancel transfer only for the EUR account`(
+    fun `GIVEN source account WHEN create THEN Confirm offers delete order only for the EUR account`(
         model: CancelTransferModel,
     ) {
         // Arrange
@@ -504,7 +504,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         val actual = factoryFor(account = model.account).create(draft = model.draft, state = state) as Summary
 
         // Assert
-        assertThat(actual.cancelTransfer).isEqualTo(model.expected)
+        assertThat(actual.deleteOrder).isEqualTo(model.expected)
         assertThat(actual.isSendEnabled).isEqualTo(!model.isCancelling)
     }
 
@@ -651,6 +651,19 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             BankWithdrawEditTarget.RecipientDetails,
             BankWithdrawEditTarget.BankDetails,
         ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN new SEPA recipient WHEN bank card tapped THEN recipient details reopen`() {
+        // Arrange
+        val draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination())
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Act
+        actual.recipientCards.last().onClick?.invoke()
+
+        // Assert
+        assertThat(edited).containsExactly(BankWithdrawEditTarget.RecipientDetails)
     }
 
     @Test
@@ -1216,7 +1229,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideSepaCardModels")
-    fun `GIVEN SEPA recipient WHEN create THEN masked IBAN sits with the bank name and no bank card follows`(
+    fun `GIVEN SEPA recipient WHEN create THEN full IBAN, holder and bank name sit on their own cards`(
         model: SepaCardModel,
     ) {
         // Act
@@ -1238,8 +1251,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             ),
             expectedRows = listOf(
                 persistentListOf(
-                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),
-                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Test Bank"),
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 3704 0044 0532 0130 00"),
                 ),
                 persistentListOf(
                     DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Saburo"),
@@ -1250,14 +1262,16 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                     DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Main St"),
                     DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "10001"),
                 ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Test Bank"),
+                ),
             ),
         ),
         SepaCardModel(
             draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination()),
             expectedRows = listOf(
                 persistentListOf(
-                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "FR14 … 2606"),
-                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "BNP Paribas"),
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "FR14 2004 1010 0505 0001 3M02 606"),
                 ),
                 persistentListOf(
                     DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Anna"),
@@ -1267,6 +1281,9 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                     DetailRowUM(label = BankWithdrawFormField.City.label, value = "Paris"),
                     DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Rue de Rivoli"),
                     DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "75001"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "BNP Paribas"),
                 ),
             ),
         ),

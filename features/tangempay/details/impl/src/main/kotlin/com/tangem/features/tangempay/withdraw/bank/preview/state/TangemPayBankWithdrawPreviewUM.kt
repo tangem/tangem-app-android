@@ -31,7 +31,7 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         override val onBackClick: () -> Unit,
         val onCloseClick: () -> Unit,
         val onSendClick: () -> Unit,
-        val cancelTransfer: CancelTransferUM? = null,
+        val deleteOrder: CancelTransferUM? = null,
     ) : TangemPayBankWithdrawPreviewUM
 
     @Immutable

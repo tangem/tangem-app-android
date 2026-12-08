@@ -1096,13 +1096,13 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 name = "Confirm, cancelled",
                 preparation = listOf(CompletionState.Idle),
                 isCancelled = true,
-                cancelTransfer = { requireNotNull(summary(it).cancelTransfer) },
+                cancelTransfer = { requireNotNull(summary(it).deleteOrder) },
             ),
             CancelTransferModel(
                 name = "Confirm, refused",
                 preparation = listOf(CompletionState.Idle),
                 isCancelled = false,
-                cancelTransfer = { requireNotNull(summary(it).cancelTransfer) },
+                cancelTransfer = { requireNotNull(summary(it).deleteOrder) },
             ),
         )
 
@@ -1212,7 +1212,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
 
             // Act
-            requireNotNull(summary(model).cancelTransfer).onClick()
+            requireNotNull(summary(model).deleteOrder).onClick()
 
             // Assert
             coVerify(exactly = 0) { completion.cancelOrder() }
