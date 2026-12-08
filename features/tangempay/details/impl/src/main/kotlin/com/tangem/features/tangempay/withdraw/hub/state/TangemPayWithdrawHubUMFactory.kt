@@ -104,11 +104,12 @@ internal class TangemPayWithdrawHubUMFactory(
 
     /**
      * SPEI pays only the customer's own account, so a business recipient needs a US rail to be offered. The EUR
-     * account pays only the customer's own account too.
+     * account pays only the customer's own account too, and shows the option disabled.
      */
     private fun createToBusinessAccount(options: BankWithdrawOptions?): ActionCardUM? {
-        if (sourceAccount.isEurAccount) return null
-        if (options != null && options.destinationsFor(recipientRail = null).isEmpty()) return null
+        if (!sourceAccount.isEurAccount && options != null && options.destinationsFor(recipientRail = null).isEmpty()) {
+            return null
+        }
         return ActionCardUM(
             icon = TangemIconUM.Icon(
                 iconRes = R.drawable.ic_briefcase_filled_16,
@@ -116,6 +117,7 @@ internal class TangemPayWithdrawHubUMFactory(
             ),
             title = resourceReference(R.string.tangempay_withdraw_hub_to_business_account),
             onClick = callbacks.onToBusinessAccountClick,
+            isEnabled = !sourceAccount.isEurAccount,
         )
     }
 
