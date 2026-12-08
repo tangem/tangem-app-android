@@ -793,6 +793,54 @@ internal class MoonpayBankWithdrawCompletionTest {
             assertThat(states).containsExactly(CompletionState.CheckingRecipient, CompletionState.Idle).inOrder()
         }
 
+        @ParameterizedTest
+        @MethodSource("provideRejectionModels")
+        fun `GIVEN recipient rejected WHEN corrected recipient sent THEN a new order is checked`(
+            model: RejectionModel,
+        ) = runTest {
+            // Arrange
+            coEvery { startOrderUseCase(userWalletId, capture(launches)) } returnsMany listOf(
+                model.firstLaunch,
+                runningOrder(awaitingTransfer(id = SECOND_ORDER_ID), id = SECOND_ORDER_ID).right(),
+            )
+            val completion = createCompletion()
+            completion.prepare(newRecipientDraft, states::add)
+            states.clear()
+            val corrected = newRecipientDraft.copy(
+                newRecipient = newRecipientDraft.newRecipient.copy(
+                    fields = newRecipientDraft.newRecipient.fields + (BankWithdrawFormField.Iban to CORRECTED_IBAN),
+                ),
+            )
+
+            // Act
+            completion.complete(corrected, states::add)
+
+            // Assert
+            val creations = launches.map { it as OrderLaunch.Create }
+            assertThat(creations.map(OrderLaunch.Create::idempotencyKey).toSet()).hasSize(2)
+            assertThat(creations.last().request).isEqualTo(
+                CustomerOrderRequest.BankOfframpMoonpay(
+                    productInstanceId = PRODUCT_INSTANCE_ID,
+                    recipient = BankOfframpRecipient.New(requireNotNull(corrected.toNewBankAccountDetails())),
+                ),
+            )
+            assertThat(states).containsExactly(CompletionState.CheckingRecipient, CompletionState.Idle).inOrder()
+            coVerify(exactly = 0) { bankOfframpOrderRepository.cancelOrder(any(), any()) }
+        }
+
+        private fun provideRejectionModels() = listOf(
+            RejectionModel(
+                name = "order canceled during the check",
+                firstLaunch = runningOrder(
+                    OrderPollingState.Loaded(order(status = TangemPayOrder.Status.CANCELED)),
+                ).right(),
+            ),
+            RejectionModel(
+                name = "invalid bank account on creation",
+                firstLaunch = TangemPayApiError.BankOfframpInvalidBankAccount.left(),
+            ),
+        )
+
         @Test
         fun `GIVEN transfer outcome unknown WHEN complete twice THEN reported once and nothing sent again`() = runTest {
             // Arrange
@@ -1130,6 +1178,10 @@ internal class MoonpayBankWithdrawCompletionTest {
 
     internal data class CreationErrorModel(val error: TangemPayApiError, val expected: CompletionState)
 
+    internal data class RejectionModel(val name: String, val firstLaunch: Either<TangemPayApiError, RunningOrder>) {
+        override fun toString(): String = name
+    }
+
     internal data class FeeModel(
         val name: String,
         val destination: OfframpDestination,
@@ -1165,6 +1217,7 @@ internal class MoonpayBankWithdrawCompletionTest {
         const val ORDER_ID = "order-1"
         const val SECOND_ORDER_ID = "order-2"
         const val IBAN = "DE89 3704 0044 0532 0130 00"
+        const val CORRECTED_IBAN = "DE75 5121 0800 1245 1261 99"
         const val DEPOSIT_ADDRESS = "0x000000000000000000000000000000000000000a"
         const val SANDBOX_DEPOSIT_ADDRESS = "0xSANDBOX280000000DoNotSend0000000000"
         const val BASE_CHAIN_ID = 8453L

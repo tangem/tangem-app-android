@@ -45,7 +45,10 @@ internal const val MIN_TRUSTED_LOCK_MILLIS = 60_000L
 internal fun BankOfframpQuote.isLockTrusted(nowMillis: Long): Boolean =
     sendDeadline.millis - nowMillis >= MIN_TRUSTED_LOCK_MILLIS
 
-/** Outcomes that replace the summary with a full-screen result; only [General] offers Retry. */
+/**
+ * Outcomes that replace the summary with a full-screen result; only [General] offers Retry, and [RecipientRejected]
+ * of a recipient typed in the wizard offers Try again, which reopens its form.
+ */
 internal enum class PreviewFailure {
     RecipientRegion,
     SenderRegion,
