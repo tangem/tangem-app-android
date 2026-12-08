@@ -8,7 +8,6 @@ import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_DESCRIPTION
 import com.tangem.core.analytics.models.AnalyticsParam.Key.FEE_TYPE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.PROVIDER
-import com.tangem.core.analytics.models.AnalyticsParam.Key.RATE_TYPE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.RECEIVE_BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.RECEIVE_TOKEN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SEND_BLOCKCHAIN
@@ -314,3 +313,5 @@ private const val NO_RESPONSE_ERROR_CODE = -1
 private const val PROVIDER_TYPE = "Provider Type"
 private const val FEE_TOKEN = "Fee Token"
 private const val DURATION = "Duration"
+
+private const val RATE_TYPE = "Rate Type"

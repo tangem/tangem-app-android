@@ -66,7 +66,6 @@ internal class SwapInteractorImplOnSwapCexSendTest : SwapInteractorImplTestBase(
             )
         } returns TransactionFee.Single(normal = trxFee(QUOTED_FEE)).right()
         coEvery { getFeePaidCryptoCurrencyStatusSyncUseCase(any(), any()) } returns trxStatus(balance = "50").right()
-        every { isDemoCardUseCase(any()) } returns false
         every { swapFeatureToggles.isTronClientEnergyEnabled } returns true
         every { swapFeatureToggles.isTronLowerFeeTypeEnabled } returns true
         stubExchangeData(buildCexSwapData(txExtraId = null, txTo = CEX_DEPOSIT_ADDRESS))

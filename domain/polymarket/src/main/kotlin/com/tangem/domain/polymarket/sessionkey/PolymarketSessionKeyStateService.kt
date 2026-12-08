@@ -21,9 +21,12 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
@@ -50,6 +53,15 @@ class PolymarketSessionKeyStateService(
 
     fun observe(userWalletId: UserWalletId): Flow<SessionKeyOverviewResult> =
         wallets.computeIfAbsent(userWalletId) { WalletState(userWalletId) }.overview
+
+    fun observeRefreshed(userWalletId: UserWalletId): Flow<SessionKeyOverviewResult> = flow {
+        val wallet = wallets.computeIfAbsent(userWalletId) { WalletState(userWalletId) }
+        val requestedCycle = wallet.startedCycles.get() + 1
+        val refreshedCycles = wallet.cycles
+            .onSubscription { wallet.refreshes.tryEmit(Unit) }
+            .filter { cycle -> cycle.number >= requestedCycle }
+        emitAll(refreshedCycles.map { it.overview })
+    }.distinctUntilChanged()
 
     fun refresh(userWalletId: UserWalletId) {
         val refreshes = wallets[userWalletId]?.refreshes

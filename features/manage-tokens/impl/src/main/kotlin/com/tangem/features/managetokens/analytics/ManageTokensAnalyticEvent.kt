@@ -23,7 +23,7 @@ internal sealed class ManageTokensAnalyticEvent(
     class TokensIsNotFound(query: String, source: ManageTokensSource) : ManageTokensAnalyticEvent(
         event = "Token Is Not Found",
         params = mapOf(
-            AnalyticsParam.Key.INPUT to query,
+            INPUT to query,
             AnalyticsParam.Key.SOURCE to source.analyticsName,
         ),
     )
@@ -47,7 +47,7 @@ internal sealed class ManageTokensAnalyticEvent(
     ) : ManageTokensAnalyticEvent(
         event = "Token Added",
         params = mapOf(
-            AnalyticsParam.Key.COUNT to tokensCount.toString(),
+            COUNT to tokensCount.toString(),
             AnalyticsParam.Key.SOURCE to source.analyticsName,
         ),
     ), OtelIncludedEvent {
@@ -60,3 +60,6 @@ internal sealed class ManageTokensAnalyticEvent(
         params = mapOf(AnalyticsParam.SOURCE to ManageTokensSource.ONBOARDING.analyticsName),
     )
 }
+
+private const val INPUT = "Input"
+private const val COUNT = "Count"

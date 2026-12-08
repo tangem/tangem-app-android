@@ -21,6 +21,6 @@ internal class ManageTokensAnalyticEventTest {
 
         // Assert
         assertThat(allowedParams).containsExactly(AnalyticsParam.Key.SOURCE)
-        assertThat(event.params.keys - allowedParams).containsExactly(AnalyticsParam.Key.COUNT)
+        assertThat(event.params.keys - allowedParams).containsExactly("Count")
     }
 }

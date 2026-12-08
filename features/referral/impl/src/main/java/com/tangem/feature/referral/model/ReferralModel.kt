@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
@@ -23,8 +24,6 @@ import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyByAddressUseCase
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
-import com.tangem.domain.demo.IsDemoCardUseCase
-import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.referral.analytics.ReferralEvents
@@ -35,7 +34,6 @@ import com.tangem.feature.referral.domain.errors.ReferralError
 import com.tangem.feature.referral.domain.models.DiscountType
 import com.tangem.feature.referral.domain.models.ReferralData
 import com.tangem.feature.referral.domain.models.ReferralInfo
-import com.tangem.feature.referral.models.DemoModeException
 import com.tangem.feature.referral.models.ReferralStateHolder
 import com.tangem.feature.referral.models.ReferralStateHolder.*
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
@@ -62,7 +60,7 @@ internal class ReferralModel @Inject constructor(
     private val shareManager: ShareManager,
     private val urlOpener: UrlOpener,
     private val getUserWalletUseCase: GetUserWalletUseCase,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
+    private val demoModeGuard: DemoModeGuard,
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
@@ -171,9 +169,7 @@ internal class ReferralModel @Inject constructor(
     private fun participate() {
         val userWallet = getUserWalletUseCase(params.userWalletId).getOrNull() ?: error("User wallet not found")
 
-        if (userWallet is UserWallet.Cold && isDemoCardUseCase(cardId = userWallet.cardId)) {
-            showErrorSnackbar(DemoModeException())
-        } else {
+        demoModeGuard.runUnlessDemo(userWallet = userWallet, onDismissRequest = router::pop) {
             analyticsEventHandler.send(ReferralEvents.ClickParticipate())
             val lastInfoState = uiState.referralInfoState
             uiState = uiState.copy(referralInfoState = ReferralInfoState.Loading)
