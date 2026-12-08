@@ -42,6 +42,7 @@ internal fun VaultSendError.toSendTransactionError(): SendTransactionError = whe
     is VaultSendError.NotSent -> error
     is VaultSendError.OutcomeUnknown -> error
     VaultSendError.SignedCountMismatch -> loggedUnknownError("Vault batch came back signed with another step count")
+    VaultSendError.Refused -> SendTransactionError.UnknownError()
     is VaultSendError.StepFailed -> loggedUnknownError(
         "Vault $failedStep step failed after ${sent.size} sent: ${error.getDescription()}",
     )

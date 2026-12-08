@@ -567,6 +567,53 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
     }
 
     @Test
+    fun `GIVEN outcome unknown after redeem was sent WHEN execute THEN sent and withdrawn with WETH note`() = runTest {
+        // Arrange
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, instantBatch, withdrawSteps) } returns Either.Left(
+            VaultSendError.OutcomeUnknown(
+                error = SendTransactionError.NetworkError(message = "timeout", code = null),
+                sent = listOf(VaultSentTransaction(type = EarnVaultStepType.REDEEM, txHash = "0xredeem")),
+            ),
+        )
+
+        // Act
+        val actual = session.execute(verified).toList()
+
+        // Assert
+        assertThat(actual).hasSize(3)
+        assertThat(actual[0]).isEqualTo(EarnSigningStep.AwaitingConfirmation(null, PARTIAL_WITHDRAW_TX))
+        val sent = actual[1] as EarnSigningStep.Sent
+        assertThat(sent.ref.id).isEqualTo("0xredeem")
+        assertThat(actual[2]).isEqualTo(
+            EarnSigningStep.Done(sent.ref, vaultUnwrapPendingResult(amount, currency, "WETH", fee)),
+        )
+    }
+
+    @Test
+    fun `GIVEN outcome unknown before redeem was sent WHEN execute THEN flow closes on outcome unknown`() = runTest {
+        // Arrange
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, instantBatch, withdrawSteps) } returns Either.Left(
+            VaultSendError.OutcomeUnknown(
+                error = SendTransactionError.NetworkError(message = "timeout", code = null),
+                sent = listOf(VaultSentTransaction(type = EarnVaultStepType.APPROVE, txHash = "0xapprove")),
+            ),
+        )
+
+        // Act
+        val actual = session.execute(verified).toList()
+
+        // Assert
+        assertThat(actual).containsExactly(
+            EarnSigningStep.AwaitingConfirmation(null, PARTIAL_WITHDRAW_TX),
+            vaultOutcomeUnknown("withdraw-1"),
+        ).inOrder()
+    }
+
+    @Test
     fun `GIVEN unwrap failed after redeem WHEN tracking reaches COMPLETED THEN statuses carry no result`() = runTest {
         // Arrange
         val session = createSession()

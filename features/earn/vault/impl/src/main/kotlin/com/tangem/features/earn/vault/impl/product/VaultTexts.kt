@@ -25,6 +25,8 @@ internal object VaultTexts {
 
     val vaultUnavailable: TextReference = resourceReference(R.string.earn_vault_unavailable)
 
+    val unwrapNotWorth: TextReference = resourceReference(R.string.earn_vault_unwrap_not_worth_text)
+
     val depositOnceTitle: TextReference = resourceReference(R.string.earn_vault_how_it_works_deposit_once_title)
 
     val curatedTitle: TextReference = resourceReference(R.string.earn_vault_how_it_works_curated_title)

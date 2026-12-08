@@ -84,16 +84,27 @@ internal class VaultPreparations(
         userWallet: UserWallet,
         state: VaultMarketState,
         request: VaultRequest,
+        isEntireBalance: Boolean,
         minDeposit: suspend () -> BigDecimal?,
     ): Either<VaultTxError, VaultPreparation> {
+        if (request is VaultRequest.Deposit && isEntireBalance) {
+            val minimum = minDeposit()
+            if (minimum != null) return prepareMinimum(userWallet, state, minimum)
+        }
         val prepared = reuseOrPrepare(userWallet = userWallet, state = state, request = request)
         val isBalanceRejected = request is VaultRequest.Deposit &&
             prepared.leftOrNull() == VaultTxError.Backend(EarnVaultError.InsufficientBalance)
         if (!isBalanceRejected) return prepared
         val minimum = minDeposit() ?: return prepared
-        return mutex.withLock {
-            prepareNow(userWallet = userWallet, state = state, request = VaultRequest.Deposit(minimum))
-        }
+        return prepareMinimum(userWallet, state, minimum)
+    }
+
+    private suspend fun prepareMinimum(
+        userWallet: UserWallet,
+        state: VaultMarketState,
+        minimum: BigDecimal,
+    ): Either<VaultTxError, VaultPreparation> = mutex.withLock {
+        prepareNow(userWallet = userWallet, state = state, request = VaultRequest.Deposit(minimum))
     }
 
     fun now(): Instant = Instant.fromEpochMilliseconds(timeProvider.nowMillis())

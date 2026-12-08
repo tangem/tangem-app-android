@@ -357,12 +357,17 @@ internal class VaultBatchBuilderTest {
     }
 
     private fun deposit(steps: List<EarnVaultStep>) =
-        EarnVaultDepositPreparation(batch = createBatch(steps), amount = BigDecimal.ONE)
+        EarnVaultDepositPreparation(
+            batch = createBatch(steps),
+            amount = BigDecimal.ONE,
+            amountUnits = BigInteger.TEN.pow(18),
+        )
 
     private fun withdrawal(mode: EarnVaultMode, unwrapAmount: BigDecimal?) = EarnVaultWithdrawPreparation(
         batch = createBatch(listOf(redeemStep), mode),
         expectedAmount = BigDecimal("0.499"),
         minAmount = BigDecimal("0.495"),
+        minAmountUnits = BigInteger("495000000000000000"),
         unwrapAmount = unwrapAmount,
     )
 

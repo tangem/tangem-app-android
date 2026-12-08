@@ -15,6 +15,7 @@ import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.session.Deposit
+import com.tangem.features.earn.product.api.session.EarnSessionError
 import com.tangem.features.earn.product.api.session.Withdraw
 import com.tangem.features.earn.vault.impl.apy.VaultApyPeriods
 import com.tangem.features.earn.vault.impl.rate.displayedRate
@@ -139,6 +140,8 @@ internal fun lockNoticeOf(state: VaultMarketState, now: Instant): TextReference?
 
 /** Unwrapping needs no vault call, so only a transaction still in the network stops it */
 internal fun unwrapBlockOf(state: VaultMarketState): EarnBlock? = PENDING_BLOCK.takeIf { state.hasPendingTx }
+
+internal fun EarnBlock.toRejection(): EarnSessionError = EarnSessionError.Rejected(reason)
 
 private val PENDING_BLOCK = EarnBlock(reason = VaultTexts.previousTransactionProcessing)
 private val DEPOSITS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.depositsPaused)

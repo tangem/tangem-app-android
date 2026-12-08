@@ -125,6 +125,7 @@ internal abstract class VaultSessionTestBase {
         every { vaultSupplier(userWallet.walletId) } returns flowOf(snapshotOf(state))
         every { getUserWalletUseCase(userWallet.walletId) } returns Either.Right(userWallet)
         coEvery { minDeposit.of(userWallet.walletId, currency) } returns BigDecimal("0.01")
+        coEvery { minDeposit.of(userWallet.walletId, currency, any()) } returns BigDecimal("0.01")
         coEvery { vaultFetcher(any()) } returns Either.Right(Unit)
         coEvery { transactions.prepareDeposit(userWallet, any(), any()) } returns Either.Right(batch)
         every { transactions.build(batch, any()) } returns Either.Right(steps)
@@ -167,6 +168,7 @@ internal abstract class VaultSessionTestBase {
             preparation = EarnVaultDepositPreparation(
                 batch = VaultBatchTestFactory.createBatch(steps).copy(batchId = batchId),
                 amount = amount,
+                amountUnits = amount.movePointRight(DECIMALS).toBigInteger(),
             ),
         )
     }
@@ -186,6 +188,7 @@ internal abstract class VaultSessionTestBase {
                 batch = VaultBatchTestFactory.createBatch(steps, mode).copy(batchId = batchId),
                 expectedAmount = expectedAmount,
                 minAmount = expectedAmount,
+                minAmountUnits = expectedAmount.movePointRight(DECIMALS).toBigInteger(),
                 unwrapAmount = unwrapAmount,
             ),
             market = state.market,
@@ -195,6 +198,7 @@ internal abstract class VaultSessionTestBase {
     }
 
     protected companion object {
+        const val DECIMALS = 18
         const val NOW_MILLIS = 1_764_324_000_000L
         val OFFER_ANALYTICS = EarnProductAnalytics(
             category = "Vault",

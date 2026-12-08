@@ -48,6 +48,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -152,15 +153,22 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     ): Either<EarnVaultError, EarnVaultDepositPreparation> = withContext(dispatchers.io) {
         either {
             val decimals = findMarket(marketId).token.decimals
+            val amountUnits = minUnitsOf(amount, decimals)
             val body = EarnVaultDepositPrepareBody(
                 vaultId = marketId.vaultId,
                 network = marketId.networkId,
                 address = address,
-                amount = minUnitsOf(amount, decimals),
+                amount = amountUnits,
             )
             val response = bodyOf(api.prepareDeposit(userWalletId.stringValue, body))
 
-            depositPreparationConverter.convert(EarnVaultDepositPreparationConverter.Input(response, amount)).bind()
+            depositPreparationConverter.convert(
+                EarnVaultDepositPreparationConverter.Input(
+                    response = response,
+                    amount = amount,
+                    amountUnits = BigInteger(amountUnits),
+                ),
+            ).bind()
         }
     }
 

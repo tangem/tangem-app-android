@@ -8,6 +8,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.logging.TangemLogger
+import java.math.BigInteger
 import javax.inject.Inject
 
 internal class EarnVaultWithdrawPreparationConverter @Inject constructor(
@@ -31,6 +32,7 @@ internal class EarnVaultWithdrawPreparationConverter @Inject constructor(
                 batch = batchConverter.convert(response).bind(),
                 expectedAmount = EarnVaultAmounts.fromMinUnits(expectedUnits, value.decimals).bind(),
                 minAmount = EarnVaultAmounts.fromMinUnits(minimumUnits, value.decimals).bind(),
+                minAmountUnits = BigInteger(minimumUnits),
                 unwrapAmount = response.unwrapAmount?.let { EarnVaultAmounts.fromMinUnits(it, value.decimals).bind() },
             )
         }.onLeft { TangemLogger.e("Earn vault withdrawal preparation rejected: ${it.reason}") }

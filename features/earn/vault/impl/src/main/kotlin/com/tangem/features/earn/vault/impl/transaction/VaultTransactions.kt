@@ -67,7 +67,9 @@ internal class DefaultVaultTransactions @Inject constructor(
                 )
             },
             batchOf = EarnVaultDepositPreparation::batch,
-            ruleOf = { VaultBatchRule.DEPOSIT },
+            expectationOf = { preparation, owner ->
+                VaultBatchExpectation.Deposit(owner = owner, amount = preparation.amountUnits)
+            },
         )
         VerifiedVaultBatch.Deposit(
             preparation = prepared.preparation,
@@ -94,7 +96,13 @@ internal class DefaultVaultTransactions @Inject constructor(
                 )
             },
             batchOf = EarnVaultWithdrawPreparation::batch,
-            ruleOf = { batch -> VaultBatchRule.forWithdrawal(batch.mode) },
+            expectationOf = { preparation, owner ->
+                VaultBatchExpectation.withdrawal(
+                    mode = preparation.batch.mode,
+                    owner = owner,
+                    minAmount = preparation.minAmountUnits,
+                )
+            },
         )
         VerifiedVaultBatch.Withdrawal(
             preparation = prepared.preparation,
@@ -165,14 +173,18 @@ internal class DefaultVaultTransactions @Inject constructor(
         state: VaultMarketState,
         prepare: suspend (address: String) -> Either<EarnVaultError, P>,
         batchOf: (P) -> EarnVaultBatch,
-        ruleOf: (EarnVaultBatch) -> VaultBatchRule,
+        expectationOf: (P, owner: String) -> VaultBatchExpectation,
     ): Prepared<P> {
         val address = ensureNotNull(state.address) { VaultTxError.MissingAddress }
         val preparation = prepare(address).mapLeft { VaultTxError.Backend(it) }.bind()
-        val batch = batchOf(preparation)
         val provisioner = provisionerOf(userWallet, state).bind()
 
-        verifier.verify(batch = batch, rule = ruleOf(batch), market = state.market, provisioner = provisioner).bind()
+        verifier.verify(
+            batch = batchOf(preparation),
+            market = state.market,
+            provisioner = provisioner,
+            expectation = expectationOf(preparation, address),
+        ).bind()
 
         return Prepared(preparation = preparation, owner = address)
     }
