@@ -11,6 +11,9 @@ internal interface ForYouFeatureToggles {
 
     /** Period dropdown instead of the segmented control, and the expandable "Other" row. */
     val isPeriodDropdownEnabled: Boolean
+
+    /** "Go to token summary" button on the token outlook and the direct jump to Market data for tokens without one. */
+    val isTokenSummaryButtonEnabled: Boolean
 }
 
 internal class DefaultForYouFeatureToggles @Inject constructor(
@@ -22,4 +25,7 @@ internal class DefaultForYouFeatureToggles @Inject constructor(
 
     override val isPeriodDropdownEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19861_FOR_YOU_PERIOD_DROPDOWN_ENABLED)
+
+    override val isTokenSummaryButtonEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19865_TOKEN_SUMMARY_BUTTON_ENABLED)
 }

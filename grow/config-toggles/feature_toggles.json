@@ -90,5 +90,9 @@
     {
         "name": "AND_19865_TOKEN_OUTLOOK_AB_TEST_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19865_TOKEN_SUMMARY_BUTTON_ENABLED",
+        "version": "undefined"
     }
 ]

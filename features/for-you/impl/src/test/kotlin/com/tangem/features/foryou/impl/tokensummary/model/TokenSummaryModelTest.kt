@@ -89,6 +89,7 @@ internal class TokenSummaryModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val forYouFeatureToggles: ForYouFeatureToggles = mockk {
         every { isTokenOutlookStatesEnabled } returns false
+        every { isTokenSummaryButtonEnabled } returns false
     }
 
     // Real, never-written channels: the model only collects them, so nothing has to be emitted.
@@ -110,11 +111,17 @@ internal class TokenSummaryModelTest {
     private val getTokenFullQuotesUseCase: GetTokenFullQuotesUseCase = mockk()
     private val tokenOutlookVariantSupplier: TokenOutlookVariantSupplier = mockk()
 
+    private val marketDataClicks = mutableListOf<CryptoCurrency>()
+    private var dismissCount = 0
+
     private var model: TokenSummaryModel? = null
 
     @BeforeEach
     fun setup() {
         clearMocks(analyticsEventHandler, router, answers = false)
+        marketDataClicks.clear()
+        dismissCount = 0
+        every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns false
         swapHoldingsState.value = SwapHoldingsState.Loading
         every { forYouFeatureToggles.isTokenOutlookStatesEnabled } returns false
         coEvery { fetchCoinIndicatorsUseCase(any(), any()) } returns Unit.right()
@@ -164,6 +171,148 @@ internal class TokenSummaryModelTest {
             val events = mutableListOf<AnalyticsEvent>()
             verify { analyticsEventHandler.send(capture(events)) }
             return events.single { it is ForYouAnalyticsEvent.TokenSummary }
+        }
+    }
+
+    @Nested
+    inner class TokenSummaryButton {
+
+        @Test
+        fun `GIVEN button toggle off WHEN model created THEN no button`() = runTest {
+            // Act
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.tokenSummaryButton).isNull()
+        }
+
+        @Test
+        fun `GIVEN button toggle on and variant A WHEN model created THEN button shown, no price block`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+
+                // Act
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.tokenSummaryButton).isNotNull()
+                assertThat(model.uiState.value.priceBlock).isNull()
+                coVerify(exactly = 0) { getTokenFullQuotesUseCase(any(), any(), any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN button toggle on and variant B WHEN model created THEN button shown`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
+
+            // Act
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.tokenSummaryButton).isNotNull()
+        }
+
+        @Test
+        fun `GIVEN variant B and button toggle off WHEN model created THEN price block without button`() = runTest {
+            // Arrange
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
+
+            // Act
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.priceBlock).isNotNull()
+            assertThat(model.uiState.value.tokenSummaryButton).isNull()
+        }
+
+        @Test
+        fun `GIVEN both off WHEN model created and period changed THEN nothing extra is requested or sent`() =
+            runTest {
+                // Arrange
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.periodItems()[1].onClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.priceBlock).isNull()
+                assertThat(model.uiState.value.tokenSummaryButton).isNull()
+                coVerify(exactly = 0) { getTokenFullQuotesUseCase(any(), any(), any(), any()) }
+                verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.PriceBlockShown>()) }
+                verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.GoToTokenPage>()) }
+            }
+
+        @Test
+        fun `GIVEN button toggle on and custom token WHEN model created THEN no button`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+            val customToken = mockk<CryptoCurrency>(relaxed = true) {
+                every { id.rawCurrencyId } returns null
+            }
+
+            // Act
+            val model = createModel(testScope = this, token = portfolioToken(customToken))
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.tokenSummaryButton).isNull()
+        }
+
+        @Test
+        fun `GIVEN portfolio token WHEN button clicked THEN market data requested and event sent once`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.tokenSummaryButton!!.onClick()
+
+            // Assert
+            assertThat(marketDataClicks).containsExactly(ethereum)
+            assertThat(dismissCount).isEqualTo(0)
+            val expected = ForYouAnalyticsEvent.GoToTokenPage(token = ethereumSymbol, blockchain = ethereumNetwork)
+            verify(exactly = 1) { analyticsEventHandler.send(expected) }
+        }
+
+        @Test
+        fun `GIVEN summary opened from market data WHEN button clicked THEN it goes back instead of a new page`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+                val model = createModel(testScope = this, token = marketToken(ethereum))
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.tokenSummaryButton!!.onClick()
+
+                // Assert
+                assertThat(dismissCount).isEqualTo(1)
+                assertThat(marketDataClicks).isEmpty()
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(ForYouAnalyticsEvent.GoToTokenPage(ethereumSymbol, null))
+                }
+            }
+
+        @Test
+        fun `GIVEN button shown WHEN model created THEN go to token page event is not sent`() = runTest {
+            // Arrange
+            every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns true
+
+            // Act
+            createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.GoToTokenPage>()) }
         }
     }
 
@@ -689,7 +838,13 @@ internal class TokenSummaryModelTest {
                     token = token,
                     selectedTokenPeriodId = selectedPeriodId,
                     callbacks = object : TokenSummaryComponent.TokenSummaryModelCallbacks {
-                        override fun onDismiss() = Unit
+                        override fun onDismiss() {
+                            dismissCount++
+                        }
+
+                        override fun onMarketDataClick(currency: CryptoCurrency) {
+                            marketDataClicks += currency
+                        }
                     },
                 ),
             ),

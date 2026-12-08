@@ -17,6 +17,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.DialogMessage
 import arrow.core.getOrElse
@@ -169,10 +170,20 @@ internal class TokenSummaryModel @Inject constructor(
             tokenSentiment = TokenSentimentUM.Loading,
             aiInsight = AiInsightUM.Hide,
             bottomButton = BottomButtonUM.Loading,
+            tokenSummaryButton = buildTokenSummaryButton(),
             onInfoClick = ::onInfoClick,
             onOutlookInfoClick = ::onOutlookInfoClick,
             onCloseClick = params.callbacks::onDismiss,
             isCardLayout = isVariantB,
+        )
+    }
+
+    private fun buildTokenSummaryButton(): TokenSummaryButtonUM? {
+        if (!forYouFeatureToggles.isTokenSummaryButtonEnabled || params.token.rawCurrencyId == null) return null
+
+        return TokenSummaryButtonUM(
+            text = resourceReference(R.string.token_summary_go_to_token_summary_button),
+            onClick = ::openMarketData,
         )
     }
 
@@ -208,6 +219,17 @@ internal class TokenSummaryModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    private fun openMarketData() {
+        val (analyticsToken, analyticsNetwork) = params.token.toAnalyticsTokenAndNetwork()
+        analyticsEventHandler.send(
+            ForYouAnalyticsEvent.GoToTokenPage(token = analyticsToken, blockchain = analyticsNetwork),
+        )
+        when (val token = params.token) {
+            is TokenSummaryComponent.Token.Portfolio -> params.callbacks.onMarketDataClick(token.cryptoCurrency)
+            is TokenSummaryComponent.Token.Market -> params.callbacks.onDismiss()
         }
     }
 

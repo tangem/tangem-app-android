@@ -26,6 +26,7 @@ import com.tangem.core.ui.components.marketprice.PriceChangeInPercent
 import com.tangem.core.ui.components.marketprice.PriceChangeType
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
@@ -113,8 +114,9 @@ internal fun TokenSummaryContent(
             Spacer(modifier = Modifier.height(buttonHeight))
         }
 
-        BottomButton(
+        BottomButtons(
             bottomButton = tokenSummary.bottomButton,
+            tokenSummaryButton = tokenSummary.tokenSummaryButton,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -207,6 +209,32 @@ private fun PriceBlock(priceBlock: TokenPriceUM, modifier: Modifier = Modifier) 
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun BottomButtons(
+    bottomButton: BottomButtonUM,
+    tokenSummaryButton: TokenSummaryButtonUM?,
+    modifier: Modifier = Modifier,
+) {
+    if (tokenSummaryButton == null) {
+        BottomButton(bottomButton = bottomButton, modifier = modifier)
+        return
+    }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TangemButton(
+            modifier = Modifier.fillMaxWidth(),
+            variant = TangemButton.Variant.Secondary,
+            size = TangemButton.Size.X12,
+            text = tokenSummaryButton.text,
+            onClick = tokenSummaryButton.onClick,
+        )
+        BottomButton(bottomButton = bottomButton, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -644,6 +672,31 @@ private fun TokenSummaryContentPriceBlockPreview() {
                     price = "$2,345.67",
                     periodCaption = stringReference("Mar 1 – Now"),
                     change = TokenPriceUM.Change(text = "1.23%", type = PriceChangeType.UP),
+                ),
+            ),
+            contentPadding = PaddingValues.Zero,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(TangemTheme.colors3.bg.primary),
+        )
+    }
+}
+
+@Preview(name = "Token summary button · Light", showBackground = true, widthDp = 360)
+@Preview(name = "Token summary button · Dark", uiMode = UI_MODE_NIGHT_YES, showBackground = true, widthDp = 360)
+@Composable
+private fun TokenSummaryContentButtonPreview() {
+    TangemThemePreviewRedesign {
+        TokenSummaryContent(
+            tokenSummary = previewTokenSummary(
+                periodPickerUm = PeriodPickerUM.Content(
+                    forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+                ),
+                tokenSentiment = previewContentSentiment,
+            ).copy(
+                tokenSummaryButton = TokenSummaryButtonUM(
+                    text = stringReference("Go to token summary"),
+                    onClick = {},
                 ),
             ),
             contentPadding = PaddingValues.Zero,

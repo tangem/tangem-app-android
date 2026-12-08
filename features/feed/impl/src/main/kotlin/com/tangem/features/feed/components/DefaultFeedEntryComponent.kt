@@ -37,13 +37,17 @@ import com.tangem.features.feed.ui.EntryContent
 import com.tangem.features.foryou.TokenSummaryComponent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
+import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.features.feed.components.v2.MarketDataRouteFactory
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.launch
 
 @Stable
 internal class DefaultFeedEntryComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted params: FeedEntryRoute,
     private val feedEntryChildFactory: FeedEntryChildFactory,
+    private val marketDataRouteFactory: MarketDataRouteFactory,
 ) : FeedEntryComponent, AppComponentContext by context {
 
     private val stackNavigation = StackNavigation<FeedEntryChildFactory.Child>()
@@ -119,6 +123,17 @@ internal class DefaultFeedEntryComponent @AssistedInject constructor(
 
         override fun openSearch(source: String) {
             stackNavigation.bringToFront(FeedEntryChildFactory.Child.Search(source))
+        }
+
+        override fun onTokenMarketDataClick(currency: CryptoCurrency) {
+            componentScope.launch {
+                val route = marketDataRouteFactory.create(currency) ?: return@launch
+                onMarketItemClick(
+                    token = route.token,
+                    appCurrency = route.appCurrency,
+                    source = AnalyticsParam.ScreensSources.ForYou.value,
+                )
+            }
         }
 
         override fun openTokenSummary(token: TokenSummaryComponent.Token, selectedTokenPeriodId: String?) {
@@ -308,4 +323,7 @@ private fun mapIntervalToTrendInterval(interval: PreselectedMarketsInterval?): M
     }
 }
 
-internal interface FeedEntryClickIntents : FeedModelClickIntents
+internal interface FeedEntryClickIntents : FeedModelClickIntents {
+
+    fun onTokenMarketDataClick(currency: CryptoCurrency)
+}
