@@ -4,6 +4,7 @@ import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.data.wallets.hot.TangemHotWalletSigner
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesProvider
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
+import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.account.status.utils.BalanceContributionsRefresher
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.card.repository.CardSdkConfigRepository
@@ -11,6 +12,9 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.demo.models.DemoConfig
 import com.tangem.domain.dynamicaddresses.GetDynamicReceiveAddressUseCase
 import com.tangem.domain.dynamicaddresses.repository.DynamicAddressesRepository
+import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
+import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
+import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.transaction.GaslessYieldRepository
 import com.tangem.domain.transaction.usecase.gasless.ResolveGaslessFeePlanUseCase
 import com.tangem.domain.networks.single.SingleNetworkStatusFetcher
@@ -22,6 +26,7 @@ import com.tangem.domain.tokens.repository.CurrencyChecksRepository
 import com.tangem.domain.transaction.*
 import com.tangem.domain.transaction.usecase.*
 import com.tangem.domain.transaction.usecase.gasless.*
+import com.tangem.domain.transaction.usecase.joint.EstimateJointOperationFeeUseCase
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
@@ -602,6 +607,22 @@ internal object TransactionDomainModule {
             estimateFeeUseCase = estimateFeeUseCase,
             currencyChecksRepository = currencyChecksRepository,
             resolveGaslessFeePlanUseCase = resolveGaslessFeePlanUseCase,
+        )
+    }
+
+    @Provides
+    @Singleton
+    fun provideEstimateJointOperationFeeUseCase(
+        getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase,
+        gasBuilder: SafeTxGasBuilder,
+        networkReader: JointNetworkReader,
+        gasTokenResolver: JointGasTokenResolver,
+    ): EstimateJointOperationFeeUseCase {
+        return EstimateJointOperationFeeUseCase(
+            getAccountCurrencyStatusUseCase = getAccountCurrencyStatusUseCase,
+            gasBuilder = gasBuilder,
+            networkReader = networkReader,
+            gasTokenResolver = gasTokenResolver,
         )
     }
 

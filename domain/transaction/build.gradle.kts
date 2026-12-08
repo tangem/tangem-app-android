@@ -40,6 +40,7 @@ dependencies {
     api(projects.domain.common)
     api(projects.domain.demo)
     api(projects.domain.dynamicAddresses)
+    api(projects.domain.jointAccount)
     api(projects.domain.networks)
     api(projects.domain.notifications)
     api(projects.domain.tokens)
