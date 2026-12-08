@@ -1,6 +1,5 @@
 package com.tangem.features.tangempay.withdraw.bank.amount.state
 
-import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resourceReference
@@ -23,6 +22,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSource
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourceIcon
 import com.tangem.features.tangempay.withdraw.bank.model.isNetworkFeeCharged
 import com.tangem.features.tangempay.withdraw.bank.model.isRailLocked
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
@@ -34,8 +34,6 @@ internal class TangemPayBankWithdrawAmountUMFactory(
     private val sourceAccount: BankWithdrawSourceAccount,
     private val callbacks: Callbacks,
 ) {
-
-    private val iconConverter = CryptoCurrencyToIconStateConverter(shouldGrayscaleTestnet = false)
 
     private val from = BankWithdrawFromFactory.create(sourceAccount)
 
@@ -125,7 +123,7 @@ internal class TangemPayBankWithdrawAmountUMFactory(
         currency: Currency,
         isBalanceHidden: Boolean,
     ): SourceRowUM = SourceRowUM(
-        icon = iconConverter.convert(source.token),
+        icon = BankWithdrawSourceIcon.create(source),
         symbol = source.token.symbol,
         subtitle = createSourceSubtitle(source = source, currency = currency, isBalanceHidden = isBalanceHidden),
         onMaxClick = callbacks.onMaxClick,
@@ -163,7 +161,7 @@ internal class TangemPayBankWithdrawAmountUMFactory(
                 items = selection.sources.map { source ->
                     TokenItemUM(
                         id = source.id,
-                        icon = iconConverter.convert(source.token),
+                        icon = BankWithdrawSourceIcon.create(source),
                         symbol = source.token.symbol,
                         subtitle = createSourceSubtitle(
                             source = source,

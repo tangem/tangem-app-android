@@ -1,7 +1,6 @@
 package com.tangem.features.tangempay.withdraw.bank.preview.state
 
 import androidx.annotation.StringRes
-import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.orMaskWithStars
@@ -31,6 +30,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderFactory
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourceIcon
 import com.tangem.features.tangempay.withdraw.bank.model.isRailLocked
 import com.tangem.features.tangempay.withdraw.bank.model.recipientDetails
 import com.tangem.features.tangempay.withdraw.bank.model.toFormValues
@@ -72,8 +72,6 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
     sourceAccount: BankWithdrawSourceAccount,
     private val callbacks: Callbacks,
 ) {
-
-    private val iconConverter = CryptoCurrencyToIconStateConverter(shouldGrayscaleTestnet = false)
 
     private val from = BankWithdrawFromFactory.create(sourceAccount)
 
@@ -173,7 +171,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 from = from,
                 balance = source.fiatBalance.formatFiat(currency).orMaskWithStars(state.isBalanceHidden),
                 amount = amount.formatFiat(currency),
-                icon = iconConverter.convert(source.token),
+                icon = BankWithdrawSourceIcon.create(source),
                 symbol = source.token.symbol,
                 onClick = if (isSending) {
                     null
@@ -190,7 +188,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 } else {
                     destination.feeText(amount = amount, networkFee = draft.networkFee)
                 },
-                onClick = if (isSending || draft.isRailLocked) null else callbacks.onRailClick,
+                onClick = callbacks.onRailClick.takeUnless { isSending || draft.isRailLocked || isEurAccount },
             ),
             conversion = if (isConverting) {
                 createConversion(destination = destination, lockedQuote = state.quote)

@@ -20,11 +20,13 @@ import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWit
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.PartnerDisclaimerUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SheetUM
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawOptions
+import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromUM
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderFactory
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
+import com.tangem.features.tangempay.withdraw.bank.paymentToken
 import com.tangem.features.tangempay.withdraw.bank.speiDestination
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
@@ -121,6 +123,31 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
         val expectedFrom: BankWithdrawFromUM,
         val expectedSourceClick: (() -> Unit)?,
     )
+
+    @Test
+    fun `GIVEN custom money account token WHEN create with the token sheet THEN no icon has a custom badge`() {
+        // Arrange
+        val customSource = bankWithdrawSource(token = paymentToken().copy(isCustom = true))
+        val selection = AmountState(networkFee = NetworkFeeState.Loaded(BigDecimal.ZERO)).resolve(
+            draft = draft,
+            options = bankWithdrawOptions(sources = listOf(customSource)),
+            isEditing = false,
+        )
+
+        // Act
+        val actual = createFactory(EUR_ACCOUNT).create(
+            draft = draft,
+            selection = selection,
+            sheet = AmountSheet.TOKENS,
+            networkFee = NetworkFeeState.Loaded(BigDecimal.ZERO),
+            isBalanceHidden = false,
+        ) as Content
+
+        // Assert
+        val sheetIcons = (actual.sheet as SheetUM.Tokens).items.map { it.icon.shouldShowCustomBadge }
+        assertThat(actual.source.icon.shouldShowCustomBadge).isFalse()
+        assertThat(sheetIcons).containsExactly(false)
+    }
 
     @Test
     fun `GIVEN money account with two rails WHEN create THEN rail row opens the route sheet`() {

@@ -123,7 +123,10 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         val onClick: (() -> Unit)?,
     )
 
-    /** [onClick] is null while sending; otherwise it reopens the step the rail is picked on. */
+    /**
+     * [onClick] reopens the step the rail is picked on; null while sending, once the recipient fixes the rail, and for
+     * the EUR account, which pays over SEPA only.
+     */
     @Immutable
     data class RouteUM(
         val rail: BankRail,

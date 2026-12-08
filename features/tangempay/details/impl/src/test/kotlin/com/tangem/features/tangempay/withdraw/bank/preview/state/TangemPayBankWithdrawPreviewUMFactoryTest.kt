@@ -29,6 +29,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.model.toFormValues
 import com.tangem.features.tangempay.withdraw.bank.navigation.BankWithdrawEditTarget
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
+import com.tangem.features.tangempay.withdraw.bank.paymentToken
 import com.tangem.features.tangempay.withdraw.bank.personalFormValues
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.CompletionState
 import com.tangem.features.tangempay.withdraw.bank.preview.model.LockedQuote
@@ -695,6 +696,30 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
         // Assert
         assertThat(actual.transfer?.route?.onClick).isNull()
+    }
+
+    @Test
+    fun `GIVEN new SEPA recipient of the EUR account WHEN create THEN the rail row is read-only`() {
+        // Arrange
+        val draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination())
+
+        // Act
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.route?.onClick).isNull()
+    }
+
+    @Test
+    fun `GIVEN custom money account token WHEN create THEN amount card icon has no custom badge`() {
+        // Arrange
+        val draft = sepaDraft().copy(source = bankWithdrawSource(token = paymentToken().copy(isCustom = true)))
+
+        // Act
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.amount?.icon?.shouldShowCustomBadge).isFalse()
     }
 
     @Test
