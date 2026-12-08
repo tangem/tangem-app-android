@@ -337,13 +337,35 @@ internal class WalletTokenRowConverterTest {
     }
 
     @Test
-    fun `GIVEN a pending switch of Yield Mode WHEN convert THEN no pending bubble`() {
+    fun `GIVEN a pending switch of Yield Mode WHEN convert THEN the pending bubble is shown`() {
         // Arrange
         val token = MockCryptoCurrencyFactory().createToken(Blockchain.Ethereum)
         val operation: JointPendingOperation = mockk(relaxed = true) {
             every { subject } returns JointOperationYield(
                 currency = token,
                 intent = JointYieldIntent.Disable(
+                    tokenContract = token.contractAddress,
+                    moduleAddress = "0x4444444444444444444444444444444444444444",
+                ),
+            )
+        }
+        val jointConverter = createConverter(jointPendingOperations = listOf(operation))
+
+        // Act
+        val actual = jointConverter.convert(CryptoCurrencyStatus(currency = token, value = loaded()), false)
+
+        // Assert
+        assertThat((actual.state as TangemTokenRow.State.Content).messageBubble).isNotNull()
+    }
+
+    @Test
+    fun `GIVEN a pending approve of Yield Mode WHEN convert THEN no pending bubble as it has no sheet`() {
+        // Arrange
+        val token = MockCryptoCurrencyFactory().createToken(Blockchain.Ethereum)
+        val operation: JointPendingOperation = mockk(relaxed = true) {
+            every { subject } returns JointOperationYield(
+                currency = token,
+                intent = JointYieldIntent.Approve(
                     tokenContract = token.contractAddress,
                     moduleAddress = "0x4444444444444444444444444444444444444444",
                 ),

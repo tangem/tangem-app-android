@@ -187,7 +187,8 @@ internal class JointOperationModel @Inject constructor(
         val isHeld = (snapshot as? JointOperationSnapshot.InFlight)?.isHeld == true
         val isAwaitingCancellation = actions.isDeleted || isHeld ||
             !answered.isReachable && !answered.isSending
-        if (recipient == null) return@combine JointOperationUM.Loading
+        // An operation that switches Yield Mode has no recipient to wait for
+        if (recipient == null && answered.recipient != null) return@combine JointOperationUM.Loading
 
         answered.toContent(
             operationConverter = operationConverter,
@@ -567,7 +568,7 @@ private fun JointOperationState.toContent(
     operationConverter: JointOperationUMConverter,
     actions: UserActions,
     isAwaitingCancellation: Boolean,
-    recipient: JointOperationRecipient,
+    recipient: JointOperationRecipient?,
     isBalanceHidden: Boolean,
     isColdWallet: Boolean,
     fiat: JointOperationFiat,

@@ -32,6 +32,7 @@ import com.tangem.domain.jointaccount.model.JointOperationSignerState
 import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.models.wallet.UserWalletId
@@ -441,6 +442,26 @@ internal class JointOperationModelTest {
         assertThat((model.uiState.value as JointOperationUM.Content).operation.header.menu)
             .containsAtLeastElementsIn(menu)
     }
+
+    @Test
+    fun `GIVEN an operation that switches Yield Mode WHEN the sheet opens THEN it shows without a recipient`() =
+        runTest {
+            // Arrange
+            val disabling = JointYieldIntent.Disable(tokenContract = "0xtoken", moduleAddress = "0xmodule")
+            val state = createState().copy(displayed = JointOperationIntent.Yield(yield = disabling))
+            every { delegate.observe(userWalletId = any(), currency = any(), operationId = any()) } returns
+                flowOf(JointOperationSnapshot.InFlight(state))
+
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            val content = model.uiState.value as JointOperationUM.Content
+            assertThat(content.operation.counterparty).isNull()
+            assertThat(content.operation.cosignAction?.isEnabled).isTrue()
+            verify(exactly = 0) { delegate.recipient(userWalletId = any(), recipient = any(), network = any()) }
+        }
 
     @Test
     fun `GIVEN a held operation WHEN the sheet shows it THEN it offers neither signing nor refusing`() = runTest {
