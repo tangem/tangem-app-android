@@ -15,6 +15,8 @@ import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 internal class PolymarketBetConverterTest {
@@ -115,8 +117,11 @@ internal class PolymarketBetConverterTest {
         )
     }
 
-    @Test
-    fun `GIVEN a held outcome of a closed market WHEN converted THEN its cash out is disabled`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a held outcome of a closed market WHEN converted THEN cash out follows whether orders are accepted`(
+        isAcceptingOrders: Boolean,
+    ) {
         // Arrange
         val held = PolymarketHeldOutcomes(
             positions = mapOf(ASSET to position(size = "10", avgPrice = "0.40")),
@@ -124,7 +129,7 @@ internal class PolymarketBetConverterTest {
 
         // Act
         val bet = PolymarketBetConverter.convert(
-            market = market.copy(status = PolymarketStatus.CLOSED),
+            market = market.copy(status = PolymarketStatus.CLOSED, isAcceptingOrders = isAcceptingOrders),
             assetId = ASSET,
             outcome = stringReference("Home"),
             accent = PolymarketOutcomeAccent.Info,
@@ -132,7 +137,7 @@ internal class PolymarketBetConverterTest {
         )
 
         // Assert
-        assertThat(bet?.isCashOutEnabled).isFalse()
+        assertThat(bet?.isCashOutEnabled).isEqualTo(isAcceptingOrders)
     }
 
     private fun convert(held: PolymarketHeldOutcomes) = PolymarketBetConverter.convert(

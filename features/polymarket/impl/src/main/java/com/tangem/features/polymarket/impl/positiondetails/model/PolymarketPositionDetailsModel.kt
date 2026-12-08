@@ -13,7 +13,6 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.domain.polymarket.model.PolymarketPosition
-import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.findChildMarket
 import com.tangem.domain.polymarket.model.findMarket
@@ -296,32 +295,35 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     }
 
     private fun closePositionAction(loaded: PolymarketPosition.Open): (() -> Unit)? = when {
-        isPhaseTwoEnabled && loaded.hasStatusNotice -> null
         loaded.canClosePosition && loaded.eventId != null && loaded.isMarketTradable -> ::closePosition
+        isPhaseTwoEnabled && loaded.hasStatusNotice -> null
         else -> ::showMarketClosedSheet
     }
 
     /**
      * Whether orders are accepted is read off the event's market, not the position: a position still held in a
      * market's legacy token reports that it accepts no orders while the market itself trades on under its new
-     * token. The resolution status stays the position's.
+     * token.
      */
     private fun buyMoreAction(loaded: PolymarketPosition.Open): (() -> Unit)? {
-        if (isPhaseTwoEnabled && loaded.hasStatusNotice) return null
+        val unavailableAction = if (isPhaseTwoEnabled && loaded.hasStatusNotice) null else ::showMarketClosedSheet
         val market = eventMarket(loaded)
         val outcome = market?.findOutcome(loaded)
         val isEventLoading = loaded.eventId != null && !isEventSettled
         return when {
-            loaded.marketId == null || loaded.resolutionStatus != PolymarketResolutionStatus.OPEN ->
-                ::showMarketClosedSheet
+            loaded.marketId == null -> unavailableAction
             market == null && isEventLoading -> {
-                {}
+                if (isPhaseTwoEnabled && loaded.hasStatusNotice && !loaded.isAcceptingOrders) {
+                    null
+                } else {
+                    {}
+                }
             }
-            market == null || outcome == null -> ::showMarketClosedSheet
+            market == null || outcome == null -> unavailableAction
             market.isAcceptingOrders -> {
                 { buyMore(market = market, outcome = outcome) }
             }
-            else -> ::showMarketClosedSheet
+            else -> unavailableAction
         }
     }
 

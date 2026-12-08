@@ -11,7 +11,9 @@ internal class PolymarketCashOutTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN a held outcome WHEN a cash out is checked THEN only an open market trading it allows one`(model: Model) {
+    fun `GIVEN a held outcome WHEN a cash out is checked THEN any market accepting orders for it allows one`(
+        model: Model,
+    ) {
         // Act
         val actual = model.shares.canCashOut(model.market)
 
@@ -23,8 +25,21 @@ internal class PolymarketCashOutTest {
         Model(shares = createShares(), market = createMarket(), expected = true),
         Model(shares = createShares(size = "0"), market = createMarket(), expected = false),
         Model(shares = createShares(), market = createMarket(isAcceptingOrders = false), expected = false),
-        Model(shares = createShares(), market = createMarket(status = PolymarketStatus.CLOSED), expected = false),
-        Model(shares = createShares(), market = createMarket(status = PolymarketStatus.ARCHIVED), expected = false),
+        Model(
+            shares = createShares(),
+            market = createMarket(status = PolymarketStatus.CLOSED, isAcceptingOrders = true),
+            expected = true,
+        ),
+        Model(
+            shares = createShares(),
+            market = createMarket(status = PolymarketStatus.CLOSED, isAcceptingOrders = false),
+            expected = false,
+        ),
+        Model(
+            shares = createShares(),
+            market = createMarket(status = PolymarketStatus.ARCHIVED, isAcceptingOrders = true),
+            expected = true,
+        ),
         Model(shares = createShares(), market = createMarket(assetId = "legacy"), expected = false),
     )
 
