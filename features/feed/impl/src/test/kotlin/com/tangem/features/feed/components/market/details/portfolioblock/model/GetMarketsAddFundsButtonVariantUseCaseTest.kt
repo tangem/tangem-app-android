@@ -29,7 +29,7 @@ internal class GetMarketsAddFundsButtonVariantUseCaseTest {
         // Arrange
         coEvery {
             abTestsManager.getValue(
-                key = "twi_1975_markets_add_funds_button",
+                key = "twi_1975_market_chart_change_add_funds",
                 defaultValue = "control",
                 target = ABTestTarget.AnyWallet,
             )
