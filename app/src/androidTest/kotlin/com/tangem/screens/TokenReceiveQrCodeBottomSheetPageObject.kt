@@ -22,6 +22,11 @@ class TokenReceiveQrCodeBottomSheetPageObject(semanticsProvider: SemanticsNodeIn
         useUnmergedTree = true
     }
 
+    val backButton: KNode = child {
+        hasTestTag(TokenReceiveQrCodeBottomSheetTestTags.BACK_BUTTON)
+        useUnmergedTree = true
+    }
+
     val title: KNode = child {
         hasTestTag(TokenReceiveQrCodeBottomSheetTestTags.TITLE)
         useUnmergedTree = true

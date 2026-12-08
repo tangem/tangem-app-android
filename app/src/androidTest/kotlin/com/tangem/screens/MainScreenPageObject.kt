@@ -804,6 +804,12 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
         }
     }
 
+    /** Counts account rows composed on Main, including a row still under shimmer, which has no title to match by name. */
+    fun accountSectionsCount(): Int =
+        semanticsProvider.onAllNodes(withTestTag(MainScreenTestTags.ACCOUNT_LIST_ITEM), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .size
+
     fun findAccountSectionByNameAndDescription(accountName: String, description: String): KNode {
         return lazyList.child {
             hasTestTag(MainScreenTestTags.ACCOUNT_LIST_ITEM)

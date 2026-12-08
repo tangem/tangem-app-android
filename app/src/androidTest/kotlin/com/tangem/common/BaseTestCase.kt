@@ -22,6 +22,7 @@ import com.tangem.common.constants.TestConstants.ALLURE_LABEL_VALUE
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.rules.ApiEnvironmentRule
 import com.tangem.common.utils.resetWireMockScenarios
+import com.tangem.core.configtoggle.FeatureToggles
 import com.tangem.core.remote.config.managers.ApiConfigsManager
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
@@ -246,7 +247,8 @@ abstract class BaseTestCase : TestCase(
         // overrides (the `feature_toggles` GitHub Actions input / Allure TestOps launch parameter, delivered
         // via the `featureToggles` instrumentation arg) merge on top and win. Keys must be current
         // FeatureToggles rawNames; stale keys match nothing and are logged as ignored.
-        val baseToggles = emptyMap<String, Boolean>()
+        // The auto-opened shtorka covers the Main token list, so taps land on its blocks (e.g. Referral)
+        val baseToggles = mapOf(FeatureToggles.TWI_1961_SHTORKA_AUTO_OPEN_ENABLED.rawName to false)
         // Overrides supplied at launch time (GitHub Actions `feature_toggles` input / Allure TestOps launch
         // parameter, delivered via the `featureToggles` instrumentation arg) win over the base map. Empty
         // when nothing was passed, so the default behaviour is unchanged.
