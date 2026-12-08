@@ -29,6 +29,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.model.toFormValues
 import com.tangem.features.tangempay.withdraw.bank.navigation.BankWithdrawEditTarget
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
+import com.tangem.features.tangempay.withdraw.bank.paymentToken
 import com.tangem.features.tangempay.withdraw.bank.personalFormValues
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.CompletionState
 import com.tangem.features.tangempay.withdraw.bank.preview.model.LockedQuote
@@ -538,6 +539,34 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     )
 
     @ParameterizedTest
+    @MethodSource("provideExchangeRateModels")
+    fun `GIVEN source account WHEN create THEN exchange rate shown only for the EUR account`(
+        model: ExchangeRateModel,
+    ) {
+        // Act
+        val actual = factoryFor(account = model.account).create(draft = model.draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.exchangeRate).isEqualTo(model.expected)
+    }
+
+    private fun provideExchangeRateModels() = listOf(
+        ExchangeRateModel(account = EUR_ACCOUNT, draft = sepaDraft(), expected = "1 EURC = 1 EUR"),
+        ExchangeRateModel(account = MONEY_ACCOUNT, draft = savedDraft(), expected = null),
+        ExchangeRateModel(
+            account = BankWithdrawSourceAccount.Payment(userWalletId),
+            draft = savedDraft(),
+            expected = null,
+        ),
+    )
+
+    internal data class ExchangeRateModel(
+        val account: BankWithdrawSourceAccount,
+        val draft: BankWithdrawDraft,
+        val expected: String?,
+    )
+
+    @ParameterizedTest
     @MethodSource("provideFromModels")
     fun `GIVEN source account WHEN create THEN amount card is from that account`(model: FromModel) {
         // Arrange
@@ -689,6 +718,30 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
         // Assert
         assertThat(actual.transfer?.route?.onClick).isNull()
+    }
+
+    @Test
+    fun `GIVEN new SEPA recipient of the EUR account WHEN create THEN the rail row is read-only`() {
+        // Arrange
+        val draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination())
+
+        // Act
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.route?.onClick).isNull()
+    }
+
+    @Test
+    fun `GIVEN custom money account token WHEN create THEN amount card icon has no custom badge`() {
+        // Arrange
+        val draft = sepaDraft().copy(source = bankWithdrawSource(token = paymentToken().copy(isCustom = true)))
+
+        // Act
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.amount?.icon?.shouldShowCustomBadge).isFalse()
     }
 
     @Test

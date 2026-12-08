@@ -1,7 +1,6 @@
 package com.tangem.features.tangempay.withdraw.bank.preview.state
 
 import androidx.annotation.StringRes
-import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.orMaskWithStars
@@ -14,6 +13,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
+import com.tangem.features.tangempay.common.EURC_EXCHANGE_RATE
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.amount.state.feeText
@@ -30,6 +30,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderFactory
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourceIcon
 import com.tangem.features.tangempay.withdraw.bank.model.isRailLocked
 import com.tangem.features.tangempay.withdraw.bank.model.recipientDetails
 import com.tangem.features.tangempay.withdraw.bank.model.toFormValues
@@ -71,8 +72,6 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
     sourceAccount: BankWithdrawSourceAccount,
     private val callbacks: Callbacks,
 ) {
-
-    private val iconConverter = CryptoCurrencyToIconStateConverter(shouldGrayscaleTestnet = false)
 
     private val from = BankWithdrawFromFactory.create(sourceAccount)
 
@@ -172,7 +171,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 from = from,
                 balance = source.fiatBalance.formatFiat(currency).orMaskWithStars(state.isBalanceHidden),
                 amount = amount.formatFiat(currency),
-                icon = iconConverter.convert(source.token),
+                icon = BankWithdrawSourceIcon.create(source),
                 symbol = source.token.symbol,
                 onClick = if (isSending) {
                     null
@@ -189,13 +188,14 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 } else {
                     destination.feeText(amount = amount, networkFee = draft.networkFee)
                 },
-                onClick = if (isSending || draft.isRailLocked) null else callbacks.onRailClick,
+                onClick = callbacks.onRailClick.takeUnless { isSending || draft.isRailLocked || isEurAccount },
             ),
             conversion = if (isConverting) {
                 createConversion(destination = destination, lockedQuote = state.quote)
             } else {
                 null
             },
+            exchangeRate = EURC_EXCHANGE_RATE.takeIf { isEurAccount },
             fees = fees,
             sendingSummary = if (isNetworkFeeCharged) {
                 resourceReference(R.string.money_account_send_fees_footer, wrappedList(railTitle))
