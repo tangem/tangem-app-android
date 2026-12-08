@@ -3,10 +3,11 @@ package com.tangem.data.earn.vault.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.AS_OF
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPosition
-import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPositionDto
+import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPositionEntry
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionEntryDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUnavailableMarketDto
 import com.tangem.test.mock.earn.MockEarnVault.createMarket
@@ -23,7 +24,7 @@ internal class EarnVaultPositionsConverterTest {
         // Arrange
         val response = EarnVaultPositionsResponse(
             items = listOf(
-                createPositionDto(
+                createPositionEntry(
                     balance = "1000000000000000000",
                     pendingWithdraw = "500000000000000000",
                     earned = "1",
@@ -61,7 +62,7 @@ internal class EarnVaultPositionsConverterTest {
         // Arrange
         val market = createMarket(vaultId = "gtusdc", contractAddress = "0xusdc", decimals = 6)
         val response = EarnVaultPositionsResponse(
-            items = listOf(createPositionDto(vaultId = "gtusdc", balance = "1500000")),
+            items = listOf(createPositionEntry(vaultId = "gtusdc", balance = "1500000")),
         )
 
         // Act
@@ -96,7 +97,7 @@ internal class EarnVaultPositionsConverterTest {
     @Test
     fun `GIVEN earnedStale WHEN convert THEN isEarnedStale true`() {
         // Arrange
-        val response = EarnVaultPositionsResponse(items = listOf(createPositionDto(isEarnedStale = true)))
+        val response = EarnVaultPositionsResponse(items = listOf(createPositionEntry(isEarnedStale = true)))
 
         // Act
         val actual = converter.convert(EarnVaultPositionsConverter.Input(response, listOf(createMarket())))
@@ -110,7 +111,7 @@ internal class EarnVaultPositionsConverterTest {
     fun `GIVEN position of unknown market WHEN convert THEN it is unavailable and others kept`() {
         // Arrange
         val response = EarnVaultPositionsResponse(
-            items = listOf(createPositionDto(vaultId = "new"), createPositionDto(vaultId = "gteth")),
+            items = listOf(createPositionEntry(vaultId = "new"), createPositionEntry(vaultId = "gteth")),
         )
 
         // Act
@@ -129,7 +130,7 @@ internal class EarnVaultPositionsConverterTest {
         // Arrange
         val markets = listOf(createMarket(), createMarket(vaultId = "second"))
         val response = EarnVaultPositionsResponse(
-            items = listOf(createPositionDto(balance = "1.5"), createPositionDto(vaultId = "second")),
+            items = listOf(createPositionEntry(balance = "1.5"), createPositionEntry(vaultId = "second")),
         )
 
         // Act
@@ -141,5 +142,43 @@ internal class EarnVaultPositionsConverterTest {
             unavailable = setOf(EarnVaultMarketId(vaultId = "gteth", networkId = "ethereum")),
         )
         assertThat(actual).isEqualTo(expected)
+    }
+
+    @Test
+    fun `GIVEN malformed position with its market WHEN convert THEN market is unavailable and others kept`() {
+        // Arrange
+        val markets = listOf(createMarket(), createMarket(vaultId = "second"))
+        val response = EarnVaultPositionsResponse(
+            items = listOf(
+                EarnVaultPositionEntryDto.Malformed(
+                    market = EarnVaultUnavailableMarketDto(vaultId = "gteth", network = "ethereum"),
+                ),
+                createPositionEntry(vaultId = "second"),
+            ),
+        )
+
+        // Act
+        val actual = converter.convert(EarnVaultPositionsConverter.Input(response, markets))
+
+        // Assert
+        val expected = EarnVaultPositions(
+            items = listOf(createPosition(vaultId = "second")),
+            unavailable = setOf(EarnVaultMarketId(vaultId = "gteth", networkId = "ethereum")),
+        )
+        assertThat(actual).isEqualTo(expected)
+    }
+
+    @Test
+    fun `GIVEN malformed position without a market WHEN convert THEN it is dropped and others kept`() {
+        // Arrange
+        val response = EarnVaultPositionsResponse(
+            items = listOf(EarnVaultPositionEntryDto.Malformed(market = null), createPositionEntry()),
+        )
+
+        // Act
+        val actual = converter.convert(EarnVaultPositionsConverter.Input(response, listOf(createMarket())))
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnVaultPositions(items = listOf(createPosition()), unavailable = emptySet()))
     }
 }

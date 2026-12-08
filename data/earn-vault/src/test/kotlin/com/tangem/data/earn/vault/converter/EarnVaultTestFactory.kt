@@ -11,6 +11,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultModeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMoneyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionEntryDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultRiskDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultStepDto
@@ -29,7 +30,7 @@ internal object EarnVaultTestFactory {
     const val AS_OF = "2026-11-23T10:00:00Z"
 
     @Suppress("LongParameterList")
-    fun createPositionDto(
+    fun createPositionEntry(
         vaultId: String = "gteth",
         network: String = "ethereum",
         balance: String = "0",
@@ -39,17 +40,20 @@ internal object EarnVaultTestFactory {
         unitsLockedUntil: String? = null,
         isStale: Boolean = false,
         isEarnedStale: Boolean = false,
-    ) = EarnVaultPositionDto(
-        vaultId = vaultId,
-        network = network,
-        balance = money(balance),
-        pendingWithdraw = money(pendingWithdraw),
-        earned = money(earned),
-        wrappedOwed = money(wrappedOwed),
-        unitsLockedUntil = unitsLockedUntil,
-        asOf = AS_OF,
-        isStale = isStale,
-        isEarnedStale = isEarnedStale,
+        asOf: String = AS_OF,
+    ) = EarnVaultPositionEntryDto.Readable(
+        EarnVaultPositionDto(
+            vaultId = vaultId,
+            network = network,
+            balance = money(balance),
+            pendingWithdraw = money(pendingWithdraw),
+            earned = money(earned),
+            wrappedOwed = money(wrappedOwed),
+            unitsLockedUntil = unitsLockedUntil,
+            asOf = asOf,
+            isStale = isStale,
+            isEarnedStale = isEarnedStale,
+        ),
     )
 
     fun createPosition(vaultId: String = "gteth", zero: BigDecimal = BigDecimal("0E-18")) = EarnVaultPosition(

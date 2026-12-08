@@ -16,7 +16,7 @@ import com.tangem.data.earn.vault.converter.EarnVaultRegistrationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.VALID_ADDRESS
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarketDto
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPosition
-import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPositionDto
+import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPositionEntry
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPrepareResponse
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createRegistration
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createSignedStep
@@ -48,6 +48,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultDepositPrepareBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultFeeModeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketsResponse
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionEntryDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultRegisterTransactionsBody
@@ -181,6 +182,22 @@ internal class DefaultEarnVaultRepositoryTest {
     }
 
     @Test
+    fun `GIVEN every market undecodable WHEN updateMarkets THEN Parsing and previous list kept`() = runTest {
+        // Arrange
+        givenMarkets(createMarketDto(vaultId = "ok"))
+        val repository = createRepository()
+        repository.updateMarkets()
+        givenMarkets(null)
+
+        // Act
+        val result = repository.updateMarkets()
+
+        // Assert
+        assertThat(result.leftOrNull()).isInstanceOf(EarnVaultError.Parsing::class.java)
+        assertThat(repository.marketsFlow().first()).containsExactly(createMarket(vaultId = "ok"))
+    }
+
+    @Test
     fun `GIVEN empty market list WHEN updateMarkets THEN empty list stored`() = runTest {
         // Arrange
         givenMarkets()
@@ -223,7 +240,7 @@ internal class DefaultEarnVaultRepositoryTest {
     fun `GIVEN markets not loaded WHEN updatePositions THEN reads markets first`() = runTest {
         // Arrange
         givenMarkets(createMarketDto())
-        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto(balance = "1"))))
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry(balance = "1"))))
         val repository = createRepository()
 
         // Act
@@ -256,7 +273,7 @@ internal class DefaultEarnVaultRepositoryTest {
         // Arrange
         givenMarkets(createMarketDto())
         givenPositions(
-            EarnVaultPositionsResponse(items = listOf(createPositionDto(vaultId = "gone"), createPositionDto())),
+            EarnVaultPositionsResponse(items = listOf(createPositionEntry(vaultId = "gone"), createPositionEntry())),
         )
         val repository = createRepository()
 
@@ -276,7 +293,7 @@ internal class DefaultEarnVaultRepositoryTest {
         runTest {
             // Arrange
             givenMarkets(createMarketDto())
-            givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+            givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
             val repository = createRepository()
             repository.updatePositions(NETWORK, ADDRESS, refresh = false)
             val marketId = createPosition().marketId
@@ -302,10 +319,10 @@ internal class DefaultEarnVaultRepositoryTest {
     fun `GIVEN stored position WHEN next read cannot parse it THEN previous item kept as stale`() = runTest {
         // Arrange
         givenMarkets(createMarketDto())
-        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
         val repository = createRepository()
         repository.updatePositions(NETWORK, ADDRESS, refresh = false)
-        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto().copy(asOf = "not a date"))))
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry(asOf = "not a date"))))
 
         // Act
         repository.updatePositions(NETWORK, ADDRESS, refresh = true)
@@ -343,7 +360,7 @@ internal class DefaultEarnVaultRepositoryTest {
     fun `GIVEN api error WHEN updatePositions THEN Left and previous positions kept`() = runTest {
         // Arrange
         givenMarkets(createMarketDto())
-        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
         val repository = createRepository()
         repository.updatePositions(NETWORK, ADDRESS, refresh = false)
         val previous = repository.positionsFlow(NETWORK, ADDRESS).first()
@@ -358,10 +375,31 @@ internal class DefaultEarnVaultRepositoryTest {
     }
 
     @Test
+    fun `GIVEN no position readable nor naming its market WHEN updatePositions THEN Parsing and previous kept`() =
+        runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
+            val repository = createRepository()
+            repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+            val previous = repository.positionsFlow(NETWORK, ADDRESS).first()
+            givenPositions(
+                EarnVaultPositionsResponse(items = listOf(EarnVaultPositionEntryDto.Malformed(market = null))),
+            )
+
+            // Act
+            val result = repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+
+            // Assert
+            assertThat(result.leftOrNull()).isInstanceOf(EarnVaultError.Parsing::class.java)
+            assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(previous)
+        }
+
+    @Test
     fun `GIVEN read returned equal positions WHEN positionsFlow collected THEN every read emitted`() = runTest {
         // Arrange
         givenMarkets(createMarketDto())
-        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
         val repository = createRepository()
         val emitted = mutableListOf<EarnVaultPositions?>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -393,7 +431,7 @@ internal class DefaultEarnVaultRepositoryTest {
     fun `GIVEN address in other case WHEN positionsFlow THEN same entry`() = runTest {
         // Arrange
         givenMarkets(createMarketDto())
-        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
         val repository = createRepository()
         repository.updatePositions(NETWORK, ADDRESS, refresh = false)
 
@@ -491,7 +529,7 @@ internal class DefaultEarnVaultRepositoryTest {
         val answer = CompletableDeferred<Unit>()
         coEvery { api.getPositions(any(), any(), any(), any()) } coAnswers {
             answer.await()
-            ApiResponse.Success(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+            ApiResponse.Success(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
         }
         val repository = createRepository()
         repository.updateMarkets()
@@ -1006,7 +1044,7 @@ internal class DefaultEarnVaultRepositoryTest {
         )
     }
 
-    private fun givenMarkets(vararg markets: EarnVaultMarketDto) {
+    private fun givenMarkets(vararg markets: EarnVaultMarketDto?) {
         coEvery { api.getMarkets() } returns ApiResponse.Success(EarnVaultMarketsResponse(items = markets.toList()))
     }
 

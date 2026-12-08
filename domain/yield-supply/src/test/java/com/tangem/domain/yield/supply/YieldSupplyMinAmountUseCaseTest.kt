@@ -19,6 +19,7 @@ import com.tangem.domain.quotes.QuotesRepository
 import com.tangem.domain.transaction.FeeRepository
 import com.tangem.domain.yield.supply.usecase.YieldSupplyMinAmountUseCase
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -159,6 +160,57 @@ class YieldSupplyMinAmountUseCaseTest {
         val result = useCase(userWallet.walletId, tokenStatus)
         Truth.assertThat(result.isLeft()).isTrue()
         Truth.assertThat(result.leftOrNull()?.message).isEqualTo("Quotes for native coin are unavailable")
+    }
+
+    @Test
+    fun `GIVEN picked native fee WHEN atFee THEN minimum in the token at that fee`() = runTest {
+        // Arrange
+        val network = createNetwork()
+        val nativeCoin = createNativeCoin(network)
+        val token = createToken(network)
+        val tokenStatus = CryptoCurrencyStatus(
+            currency = token,
+            value = CryptoCurrencyStatus.Custom(
+                amount = BigDecimal.ZERO,
+                fiatAmount = BigDecimal.ZERO,
+                fiatRate = BigDecimal("0.5"),
+                priceChange = BigDecimal.ZERO,
+                hasCurrentNetworkTransactions = false,
+                pendingTransactions = emptySet(),
+                networkAddress = NetworkAddress.Single(
+                    NetworkAddress.Address(value = "0xabc", type = NetworkAddress.Address.Type.Primary),
+                ),
+                sources = CryptoCurrencyStatus.Sources(),
+            ),
+        )
+        val userWallet = createUserWallet()
+        coEvery {
+            singleAccountListSupplier.getSyncOrNull(userWalletId = userWallet.walletId)
+        } returns AccountList.empty(
+            userWalletId = userWallet.walletId,
+            cryptoCurrencies = listOf(nativeCoin, token),
+        )
+        coEvery {
+            quotesRepository.getMultiQuoteSyncOrNull(setOf(nativeCoin.id.rawCurrencyId!!))
+        } returns setOf(
+            QuoteStatus(
+                rawCurrencyId = CryptoCurrency.RawID("polygon-ecosystem-token"),
+                value = QuoteStatus.Data(
+                    source = StatusSource.ACTUAL,
+                    fiatRate = BigDecimal("2"),
+                    fiatRateUSD = BigDecimal("2"),
+                    priceChange = BigDecimal.ZERO,
+                ),
+            ),
+        )
+
+        // Act
+        val result = useCase.atFee(userWallet.walletId, tokenStatus, nativeFee = BigDecimal("0.001"))
+
+        // Assert
+        // 0.001 native * (2 / 0.5) = 0.004 token; * 1.25 / 0.04 = 0.125
+        Truth.assertThat(result.getOrNull()).isEqualTo(BigDecimal("0.125"))
+        coVerify(exactly = 0) { feeRepository.getEthereumFeeWithoutGas(any(), any()) }
     }
 
     private fun createNetwork(): Network {

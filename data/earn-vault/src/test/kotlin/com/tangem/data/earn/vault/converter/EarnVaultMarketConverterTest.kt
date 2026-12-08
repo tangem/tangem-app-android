@@ -11,13 +11,17 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultCuratorDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultRiskDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTokenDto
+import com.tangem.test.core.ProvideTestModels
 import kotlinx.datetime.Instant
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.math.BigInteger
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class EarnVaultMarketConverterTest {
 
     private val converter = EarnVaultMarketConverter()
@@ -95,6 +99,39 @@ internal class EarnVaultMarketConverterTest {
         // Assert
         assertThat(actual).isNotNull()
     }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN gas limits WHEN convert THEN only positive ones are accepted`(model: GasLimitModel) {
+        // Arrange
+        val dto = createMarketDto(wrapGasLimit = model.wrapGasLimit, unwrapGasLimit = model.unwrapGasLimit)
+
+        // Act
+        val actual = runCatching { converter.convert(dto) }
+
+        // Assert
+        assertThat(actual.exceptionOrNull()?.javaClass).isEqualTo(model.expectedError)
+        assertThat(actual.getOrNull()).isEqualTo(model.expected)
+    }
+
+    private fun provideTestModels() = listOf(
+        GasLimitModel(
+            wrapGasLimit = "1",
+            unwrapGasLimit = "70000",
+            expected = createExpectedMarket().copy(wrapGasLimit = BigInteger.ONE, unwrapGasLimit = BigInteger("70000")),
+        ),
+        GasLimitModel(wrapGasLimit = "0", expectedError = IllegalArgumentException::class.java),
+        GasLimitModel(wrapGasLimit = "-1", expectedError = IllegalArgumentException::class.java),
+        GasLimitModel(unwrapGasLimit = "0", expectedError = IllegalArgumentException::class.java),
+        GasLimitModel(unwrapGasLimit = "-1", expectedError = IllegalArgumentException::class.java),
+    )
+
+    data class GasLimitModel(
+        val wrapGasLimit: String = "45000",
+        val unwrapGasLimit: String = "60000",
+        val expected: EarnVaultMarket? = null,
+        val expectedError: Class<out Throwable>? = null,
+    )
 
     private fun createExpectedMarket() = EarnVaultMarket(
         id = EarnVaultMarketId(vaultId = "gtusdc", networkId = "ethereum"),
