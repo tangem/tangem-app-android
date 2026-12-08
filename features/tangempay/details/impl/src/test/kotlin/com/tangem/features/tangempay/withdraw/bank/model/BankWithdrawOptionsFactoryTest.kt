@@ -66,7 +66,7 @@ internal class BankWithdrawOptionsFactoryTest {
         )
 
         // Assert
-        assertThat(actual).isEqualTo(bankWithdrawOptions(sources = sources))
+        assertThat(actual).isEqualTo(BankWithdrawAvailability.Ready(bankWithdrawOptions(sources = sources)))
     }
 
     @ParameterizedTest
@@ -88,7 +88,7 @@ internal class BankWithdrawOptionsFactoryTest {
 
         // Assert
         assertThat(actual).isEqualTo(
-            bankWithdrawOptions(sources = sources, isLimitedPerRail = isLimitedPerRail),
+            BankWithdrawAvailability.Ready(bankWithdrawOptions(sources = sources, isLimitedPerRail = isLimitedPerRail)),
         )
     }
 
@@ -115,7 +115,9 @@ internal class BankWithdrawOptionsFactoryTest {
         )
 
         // Assert
-        assertThat(actual).isEqualTo(bankWithdrawOptions(sources = sources, destinations = listOf(ach, wire)))
+        assertThat(actual).isEqualTo(
+            BankWithdrawAvailability.Ready(bankWithdrawOptions(sources = sources, destinations = listOf(ach, wire))),
+        )
     }
 
     @Test
@@ -146,7 +148,9 @@ internal class BankWithdrawOptionsFactoryTest {
 
         // Assert
         assertThat(actual).isEqualTo(
-            bankWithdrawOptions(sources = sources, destinations = listOf(ach, spei), isLimitedPerRail = true),
+            BankWithdrawAvailability.Ready(
+                bankWithdrawOptions(sources = sources, destinations = listOf(ach, spei), isLimitedPerRail = true),
+            ),
         )
     }
 
@@ -168,7 +172,9 @@ internal class BankWithdrawOptionsFactoryTest {
         )
 
         // Assert
-        assertThat(actual).isEqualTo(bankWithdrawOptions(sources = sources, destinations = listOf(ach, spei)))
+        assertThat(actual).isEqualTo(
+            BankWithdrawAvailability.Ready(bankWithdrawOptions(sources = sources, destinations = listOf(ach, spei))),
+        )
     }
 
     @Test
@@ -195,12 +201,14 @@ internal class BankWithdrawOptionsFactoryTest {
 
         // Assert
         assertThat(actual).isEqualTo(
-            bankWithdrawOptions(
-                sources = sources,
-                destinations = listOf(sepa),
-                currency = Currency.getInstance("EUR"),
-                defaultAmountLimits = EUR_ACCOUNT_DEFAULT_LIMITS,
-                isLimitedPerRail = true,
+            BankWithdrawAvailability.Ready(
+                bankWithdrawOptions(
+                    sources = sources,
+                    destinations = listOf(sepa),
+                    currency = Currency.getInstance("EUR"),
+                    defaultAmountLimits = EUR_ACCOUNT_DEFAULT_LIMITS,
+                    isLimitedPerRail = true,
+                ),
             ),
         )
     }
@@ -212,26 +220,24 @@ internal class BankWithdrawOptionsFactoryTest {
     ) {
         // Arrange
         val sepa = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR", amountLimits = model.railLimits)
-        val options = requireNotNull(
-            BankWithdrawOptionsFactory.create(
-                destinations = listOf(sepa),
-                sources = listOf(bankWithdrawSource(token = eurcBase, chainId = BASE_CHAIN_ID)),
-                balanceCurrencyCode = "EUR",
-                isLimitedPerRail = true,
-                isSpeiOffered = false,
-                isEurAccount = true,
-            ),
-        )
+        val ready = BankWithdrawOptionsFactory.create(
+            destinations = listOf(sepa),
+            sources = listOf(bankWithdrawSource(token = eurcBase, chainId = BASE_CHAIN_ID)),
+            balanceCurrencyCode = "EUR",
+            isLimitedPerRail = true,
+            isSpeiOffered = false,
+            isEurAccount = true,
+        ) as BankWithdrawAvailability.Ready
 
         // Act
-        val actual = options.amountLimitsFor(sepa)
+        val actual = ready.options.amountLimitsFor(sepa)
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
     }
 
     @Test
-    fun `GIVEN EUR account and no SEPA rail WHEN create THEN null`() {
+    fun `GIVEN EUR account and no SEPA rail WHEN create THEN unavailable`() {
         // Arrange
         val rails = listOf(offrampDestination(rail = BankRail.ACH), offrampDestination(rail = BankRail.SPEI))
         val sources = listOf(bankWithdrawSource(token = eurcBase, chainId = BASE_CHAIN_ID))
@@ -247,7 +253,7 @@ internal class BankWithdrawOptionsFactoryTest {
         )
 
         // Assert
-        assertThat(actual).isNull()
+        assertThat(actual).isEqualTo(BankWithdrawAvailability.Unavailable)
     }
 
     @Test
@@ -267,7 +273,9 @@ internal class BankWithdrawOptionsFactoryTest {
         )
 
         // Assert
-        assertThat(actual).isEqualTo(bankWithdrawOptions(sources = sources, destinations = listOf(ach)))
+        assertThat(actual).isEqualTo(
+            BankWithdrawAvailability.Ready(bankWithdrawOptions(sources = sources, destinations = listOf(ach))),
+        )
     }
 
     @ParameterizedTest
@@ -285,23 +293,42 @@ internal class BankWithdrawOptionsFactoryTest {
         )
 
         // Assert
-        assertThat(actual).isEqualTo(bankWithdrawOptions(sources = model.expected))
+        assertThat(actual).isEqualTo(BankWithdrawAvailability.Ready(bankWithdrawOptions(sources = model.expected)))
     }
 
     @ParameterizedTest
     @MethodSource("provideNoOptionsModels")
-    fun `GIVEN no rail or no available source WHEN create THEN null`(model: NoOptionsModel) {
+    fun `GIVEN no rail or known currency or accepted source WHEN create THEN unavailable`(model: NoOptionsModel) {
         // Act
         val actual = BankWithdrawOptionsFactory.create(
             destinations = model.destinations,
             sources = model.sources,
-            balanceCurrencyCode = "USD",
+            balanceCurrencyCode = model.balanceCurrencyCode,
             isLimitedPerRail = false,
             isSpeiOffered = false,
         )
 
         // Assert
-        assertThat(actual).isNull()
+        assertThat(actual).isEqualTo(BankWithdrawAvailability.Unavailable)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideNothingToWithdrawModels")
+    fun `GIVEN a rail the account can take and no token with balance WHEN create THEN nothing to withdraw`(
+        model: NothingToWithdrawModel,
+    ) {
+        // Act
+        val actual = BankWithdrawOptionsFactory.create(
+            destinations = model.destinations,
+            sources = emptyList(),
+            balanceCurrencyCode = model.balanceCurrencyCode,
+            isLimitedPerRail = model.isEurAccount,
+            isSpeiOffered = model.isEurAccount,
+            isEurAccount = model.isEurAccount,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(BankWithdrawAvailability.NothingToWithdraw)
     }
 
     @ParameterizedTest
@@ -324,7 +351,9 @@ internal class BankWithdrawOptionsFactoryTest {
         )
 
         // Assert
-        assertThat(actual).isEqualTo(bankWithdrawOptions(sources = sources, destinations = rails))
+        assertThat(actual).isEqualTo(
+            BankWithdrawAvailability.Ready(bankWithdrawOptions(sources = sources, destinations = rails)),
+        )
     }
 
     private fun provideSortModels(): List<SortModel> {
@@ -414,14 +443,38 @@ internal class BankWithdrawOptionsFactoryTest {
             sources = listOf(bankWithdrawSource(token = usdcPolygon)),
         ),
         NoOptionsModel(
-            description = "no source",
-            destinations = destinations,
+            description = "no rail and no source",
+            destinations = emptyList(),
             sources = emptyList(),
+        ),
+        NoOptionsModel(
+            description = "no currency the platform knows and no source",
+            destinations = listOf(offrampDestination(feeCurrency = "XXXX")),
+            sources = emptyList(),
+            balanceCurrencyCode = null,
         ),
         NoOptionsModel(
             description = "only sources the off-ramp does not accept",
             destinations = destinations,
             sources = listOf(bankWithdrawSource(token = usdtPolygon, isAvailable = false)),
+        ),
+    )
+
+    private fun provideNothingToWithdrawModels(): List<NothingToWithdrawModel> = listOf(
+        NothingToWithdrawModel(description = "US rails", destinations = destinations),
+        NothingToWithdrawModel(
+            description = "account currency unknown, rail fee in dollars",
+            destinations = destinations,
+            balanceCurrencyCode = null,
+        ),
+        NothingToWithdrawModel(
+            description = "EUR account with SEPA",
+            destinations = listOf(
+                offrampDestination(rail = BankRail.ACH),
+                offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
+            ),
+            balanceCurrencyCode = "EUR",
+            isEurAccount = true,
         ),
     )
 
@@ -441,6 +494,14 @@ internal class BankWithdrawOptionsFactoryTest {
         val description: String,
         val destinations: List<OfframpDestination>,
         val sources: List<BankWithdrawSource>,
+        val balanceCurrencyCode: String? = "USD",
+    )
+
+    internal data class NothingToWithdrawModel(
+        val description: String,
+        val destinations: List<OfframpDestination>,
+        val balanceCurrencyCode: String? = "USD",
+        val isEurAccount: Boolean = false,
     )
 
     private companion object {

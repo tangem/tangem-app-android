@@ -84,6 +84,7 @@ internal class TangemPayWithdrawHubUMFactory(
             OptionsState.NotOffered -> null
             OptionsState.Loading -> BankSectionUM.Loading
             OptionsState.Unavailable,
+            OptionsState.NothingToWithdraw,
             is OptionsState.Ready,
             -> BankSectionUM.Content(
                 toPersonalAccount = ActionCardUM(
@@ -97,7 +98,11 @@ internal class TangemPayWithdrawHubUMFactory(
                 toBusinessAccount = createToBusinessAccount(options = (state.options as? OptionsState.Ready)?.options),
                 recents = createRecents(state.recents, (state.options as? OptionsState.Ready)?.options),
                 isAvailable = state.options is OptionsState.Ready,
-                unavailableSubtitle = unavailableSubtitle,
+                unavailableSubtitle = if (state.options == OptionsState.NothingToWithdraw) {
+                    resourceReference(R.string.common_insufficient_balance)
+                } else {
+                    unavailableSubtitle
+                },
                 onUnavailableClick = callbacks.onUnavailableBankClick.takeIf { sourceAccount.isEurAccount },
             )
         }
