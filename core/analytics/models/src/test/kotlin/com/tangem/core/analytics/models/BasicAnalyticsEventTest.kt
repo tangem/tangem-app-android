@@ -28,6 +28,16 @@ internal class BasicAnalyticsEventTest {
             expectedParams = mapOf("Source" to "Tangem Pay"),
         ),
         RequestSupportModel(
+            name = "Already Activated screen",
+            create = { Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.ExistingWallet) },
+            expectedParams = mapOf("Source" to "Existing Wallet"),
+        ),
+        RequestSupportModel(
+            name = "Enter access code screen",
+            create = { Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.AccessCode) },
+            expectedParams = mapOf("Source" to "Access Code"),
+        ),
+        RequestSupportModel(
             name = "Pay Source ID with destination",
             create = { Basic.ButtonSupport(sourceId = "kyc_rejected_popup", destination = "desk") },
             expectedParams = mapOf("Source" to "kyc_rejected_popup", "Destination" to "desk"),

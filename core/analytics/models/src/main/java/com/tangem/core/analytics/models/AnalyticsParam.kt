@@ -96,6 +96,8 @@ sealed class AnalyticsParam {
         JointAccount("Joint Account"),
         Receive("Receive"),
         AllServices("All Services"),
+        ExistingWallet("Existing Wallet"),
+        AccessCode("Access Code"),
     }
 
     sealed class TxSentFrom(val value: String) {

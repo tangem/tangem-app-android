@@ -62,6 +62,7 @@ import com.tangem.tap.routing.RootContent
 import com.tangem.tap.routing.component.RoutingComponent
 import com.tangem.tap.routing.startup.AppStartupGateComponent
 import com.tangem.tap.routing.utils.ChildFactory
+import com.tangem.tap.routing.utils.CardSdkSupportChatRouter
 import com.tangem.tap.routing.utils.PromoPageRouter
 import com.tangem.tap.routing.utils.recoverStack
 import com.tangem.tap.routing.utils.RootDeepLinkDispatcher
@@ -93,6 +94,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val onboardingRepository: OnboardingRepository,
     private val appsFlyerDeeplinkRouter: AppsFlyerDeeplinkRouter,
     private val promoPageRouter: PromoPageRouter,
+    private val cardSdkSupportChatRouter: CardSdkSupportChatRouter,
     private val lockUserWalletsTimer: LockUserWalletsTimer,
     private val trackingContextProxy: TrackingContextProxy,
     private val scanFailsComponentFactory: ScanFailsComponent.Factory,
@@ -197,6 +199,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
         appsFlyerDeeplinkRouter.observe(scope = componentScope, currentRoute = currentRoute, router = router)
         promoPageRouter.observe(scope = componentScope, currentRoute = currentRoute, router = router)
         lockUserWalletsTimer.observe(scope = componentScope, router = router)
+        cardSdkSupportChatRouter.observe(scope = componentScope, router = router)
     }
 
     /** Startup screens come before the user is in a wallet, where a WalletConnect request has nothing to act on. */
