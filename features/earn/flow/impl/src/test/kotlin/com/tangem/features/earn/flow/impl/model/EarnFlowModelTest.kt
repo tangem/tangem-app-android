@@ -196,6 +196,7 @@ internal class EarnFlowModelTest {
         coEvery { usdValuation.bucket(currency = any(), cryptoAmount = any()) } returns "1K-5K"
         coEvery { session.screenAnalytics(action = any()) } returns EarnScreenAnalytics()
         coEvery { session.howItWorks() } returns null
+        coEvery { session.title() } returns null
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(userWalletId = any(), currency = any()) } returns none()
         coEvery { isAccountsModeEnabledUseCase.invokeSync() } returns false
         coEvery { blogUrlBuilder.build(TangemBlogUrlBuilder.Post.HowYieldModeWorks) } returns TEST_LEARN_MORE_URL
@@ -2221,6 +2222,50 @@ internal class EarnFlowModelTest {
 
             // Assert
             assertThat(model.howItWorks.value?.title).isEqualTo(offerSheet.title)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN session offer title WHEN amount screen THEN title and position name the offer`() = runTest {
+            // Arrange
+            val offerTitle = stringReference("Enhanced Yield Vault")
+            coEvery { session.title() } returns offerTitle
+
+            // Act
+            val deposit = createModel(action = Deposit())
+            val withdraw = createModel(action = Withdraw())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(deposit.amount.value?.title).isEqualTo(Deposit().title(offerTitle))
+            assertThat((withdraw.amount.value?.amountState as? AmountState.Data)?.tokenName).isEqualTo(offerTitle)
+            deposit.onDestroy()
+            withdraw.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN session offer title WHEN confirm screen THEN title names the offer`() = runTest {
+            // Arrange
+            val offerTitle = stringReference("Enhanced Yield Vault")
+            coEvery { session.title() } returns offerTitle
+
+            // Act
+            val model = createModel(action = TestClaim)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.confirm.value?.title).isEqualTo(TestClaim.confirmTitle(offerTitle))
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN no session offer title WHEN confirm screen THEN title names the product`() = runTest {
+            // Act
+            val model = createModel(action = TestClaim)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.confirm.value?.title).isEqualTo(TestClaim.confirmTitle(testFlowProduct.title))
             model.onDestroy()
         }
 

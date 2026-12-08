@@ -64,7 +64,7 @@ internal class EarnFlowConverter @Inject constructor() {
         if (screens.action.input !is EarnActionInput.Amount) return null
         return amount(
             action = screens.action,
-            product = screens.product,
+            product = screens.productOf(state),
             amountState = state.amountState,
             balance = state.maxAmount,
             status = state.status,
@@ -86,7 +86,7 @@ internal class EarnFlowConverter @Inject constructor() {
         val status = state.status ?: return null
         return confirm(
             action = screens.action,
-            product = screens.product,
+            product = screens.productOf(state),
             plan = state.plan ?: state.sentPlan,
             status = status,
             appCurrency = state.appCurrency,
@@ -178,6 +178,7 @@ internal class EarnFlowConverter @Inject constructor() {
         isHoldToConfirm: Boolean,
         callbacks: EarnConfirmCallbacks,
     ): EarnConfirmUM = EarnConfirmUM(
+        title = action.confirmTitle(product.title),
         icons = icons(status, product.provider),
         amountFiat = appCurrency
             ?.let { getFiatReference(plan?.expectedAmount, status.value.fiatRate, it) }
@@ -391,10 +392,20 @@ internal data class EarnFlowScreens(
     val onFeeReload: () -> Unit,
 )
 
+private fun EarnFlowScreens.productOf(state: EarnFlowState): EarnFlowProduct =
+    state.offerTitle?.let { product.copy(title = it) } ?: product
+
 /** An estimated amount is settled later, so it is shown as approximate */
 private fun amountCryptoOf(plan: EarnPlan, currency: CryptoCurrency): TextReference {
     val amount = plan.expectedAmount ?: return TextReference.EMPTY
-    val formatted = amount.format { crypto(currency, ignoreSymbolPosition = true) }
+    val symbol = plan.amountSymbol
+    val formatted = amount.format {
+        if (symbol == null) {
+            crypto(currency, ignoreSymbolPosition = true)
+        } else {
+            crypto(symbol, currency.decimals, ignoreSymbolPosition = true)
+        }
+    }
     return stringReference(if (plan.isEstimate) "${StringsSigns.APPROXIMATE} $formatted" else formatted)
 }
 

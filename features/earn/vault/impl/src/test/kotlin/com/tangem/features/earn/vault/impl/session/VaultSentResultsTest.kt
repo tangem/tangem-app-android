@@ -30,7 +30,7 @@ internal class VaultSentResultsTest : VaultSessionTestBase() {
                 amount = amount,
                 currency = currency,
                 info = VaultDepositResultInfo(
-                    vaultName = "ETH Enhanced Yield",
+                    vaultName = "Enhanced Yield",
                     accountName = AccountName.DefaultMain.toUM().value,
                     rate = null,
                 ),
@@ -57,7 +57,7 @@ internal class VaultSentResultsTest : VaultSessionTestBase() {
                     amount = amount,
                     currency = currency,
                     info = VaultDepositResultInfo(
-                        vaultName = "ETH Enhanced Yield",
+                        vaultName = "Enhanced Yield",
                         accountName = savings.toUM().value,
                         rate = null,
                     ),

@@ -207,6 +207,7 @@ internal class EarnFlowModel @Inject constructor(
             if (amountSource == EarnActionInput.Amount.Source.Wallet) loadSource(userWallet)
             if (amountSource != null) sendAmountScreenOpened()
             loadHowItWorks()
+            loadOfferTitle()
         }
     }
 
@@ -214,6 +215,13 @@ internal class EarnFlowModel @Inject constructor(
         modelScope.launch {
             val offerSheet = session.howItWorks() ?: return@launch
             state.update { it.copy(howItWorks = offerSheet) }
+        }
+    }
+
+    private fun loadOfferTitle() {
+        modelScope.launch {
+            val offerTitle = session.title() ?: return@launch
+            state.update { it.copy(offerTitle = offerTitle) }
         }
     }
 

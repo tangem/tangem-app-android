@@ -48,10 +48,7 @@ internal class VaultResultsTest {
     private val formattedPlanned = planned.format { crypto(currency) }
     private val expectedBy = EXPECTED_BY
     private val rate = BigDecimal("0.0509")
-    private val apyChip = combinedReference(
-        resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
-        stringReference(" ${rate.formatEarnPercent()}"),
-    )
+    private val apyChip = resourceReference(R.string.lending_current_apy_value, wrappedList(rate.formatEarnPercent()))
     private val accountName = stringReference("Main account")
     private val goToYield =
         EarnResultButton(resourceReference(R.string.yield_module_claim_go_to_yield_button), EarnFlowExit.ToYield)
@@ -121,6 +118,34 @@ internal class VaultResultsTest {
                 rows = emptyList(),
                 primary = goToYield,
                 secondary = goToToken,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN unwrap sent WHEN vaultUnwrappingResult THEN in progress checkmark and fee row without subtitle`() {
+        // Act
+        val actual = vaultUnwrappingResult(planned, currency, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            EarnResult(
+                title = resourceReference(
+                    R.string.earn_vault_unwrapping_title,
+                    wrappedList(planned.format { crypto("WETH", currency.decimals, ignoreSymbolPosition = true) }),
+                ),
+                subtitle = null,
+                chip = null,
+                rows = listOf(
+                    EarnRow(
+                        label = resourceReference(R.string.common_network_fee_title),
+                        value = EarnValue.Text(stringReference(formattedFee)),
+                    ),
+                ),
+                primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
+                secondary = null,
+                asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark, isInProgress = true),
+                isExplorerShown = true,
             ),
         )
     }
@@ -197,7 +222,7 @@ internal class VaultResultsTest {
         title = resourceReference(R.string.earn_vault_withdrawal_returned_title),
         subtitle = resourceReference(
             R.string.earn_vault_withdrawal_returned_message,
-            wrappedList(formattedPlanned, VAULT_NAME),
+            wrappedList(formattedPlanned, resourceReference(R.string.earn_vault_info_title, wrappedList(VAULT_NAME))),
         ),
         chip = null,
         rows = emptyList(),
@@ -452,7 +477,7 @@ internal class VaultResultsTest {
                     ),
                     primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
                     secondary = null,
-                    asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
+                    asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark, isInProgress = true),
                     isExplorerShown = true,
                 ),
             )
@@ -571,7 +596,7 @@ internal class VaultResultsTest {
     )
 
     private companion object {
-        const val VAULT_NAME = "ETH Enhanced Yield"
+        const val VAULT_NAME = "Enhanced Yield"
         const val WITHDRAWAL_HOURS = 48
         val EXPECTED_BY: Instant = Instant.fromEpochSeconds(1_800_000_000)
     }

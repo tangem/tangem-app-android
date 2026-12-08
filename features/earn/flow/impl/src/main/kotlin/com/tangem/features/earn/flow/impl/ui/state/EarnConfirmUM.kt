@@ -8,6 +8,7 @@ import kotlinx.collections.immutable.ImmutableList
 
 /** [amountCrypto] and [amountFiat] show the amount that goes into the protocol, after the fee is deducted. */
 internal data class EarnConfirmUM(
+    val title: TextReference,
     val icons: EarnIconsUM,
     val amountFiat: TextReference,
     val amountCrypto: TextReference,

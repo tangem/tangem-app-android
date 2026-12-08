@@ -52,7 +52,7 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
             secondary = if (position != null) listOf(withdrawOf(state, now)) else emptyList(),
             freshness = freshness,
             position = positionOf(state.position, position, freshness),
-            title = VaultTexts.vaultTitle(market.name.removePrefix("${currency.symbol} ")),
+            title = VaultTexts.vaultTitle(state.vaultName),
             subtitle = VaultTexts.vaultSubtitle(currency.name, currency.network.name),
             footerNotice = lockNoticeOf(state, now),
             infoLayout = EarnInfoLayout.Strategy,

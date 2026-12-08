@@ -4,7 +4,6 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -88,19 +87,20 @@ internal fun vaultWithdrawingResult(amount: BigDecimal, currency: CryptoCurrency
         rows = info?.let { withdrawalRows(period = periodValue(it), fee = it.fee) }.orEmpty(),
         primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
         secondary = null,
-        asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
+        asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark, isInProgress = true),
         isExplorerShown = true,
     )
 
-internal fun vaultUnwrappingResult(amount: BigDecimal, currency: CryptoCurrency): EarnResult = EarnResult(
+internal fun vaultUnwrappingResult(amount: BigDecimal, currency: CryptoCurrency, fee: Fee): EarnResult = EarnResult(
     title = VaultUnwrapTexts.unwrapping(
         amount.format { crypto(WRAPPED_SYMBOL, currency.decimals, ignoreSymbolPosition = true) },
     ),
-    subtitle = VaultUnwrapTexts.inProgressSubtitle(currency.symbol),
+    subtitle = null,
     chip = null,
-    rows = emptyList(),
+    rows = listOf(feeRow(fee)),
     primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
     secondary = null,
+    asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark, isInProgress = true),
     isExplorerShown = true,
 )
 
@@ -204,12 +204,8 @@ private fun depositDoneResult(amount: BigDecimal, currency: CryptoCurrency, cont
     secondary = goToTokenButton(),
 )
 
-private fun apyChip(rate: BigDecimal?): TextReference? = rate?.let { apy ->
-    combinedReference(
-        resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
-        stringReference(" ${apy.formatEarnPercent()}"),
-    )
-}
+private fun apyChip(rate: BigDecimal?): TextReference? =
+    rate?.let { resourceReference(R.string.lending_current_apy_value, wrappedList(it.formatEarnPercent())) }
 
 private fun goToYieldButton() =
     EarnResultButton(resourceReference(R.string.yield_module_claim_go_to_yield_button), EarnFlowExit.ToYield)
@@ -345,10 +341,12 @@ private fun periodValue(info: VaultWithdrawalInfo): EarnValue.Text = EarnValue.T
 
 private fun withdrawalRows(period: EarnValue.Text, fee: Fee): List<EarnRow> = listOf(
     EarnRow(label = resourceReference(R.string.earn_withdrawal_result_period), value = period),
-    EarnRow(
-        label = resourceReference(R.string.common_network_fee_title),
-        value = EarnValue.Text(
-            stringReference(fee.amount.value.format { crypto(fee.amount.currencySymbol, fee.amount.decimals).fee() }),
-        ),
+    feeRow(fee),
+)
+
+private fun feeRow(fee: Fee) = EarnRow(
+    label = resourceReference(R.string.common_network_fee_title),
+    value = EarnValue.Text(
+        stringReference(fee.amount.value.format { crypto(fee.amount.currencySymbol, fee.amount.decimals).fee() }),
     ),
 )

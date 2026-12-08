@@ -82,7 +82,7 @@ internal class VaultEarnProduct @Inject constructor(
 
     override val provider: EarnProvider = EarnProvider(
         title = stringReference("Gauntlet"),
-        icon = ImageReference.Res(CoreUiR.drawable.ic_yield_32),
+        icon = ImageReference.Res(CoreUiR.drawable.img_yield_gauntlet_40),
     )
 
     override val analytics: EarnProductAnalytics = VAULT_ANALYTICS
