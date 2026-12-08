@@ -118,8 +118,6 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
     @Test
     fun newRouteFeeRequiresAnotherPayTest() {
         val higherFeeState = "HigherFee"
-        val signScenario = "gasless_transaction_sign"
-        val signTimeoutState = "Timeout"
         val higherFeeRoute = TangemPayBankRoutes.ACH.copy(fee = "$3.01")
         val higherFeeSendTotal = "$4.01"
 
@@ -156,17 +154,36 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Assert one USDC transfer is signed") {
                 assertEquals(signsBefore + 1, countMoneyAccountTransferSignRequests())
             }
-            step("Close 'Sending' screen") { closeMoneyAccountBankWithdrawSuccess() }
-            step("Set WireMock scenario '$routeScenario' to '$basicState'") {
-                setWireMockScenarioState(routeScenario, basicState)
+        }
+    }
+
+    @AllureId("15560")
+    @DisplayName("Money account: a bank transfer with an unknown outcome is signed only once")
+    @Test
+    fun unknownOutcomeTransferSignedOnceTest() {
+        val signScenario = "gasless_transaction_sign"
+        val signTimeoutState = "Timeout"
+        val historyScenario = "money_account_usdc_history"
+        val bankWithdrawHistoryState = "BankWithdraw"
+        val sentTitle = getResourceString(CoreResR.string.common_sent)
+
+        setupHooks().run {
+            step("Set WireMock scenarios for a Money account bank transfer") { setMoneyAccountBankWithdrawScenarios() }
+            step("Set WireMock scenario '$bankAccountsScenario' to '$twoAccountsState'") {
+                setWireMockScenarioState(bankAccountsScenario, twoAccountsState)
             }
             step("Set WireMock scenario '$signScenario' to '$signTimeoutState'") {
                 setWireMockScenarioState(signScenario, signTimeoutState)
             }
+            val signsBefore = countMoneyAccountTransferSignRequests()
+            step("Open 'Money account' screen") { openMoneyAccount() }
             step("Open 'Send' hub") { openMoneyAccountSendHub() }
             step("Open recent recipient '${JOHN.shortName}'") { openTangemPayRecentRecipient(JOHN) }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
+            step("Set WireMock scenario '$historyScenario' to '$bankWithdrawHistoryState'") {
+                setWireMockScenarioState(historyScenario, bankWithdrawHistoryState)
+            }
             step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Assert 'Unable to perform the operation' screen is displayed after the sign request times out") {
                 flakySafely(SIGN_TIMEOUT_MILLIS) { onTangemPayBankWithdrawErrorScreen { title.assertIsDisplayed() } }
@@ -175,8 +192,10 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
                 onTangemPayBankWithdrawErrorScreen { retryButton.assertDoesNotExist() }
             }
             step("Assert the transfer with an unknown outcome is signed only once") {
-                assertEquals(signsBefore + 2, countMoneyAccountTransferSignRequests())
+                assertEquals(signsBefore + 1, countMoneyAccountTransferSignRequests())
             }
+            step("Close 'Unable to perform the operation' screen") { closeMoneyAccountBankWithdrawError() }
+            refreshMoneyAccountUntilTransaction(sentTitle)
         }
     }
 
