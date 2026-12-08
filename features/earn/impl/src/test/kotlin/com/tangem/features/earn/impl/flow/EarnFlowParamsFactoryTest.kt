@@ -144,7 +144,7 @@ internal class EarnFlowParamsFactoryTest {
     fun `GIVEN product with legal links WHEN create THEN the flow gets them`() {
         // Arrange
         val withLegal = object : EarnProduct by lending {
-            override val legal = EarnLegal(termsOfUseUrl = "https://terms", privacyPolicyUrl = "https://privacy")
+            override val legal = EarnLegal.Documents(termsOfUseUrl = "https://terms", privacyPolicyUrl = "https://privacy")
         }
         val factory = EarnFlowParamsFactory(
             EarnProductsRegistry(products = setOf(withLegal, staking), rateSources = emptySet()),
@@ -156,7 +156,7 @@ internal class EarnFlowParamsFactoryTest {
 
         // Assert
         assertThat(actual?.flowProduct?.legal)
-            .isEqualTo(EarnLegal(termsOfUseUrl = "https://terms", privacyPolicyUrl = "https://privacy"))
+            .isEqualTo(EarnLegal.Documents(termsOfUseUrl = "https://terms", privacyPolicyUrl = "https://privacy"))
     }
 
     @Test

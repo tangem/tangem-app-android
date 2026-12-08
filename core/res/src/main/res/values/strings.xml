@@ -176,6 +176,15 @@
   <string name="alert_troubleshooting_scan_card_title">Are you having difficulty scanning your card or ring?</string>
   <string name="alert_unsupported_card">This card is not designed to work with this app</string>
   <string name="all_services_crypto_account_subtitle">Separate funds by purpose</string>
+  <string name="all_services_crypto_intro_bitcoin_description">Swap real BTC for coins on other networks.</string>
+  <string name="all_services_crypto_intro_bitcoin_title">Native Bitcoin, across chains.</string>
+  <string name="all_services_crypto_intro_news_description">AI news from 50+ sources in Markets.</string>
+  <string name="all_services_crypto_intro_news_title">Stay on top of the market.</string>
+  <string name="all_services_crypto_intro_rate_description">The app compares providers for you.</string>
+  <string name="all_services_crypto_intro_rate_title">Swap at the best available rate.</string>
+  <string name="all_services_crypto_intro_subtitle_google_pay">16,000+ tokens on 85+ networks. Buy by card or Google Pay.</string>
+  <string name="all_services_cryptocurrencies_subtitle">Buy and swap at the best available rate</string>
+  <string name="all_services_cryptocurrencies_title">Cryptocurrencies</string>
   <string name="all_services_earn_intro_custody_title">You hold the keys.</string>
   <string name="all_services_header_description">Everything available to you in one place.\nAdd what you need, when you need it.</string>
   <string name="all_services_header_title">All services</string>
@@ -199,7 +208,10 @@
   <string name="all_services_rwa_intro_prices_description">Each token is designed to follow its asset.</string>
   <string name="all_services_rwa_intro_prices_title">Track real prices.</string>
   <string name="all_services_rwa_intro_subtitle">Stocks, ETFs, commodities and bonds. On-chain, in your wallet.</string>
+  <string name="all_services_rwa_subtitle">Tokenized stocks, ETFs and more</string>
+  <string name="all_services_rwa_title">Real world assets</string>
   <string name="all_services_section_invest">Invest</string>
+  <string name="all_services_section_invest_trade">Invest &amp; Trade</string>
   <string name="all_services_staking_intro_custody_description">Only your Tangem wallet can unstake or move coins.</string>
   <string name="all_services_staking_intro_rewards_description">Get paid for helping secure the blockchain.</string>
   <string name="all_services_staking_intro_rewards_title">Network rewards.</string>
@@ -497,9 +509,13 @@
   <string name="collectibles_welcome_faq_tap_answer">A one-time action: your card signs once to deploy a self-custodial spending account on Solana. That account only ever holds USDC for buying packs, which is what makes opening tapless. The cards you open are sent straight to your cold wallet, and selling or withdrawing always needs your card</string>
   <string name="collectibles_welcome_faq_tap_question">What happens when I tap my card?</string>
   <string name="collectibles_welcome_legal_collector_crypt_terms">Collector Crypt T&amp;Cs</string>
+  <string name="collectibles_welcome_legal_collector_crypt_terms_v2">Collector Crypt Terms of Service</string>
   <string name="collectibles_welcome_legal_disclaimer">By continuing, you confirm that you have read and agree to the %1$s, %2$s and %3$s</string>
+  <string name="collectibles_welcome_legal_disclaimer_v2">By tapping %1$s, you confirm that you are at least 18 years old and agree to the %2$s, including the %3$s that apply to the Gacha service. You also acknowledge the %4$s.</string>
   <string name="collectibles_welcome_legal_privacy_notice">Privacy Notice</string>
+  <string name="collectibles_welcome_legal_privacy_policy">Tangem Privacy Policy</string>
   <string name="collectibles_welcome_legal_tangem_terms">Tangem T&amp;Cs</string>
+  <string name="collectibles_welcome_legal_tangem_terms_v2">Tangem Terms of Service</string>
   <string name="collectibles_welcome_reconnect_button">Reconnect</string>
   <string name="collectibles_welcome_reconnection_title">Reconnect Tangem Packs account</string>
   <string name="collectibles_welcome_title">Create your Tangem Packs account</string>
@@ -696,6 +712,7 @@
     <item quantity="other">%d networks</item>
   </plurals>
   <string name="common_neutral">Neutral</string>
+  <string name="common_new">New</string>
   <string name="common_new_address">New address</string>
   <string name="common_news">News</string>
   <string name="common_next">Next</string>
@@ -1247,6 +1264,7 @@
   <string name="for_you_earn_opportunities_tokens_rewards">Max potential rewards %1$s</string>
   <string name="for_you_earn_per_year">%1$s/year</string>
   <string name="for_you_period_24_hours">24 hours</string>
+  <string name="for_you_period_day">Day</string>
   <string name="for_you_period_month">Month</string>
   <string name="for_you_period_week">Week</string>
   <string name="for_you_portfolio_review_title">Portfolio review</string>
@@ -2058,6 +2076,7 @@
   <string name="money_account_eur_main_status_dialog_accept_terms_notice_multiple">By tapping Agree, you allow Paera to share your verification data with MoonPay and accept the %1$s and %2$s</string>
   <string name="money_account_eur_main_status_dialog_accept_terms_title">Terms and data sharing</string>
   <string name="money_account_eur_main_status_dialog_not_started_description">Receive SEPA transfers with your own bank details. Separate balance, your card stays as it is. Ready in up to 2 days.</string>
+  <string name="money_account_eur_verified_description">We\'re opening your EUR account</string>
   <string name="money_account_main_details_button">Details</string>
   <string name="money_account_main_name">USD account</string>
   <string name="money_account_main_status_action_required">Action required</string>
@@ -3681,6 +3700,7 @@
   <string name="tangempay_bank_transfer_creating_title">Creating your account details</string>
   <string name="tangempay_bank_transfer_details_banking_fee">Banking fee</string>
   <string name="tangempay_bank_transfer_details_conversion_notice">Received %s will be converted to USD</string>
+  <string name="tangempay_bank_transfer_details_conversions">Conversions</string>
   <string name="tangempay_bank_transfer_details_daily_deposits">Daily deposits</string>
   <string name="tangempay_bank_transfer_details_daily_deposits_hint">If you want to deposit more than %s – contact support</string>
   <string name="tangempay_bank_transfer_details_daily_deposits_left">Left today</string>
@@ -3690,6 +3710,7 @@
   <string name="tangempay_bank_transfer_details_first_party_notice">Send only from a bank account in your own name. Transfers from other people may be returned</string>
   <string name="tangempay_bank_transfer_details_limitations">Limitations</string>
   <string name="tangempay_bank_transfer_details_limits">Limits</string>
+  <string name="tangempay_bank_transfer_details_maximum_deposit">Maximum deposit</string>
   <string name="tangempay_bank_transfer_details_minimum_deposit">Minimum deposit</string>
   <string name="tangempay_bank_transfer_details_processing_time">Processing time</string>
   <string name="tangempay_bank_transfer_details_processing_time_sepa">within 1-3 business days</string>
@@ -3752,8 +3773,10 @@
   <string name="tangempay_card_delivery_banner_title">Your card is on its way</string>
   <string name="tangempay_card_delivery_banner_title_many">Your cards are on their way</string>
   <string name="tangempay_card_delivery_email_note">You\'ll get email updates from the delivery company at %s</string>
+  <string name="tangempay_card_delivery_expected_date">Expected around %1$s</string>
   <string name="tangempay_card_delivery_got_card_button">I got my card</string>
   <string name="tangempay_card_delivery_issuing_description">We\'ll hand it to the delivery company once it\'s ready</string>
+  <string name="tangempay_card_delivery_usual_time">Usually takes about 3 weeks</string>
   <string name="tangempay_card_details_activate">Activate card</string>
   <string name="tangempay_card_details_add_funds">Add funds</string>
   <string name="tangempay_card_details_add_funds_subtitle">Top-up options</string>
@@ -4198,6 +4221,7 @@
   <string name="tangempay_withdraw_bank_choose_transfer_method">Choose transfer method</string>
   <string name="tangempay_withdraw_bank_confirm_title">Confirm transfer</string>
   <string name="tangempay_withdraw_bank_data_unreachable">Couldn\'t load transfer details. Check your internet connection or tap to refresh.</string>
+  <string name="tangempay_withdraw_bank_delete_order">Delete this order</string>
   <string name="tangempay_withdraw_bank_error_business">Transfers are not available for this type of business</string>
   <string name="tangempay_withdraw_bank_error_general_title">Unable to perform the operation</string>
   <string name="tangempay_withdraw_bank_error_recipient_region">Transfers to recipient\'s region currently unavailable</string>
@@ -4334,6 +4358,7 @@
   <string name="token_summary_rsi_description">RSI (Relative Strength Index) is a technical analysis indicator measuring the speed and magnitude of recent price changes. It may suggest whether an asset has been bought or sold too heavily over the last 14 periods, flagging potential overbought or oversold conditions. A lower RSI means higher upside potential.\n\nInterpretation logic:\nPositive ≦30\nNeutral 30–70\nNegative ≧70\n\nCalculation notes:\nIndicator calculated on the USD price feed.\nPeriods used: day — 1h, week — 4h, month — 1d.\n\nSource: taapi.io\nFor reference only. Not investment advice.</string>
   <string name="token_summary_sentiment_description">Sentiment scores the tone of social media posts about the asset on a 0 to 100 scale, weighted by engagement, where higher means more positive discussion.\n\nInterpretation logic:\nPositive ≧70\nNeutral 31–69\nNegative ≦30\n\nSource: lunarcrush.com\nFor reference only. Not investment advice.</string>
   <string name="token_summary_title">Market indicators • beta</string>
+  <string name="token_summary_updated_subtitle">Updated: %1$s</string>
   <string name="token_swap_changelly_promotion_message">Exchange this token for another at %1$s service fees from February %2$s-%3$s.</string>
   <string name="token_swap_changelly_promotion_title">Swap with Changelly, %s fees</string>
   <string name="token_swap_promotion_button">Swap now</string>
@@ -4424,6 +4449,7 @@
   <string name="transaction_history_unlimited_amount">Unlimited %s</string>
   <string name="transaction_history_unwrapped">Unwrapped %s</string>
   <string name="transaction_history_vault_provider">%s Vault</string>
+  <string name="transaction_history_vault_provider_name">Enhanced Yield Vault</string>
   <string name="transaction_history_withdrawal_in_progress">Withdrawal in progress</string>
   <string name="transaction_history_withdrawn">Withdrawn</string>
   <string name="transaction_history_yield_mode_not_enabled">Yield mode not enabled</string>
@@ -5017,6 +5043,7 @@
   <string name="yield_module_incentive_chart_sheet_title">Incentivized yield</string>
   <string name="yield_module_incentives_provider">Merkl</string>
   <string name="yield_module_joint_signatures_description">Yield mode will be enabled automatically once %1$s of %2$s members approve it</string>
+  <string name="yield_module_joint_signatures_disable_description">Yield mode will be disabled automatically once %1$s of %2$s members approve it</string>
   <string name="yield_module_main_promo_button">Try Yield Mode</string>
   <string name="yield_module_main_promo_subtitle">Put idle coins to work. No lockups, withdraw anytime.</string>
   <string name="yield_module_main_promo_title">Earn with your crypto up to %1$s%% APY</string>
@@ -5081,9 +5108,11 @@
   <string name="yield_module_transaction_exit">Yield mode disabled</string>
   <string name="yield_module_transaction_exit_subtitle">%1$s withdrawn from Aave</string>
   <string name="yield_module_transaction_initialize">Yield mode initialized</string>
+  <string name="yield_module_transaction_not_supplied">Not supplied</string>
   <string name="yield_module_transaction_reactivate">Yield mode reactivated</string>
   <string name="yield_module_transaction_returned">Returned</string>
   <string name="yield_module_transaction_supplied">Supplied</string>
+  <string name="yield_module_transaction_to_supply">To supply</string>
   <string name="yield_module_transaction_topup">Supply to Aave</string>
   <string name="yield_module_transaction_topup_subtitle">%1$s supplied to Aave</string>
   <string name="yield_module_transaction_withdraw">Withdraw from Aave</string>

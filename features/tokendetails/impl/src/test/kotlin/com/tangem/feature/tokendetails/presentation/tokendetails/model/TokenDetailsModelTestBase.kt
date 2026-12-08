@@ -4,6 +4,7 @@ import arrow.core.none
 import arrow.core.right
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -239,7 +240,7 @@ internal abstract class TokenDetailsModelTestBase {
             getStakingAvailabilityUseCase = getStakingAvailabilityUseCase,
             fetchStakingOptionsUseCase = fetchStakingOptionsUseCase,
             networkHasDerivationUseCase = networkHasDerivationUseCase,
-            isDemoCardUseCase = isDemoCardUseCase,
+            demoModeGuard = DemoModeGuard(isDemoCardUseCase = isDemoCardUseCase, uiMessageSender = uiMessageSender),
             backupErrorWarningSender = backupErrorWarningSender,
             associateAssetUseCase = associateAssetUseCase,
             retryIncompleteTransactionUseCase = retryIncompleteTransactionUseCase,

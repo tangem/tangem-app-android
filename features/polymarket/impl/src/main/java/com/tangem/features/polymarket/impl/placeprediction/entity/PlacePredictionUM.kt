@@ -18,6 +18,10 @@ import com.tangem.utils.StringsSigns.DASH_SIGN
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Immutable
 internal data class PlacePredictionUM(
@@ -36,6 +40,7 @@ internal data class PlacePredictionUM(
     val submit: SubmitUM,
     val placeAction: PlaceActionUM,
     val isAwaitingFunds: Boolean = false,
+    val isBalanceHidden: Boolean = false,
     val isAmountFromFraction: Boolean = false,
     val placeButtonStyle: PlaceButtonStyleUM = PlaceButtonStyleUM.HOLD,
     val holdResetKey: Int = 0,
@@ -162,6 +167,13 @@ internal data class MarketHeaderUM(
         val entryPricePrefix = entryPrice?.let { "$it $ARROW_RIGHT " }.orEmpty()
 
         return "$entryPricePrefix$livePrice"
+    }
+
+    fun resolutionDay(): String? = resolutionDateMillis?.let { millis ->
+        Instant.ofEpochMilli(millis)
+            .atOffset(ZoneOffset.UTC)
+            .toLocalDate()
+            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
     }
 }
 

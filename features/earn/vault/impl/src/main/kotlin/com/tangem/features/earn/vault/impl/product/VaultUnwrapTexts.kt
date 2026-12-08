@@ -42,7 +42,4 @@ internal object VaultUnwrapTexts {
 
     fun failedSubtitle(wrappedSymbol: String): TextReference =
         resourceReference(R.string.earn_vault_unwrap_failed_text, wrappedList(wrappedSymbol))
-
-    fun inProgressSubtitle(coinSymbol: String): TextReference =
-        resourceReference(R.string.earn_vault_unwrap_in_progress, wrappedList(coinSymbol))
 }

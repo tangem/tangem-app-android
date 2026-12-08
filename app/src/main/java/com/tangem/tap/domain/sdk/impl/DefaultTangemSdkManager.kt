@@ -27,6 +27,7 @@ import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.data.wallets.cold.UserWalletIdPreflightReadFilter
 import com.tangem.domain.card.common.TwinCardNumber
 import com.tangem.domain.card.common.TwinsHelper
+import com.tangem.domain.card.common.tangempay.TangemPayUtilities
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.card.repository.CardSdkConfigRepository
@@ -684,9 +685,21 @@ internal class DefaultTangemSdkManager(
         hash: String,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, WithdrawalSignatureResult> {
+        return signTangemPayHash(
+            hash = hash,
+            derivationPath = TangemPayUtilities.customDerivationPath,
+            preflightReadFilter = preflightReadFilter,
+        )
+    }
+
+    override suspend fun signTangemPayHash(
+        hash: String,
+        derivationPath: DerivationPath,
+        preflightReadFilter: PreflightReadFilter,
+    ): Either<Throwable, WithdrawalSignatureResult> {
         return coroutineScope {
             val result = runTaskAsyncReturnOnMain(
-                runnable = TangemPaySignWithdrawalHashTask(hash = hash.hexToBytes()),
+                runnable = TangemPaySignHashTask(hash = hash.hexToBytes(), derivationPath = derivationPath),
                 cardId = null,
                 initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
                 preflightReadFilter = preflightReadFilter,

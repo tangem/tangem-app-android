@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.main.model
 
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -8,8 +9,6 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -20,7 +19,6 @@ import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisite
 import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.PolymarketServerClock
-import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
 import com.tangem.domain.polymarket.model.PolymarketEventsListConfig
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionBalancePoller
@@ -52,8 +50,9 @@ import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetF
 import com.tangem.features.polymarket.impl.main.addfunds.dismissIfShown
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketCategoryTabUMConverter
 import com.tangem.features.polymarket.impl.common.feed.model.converter.isBrowsedBySubcategories
-import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketCategoryFilterUMConverter
+import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketCategoryTabUM
 import com.tangem.features.polymarket.impl.main.model.converter.PredictionBalanceUMConverter
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedOrders
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMainUM
@@ -69,7 +68,6 @@ import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -116,6 +114,7 @@ internal class PolymarketMainModel @Inject constructor(
     fastTradingBannerFactory: PolymarketFastTradingBannerController.Factory,
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     observePolymarketSportsStateUseCase: ObservePolymarketSportsStateUseCase,
     observePolymarketLiveQuotesUseCase: ObservePolymarketLiveQuotesUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
@@ -168,6 +167,7 @@ internal class PolymarketMainModel @Inject constructor(
                         mode = PredictionBalanceMode.AVAILABLE,
                     ),
                 ),
+                isBalanceHidden = false,
                 categories = persistentListOf(),
                 content = PolymarketFeedContentUM.Loading,
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = { onRefresh() }),
@@ -179,12 +179,25 @@ internal class PolymarketMainModel @Inject constructor(
     private val isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled
     private val isCryptoUpDownEnabled = polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled
 
+    private val feedOrders = PolymarketFeedOrders(
+        userWalletId = params.userWalletId,
+        router = router,
+        messageSender = messageSender,
+        regionAccess = regionAccess,
+        toggles = polymarketFeatureToggles,
+        orderOrigin = { PredictionsAnalytics.OrderOrigin.feed(selectedFeedCategory().toAnalyticsCategory()) },
+    )
+
+    val quickOrderNavigation = feedOrders.quickOrderNavigation
+
     private val eventUMConverter = PolymarketEventUMConverter(
         onEventClick = ::onEventClick,
-        onOutcomeClick = ::onOutcomeClick,
+        onOutcomeClick = feedOrders::buy,
         isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
         isSportsEnabled = isSportsEnabled,
         cryptoWindowClock = serverClock.takeIf { isCryptoUpDownEnabled },
+        onGameOutcomeClick = feedOrders::buyInGame,
+        onCryptoOutcomeClick = feedOrders::buyInCryptoWindow,
     )
 
     private val categoryTabConverter = PolymarketCategoryTabUMConverter(onCategoryClick = ::onCategorySelected)
@@ -216,6 +229,10 @@ internal class PolymarketMainModel @Inject constructor(
             .flowOn(dispatchers.default)
             .launchIn(modelScope)
 
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
+            .launchIn(modelScope)
+
         regionAccess.status
             .onEach { status ->
                 uiState.update { it.copy(isRegionRestricted = status == PredictionRegionStatus.RESTRICTED) }
@@ -243,7 +260,6 @@ internal class PolymarketMainModel @Inject constructor(
     private var categories: List<PolymarketCategory> = emptyList()
     private var selectedCategoryId: Int? = null
     private var selectedSubcategoryId: Int? = null
-    private var selectedFilter: PolymarketCategoryFilter? = null
     private val feedController = PolymarketFeedController(
         scope = modelScope,
         dispatchers = dispatchers,
@@ -381,7 +397,6 @@ internal class PolymarketMainModel @Inject constructor(
             categories = loadedCategories
             selectedCategoryId = loadedCategories.firstOrNull()?.id
             selectedSubcategoryId = defaultSubcategoryId()
-            selectedFilter = availableFilters().firstOrNull()
             updateCategoryTabs()
             uiState.update { it.copy(isCategoriesLoading = false) }
 
@@ -399,15 +414,19 @@ internal class PolymarketMainModel @Inject constructor(
         if (categoryId == selectedCategoryId) return
         selectedCategoryId = categoryId
         selectedSubcategoryId = defaultSubcategoryId()
-        selectedFilter = availableFilters().firstOrNull()
         updateCategoryTabs()
         selectFeed(categoryId = categoryId)
     }
 
-    private fun onSubcategorySelected(categoryId: Int, subcategoryId: Int) {
-        if (categoryId != selectedCategoryId || subcategoryId == selectedSubcategoryId) return
-        if (selectedFeedCategory()?.subcategories.orEmpty().none { it.id == subcategoryId }) return
-        selectedSubcategoryId = subcategoryId
+    private fun onSubcategorySelected(categoryId: Int, id: Int) {
+        if (categoryId != selectedCategoryId) return
+        val category = selectedFeedCategory() ?: return
+        val isWithoutAllTab = category.isBrowsedBySubcategories(isCryptoUpDownEnabled)
+        if (!isPhaseTwoEnabled && !isWithoutAllTab) return
+        if (id != category.id && category.subcategories.none { it.id == id }) return
+        val selected = id.takeUnless { it == category.id }
+        if (selected == selectedSubcategoryId || selected == null && isWithoutAllTab) return
+        selectedSubcategoryId = selected
         updateCategoryTabs()
         selectFeed(categoryId = categoryId)
     }
@@ -418,51 +437,31 @@ internal class PolymarketMainModel @Inject constructor(
         ?.firstOrNull()
         ?.id
 
-    private fun availableFilters() = selectedFeedCategory()
-        ?.takeIf { isPhaseTwoEnabled && selectedSubcategoryId == null }
-        ?.selectableFilters(areCryptoPeriodsOffered = false)
-        .orEmpty()
-
-    private fun onFilterSelected(categoryId: Int, filter: PolymarketCategoryFilter) {
-        if (!isPhaseTwoEnabled || categoryId != selectedCategoryId || filter == selectedFilter) return
-        if (filter !in availableFilters()) return
-        selectedFilter = filter
-        updateCategoryTabs()
-        selectFeed(categoryId = categoryId)
-    }
-
     private fun updateCategoryTabs() {
         val category = selectedFeedCategory()
-        val isBySubcategories = category?.isBrowsedBySubcategories(isCryptoUpDownEnabled) == true
-        val hasCategoryScreen = (isPhaseTwoEnabled || isBySubcategories) && !category?.subcategories.isNullOrEmpty()
+        val isWithoutAllTab = category?.isBrowsedBySubcategories(isCryptoUpDownEnabled) == true
+        val hasSubcategoryRow = (isPhaseTwoEnabled || isWithoutAllTab) && !category?.subcategories.isNullOrEmpty()
         uiState.update { state ->
             state.copy(
                 categories = buildTabs(),
-                filters = secondRowTabs(category, isBySubcategories),
-                onSeeAllClick = if (hasCategoryScreen) ::openCategory else null,
+                subcategories = subcategoryTabs(category, hasSubcategoryRow, hasAllTab = !isWithoutAllTab),
+                onSeeAllClick = if (hasSubcategoryRow) ::openCategory else null,
             )
         }
     }
 
-    private fun secondRowTabs(
+    private fun subcategoryTabs(
         category: PolymarketCategory?,
-        isBySubcategories: Boolean,
-    ): ImmutableList<TangemTabItemUM.Content> {
-        if (category == null || !isBySubcategories) {
-            return PolymarketCategoryFilterUMConverter.convert(availableFilters(), selectedFilter) { filter ->
-                category?.let { onFilterSelected(it.id, filter) }
-            }
-        }
-        return category.subcategories
-            .map { subcategory ->
-                TangemTabItemUM.Content(
-                    id = subcategory.id.toString(),
-                    label = stringReference(subcategory.label),
-                    isSelected = subcategory.id == selectedSubcategoryId,
-                    onClick = { onSubcategorySelected(categoryId = category.id, subcategoryId = subcategory.id) },
-                )
-            }
-            .toImmutableList()
+        hasSubcategoryRow: Boolean,
+        hasAllTab: Boolean,
+    ): ImmutableList<PolymarketCategoryTabUM> {
+        if (category == null || !hasSubcategoryRow) return persistentListOf()
+        return PolymarketCategoryTabUMConverter { id -> onSubcategorySelected(category.id, id) }
+            .subcategories(
+                parent = category,
+                selectedId = selectedSubcategoryId,
+                hasAllTab = hasAllTab,
+            )
     }
 
     private fun openCategory() {
@@ -477,10 +476,7 @@ internal class PolymarketMainModel @Inject constructor(
     }
 
     private fun selectFeed(categoryId: Int, reloadVisited: Boolean = false) {
-        val selection = PolymarketEventsListConfig(
-            category = selectedSubcategoryId ?: categoryId,
-            filter = selectedFilter,
-        )
+        val selection = PolymarketEventsListConfig(category = selectedSubcategoryId ?: categoryId)
         val scrollPosition = feedController.select(selection, reloadVisited)
         uiState.update { it.copy(selection = selection, pendingScrollPosition = scrollPosition) }
     }
@@ -659,19 +655,5 @@ internal class PolymarketMainModel @Inject constructor(
 
     override fun onDismissAddFunds() {
         fundingSheetNavigation.dismissIfShown(PolymarketFundingSheetConfig.AddFunds)
-    }
-
-    private fun onOutcomeClick(eventId: String, marketId: String, assetId: String) {
-        if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
-
-        router.push(
-            PolymarketRoute.PlacePrediction(
-                eventId = eventId,
-                userWalletId = params.userWalletId,
-                marketId = marketId,
-                assetId = assetId,
-                orderOrigin = PredictionsAnalytics.OrderOrigin.feed(selectedFeedCategory().toAnalyticsCategory()),
-            ),
-        )
     }
 }

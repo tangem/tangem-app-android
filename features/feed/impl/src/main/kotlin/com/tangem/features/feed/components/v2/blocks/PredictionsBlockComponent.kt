@@ -13,7 +13,6 @@ import com.tangem.core.ui.components.account.PredictionAccountIcon
 import com.tangem.core.ui.ds2.ambient.TangemAmbientBackground
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.core.ui.extensions.stringResourceSafe
-import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.PredictionTestTags
 import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.feed.components.v2.blocks.model.PredictionsBlockModel
@@ -100,8 +99,7 @@ private fun PredictionsIcon() {
         Icon(
             imageVector = PredictionAccountIcon.imageVector,
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
-            // The illustration's 48 canvas keeps the glyph the size the 24 icons had in this badge
+            tint = PredictionAccountIcon.glyphTint,
             modifier = Modifier.requiredSize(48.dp),
         )
     }

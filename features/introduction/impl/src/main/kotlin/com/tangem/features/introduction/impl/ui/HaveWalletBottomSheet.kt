@@ -2,8 +2,12 @@ package com.tangem.features.introduction.impl.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +38,7 @@ import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
-import com.tangem.core.ui.ds2.modal.reportMeasuredHeight
+import com.tangem.core.ui.ds2.modal.excludeExitingFromModalHeight
 import com.tangem.core.ui.ds2.topnavigation.TangemNavigationText
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.rememberLastNonNull
@@ -122,17 +126,23 @@ internal fun WalletOptionsBottomSheet(
             )
         },
     ) { content ->
-        // No transitionSpec on purpose: the default one puts the fades and the size on the same
-        // Transition, so the card's height and the content swap are a single event with a single
-        // interruption model. Spelling either channel out by hand splits them again.
-        Box(modifier = Modifier.fillMaxWidth().reportMeasuredHeight()) {
-            AnimatedContent(
-                targetState = content.step,
-                // Steps are rebuilt on every state update and carry lambdas, so only their type is a stable key.
-                contentKey = { it::class },
-                contentAlignment = Alignment.TopCenter,
-                label = "HaveWalletStep",
-            ) { step ->
+        // The card resizes itself on its own spring. A size animation here as well would feed the card a new
+        // target on every frame, and the card only re-reads its content once its spring settles, so its height
+        // would crawl to the new step in steps, leaving a void below the content or clipping it meanwhile.
+        AnimatedContent(
+            targetState = content.step,
+            modifier = Modifier.fillMaxWidth(),
+            // Steps are rebuilt on every state update and carry lambdas, so only their type is a stable key.
+            contentKey = { it::class },
+            contentAlignment = Alignment.TopCenter,
+            transitionSpec = {
+                fadeIn(tween(durationMillis = STEP_FADE_IN_MS, delayMillis = STEP_FADE_OUT_MS)) togetherWith
+                    fadeOut(tween(durationMillis = STEP_FADE_OUT_MS)) using
+                    SizeTransform(clip = false) { _, _ -> snap() }
+            },
+            label = "HaveWalletStep",
+        ) { step ->
+            Box(modifier = Modifier.excludeExitingFromModalHeight(scope = this)) {
                 when (step) {
                     is HaveWalletUM.Step.Options -> OptionsStep(step = step, testTags = optionTestTags)
                     is HaveWalletUM.Step.Import -> ImportStep(step = step)
@@ -302,6 +312,9 @@ private fun StepBody(icon: StepIcon, title: String, description: String, buttons
         )
     }
 }
+
+private const val STEP_FADE_OUT_MS = 90
+private const val STEP_FADE_IN_MS = 150
 
 // region Preview
 @Preview(showBackground = true, widthDp = 360)

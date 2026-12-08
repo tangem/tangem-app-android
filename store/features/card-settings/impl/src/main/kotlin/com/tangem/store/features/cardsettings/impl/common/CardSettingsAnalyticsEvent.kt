@@ -1,12 +1,30 @@
 package com.tangem.store.features.cardsettings.impl.common
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam
 
 internal sealed class CardSettingsAnalyticsEvent(
     event: String,
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = "Settings / Card Settings", event = event, params = params) {
+
+    sealed class AccessCodeRecoveryStatus(val value: String) {
+
+        val key: String = "Status"
+
+        data object Enabled : AccessCodeRecoveryStatus("Enabled")
+        data object Disabled : AccessCodeRecoveryStatus("Disabled")
+
+        companion object {
+            fun from(enabled: Boolean): AccessCodeRecoveryStatus {
+                return if (enabled) Enabled else Disabled
+            }
+        }
+    }
+
+    sealed class UserCode(val value: String) {
+        data object AccessCode : UserCode("Access Code")
+        data object Passcode : UserCode("Passcode")
+    }
 
     class ButtonFactoryReset : CardSettingsAnalyticsEvent("Button - Factory Reset")
     class FactoryResetFinished(cardsCount: Int? = null) : CardSettingsAnalyticsEvent(
@@ -24,7 +42,7 @@ internal sealed class CardSettingsAnalyticsEvent(
     class UserCodeChanged : CardSettingsAnalyticsEvent("User Code Changed")
     class ButtonChangeSecurityMode : CardSettingsAnalyticsEvent("Button - Change Security Mode")
 
-    class ButtonChangeUserCode(type: AnalyticsParam.UserCode) : CardSettingsAnalyticsEvent(
+    class ButtonChangeUserCode(type: UserCode) : CardSettingsAnalyticsEvent(
         event = "Button - Change User Code",
         params = mapOf("Type" to type.value),
     )
@@ -40,7 +58,7 @@ internal sealed class CardSettingsAnalyticsEvent(
         }
     }
 
-    class AccessCodeRecoveryChanged(status: AnalyticsParam.AccessCodeRecoveryStatus) : CardSettingsAnalyticsEvent(
+    class AccessCodeRecoveryChanged(status: AccessCodeRecoveryStatus) : CardSettingsAnalyticsEvent(
         event = "Access Code Recovery Changed",
         params = mapOf(status.key to status.value),
     )

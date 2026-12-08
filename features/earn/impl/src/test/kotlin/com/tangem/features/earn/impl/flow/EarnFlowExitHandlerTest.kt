@@ -49,7 +49,7 @@ internal class EarnFlowExitHandlerTest {
     }
 
     @Test
-    fun `GIVEN ToYield exit WHEN onExit THEN the Earn stack is replaced with Info of the product`() {
+    fun `GIVEN ToYield exit WHEN onExit THEN the Earn stack is replaced with Info of the product after deposit`() {
         // Arrange
         val handler = createHandler(EarnEntrySource.TokenPage)
 
@@ -57,7 +57,7 @@ internal class EarnFlowExitHandlerTest {
         handler.onExit(productId, EarnFlowExit.ToYield)
 
         // Assert
-        verify(exactly = 1) { innerRouter.replaceAll(EarnInfoRoute(productId), onComplete = any()) }
+        verify(exactly = 1) { innerRouter.replaceAll(EarnInfoRoute(productId, isAfterDeposit = true), onComplete = any()) }
         verify(exactly = 0) { hostRouter.pop(any()) }
         verify(exactly = 0) { hostRouter.replaceCurrent(any(), any()) }
     }

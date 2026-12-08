@@ -1,6 +1,7 @@
 package com.tangem.features.foryou.impl.tokensummary.model.transformer
 
 import com.tangem.domain.markets.CoinIndicators
+import com.tangem.features.foryou.impl.entity.forYouPeriodPickerItems
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.foryou.impl.tokensummary.entity.PeriodPickerUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryUm
@@ -12,6 +13,8 @@ internal class SetTokenSentimentTransformer(
     private val periodId: String?,
     private val isOutlookStatesEnabled: Boolean,
     private val isRequestPending: Boolean = false,
+    private val isPickerRequired: Boolean = false,
+    private val onPeriodClick: (ForYouPeriod) -> Unit = {},
 ) : Transformer<TokenSummaryUm> {
 
     private val converter = TokenSentimentConverter(
@@ -21,10 +24,12 @@ internal class SetTokenSentimentTransformer(
 
     override fun transform(prevState: TokenSummaryUm): TokenSummaryUm {
         return prevState.copy(
-            periodPicker = if (coinIndicators?.readings?.all { it.value == null } == true) {
-                PeriodPickerUM.Empty
-            } else {
-                prevState.periodPicker
+            periodPicker = when {
+                isPickerRequired -> PeriodPickerUM.Content(
+                    forYouPeriodPickerItems(selected = ForYouPeriod.fromId(periodId), onClick = onPeriodClick),
+                )
+                coinIndicators?.readings?.all { it.value == null } == true -> PeriodPickerUM.Empty
+                else -> prevState.periodPicker
             },
             tokenSentiment = if (coinIndicators != null) {
                 converter.convert(coinIndicators)

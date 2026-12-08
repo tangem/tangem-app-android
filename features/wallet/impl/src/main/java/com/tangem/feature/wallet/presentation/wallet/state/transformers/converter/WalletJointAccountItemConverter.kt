@@ -48,6 +48,12 @@ internal class WalletJointAccountItemConverter(
                 title = account.accountName.toUM().value,
                 titleIcon = titleIcon,
             )
+            is JointAccountStatusValue.Error.NoAddress -> TangemAccountRow.State.NotActive(
+                id = account.accountId.value,
+                title = account.accountName.toUM().value,
+                titleIcon = titleIcon,
+                description = resourceReference(R.string.common_no_address),
+            )
             is JointAccountStatusValue.Error.Compromised -> compromised(account = account)
             is JointAccountStatusValue.Pending -> notActive(
                 account = account,

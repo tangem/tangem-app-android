@@ -1,6 +1,7 @@
 package com.tangem.feature.swap.model
 
 import arrow.core.right
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.core.analytics.api.AnalyticsErrorHandler
@@ -10,6 +11,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
@@ -125,6 +127,9 @@ internal abstract class SwapModelTestBase {
     protected val getTangemPayCustomerIdUseCase: GetTangemPayCustomerIdUseCase = mockk(relaxed = true)
     protected val appsFlyerRepository: AppsFlyerRepository = mockk(relaxed = true)
     protected val messageSender: UiMessageSender = mockk(relaxed = true)
+    protected val isDemoCardUseCase: IsDemoCardUseCase = mockk {
+        every { this@mockk(any<UserWallet>()) } returns false
+    }
     protected val initialCurrenciesResolver: InitialCurrenciesResolver = mockk(relaxed = true)
     protected val accountUnderlyingCurrencies: AccountUnderlyingCurrencies = mockk(relaxed = true)
     protected val multiAccountStatusListSupplier: MultiAccountStatusListSupplier = mockk(relaxed = true)
@@ -290,6 +295,7 @@ internal abstract class SwapModelTestBase {
         getTangemPayCustomerIdUseCase = getTangemPayCustomerIdUseCase,
         appsFlyerRepository = appsFlyerRepository,
         messageSender = messageSender,
+        demoModeGuard = DemoModeGuard(isDemoCardUseCase = isDemoCardUseCase, uiMessageSender = messageSender),
         initialCurrenciesResolver = initialCurrenciesResolver,
         accountUnderlyingCurrencies = accountUnderlyingCurrencies,
         multiAccountStatusListSupplier = multiAccountStatusListSupplier,

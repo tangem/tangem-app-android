@@ -23,12 +23,15 @@ data class OfframpToken(
     val contractAddress: String,
 )
 
+/** A business recipient is never the customer's own account, so [isBusinessEnabled] implies a third-party one. */
 data class OfframpDestination(
     val rail: BankRail,
     val currency: String?,
     val fee: OfframpFee,
     val eta: OfframpEta,
     val amountLimits: AmountLimits? = null,
+    val isThirdPartyEnabled: Boolean = false,
+    val isBusinessEnabled: Boolean = false,
 )
 
 /** [name] is how the backend labels the rail ("ACH", "FedWire"); the app names it itself when it is absent. */

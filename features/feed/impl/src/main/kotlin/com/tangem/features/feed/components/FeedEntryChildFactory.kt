@@ -19,6 +19,7 @@ import com.tangem.features.foryou.TokenSummaryBlockComponent
 import com.tangem.features.foryou.TokenSummaryComponent
 import com.tangem.features.marketing.api.MarketingBannerComponent
 import kotlinx.serialization.Serializable
+import com.tangem.domain.models.currency.CryptoCurrency
 import javax.inject.Inject
 
 @Suppress("LongParameterList")
@@ -146,6 +147,9 @@ internal class FeedEntryChildFactory @Inject constructor(
                     selectedTokenPeriodId = child.selectedTokenPeriodId,
                     callbacks = object : TokenSummaryComponent.TokenSummaryModelCallbacks {
                         override fun onDismiss() = onBackClicked()
+
+                        override fun onMarketDataClick(currency: CryptoCurrency) =
+                            feedEntryClickIntents.onTokenMarketDataClick(currency)
                     },
                 ),
             )

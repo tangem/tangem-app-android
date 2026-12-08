@@ -57,7 +57,12 @@ internal class PolymarketFastTradingKeysUMConverterTest {
         @ProvideTestModels
         fun `GIVEN another device key WHEN convert THEN row shows the expected status`(model: StatusModel) {
             // Arrange
-            val key = createKey(status = model.status, isEnabled = model.isEnabled, validUntil = model.validUntil)
+            val key = createKey(
+                status = model.status,
+                isEnabled = model.isEnabled,
+                validUntil = model.validUntil,
+                scopes = model.scopes,
+            )
             val overview = createOverview(sessionKeys = listOf(key), missingOnExchange = model.missingOnExchange)
 
             // Act
@@ -121,6 +126,38 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 missingOnExchange = setOf(OTHER_ADDRESS),
                 expected = FastTradingKeyStatusUM.ReconnectNeeded,
                 offersRevoke = true,
+            ),
+            StatusModel(
+                status = PolymarketSessionKeyStatus.ACTIVE,
+                scopes = listOf("CLOB", "ALL"),
+                expected = FastTradingKeyStatusUM.ReconnectNeeded,
+            ),
+            StatusModel(
+                status = PolymarketSessionKeyStatus.ACTIVE,
+                validUntil = NOW.plus(Duration.ofDays(20)),
+                scopes = listOf("CLOB", "ALL"),
+                expected = FastTradingKeyStatusUM.ReconnectNeeded,
+                isExpiringSoon = false,
+            ),
+            StatusModel(
+                status = PolymarketSessionKeyStatus.ACTIVE,
+                validUntil = NOW.plus(Duration.ofDays(20)),
+                missingOnExchange = setOf(OTHER_ADDRESS),
+                expected = FastTradingKeyStatusUM.ReconnectNeeded,
+                isExpiringSoon = false,
+            ),
+            StatusModel(
+                status = PolymarketSessionKeyStatus.ACTIVE,
+                isEnabled = false,
+                scopes = listOf("ALL"),
+                expected = FastTradingKeyStatusUM.ReconnectNeeded,
+            ),
+            StatusModel(
+                status = PolymarketSessionKeyStatus.ACTIVE,
+                validUntil = NOW.minus(Duration.ofDays(5)),
+                scopes = listOf("ALL"),
+                expected = FastTradingKeyStatusUM.Expired(at = "Nov 4, 2026"),
+                offersRevoke = false,
             ),
             StatusModel(
                 status = PolymarketSessionKeyStatus.EXPIRED,
@@ -1089,6 +1126,25 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 expectedActions = listOf(FastTradingKeyActionUM.Reactivate, OWN_REVOKE),
             ),
             OwnActionsModel(
+                key = ownKey(validUntil = DEFAULT_VALID_UNTIL).copy(scopes = listOf("CLOB", "ALL")),
+                listedSigners = setOf(OWN_ADDRESS),
+                expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
+                expectedActions = listOf(OWN_REVOKE),
+            ),
+            OwnActionsModel(
+                key = ownKey(validUntil = DEFAULT_VALID_UNTIL).copy(scopes = listOf("CLOB", "ALL")),
+                expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
+                expectedActions = listOf(OWN_REVOKE),
+            ),
+            OwnActionsModel(
+                key = ownKey(validUntil = NOW.plus(Duration.ofDays(20))).copy(scopes = listOf("CLOB", "ALL")),
+                deviceState = { PolymarketSessionKeyDeviceState.Active(it, isRenewDue = true) },
+                listedSigners = setOf(OWN_ADDRESS),
+                expectedStatus = FastTradingKeyStatusUM.ReconnectNeeded,
+                isExpiringSoon = false,
+                expectedActions = listOf(OWN_REVOKE),
+            ),
+            OwnActionsModel(
                 key = ownKey(status = PolymarketSessionKeyStatus.UNKNOWN, validUntil = NOW.minus(Duration.ofDays(5))),
                 deviceState = { PolymarketSessionKeyDeviceState.Reenable(it) },
                 listedSigners = setOf(OWN_ADDRESS),
@@ -1384,6 +1440,24 @@ internal class PolymarketFastTradingKeysUMConverterTest {
         }
 
         @Test
+        fun `GIVEN own unlisted key to reconnect while another key pends WHEN convert THEN only the notice is shown`() {
+            // Arrange
+            val ownKey = ownKey(validUntil = DEFAULT_VALID_UNTIL)
+            val overview = createOverview(
+                sessionKeys = listOf(ownKey, createKey(status = PolymarketSessionKeyStatus.PENDING)),
+                missingOnExchange = setOf(OWN_ADDRESS),
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(ownKey),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDevice).isEmpty()
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.ChangeInProgress)
+        }
+
+        @Test
         fun `GIVEN this device key to reconnect and nothing settles WHEN convert THEN no notice is shown`() {
             // Arrange
             val ownKey = ownKey(validUntil = DEFAULT_VALID_UNTIL)
@@ -1580,6 +1654,24 @@ internal class PolymarketFastTradingKeysUMConverterTest {
         }
 
         @Test
+        fun `GIVEN a non trading key honoured on other terms WHEN convert THEN its row reads unknown signer`() {
+            // Arrange
+            val key = createKey(scopes = listOf("CLOB", "ALL"))
+            val overview = createOverview(
+                sessionKeys = listOf(key),
+                foreignSigners = listOf(signerOf(OTHER_ADDRESS)),
+                listedSigners = setOf(OTHER_ADDRESS),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.otherDevices.single().status).isEqualTo(FastTradingKeyStatusUM.UnknownSigner)
+            assertThat(actual.otherDevices.single().actions).isEqualTo(signerRevokeOf(OTHER_ADDRESS))
+        }
+
+        @Test
         fun `GIVEN a foreign key being revoked WHEN convert THEN its row shows revoking`() {
             // Arrange
             val overview = createOverview(
@@ -1675,6 +1767,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
         val isEnabled: Boolean = true,
         val validUntil: Instant? = DEFAULT_VALID_UNTIL,
         val missingOnExchange: Set<String> = emptySet(),
+        val scopes: List<String> = listOf("CLOB"),
         val isExpiringSoon: Boolean = false,
         val offersRevoke: Boolean = true,
     )
@@ -1839,13 +1932,14 @@ internal class PolymarketFastTradingKeysUMConverterTest {
             deviceId: String = "device-$address",
             createdAt: Instant = NOW,
             renewAfter: Instant? = null,
+            scopes: List<String> = listOf("CLOB"),
         ) = PolymarketSessionKey(
             address = address,
             deviceId = deviceId,
             deviceName = deviceName,
             isEnabled = isEnabled,
             status = status,
-            scopes = listOf("CLOB"),
+            scopes = scopes,
             validUntil = validUntil,
             renewAfter = renewAfter,
             authorizedAt = null,

@@ -70,8 +70,10 @@ internal fun BankWithdrawDraft.charge(quote: BankOfframpQuote?): BankWithdrawCha
 internal fun OfframpDestination.maxAmountFor(balance: BigDecimal, networkFee: BigDecimal): BigDecimal =
     fee.netAmountFor((balance - networkFee).truncatedToCents())
 
-internal fun OfframpDestination.maxAmountWithin(limit: BigDecimal): BigDecimal =
-    if (rail == BankRail.SPEI) fee.netAmountFor(limit) else limit
+internal fun OfframpDestination.maxAmountWithin(limit: BigDecimal): BigDecimal = when (rail) {
+    BankRail.SPEI, BankRail.SEPA -> fee.netAmountFor(limit)
+    BankRail.ACH, BankRail.WIRE -> limit
+}
 
 internal val BankWithdrawSourceAccount.isNetworkFeeCharged: Boolean
     get() = when (this) {

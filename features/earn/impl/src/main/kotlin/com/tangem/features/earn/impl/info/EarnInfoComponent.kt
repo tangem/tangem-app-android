@@ -107,6 +107,7 @@ internal class EarnInfoComponent @AssistedInject constructor(
         val cryptoCurrency: CryptoCurrency,
         val productId: EarnProductId,
         val source: EarnEntrySource,
+        val isAfterDeposit: Boolean = false,
     )
 
     @AssistedFactory

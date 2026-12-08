@@ -20,6 +20,7 @@ internal data class PolymarketPositionsUM(
     val onFinishedPositionDismiss: () -> Unit = {},
     val pullToRefreshConfig: PullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
     val onRefreshRetry: (() -> Unit)? = null,
+    val isBalanceHidden: Boolean = false,
 ) {
 
     enum class Tab { Active, Finished }

@@ -84,7 +84,7 @@ internal fun TangemPayWithdrawHubScreen(state: TangemPayWithdrawHubUM, modifier:
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             state.swapSection?.let { SwapSection(state = it) }
-            state.bankSection?.let { BankSection(state = it) }
+            state.bankSection?.let { BankSection(state = it, subtitle = state.bankSectionSubtitle) }
         }
     }
 }
@@ -371,6 +371,7 @@ private fun previewState(
             onRecentRecipientClick = {},
             onSeeAllClick = {},
             onRetryRecentsClick = {},
+            onUnavailableBankClick = {},
         ),
     ).create(WithdrawHubState())
 

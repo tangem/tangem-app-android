@@ -47,6 +47,8 @@ internal class TangemPayOrderResponseParsingTest {
                     status = "PROCESSING",
                     step = "STARTING",
                     data = OrderDataResponse.CardFreeze(productInstanceId = "pi-1"),
+                    errorCode = "REGION_RESTRICTED",
+                    createdAt = "2026-11-09T10:00:00Z",
                 ),
             ),
         )
@@ -298,6 +300,25 @@ internal class TangemPayOrderResponseParsingTest {
                     structuredData = """{"chainId":137}""",
                 ),
             ),
+        ),
+        DataModel(
+            raw = """
+                {
+                  "type": "BANK_OFFRAMP_ROUTE_MOONPAY",
+                  "product_instance_id": "pi-1",
+                  "bank_account_id": "ba-1",
+                  "deposit_address": "0xdep"
+                }
+            """.trimIndent(),
+            expected = OrderDataResponse.BankOfframpMoonpay(
+                productInstanceId = "pi-1",
+                bankAccountId = "ba-1",
+                depositAddress = "0xdep",
+            ),
+        ),
+        DataModel(
+            raw = """{ "type": "BANK_OFFRAMP_ROUTE_MOONPAY", "product_instance_id": "pi-1" }""",
+            expected = OrderDataResponse.BankOfframpMoonpay(productInstanceId = "pi-1"),
         ),
         DataModel(
             raw = """{ "type": "SMART_CONTRACT_ISSUE_RAIN", "chain_id": 137 }""",

@@ -33,6 +33,7 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveAnnotatedReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -62,6 +63,7 @@ import java.math.BigDecimal
 @Composable
 internal fun PolymarketMainHeader(
     balance: PredictionBalanceUM,
+    isBalanceHidden: Boolean,
     isAwaitingFunds: Boolean,
     modifier: Modifier = Modifier,
     isRegionRestricted: Boolean = false,
@@ -74,6 +76,7 @@ internal fun PolymarketMainHeader(
     ) {
         BalanceBlock(
             balance = balance,
+            isBalanceHidden = isBalanceHidden,
             modifier = Modifier.padding(top = 56.dp),
         )
 
@@ -116,7 +119,7 @@ internal fun PolymarketMainHeader(
 }
 
 @Composable
-private fun BalanceBlock(balance: PredictionBalanceUM, modifier: Modifier = Modifier) {
+private fun BalanceBlock(balance: PredictionBalanceUM, isBalanceHidden: Boolean, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -145,7 +148,7 @@ private fun BalanceBlock(balance: PredictionBalanceUM, modifier: Modifier = Modi
         }
 
         Text(
-            text = balance.balance.resolveAnnotatedReference(),
+            text = balance.balance.orMaskWithStars(isBalanceHidden).resolveAnnotatedReference(),
             color = TangemTheme.colors3.text.primary,
             style = TangemTheme.typography3.display.medium,
             maxLines = 1,
@@ -195,6 +198,7 @@ private fun PolymarketMainHeaderPreview(
 
         PolymarketMainHeader(
             balance = state,
+            isBalanceHidden = false,
             isAwaitingFunds = false,
             modifier = Modifier.background(TangemTheme.colors3.bg.primary),
         )
@@ -219,6 +223,7 @@ private fun PolymarketMainHeaderAwaitingFundsPreview() {
 
         PolymarketMainHeader(
             balance = state,
+            isBalanceHidden = false,
             isAwaitingFunds = true,
             modifier = Modifier.background(TangemTheme.colors3.bg.primary),
         )
@@ -239,6 +244,7 @@ private fun PolymarketMainHeaderRegionRestrictedPreview() {
 
         PolymarketMainHeader(
             balance = state,
+            isBalanceHidden = false,
             isAwaitingFunds = false,
             isRegionRestricted = true,
             modifier = Modifier.background(TangemTheme.colors3.bg.primary),

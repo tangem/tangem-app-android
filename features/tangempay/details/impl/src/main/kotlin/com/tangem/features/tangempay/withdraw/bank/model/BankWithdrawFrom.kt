@@ -19,7 +19,11 @@ internal object BankWithdrawFromFactory {
             icon = AccountIconUM.Payment,
         )
         is BankWithdrawSourceAccount.Money -> BankWithdrawFromUM(
-            title = resourceReference(R.string.money_account_main_name),
+            title = if (account.isEurAccount) {
+                resourceReference(R.string.money_account_eur_main_name)
+            } else {
+                resourceReference(R.string.money_account_main_name)
+            },
             icon = AccountIconUM.Money,
         )
     }

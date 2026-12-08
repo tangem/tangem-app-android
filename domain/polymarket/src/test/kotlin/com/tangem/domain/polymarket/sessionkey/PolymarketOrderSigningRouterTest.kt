@@ -321,83 +321,6 @@ internal class PolymarketOrderSigningRouterTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class SessionKeySigningWindow {
-
-        @BeforeEach
-        fun arrangeTradableKey() {
-            coEvery { sessionKeyStore.heldAddress(USER_WALLET_ID) } returns SESSION_KEY
-            every { tradingStore.isRefused(USER_WALLET_ID, SESSION_KEY) } returns false
-            every { tradingStore.isMissingOnExchange(USER_WALLET_ID, SESSION_KEY) } returns false
-            coEvery { repository.getWalletStatusByWalletId(WALLET_ID) } returns walletState().right()
-            coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, VALID_UNTIL) } returns true
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN a session key condition WHEN sessionKeySigningWindow THEN answers as route without side effects`(
-            model: PeekModel,
-        ) = runTest {
-            // Arrange
-            model.arrange()
-
-            // Act
-            val actual = router.sessionKeySigningWindow(userWalletId = USER_WALLET_ID)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.expected)
-            coVerify(exactly = 0) { sessionCredentialsProvider.get(any()) }
-            coVerify(exactly = 0) { tradingStore.markRefused(any(), any()) }
-            verify(exactly = 0) { tradingStore.setReconciliation(any(), any()) }
-        }
-
-        private fun provideTestModels() = listOf(
-            PeekModel(case = "every condition holds", expected = Duration.between(NOW, VALID_UNTIL - SIGNING_MARGIN)),
-            PeekModel(case = "a second is left before the margin", expected = Duration.ofSeconds(1)) {
-                arrangeKeyValidUntil(validUntil = NOW + SIGNING_MARGIN + Duration.ofSeconds(1))
-            },
-            PeekModel(case = "the key reached the margin", expected = null) {
-                arrangeKeyValidUntil(validUntil = NOW + SIGNING_MARGIN)
-            },
-            PeekModel(case = "no session key on the device", expected = null) {
-                coEvery { sessionKeyStore.heldAddress(USER_WALLET_ID) } returns null
-            },
-            PeekModel(case = "the exchange refused the key", expected = null) {
-                every { tradingStore.isRefused(USER_WALLET_ID, SESSION_KEY) } returns true
-            },
-            PeekModel(case = "an own session key operation is in progress", expected = null) {
-                isOperationInFlight = true
-            },
-            PeekModel(case = "an own operation starts while the wallet is read", expected = null) {
-                coEvery { repository.getWalletStatusByWalletId(WALLET_ID) } coAnswers {
-                    isOperationInFlight = true
-                    walletState().right()
-                }
-            },
-            PeekModel(case = "the key is gone from Polymarket", expected = null) {
-                every { tradingStore.isMissingOnExchange(USER_WALLET_ID, SESSION_KEY) } returns true
-            },
-            PeekModel(case = "the wallet cannot be read", expected = null) {
-                coEvery { repository.getWalletStatusByWalletId(WALLET_ID) } returns
-                    PolymarketWalletError.Network.left()
-            },
-            PeekModel(case = "the BFF does not let the key trade", expected = null) {
-                coEvery { repository.getWalletStatusByWalletId(WALLET_ID) } returns
-                    walletState(keys = listOf(sessionKey(status = PolymarketSessionKeyStatus.REVOKED))).right()
-            },
-            PeekModel(case = "Polymarket has not listed the key", expected = null) {
-                coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, VALID_UNTIL) } returns false
-            },
-        )
-
-        private fun arrangeKeyValidUntil(validUntil: Instant) {
-            coEvery { repository.getWalletStatusByWalletId(WALLET_ID) } returns
-                walletState(keys = listOf(sessionKey(validUntil = validUntil))).right()
-            coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, validUntil) } returns true
-        }
-    }
-
-    @Nested
     inner class IsOperationInFlight {
 
         @Test
@@ -457,14 +380,6 @@ internal class PolymarketOrderSigningRouterTest {
         val expected: PredictionOrderSigningRoute,
     )
 
-    class PeekModel(
-        private val case: String,
-        val expected: Duration?,
-        val arrange: suspend () -> Unit = {},
-    ) {
-        override fun toString(): String = case
-    }
-
     private companion object {
         const val WALLET_ID = "011"
         const val SESSION_KEY = "0x5e55000000000000000000000000000000000001"
@@ -481,7 +396,6 @@ internal class PolymarketOrderSigningRouterTest {
         )
         val NOW: Instant = Instant.ofEpochSecond(1_790_000_000)
         val VALID_UNTIL: Instant = NOW + Duration.ofDays(30)
-        val SIGNING_MARGIN: Duration = Duration.ofMinutes(10)
         val SESSION_IDENTITY = PolymarketClobIdentity.Session(
             address = SESSION_KEY,
             credentials = PolymarketApiCredentials(apiKey = "session", secret = "c2VjcmV0", passphrase = "pass"),

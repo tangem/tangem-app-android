@@ -225,7 +225,7 @@ internal class AccessCodeModel @Inject constructor(
 
         val settingCodeJob = launch(dispatchers.main) {
             setCodeOperation(userWallet, accessCode)
-            params.callbacks.onAccessCodeUpdated(params.userWalletId)
+            params.callbacks.onAccessCodeUpdated(params.userWalletId, accessCode)
         }.saveIn(settingCodeJobHolder)
 
         setLoadingIfLongJob(settingCodeJob)
@@ -280,7 +280,7 @@ internal class AccessCodeModel @Inject constructor(
             )
         }
 
-        clearHotWalletContextualUnlockUseCase.invoke(params.userWalletId)
+        clearHotWalletContextualUnlockUseCase(unlockHotWallet.walletId)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

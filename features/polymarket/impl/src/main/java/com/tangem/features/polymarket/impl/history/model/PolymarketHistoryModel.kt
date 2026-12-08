@@ -11,6 +11,7 @@ import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketActivity
 import com.tangem.domain.polymarket.model.PolymarketActivity.RedeemResult
 import com.tangem.domain.polymarket.model.PolymarketActivity.Type
@@ -26,6 +27,8 @@ import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
@@ -40,6 +43,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import java.io.File
 
+@Suppress("LongParameterList")
 @ModelScoped
 internal class PolymarketHistoryModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
@@ -48,6 +52,7 @@ internal class PolymarketHistoryModel @Inject constructor(
     createSession: CreatePolymarketActivitySessionUseCase,
     private val exportActivity: PolymarketActivityExport,
     private val messageSender: UiMessageSender,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketHistoryComponent.Params>()
@@ -76,6 +81,9 @@ internal class PolymarketHistoryModel @Inject constructor(
         )
 
     init {
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
+            .launchIn(modelScope)
         modelScope.launch {
             session.state.collectLatest { state ->
                 val content = content(state)

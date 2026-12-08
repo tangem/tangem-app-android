@@ -1,11 +1,15 @@
 package com.tangem.domain.moneyaccount.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.OneTimeAnalyticsEvent
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.utils.annotations.RemoveWithToggle
 import java.math.BigDecimal
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 sealed class MoneyAccountAnalyticsEvents(
     categoryName: String,
@@ -193,6 +197,26 @@ sealed class MoneyAccountAnalyticsEvents(
         params = railParams(rail) + ("reason" to reason.value),
     )
 
+    /** Once per order, from whichever place reads the result first, also after the app restarts. */
+    data class OfframpRecipientCheckFinished(
+        val orderId: String,
+        val rail: BankRail,
+        val result: RecipientCheckResult,
+        val shownOn: RecipientCheckScreen,
+        val waitBand: RecipientCheckWaitBand,
+    ) : MoneyAccountAnalyticsEvents(
+        categoryName = TRANSFER_CATEGORY,
+        event = "VA Offramp Recipient Check Finished",
+        params = railParams(rail) + mapOf(
+            "result" to result.value,
+            "shown_on" to shownOn.value,
+            "wait_band" to waitBand.value,
+        ) + result.reason?.let { mapOf("reason" to it) }.orEmpty(),
+    ), OneTimeAnalyticsEvent {
+
+        override val oneTimeEventId: String = "$id $orderId"
+    }
+
     data class SendConfirmed(val amountBand: AmountBand, val method: SendMethod) : MoneyAccountAnalyticsEvents(
         categoryName = TRANSFER_CATEGORY,
         event = "VA Send Confirmed",
@@ -257,6 +281,7 @@ sealed class MoneyAccountAnalyticsEvents(
         BANK_TRANSFER_ACH("bank_transfer_ach"),
         BANK_TRANSFER_WIRE("bank_transfer_wire"),
         BANK_TRANSFER_SPEI("bank_transfer_spei"),
+        BANK_TRANSFER_SEPA("bank_transfer_sepa"),
         ;
 
         companion object {
@@ -264,6 +289,7 @@ sealed class MoneyAccountAnalyticsEvents(
                 BankRail.ACH -> BANK_TRANSFER_ACH
                 BankRail.WIRE -> BANK_TRANSFER_WIRE
                 BankRail.SPEI -> BANK_TRANSFER_SPEI
+                BankRail.SEPA -> BANK_TRANSFER_SEPA
             }
         }
     }
@@ -314,6 +340,34 @@ sealed class MoneyAccountAnalyticsEvents(
         QUOTE_EXPIRED("quote_expired"),
     }
 
+    /** The partner gives no reason for a refusal yet, so every refusal is `unspecified`. */
+    enum class RecipientCheckResult(val value: String, val reason: String?) {
+        READY(value = "ready", reason = null),
+        REFUSED(value = "refused", reason = "unspecified"),
+    }
+
+    enum class RecipientCheckScreen(val value: String) {
+        WAIT_SCREEN("wait_screen"),
+        BANNER("banner"),
+    }
+
+    enum class RecipientCheckWaitBand(val value: String) {
+        UNDER_30_SECONDS("<30s"),
+        FROM_30_SECONDS_TO_1_HOUR("30s-1h"),
+        FROM_1_HOUR_TO_24_HOURS("1h-24h"),
+        OVER_24_HOURS(">24h"),
+        ;
+
+        companion object {
+            fun of(wait: Duration): RecipientCheckWaitBand = when {
+                wait < 30.seconds -> UNDER_30_SECONDS
+                wait < 1.hours -> FROM_30_SECONDS_TO_1_HOUR
+                wait <= 24.hours -> FROM_1_HOUR_TO_24_HOURS
+                else -> OVER_24_HOURS
+            }
+        }
+    }
+
     enum class AmountBand(val value: String) {
         UNDER_10("<10"),
         FROM_10_TO_100("10-100"),
@@ -346,6 +400,7 @@ sealed class MoneyAccountAnalyticsEvents(
             BankRail.ACH -> mapOf("rail" to "ach")
             BankRail.WIRE -> mapOf("rail" to "wire")
             BankRail.SPEI -> mapOf("rail" to "spei")
+            BankRail.SEPA -> mapOf("rail" to "sepa")
             null -> emptyMap()
         }
 

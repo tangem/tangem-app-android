@@ -5,6 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -1855,8 +1856,10 @@ internal class OnrampMainComponentModelTest {
             rampStateManager = rampStateManager,
             amountInputManager = mockk(relaxed = true),
             getOnrampOffersUseCase = getOnrampOffersUseCase,
-            isDemoCardUseCase = mockk(relaxed = true),
-            messageSender = mockk(relaxed = true),
+            demoModeGuard = DemoModeGuard(
+                isDemoCardUseCase = mockk { every { this@mockk(any<UserWallet>()) } returns false },
+                uiMessageSender = mockk(),
+            ),
             conciergeWaitlistListener = conciergeWaitlistTrigger,
             observeDemandSurveyCompletedUseCase = observeDemandSurveyCompletedUseCase,
             moneyAccountStatusSupplier = moneyAccountStatusSupplier,

@@ -60,6 +60,11 @@ internal class DefaultEarnVaultTxHistoryFetcher @AssistedInject constructor(
 
         val address = walletManagersFacade.getDefaultAddress(walletId, network) ?: return
         val key = SyncKey(networkId = network.rawId, address = address.lowercase())
+
+        if (trigger is TxHistoryFetchTrigger.EarnVaultTransactionPush) {
+            refreshTransaction(key = key, markets = markets, transactionId = trigger.transactionId)
+            return
+        }
         if (syncJobs[key]?.isActive == true) return
 
         syncJobs[key] = fetcherScope.launch {
@@ -77,6 +82,24 @@ internal class DefaultEarnVaultTxHistoryFetcher @AssistedInject constructor(
         }
     }
 
+    /**
+     * Waits for a running sync: a page it read before the change would overwrite the fresh row. Not retried: the usual
+     * failure is a 404 for a replaced operation, and the next sync covers the rest.
+     */
+    private fun refreshTransaction(key: SyncKey, markets: List<EarnVaultMarket>, transactionId: String) {
+        val runningSync = syncJobs[key]
+        fetcherScope.launch {
+            runningSync?.join()
+            syncer.refreshTransaction(
+                userWalletId = walletId,
+                networkId = key.networkId,
+                address = key.address,
+                markets = markets,
+                transactionId = transactionId,
+            ).onLeft { logError(it) }
+        }
+    }
+
     private suspend fun getMarkets(): List<EarnVaultMarket> {
         repository.marketsFlow().first()?.let { return it }
         repository.updateMarkets().onLeft { logError(IllegalStateException("Earn vault markets: $it")) }
@@ -86,6 +109,7 @@ internal class DefaultEarnVaultTxHistoryFetcher @AssistedInject constructor(
     private fun TxHistoryEarnVaultTrigger.currency(): CryptoCurrency = when (this) {
         is TxHistoryFetchTrigger.TokenDetailsOpen -> currency
         is TxHistoryFetchTrigger.TokenDetailsPTR -> currency
+        is TxHistoryFetchTrigger.EarnVaultTransactionPush -> currency
     }
 
     private data class SyncKey(val networkId: String, val address: String)

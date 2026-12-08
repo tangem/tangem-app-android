@@ -33,8 +33,9 @@ internal class MoneyAccountMainBlockConverter(
                 onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
             )
             is MoneyAccountStatusValue.Onboarding.ActionRequired -> MoneyAccountMainUM.Onboarding(
-                subtitle = resourceReference(R.string.money_account_main_status_activating),
-                onClick = statusValue.action.onClick(),
+                subtitle = resourceReference(R.string.tangempay_action_required_title),
+                isActionRequired = true,
+                onClick = statusValue.onClick(userWalletId = userWalletId),
             )
             is MoneyAccountStatusValue.Onboarding.Failed -> MoneyAccountMainUM.Failed(
                 subtitle = resourceReference(R.string.money_account_main_status_failed),
@@ -52,13 +53,38 @@ internal class MoneyAccountMainBlockConverter(
         }
     }
 
-    private fun MoneyAccountStatusValue.Onboarding.ActionRequired.Action.onClick(): () -> Unit = when (this) {
-        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.COMPLETE_VERIFICATION -> {
-            moneyAccountIntents::onMoneyAccountCompleteVerificationClicked
+    private fun MoneyAccountStatusValue.Onboarding.ActionRequired.onClick(userWalletId: UserWalletId): () -> Unit {
+        return when (val action = action) {
+            is MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms -> {
+                {
+                    moneyAccountIntents.onMoneyAccountAcceptTermsClicked(
+                        userWalletId = userWalletId,
+                        orderId = orderId,
+                        termsDocuments = action.termsDocuments,
+                    )
+                }
+            }
+            is MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification -> {
+                {
+                    moneyAccountIntents.onMoneyAccountCompleteVerificationClicked(
+                        userWalletId = userWalletId,
+                        orderId = orderId,
+                        verificationUrl = action.verificationUrl,
+                    )
+                }
+            }
+            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc -> {
+                { moneyAccountIntents.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId) }
+            }
+            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage -> {
+                {
+                    moneyAccountIntents.onMoneyAccountSignWalletMessageClicked(
+                        userWalletId = userWalletId,
+                        orderId = orderId,
+                    )
+                }
+            }
         }
-        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.ACCEPT_TERMS,
-        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE,
-        -> moneyAccountIntents::onMoneyAccountActivatingClicked
     }
 
     private fun MoneyAccountStatusValue.Onboarding.Activating.Step.subtitleRes(): Int = when (this) {

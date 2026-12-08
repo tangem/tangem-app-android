@@ -185,5 +185,11 @@ interface TangemSdkManager {
         hash: String,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, WithdrawalSignatureResult>
+
+    suspend fun signTangemPayHash(
+        hash: String,
+        derivationPath: DerivationPath,
+        preflightReadFilter: PreflightReadFilter,
+    ): Either<Throwable, WithdrawalSignatureResult>
     // endregion
 }

@@ -52,7 +52,6 @@ internal class SwapInteractorImplSolanaGaslessCexTest : SwapInteractorImplTestBa
             createTransferTransactionUseCase,
             repository,
         )
-        every { isDemoCardUseCase(any()) } returns false
         stubExchangeData(buildCexSwapData(txTo = CEX_DEPOSIT_ADDRESS, txId = CEX_TX_ID))
         coEvery {
             createTransferTransactionUseCase(

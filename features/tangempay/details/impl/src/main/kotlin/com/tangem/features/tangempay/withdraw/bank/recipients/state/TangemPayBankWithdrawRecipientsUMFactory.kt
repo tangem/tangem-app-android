@@ -9,6 +9,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.features.tangempay.details.impl.R
+import com.tangem.features.tangempay.withdraw.bank.form.model.shownAccountNumber
 import com.tangem.features.tangempay.withdraw.bank.recipients.model.BankRecipientSearch
 import com.tangem.features.tangempay.withdraw.bank.recipients.model.RecipientsState
 import com.tangem.features.tangempay.withdraw.bank.recipients.state.TangemPayBankWithdrawRecipientsUM.ContentUM
@@ -54,9 +55,9 @@ internal class TangemPayBankWithdrawRecipientsUMFactory(private val callbacks: C
     }
 
     private fun createSubtitle(details: BankAccountDetails): TextReference = when (details.beneficiary) {
-        is Beneficiary.Individual -> stringReference(details.accountNumber)
+        is Beneficiary.Individual -> stringReference(details.shownAccountNumber)
         is Beneficiary.Business -> combinedReference(
-            stringReference("${details.accountNumber} · "),
+            stringReference("${details.shownAccountNumber} · "),
             resourceReference(R.string.tangempay_withdraw_bank_recipient_business),
         )
     }

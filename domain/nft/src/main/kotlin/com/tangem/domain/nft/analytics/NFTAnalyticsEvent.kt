@@ -3,10 +3,6 @@ package com.tangem.domain.nft.analytics
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.COLLECTIONS
-import com.tangem.core.analytics.models.AnalyticsParam.Key.NFT
-import com.tangem.core.analytics.models.AnalyticsParam.Key.NO_COLLECTION
-import com.tangem.core.analytics.models.AnalyticsParam.Key.STANDARD
 import com.tangem.core.analytics.models.AnalyticsParam.Key.STATE
 import com.tangem.domain.nft.models.NFTAsset
 
@@ -88,3 +84,8 @@ private val METAPLEX_INDEX_BY_SOLANA_STANDARD = mapOf(
     "ProgrammableNft" to "4",
     "ProgrammableNftEdition" to "5",
 )
+
+private const val COLLECTIONS = "Collections"
+private const val NFT = "Nft"
+private const val STANDARD = "Standard"
+private const val NO_COLLECTION = "No collection"

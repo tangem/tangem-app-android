@@ -9,7 +9,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.features.earn.impl.analytics.EarnTxResultAnalyticsEvent
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
-import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.EarnSession
@@ -132,11 +131,17 @@ internal class DefaultEarnTxTracker @Inject constructor(
             .track(ref)
             .firstOrNull { it.status != TxInfo.TransactionStatus.Unconfirmed || it.isAwaitingSettlement }
 
-        report(ref = ref, analytics = product.analytics(sessionParams), status = status)
+        report(ref = ref, product = product, params = sessionParams, status = status)
         return false
     }
 
-    private suspend fun report(ref: EarnTxRef, analytics: EarnProductAnalytics, status: EarnTxStatus?) {
+    private suspend fun report(
+        ref: EarnTxRef,
+        product: EarnProduct,
+        params: EarnProduct.Params,
+        status: EarnTxStatus?,
+    ) {
+        val analytics = product.analytics(params)
         val event = when {
             status == null -> null
             // A queued withdrawal is accepted once its request is in progress; the settlement can take days
@@ -158,6 +163,7 @@ internal class DefaultEarnTxTracker @Inject constructor(
         }
 
         reloadTokenHistory()
+        refreshProduct(product, params)
 
         // Removed before sending: a crash in between loses the event instead of sending it twice
         store.remove(ref.id)
@@ -172,6 +178,20 @@ internal class DefaultEarnTxTracker @Inject constructor(
         is EarnStatusDetail.Received,
         null,
         -> REVERTED
+    }
+
+    /**
+     * The position is re-read only once the operation settles: read right after sending, the provider would not have
+     * counted it yet and the balance would show the old position next to the new coin balance
+     */
+    private fun refreshProduct(product: EarnProduct, params: EarnProduct.Params) {
+        appScope.launch {
+            runSuspendCatching { product.refresh(params) }
+                .onFailure { TangemLogger.e("Earn tracker: refresh of ${product.id.value} failed", it) }
+                .onSuccess { result ->
+                    result.onLeft { TangemLogger.e("Earn tracker: refresh of ${product.id.value} failed", it) }
+                }
+        }
     }
 
     /** A settled transaction leaves the pending rows, and the explorer lists it only a little later */

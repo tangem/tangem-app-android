@@ -7,6 +7,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
+import com.tangem.domain.tangempay.usecase.bankofframp.ReportMoonpayTransferSentUseCase
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
 import io.mockk.clearMocks
 import io.mockk.coVerify
@@ -28,6 +29,7 @@ internal class RunTangemPayMainSyncUseCaseTest {
     private val restoreOrdersUseCase: RestoreOrdersUseCase = mockk(relaxed = true)
     private val restoreActiveCardOrdersUseCase: RestoreActiveCardOrdersUseCase = mockk(relaxed = true)
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier = mockk()
+    private val reportMoonpayTransferSentUseCase: ReportMoonpayTransferSentUseCase = mockk(relaxed = true)
     private val statuses = MutableSharedFlow<AccountStatus.Payment>(replay = 1)
 
     @BeforeEach
@@ -36,6 +38,7 @@ internal class RunTangemPayMainSyncUseCaseTest {
             restoreOrdersUseCase,
             restoreActiveCardOrdersUseCase,
             paymentAccountStatusSupplier,
+            reportMoonpayTransferSentUseCase,
         )
         statuses.resetReplayCache()
         every { paymentAccountStatusSupplier(userWalletId = USER_WALLET_ID) } returns statuses
@@ -109,6 +112,16 @@ internal class RunTangemPayMainSyncUseCaseTest {
         coVerify(exactly = 1) { restoreActiveCardOrdersUseCase(USER_WALLET_ID) }
     }
 
+    @Test
+    fun `GIVEN wallet WHEN sync started THEN its signed MoonPay transfers are reported again`() = runTest {
+        // Act
+        collectSyncFlow()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { reportMoonpayTransferSentUseCase.reportSigned(USER_WALLET_ID) }
+    }
+
     private fun status(value: PaymentAccountStatusValue): AccountStatus.Payment =
         AccountStatus.Payment(account = mockk(), value = value)
 
@@ -119,6 +132,7 @@ internal class RunTangemPayMainSyncUseCaseTest {
             restoreOrdersUseCase = restoreOrdersUseCase,
             pollTangemPayAccountStatusesUseCase = mockk(relaxed = true),
             paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+            reportMoonpayTransferSentUseCase = reportMoonpayTransferSentUseCase,
         ).invoke(userWallet).launchIn(backgroundScope + UnconfinedTestDispatcher(testScheduler))
     }
 

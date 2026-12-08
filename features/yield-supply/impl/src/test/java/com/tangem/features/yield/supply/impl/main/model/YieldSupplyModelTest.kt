@@ -24,6 +24,9 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.jointaccount.model.JointYieldSwitch
+import com.tangem.domain.jointaccount.usecase.GetJointYieldSwitchUseCase
+import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWallet
@@ -55,8 +58,8 @@ import com.tangem.utils.StringsSigns
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -66,6 +69,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
@@ -97,6 +101,8 @@ internal class YieldSupplyModelTest {
     private val getBoostedApyUseCase = GetBoostedApyUseCase()
     private val boostStoryPreloader: YieldBoostStoryPreloader = mockk(relaxed = true)
     private val getButtonVariantUseCase: GetYieldModeButtonVariantUseCase = mockk()
+    private val getJointYieldSwitchUseCase: GetJointYieldSwitchUseCase = mockk()
+    private val jointAccount: Account.Joint = mockk()
 
     private val userWalletId = UserWalletId("abcdef012345")
     private val userWallet: UserWallet = mockk(relaxed = true) { every { walletId } returns userWalletId }
@@ -577,6 +583,67 @@ internal class YieldSupplyModelTest {
         coVerify { activateUseCase(userWalletId, token, SOURCE_ADDRESS) }
     }
 
+    @Test
+    fun `GIVEN active status of a joint account token WHEN model created THEN protocol status not sent`() = runTest {
+        // Arrange
+        val jointToken = jointToken()
+        val resolver = jointStatusResolver(
+            status = status(currency = jointToken, isActive = true, effectiveProtocolBalance = BigDecimal.TEN),
+        )
+        every { getJointYieldSwitchUseCase(account = jointAccount, token = jointToken) } returns flowOf(null)
+
+        // Act
+        createModel(currency = jointToken, statusResolver = resolver)
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { activateUseCase(any(), any(), any()) }
+        coVerify(exactly = 0) { deactivateUseCase(any(), any()) }
+    }
+
+    @ParameterizedTest
+    @EnumSource(JointYieldSwitch::class)
+    fun `GIVEN a switch of Yield Mode of a joint account token WHEN model created THEN the block shows it`(
+        switch: JointYieldSwitch,
+    ) = runTest {
+        // Arrange
+        val jointToken = jointToken()
+        val resolver = jointStatusResolver(status = status(currency = jointToken))
+        every { getJointYieldSwitchUseCase(account = jointAccount, token = jointToken) } returns flowOf(switch)
+
+        // Act
+        val model = createModel(currency = jointToken, statusResolver = resolver)
+        advanceUntilIdle()
+
+        // Assert
+        val expected = when (switch) {
+            JointYieldSwitch.ENABLE_REQUESTED -> YieldSupplyUM.Unavailable
+            JointYieldSwitch.ENABLING -> YieldSupplyUM.Processing.Enter
+            JointYieldSwitch.DISABLING -> YieldSupplyUM.Processing.Exit
+        }
+        assertThat(model.uiStateLegacy.value).isEqualTo(expected)
+    }
+
+    @Test
+    fun `GIVEN the switch of a joint account token is over WHEN it ends THEN the status is read from the network`() =
+        runTest {
+            // Arrange
+            val jointToken = jointToken()
+            val resolver = jointStatusResolver(status = status(currency = jointToken))
+            val switch = MutableStateFlow<JointYieldSwitch?>(JointYieldSwitch.ENABLING)
+            every { getJointYieldSwitchUseCase(account = jointAccount, token = jointToken) } returns switch
+            val model = createModel(currency = jointToken, statusResolver = resolver)
+            advanceUntilIdle()
+
+            // Act
+            switch.value = null
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiStateLegacy.value).isInstanceOf(YieldSupplyUM.Available::class.java)
+            coVerify(exactly = 2) { yieldModuleStatusFetcher(any()) }
+        }
+
     @ParameterizedTest
     @MethodSource("protocolStatusModels")
     fun `GIVEN position on first emission WHEN model created THEN its state is mirrored to the backend`(
@@ -891,6 +958,22 @@ internal class YieldSupplyModelTest {
         }
     }
 
+    private fun jointToken(): CryptoCurrency.Token {
+        val jointPath = Network.DerivationPath.Joint(value = "m/44'/60'/888888'/0/0")
+
+        return token.copy(
+            network = token.network.copy(
+                id = Network.ID(value = "ethereum", derivationPath = jointPath),
+                derivationPath = jointPath,
+            ),
+        )
+    }
+
+    private fun jointStatusResolver(status: CryptoCurrencyStatus): YieldSupplyCurrencyStatusResolver = mockk {
+        every { observe(userWalletId, status.currency, any()) } returns flowOf(status.some())
+        every { observeJointAccount(userWalletId, status.currency) } returns flowOf(jointAccount)
+    }
+
     private fun stubStatus(option: Option<CryptoCurrencyStatus>, list: AccountStatusList = accountStatusList) {
         every {
             with(CryptoCurrencyStatusOperations) { list.getCryptoCurrencyStatus(any<CryptoCurrency>()) }
@@ -928,6 +1011,7 @@ internal class YieldSupplyModelTest {
         getBoostedApyUseCase = getBoostedApyUseCase,
         boostStoryPreloader = boostStoryPreloader,
         getYieldModeButtonVariantUseCase = getButtonVariantUseCase,
+        getJointYieldSwitchUseCase = getJointYieldSwitchUseCase,
     )
 
     private fun YieldSupplyModel.buttonText(): TextReference {

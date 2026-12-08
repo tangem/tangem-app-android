@@ -95,18 +95,23 @@ internal class PolymarketActivityDetailsConverter(
 
     private fun tradeRows(activity: PolymarketActivity) = buildList {
         activity.market?.let { market ->
-            add(row(resourceReference(R.string.prediction_positions_quantity), market.shares.formatQuantity()))
+            add(
+                userAmountRow(
+                    resourceReference(R.string.prediction_positions_quantity),
+                    market.shares.formatQuantity(),
+                ),
+            )
         }
         activity.order?.let { order ->
-            add(row(resourceReference(R.string.prediction_history_price), order.averagePrice.formatPrice()))
+            add(marketDataRow(resourceReference(R.string.prediction_history_price), order.averagePrice.formatPrice()))
             add(
-                row(
+                userAmountRow(
                     resourceReference(R.string.prediction_history_fees),
                     (order.platformFee + order.builderFee).formatPolymarketMoney(),
                 ),
             )
             add(
-                row(
+                userAmountRow(
                     resourceReference(R.string.prediction_history_notional_gross),
                     order.notional.formatPolymarketMoney(),
                 ),
@@ -114,7 +119,14 @@ internal class PolymarketActivityDetailsConverter(
         }
     }.toImmutableList()
 
-    private fun row(title: TextReference, value: String) = Row(title, stringReference(value))
+    private fun userAmountRow(title: TextReference, value: String) = Row(
+        title,
+        stringReference(value),
+        isUserAmount = true,
+    )
+
+    private fun marketDataRow(title: TextReference, value: String) =
+        Row(title, stringReference(value), isUserAmount = false)
 
     private fun BigDecimal.formatQuantity(): String {
         if (signum() > 0 && this < PolymarketConst.SHARES_DISPLAY_STEP) return formatPolymarketShares()

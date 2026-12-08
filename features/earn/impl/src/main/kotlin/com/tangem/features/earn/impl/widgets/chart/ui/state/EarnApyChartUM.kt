@@ -25,6 +25,7 @@ internal data class EarnApyChartUM(
     val isLoading: Boolean,
     val onBarSelected: (Int?) -> Unit,
     val onCalculatorClick: (() -> Unit)?,
+    val isAverageInHeader: Boolean = true,
 )
 
 /** @property value rate of the point in percent, `5.12` is 5.12% */

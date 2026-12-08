@@ -18,7 +18,7 @@ class TransactionErrorDialogFactory @Inject constructor() {
         onCancel: () -> Unit = {},
     ): DialogMessage? {
         return when (error) {
-            is SendTransactionError.DemoCardError -> demoModeDialog(popBackStack)
+            is SendTransactionError.DemoCardError -> demoModeDialogMessage(onConfirmClick = popBackStack)
             is SendTransactionError.TangemSdkError -> transactionErrorDialog(
                 causeTextReference = resourceReference(error.messageRes, wrappedList(error.args)),
                 code = error.code.toString(),
@@ -67,15 +67,6 @@ class TransactionErrorDialogFactory @Inject constructor() {
         firstAction = EventMessageAction(
             title = resourceReference(id = R.string.common_understand),
             onClick = {},
-        ),
-    )
-
-    private fun demoModeDialog(onConfirmClick: () -> Unit): DialogMessage = DialogMessage(
-        title = resourceReference(id = R.string.warning_demo_mode_title),
-        message = resourceReference(id = R.string.warning_demo_mode_message),
-        firstAction = EventMessageAction(
-            title = resourceReference(id = R.string.common_ok),
-            onClick = onConfirmClick,
         ),
     )
 

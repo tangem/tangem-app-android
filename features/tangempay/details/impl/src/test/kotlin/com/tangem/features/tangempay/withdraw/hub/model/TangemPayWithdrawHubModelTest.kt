@@ -4,20 +4,26 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency.EUR
 import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
@@ -39,17 +45,24 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.TangemPayModelTestBase
+import com.tangem.features.tangempay.details.impl.R
+import com.tangem.features.tangempay.withdraw.bank.BASE_CHAIN_ID
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
+import com.tangem.features.tangempay.withdraw.bank.EURC_BASE
 import com.tangem.features.tangempay.withdraw.bank.activeMoneyAccount
 import com.tangem.features.tangempay.withdraw.bank.availableNetwork
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourcesObserver
+import com.tangem.features.tangempay.withdraw.bank.moneyAccountBalance
 import com.tangem.features.tangempay.withdraw.bank.moneyAccountStatus
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.offrampOptions
+import com.tangem.features.tangempay.withdraw.bank.offrampSource
 import com.tangem.features.tangempay.withdraw.bank.paymentToken
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.ActiveMoonpayOrder
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
 import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.features.tangempay.withdraw.hub.recentBankAccounts
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM.BankSectionUM
@@ -81,6 +94,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
@@ -92,6 +106,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
     private val moneyCurrencyFactory: MoneyAccountCurrencyFactory = mockk()
     private val withdrawRepository: TangemPayWithdrawRepository = mockk()
     private val getRecentBankAccountsUseCase: GetRecentBankAccountsUseCase = mockk()
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
     private val getRecentTokenTransfersUseCase: GetRecentTokenTransfersUseCase = mockk()
     private val getBankOfframpOptionsUseCase: GetBankOfframpOptionsUseCase = mockk()
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier = mockk()
@@ -99,6 +114,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher = mockk()
     private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher = mockk()
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter = mockk(relaxUnitFun = true)
+    private val moonpayWithdrawOrders: MoonpayWithdrawOrders = mockk()
     private val dispatchers = TestingCoroutineDispatcherProvider()
 
     private lateinit var statusFlow: MutableSharedFlow<AccountStatus.Payment>
@@ -107,6 +123,17 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
     private val opened = mutableListOf<Pair<BankWithdrawEntry, StateFlow<BankWithdrawOptions>>>()
 
     private val moneySourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD)
+    private val eurToken = paymentToken(
+        networkId = "base",
+        networkName = "Base",
+        contractAddress = EURC_BASE,
+        symbol = "EURC",
+    )
+    private val eurSourceAccount = BankWithdrawSourceAccount.Money(
+        userWalletId = userWalletId,
+        productInstanceId = EUR_PRODUCT_INSTANCE_ID,
+        currency = EUR,
+    )
 
     private val loadFailure: Either<BankOfframpError, RecentBankAccounts> =
         BankOfframpError.Unknown(cause = null).left()
@@ -115,6 +142,8 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
 
     @BeforeEach
     fun resetMocks() {
+        clearMocks(moneyAccountFeatureToggles)
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
         clearMocks(
             token,
             moneyToken,
@@ -132,6 +161,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             moneyAccountStatusFetcher,
             txHistoryContentUpdateEmitter,
             analytics,
+            moonpayWithdrawOrders,
         )
         statusFlow = MutableSharedFlow(replay = 1)
         tokenRecentsFlow.value = emptyList()
@@ -139,11 +169,15 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         opened.clear()
         every { currencyFactory.create(userWalletId) } returns token
         every { moneyCurrencyFactory.create(userWalletId, USD) } returns moneyToken
+        every { moneyCurrencyFactory.create(userWalletId, EUR) } returns moneyToken
         coEvery { withdrawRepository.hasWithdrawOrder(userWalletId) } returns false
-        coEvery { getRecentBankAccountsUseCase(userWalletId, any()) } returns recentBankAccounts().right()
+        coEvery { getRecentBankAccountsUseCase(userWalletId, any(), any()) } returns recentBankAccounts().right()
         coEvery { getBankOfframpOptionsUseCase(userWalletId, any()) } returns offrampOptions().right()
         every { paymentAccountStatusSupplier(userWalletId) } returns statusFlow
         every { moneyAccountStatusSupplier(userWalletId, USD) } returns flowOf(moneyAccountStatus(userWalletId))
+        every { moneyAccountStatusSupplier(userWalletId, EUR) } returns flowOf(
+            AccountStatus.Money(account = Account.Money(userWalletId, EUR), value = MoneyAccountStatusValue.Empty),
+        )
         coEvery { paymentAccountStatusFetcher(userWalletId) } returns Unit.right()
         coEvery { moneyAccountStatusFetcher(userWalletId) } returns Unit.right()
         every {
@@ -289,6 +323,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             verify(exactly = 1) { uiMessageSender.send(any<BottomSheetMessage>()) }
             verify(exactly = 0) { router.pop() }
             verify(exactly = 0) { router.push(any()) }
+            coVerify(exactly = 0) { moonpayWithdrawOrders.findActiveOrder(any(), any()) }
             model.onDestroy()
         }
 
@@ -380,17 +415,21 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             model.onDestroy()
         }
 
-        @Test
-        fun `GIVEN no token with balance WHEN model created THEN bank section unavailable`() {
+        @ParameterizedTest
+        @MethodSource("provideNothingToWithdrawModels")
+        fun `GIVEN source account without balance WHEN model created THEN bank section unavailable for the balance`(
+            testModel: NothingToWithdrawModel,
+        ) {
             // Arrange
-            statusFlow.resetReplayCache()
-            emitStatus(balance = BigDecimal.ZERO)
+            testModel.arrange()
 
             // Act
-            val model = createModel()
+            val model = createModel(sourceAccount = testModel.sourceAccount)
 
             // Assert
-            assertThat(model.bankContent().isAvailable).isFalse()
+            val bankSection = model.bankContent()
+            assertThat(bankSection.isAvailable to bankSection.unavailableSubtitle)
+                .isEqualTo(false to resourceReference(R.string.common_insufficient_balance))
             model.onDestroy()
         }
 
@@ -421,18 +460,45 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         }
 
         @Test
-        fun `GIVEN last token spent WHEN account status updates THEN bank section unavailable`() {
+        fun `GIVEN last token spent WHEN account status updates THEN bank section unavailable for the balance`() {
             // Arrange
             val model = createModel()
-            assertThat(model.uiState.value.bankSection).isInstanceOf(BankSectionUM.Content::class.java)
+            assertThat(model.bankContent().isAvailable).isTrue()
 
             // Act
             emitStatus(balance = BigDecimal.ZERO)
 
             // Assert
-            assertThat(model.bankContent().isAvailable).isFalse()
+            val bankSection = model.bankContent()
+            assertThat(bankSection.isAvailable to bankSection.unavailableSubtitle)
+                .isEqualTo(false to resourceReference(R.string.common_insufficient_balance))
             model.onDestroy()
         }
+
+        private fun provideNothingToWithdrawModels(): List<NothingToWithdrawModel> = listOf(
+            NothingToWithdrawModel(
+                name = "payment account",
+                sourceAccount = BankWithdrawSourceAccount.Payment(userWalletId),
+                arrange = {
+                    statusFlow.resetReplayCache()
+                    emitStatus(balance = BigDecimal.ZERO)
+                },
+            ),
+            NothingToWithdrawModel(
+                name = "USD money account",
+                sourceAccount = moneySourceAccount,
+                arrange = {
+                    val account = activeMoneyAccount(balance = moneyAccountBalance(cryptoAmount = BigDecimal.ZERO))
+                    every { moneyAccountStatusSupplier(userWalletId, USD) } returns
+                        flowOf(moneyAccountStatus(userWalletId, account))
+                },
+            ),
+            NothingToWithdrawModel(
+                name = "EUR money account",
+                sourceAccount = eurSourceAccount,
+                arrange = ::stubEurAccountWithoutEurc,
+            ),
+        )
 
         private fun provideTestModels(): List<ProductModel> = listOf(
             ProductModel(
@@ -442,6 +508,10 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             ProductModel(
                 sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, PRODUCT_INSTANCE_ID, currency = USD),
                 expectedProduct = TangemPayProduct.BANKING_ACCOUNT,
+            ),
+            ProductModel(
+                sourceAccount = eurSourceAccount,
+                expectedProduct = TangemPayProduct.BANKING_ACCOUNT_EUR,
             ),
         )
     }
@@ -822,7 +892,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 fromCryptoCurrency = moneyToken,
                 screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
                 fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = USD),
             )
 
             // Act
@@ -831,6 +901,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             // Assert
             verify(exactly = 1) { router.push(expectedRoute) }
             coVerify(exactly = 0) { withdrawRepository.hasWithdrawOrder(any()) }
+            coVerify(exactly = 0) { moonpayWithdrawOrders.findActiveOrder(any(), any()) }
             model.onDestroy()
         }
 
@@ -845,7 +916,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
                 fromCryptoCurrency = moneyToken,
                 screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
                 fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = USD),
                 toCryptoCurrency = transfer.currency,
             )
 
@@ -952,6 +1023,219 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class EurMoneyAccount {
+
+        private val sepaRecipient = bankAccount(id = "iban-1", rail = BankRail.SEPA)
+
+        @BeforeEach
+        fun stubSepaRecipients() {
+            coEvery { getRecentBankAccountsUseCase(userWalletId, any(), BankRail.SEPA) } returns
+                recentBankAccounts(recents = listOf(sepaRecipient), hasMoreAccounts = true).right()
+            coEvery { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) } returns null
+        }
+
+        @Test
+        fun `GIVEN EUR account WHEN model created THEN SEPA recipients requested and only own account transfer shown`() {
+            // Act
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Assert
+            coVerify(exactly = 1) { getRecentBankAccountsUseCase(userWalletId, true, BankRail.SEPA) }
+            assertThat(model.bankContent().toBusinessAccount).isNull()
+            assertThat((model.recents() as RecentsUM.Content).recipients.map { it.id }).containsExactly("iban-1")
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideBankSubtitleModels")
+        fun `GIVEN source account WHEN model created THEN the bank section names US rails only outside the EUR account`(
+            testModel: BankSubtitleModel,
+        ) {
+            // Act
+            val model = createModel(sourceAccount = testModel.sourceAccount)
+
+            // Assert
+            assertThat(model.uiState.value.bankSectionSubtitle).isEqualTo(testModel.expectedSubtitle)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN EUR account without an active status WHEN model created THEN bank section unavailable`() {
+            // Act
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Assert
+            assertThat(model.bankContent().isAvailable).isFalse()
+            verify(exactly = 1) { moneyAccountStatusSupplier(userWalletId, EUR) }
+            verify(exactly = 0) { moneyAccountStatusSupplier(userWalletId, USD) }
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideEurSwapEntryModels")
+        fun `GIVEN EUR account without an active order WHEN a swap entry clicked THEN swap from its EURC pushed`(
+            testModel: EurSwapEntryModel,
+        ) {
+            // Arrange
+            every { moneyCurrencyFactory.create(userWalletId, EUR) } returns eurToken
+            moneyTokenRecentsFlow.value = listOf(recentTransfer())
+            val model = createModel(sourceAccount = eurSourceAccount)
+            val expectedRoute = SwapFeatureEntry(
+                userWalletId = userWalletId,
+                fromCryptoCurrency = eurToken,
+                screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = EUR),
+                toCryptoCurrency = testModel.expectedToCurrency,
+            )
+
+            // Act
+            testModel.click(model)
+
+            // Assert
+            verify(exactly = 1) { router.push(expectedRoute) }
+            verify(exactly = 1) {
+                analytics.send(
+                    MoneyAccountAnalyticsEvents.WithdrawOptionSelected(
+                        method = MoneyAccountAnalyticsEvents.WithdrawMethod.ON_CHAIN,
+                    ),
+                )
+            }
+            coVerify(exactly = 1) { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) }
+            verify(exactly = 0) { uiMessageSender.send(any()) }
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideEurSwapEntryModels")
+        fun `GIVEN EUR account with an active order WHEN a swap entry clicked THEN in progress shown and no navigation`(
+            testModel: EurSwapEntryModel,
+        ) {
+            // Arrange
+            coEvery { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) } returns
+                ActiveMoonpayOrder(orderId = RESUMED_ORDER_ID, isAwaitingTransfer = false, draft = null)
+            moneyTokenRecentsFlow.value = listOf(recentTransfer())
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Act
+            testModel.click(model)
+
+            // Assert
+            assertThat(lastMessageTitle()).isEqualTo(
+                resourceReference(CoreUiR.string.tangempay_card_details_withdraw_in_progress_title),
+            )
+            verify(exactly = 0) { router.push(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN EUR bank section unavailable WHEN tapped THEN service unavailable explained`() {
+            // Arrange
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Act
+            requireNotNull(model.bankContent().onUnavailableClick).invoke()
+
+            // Assert
+            assertThat(lastMessageTitle()).isEqualTo(
+                resourceReference(CoreUiR.string.tangempay_service_unavailable_title),
+            )
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN EUR account without EURC WHEN bank section tapped THEN insufficient balance explained`() {
+            // Arrange
+            stubEurAccountWithoutEurc()
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Act
+            requireNotNull(model.bankContent().onUnavailableClick).invoke()
+
+            // Assert
+            val infoBlock = lastBottomSheet().elements.filterIsInstance<MessageBottomSheetUM.InfoBlock>().single()
+            assertThat(infoBlock.title to infoBlock.body).isEqualTo(
+                resourceReference(CoreUiR.string.common_insufficient_balance) to
+                    resourceReference(CoreUiR.string.token_button_unavailability_reason_empty_balance_send),
+            )
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN EUR account WHEN to personal account clicked THEN bank transfer option selected sent`() {
+            // Arrange
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Act
+            model.bankContent().toPersonalAccount.onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analytics.send(
+                    MoneyAccountAnalyticsEvents.WithdrawOptionSelected(
+                        method = MoneyAccountAnalyticsEvents.WithdrawMethod.BANK_TRANSFER,
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN EUR toggle off WHEN model created THEN no bank section and nothing requested`() {
+            // Arrange
+            every { moneyAccountFeatureToggles.isEurEnabled } returns false
+
+            // Act
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Assert
+            assertThat(model.uiState.value.bankSection).isNull()
+            coVerify(exactly = 0) { getBankOfframpOptionsUseCase(any(), any()) }
+            coVerify(exactly = 0) { getRecentBankAccountsUseCase(any(), any(), any()) }
+            model.onDestroy()
+        }
+
+        private fun provideEurSwapEntryModels(): List<EurSwapEntryModel> = listOf(
+            EurSwapEntryModel(
+                name = "within portfolio",
+                click = { it.swapSection().withinPortfolio.onClick() },
+                expectedToCurrency = null,
+            ),
+            EurSwapEntryModel(
+                name = "recent token",
+                click = { it.tokenRecents().onTokenClick(RECENT_CURRENCY_ID_VALUE) },
+                expectedToCurrency = recentTransfer().currency,
+            ),
+        )
+
+        private fun provideBankSubtitleModels(): List<BankSubtitleModel> {
+            val usRailsSubtitle = resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle)
+            return listOf(
+                BankSubtitleModel(BankWithdrawSourceAccount.Payment(userWalletId), expectedSubtitle = usRailsSubtitle),
+                BankSubtitleModel(moneySourceAccount, expectedSubtitle = usRailsSubtitle),
+                BankSubtitleModel(eurSourceAccount, expectedSubtitle = null),
+            )
+        }
+    }
+
+    private fun stubEurAccountWithoutEurc() {
+        every { moneyAccountStatusSupplier(userWalletId, EUR) } returns flowOf(
+            AccountStatus.Money(
+                account = Account.Money(userWalletId, EUR),
+                value = activeMoneyAccount(
+                    token = eurToken,
+                    balance = moneyAccountBalance(cryptoAmount = BigDecimal.ZERO, currencyCode = "EUR"),
+                ),
+            ),
+        )
+        coEvery { getBankOfframpOptionsUseCase(userWalletId, any()) } returns offrampOptions(
+            sources = listOf(offrampSource("Base", BASE_CHAIN_ID, EURC_BASE)),
+            destinations = listOf(offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")),
+        ).right()
+    }
+
     private fun emitStatusValue(value: PaymentAccountStatusValue) {
         statusFlow.resetReplayCache()
         val status = AccountStatus.Payment(account = Account.Payment(userWalletId), value = value)
@@ -1009,13 +1293,62 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         return RecentTokenTransfer(account = account, currency = currency)
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ResumeWithdrawal {
+
+        @Test
+        fun `GIVEN order waiting for its transfer WHEN hub opened THEN wizard opened for its recipient and order`() {
+            // Arrange
+            coEvery { moonpayWithdrawOrders.findBankAccountId(userWalletId, RESUMED_ORDER_ID) } returns "iban-1"
+
+            // Act
+            val model = createModel(resumeOrderId = RESUMED_ORDER_ID)
+
+            // Assert
+            assertThat(opened.map { it.first }).containsExactly(
+                BankWithdrawEntry.Saved(bankAccountId = "iban-1", resumedOrderId = RESUMED_ORDER_ID),
+            )
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN order without a known recipient WHEN hub opened THEN the hub stays`() {
+            // Arrange
+            coEvery { moonpayWithdrawOrders.findBankAccountId(userWalletId, RESUMED_ORDER_ID) } returns null
+
+            // Act
+            val model = createModel(resumeOrderId = RESUMED_ORDER_ID)
+
+            // Assert
+            assertThat(opened).isEmpty()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN bank options unavailable WHEN hub opened to resume THEN the hub stays`() {
+            // Arrange
+            coEvery { getBankOfframpOptionsUseCase(userWalletId, any()) } returns optionsFailure
+            coEvery { moonpayWithdrawOrders.findBankAccountId(userWalletId, RESUMED_ORDER_ID) } returns "iban-1"
+
+            // Act
+            val model = createModel(resumeOrderId = RESUMED_ORDER_ID)
+
+            // Assert
+            assertThat(opened).isEmpty()
+            model.onDestroy()
+        }
+    }
+
     private fun createModel(
         sourceAccount: BankWithdrawSourceAccount = BankWithdrawSourceAccount.Payment(userWalletId),
         dispatchers: TestingCoroutineDispatcherProvider = this.dispatchers,
+        resumeOrderId: String? = null,
     ): TangemPayWithdrawHubModel = TangemPayWithdrawHubModel(
         paramsContainer = MutableParamsContainer(
             TangemPayWithdrawHubModel.Params(
                 sourceAccount = sourceAccount,
+                resumeOrderId = resumeOrderId,
                 onOpenBankWithdraw = { entry, options -> opened += entry to options },
             ),
         ),
@@ -1036,6 +1369,8 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         moneyAccountStatusFetcher = moneyAccountStatusFetcher,
         txHistoryContentUpdateEmitter = txHistoryContentUpdateEmitter,
         analytics = analytics,
+        moonpayWithdrawOrders = moonpayWithdrawOrders,
+        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     ).destroyAfterTest()
 
     internal data class RefreshModel(
@@ -1046,10 +1381,23 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         val expectedHistoryReloads: Int,
     )
 
+    internal data class BankSubtitleModel(
+        val sourceAccount: BankWithdrawSourceAccount,
+        val expectedSubtitle: TextReference?,
+    )
+
     internal data class MoneyBankOptionModel(
         val click: (TangemPayWithdrawHubModel) -> Unit,
         val expectedEntry: BankWithdrawEntry,
     )
+
+    internal data class EurSwapEntryModel(
+        val name: String,
+        val click: (TangemPayWithdrawHubModel) -> Unit,
+        val expectedToCurrency: CryptoCurrency?,
+    ) {
+        override fun toString(): String = name
+    }
 
     internal data class SwapOptionModel(
         val sourceAccount: BankWithdrawSourceAccount,
@@ -1061,6 +1409,14 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         val sourceAccount: BankWithdrawSourceAccount,
         val expectedProduct: TangemPayProduct,
     )
+
+    internal data class NothingToWithdrawModel(
+        val name: String,
+        val sourceAccount: BankWithdrawSourceAccount,
+        val arrange: () -> Unit,
+    ) {
+        override fun toString(): String = name
+    }
 
     internal data class SwapEntryModel(
         val name: String,
@@ -1083,7 +1439,9 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
     private companion object {
         const val RECENT_CURRENCY_ID_VALUE = "coin⟨polygon-pos⟩matic-network"
         const val PRODUCT_INSTANCE_ID = "instance-1"
+        const val EUR_PRODUCT_INSTANCE_ID = "instance-eur"
         const val ON_CHAIN_REFRESH_DELAY_MILLIS = 11_000L
         const val MONEY_ACCOUNT_SWAP_SCREEN_SOURCE = "MoneyAccount"
+        const val RESUMED_ORDER_ID = "order-1"
     }
 }

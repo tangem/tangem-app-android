@@ -3,8 +3,11 @@ package com.tangem.data.tangempay.util
 import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.either
+import arrow.core.raise.ensureNotNull
 import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.model.OrderType
+import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.spend.datasource.tangempay.models.request.OrderRequest
 import com.tangem.utils.converter.Converter
@@ -56,6 +59,7 @@ internal object OrderRequestConverter :
                 depositAddress = request.depositCredentials.address,
                 signature = request.depositCredentials.signature,
             )
+            is CustomerOrderRequest.BankOfframpMoonpay -> convertBankOfframpMoonpay(request)
             is CustomerOrderRequest.Onboarding -> OrderRequest.Onboarding(
                 customerWalletAddress = address,
                 tariffPlanTransition = request.tariffPlanTransition?.let { transition ->
@@ -73,6 +77,45 @@ internal object OrderRequestConverter :
             )
         }
         OrderRequest(data = data)
+    }
+
+    private fun Raise<TangemPayApiError>.convertBankOfframpMoonpay(
+        request: CustomerOrderRequest.BankOfframpMoonpay,
+    ): OrderRequest.BankOfframpMoonpay = when (val recipient = request.recipient) {
+        is BankOfframpRecipient.Saved -> OrderRequest.BankOfframpMoonpay(
+            productInstanceId = request.productInstanceId,
+            bankAccountId = recipient.bankAccountId,
+        )
+        is BankOfframpRecipient.New -> OrderRequest.BankOfframpMoonpay(
+            productInstanceId = request.productInstanceId,
+            bankAccount = convertMoonpayBankAccount(recipient.details),
+        )
+    }
+
+    private fun Raise<TangemPayApiError>.convertMoonpayBankAccount(
+        details: BankAccountDetails,
+    ): OrderRequest.MoonpayBankAccount {
+        val bankName = ensureNotNull(details.bankName) { incompleteRecipient(field = "bank name") }
+        val address = ensureNotNull(details.beneficiaryAddress) { incompleteRecipient(field = "holder address") }
+        return OrderRequest.MoonpayBankAccount(
+            iban = details.accountNumber,
+            bankName = bankName,
+            holder = BankOfframpOrderRequestConverter.convertBeneficiary(details.beneficiary),
+            holderAddress = OrderRequest.MoonpayHolderAddress(
+                street = listOfNotNull(address.line1, address.line2?.takeIf(String::isNotBlank))
+                    .joinToString(separator = ", "),
+                city = address.city,
+                state = address.region,
+                postalCode = address.postalCode,
+                countryCode = address.countryCode,
+            ),
+            isThirdParty = details.isThirdParty,
+        )
+    }
+
+    private fun incompleteRecipient(field: String): TangemPayApiError {
+        TangemLogger.e("MoonPay payout recipient has no $field")
+        return TangemPayApiError.Unspecified
     }
 
     private fun Raise<TangemPayApiError>.convertCardIssue(

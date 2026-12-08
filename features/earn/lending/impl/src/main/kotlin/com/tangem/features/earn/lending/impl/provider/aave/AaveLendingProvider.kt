@@ -62,7 +62,7 @@ internal class AaveLendingProvider @Inject constructor(
 
     override val websiteUrl: String = "https://aave.com"
 
-    override val legal = EarnLegal(
+    override val legal = EarnLegal.Documents(
         termsOfUseUrl = "https://aave.com/terms-of-service",
         privacyPolicyUrl = "https://aave.com/privacy-policy",
     )

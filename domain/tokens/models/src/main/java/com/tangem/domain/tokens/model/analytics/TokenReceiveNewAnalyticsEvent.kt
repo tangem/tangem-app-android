@@ -3,8 +3,6 @@ package com.tangem.domain.tokens.model.analytics
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ENS
-import com.tangem.core.analytics.models.AnalyticsParam.Key.EXCHANGE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
@@ -124,3 +122,6 @@ enum class TokenReceiveCopyActionSource(val value: String) {
     QrCode("QR code"),
     Instruction("Instruction"),
 }
+
+private const val ENS = "ENS"
+private const val EXCHANGE = "Exchange"

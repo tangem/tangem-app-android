@@ -31,7 +31,7 @@ internal class FakeLendingProvider(
 
     override val info = EarnProvider(title = stringReference("Fake"), icon = ImageReference.Res(0))
     override val websiteUrl: String = "https://fake.example"
-    override val legal = EarnLegal(
+    override val legal = EarnLegal.Documents(
         termsOfUseUrl = "https://fake.example/terms",
         privacyPolicyUrl = "https://fake.example/privacy",
     )

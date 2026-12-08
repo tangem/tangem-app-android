@@ -35,6 +35,7 @@ internal fun vaultUnwrapPlan(
     transactions = steps,
     preparedAt = preparation.preparedAt,
     withdrawal = null,
+    amountSymbol = WRAPPED_SYMBOL,
 )
 
 /** The fee is left out: it has its own block on the confirmation */

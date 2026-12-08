@@ -39,6 +39,7 @@ internal data class VaultPlan(
     val preparedAt: Instant,
     val withdrawal: VaultWithdrawalInfo?,
     val gaslessFee: TransactionFeeExtended? = null,
+    override val amountSymbol: String? = null,
 ) : EarnPlan {
 
     override val quoteTtl: Duration = QUOTE_TTL

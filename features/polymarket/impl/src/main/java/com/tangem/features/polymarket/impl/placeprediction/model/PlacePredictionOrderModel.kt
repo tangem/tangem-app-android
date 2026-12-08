@@ -95,6 +95,7 @@ internal class PlacePredictionOrderModel @Inject constructor(
 
     fun onPause() {
         quoteEngine.onPause()
+        buttonStyle.stopSessionKeyChecks()
     }
 
     fun isSubmitting(): Boolean = orderSubmitter.isSubmitting()

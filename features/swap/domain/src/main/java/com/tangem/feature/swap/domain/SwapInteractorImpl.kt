@@ -28,7 +28,6 @@ import com.tangem.domain.account.status.utils.CryptoCurrencyBalanceFetcher
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.extenstions.unwrap
 import com.tangem.domain.appcurrency.repository.AppCurrencyRepository
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.express.models.*
 import com.tangem.domain.models.account.Account
@@ -36,7 +35,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.quote.QuoteStatus
-import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.domain.tangempay.TangemPayWithdrawExchangeState
@@ -115,7 +113,6 @@ internal class SwapInteractorImpl @Inject constructor(
     private val createApprovalTransactionUseCase: CreateApprovalTransactionUseCase,
     private val getFeeUseCase: GetFeeUseCase,
     private val createTransactionExtrasUseCase: CreateTransactionDataExtrasUseCase,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
     private val quotesRepository: QuotesRepository,
     private val multiQuoteStatusFetcher: MultiQuoteStatusFetcher,
     private val swapTransactionRepository: SwapTransactionRepository,
@@ -894,11 +891,6 @@ internal class SwapInteractorImpl @Inject constructor(
             shouldSanitize = false,
         )
 
-        val userWallet = fromSwapCurrencyStatus.userWallet
-        if (userWallet is UserWallet.Cold && isDemoCardUseCase(userWallet.scanResponse.card.cardId)) {
-            return SwapTransactionState.DemoMode
-        }
-
         val yieldSendData = fromSwapCurrencyStatus.sendInsteadOfYieldSwap(swapData)
         val resolvedExecutionFlow = resolveSwapDataFlow(swapProvider, swapData, yieldSendData)
 
@@ -1438,9 +1430,6 @@ internal class SwapInteractorImpl @Inject constructor(
         }
 
         val userWallet = fromSwapCurrencyStatus.userWallet
-        if (userWallet is UserWallet.Cold && isDemoCardUseCase(userWallet.scanResponse.card.cardId)) {
-            return SwapTransactionState.Error.UnknownError
-        }
         val fee = requireNotNull(swapFee)
         val txData = createTransferTransactionUseCase(
             amount = amount.value.convertToSdkAmount(fromSwapCurrencyStatus.status),

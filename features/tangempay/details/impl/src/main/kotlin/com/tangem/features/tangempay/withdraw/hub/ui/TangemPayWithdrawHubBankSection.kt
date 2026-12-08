@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -40,13 +41,13 @@ import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM.B
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM.RecentsUM
 
 @Composable
-internal fun BankSection(state: BankSectionUM, modifier: Modifier = Modifier) {
+internal fun BankSection(state: BankSectionUM, subtitle: TextReference?, modifier: Modifier = Modifier) {
     val unavailableSubtitle = (state as? BankSectionUM.Content)?.takeUnless { it.isAvailable }?.unavailableSubtitle
     val isAvailable = unavailableSubtitle == null
     Column(modifier = modifier.fillMaxWidth().testTag(TangemPayTestTags.WITHDRAW_HUB_BANK_SECTION)) {
         HubSectionHeader(
             title = resourceReference(R.string.tangempay_withdraw_hub_bank_section_title),
-            subtitle = unavailableSubtitle ?: resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle),
+            subtitle = unavailableSubtitle ?: subtitle,
             subtitleColor = if (isAvailable) {
                 TangemTheme.colors3.text.secondary
             } else {
@@ -67,13 +68,16 @@ internal fun BankSection(state: BankSectionUM, modifier: Modifier = Modifier) {
                 is BankSectionUM.Content -> {
                     item(key = "bank_actions") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BankActionCard(state = state.toPersonalAccount, isEnabled = state.isAvailable)
+                            BankActionCard(
+                                state = state.toPersonalAccount,
+                                onClick = state.clickOf(state.toPersonalAccount.onClick),
+                            )
                             state.toBusinessAccount?.let { card ->
-                                BankActionCard(state = card, isEnabled = state.isAvailable)
+                                BankActionCard(state = card, onClick = state.clickOf(card.onClick))
                             }
                         }
                     }
-                    recentsItems(recents = state.recents, isEnabled = state.isAvailable)
+                    recentsItems(section = state)
                 }
             }
         }
@@ -94,35 +98,38 @@ private fun LazyListScope.loadingItems() {
     recentsShimmerItems(keyPrefix = "recents_shimmer")
 }
 
-private fun LazyListScope.recentsItems(recents: RecentsUM, isEnabled: Boolean) {
-    when (recents) {
+private fun LazyListScope.recentsItems(section: BankSectionUM.Content) {
+    when (val recents = section.recents) {
         RecentsUM.Loading -> recentsShimmerItems(keyPrefix = "recents_shimmer")
         RecentsUM.Empty -> item(key = "recents_empty") { RecentsEmptyCard() }
         is RecentsUM.Error -> item(key = "recents_error") {
-            UnableToLoadCard(onRetryClick = recents.onRetryClick.takeIf { isEnabled })
+            UnableToLoadCard(onRetryClick = section.clickOf(recents.onRetryClick))
         }
         is RecentsUM.Content -> {
             items(items = recents.recipients, key = { it.id }) { recipient ->
                 RecentRecipientCard(
                     state = recipient,
-                    onClick = { recents.onRecipientClick(recipient.id) }.takeIf { isEnabled },
+                    onClick = section.clickOf { recents.onRecipientClick(recipient.id) },
                 )
             }
             recents.onSeeAllClick?.let { onSeeAllClick ->
-                item(key = "recents_see_all") { SeeAllCard(onClick = onSeeAllClick.takeIf { isEnabled }) }
+                item(key = "recents_see_all") { SeeAllCard(onClick = section.clickOf(onSeeAllClick)) }
             }
         }
     }
 }
 
+private fun BankSectionUM.Content.clickOf(onClick: () -> Unit): (() -> Unit)? =
+    if (isAvailable) onClick else onUnavailableClick
+
 @Composable
-private fun BankActionCard(state: TangemPayWithdrawHubUM.ActionCardUM, isEnabled: Boolean) {
+private fun BankActionCard(state: TangemPayWithdrawHubUM.ActionCardUM, onClick: (() -> Unit)?) {
     Row(
         modifier = Modifier
             .width(CardWidth)
             .clip(RoundedCornerShape(ActionCardCornerRadius))
             .background(TangemTheme.colors3.bg.status.infoSubtle)
-            .clickableSingle(enabled = isEnabled, role = Role.Button, onClick = state.onClick)
+            .clickableSingle(enabled = onClick != null, role = Role.Button, onClick = { onClick?.invoke() })
             .testTag(TangemPayTestTags.WITHDRAW_HUB_BANK_ACTION)
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

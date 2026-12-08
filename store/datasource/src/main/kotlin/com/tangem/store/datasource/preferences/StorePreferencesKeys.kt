@@ -53,8 +53,6 @@ class StorePreferencesKeys @Inject constructor() {
 
     val balanceHidingSettingsKey: Preferences.Key<String> = stringPreferencesKey(name = "balanceHidingSettings")
 
-    val walletsScrollPreviewKey: Preferences.Key<Boolean> = booleanPreferencesKey(name = "walletsScrollPreview")
-
     val walletsBalancesStatesKey: Preferences.Key<String> = stringPreferencesKey(name = "walletsBalancesStates")
 
     val wasTwinsOnboardingShownKey: Preferences.Key<Boolean> = booleanPreferencesKey(name = "twinsOnboardingShown")

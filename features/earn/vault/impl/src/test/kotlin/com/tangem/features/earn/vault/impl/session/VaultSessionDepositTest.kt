@@ -218,7 +218,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             )
             awaitComplete()
         }
-        coVerify(exactly = 1) { vaultFetcher(any()) }
+        coVerify(exactly = 0) { vaultFetcher(any()) }
     }
 
     @Test
@@ -478,6 +478,31 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
     }
 
     @Test
+    fun `GIVEN market named with the symbol WHEN title requested THEN vault title without the symbol`() = runTest {
+        // Arrange
+        val named = state.copy(market = state.market.copy(name = "ETH Enhanced Yield"))
+        every { vaultSupplier(userWallet.walletId) } returns flowOf(snapshotOf(named))
+
+        // Act
+        val actual = createSession().title()
+
+        // Assert
+        assertThat(actual).isEqualTo(resourceReference(R.string.earn_vault_info_title, wrappedList("Enhanced Yield")))
+    }
+
+    @Test
+    fun `GIVEN market missing WHEN title requested THEN no title`() = runTest {
+        // Arrange
+        every { vaultSupplier(userWallet.walletId) } returns flowOf(VaultSnapshot(emptyMap(), StatusSource.ACTUAL))
+
+        // Act
+        val actual = createSession().title()
+
+        // Assert
+        assertThat(actual).isNull()
+    }
+
+    @Test
     fun `GIVEN market missing WHEN how it works requested THEN no sheet`() = runTest {
         // Arrange
         every { vaultSupplier(userWallet.walletId) } returns flowOf(VaultSnapshot(emptyMap(), StatusSource.ACTUAL))
@@ -559,6 +584,15 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         // Assert
         assertThat(actual).isEqualTo(Either.Left(GetFeeError.UnknownError))
         coVerify(exactly = 1) { transactions.prepareDeposit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN deposit WHEN max amount THEN positions not refreshed`() = runTest {
+        // Act
+        createSession().maxAmount(deposit)
+
+        // Assert
+        coVerify(exactly = 0) { vaultFetcher(any()) }
     }
 
     private suspend fun verifiedPlan(session: VaultSession): VerifiedPlan {

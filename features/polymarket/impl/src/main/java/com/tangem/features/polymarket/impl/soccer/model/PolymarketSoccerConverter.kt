@@ -18,6 +18,8 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
         event: PolymarketSoccerEvent,
         selection: PolymarketSoccerSelection,
         held: PolymarketHeldOutcomes = PolymarketHeldOutcomes(),
+        isMyBetsEnabled: Boolean = false,
+        isMyBetsShown: Boolean = false,
     ): PolymarketSoccerUM.Content {
         return PolymarketSoccerUM.Content(
             title = stringReference(event.title),
@@ -52,6 +54,11 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
             resolutionDate = stringReference(PolymarketEventFormatting.formatEasternDate(event.endDate)),
             marketOpenedDate = stringReference(PolymarketEventFormatting.formatEasternDate(event.startDate)),
             resolutionSource = event.resolutionSource.toResolutionSourceUM(),
+            myBets = if (isMyBetsEnabled) {
+                PolymarketSoccerMyBets.convert(event, held)?.copy(isSheetShown = isMyBetsShown)
+            } else {
+                null
+            },
         )
     }
 }

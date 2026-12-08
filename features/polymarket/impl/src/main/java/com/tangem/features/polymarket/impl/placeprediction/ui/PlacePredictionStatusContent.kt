@@ -30,7 +30,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.core.ui.res.generated.icons.ic_warning_20
 import com.tangem.core.ui.utils.DateTimeFormatters
-import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.common.formatPolymarketShares
 import com.tangem.features.polymarket.impl.placeprediction.entity.MarketHeaderUM
@@ -44,7 +43,6 @@ import com.tangem.features.polymarket.impl.placeprediction.ui.components.Predict
 import com.tangem.features.polymarket.impl.placeprediction.ui.preview.PlaceResultPreviewProvider
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import org.joda.time.DateTime
-import org.joda.time.DateTimeZone
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 
 @Composable
@@ -176,10 +174,10 @@ private fun ResultRows(result: PlaceResultUM, market: MarketHeaderUM, side: Pred
             ),
             value = shares?.formatPolymarketShares() ?: DASH_SIGN,
         )
-        market.resolutionDateMillis?.let { resolutionDateMillis ->
+        market.resolutionDay()?.let { resolutionDay ->
             DetailRow(
                 title = resourceReference(R.string.prediction_details_resolution_date),
-                value = resolutionDateMillis.formatResolutionDate(),
+                value = resolutionDay,
             )
         }
         if (side == PredictionOrderSide.SELL) SaleCostRow(result = result)
@@ -239,10 +237,6 @@ private fun Long.formatPlacedAt(): String = DateTimeFormatters.formatDate(
     date = DateTime(this),
     formatter = DateTimeFormatters.dateTimeMMMdYYYY,
 )
-
-private fun Long.formatResolutionDate(): String = DateTimeFormatters.dateDDMMYYYY
-    .withZone(DateTimeZone.forID(PolymarketConst.EASTERN_TIME_ZONE))
-    .print(this)
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Preview(showBackground = true, widthDp = 360, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)

@@ -97,4 +97,15 @@ data class EarnHeroVideo(val lightUrl: String, val darkUrl: String) {
     fun url(isDarkTheme: Boolean): String = if (isDarkTheme) darkUrl else lightUrl
 }
 
-data class EarnLegal(val termsOfUseUrl: String, val privacyPolicyUrl: String)
+sealed interface EarnLegal {
+
+    /** The provider's own documents, agreed to on every confirmation */
+    data class Documents(val termsOfUseUrl: String, val privacyPolicyUrl: String) : EarnLegal
+
+    /** The curator's terms next to Tangem's, agreed to on a deposit only */
+    data class CuratorTerms(
+        val curatorName: String,
+        val curatorTermsUrl: String,
+        val tangemTermsUrl: String,
+    ) : EarnLegal
+}

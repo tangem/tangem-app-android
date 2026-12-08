@@ -1,5 +1,6 @@
 package com.tangem.features.earn.impl.info.model
 
+import android.text.format.DateFormat
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -15,6 +16,8 @@ import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_lightning_20
+import com.tangem.core.ui.utils.DateTimeFormatters
+import com.tangem.core.ui.utils.formatAsDateTime
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.NetworkAddress
@@ -49,8 +52,12 @@ import com.tangem.features.earn.product.api.session.EarnAction
 import com.tangem.features.earn.product.api.session.Withdraw
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.datetime.Instant
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -344,6 +351,65 @@ internal class EarnInfoConverterTest {
     @Nested
     inner class Freshness {
 
+        @BeforeEach
+        fun mockDatePattern() {
+            mockkStatic(DateFormat::class)
+            every { DateFormat.getBestDateTimePattern(any(), any()) } returns "MMM d, yyyy HH:mm"
+        }
+
+        @AfterEach
+        fun unmockDatePattern() {
+            unmockkStatic(DateFormat::class)
+        }
+
+        @Test
+        fun `GIVEN stale position WHEN convert THEN last update shows the time of the last known data`() {
+            // Arrange
+            val asOf = Instant.parse("2026-12-07T10:15:00Z")
+            val state = readyWith(position.copy(freshness = EarnFreshness(asOf = asOf, isStale = true)))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            val expected = resourceReference(
+                R.string.token_summary_last_update_subtitle,
+                wrappedList(asOf.toEpochMilliseconds().formatAsDateTime(DateTimeFormatters.dateTimeMMMdYYYY)),
+            )
+            assertThat(actual.lastUpdate).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN stale product and position without freshness WHEN convert THEN last update uses the product time`() {
+            // Arrange
+            val asOf = Instant.parse("2026-12-07T10:15:00Z")
+            val state = readyWith(position.copy(freshness = null))
+                .copy(freshness = EarnFreshness(asOf = asOf, isStale = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            val expected = resourceReference(
+                R.string.token_summary_last_update_subtitle,
+                wrappedList(asOf.toEpochMilliseconds().formatAsDateTime(DateTimeFormatters.dateTimeMMMdYYYY)),
+            )
+            assertThat(actual.lastUpdate).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN fresh data WHEN convert THEN no last update`() {
+            // Arrange
+            val fresh = EarnFreshness(asOf = Instant.parse("2026-12-07T10:15:00Z"), isStale = false)
+            val state = readyWith(position.copy(freshness = fresh)).copy(freshness = fresh)
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.lastUpdate).isNull()
+        }
+
         @Test
         fun `GIVEN stale freshness WHEN convert THEN both buttons are dimmed with the out-of-date reason`() {
             // Arrange
@@ -472,6 +538,71 @@ internal class EarnInfoConverterTest {
             // Assert
             assertThat(actual.balanceCrypto).isEqualTo(stringReference(cryptoText(position.cryptoAmount)))
             assertThat(actual.balanceFiat).isEqualTo(stringReference(fiatText(position.cryptoAmount.multiply(RATE))))
+        }
+
+        @Test
+        fun `GIVEN earned and rate WHEN convert THEN earned shows its fiat value`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            val expected = resourceReference(
+                R.string.earn_vault_earned,
+                wrappedList(fiatText(BigDecimal("0.01").multiply(RATE))),
+            )
+            assertThat(actual.earned).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN earned and no rate WHEN convert THEN earned shows its crypto value`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state, status = status(fiatRate = null)))
+
+            // Assert
+            val expected = resourceReference(R.string.earn_vault_earned, wrappedList(cryptoText(BigDecimal("0.01"))))
+            assertThat(actual.earned).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN earned the product does not show WHEN convert THEN no earned`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = false))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.earned).isNull()
+        }
+
+        @Test
+        fun `GIVEN no earned WHEN convert THEN no earned`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = null))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.earned).isNull()
+        }
+
+        @Test
+        fun `GIVEN earned and hidden balance WHEN convert THEN earned is masked`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state, isBalanceHidden = true))
+
+            // Assert
+            assertThat(actual.earned).isEqualTo(resourceReference(R.string.earn_vault_earned, wrappedList("***")))
         }
 
         @Test

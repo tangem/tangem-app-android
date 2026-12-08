@@ -29,6 +29,7 @@ dependencies {
     api(projects.domain.pushNotificationPreferences)
     implementation(projects.domain.models)
     implementation(projects.domain.notifications)
+    implementation(projects.domain.settings)
     implementation(projects.domain.wallets)
 
     /* AndroidX */

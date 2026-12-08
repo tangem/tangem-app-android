@@ -55,6 +55,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultSendResultDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultSignedTransactionDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultStepTypeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionsResponse
+import com.tangem.grow.datasource.earnvault.models.EarnVaultUnavailableMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
 import com.tangem.test.core.ProvideTestModels
@@ -267,6 +268,74 @@ internal class DefaultEarnVaultRepositoryTest {
             items = listOf(createPosition()),
             unavailable = setOf(EarnVaultMarketId(vaultId = "gone", networkId = NETWORK)),
         )
+        assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(expected)
+    }
+
+    @Test
+    fun `GIVEN stored position WHEN next read marks its market unavailable THEN previous item kept as stale`() =
+        runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+            val repository = createRepository()
+            repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+            val marketId = createPosition().marketId
+            givenPositions(
+                EarnVaultPositionsResponse(
+                    items = emptyList(),
+                    unavailable = listOf(EarnVaultUnavailableMarketDto(marketId.vaultId, marketId.networkId)),
+                ),
+            )
+
+            // Act
+            repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+
+            // Assert
+            val expected = EarnVaultPositions(
+                items = listOf(createPosition().copy(isStale = true, isEarnedStale = true)),
+                unavailable = setOf(marketId),
+            )
+            assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(expected)
+        }
+
+    @Test
+    fun `GIVEN stored position WHEN next read cannot parse it THEN previous item kept as stale`() = runTest {
+        // Arrange
+        givenMarkets(createMarketDto())
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+        val repository = createRepository()
+        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto().copy(asOf = "not a date"))))
+
+        // Act
+        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+
+        // Assert
+        val expected = EarnVaultPositions(
+            items = listOf(createPosition().copy(isStale = true, isEarnedStale = true)),
+            unavailable = setOf(createPosition().marketId),
+        )
+        assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(expected)
+    }
+
+    @Test
+    fun `GIVEN no stored position WHEN read marks market unavailable THEN no item`() = runTest {
+        // Arrange
+        givenMarkets(createMarketDto())
+        val marketId = createPosition().marketId
+        givenPositions(
+            EarnVaultPositionsResponse(
+                items = emptyList(),
+                unavailable = listOf(EarnVaultUnavailableMarketDto(marketId.vaultId, marketId.networkId)),
+            ),
+        )
+        val repository = createRepository()
+
+        // Act
+        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+
+        // Assert
+        val expected = EarnVaultPositions(items = emptyList(), unavailable = setOf(marketId))
         assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(expected)
     }
 

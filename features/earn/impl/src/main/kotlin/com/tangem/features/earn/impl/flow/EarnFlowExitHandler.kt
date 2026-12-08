@@ -18,7 +18,7 @@ internal class EarnFlowExitHandler(
         when (exit) {
             EarnFlowExit.Done -> innerRouter.pop()
             // Replaces the whole stack: a replace of the top would leave Info twice when Earn started from Info
-            EarnFlowExit.ToYield -> innerRouter.replaceAll(EarnInfoRoute(productId))
+            EarnFlowExit.ToYield -> innerRouter.replaceAll(EarnInfoRoute(productId, isAfterDeposit = true))
             EarnFlowExit.ToToken -> openToken()
             // The flow handles Support itself and never finishes with it
             EarnFlowExit.Support -> Unit

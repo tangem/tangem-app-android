@@ -52,6 +52,23 @@ internal class PolymarketActivityDetailsConverterTest {
     }
 
     @Test
+    fun `GIVEN a buy WHEN opening details THEN only the price row is not the user's amount`() {
+        // Arrange
+        val activity = historyTrade()
+
+        // Act
+        val result = converter.convert(activity, null)
+
+        // Assert
+        assertThat(result.rows.map { it.title to it.isUserAmount }).containsExactly(
+            resourceReference(R.string.prediction_positions_quantity) to true,
+            resourceReference(R.string.prediction_history_price) to false,
+            resourceReference(R.string.prediction_history_fees) to true,
+            resourceReference(R.string.prediction_history_notional_gross) to true,
+        ).inOrder()
+    }
+
+    @Test
     fun `GIVEN a sell WHEN opening details THEN shows unsigned proceeds and precise price`() {
         // Arrange
         val activity = historyTrade(Type.SELL).copy(

@@ -139,6 +139,24 @@ internal class BankWithdrawRailTextTest {
             maxDays = 3,
             expected = resourceReference(R.string.tangempay_order_type_delivery_eta_range, wrappedList(1, 3)),
         ),
+        EtaModel(
+            rail = BankRail.SEPA,
+            minDays = 0,
+            maxDays = 1,
+            expected = resourceReference(R.string.tangempay_withdraw_bank_eta_sepa),
+        ),
+        EtaModel(
+            rail = BankRail.SEPA,
+            minDays = 0,
+            maxDays = 0,
+            expected = resourceReference(R.string.tangempay_withdraw_bank_eta_sepa),
+        ),
+        EtaModel(
+            rail = BankRail.SEPA,
+            minDays = 2,
+            maxDays = 5,
+            expected = resourceReference(R.string.tangempay_withdraw_bank_eta_sepa),
+        ),
     )
 
     internal data class EtaModel(val rail: BankRail, val minDays: Int, val maxDays: Int, val expected: TextReference)

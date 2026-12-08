@@ -13,6 +13,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.recents.RecentTokenTransfer
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
+import com.tangem.features.tangempay.withdraw.bank.form.model.shownAccountNumber
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.hub.model.OptionsState
 import com.tangem.features.tangempay.withdraw.hub.model.RecentsState
@@ -48,6 +49,7 @@ internal class TangemPayWithdrawHubUMFactory(
                     R.string.tangempay_withdraw_hub_bank_section_subtitle_unavailable,
                 ),
             ),
+            bankSectionSubtitle = resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle),
             onBackClick = callbacks.onBackClick,
         )
         is BankWithdrawSourceAccount.Money -> TangemPayWithdrawHubUM(
@@ -57,6 +59,8 @@ internal class TangemPayWithdrawHubUMFactory(
                 state = state,
                 unavailableSubtitle = resourceReference(R.string.money_account_send_bank_transfer_unavailable),
             ),
+            bankSectionSubtitle = resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle)
+                .takeUnless { sourceAccount.isEurAccount },
             onBackClick = callbacks.onBackClick,
         )
     }
@@ -80,6 +84,7 @@ internal class TangemPayWithdrawHubUMFactory(
             OptionsState.NotOffered -> null
             OptionsState.Loading -> BankSectionUM.Loading
             OptionsState.Unavailable,
+            OptionsState.NothingToWithdraw,
             is OptionsState.Ready,
             -> BankSectionUM.Content(
                 toPersonalAccount = ActionCardUM(
@@ -93,12 +98,21 @@ internal class TangemPayWithdrawHubUMFactory(
                 toBusinessAccount = createToBusinessAccount(options = (state.options as? OptionsState.Ready)?.options),
                 recents = createRecents(state.recents, (state.options as? OptionsState.Ready)?.options),
                 isAvailable = state.options is OptionsState.Ready,
-                unavailableSubtitle = unavailableSubtitle,
+                unavailableSubtitle = if (state.options == OptionsState.NothingToWithdraw) {
+                    resourceReference(R.string.common_insufficient_balance)
+                } else {
+                    unavailableSubtitle
+                },
+                onUnavailableClick = callbacks.onUnavailableBankClick.takeIf { sourceAccount.isEurAccount },
             )
         }
 
-    /** SPEI pays only the customer's own account, so a business recipient needs a US rail to be offered. */
+    /**
+     * SPEI pays only the customer's own account, so a business recipient needs a US rail to be offered. The EUR
+     * account pays only the customer's own account too.
+     */
     private fun createToBusinessAccount(options: BankWithdrawOptions?): ActionCardUM? {
+        if (sourceAccount.isEurAccount) return null
         if (options != null && options.destinationsFor(recipientRail = null).isEmpty()) return null
         return ActionCardUM(
             icon = TangemIconUM.Icon(
@@ -135,7 +149,7 @@ internal class TangemPayWithdrawHubUMFactory(
             id = account.id,
             initial = name.take(1).uppercase(),
             name = name,
-            accountNumber = account.details.accountNumber,
+            accountNumber = account.details.shownAccountNumber,
         )
     }
 
@@ -168,5 +182,6 @@ internal class TangemPayWithdrawHubUMFactory(
         val onRecentRecipientClick: (bankAccountId: String) -> Unit,
         val onSeeAllClick: () -> Unit,
         val onRetryRecentsClick: () -> Unit,
+        val onUnavailableBankClick: () -> Unit,
     )
 }

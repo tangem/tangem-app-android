@@ -11,8 +11,10 @@ import com.tangem.domain.tangempay.model.CachePolicy
 import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.model.CustomerSummary.CustomerStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.KycStatus
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountEur
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountEur.Activation.Status as EurStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd.Activation.Status as MoneyStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount.Activation.Status as PaymentStatus
 import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
@@ -301,6 +303,57 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
             summary = cddSummaryWithMoneyAccountCompleted(),
             isTerminal = true,
         ),
+        StateModel(
+            name = "eur account absent with payment completed",
+            summary = summary(kycStatus = KycStatus.APPROVED, paymentStatus = PaymentStatus.COMPLETED, eurStatus = null),
+            isTerminal = true,
+        ),
+        StateModel(
+            name = "eur account issuing",
+            summary = summary(kycStatus = KycStatus.APPROVED, eurStatus = EurStatus.PROCESSING),
+            isTerminal = false,
+        ),
+        StateModel(
+            name = "eur account awaiting kyc step",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                eurStatus = EurStatus.PROCESSING,
+                eurStep = MoneyAccountEur.Activation.Step.AWAITING_KYC,
+            ),
+            isTerminal = false,
+        ),
+        StateModel(
+            name = "eur account awaiting wallet signature with other accounts completed",
+            summary = summary(
+                kycStatus = KycStatus.APPROVED,
+                paymentStatus = PaymentStatus.COMPLETED,
+                moneyStatus = MoneyStatus.COMPLETED,
+                eurStatus = EurStatus.PROCESSING,
+                eurStep = MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE,
+            ),
+            isTerminal = false,
+        ),
+        StateModel(
+            name = "eur account awaiting required kyc",
+            summary = summary(
+                customerStatus = CustomerStatus.ACTIVE,
+                kycStatus = KycStatus.REQUIRED,
+                paymentStatus = PaymentStatus.COMPLETED,
+                moneyStatus = MoneyStatus.COMPLETED,
+                eurStatus = EurStatus.PROCESSING,
+            ),
+            isTerminal = true,
+        ),
+        StateModel(
+            name = "eur account failed",
+            summary = summary(kycStatus = KycStatus.APPROVED, eurStatus = EurStatus.FAILED),
+            isTerminal = true,
+        ),
+        StateModel(
+            name = "eur account completed",
+            summary = summary(kycStatus = KycStatus.APPROVED, eurStatus = EurStatus.COMPLETED),
+            isTerminal = true,
+        ),
     )
 
     private fun cddSummaryWithMoneyAccountCompleted() = summary(
@@ -327,6 +380,8 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
         paymentStatus: PaymentStatus = PaymentStatus.NOT_STARTED,
         paymentStep: PaymentAccount.Activation.Step? = null,
         moneyStatus: MoneyStatus = MoneyStatus.NOT_STARTED,
+        eurStatus: EurStatus? = EurStatus.NOT_STARTED,
+        eurStep: MoneyAccountEur.Activation.Step? = null,
     ) = CustomerSummary(
         customerId = "customer",
         customerStatus = customerStatus,
@@ -341,15 +396,13 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
             id = null,
             activation = MoneyAccountUsd.Activation(status = moneyStatus, step = null, failureReason = null),
         ),
-        moneyAccountEur = CustomerSummary.MoneyAccountEur(
-            id = null,
-            orderId = null,
-            activation = CustomerSummary.MoneyAccountEur.Activation(
-                status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
-                step = null,
-                failureReason = null,
-            ),
-        ),
+        moneyAccountEur = eurStatus?.let { status ->
+            MoneyAccountEur(
+                id = null,
+                orderId = null,
+                activation = MoneyAccountEur.Activation(status = status, step = eurStep, failureReason = null),
+            )
+        },
     )
 
     private companion object {

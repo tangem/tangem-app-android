@@ -8,6 +8,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.AmountFieldUM
+import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.PartnerDisclaimerUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.RouteRowUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SheetUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SourceRowUM
@@ -65,6 +66,7 @@ internal object TangemPayBankWithdrawAmountPreviewData {
         route = route,
         isContinueEnabled = false,
         sheet = SheetUM.Hidden,
+        partnerDisclaimer = null,
         onBackClick = {},
         onContinueClick = {},
     )
@@ -77,6 +79,7 @@ internal object TangemPayBankWithdrawAmountPreviewData {
         route = route,
         isContinueEnabled = true,
         sheet = SheetUM.Hidden,
+        partnerDisclaimer = null,
         onBackClick = {},
         onContinueClick = {},
     )
@@ -94,11 +97,36 @@ internal object TangemPayBankWithdrawAmountPreviewData {
         source = source.copy(onClick = null),
     )
 
+    private val eurAccountFrom = BankWithdrawFromUM(
+        title = resourceReference(R.string.money_account_eur_main_name),
+        icon = AccountIconUM.Money,
+    )
+
+    val eurAccount = content.copy(
+        from = eurAccountFrom,
+        amount = amount.copy(currencyCode = "EUR", currencySymbol = "€"),
+        source = source.copy(onClick = null),
+        route = route.copy(
+            rail = BankRail.SEPA,
+            title = stringReference("SEPA"),
+            eta = stringReference("1-3 business days"),
+            onClick = null,
+        ),
+        partnerDisclaimer = PartnerDisclaimerUM(onLinkClick = {}),
+    )
+
     val loading = TangemPayBankWithdrawAmountUM.Loading(
         header = header,
         from = moneyAccountFrom,
         currencySymbol = "$",
+        partnerDisclaimer = null,
         onBackClick = {},
+    )
+
+    val eurAccountLoading = loading.copy(
+        from = eurAccountFrom,
+        currencySymbol = "€",
+        partnerDisclaimer = PartnerDisclaimerUM(onLinkClick = {}),
     )
 
     val feeUnreachable = TangemPayBankWithdrawAmountUM.Unreachable(

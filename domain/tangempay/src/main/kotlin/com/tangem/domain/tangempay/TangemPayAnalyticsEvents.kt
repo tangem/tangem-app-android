@@ -1108,7 +1108,7 @@ sealed class TangemPayAnalyticsEvents(
         data class RecipientDetailsFieldFilled(val field: String) : TangemPayAnalyticsEvents(
             categoryName = CATEGORY,
             event = "Recipient Details Field Filled",
-            params = mapOf(AnalyticsParam.Key.FIELD to field),
+            params = mapOf(FIELD to field),
         )
 
         class RecipientDetailsContinueClicked : TangemPayAnalyticsEvents(
@@ -1124,7 +1124,7 @@ sealed class TangemPayAnalyticsEvents(
         data class RecipientBankDetailsFieldFilled(val field: String) : TangemPayAnalyticsEvents(
             categoryName = CATEGORY,
             event = "Recipient Bank Details Field Filled",
-            params = mapOf(AnalyticsParam.Key.FIELD to field),
+            params = mapOf(FIELD to field),
         )
 
         class RecipientBankDetailsContinueClicked : TangemPayAnalyticsEvents(
@@ -1191,7 +1191,7 @@ sealed class TangemPayAnalyticsEvents(
             val railName = when (rail) {
                 BankRail.ACH -> RAIL_ACH
                 BankRail.WIRE -> RAIL_WIRE
-                BankRail.SPEI, null -> return emptyMap()
+                BankRail.SPEI, BankRail.SEPA, null -> return emptyMap()
             }
 
             return mapOf(AnalyticsParam.Key.TYPE to railName)
@@ -1345,3 +1345,5 @@ private fun TangemPayApiError.toOrderErrorCode(): String = when (this) {
     -> "network"
     else -> "other"
 }
+
+private const val FIELD = "Field"

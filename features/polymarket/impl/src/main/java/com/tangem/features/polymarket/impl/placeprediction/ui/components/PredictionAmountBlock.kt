@@ -30,6 +30,7 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.ds2.surface.TangemSurface
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.rememberLastNonNull
 import com.tangem.core.ui.extensions.resourceReference
@@ -49,6 +50,7 @@ internal fun PredictionAmountBlock(
     isAmountFromFraction: Boolean,
     amountCaption: AmountCaptionUM?,
     balance: BigDecimal?,
+    isBalanceHidden: Boolean,
     isAddFundsEnabled: Boolean,
     onAmountChange: (String) -> Unit,
     onAddFundsClick: () -> Unit,
@@ -87,7 +89,7 @@ internal fun PredictionAmountBlock(
                     Text(
                         text = stringResourceSafe(
                             R.string.common_balance,
-                            balance.formatPolymarketMoney(),
+                            balance.formatPolymarketMoney().orMaskWithStars(isBalanceHidden),
                         ),
                         style = TangemTheme.typography3.caption.medium,
                         color = TangemTheme.colors3.text.secondary,

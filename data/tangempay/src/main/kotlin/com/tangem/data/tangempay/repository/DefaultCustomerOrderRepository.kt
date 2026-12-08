@@ -16,6 +16,8 @@ import com.tangem.domain.tangempay.model.OrderType
 import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.spend.datasource.tangempay.TangemPayApi
+import com.tangem.spend.datasource.tangempay.models.request.AccountIssueWalletSignatureRequest
+import com.tangem.utils.extensions.addHexPrefix
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 
@@ -82,6 +84,32 @@ internal class DefaultCustomerOrderRepository @Inject constructor(
     override suspend fun cancelOrder(userWalletId: UserWalletId, orderId: String): Either<TangemPayApiError, Unit> {
         return requestHelper.performRequest(userWalletId) { authHeader ->
             tangemPayApi.cancelOrder(authHeader = authHeader, orderId = orderId)
+        }.map {}
+    }
+
+    override suspend fun getAccountIssueWalletMessage(
+        userWalletId: UserWalletId,
+        orderId: String,
+    ): Either<TangemPayApiError, String> {
+        return requestHelper.performRequest(userWalletId) { authHeader ->
+            tangemPayApi.getAccountIssueWalletMessage(authHeader = authHeader, orderId = orderId)
+        }.map { response -> response.result.message }
+    }
+
+    override suspend fun submitAccountIssueWalletSignature(
+        userWalletId: UserWalletId,
+        orderId: String,
+        message: String,
+        signature: String,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit> {
+        return requestHelper.performRequest(userWalletId) { authHeader ->
+            tangemPayApi.submitAccountIssueWalletSignature(
+                authHeader = authHeader,
+                idempotencyKey = idempotencyKey,
+                orderId = orderId,
+                body = AccountIssueWalletSignatureRequest(message = message, signature = signature.addHexPrefix()),
+            )
         }.map {}
     }
 }

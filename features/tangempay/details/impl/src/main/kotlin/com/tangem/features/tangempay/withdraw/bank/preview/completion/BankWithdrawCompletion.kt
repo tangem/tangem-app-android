@@ -18,6 +18,8 @@ internal interface BankWithdrawCompletion {
     suspend fun complete(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit)
 
     suspend fun acknowledgeOutcome() {}
+
+    suspend fun cancelOrder(): Boolean = false
 }
 
 internal sealed interface CompletionState {
@@ -29,6 +31,12 @@ internal sealed interface CompletionState {
     data object Completed : CompletionState
 
     data object WithdrawalInProgress : CompletionState
+
+    data object CheckingRecipient : CompletionState
+
+    data object RecipientCheckContinues : CompletionState
+
+    data class ActiveOrderFound(val order: ActiveMoonpayOrder) : CompletionState
 
     data class Failed(
         val failure: PreviewFailure,

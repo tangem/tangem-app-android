@@ -3,6 +3,8 @@ package com.tangem.features.earn.impl.tracker
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import arrow.core.left
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -32,6 +34,7 @@ import com.tangem.test.core.datastore.createAppPreferencesStore
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.clearMocks
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -101,6 +104,8 @@ internal class DefaultEarnTxTrackerTest {
             multiOfferSessionFactory,
             clock,
         )
+        clearMocks(lending, staking, multiOffer, answers = false)
+        listOf(lending, staking, multiOffer).forEach { product -> coEvery { product.refresh(any()) } returns Unit.right() }
         mockkObject(TangemLogger)
         every { clock.now() } returns NOW
         every { sessionFactory.create(any()) } returns session
@@ -284,6 +289,91 @@ internal class DefaultEarnTxTrackerTest {
         verify(exactly = 1) { analyticsEventHandler.send(expectedConfirmed) }
         confirmVerified(analyticsEventHandler)
     }
+
+    @ParameterizedTest
+    @MethodSource("provideSettledStatuses")
+    fun `GIVEN onSent WHEN track gives a settled status THEN the product is refreshed once`(
+        status: TransactionStatus,
+    ) = runTest {
+        // Arrange
+        val tracker = createTracker(createStore())
+        every { session.track(ref) } returns statuses(TransactionStatus.Unconfirmed, status)
+
+        // Act
+        tracker.onSent(ref)
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) {
+            lending.refresh(EarnProduct.Params(userWalletId = USER_WALLET_ID, currency = currency, productId = LENDING_ID))
+        }
+    }
+
+    @Test
+    fun `GIVEN onSent WHEN track gives awaiting settlement THEN the product is refreshed once`() = runTest {
+        // Arrange
+        val tracker = createTracker(createStore())
+        every { session.track(ref) } returns flowOf(
+            EarnTxStatus(TransactionStatus.Unconfirmed, detail = EarnStatusDetail.AwaitingSettlement(null)),
+        )
+
+        // Act
+        tracker.onSent(ref)
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { lending.refresh(any()) }
+    }
+
+    @Test
+    fun `GIVEN Unconfirmed until the stream ends WHEN onSent THEN the product is not refreshed`() = runTest {
+        // Arrange
+        val tracker = createTracker(createStore())
+        every { session.track(ref) } returns statuses(TransactionStatus.Unconfirmed)
+
+        // Act
+        tracker.onSent(ref)
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { lending.refresh(any()) }
+    }
+
+    @Test
+    fun `GIVEN product refresh fails WHEN track gives Confirmed THEN the event is sent and the record removed`() =
+        runTest {
+            // Arrange
+            val store = createStore()
+            val tracker = createTracker(store)
+            every { session.track(ref) } returns statuses(TransactionStatus.Confirmed)
+            coEvery { lending.refresh(any()) } returns IllegalStateException("offline").left()
+
+            // Act
+            tracker.onSent(ref)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(expectedConfirmed) }
+            assertThat(store.all()).isEmpty()
+        }
+
+    @Test
+    fun `GIVEN product refresh throws WHEN track gives Confirmed THEN the event is sent and the record removed`() =
+        runTest {
+            // Arrange
+            val store = createStore()
+            val tracker = createTracker(store)
+            every { session.track(ref) } returns statuses(TransactionStatus.Confirmed)
+            coEvery { lending.refresh(any()) } throws IllegalStateException("offline")
+
+            // Act
+            tracker.onSent(ref)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(expectedConfirmed) }
+            assertThat(store.all()).isEmpty()
+        }
 
     @Test
     fun `GIVEN Unconfirmed until the stream ends WHEN onSent THEN no event and the record stays`() = runTest {

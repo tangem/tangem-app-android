@@ -10,6 +10,8 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
+import com.tangem.core.ui.utils.DateTimeFormatters
+import com.tangem.core.ui.utils.formatAsDateTime
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -22,6 +24,7 @@ import com.tangem.features.earn.product.api.product.EarnActionItem
 import com.tangem.features.earn.product.api.product.EarnBlock
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnInfoLayout
+import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
@@ -33,6 +36,7 @@ import com.tangem.features.earn.product.api.session.EarnAction
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.datetime.Instant
 import java.math.BigDecimal
 import javax.inject.Inject
 
@@ -51,7 +55,8 @@ internal class EarnInfoConverter @Inject constructor(
     ): EarnInfoUM? {
         val position = (ready.position as? EarnPositionState.Known)?.position ?: return null
         val rate = status.value.fiatRate
-        val isStale = listOfNotNull(ready.freshness, position.freshness).any { it.isStale }
+        val staleSince = staleSinceOf(ready, position)
+        val isStale = staleSince != null
 
         return EarnInfoUM(
             title = ready.title ?: product.title,
@@ -110,7 +115,28 @@ internal class EarnInfoConverter @Inject constructor(
                 EarnInfoLayout.Sections -> null
                 EarnInfoLayout.Strategy -> ready.description
             },
+            lastUpdate = staleSince?.let(::lastUpdateText),
+            earned = position.earnedText(status, appCurrency, isBalanceHidden),
         )
+    }
+
+    /** The older of the stale reads, as the screen is only as fresh as its oldest part */
+    private fun staleSinceOf(ready: EarnProductState.Ready, position: EarnPosition): Instant? =
+        listOfNotNull(ready.freshness, position.freshness).filter { it.isStale }.minOfOrNull { it.asOf }
+
+    private fun EarnPosition.earnedText(
+        status: CryptoCurrencyStatus,
+        appCurrency: AppCurrency,
+        isBalanceHidden: Boolean,
+    ): TextReference? {
+        val earned = earned?.takeIf { isEarnedShown } ?: return null
+        val rate = status.value.fiatRate
+        val amount = if (rate != null) {
+            getFiatString(earned, rate, appCurrency)
+        } else {
+            earned.format { crypto(status.currency) }
+        }
+        return resourceReference(R.string.earn_vault_earned, wrappedList(amount.orMaskWithStars(isBalanceHidden)))
     }
 
     private fun button(
@@ -165,5 +191,10 @@ internal class EarnInfoConverter @Inject constructor(
         val onLinkClick: (String) -> Unit,
         val onHowItWorksClick: (EarnHowItWorks) -> Unit,
         val onClose: () -> Unit,
+    )
+
+    private fun lastUpdateText(asOf: Instant): TextReference = resourceReference(
+        id = R.string.token_summary_last_update_subtitle,
+        formatArgs = wrappedList(asOf.toEpochMilliseconds().formatAsDateTime(DateTimeFormatters.dateTimeMMMdYYYY)),
     )
 }

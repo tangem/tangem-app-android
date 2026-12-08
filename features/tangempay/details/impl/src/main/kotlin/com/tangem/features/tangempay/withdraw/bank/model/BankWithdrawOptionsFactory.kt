@@ -14,11 +14,15 @@ internal object BankWithdrawOptionsFactory {
 
     private val DEFAULT_MIN_AMOUNT = BigDecimal("1.00")
     private val DEFAULT_MAX_AMOUNT = BigDecimal("10000.00")
+    private val EUR_ACCOUNT_DEFAULT_MIN_AMOUNT = BigDecimal("10.00")
 
     /**
-     * Null when a bank withdrawal cannot start: the off-ramp offers no rail the account can take — a fixed-fee ACH or
-     * wire rail, or SPEI where [isSpeiOffered] — the account holds none of the tokens it accepts, or neither the
-     * account nor the rail names a currency the platform knows.
+     * [BankWithdrawAvailability.Unavailable] when the off-ramp offers no rail the account can take — SEPA for the EUR
+     * account; a fixed-fee ACH or wire rail, or SPEI where [isSpeiOffered], for the others — neither the account nor
+     * the rail names a currency the platform knows, or the account holds none of the tokens the off-ramp accepts.
+     *
+     * [sources] are the tokens the account holds a positive balance of, so an empty list means there is nothing to
+     * withdraw: a caller that cannot tell the balances does not call this.
      */
     fun create(
         destinations: List<OfframpDestination>,
@@ -26,23 +30,25 @@ internal object BankWithdrawOptionsFactory {
         balanceCurrencyCode: String?,
         isLimitedPerRail: Boolean,
         isSpeiOffered: Boolean,
-    ): BankWithdrawOptions? {
-        val offeredDestinations = destinations.filter { destination -> destination.isTakenBy(isSpeiOffered) }
-        if (offeredDestinations.isEmpty() || sources.none(BankWithdrawSource::isAvailable)) return null
+        isEurAccount: Boolean = false,
+    ): BankWithdrawAvailability {
+        val offeredDestinations = destinations.filter { destination ->
+            destination.isTakenBy(isSpeiOffered = isSpeiOffered, isEurAccount = isEurAccount)
+        }
+        if (offeredDestinations.isEmpty()) return BankWithdrawAvailability.Unavailable
         val currency = currencyOrNull(balanceCurrencyCode)
             ?: currencyOrNull(offeredDestinations.first().fee.currency)
-            ?: return null
-        return BankWithdrawOptions(
+            ?: return BankWithdrawAvailability.Unavailable
+        if (sources.isEmpty()) return BankWithdrawAvailability.NothingToWithdraw
+        if (sources.none(BankWithdrawSource::isAvailable)) return BankWithdrawAvailability.Unavailable
+        val options = BankWithdrawOptions(
             sources = sources.sortedByAvailabilityAndSymbol().toImmutableList(),
             destinations = offeredDestinations.toImmutableList(),
             currency = currency,
-            defaultAmountLimits = AmountLimits(
-                min = DEFAULT_MIN_AMOUNT,
-                max = DEFAULT_MAX_AMOUNT,
-                currency = currency.currencyCode,
-            ),
+            defaultAmountLimits = defaultAmountLimits(currency = currency, isEurAccount = isEurAccount),
             isLimitedPerRail = isLimitedPerRail,
         )
+        return BankWithdrawAvailability.Ready(options)
     }
 
     /**
@@ -61,9 +67,16 @@ internal object BankWithdrawOptionsFactory {
         )
     }
 
-    private fun OfframpDestination.isTakenBy(isSpeiOffered: Boolean): Boolean = when (rail) {
-        BankRail.ACH, BankRail.WIRE -> fee.calculationType == FeeCalculationType.FIXED
-        BankRail.SPEI -> isSpeiOffered
+    private fun OfframpDestination.isTakenBy(isSpeiOffered: Boolean, isEurAccount: Boolean): Boolean = when (rail) {
+        BankRail.ACH, BankRail.WIRE -> !isEurAccount && fee.calculationType == FeeCalculationType.FIXED
+        BankRail.SPEI -> !isEurAccount && isSpeiOffered
+        BankRail.SEPA -> isEurAccount
+    }
+
+    private fun defaultAmountLimits(currency: Currency, isEurAccount: Boolean): AmountLimits = if (isEurAccount) {
+        AmountLimits(min = EUR_ACCOUNT_DEFAULT_MIN_AMOUNT, max = null, currency = currency.currencyCode)
+    } else {
+        AmountLimits(min = DEFAULT_MIN_AMOUNT, max = DEFAULT_MAX_AMOUNT, currency = currency.currencyCode)
     }
 
     private fun currencyOrNull(code: String?): Currency? =

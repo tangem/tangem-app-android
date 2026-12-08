@@ -9,6 +9,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
@@ -26,17 +27,26 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUseCase
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
+import com.tangem.features.moneyaccount.main.component.MoneyAccountEurVerifiedFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
+import com.tangem.features.moneyaccount.main.component.MoneyAccountTermsComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountCurrencyRowUM
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountCurrencyAppearanceConverter
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockConverter
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockIntents
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.coroutines.JobHolder
+import com.tangem.utils.coroutines.saveIn
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,12 +69,18 @@ internal class MoneyAccountRowModel @Inject constructor(
     private val paySupportRouting: PaySupportRouting,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val router: Router,
-) : Model(), MoneyAccountMainBlockIntents, MoneyAccountActivationComponent.ModelCallback {
+    private val urlOpener: UrlOpener,
+    private val completeMoneyAccountVerificationUseCase: CompleteMoneyAccountVerificationUseCase,
+) : Model(),
+    MoneyAccountMainBlockIntents,
+    MoneyAccountActivationComponent.ModelCallback,
+    MoneyAccountTermsComponent.ModelCallback {
 
     private val params = paramsContainer.require<MoneyAccountRowComponent.Params>()
     private val states = mutableMapOf<UserWalletId, StateFlow<MoneyAccountMainUM>>()
     private val currencyRowStates = mutableMapOf<UserWalletId, StateFlow<MoneyAccountCurrencyRowUM>>()
     private val appearance = MoneyAccountCurrencyAppearanceConverter().convert(params.currency)
+    private val completeVerificationJobHolder = JobHolder()
 
     val bottomSheetNavigation = SlotNavigation<MoneyAccountRowSheetConfig>()
 
@@ -117,7 +133,41 @@ internal class MoneyAccountRowModel @Inject constructor(
         uiMessageSender.send(modal)
     }
 
-    override fun onMoneyAccountCompleteVerificationClicked() {
+    override fun onMoneyAccountCompleteVerificationClicked(
+        userWalletId: UserWalletId,
+        orderId: String,
+        verificationUrl: String,
+    ) {
+        showActionRequiredModal(
+            onProvideInformationClick = {
+                completeVerification(userWalletId = userWalletId, orderId = orderId, verificationUrl = verificationUrl)
+            },
+        )
+    }
+
+    private fun completeVerification(userWalletId: UserWalletId, orderId: String, verificationUrl: String) {
+        if (completeVerificationJobHolder.isActive) return
+
+        modelScope.launch {
+            completeMoneyAccountVerificationUseCase(userWalletId = userWalletId, orderId = orderId)
+            urlOpener.openUrl(verificationUrl)
+        }.saveIn(completeVerificationJobHolder)
+    }
+
+    override fun onMoneyAccountCompleteAdditionalKycClicked(userWalletId: UserWalletId) {
+        showActionRequiredModal(
+            onProvideInformationClick = {
+                router.push(
+                    KycFeatureEntry(
+                        userWalletId = userWalletId,
+                        origin = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null),
+                    ),
+                )
+            },
+        )
+    }
+
+    private fun showActionRequiredModal(onProvideInformationClick: () -> Unit) {
         if (!moneyAccountFeatureToggles.isEurEnabled) {
             onMoneyAccountActivatingClicked()
             return
@@ -132,11 +182,42 @@ internal class MoneyAccountRowModel @Inject constructor(
             }
             primaryButton {
                 text = resourceReference(R.string.tangempay_kyc_additional_info_button)
-                onClick { }
+                onClick {
+                    onProvideInformationClick()
+                    dismiss()
+                }
             }
         }
 
         uiMessageSender.send(modal)
+    }
+
+    override fun onMoneyAccountAcceptTermsClicked(
+        userWalletId: UserWalletId,
+        orderId: String,
+        termsDocuments: List<TermsDocument>,
+    ) {
+        if (!moneyAccountFeatureToggles.isEurEnabled) {
+            onMoneyAccountActivatingClicked()
+            return
+        }
+
+        bottomSheetNavigation.activate(
+            MoneyAccountRowSheetConfig.AcceptTerms(
+                userWalletId = userWalletId,
+                orderId = orderId,
+                termsDocuments = termsDocuments,
+            ),
+        )
+    }
+
+    override fun onMoneyAccountSignWalletMessageClicked(userWalletId: UserWalletId, orderId: String) {
+        if (!moneyAccountFeatureToggles.isEurEnabled) {
+            onMoneyAccountActivatingClicked()
+            return
+        }
+
+        router.push(MoneyAccountEurVerifiedFeatureEntry(userWalletId = userWalletId, orderId = orderId))
     }
 
     override fun onMoneyAccountFailedClicked(userWalletId: UserWalletId, customerId: String) {
@@ -161,7 +242,7 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     override fun onMoneyAccountClicked(userWalletId: UserWalletId) {
         params.callback.onMoneyAccountOpened(userWalletId = userWalletId)
-        router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId))
+        router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId, currency = params.currency))
     }
 
     fun onBottomSheetShown() {
@@ -169,6 +250,10 @@ internal class MoneyAccountRowModel @Inject constructor(
     }
 
     override fun onActivationDismiss() {
+        bottomSheetNavigation.dismiss()
+    }
+
+    override fun onTermsDismiss() {
         bottomSheetNavigation.dismiss()
     }
 

@@ -60,7 +60,6 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
-import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderMarketUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionLiveBuyTermsUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
@@ -76,6 +75,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingBannerUs
 import com.tangem.domain.polymarket.usecase.DismissPolymarketFastTradingBannerUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationStateUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
+import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
@@ -438,16 +438,16 @@ internal object PolymarketDomainModule {
 
     @Provides
     @Singleton
-    fun provideGetPredictionOrderSessionKeyWindowUseCase(
-        router: PolymarketOrderSigningRouter,
-        sessionKeyStore: PolymarketSessionKeyStore,
+    fun provideObservePredictionOrderSessionKeyWindowUseCase(
         stateService: PolymarketSessionKeyStateService,
+        operationRunner: PolymarketSessionKeyOperationRunner,
         tradingStore: PolymarketSessionKeyTradingStore,
-    ): GetPredictionOrderSessionKeyWindowUseCase = GetPredictionOrderSessionKeyWindowUseCase(
-        router = router,
-        sessionKeyStore = sessionKeyStore,
+        serverClock: PolymarketServerClock,
+    ): ObservePredictionOrderSessionKeyWindowUseCase = ObservePredictionOrderSessionKeyWindowUseCase(
         stateService = stateService,
+        operationRunner = operationRunner,
         tradingStore = tradingStore,
+        clock = serverClock.asClock(),
     )
 
     @Provides

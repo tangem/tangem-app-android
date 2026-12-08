@@ -39,4 +39,17 @@ interface CustomerOrderRepository {
     ): Either<TangemPayApiError, Order>
 
     suspend fun cancelOrder(userWalletId: UserWalletId, orderId: String): Either<TangemPayApiError, Unit>
+
+    suspend fun getAccountIssueWalletMessage(
+        userWalletId: UserWalletId,
+        orderId: String,
+    ): Either<TangemPayApiError, String>
+
+    suspend fun submitAccountIssueWalletSignature(
+        userWalletId: UserWalletId,
+        orderId: String,
+        message: String,
+        signature: String,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit>
 }

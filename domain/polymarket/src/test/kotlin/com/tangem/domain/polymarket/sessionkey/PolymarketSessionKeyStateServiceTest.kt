@@ -129,6 +129,63 @@ internal class PolymarketSessionKeyStateServiceTest {
     }
 
     @Test
+    fun `GIVEN an unobserved wallet WHEN observed refreshed THEN it is reconciled once`() = runTest {
+        // Arrange
+        val active = overview(PolymarketSessionKeyStatus.ACTIVE)
+        coEvery { reconcile(USER_WALLET_ID) } returns active.right()
+
+        // Act
+        service().observeRefreshed(USER_WALLET_ID).test {
+            // Assert
+            assertThat(awaitItem()).isEqualTo(active.right())
+            coVerify(exactly = 1) { reconcile(USER_WALLET_ID) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `GIVEN an observed wallet WHEN observed refreshed THEN the cached state is skipped for a new reconcile`() =
+        runTest {
+            // Arrange
+            val active = overview(PolymarketSessionKeyStatus.ACTIVE, isTradable = true)
+            val refused = overview(PolymarketSessionKeyStatus.ACTIVE)
+            coEvery { reconcile(USER_WALLET_ID) } returnsMany listOf(active.right(), refused.right())
+            val service = service()
+            backgroundScope.launch { service.observe(USER_WALLET_ID).collect() }
+            runCurrent()
+
+            // Act
+            service.observeRefreshed(USER_WALLET_ID).test {
+                // Assert
+                assertThat(awaitItem()).isEqualTo(refused.right())
+                coVerify(exactly = 2) { reconcile(USER_WALLET_ID) }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `GIVEN an observed wallet WHEN the refresh of a refreshed observation fails THEN the last state is emitted`() =
+        runTest {
+            // Arrange
+            val active = overview(PolymarketSessionKeyStatus.ACTIVE, isTradable = true)
+            coEvery { reconcile(USER_WALLET_ID) } returnsMany listOf(
+                active.right(),
+                PolymarketWalletError.Network.left(),
+            )
+            val service = service()
+            backgroundScope.launch { service.observe(USER_WALLET_ID).collect() }
+            runCurrent()
+
+            // Act
+            service.observeRefreshed(USER_WALLET_ID).test {
+                // Assert
+                assertThat(awaitItem()).isEqualTo(active.right())
+                coVerify(exactly = 2) { reconcile(USER_WALLET_ID) }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `GIVEN a loaded wallet WHEN a refresh fails THEN the error is not emitted and the last state is kept`() =
         runTest {
             // Arrange

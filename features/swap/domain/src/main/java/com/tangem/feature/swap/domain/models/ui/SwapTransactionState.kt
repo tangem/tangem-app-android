@@ -57,8 +57,6 @@ sealed class SwapTransactionState {
             get() = swapData.transaction as ExpressTransactionModel.CEX
     }
 
-    data object DemoMode : SwapTransactionState()
-
     sealed class Error : SwapTransactionState() {
         data class TransactionError(val error: SendTransactionError?) : Error()
 

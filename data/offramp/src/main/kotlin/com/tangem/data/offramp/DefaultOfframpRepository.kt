@@ -4,8 +4,6 @@ import android.net.Uri
 import android.util.Base64
 import androidx.datastore.core.DataStore
 import com.tangem.blockchainsdk.utils.toBlockchain
-import com.tangem.common.services.Result
-import com.tangem.common.services.performRequest
 import com.tangem.core.ui.theme.AppThemeModeHolder
 import com.tangem.data.offramp.converter.PendingOfframpEntryConverter
 import com.tangem.data.offramp.model.PendingOfframpEntry
@@ -57,22 +55,16 @@ internal class DefaultOfframpRepository(
             initializationStatus.value = lceLoading()
 
             performRequest {
-                val userStatus = when (val result = performRequest { api.getUserStatus(credentials.apiKey) }) {
-                    is Result.Failure -> {
-                        TangemLogger.e("Failed to load user status", result.error)
-                        initializationStatus.value = result.error.lceError()
-                        return@performRequest
-                    }
-                    is Result.Success -> result.data
+                val userStatus = performRequest { api.getUserStatus(credentials.apiKey) }.getOrElse { error ->
+                    TangemLogger.e("Failed to load user status", error)
+                    initializationStatus.value = error.lceError()
+                    return@performRequest
                 }
 
-                val currencies = when (val result = performRequest { api.getCurrencies(credentials.apiKey) }) {
-                    is Result.Failure -> {
-                        TangemLogger.e("Failed to load currencies", result.error)
-                        initializationStatus.value = result.error.lceError()
-                        return@performRequest
-                    }
-                    is Result.Success -> result.data
+                val currencies = performRequest { api.getCurrencies(credentials.apiKey) }.getOrElse { error ->
+                    TangemLogger.e("Failed to load currencies", error)
+                    initializationStatus.value = error.lceError()
+                    return@performRequest
                 }
 
                 val currenciesToSell = currencies

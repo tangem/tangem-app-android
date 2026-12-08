@@ -139,6 +139,7 @@ internal class PolymarketMainComponentTest {
                     router = router,
                     dispatchers = TestingCoroutineDispatcherProvider(),
                     loader = positionsPreviewLoader,
+                    getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(false) },
                 )
             },
         )
@@ -181,6 +182,7 @@ internal class PolymarketMainComponentTest {
         fastTradingBannerFactory = FakeFastTradingBanner().factory(TestingCoroutineDispatcherProvider()),
         remoteOnboardingStory = mockk { coEvery { load() } returns false },
         analyticsEventHandler = mockk(relaxed = true),
+        getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(false) },
         polymarketFeatureToggles = mockk {
             every { isPolymarketPhaseTwoEnabled } returns false
             every { isPolymarketSportsEnabled } returns false

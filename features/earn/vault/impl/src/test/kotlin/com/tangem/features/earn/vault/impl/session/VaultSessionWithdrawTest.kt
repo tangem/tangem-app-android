@@ -1,5 +1,8 @@
 package com.tangem.features.earn.vault.impl.session
 
+import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
+import io.mockk.clearMocks
+import io.mockk.coVerifyOrder
 import kotlinx.coroutines.flow.first
 import io.mockk.verifyOrder
 import io.mockk.verify
@@ -127,7 +130,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             batch = queued,
             transactions = withdrawSteps,
             preparedAt = now,
-            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD),
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD, isQueued = true),
         )
         assertThat(actual).isEqualTo(Either.Right(expected))
     }
@@ -152,7 +155,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         )
         assertThat(actual.notice).isNull()
         assertThat(actual.withdrawal)
-            .isEqualTo(VaultWithdrawalInfo(expectedBy = null, fee = fee, period = INSTANT_PERIOD))
+            .isEqualTo(VaultWithdrawalInfo(expectedBy = null, fee = fee, period = INSTANT_PERIOD, isQueued = true))
     }
 
     @Test
@@ -210,7 +213,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             isEstimate = true,
             batch = queued,
             preparedAt = plan.preparedAt + 61.seconds,
-            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD),
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = QUEUED_PERIOD, isQueued = true),
         )
         assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
     }
@@ -248,7 +251,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
                 wrappedList(LONGER_HOURS),
             ),
             preparedAt = plan.preparedAt + 61.seconds,
-            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = longerPeriod),
+            withdrawal = VaultWithdrawalInfo(expectedBy = null, fee = fee, period = longerPeriod, isQueued = true),
         )
         assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
     }
@@ -455,6 +458,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         // Arrange
         val session = createSession()
         val verified = verifiedPlan(session)
+        clearMocks(vaultFetcher, answers = false)
         coEvery { sender.send(userWallet, currency.network, instantBatch, withdrawSteps) } returns Either.Right(
             listOf(
                 VaultSentTransaction(type = EarnVaultStepType.REDEEM, txHash = "0xredeem"),
@@ -476,7 +480,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
                 instantWithdrawingResult(),
             ),
         ).inOrder()
-        coVerify(exactly = 1) { vaultFetcher(any()) }
+        coVerify(exactly = 0) { vaultFetcher(any()) }
     }
 
     @Test
@@ -781,6 +785,34 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
                 reason = resourceReference(R.string.earn_vault_withdrawals_paused),
             ),
         )
+    }
+
+    @Test
+    fun `GIVEN withdraw WHEN max amount THEN positions refreshed before the state is read`() = runTest {
+        // Arrange
+        givenState(withdrawState)
+
+        // Act
+        createSession().maxAmount(withdraw)
+
+        // Assert
+        coVerifyOrder {
+            vaultFetcher(VaultFetcher.Params(userWalletId = userWallet.walletId, currency = currency))
+            vaultSupplier(userWallet.walletId)
+        }
+    }
+
+    @Test
+    fun `GIVEN refresh fails WHEN withdraw max amount THEN last known balance`() = runTest {
+        // Arrange
+        givenState(withdrawState)
+        coEvery { vaultFetcher(any()) } returns Either.Left(IllegalStateException("offline"))
+
+        // Act
+        val actual = createSession().maxAmount(withdraw)
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Right(positionBalance))
     }
 
     @Nested

@@ -9,6 +9,7 @@ import arrow.core.raise.ensureNotNull
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -48,10 +49,12 @@ import com.tangem.features.earn.product.api.session.Withdraw
 import com.tangem.features.earn.vault.impl.analytics.vaultAnalytics
 import com.tangem.features.earn.vault.impl.product.VAULT_TIMEOUT
 import com.tangem.features.earn.vault.impl.product.VaultMinDeposit
+import com.tangem.features.earn.vault.impl.product.VaultTexts
 import com.tangem.features.earn.vault.impl.product.depositBlockOf
 import com.tangem.features.earn.vault.impl.product.unwrapBlockOf
 import com.tangem.features.earn.vault.impl.product.vaultHowItWorks
 import com.tangem.features.earn.vault.impl.product.vaultMarketKey
+import com.tangem.features.earn.vault.impl.product.vaultName
 import com.tangem.features.earn.vault.impl.product.withdrawBlockOf
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
@@ -156,6 +159,7 @@ internal class VaultSession @AssistedInject constructor(
 
     override suspend fun maxAmount(action: EarnFlowAction): Either<EarnSessionError, BigDecimal> = either {
         ensure(toggles.isGauntletVaultEnabled) { EarnSessionError.Failed() }
+        refreshBeforeWithdrawal(action)
         val state = ensureNotNull(currentState()) { EarnSessionError.Failed() }
         val max = when (action) {
             is Deposit -> state.balance
@@ -246,6 +250,8 @@ internal class VaultSession @AssistedInject constructor(
     }
 
     override suspend fun howItWorks(): EarnHowItWorks? = currentState()?.market?.let(::vaultHowItWorks)
+
+    override suspend fun title(): TextReference? = currentState()?.let { VaultTexts.vaultTitle(it.vaultName) }
 
     private suspend fun recheck(plan: VaultPlan): Either<EarnSessionError, EarnVerification> = either {
         ensure(toggles.isGauntletVaultEnabled) { EarnSessionError.Failed() }
@@ -385,7 +391,7 @@ internal class VaultSession @AssistedInject constructor(
         plan.withdrawal?.let { sentWithdrawals[hash] = it }
         emit(EarnSigningStep.Sent(ref))
         analyticsEventHandler.sendTxSent(vaultAnalytics(params), tx)
-        refreshPositions()
+        // No refresh here: the backend counts the operation only later, and the tracker refreshes once it settles
         emit(EarnSigningStep.Done(ref, result()))
     }
 
@@ -399,9 +405,17 @@ internal class VaultSession @AssistedInject constructor(
         analytics = tx,
     )
 
+    /**
+     * The withdrawal flow reads the max once, as it opens: the cached position may be minutes old by then. Later reads
+     * reuse what this refresh stored instead of bypassing the backend cache on every prepare
+     */
+    private suspend fun refreshBeforeWithdrawal(action: EarnFlowAction) {
+        if (action is Withdraw) refreshPositions()
+    }
+
     private suspend fun refreshPositions() {
         vaultFetcher(VaultFetcher.Params(userWalletId = params.userWalletId, currency = params.currency))
-            .onLeft { TangemLogger.e("Vault refresh after sending failed", it) }
+            .onLeft { TangemLogger.e("Vault positions refresh failed", it) }
     }
 
     private suspend fun currentState(): VaultMarketState? {

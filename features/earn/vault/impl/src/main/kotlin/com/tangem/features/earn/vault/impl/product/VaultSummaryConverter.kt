@@ -4,7 +4,6 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.models.StatusSource
@@ -59,14 +58,14 @@ internal class VaultSummaryConverter @Inject constructor(
             } else {
                 EarnNavigationAction.OpenPicker
             },
-            title = stringReference(market.name),
-            card = EarnProductCard(label = cardLabel(market), withdrawals = cardWithdrawals(market)),
+            title = VaultTexts.vaultTitle(state.vaultName),
+            card = EarnProductCard(label = cardLabel(state.vaultName), withdrawals = cardWithdrawals(market)),
         )
     }
 
-    private fun cardLabel(market: EarnVaultMarket): TextReference = resourceReference(
+    private fun cardLabel(vaultName: String): TextReference = resourceReference(
         id = R.string.earn_yield_picker_card_vault_label,
-        formatArgs = wrappedList(market.name.removePrefix("${market.token.symbol} ")),
+        formatArgs = wrappedList(vaultName),
     )
 
     private fun cardWithdrawals(market: EarnVaultMarket): TextReference {

@@ -8,6 +8,11 @@ sealed class PortfolioOrganizeTokensAnalyticsEvent(
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent("Portfolio / Organize Tokens", event, params) {
 
+    sealed class OrganizeSortType(val value: String) {
+        data object ByBalance : OrganizeSortType("By Balance")
+        data object Manually : OrganizeSortType("Manually")
+    }
+
     class ScreenOpened : PortfolioOrganizeTokensAnalyticsEvent("Organize Tokens Screen Opened")
 
     class ByBalance : PortfolioOrganizeTokensAnalyticsEvent("Button - By Balance")
@@ -16,7 +21,7 @@ sealed class PortfolioOrganizeTokensAnalyticsEvent(
 
     class Apply(
         grouping: AnalyticsParam.OnOffState,
-        organizeSortType: AnalyticsParam.OrganizeSortType,
+        organizeSortType: OrganizeSortType,
     ) : PortfolioOrganizeTokensAnalyticsEvent(
         "Button - Apply",
         params = mapOf(

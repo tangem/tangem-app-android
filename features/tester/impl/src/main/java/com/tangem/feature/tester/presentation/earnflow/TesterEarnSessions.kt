@@ -106,7 +106,7 @@ internal object TesterEarnProducts {
     )
 }
 
-private val TESTER_LEGAL = EarnLegal(
+private val TESTER_LEGAL = EarnLegal.Documents(
     termsOfUseUrl = "https://tangem.com/tangem_tos.html",
     privacyPolicyUrl = "https://tangem.com/privacy-policy.html",
 )

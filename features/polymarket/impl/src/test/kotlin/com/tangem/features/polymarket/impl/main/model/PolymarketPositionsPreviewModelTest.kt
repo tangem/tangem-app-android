@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.main.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
@@ -22,6 +23,8 @@ import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -31,6 +34,10 @@ internal class PolymarketPositionsPreviewModelTest {
     private val router: Router = mockk(relaxed = true)
     private val loader: PolymarketPositionsPreviewLoader = mockk(relaxed = true)
     private val loaderState = MutableStateFlow<PolymarketPositionsPreviewUM>(PolymarketPositionsPreviewUM.Loading)
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PolymarketPositionsPreviewModelTest.isBalanceHidden
+    }
     private var blocksRefresh = PolymarketMainBlocksRefresh()
 
     private var model: PolymarketPositionsPreviewModel? = null
@@ -61,6 +68,22 @@ internal class PolymarketPositionsPreviewModelTest {
     }
 
     @Test
+    fun `GIVEN loaded positions WHEN the user hides balances THEN the preview is marked hidden`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        loaderState.value = PolymarketPositionsPreviewUM.Content(positions = persistentListOf())
+        runCurrent()
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(model.uiState.value)
+            .isEqualTo(PolymarketPositionsPreviewUM.Content(positions = persistentListOf(), isBalanceHidden = true))
+    }
+
+    @Test
     fun `GIVEN an empty preview WHEN Finished tapped THEN history remains reachable`() = runTest {
         // Arrange
         val model = createModel(testScope = this)
@@ -81,6 +104,7 @@ internal class PolymarketPositionsPreviewModelTest {
 
             // Act
             loaderState.value = positions
+            runCurrent()
             model.onResume()
             model.onPause()
 
@@ -149,6 +173,7 @@ internal class PolymarketPositionsPreviewModelTest {
         router = router,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         loader = loader,
+        getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
     ).also { model = it }
 
     private companion object {
