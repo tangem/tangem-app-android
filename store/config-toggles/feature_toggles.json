@@ -74,5 +74,9 @@
     {
         "name": "AND_20133_DEVICE_KEY_MIGRATION_ENABLED",
         "version": "6.12"
+    },
+    {
+        "name": "AND_19990_USER_TOKENS_V2_ENABLED",
+        "version": "6.13"
     }
 ]

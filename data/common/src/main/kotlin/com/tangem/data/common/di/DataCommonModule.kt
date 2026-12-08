@@ -1,6 +1,7 @@
 package com.tangem.data.common.di
 
 import com.tangem.blockchainsdk.utils.ExcludedBlockchains
+import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.data.common.account.SupportedAccountTypes
 import com.tangem.data.common.account.WalletAccountsFetcher
 import com.tangem.data.common.cache.etag.DefaultETagsStore
@@ -81,6 +82,7 @@ internal object DataCommonModule {
         walletAccountsETags: WalletAccountsETags,
         walletTokensLocalStore: WalletTokensLocalStore,
         supportedAccountTypes: SupportedAccountTypes,
+        userTokensFeatureToggles: UserTokensFeatureToggles,
     ): UserTokensSaver {
         return UserTokensSaver(
             tangemTechApi = tangemTechApi,
@@ -94,7 +96,14 @@ internal object DataCommonModule {
             walletAccountsETags = walletAccountsETags,
             walletTokensLocalStore = walletTokensLocalStore,
             supportedAccountTypes = supportedAccountTypes,
+            userTokensFeatureToggles = userTokensFeatureToggles,
         )
+    }
+
+    @Provides
+    @Singleton
+    fun provideUserTokensFeatureToggles(featureTogglesManager: FeatureTogglesManager): UserTokensFeatureToggles {
+        return DefaultUserTokensFeatureToggles(featureTogglesManager = featureTogglesManager)
     }
 
     @Provides
