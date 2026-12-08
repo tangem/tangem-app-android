@@ -39,6 +39,7 @@ import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.Not
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.models.tangempay.TangemPayProduct
+import com.tangem.domain.models.tangempay.tangemPayProduct
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.KycAdditionalInfoAccount
 import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
@@ -100,6 +101,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         onTxHistoryReload = ::onTxHistoryReload,
         onRenewSession = ::onRenewSession,
         onProvideKycInformationClick = ::onProvideKycInformationClick,
+        accountCurrency = params.currency,
         isColdWallet = getUserWalletUseCase(params.userWalletId).getOrNull()?.isColdWallet == true,
     )
     val uiState: StateFlow<MoneyAccountDetailsUM>
@@ -236,7 +238,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         bottomSheetNavigation.activate(
             MoneyAccountDetailsNavigation.AddFundsOptions(
                 depositAddress = account.balance?.depositAddress,
-                product = TangemPayProduct.BANKING_ACCOUNT,
+                product = params.currency.tangemPayProduct,
             ),
         )
     }
