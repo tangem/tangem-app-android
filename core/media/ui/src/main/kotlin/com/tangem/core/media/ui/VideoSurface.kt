@@ -59,10 +59,7 @@ fun VideoSurface(
 }
 
 enum class VideoSurfaceType {
-    /** Cheapest, but a hole in the window: it ignores the alpha, transforms and clip of the content around it. */
     SurfaceView,
-
-    /** Composed like any other view, so it moves, fades and clips with the content around it. */
     TextureView,
 }
 
