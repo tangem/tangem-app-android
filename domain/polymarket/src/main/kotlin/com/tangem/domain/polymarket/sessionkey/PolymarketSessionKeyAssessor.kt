@@ -24,6 +24,9 @@ object PolymarketSessionKeyAssessor {
     fun renewDueFrom(sessionKey: PolymarketSessionKey): Instant? =
         sessionKey.renewAfter ?: sessionKey.validUntil?.minus(RENEWAL_FALLBACK_WINDOW)
 
+    fun isOutOfSync(sessionKey: PolymarketSessionKey, missingOnExchange: Set<String>): Boolean =
+        sessionKey.address in missingOnExchange || !sessionKey.scopes.areTradingScopes()
+
     fun assess(snapshot: PolymarketSessionKeySnapshot): PolymarketSessionKeyAssessment {
         val reconciliation = reconcile(snapshot)
         return PolymarketSessionKeyAssessment(
