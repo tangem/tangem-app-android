@@ -23,6 +23,7 @@ import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.deeplink.TangemPayOnboardDeepLinkHandler
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.welcome.WelcomeFeatureEntry
+import com.tangem.tap.routing.utils.validatedQueryParams
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -46,7 +47,7 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val clearAppsFlyerDeeplinkUseCase: ClearAppsFlyerDeeplinkUseCase,
     private val tangemPayOnboardDeepLinkHandler: TangemPayOnboardDeepLinkHandler,
-    private val pendingPredictionsDeeplink: PendingPredictionsDeeplink,
+    private val pendingDeeplink: PendingAppsFlyerDeeplink,
     private val deepLinkHandlerRegistry: DeepLinkHandlerRegistry,
 ) {
 
@@ -75,12 +76,12 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
             .launchIn(scope)
 
         combine(
-            pendingPredictionsDeeplink.isPending,
+            pendingDeeplink.uri,
             currentRoute.distinctUntilChanged(),
-        ) { isPending, route -> isPending to route }
-            .onEach { (isPending, route) ->
-                if (isPending && isMainScreenReady(route, router) && pendingPredictionsDeeplink.consume()) {
-                    dispatchPredictions(scope, router)
+        ) { deeplink, route -> deeplink to route }
+            .onEach { (deeplink, route) ->
+                if (deeplink != null && isMainScreenReady(route, router) && pendingDeeplink.consume(deeplink)) {
+                    dispatchPending(deeplink, scope, router)
                 }
             }
             .launchIn(scope)
@@ -90,20 +91,20 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
         return route != null && !isNavigationBlocked(route) && router.contains(WalletFeatureEntry)
     }
 
-    private fun dispatchPredictions(scope: CoroutineScope, router: Router) {
-        val uri = PREDICTIONS_DEEPLINK.toUri()
+    private fun dispatchPending(deeplink: String, scope: CoroutineScope, router: Router) {
+        val uri = deeplink.toUri()
         val handler = deepLinkHandlerRegistry.find(uri)
 
         if (handler == null) {
-            TangemLogger.i("[Predictions] No enabled handler, dropping AppsFlyer predictions deep link")
+            TangemLogger.i("No enabled handler, dropping AppsFlyer deep link: $deeplink")
             return
         }
 
-        TangemLogger.i("[Predictions] Dispatching AppsFlyer predictions deep link")
+        TangemLogger.i("Dispatching AppsFlyer deep link: $deeplink")
         handler.handle(
             request = DeepLinkRequest(
                 uri = uri,
-                queryParams = emptyMap(),
+                queryParams = uri.validatedQueryParams(),
                 scope = scope,
                 isFromOnNewIntent = false,
                 router = router,
@@ -264,5 +265,3 @@ private const val TANGEM_PAY_ONBOARD_DEEPLINK = TangemPayOnboardDeepLinkHandler.
 internal fun isSupportedDeferredDeeplink(uri: String): Boolean = uri == TANGEM_PAY_ONBOARD_DEEPLINK ||
     uri.startsWith("$TANGEM_PAY_ONBOARD_DEEPLINK?") ||
     uri.startsWith("$TANGEM_PAY_ONBOARD_DEEPLINK/")
-
-private const val PREDICTIONS_DEEPLINK = "tangem://predictions"
