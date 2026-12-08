@@ -50,11 +50,10 @@ internal class TokenActionsHandlerUnavailabilityTest {
         currentAppCurrency = Provider { mockk(relaxed = true) },
         onHandleQuickAction = { handled, _ -> handledActions.add(handled) },
         coroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
-        isDemoCardUseCase = mockk(relaxed = true),
+        demoModeGuard = mockk(relaxed = true),
         backupErrorWarningSender = mockk {
             every { forWallet(any(), any(), any(), any(), any()) } answers { lastArg<() -> Unit>().invoke() }
         },
-        messageSender = mockk(relaxed = true),
     )
 
     private val currency: CryptoCurrency = MockCryptoCurrencyFactory().ethereum

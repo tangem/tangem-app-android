@@ -13,6 +13,22 @@ internal sealed class CustomTokenAnalyticsEvent(
     params = params,
 ) {
 
+    enum class Validation(val value: String) {
+
+        OK(value = "Ok"),
+        ERROR(value = "Error"),
+        ;
+
+        companion object {
+
+            fun from(isValid: Boolean): String {
+                val status = if (isValid) OK else ERROR
+
+                return status.value
+            }
+        }
+    }
+
     class ScreenOpened(source: ManageTokensSource) : CustomTokenAnalyticsEvent(
         event = "Custom Token Screen Opened",
         params = mapOf(AnalyticsParam.Key.SOURCE to source.analyticsName),
@@ -26,7 +42,7 @@ internal sealed class CustomTokenAnalyticsEvent(
         event = "Custom Token Was Added",
         params = mapOf(
             AnalyticsParam.Key.TOKEN_PARAM to currencySymbol,
-            AnalyticsParam.Key.DERIVATION to derivationPath,
+            DERIVATION to derivationPath,
             AnalyticsParam.Key.SOURCE to source.analyticsName,
         ),
     )
@@ -39,7 +55,7 @@ internal sealed class CustomTokenAnalyticsEvent(
         event = "Button - Add Token To Another Account",
         params = mapOf(
             AnalyticsParam.Key.TOKEN_PARAM to currencySymbol,
-            AnalyticsParam.Key.DERIVATION to derivationPath,
+            DERIVATION to derivationPath,
         ),
     )
 
@@ -54,7 +70,7 @@ internal sealed class CustomTokenAnalyticsEvent(
     class DerivationSelected(derivationName: String, source: ManageTokensSource) : CustomTokenAnalyticsEvent(
         event = "Custom Token Derivation Selected",
         params = mapOf(
-            AnalyticsParam.Key.DERIVATION to derivationName,
+            DERIVATION to derivationName,
             AnalyticsParam.Key.SOURCE to source.analyticsName,
         ),
     )
@@ -62,7 +78,7 @@ internal sealed class CustomTokenAnalyticsEvent(
     class Address(isValid: Boolean, source: ManageTokensSource) : CustomTokenAnalyticsEvent(
         event = "Custom Token Address",
         params = mapOf(
-            AnalyticsParam.Key.VALIDATION to AnalyticsParam.Validation.from(isValid),
+            AnalyticsParam.Key.VALIDATION to Validation.from(isValid),
             AnalyticsParam.Key.SOURCE to source.analyticsName,
         ),
     )
@@ -87,3 +103,5 @@ internal sealed class CustomTokenAnalyticsEvent(
         params = mapOf(AnalyticsParam.Key.SOURCE to source.analyticsName),
     )
 }
+
+private const val DERIVATION = "Derivation"

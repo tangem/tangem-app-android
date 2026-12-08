@@ -214,11 +214,14 @@ class TangemColors3 internal constructor(
         class Transparent internal constructor(
             primary: Color,
             secondary: Color,
+            fullscreen: Color,
             val onMaterial: OnMaterial,
         ) {
             var primary by mutableStateOf(primary)
                 private set
             var secondary by mutableStateOf(secondary)
+                private set
+            var fullscreen by mutableStateOf(fullscreen)
                 private set
 
             @Stable
@@ -240,6 +243,7 @@ class TangemColors3 internal constructor(
             fun update(other: Transparent) {
                 primary = other.primary
                 secondary = other.secondary
+                fullscreen = other.fullscreen
                 onMaterial.update(other.onMaterial)
             }
         }

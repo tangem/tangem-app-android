@@ -73,6 +73,7 @@ internal class DefaultPortfolioFetcher @AssistedInject constructor(
     private fun List<UserWallet>.filterWallets(mode: Mode): List<UserWallet> = when (mode) {
         is Mode.All -> filter { wallet -> !mode.isOnlyMultiCurrency || wallet.isMultiCurrency }
         is Mode.Wallet -> filter { wallet -> wallet.walletId == mode.walletId }
+        is Mode.Wallets -> filter { wallet -> wallet.walletId in mode.walletIds }
     }
 
     private fun balancesForWallets(wallets: List<UserWallet>): Flow<Map<UserWalletId, PortfolioBalance>> {

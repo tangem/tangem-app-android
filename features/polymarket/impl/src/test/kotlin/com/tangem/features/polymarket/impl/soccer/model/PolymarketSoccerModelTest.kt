@@ -539,6 +539,133 @@ internal class PolymarketSoccerModelTest {
         model.onDestroy()
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN held positions WHEN sports toggle varies THEN my bets follow it`(sports: Boolean) = runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel(sports = sports)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(content().myBets != null).isEqualTo(sports)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the my bets sheet open WHEN dismissed THEN the sheet closes`() = runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel()
+        model.onResume()
+        runCurrent()
+        model.onMyBetsClick()
+
+        // Act
+        model.onMyBetsDismiss()
+
+        // Assert
+        assertThat(content().myBets?.isSheetShown).isFalse()
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN the my bets sheet open WHEN cashed out and dismissed THEN the sale opens once after the dismissal`(
+        fastOrders: Boolean,
+    ) = runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel(fastOrders = fastOrders)
+        model.onResume()
+        runCurrent()
+        model.onMyBetsClick()
+        val bet = content().myBets!!.groups.single().bets.single()
+
+        // Act
+        model.onCashOutClick(bet)
+        model.onMyBetsDismiss()
+        model.onMyBetsDismiss()
+
+        // Assert
+        if (fastOrders) {
+            assertThat(quickOrders?.configuration?.order).isEqualTo(
+                PlacePredictionComponent.Params.Sell(
+                    userWalletId = wallet,
+                    positionId = HOME_POSITION,
+                    marketId = "left",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                ),
+            )
+        } else {
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = HOME_POSITION,
+                        marketId = "left",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    ),
+                )
+            }
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a cash out closing the my bets sheet WHEN tapped again before dismissal THEN sale opens once`() =
+        runTest {
+            // Arrange
+            heldOnHome()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+            model.onMyBetsClick()
+            val bet = content().myBets!!.groups.single().bets.single()
+
+            // Act
+            model.onCashOutClick(bet)
+            model.onCashOutClick(bet)
+            model.onMyBetsDismiss()
+            advanceTimeBy(1_001)
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = HOME_POSITION,
+                        marketId = "left",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN a cash out closing the my bets sheet WHEN screen pauses before dismissal THEN sale does not open`() =
+        runTest {
+            // Arrange
+            heldOnHome()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+            model.onMyBetsClick()
+            model.onCashOutClick(content().myBets!!.groups.single().bets.single())
+
+            // Act
+            model.onPause()
+            advanceTimeBy(1_001)
+
+            // Assert
+            verify(exactly = 0) { router.push(ofType<PolymarketRoute.ClosePosition>()) }
+            model.onDestroy()
+        }
+
     @Test
     fun `GIVEN a held spread outcome WHEN cashed out THEN the sale screen gets the card presentation`() = runTest {
         // Arrange
@@ -595,6 +722,131 @@ internal class PolymarketSoccerModelTest {
                 ),
             )
         }
+
+    @Test
+    fun `GIVEN a cash out from the my bets sheet WHEN the dismissal never comes THEN the sale opens once after the timeout`() =
+        runTest {
+            // Arrange
+            heldOnHome()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+            model.onMyBetsClick()
+            model.onCashOutClick(content().myBets!!.groups.single().bets.single())
+
+            // Act
+            advanceTimeBy(1_001)
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = HOME_POSITION,
+                        marketId = "left",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN a cash out run by the timeout WHEN the late dismissal comes THEN the sale is not opened again`() =
+        runTest {
+            // Arrange
+            heldOnHome()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+            model.onMyBetsClick()
+            model.onCashOutClick(content().myBets!!.groups.single().bets.single())
+            advanceTimeBy(1_001)
+
+            // Act
+            model.onMyBetsDismiss()
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = HOME_POSITION,
+                        marketId = "left",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN a cash out from the my bets sheet WHEN the sheet reopens before the dismissal THEN the sale is dropped`() =
+        runTest {
+            // Arrange
+            heldOnHome()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+            model.onMyBetsClick()
+            model.onCashOutClick(content().myBets!!.groups.single().bets.single())
+
+            // Act
+            model.onMyBetsClick()
+            advanceTimeBy(1_001)
+
+            // Assert
+            assertThat(content().myBets?.isSheetShown).isTrue()
+            verify(exactly = 0) { router.push(ofType<PolymarketRoute.ClosePosition>()) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN the my bets sheet open WHEN held positions empty and come back THEN the sheet closes and stays closed`() =
+        runTest {
+            // Arrange
+            heldOnHome()
+            val held = heldPositions.value
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+            model.onMyBetsClick()
+
+            // Act
+            heldPositions.value = PolymarketHeldPositions()
+            runCurrent()
+            val afterEmpty = content().myBets
+            heldPositions.value = held
+            runCurrent()
+
+            // Assert
+            assertThat(afterEmpty).isNull()
+            assertThat(content().myBets?.isSheetShown).isFalse()
+            model.onDestroy()
+        }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN the my bets sheet open WHEN cashed out THEN the sheet closes and the sale waits for the dismissal`(
+        fastOrders: Boolean,
+    ) = runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel(fastOrders = fastOrders)
+        model.onResume()
+        runCurrent()
+        model.onMyBetsClick()
+
+        // Act
+        model.onCashOutClick(content().myBets!!.groups.single().bets.single())
+        runCurrent()
+
+        // Assert
+        assertThat(content().myBets?.isSheetShown).isFalse()
+        assertThat(quickOrders?.configuration).isNull()
+        verify(exactly = 0) { router.push(ofType<PolymarketRoute.ClosePosition>()) }
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN a held outcome WHEN the tracker holds another one pending THEN that one is confirming`() = runTest {
@@ -1199,6 +1451,7 @@ internal class PolymarketSoccerModelTest {
         fastOrders: Boolean = false,
         analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
         isAnalyticsOpenedReported: Boolean = false,
+        sports: Boolean = true,
     ): PolymarketSoccerModel = PolymarketSoccerModel(
         paramsContainer = MutableParamsContainer(
             PolymarketSoccerComponent.Params(
@@ -1227,6 +1480,7 @@ internal class PolymarketSoccerModelTest {
             every { isPolymarketSoccerMatchEnabled } returns (enabled && isSoccer)
             every { isPolymarketAmericanFootballMatchEnabled } returns (enabled && !isSoccer)
             every { isPolymarketFastOrdersEnabled } returns fastOrders
+            every { isPolymarketSportsEnabled } returns sports
         },
         analyticsEventHandler = analyticsEventHandler,
     ).also {

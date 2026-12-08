@@ -186,6 +186,21 @@ internal class DefaultVaultProducerTest {
     }
 
     @Test
+    fun `GIVEN market in unavailable with last known item WHEN produce THEN Unknown with that item`() = runTest {
+        // Arrange
+        val position = createPosition(isStale = true, isEarnedStale = true)
+        repository.positionsOnUpdate = mapOf(
+            ADDRESS to EarnVaultPositions(items = listOf(position), unavailable = setOf(ethMarket.id)),
+        )
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ONLY_CACHE }
+
+        // Assert
+        assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Unknown(last = position), StatusSource.ONLY_CACHE))
+    }
+
+    @Test
     fun `GIVEN positions without market item WHEN produce THEN None`() = runTest {
         // Arrange
         repository.positionsOnUpdate = mapOf(ADDRESS to positions())

@@ -37,6 +37,9 @@ class GetAvailableFeeTokensUseCase(
      * native balance cannot cover it, the native coin is reported as not enough for the fee — paying with
      * it would fail anyway. It is still offered normally when no token can pay the fee either.
      *
+     * @param hiddenFeeTokenId token this transaction can't take its fee from, although gasless could otherwise charge
+     * it — e.g. a token entered into Yield Mode whose module can't leave the fee on the wallet. It is not offered.
+     *
      * @return the offered currencies, the native one first, along with those that cannot cover the fee
      */
     suspend operator fun invoke(
@@ -44,6 +47,7 @@ class GetAvailableFeeTokensUseCase(
         network: Network,
         sentCurrencyStatus: CryptoCurrencyStatus,
         nativeFeeAmount: BigDecimal? = null,
+        hiddenFeeTokenId: CryptoCurrency.ID? = null,
     ): Either<GetFeeError, AvailableFeeTokens> {
         return either {
             catch(
@@ -97,13 +101,15 @@ class GetAvailableFeeTokensUseCase(
                     }
 
                     if (nonPortfolioStatuses.isNotEmpty()) {
-                        return@either AvailableFeeTokens(tokens = getGaslessTokens(network, nonPortfolioStatuses))
+                        return@either AvailableFeeTokens(
+                            tokens = getGaslessTokens(network, nonPortfolioStatuses, hiddenFeeTokenId),
+                        )
                     }
 
                     buildFeeTokens(
                         nativeCurrencyStatus = nativeCurrencyStatus,
                         nativeFeeAmount = nativeFeeAmount,
-                        tokens = getGaslessTokens(network, userCurrenciesStatuses),
+                        tokens = getGaslessTokens(network, userCurrenciesStatuses, hiddenFeeTokenId),
                     )
                 },
                 catch = {
@@ -133,6 +139,7 @@ class GetAvailableFeeTokensUseCase(
     private suspend fun getGaslessTokens(
         network: Network,
         userCurrenciesStatuses: List<CryptoCurrencyStatus>,
+        hiddenFeeTokenId: CryptoCurrency.ID?,
     ): List<CryptoCurrencyStatus> {
         val supportedGaslessTokens = gaslessTransactionRepository.getSupportedTokens(network)
             .mapNotNull {
@@ -140,7 +147,7 @@ class GetAvailableFeeTokensUseCase(
             }.toSet()
         return userCurrenciesStatuses
             .asSequence()
-            .filter { it.currency.network.id == network.id }
+            .filter { it.currency.network.id == network.id && it.currency.id != hiddenFeeTokenId }
             .filter { currencyStatus ->
                 val token = currencyStatus.currency
                 token is CryptoCurrency.Token && supportedGaslessTokens.contains(token.contractAddress.lowercase())

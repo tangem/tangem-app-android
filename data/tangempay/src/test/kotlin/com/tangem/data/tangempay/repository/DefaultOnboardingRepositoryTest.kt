@@ -15,6 +15,7 @@ import com.tangem.data.tangempay.store.DefaultTangemPayKycStore
 import com.tangem.data.tangempay.store.TangemPayStorage
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayProduct
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
@@ -31,6 +32,8 @@ import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.repository.TangemPayKycStore
 import com.tangem.domain.wallets.derivations.DerivationsRepository
+import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
 import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
 import com.tangem.spend.datasource.tangempay.TangemPayApi
@@ -50,6 +53,7 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -73,6 +77,7 @@ internal class DefaultOnboardingRepositoryTest {
     private val ordersStore: OrdersStore = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
     private val derivationsRepository: DerivationsRepository = mockk(relaxed = true)
+    private val authDataSource: TangemPayAuthDataSource = mockk()
     private val kycStore = DefaultTangemPayKycStore(
         prefs = createAppPreferencesStore(
             dispatchers = TestingCoroutineDispatcherProvider(),
@@ -88,7 +93,7 @@ internal class DefaultOnboardingRepositoryTest {
         tangemPayApi = tangemPayApi,
         requestHelper = requestHelper,
         tangemPayStorage = tangemPayStorage,
-        authDataSource = mockk(relaxed = true),
+        authDataSource = authDataSource,
         cardFrozenStateStore = mockk(relaxed = true),
         userWalletsListRepository = mockk(relaxed = true),
         paymentAccountStatusStore = mockk(relaxed = true),
@@ -114,6 +119,7 @@ internal class DefaultOnboardingRepositoryTest {
             ordersStore,
             analytics,
             derivationsRepository,
+            authDataSource,
         )
 
         coEvery {
@@ -160,6 +166,81 @@ internal class DefaultOnboardingRepositoryTest {
                     tangemPayStorage.storeAuthTokens(WALLET_ADDRESS, authTokens)
                 }
             }
+    }
+
+    @Nested
+    inner class ProduceHotInitialData {
+
+        private val hotWallet: UserWallet.Hot = mockk {
+            every { walletId } returns USER_WALLET_ID
+        }
+        private val unlockHotWallet: UnlockHotWallet = mockk()
+
+        @Test
+        fun `GIVEN data produced with the given unlock WHEN produceHotInitialData THEN Right AND data stored for the wallet`() =
+            runTest {
+                // Arrange
+                val authTokens: TangemPayAuthTokens = mockk()
+                val moneyAccountKeys = mapOf(ByteArrayKey(byteArrayOf(1)) to ExtendedPublicKeysMap(emptyMap()))
+                val initialData = TangemPayInitialData(
+                    initialCredentials = TangemPayInitialCredentials(
+                        customerWalletAddress = WALLET_ADDRESS,
+                        authTokens = authTokens,
+                    ),
+                    moneyAccountDerivedKeys = moneyAccountKeys,
+                )
+                coEvery { authDataSource.produceHotInitialData(hotWallet, unlockHotWallet) } returns
+                    initialData.right()
+
+                // Act
+                val actual = repository.produceHotInitialData(hotWallet = hotWallet, unlockHotWallet = unlockHotWallet)
+
+                // Assert
+                assertThat(actual).isEqualTo(Unit.right())
+                coVerifyOrder {
+                    derivationsRepository.storeDerivedKeys(USER_WALLET_ID, moneyAccountKeys)
+                    tangemPayStorage.storeCheckCustomerWalletResult(USER_WALLET_ID, true)
+                    tangemPayStorage.storeAuthTokens(WALLET_ADDRESS, authTokens)
+                }
+            }
+
+        @Test
+        fun `GIVEN data cannot be produced WHEN produceHotInitialData THEN source error returned AND nothing stored`() =
+            runTest {
+                // Arrange
+                val error = IllegalStateException("unlock")
+                coEvery { authDataSource.produceHotInitialData(hotWallet, unlockHotWallet) } returns error.left()
+
+                // Act
+                val actual = repository.produceHotInitialData(hotWallet = hotWallet, unlockHotWallet = unlockHotWallet)
+
+                // Assert
+                assertThat(actual).isEqualTo(error.left())
+                coVerify(exactly = 0) { derivationsRepository.storeDerivedKeys(any(), any()) }
+                coVerify(exactly = 0) { tangemPayStorage.storeAuthTokens(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN storing throws WHEN produceHotInitialData THEN storing error returned`() = runTest {
+            // Arrange
+            val error = IllegalStateException("storage")
+            val initialData = TangemPayInitialData(
+                initialCredentials = TangemPayInitialCredentials(
+                    customerWalletAddress = WALLET_ADDRESS,
+                    authTokens = mockk(),
+                ),
+                moneyAccountDerivedKeys = emptyMap(),
+            )
+            coEvery { authDataSource.produceHotInitialData(hotWallet, unlockHotWallet) } returns initialData.right()
+            coEvery { derivationsRepository.storeDerivedKeys(USER_WALLET_ID, any()) } throws error
+
+            // Act
+            val actual = repository.produceHotInitialData(hotWallet = hotWallet, unlockHotWallet = unlockHotWallet)
+
+            // Assert
+            assertThat(actual.leftOrNull()).isInstanceOf(IllegalStateException::class.java)
+            assertThat(actual.leftOrNull()).hasMessageThat().isEqualTo("storage")
+        }
     }
 
     @Nested

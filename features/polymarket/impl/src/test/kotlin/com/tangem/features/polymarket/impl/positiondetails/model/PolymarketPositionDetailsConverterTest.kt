@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.positiondetails.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.messagebubble.TangemMessageBubble
 import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.resourceReference
@@ -235,6 +236,137 @@ internal class PolymarketPositionDetailsConverterTest {
 
         // Assert
         assertThat(actual.summary.outcomeLabel).isEqualTo(stringReference("Hull City AFC +1.5"))
+    }
+
+    @Test
+    fun `GIVEN active position with realized profit WHEN converted THEN phase two maps tiles and price range`() {
+        // Arrange
+        val position = createPolymarketPosition(
+            cashPnl = BigDecimal("87.50"),
+            realizedPnl = BigDecimal("12.00"),
+        ).copy(
+            currentValue = BigDecimal("887.50"),
+            initialValue = BigDecimal("800.00"),
+            size = BigDecimal("1250.00"),
+            percentPnl = BigDecimal("10.94"),
+            avgPrice = BigDecimal("0.50"),
+            curPrice = BigDecimal("0.5804"),
+        )
+
+        // Act
+        val actual = requireNotNull(converter.convert(PolymarketPositionDetailsConverter.Input(position)).phaseTwo)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            PolymarketPositionDetailsUM.PhaseTwo(
+                outcomeBadgeStatus = TangemBadge.Status.Info,
+                currentValue = PolymarketPositionDetailsUM.CurrentValue(
+                    value = stringReference("$887.50"),
+                    pnl = TangemPriceChange.State(
+                        value = resourceReference(R.string.common_crypto_fiat_format, wrappedList("10.94%", "$87.50")),
+                        direction = TangemPriceChange.Direction.Up,
+                    ),
+                ),
+                payout = PolymarketPositionDetailsUM.Payout(
+                    value = stringReference("$1,250.00"),
+                    profit = resourceReference(R.string.prediction_positions_profit_amount, wrappedList("+$450.00")),
+                ),
+                priceRange = PolymarketPositionDetailsUM.PriceRange(
+                    minLabel = stringReference("0%"),
+                    maxLabel = stringReference("100%"),
+                    bought = PolymarketPositionDetailsUM.PriceMark(position = 0.5f, label = stringReference("50%")),
+                    now = PolymarketPositionDetailsUM.PriceMark(position = 0.5804f, label = stringReference("58.04%")),
+                ),
+                realizedPnl = TangemPriceChange.State(stringReference("+$12.00"), TangemPriceChange.Direction.Up),
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN dust pnl and settled position WHEN converted THEN phase two hides payout and realized tile`() {
+        // Arrange
+        val position = createPolymarketPosition(
+            resolutionStatus = PolymarketResolutionStatus.RESOLVED,
+            result = PolymarketPositionResult.WON,
+            cashPnl = BigDecimal("-0.001"),
+            realizedPnl = BigDecimal("0.001"),
+        ).copy(
+            avgPrice = BigDecimal("-0.10"),
+            curPrice = BigDecimal("1.20"),
+        )
+
+        // Act
+        val actual = requireNotNull(converter.convert(PolymarketPositionDetailsConverter.Input(position)).phaseTwo)
+
+        // Assert
+        assertThat(actual.currentValue.pnl).isEqualTo(
+            TangemPriceChange.State(stringReference("0%"), TangemPriceChange.Direction.Neutral),
+        )
+        assertThat(actual.payout).isNull()
+        assertThat(actual.realizedPnl).isNull()
+        assertThat(actual.priceRange.bought).isEqualTo(
+            PolymarketPositionDetailsUM.PriceMark(position = 0f, label = stringReference("0%")),
+        )
+        assertThat(actual.priceRange.now).isEqualTo(
+            PolymarketPositionDetailsUM.PriceMark(position = 1f, label = stringReference("100%")),
+        )
+    }
+
+    @Test
+    fun `GIVEN negative pnl and non-positive payout profit WHEN converted THEN hides profit badge and keeps Down`() {
+        // Arrange
+        val position = createPolymarketPosition(
+            cashPnl = BigDecimal("-87.50"),
+            realizedPnl = BigDecimal("-5.00"),
+        ).copy(
+            percentPnl = BigDecimal("-10.94"),
+            size = BigDecimal("100.00"),
+            initialValue = BigDecimal("100.00"),
+            avgPrice = BigDecimal("0.50001"),
+            curPrice = BigDecimal("0.50004"),
+        )
+
+        // Act
+        val actual = requireNotNull(converter.convert(PolymarketPositionDetailsConverter.Input(position)).phaseTwo)
+
+        // Assert
+        assertThat(actual.currentValue.pnl).isEqualTo(
+            TangemPriceChange.State(
+                value = resourceReference(R.string.common_crypto_fiat_format, wrappedList("10.94%", "$87.50")),
+                direction = TangemPriceChange.Direction.Down,
+            ),
+        )
+        assertThat(actual.payout).isEqualTo(
+            PolymarketPositionDetailsUM.Payout(value = stringReference("$100.00"), profit = null),
+        )
+        assertThat(actual.realizedPnl).isEqualTo(
+            TangemPriceChange.State(stringReference("-$5.00"), TangemPriceChange.Direction.Down),
+        )
+        assertThat(actual.priceRange.bought).isEqualTo(actual.priceRange.now)
+        assertThat(actual.priceRange.now).isEqualTo(
+            PolymarketPositionDetailsUM.PriceMark(position = 0.5f, label = stringReference("50%")),
+        )
+    }
+
+    @Test
+    fun `GIVEN half-cent cashPnl WHEN converted THEN phase two rounds consistently with unrealized pnl`() {
+        // Arrange
+        val position = createPolymarketPosition(cashPnl = BigDecimal("0.005")).copy(
+            percentPnl = BigDecimal("0.05"),
+            isRedeemable = true,
+        )
+
+        // Act
+        val actual = requireNotNull(converter.convert(PolymarketPositionDetailsConverter.Input(position)).phaseTwo)
+
+        // Assert
+        assertThat(actual.currentValue.pnl).isEqualTo(
+            TangemPriceChange.State(
+                value = resourceReference(R.string.common_crypto_fiat_format, wrappedList("0.05%", "$0.01")),
+                direction = TangemPriceChange.Direction.Up,
+            ),
+        )
+        assertThat(actual.payout).isNull()
     }
 
     private fun provideTestModels() = listOf(

@@ -23,6 +23,7 @@ sealed interface EarnPositionState {
  * @property cryptoAmount without pending withdrawals
  * @property rows the user's money is an [EarnValue.Amount], never a text: the Info screen hides amounts while balance
  * hiding is on and shows every other value as is
+ * @property isEarnedShown the Info screen shows [earned] next to the balance; [earned] still feeds the analytics
  */
 data class EarnPosition(
     val cryptoAmount: BigDecimal,
@@ -31,6 +32,7 @@ data class EarnPosition(
     val rows: List<EarnRow>,
     val rewards: EarnRewards?,
     val freshness: EarnFreshness?,
+    val isEarnedShown: Boolean = false,
 )
 
 /** @property claimAction a claim without an amount: the action input is `None` */

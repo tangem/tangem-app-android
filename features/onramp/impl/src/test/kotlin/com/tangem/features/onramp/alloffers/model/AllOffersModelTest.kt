@@ -4,6 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.onramp.GetOnrampAllOffersUseCase
@@ -43,7 +44,7 @@ internal class AllOffersModelTest : OnrampModelTestBase() {
             val params = mockk<AllOffersComponent.Params>(relaxed = true)
             every { params.isBuyEnabled } returns MutableStateFlow(true)
             val model = AllOffersModel(
-                testDispatchers(), analyticsEventHandler, offers, mockk(), mockk(),
+                testDispatchers(), analyticsEventHandler, offers, mockk(),
                 MutableParamsContainer(params),
             )
             advanceUntilIdle()
@@ -78,7 +79,7 @@ internal class AllOffersModelTest : OnrampModelTestBase() {
             emit(OnrampError.DomainError("offline").left())
         }
         val model = AllOffersModel(
-            testDispatchers(), analyticsEventHandler, offers, mockk(), mockk(),
+            testDispatchers(), analyticsEventHandler, offers, mockk(),
             MutableParamsContainer(params),
         )
         advanceUntilIdle()
@@ -162,10 +163,15 @@ internal class AllOffersModelTest : OnrampModelTestBase() {
         val offers = mockk<GetOnrampAllOffersUseCase>()
         every { offers(any(), any()) } returns flowOf(emptyList<OnrampPaymentMethodGroup>().right())
         return AllOffersModel(
-            testDispatchers(), analyticsEventHandler, offers, mockk(), mockk(relaxed = true),
+            testDispatchers(), analyticsEventHandler, offers, createNonDemoGuard(),
             MutableParamsContainer(params),
         )
     }
+
+    private fun createNonDemoGuard() = DemoModeGuard(
+        isDemoCardUseCase = mockk { every { this@mockk(any<UserWallet>()) } returns false },
+        uiMessageSender = mockk(),
+    )
 
     private fun createQuote(): OnrampProviderWithQuote.Data {
         val quote = mockk<OnrampProviderWithQuote.Data>()

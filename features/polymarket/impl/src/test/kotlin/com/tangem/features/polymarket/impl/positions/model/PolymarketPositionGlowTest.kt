@@ -74,7 +74,7 @@ internal class PolymarketPositionGlowTest {
 
         // Assert
         assertThat(card.glowVariant).isNull()
-        assertThat(card.result).isEqualTo(
+        assertThat(card.result?.badge).isEqualTo(
             label?.let {
                 TangemBadgeUM(resourceReference(it), status = TangemBadge.Status.Warning, size = TangemBadge.Size.X6)
             },

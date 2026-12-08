@@ -1,7 +1,7 @@
 package com.tangem.features.feed.components.v2.blocks
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -13,7 +13,6 @@ import com.tangem.core.ui.components.account.PredictionAccountIcon
 import com.tangem.core.ui.ds2.ambient.TangemAmbientBackground
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.core.ui.extensions.stringResourceSafe
-import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.PredictionTestTags
 import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.feed.components.v2.blocks.model.PredictionsBlockModel
@@ -97,11 +96,9 @@ internal class PredictionsBlockComponent(
 @Composable
 private fun PredictionsIcon() {
     FeedBlockIconBadge(background = PredictionAccountIcon.color) {
-        Icon(
+        Image(
             imageVector = PredictionAccountIcon.imageVector,
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
-            // The illustration's 48 canvas keeps the glyph the size the 24 icons had in this badge
             modifier = Modifier.requiredSize(48.dp),
         )
     }

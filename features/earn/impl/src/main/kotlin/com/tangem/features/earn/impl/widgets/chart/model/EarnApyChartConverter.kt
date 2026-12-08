@@ -149,6 +149,7 @@ internal class EarnApyChartConverter @Inject constructor() {
         onCalculatorClick = params.callback
             ?.takeIf { params.hasCalculator }
             ?.let { callback -> { callback.onCalculatorClick() } },
+        isAverageInHeader = params.isAverageInHeader,
     )
 
     private fun currentRate(rate: EarnProductRate?, locale: Locale): TextReference = if (rate == null) {

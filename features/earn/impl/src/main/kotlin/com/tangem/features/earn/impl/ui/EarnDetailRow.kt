@@ -69,7 +69,12 @@ internal fun EarnDetailRow(state: EarnRowUM, modifier: Modifier = Modifier, divi
 private fun Value(state: EarnRowUM) {
     val onValueClick = state.onValueClick
     if (onValueClick == null) {
-        TangemRowText(text = state.value, role = TangemRowTextRole.Value)
+        TangemRowText(
+            text = state.value,
+            role = TangemRowTextRole.Value,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
+        )
     } else {
         Row(
             modifier = Modifier

@@ -34,6 +34,7 @@ import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
 import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnApyHistory
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
 import com.tangem.features.earn.product.api.product.EarnPeriod
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
@@ -79,6 +80,13 @@ internal class PooledStakingEarnProduct @Inject constructor(
     )
 
     override val analytics: EarnProductAnalytics = EarnProductAnalytics(category = "ETH Staking", product = "Staking")
+
+    override val heroVideo: EarnHeroVideo = EarnHeroVideo(
+        lightUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-pooled-staking-light-1796399829119-084df625a098.mp4",
+        darkUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-pooled-staking-dark-1796399814987-474517230084.mp4",
+    )
 
     override fun summaries(userWalletId: UserWalletId): Flow<EarnSummaries> {
         val statusLists = accountStatusListSupplier(userWalletId)

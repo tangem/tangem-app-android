@@ -6,8 +6,11 @@ import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerKeysRepository
 import com.tangem.domain.jointaccount.repository.JointOwnerKeysRepository
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.derivations.DerivationsRepository
+import com.tangem.domain.wallets.derivations.HotMapDerivationsRepository
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
 
 /**
@@ -19,6 +22,7 @@ import com.tangem.operations.derivation.ExtendedPublicKeysMap
  */
 class DeriveCurrencyAndOwnerKeysUseCase(
     private val derivationsRepository: DerivationsRepository,
+    private val hotDerivationsRepository: HotMapDerivationsRepository,
     private val jointOwnerKeysRepository: JointOwnerKeysRepository,
     private val collectiblesOwnerKeysRepository: CollectiblesOwnerKeysRepository,
 ) {
@@ -33,6 +37,27 @@ class DeriveCurrencyAndOwnerKeysUseCase(
             if (!derivations.hasPaths()) return@catch DerivationOutcome.NOTHING_MISSING
 
             val derivedKeys = derivationsRepository.derivePublicKeys(userWalletId, derivations)
+
+            if (derivedKeys.derivedNothing()) DerivationOutcome.NOTHING_DERIVED else DerivationOutcome.DERIVED
+        }
+    }
+
+    suspend operator fun invoke(
+        userWallet: UserWallet.Hot,
+        currencies: List<CryptoCurrency>,
+        unlockHotWallet: UnlockHotWallet,
+    ): Either<Throwable, DerivationOutcome> {
+        return Either.catch {
+            val derivations = findMissingDerivations(userWallet.walletId, currencies)
+
+            if (!derivations.hasPaths()) return@catch DerivationOutcome.NOTHING_MISSING
+
+            val derivedKeys = hotDerivationsRepository.derivePublicKeysWithUnlock(
+                userWallet = userWallet,
+                derivations = derivations,
+                unlockHotWallet = unlockHotWallet,
+            )
+            derivationsRepository.storeDerivedKeys(userWallet.walletId, derivedKeys)
 
             if (derivedKeys.derivedNothing()) DerivationOutcome.NOTHING_DERIVED else DerivationOutcome.DERIVED
         }

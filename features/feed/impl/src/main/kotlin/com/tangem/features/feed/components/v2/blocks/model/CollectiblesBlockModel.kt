@@ -16,8 +16,6 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.models.wallet.isLocked
-import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
@@ -41,8 +39,9 @@ import javax.inject.Inject
  * Entry into the collectibles on a tap — the wallet and the screen are settled by [GetCollectiblesEntryUseCase].
  *
  * The picker lives here rather than in the feature because collectibles are a full-screen entry of the root stack,
- * so a sheet raised inside it would scrim an empty screen. The block hides when every wallet's account waits for
- * the address sync ([CollectiblesAccountStatusValue.MissedDerivation]).
+ * so a sheet raised inside it would scrim an empty screen. The block shows only while some wallet can be entered:
+ * unlocked, multi-currency, able to hold the owner key, and not waiting for the address sync
+ * ([CollectiblesAccountStatusValue.MissedDerivation]).
  */
 @Stable
 @ModelScoped
@@ -78,7 +77,7 @@ internal class CollectiblesBlockModel @Inject constructor(
     /** Lazy: reading every wallet's balances is only worth it once the chooser is actually opened. */
     val portfolioFetcher: PortfolioFetcher by lazy {
         portfolioFetcherFactory.create(
-            mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = false),
+            mode = PortfolioFetcher.Mode.Wallets(walletIds = emptySet()),
             scope = modelScope,
         )
     }
@@ -112,10 +111,10 @@ internal class CollectiblesBlockModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeEnterableWallet(): StateFlow<Boolean> = userWalletsListRepository.userWallets
-        .map { wallets -> wallets.orEmpty().filter(::isEligible).map(UserWallet::walletId) }
+        .map { wallets -> wallets.orEmpty().filter(getCollectiblesEntryUseCase::isEligible).map(UserWallet::walletId) }
         .distinctUntilChanged()
         .flatMapLatest { walletIds ->
-            if (walletIds.isEmpty()) return@flatMapLatest flowOf(true)
+            if (walletIds.isEmpty()) return@flatMapLatest flowOf(false)
 
             combine(walletIds.map(collectiblesAccountStatusSupplier::invoke)) { statuses ->
                 statuses.any { it !is CollectiblesAccountStatusValue.MissedDerivation }
@@ -124,9 +123,8 @@ internal class CollectiblesBlockModel @Inject constructor(
         .distinctUntilChanged()
         .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = true)
 
-    private fun isEligible(wallet: UserWallet): Boolean = !wallet.isLocked && wallet.isMultiCurrency
-
     private fun showWalletSelector(enterable: Set<UserWalletId>) {
+        portfolioFetcher.updateMode(PortfolioFetcher.Mode.Wallets(walletIds = enterable))
         portfolioSelectorController.isEnabled.value = { wallet, _ -> wallet.walletId in enterable }
         portfolioSelectorController.selectAccount(accountId = null)
         observeWalletSelection()

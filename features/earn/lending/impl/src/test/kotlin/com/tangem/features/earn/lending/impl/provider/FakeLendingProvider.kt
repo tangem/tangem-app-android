@@ -8,6 +8,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.earn.product.api.product.EarnApyHistory
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
 import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnPeriod
 import com.tangem.features.earn.product.api.product.EarnProvider
@@ -30,10 +31,11 @@ internal class FakeLendingProvider(
 
     override val info = EarnProvider(title = stringReference("Fake"), icon = ImageReference.Res(0))
     override val websiteUrl: String = "https://fake.example"
-    override val legal = EarnLegal(
+    override val legal = EarnLegal.Documents(
         termsOfUseUrl = "https://fake.example/terms",
         privacyPolicyUrl = "https://fake.example/privacy",
     )
+    override val heroVideo: EarnHeroVideo? = null
     override val apyPeriods: List<EarnPeriod> = emptyList()
 
     override fun resolveAsset(currency: CryptoCurrency): LendingAsset? = assets[currency.id]

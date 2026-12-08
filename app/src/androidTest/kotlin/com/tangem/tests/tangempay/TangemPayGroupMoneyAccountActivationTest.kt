@@ -105,8 +105,8 @@ class TangemPayGroupMoneyAccountActivationTest : BaseTestCase() {
                     onTangemPayOnboardingSuccessScreen { moneyAccountTitle.assertIsDisplayed() }
                 }
             }
-            step("Assert 'This may take a few minutes' description is displayed") {
-                onTangemPayOnboardingSuccessScreen { description.assertIsDisplayed() }
+            step("Assert 'We're getting your account ready' description is displayed") {
+                onTangemPayOnboardingSuccessScreen { moneyAccountDescription.assertIsDisplayed() }
             }
             step("Click on 'Close' button") { onTangemPayOnboardingSuccessScreen { closeButton.performClick() } }
             step("Assert '$moneyAccountName' row is displayed on 'Main' screen") {

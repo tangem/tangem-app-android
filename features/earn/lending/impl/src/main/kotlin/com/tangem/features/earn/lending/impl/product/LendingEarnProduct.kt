@@ -21,6 +21,7 @@ import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
 import com.tangem.features.earn.product.api.navigation.EarnRoute
 import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnApyHistory
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnPeriod
@@ -61,6 +62,8 @@ internal class LendingEarnProduct @Inject constructor(
     override val legal: EarnLegal = lendingProvider.legal
 
     override val howItWorks: EarnHowItWorks = lendingHowItWorks(lendingProvider.performanceFee)
+
+    override val heroVideo: EarnHeroVideo? = lendingProvider.heroVideo
 
     /** The registry feeds the overview headline, so a switched-off product must stay silent */
     private val isOffered: Boolean

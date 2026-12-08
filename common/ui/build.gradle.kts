@@ -65,6 +65,7 @@ dependencies {
     api(projects.core.decompose)
     implementation(projects.domain.account.status)
     implementation(projects.domain.card)
+    implementation(projects.domain.demo)
     implementation(projects.domain.feedback)
     // endregion
 

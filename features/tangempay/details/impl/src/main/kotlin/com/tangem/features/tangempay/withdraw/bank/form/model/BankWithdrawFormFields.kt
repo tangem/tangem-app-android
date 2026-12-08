@@ -18,8 +18,27 @@ internal object BankWithdrawFormFields {
         BankWithdrawFormField.BankPostalCode,
     )
 
-    fun recipientDetails(isBusiness: Boolean, rail: BankRail?): ImmutableList<BankWithdrawFormField> =
-        if (rail == BankRail.SPEI) speiRecipientDetails(isBusiness) else usRecipientDetails(isBusiness)
+    /**
+     * The EUR account pays only the customer's own IBAN, so a SEPA holder is always a person; the partner needs the
+     * bank's name and the holder's address, while the IBAN itself names the bank's country.
+     */
+    private val sepaRecipientDetails: ImmutableList<BankWithdrawFormField> = persistentListOf(
+        BankWithdrawFormField.Iban,
+        BankWithdrawFormField.BankName,
+        BankWithdrawFormField.FirstName,
+        BankWithdrawFormField.LastName,
+        BankWithdrawFormField.Country,
+        BankWithdrawFormField.Region,
+        BankWithdrawFormField.City,
+        BankWithdrawFormField.AddressLine1,
+        BankWithdrawFormField.PostalCode,
+    )
+
+    fun recipientDetails(isBusiness: Boolean, rail: BankRail?): ImmutableList<BankWithdrawFormField> = when (rail) {
+        BankRail.SPEI -> speiRecipientDetails(isBusiness)
+        BankRail.SEPA -> sepaRecipientDetails
+        BankRail.ACH, BankRail.WIRE, null -> usRecipientDetails(isBusiness)
+    }
 
     private fun speiRecipientDetails(isBusiness: Boolean): ImmutableList<BankWithdrawFormField> = buildList {
         add(BankWithdrawFormField.Clabe)

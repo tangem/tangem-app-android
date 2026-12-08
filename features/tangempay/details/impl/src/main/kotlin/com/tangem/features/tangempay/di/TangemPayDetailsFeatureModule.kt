@@ -13,6 +13,7 @@ import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetai
 import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComponent
 import com.tangem.features.tangempay.components.TangemPayCampaignIssueCardComponent
 import com.tangem.features.tangempay.components.TangemPayDetailsContainerComponent
+import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
 import com.tangem.features.tangempay.components.TangemPaySelectPlanComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
 import com.tangem.features.tangempay.components.TangemPayWithdrawHubComponent
@@ -22,6 +23,7 @@ import com.tangem.features.tangempay.support.DefaultPaySupportAddressComponent
 import com.tangem.features.tangempay.tiers.select.DefaultTangemPaySelectPlanComponent
 import com.tangem.features.tangempay.txhistory.details.TangemPayTxHistoryDetailsComponent
 import com.tangem.features.tangempay.withdraw.hub.DefaultTangemPayWithdrawHubComponent
+import com.tangem.features.tangempay.withdraw.pending.DefaultTangemPayPendingWithdrawalsComponent
 import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.Binds
 import dagger.Module
@@ -97,4 +99,10 @@ internal interface TangemPayDetailsFeatureModule {
     fun bindTangemPayWithdrawHubComponentFactory(
         factory: DefaultTangemPayWithdrawHubComponent.Factory,
     ): TangemPayWithdrawHubComponent.Factory
+
+    @Binds
+    @Singleton
+    fun bindTangemPayPendingWithdrawalsComponentFactory(
+        factory: DefaultTangemPayPendingWithdrawalsComponent.Factory,
+    ): TangemPayPendingWithdrawalsComponent.Factory
 }

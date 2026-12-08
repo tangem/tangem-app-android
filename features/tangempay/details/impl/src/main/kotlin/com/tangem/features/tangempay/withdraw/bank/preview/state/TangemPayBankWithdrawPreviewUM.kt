@@ -4,10 +4,13 @@ import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromUM
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderUM
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 @Immutable
 internal sealed interface TangemPayBankWithdrawPreviewUM {
@@ -28,19 +31,39 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         override val onBackClick: () -> Unit,
         val onCloseClick: () -> Unit,
         val onSendClick: () -> Unit,
+        val deleteOrder: CancelTransferUM? = null,
     ) : TangemPayBankWithdrawPreviewUM
+
+    @Immutable
+    data class RecipientCheck(
+        val rows: ImmutableList<DetailRowUM>,
+        val cancelTransfer: CancelTransferUM,
+        val onCheckLaterClick: () -> Unit,
+    ) : TangemPayBankWithdrawPreviewUM {
+
+        override val onBackClick: () -> Unit get() = onCheckLaterClick
+    }
 
     /** Full-screen result of a failed create-order call; [onRetryClick] is null when retrying cannot help. */
     @Immutable
     data class Failed(
         val title: TextReference,
+        val description: TextReference,
         val icon: TangemStatusIcon.Kind,
         val onCloseClick: () -> Unit,
         val onRetryClick: (() -> Unit)?,
+        val retryText: TextReference = resourceReference(R.string.common_retry),
+        val rows: ImmutableList<DetailRowUM> = persistentListOf(),
     ) : TangemPayBankWithdrawPreviewUM {
 
         override val onBackClick: () -> Unit get() = onCloseClick
     }
+
+    @Immutable
+    data class CancelTransferUM(
+        val isInProgress: Boolean,
+        val onClick: () -> Unit,
+    )
 
     @Immutable
     data class TransferUM(
@@ -62,6 +85,13 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
     data class FeesUM(
         val rows: ImmutableList<FeeRowUM>,
         val total: String?,
+        val poweredBy: PoweredByUM? = null,
+    )
+
+    @Immutable
+    data class PoweredByUM(
+        val provider: String,
+        val onClick: () -> Unit,
     )
 
     /** [Hidden] when the device clock cannot be trusted to time the lock, so the quote shows without a countdown. */
@@ -106,9 +136,10 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
     )
 
     @Immutable
+    /** [value] is null while it still loads, and the row shows a shimmer in its place. */
     data class DetailRowUM(
         val label: TextReference,
-        val value: String,
+        val value: String?,
     )
 
     /** One rounded card of the recipient summary; [onClick] is null when the recipient cannot be edited here. */

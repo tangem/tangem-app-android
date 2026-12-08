@@ -95,7 +95,7 @@ internal sealed class OrganizeRowItemUM {
      *
      * @param mode new [RoundingModeUM]
      *
-     * @return updated [DraggableItem]
+     * @return updated [OrganizeRowItemUM]
      * */
     fun updateRoundingMode(mode: RoundingModeUM): OrganizeRowItemUM = when (this) {
         is Placeholder -> this
@@ -109,7 +109,7 @@ internal sealed class OrganizeRowItemUM {
      *
      * @param show if true then item should be elevated
      *
-     * @return updated [DraggableItem]
+     * @return updated [OrganizeRowItemUM]
      * */
     fun updateShadowVisibility(show: Boolean): OrganizeRowItemUM = when (this) {
         is Portfolio,

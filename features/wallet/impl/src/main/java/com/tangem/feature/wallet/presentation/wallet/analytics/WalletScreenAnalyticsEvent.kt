@@ -10,6 +10,18 @@ sealed class WalletScreenAnalyticsEvent {
         params: Map<String, String> = emptyMap(),
     ) : AnalyticsEvent(category = "Main Screen", event = event, params = params) {
 
+        enum class Status(val value: String) {
+            Success(value = "Success"),
+            Error(value = "Error"),
+            Pending(value = "Pending"),
+        }
+
+        sealed class RateApp(val value: String) {
+            data object Liked : RateApp("Liked")
+            data object Disliked : RateApp("Disliked")
+            data object Closed : RateApp("Close")
+        }
+
         data class ScreenOpened(
             private val hasMobileWallet: Boolean,
             private val accountsCount: Int?,
@@ -84,7 +96,7 @@ sealed class WalletScreenAnalyticsEvent {
             params = mapOf("State" to state.value),
         )
 
-        class NoticeRateAppButton(result: AnalyticsParam.RateApp) : MainScreen(
+        class NoticeRateAppButton(result: RateApp) : MainScreen(
             event = "Notice - Rate The App Button Tapped",
             params = mapOf("Result" to result.value),
         )
@@ -140,13 +152,7 @@ sealed class WalletScreenAnalyticsEvent {
 
         class NotePromoButton : MainScreen(event = "Note Promo Button")
 
-        class UnlockAllWithBiometrics : MainScreen(event = "Button - Unlock All With Biometrics")
-
-        class UnlockWithCardScan : MainScreen(event = "Button - Unlock With Card Scan")
-
         class EditWalletTapped : MainScreen(event = "Button - Edit Wallet Tapped")
-
-        class DeleteWalletTapped : MainScreen(event = "Button - Delete Wallet Tapped")
 
         class NoticeUnrecognizedQr : MainScreen(
             event = "Notice - Unrecognized QR",
@@ -160,7 +166,7 @@ sealed class WalletScreenAnalyticsEvent {
         )
 
         data class ButtonBuy(
-            val status: AnalyticsParam.Status,
+            val status: Status,
             val screenType: String? = null,
         ) : MainScreen(
             event = "Button - Buy",
@@ -170,22 +176,22 @@ sealed class WalletScreenAnalyticsEvent {
             },
         )
 
-        data class ButtonSwap(val status: AnalyticsParam.Status) : MainScreen(
+        data class ButtonSwap(val status: Status) : MainScreen(
             event = "Button - Swap",
             params = mapOf(AnalyticsParam.STATUS to status.value),
         )
 
-        data class ButtonSell(val status: AnalyticsParam.Status) : MainScreen(
+        data class ButtonSell(val status: Status) : MainScreen(
             event = "Button - Sell",
             params = mapOf(AnalyticsParam.STATUS to status.value),
         )
 
-        data class ButtonAddFunds(val status: AnalyticsParam.Status) : MainScreen(
+        data class ButtonAddFunds(val status: Status) : MainScreen(
             event = "Button - Add Funds",
             params = mapOf(AnalyticsParam.STATUS to status.value),
         )
 
-        data class ButtonTransfer(val status: AnalyticsParam.Status) : MainScreen(
+        data class ButtonTransfer(val status: Status) : MainScreen(
             event = "Button - Transfer",
             params = mapOf(AnalyticsParam.STATUS to status.value),
         )

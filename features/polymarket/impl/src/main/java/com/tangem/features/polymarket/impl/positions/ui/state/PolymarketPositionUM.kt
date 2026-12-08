@@ -20,7 +20,10 @@ internal data class PolymarketPositionUM(
     val outcomeVariant: TangemMessageBubble.Variant,
     val priceChange: TangemPriceChange.State?,
     val currentValue: TextReference?,
-    val result: TangemBadgeUM?,
+    val result: Result?,
     val glowVariant: TangemGlowRing.Variant? = null,
     val onClick: (() -> Unit)? = null,
-)
+) {
+
+    data class Result(val badge: TangemBadgeUM, val amount: String?)
+}

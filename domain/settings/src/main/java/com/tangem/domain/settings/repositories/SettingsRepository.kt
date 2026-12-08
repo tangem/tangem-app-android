@@ -12,10 +12,6 @@ interface SettingsRepository {
 
     suspend fun setShouldShowAskBiometry(value: Boolean)
 
-    suspend fun isWalletScrollPreviewEnabled(): Boolean
-
-    suspend fun setWalletScrollPreviewAvailability(isEnabled: Boolean)
-
     fun deleteDeprecatedLogs(maxSize: Int)
 
     fun isSendTapHelpPreviewEnabled(): Flow<Boolean>

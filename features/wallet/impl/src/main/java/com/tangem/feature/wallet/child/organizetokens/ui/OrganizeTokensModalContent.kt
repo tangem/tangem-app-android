@@ -64,7 +64,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.OrganizeTokensScreenTestTags
 import com.tangem.core.ui.utils.lazyListItemPosition
-import com.tangem.feature.wallet.child.organizetokens.entity.DraggableItem
 import com.tangem.feature.wallet.child.organizetokens.entity.OrganizeRowItemUM
 import com.tangem.feature.wallet.child.organizetokens.entity.OrganizeTokensUM
 import com.tangem.feature.wallet.child.organizetokens.entity.RoundingModeUM
@@ -374,8 +373,6 @@ private fun OrganizeTokensModalContent_Preview() {
                 override fun onItemMoved(from: Int, to: Int) {}
 
                 override fun canDragItemOver(dragOver: ItemPosition, dragging: ItemPosition): Boolean = false
-
-                override fun onItemDraggingStartLegacy(item: DraggableItem) {}
 
                 override fun onItemDraggingStart(item: OrganizeRowItemUM) {}
 

@@ -75,6 +75,7 @@ internal class TokenSentimentConverter(
                 totalScore = value.totalSentimentScore(timeframe),
                 scaleMax = value.sentimentScaleMax(timeframe),
                 lastUpdate = buildLastUpdate(readings),
+                lastUpdateDate = lastUpdateDate(readings),
                 indicators = indicators,
                 isOutlookInfoVisible = true,
             )
@@ -98,6 +99,7 @@ internal class TokenSentimentConverter(
                 totalScore = value.totalSentimentScore(timeframe),
                 scaleMax = value.sentimentScaleMax(timeframe),
                 lastUpdate = buildLastUpdate(readings),
+                lastUpdateDate = lastUpdateDate(readings),
                 indicators = indicators.toImmutableList(),
             )
         }
@@ -165,13 +167,14 @@ internal class TokenSentimentConverter(
     }
 
     private fun buildLastUpdate(readings: List<Pair<IndicatorType, CoinIndicators.Reading>>): TextReference {
-        val lastUpdatedAt = readings.mapNotNull { (_, reading) -> reading.updatedAt }.maxOrNull()
-            ?: return TextReference.EMPTY
+        val date = lastUpdateDate(readings) ?: return TextReference.EMPTY
+        return resourceReference(R.string.token_summary_last_update_subtitle, wrappedList(date))
+    }
 
-        return resourceReference(
-            R.string.token_summary_last_update_subtitle,
-            wrappedList(lastUpdatedAt.millis.formatAsDateTime(DateTimeFormatters.dateDDMMYYYY)),
-        )
+    private fun lastUpdateDate(readings: List<Pair<IndicatorType, CoinIndicators.Reading>>): String? {
+        return readings.mapNotNull { (_, reading) -> reading.updatedAt }.maxOrNull()
+            ?.millis
+            ?.formatAsDateTime(DateTimeFormatters.dateDDMMYYYY)
     }
 
     private fun IndicatorType.toReadingType(): CoinIndicators.Reading.Type {

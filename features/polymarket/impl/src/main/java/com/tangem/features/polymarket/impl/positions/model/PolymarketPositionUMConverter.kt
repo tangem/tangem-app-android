@@ -19,8 +19,6 @@ internal class PolymarketPositionUMConverter(
     private val onClosedPositionClick: ((PolymarketPosition.Closed) -> Unit)? = null,
 ) : Converter<PolymarketPosition, PolymarketPositionUM> {
 
-    private val badgeConverter = PolymarketPositionBadgeConverter()
-
     override fun convert(value: PolymarketPosition): PolymarketPositionUM = when (value) {
         is PolymarketPosition.Open -> convertOpen(value)
         is PolymarketPosition.Closed -> convertClosed(value)
@@ -39,7 +37,7 @@ internal class PolymarketPositionUMConverter(
             direction = value.cashPnl.toPolymarketPnlDirection(),
         ),
         currentValue = stringReference(value.currentValue.formatPolymarketMoney()),
-        result = badgeConverter.convert(value),
+        result = PolymarketPositionBadgeConverter.convert(value),
         glowVariant = when (PolymarketPositionStatusConverter.convert(value)) {
             PolymarketPositionStatus.WON, PolymarketPositionStatus.LOST, PolymarketPositionStatus.SPLIT ->
                 when (value.cashPnl.signum()) {
@@ -61,7 +59,7 @@ internal class PolymarketPositionUMConverter(
             outcomeVariant = value.outcomeAccent.toBubbleVariant(),
             priceChange = null,
             currentValue = null,
-            result = badgeConverter.convert(value),
+            result = PolymarketPositionBadgeConverter.convert(value),
             onClick = onClosedPositionClick?.let { { it(value) } },
         )
     }

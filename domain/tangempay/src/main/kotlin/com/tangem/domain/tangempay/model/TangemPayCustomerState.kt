@@ -11,12 +11,18 @@ sealed interface TangemPayCustomerState {
 
     data class Accounts(
         val paymentAccount: PaymentAccountActivationState,
-        val moneyAccount: MoneyAccountActivationState,
+        val moneyAccountUsd: MoneyAccountActivationState,
+        // TODO v_rodionov: make non-null with UNAVAILABLE fallback
+        //  once MoneyAccountFeatureToggles.isEurEnabled is removed
+        val moneyAccountEur: MoneyAccountEurActivationState?,
     ) : TangemPayCustomerState
 
     data class Former(
         val paymentAccount: PaymentAccountActivationState,
-        val moneyAccount: MoneyAccountActivationState,
+        val moneyAccountUsd: MoneyAccountActivationState,
+        // TODO v_rodionov: make non-null with UNAVAILABLE fallback
+        //  once MoneyAccountFeatureToggles.isEurEnabled is removed
+        val moneyAccountEur: MoneyAccountEurActivationState?,
     ) : TangemPayCustomerState
 }
 
@@ -61,4 +67,30 @@ sealed interface MoneyAccountActivationState {
 
     data object Completed : MoneyAccountActivationState
     data object Deactivated : MoneyAccountActivationState
+}
+
+sealed interface MoneyAccountEurActivationState {
+
+    data object NotStarted : MoneyAccountEurActivationState
+    data object Unavailable : MoneyAccountEurActivationState
+
+    data class AwaitingKyc(val kycStatus: CustomerSummary.KycStatus) : MoneyAccountEurActivationState
+
+    data class Issuing(val step: Step) : MoneyAccountEurActivationState {
+        enum class Step {
+            AWAITING_ADDITIONAL_KYC,
+            AWAITING_DEPOSIT,
+            AWAITING_TERMS_ACCEPTANCE,
+            AWAITING_VERIFICATION_ACTION,
+            AWAITING_WALLET_SIGNATURE,
+            ISSUING,
+        }
+    }
+
+    data class Failed(
+        val reason: CustomerSummary.MoneyAccountEur.Activation.FailureReason,
+    ) : MoneyAccountEurActivationState
+
+    data object Completed : MoneyAccountEurActivationState
+    data object Deactivated : MoneyAccountEurActivationState
 }

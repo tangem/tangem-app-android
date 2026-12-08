@@ -64,11 +64,18 @@ private fun resolvedCases(): List<PolymarketPositionCardPreviewCase> {
     val won = resolved.copy(
         priceChange = priceChange("$245.00 (24.50%)", TangemPriceChange.Direction.Up),
         result = badge(
-            text = "Won $1,245.00",
+            label = "Won",
+            amount = "$1,245.00",
             status = TangemBadge.Status.Success,
             variant = TangemBadge.Variant.Solid,
             icon = Icons.ic_checkmark_16,
         ),
+    )
+    val split = badge(
+        label = "Split",
+        status = TangemBadge.Status.Neutral,
+        icon = Icons.ic_arrow_split_top_16,
+        amount = "$1,245.00",
     )
     return listOf(
         PolymarketPositionCardPreviewCase(
@@ -82,21 +89,26 @@ private fun resolvedCases(): List<PolymarketPositionCardPreviewCase> {
         PolymarketPositionCardPreviewCase(
             "Active - Lost - loss",
             resolved.copy(
-                result = badge("Lost $0.00", TangemBadge.Status.Error, icon = Icons.ic_heart_broken_16),
+                result = badge(
+                    label = "Lost",
+                    status = TangemBadge.Status.Error,
+                    icon = Icons.ic_heart_broken_16,
+                    amount = "$0.00",
+                ),
                 glowVariant = TangemGlowRing.Variant.Error,
             ),
         ),
         PolymarketPositionCardPreviewCase(
             "Active - Split - loss",
             resolved.copy(
-                result = badge("Split $1,245.00", TangemBadge.Status.Neutral, icon = Icons.ic_arrow_split_top_16),
+                result = split,
                 glowVariant = TangemGlowRing.Variant.Error,
             ),
         ),
         PolymarketPositionCardPreviewCase(
             "Active - Split - gain",
             won.copy(
-                result = badge("Split $1,245.00", TangemBadge.Status.Neutral, icon = Icons.ic_arrow_split_top_16),
+                result = split,
                 glowVariant = TangemGlowRing.Variant.Info,
             ),
         ),
@@ -104,7 +116,7 @@ private fun resolvedCases(): List<PolymarketPositionCardPreviewCase> {
             "Active - Split - unchanged",
             resolved.copy(
                 priceChange = priceChange("$0.00 (0%)", TangemPriceChange.Direction.Neutral),
-                result = badge("Split $1,245.00", TangemBadge.Status.Neutral, icon = Icons.ic_arrow_split_top_16),
+                result = split,
             ),
         ),
     )
@@ -115,29 +127,48 @@ internal fun finishedPositionCards(): List<PolymarketPositionCardPreviewCase> {
     return listOf(
         PolymarketPositionCardPreviewCase(
             "Finished - Won",
-            finished.copy(result = badge("Won $12.40", TangemBadge.Status.Success, icon = Icons.ic_checkmark_16)),
+            finished.copy(
+                result = badge(
+                    label = "Won",
+                    status = TangemBadge.Status.Success,
+                    icon = Icons.ic_checkmark_16,
+                    amount = "$12.40",
+                ),
+            ),
         ),
         PolymarketPositionCardPreviewCase(
             "Finished - Lost",
-            finished.copy(result = badge("Lost $12.40", TangemBadge.Status.Error, icon = Icons.ic_heart_broken_16)),
+            finished.copy(
+                result = badge(
+                    label = "Lost",
+                    status = TangemBadge.Status.Error,
+                    icon = Icons.ic_heart_broken_16,
+                    amount = "$12.40",
+                ),
+            ),
         ),
         PolymarketPositionCardPreviewCase(
             "Finished - Split",
             finished.copy(
-                result = badge("Split $12.40", TangemBadge.Status.Neutral, icon = Icons.ic_arrow_split_top_16),
+                result = badge(
+                    label = "Split",
+                    status = TangemBadge.Status.Neutral,
+                    icon = Icons.ic_arrow_split_top_16,
+                    amount = "$12.40",
+                ),
             ),
         ),
         PolymarketPositionCardPreviewCase(
             "Finished - Closed - gain",
-            finished.copy(result = badge("Closed $12.40", TangemBadge.Status.Success)),
+            finished.copy(result = badge(label = "Closed", status = TangemBadge.Status.Success, amount = "$12.40")),
         ),
         PolymarketPositionCardPreviewCase(
             "Finished - Closed - loss",
-            finished.copy(result = badge("Closed $12.40", TangemBadge.Status.Error)),
+            finished.copy(result = badge(label = "Closed", status = TangemBadge.Status.Error, amount = "$12.40")),
         ),
         PolymarketPositionCardPreviewCase(
             "Finished - Closed - unchanged",
-            finished.copy(result = badge("Closed $0.00", TangemBadge.Status.Neutral)),
+            finished.copy(result = badge(label = "Closed", status = TangemBadge.Status.Neutral, amount = "$0.00")),
         ),
     )
 }
@@ -147,15 +178,15 @@ private fun resolutionCases(): List<PolymarketPositionCardPreviewCase> {
     return listOf(
         PolymarketPositionCardPreviewCase(
             "Pending / Proposed",
-            active.copy(result = badge("Pending", TangemBadge.Status.Warning)),
+            active.copy(result = badge(label = "Pending", status = TangemBadge.Status.Warning)),
         ),
         PolymarketPositionCardPreviewCase(
             "Disputed",
-            active.copy(result = badge("Disputed", TangemBadge.Status.Warning)),
+            active.copy(result = badge(label = "Disputed", status = TangemBadge.Status.Warning)),
         ),
         PolymarketPositionCardPreviewCase(
             "Unknown result",
-            active.copy(result = badge("Unknown", TangemBadge.Status.Neutral), onClick = null),
+            active.copy(result = badge(label = "Unknown", status = TangemBadge.Status.Neutral), onClick = null),
         ),
     )
 }
@@ -188,7 +219,12 @@ private fun layoutCases(): List<PolymarketPositionCardPreviewCase> {
         PolymarketPositionCardPreviewCase(
             "Large status badge replaces value",
             active.copy(
-                result = badge("Won $12,345,678.90", TangemBadge.Status.Success, icon = Icons.ic_checkmark_16),
+                result = badge(
+                    label = "Won",
+                    status = TangemBadge.Status.Success,
+                    icon = Icons.ic_checkmark_16,
+                    amount = "$12,345,678.90",
+                ),
                 glowVariant = TangemGlowRing.Variant.Info,
                 onClick = null,
             ),
@@ -218,14 +254,18 @@ private fun priceChange(text: String, direction: TangemPriceChange.Direction) = 
 )
 
 private fun badge(
-    text: String,
+    label: String,
     status: TangemBadge.Status,
     variant: TangemBadge.Variant = TangemBadge.Variant.Tinted,
     icon: ImageVector? = null,
-) = TangemBadgeUM(
-    text = stringReference(text),
-    variant = variant,
-    status = status,
-    size = TangemBadge.Size.X6,
-    iconStart = icon?.let { TangemIconUM.Icon(imageVector = it) },
+    amount: String? = null,
+) = PolymarketPositionUM.Result(
+    badge = TangemBadgeUM(
+        text = stringReference(label),
+        variant = variant,
+        status = status,
+        size = TangemBadge.Size.X6,
+        iconStart = icon?.let { TangemIconUM.Icon(imageVector = it) },
+    ),
+    amount = amount,
 )

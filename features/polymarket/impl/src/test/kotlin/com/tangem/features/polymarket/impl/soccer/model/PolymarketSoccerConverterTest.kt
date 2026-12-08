@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.soccer.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketSportsUM
+import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
 import org.junit.jupiter.api.Test
 
 internal class PolymarketSoccerConverterTest {
@@ -39,5 +40,59 @@ internal class PolymarketSoccerConverterTest {
             away = PolymarketSportsUM.Team(stringReference("Away"), null),
             homeScore = null, awayScore = null, period = null, isLive = false,
         ))
+    }
+
+    @Test
+    fun `GIVEN the my bets sheet open WHEN nothing is held THEN there is no my bets section`() {
+        // Arrange
+        val event = soccerEvent(listOf(twoWayCard()))
+
+        // Act
+        val actual = PolymarketSoccerConverter {}.convert(
+            event = event,
+            selection = PolymarketSoccerSelection().reconcile(event),
+            held = PolymarketHeldOutcomes(),
+            isMyBetsEnabled = true,
+            isMyBetsShown = true,
+        )
+
+        // Assert
+        assertThat(actual.myBets).isNull()
+    }
+
+    @Test
+    fun `GIVEN the my bets sheet open WHEN a bet is held THEN the sheet is shown`() {
+        // Arrange
+        val event = soccerEvent(listOf(twoWayCard()))
+
+        // Act
+        val actual = PolymarketSoccerConverter {}.convert(
+            event = event,
+            selection = PolymarketSoccerSelection().reconcile(event),
+            held = PolymarketHeldOutcomes(confirming = setOf("left-asset")),
+            isMyBetsEnabled = true,
+            isMyBetsShown = true,
+        )
+
+        // Assert
+        assertThat(actual.myBets?.isSheetShown).isTrue()
+    }
+
+    @Test
+    fun `GIVEN my bets disabled WHEN a bet is held THEN there is no my bets section`() {
+        // Arrange
+        val event = soccerEvent(listOf(twoWayCard()))
+
+        // Act
+        val actual = PolymarketSoccerConverter {}.convert(
+            event = event,
+            selection = PolymarketSoccerSelection().reconcile(event),
+            held = PolymarketHeldOutcomes(confirming = setOf("left-asset")),
+            isMyBetsEnabled = false,
+            isMyBetsShown = true,
+        )
+
+        // Assert
+        assertThat(actual.myBets).isNull()
     }
 }

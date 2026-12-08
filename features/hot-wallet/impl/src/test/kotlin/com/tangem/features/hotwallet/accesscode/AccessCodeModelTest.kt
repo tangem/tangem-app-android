@@ -8,7 +8,13 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.CanUseBiometryUseCase
 import com.tangem.domain.settings.ShouldShowAskBiometryUseCase
+import com.tangem.domain.wallets.usecase.ClearHotWalletContextualUnlockUseCase
+import com.tangem.domain.wallets.usecase.GetHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.hot.sdk.TangemHotSdk
+import com.tangem.hot.sdk.model.HotAuth
+import com.tangem.hot.sdk.model.HotWalletId
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -17,6 +23,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -36,6 +43,9 @@ internal class AccessCodeModelTest {
     private val canUseBiometryUseCase: CanUseBiometryUseCase = mockk()
     private val shouldShowAskBiometryUseCase: ShouldShowAskBiometryUseCase = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
+    private val getHotWalletContextualUnlockUseCase: GetHotWalletContextualUnlockUseCase = mockk()
+    private val clearHotWalletContextualUnlockUseCase: ClearHotWalletContextualUnlockUseCase = mockk()
+    private val tangemHotSdk: TangemHotSdk = mockk()
 
     private val walletId = UserWalletId("011")
 
@@ -48,6 +58,9 @@ internal class AccessCodeModelTest {
             canUseBiometryUseCase,
             shouldShowAskBiometryUseCase,
             uiMessageSender,
+            getHotWalletContextualUnlockUseCase,
+            clearHotWalletContextualUnlockUseCase,
+            tangemHotSdk,
         )
         every { getUserWalletUseCase(walletId) } returns mockk<UserWallet.Hot>().right()
         coEvery { canUseBiometryUseCase() } returns true
@@ -122,6 +135,38 @@ internal class AccessCodeModelTest {
             model.onDestroy()
         }
 
+    @Test
+    fun `GIVEN code confirmed WHEN access code set THEN context of the original wallet id cleared AND code passed on`() =
+        runTest {
+            // Arrange
+            val originalHotWalletId = HotWalletId(value = "hot", authType = HotWalletId.AuthType.NoPassword)
+            val passwordHotWalletId = originalHotWalletId.copy(authType = HotWalletId.AuthType.Password)
+            val unlockHotWallet = UnlockHotWallet(walletId = originalHotWalletId, auth = HotAuth.Contextual)
+            every { getUserWalletUseCase(walletId) } returns UserWallet.Hot(
+                name = "Wallet",
+                walletId = walletId,
+                hotWalletId = originalHotWalletId,
+                wallets = emptyList(),
+                isBackedUp = true,
+            ).right()
+            coEvery { shouldShowAskBiometryUseCase() } returns false
+            coEvery { canUseBiometryUseCase.strict() } returns false
+            every { getHotWalletContextualUnlockUseCase(originalHotWalletId) } returns unlockHotWallet.right()
+            coEvery { tangemHotSdk.changeAuth(unlockHotWallet, any()) } returns passwordHotWalletId
+            every { clearHotWalletContextualUnlockUseCase(any<HotWalletId>()) } returns Unit.right()
+            val model = createModel(testScope = this, accessCodeToConfirm = NEW_CODE)
+
+            // Act
+            model.uiState.value.onAccessCodeChange(NEW_CODE)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { clearHotWalletContextualUnlockUseCase(originalHotWalletId) }
+            verify(exactly = 0) { clearHotWalletContextualUnlockUseCase(any<UserWalletId>()) }
+            verify(exactly = 1) { callbacks.onAccessCodeUpdated(walletId, NEW_CODE) }
+            model.onDestroy()
+        }
+
     private fun createModel(testScope: TestScope, accessCodeToConfirm: String?): AccessCodeModel {
         every { paramsContainer.require<AccessCodeComponent.Params>() } returns AccessCodeComponent.Params(
             accessCodeToConfirm = accessCodeToConfirm,
@@ -132,12 +177,12 @@ internal class AccessCodeModelTest {
             paramsContainer = paramsContainer,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
             getUserWalletUseCase = getUserWalletUseCase,
-            getHotWalletContextualUnlockUseCase = mockk(relaxed = true),
-            clearHotWalletContextualUnlockUseCase = mockk(relaxed = true),
+            getHotWalletContextualUnlockUseCase = getHotWalletContextualUnlockUseCase,
+            clearHotWalletContextualUnlockUseCase = clearHotWalletContextualUnlockUseCase,
             hotWalletAccessor = mockk(relaxed = true),
             userWalletsListRepository = mockk(relaxed = true),
             walletsRepository = mockk(relaxed = true),
-            tangemHotSdk = mockk(relaxed = true),
+            tangemHotSdk = tangemHotSdk,
             shouldShowAskBiometryUseCase = shouldShowAskBiometryUseCase,
             setAskBiometryShownUseCase = mockk(relaxed = true),
             canUseBiometryUseCase = canUseBiometryUseCase,

@@ -54,6 +54,8 @@ internal data class EarnFlowState(
     /** Set once some transactions went out and the operation did not: the flow may only close after it */
     val partlySent: EarnSigningStep.PartlySent? = null,
     val howItWorks: EarnHowItWorks? = null,
+    /** The name of the current offer from the session; `null` keeps the title of the product */
+    val offerTitle: TextReference? = null,
     @DrawableRes val walletIcon: Int? = null,
     val isHoldToConfirm: Boolean = false,
     val source: AccountTitleUM? = null,

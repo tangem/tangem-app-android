@@ -66,6 +66,8 @@ internal class PolymarketSoccerComponent(
             onRules = model::onRules,
             onPositionChange = model::onPositionChange,
             onCashOutClick = model::onCashOutClick,
+            onMyBetsClick = model::onMyBetsClick,
+            onMyBetsDismiss = model::onMyBetsDismiss,
             onReadMore = model::onReadMore,
             onOpenUrl = model::onOpenUrl,
             modifier = modifier,

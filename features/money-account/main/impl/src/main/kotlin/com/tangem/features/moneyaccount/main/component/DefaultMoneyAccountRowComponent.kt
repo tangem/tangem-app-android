@@ -26,6 +26,7 @@ internal class DefaultMoneyAccountRowComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted params: MoneyAccountRowComponent.Params,
     private val moneyAccountActivationComponentFactory: MoneyAccountActivationComponent.Factory,
+    private val moneyAccountTermsComponentFactory: MoneyAccountTermsComponent.Factory,
     private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
 ) : MoneyAccountRowComponent, AppComponentContext by context {
 
@@ -42,6 +43,15 @@ internal class DefaultMoneyAccountRowComponent @AssistedInject constructor(
                     params = MoneyAccountActivationComponent.Params(
                         userWalletId = config.userWalletId,
                         currency = params.currency,
+                        callback = model,
+                    ),
+                )
+                is MoneyAccountRowSheetConfig.AcceptTerms -> moneyAccountTermsComponentFactory.create(
+                    context = childByContext(componentContext),
+                    params = MoneyAccountTermsComponent.Params(
+                        userWalletId = config.userWalletId,
+                        orderId = config.orderId,
+                        termsDocuments = config.termsDocuments,
                         callback = model,
                     ),
                 )

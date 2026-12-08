@@ -13,7 +13,7 @@ import com.tangem.domain.express.models.ExpressAsset
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
-import com.tangem.domain.moneyaccount.utils.MoneyAccountStatusOperations.getCryptoCurrencyStatus
+import com.tangem.domain.moneyaccount.utils.MoneyAccountStatusOperations.findCryptoCurrencyStatusSync
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.txhistory.list.HistoryTxListManager
@@ -219,7 +219,7 @@ internal class DefaultHistoryTxListManager @AssistedInject constructor(
     private fun isCacheShownOffline(): Boolean = shouldUseCacheWhenOffline && !networkConnectionManager.isOnlineSync
 
     private suspend fun isMoneyAccountCurrency(): Boolean {
-        return moneyAccountStatusSupplier.getSyncOrNull(userWalletId).getCryptoCurrencyStatus(currency).isSome()
+        return moneyAccountStatusSupplier.findCryptoCurrencyStatusSync(userWalletId, currency).isSome()
     }
 
     private suspend fun isPaymentAccountCurrency(): Boolean {

@@ -49,6 +49,7 @@ internal class EarnApyChartComponent @AssistedInject constructor(
         val reloads: Flow<Unit> = emptyFlow(),
         val hasCalculator: Boolean = false,
         val callback: ModelCallback? = null,
+        val isAverageInHeader: Boolean = true,
     )
 
     interface ModelCallback {

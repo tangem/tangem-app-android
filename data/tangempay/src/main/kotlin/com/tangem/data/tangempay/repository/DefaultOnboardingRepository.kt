@@ -46,6 +46,7 @@ import com.tangem.domain.tangempay.model.TangemPayInitialData
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.wallets.derivations.DerivationsRepository
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.Lazy
 import kotlinx.coroutines.flow.Flow
@@ -103,6 +104,15 @@ internal class DefaultOnboardingRepository @Inject constructor(
                     ifRight = { it },
                 )
             storeInitialData(userWalletId = userWallet.walletId, initialData = initialData)
+        }
+    }
+
+    override suspend fun produceHotInitialData(
+        hotWallet: UserWallet.Hot,
+        unlockHotWallet: UnlockHotWallet,
+    ): Either<Throwable, Unit> = withContext(dispatcherProvider.io) {
+        authDataSource.produceHotInitialData(hotWallet, unlockHotWallet).flatMap { initialData ->
+            Either.catch { storeInitialData(userWalletId = hotWallet.walletId, initialData = initialData) }
         }
     }
 

@@ -16,6 +16,9 @@ enum class NotificationType(val type: String) {
     Unknown("unknown"),
     ;
 
+    val isVaultWithdrawal: Boolean
+        get() = this == VaultWithdrawalCompleted || this == VaultWithdrawalReturned
+
     companion object {
         fun getType(type: String?): NotificationType {
             return entries.firstOrNull { it.type == type } ?: Unknown

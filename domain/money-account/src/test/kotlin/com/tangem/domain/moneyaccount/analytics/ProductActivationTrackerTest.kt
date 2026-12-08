@@ -159,7 +159,8 @@ internal class ProductActivationTrackerTest {
             name = "former customer with a closed account",
             state = TangemPayCustomerState.Former(
                 paymentAccount = PaymentAccountActivationState.Completed(cards = CARDS),
-                moneyAccount = MoneyAccountActivationState.Deactivated,
+                moneyAccountUsd = MoneyAccountActivationState.Deactivated,
+                moneyAccountEur = null,
             ),
             orderedProducts = BOTH,
             expectedOnState = listOf(event(Product.CARD, ActivationResult.ACTIVE)),
@@ -257,12 +258,17 @@ internal class ProductActivationTrackerTest {
         val BOTH = setOf(TangemPayProduct.PAYMENT_ACCOUNT, TangemPayProduct.BANKING_ACCOUNT)
         val BOTH_ACTIVE = TangemPayCustomerState.Accounts(
             paymentAccount = PaymentAccountActivationState.Completed(cards = CARDS),
-            moneyAccount = MoneyAccountActivationState.Completed,
+            moneyAccountUsd = MoneyAccountActivationState.Completed,
+            moneyAccountEur = null,
         )
 
         fun accounts(
             paymentAccount: PaymentAccountActivationState,
             moneyAccount: MoneyAccountActivationState,
-        ) = TangemPayCustomerState.Accounts(paymentAccount = paymentAccount, moneyAccount = moneyAccount)
+        ) = TangemPayCustomerState.Accounts(
+            paymentAccount = paymentAccount,
+            moneyAccountUsd = moneyAccount,
+            moneyAccountEur = null,
+        )
     }
 }

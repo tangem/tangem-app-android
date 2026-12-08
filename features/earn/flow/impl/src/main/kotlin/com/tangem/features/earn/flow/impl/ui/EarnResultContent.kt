@@ -19,6 +19,7 @@ import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
+import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_checkmark_20
 import com.tangem.core.ui.res.generated.icons.ic_dot_16_filled
@@ -61,7 +62,15 @@ internal fun EarnResultContent(state: EarnResultUM, modifier: Modifier = Modifie
 private fun Asset(state: EarnResultUM) {
     when (val asset = state.asset) {
         EarnResultAsset.Logos -> EarnLogos(icons = state.icons, size = 56.dp, overlap = 8.dp)
-        is EarnResultAsset.Status -> TangemStatusIcon(kind = asset.kind, modifier = Modifier.size(40.dp))
+        is EarnResultAsset.Status -> if (asset.isInProgress) {
+            TangemStatusIcon(
+                kind = asset.kind,
+                tint = TangemTheme.colors3.icon.status.info,
+                modifier = Modifier.size(40.dp),
+            )
+        } else {
+            TangemStatusIcon(kind = asset.kind, modifier = Modifier.size(40.dp))
+        }
     }
 }
 

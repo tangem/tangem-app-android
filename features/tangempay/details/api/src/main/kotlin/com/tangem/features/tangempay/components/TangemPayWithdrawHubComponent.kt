@@ -6,7 +6,14 @@ import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 
 interface TangemPayWithdrawHubComponent : ComposableContentComponent {
 
-    data class Params(val sourceAccount: BankWithdrawSourceAccount)
+    /**
+     * @param resumeOrderId Payout order waiting for its transfer: the hub reopens its confirmation with the recipient
+     *   and the amount this device kept for it, as soon as the bank options are ready.
+     */
+    data class Params(
+        val sourceAccount: BankWithdrawSourceAccount,
+        val resumeOrderId: String? = null,
+    )
 
     interface Factory : ComponentFactory<Params, TangemPayWithdrawHubComponent>
 }

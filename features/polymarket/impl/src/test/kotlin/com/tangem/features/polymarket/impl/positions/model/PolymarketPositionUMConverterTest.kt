@@ -5,7 +5,6 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_checkmark_16
 import com.tangem.core.ui.res.generated.icons.ic_heart_broken_16
@@ -111,54 +110,56 @@ internal class PolymarketPositionUMConverterTest {
         val actual = converter.convert(position)
 
         // Assert
-        assertThat(actual.result?.text).isEqualTo(
-            resourceReference(
-                R.string.prediction_positions_result_amount,
-                wrappedList(resourceReference(R.string.prediction_positions_lost), "$8.00"),
-            ),
-        )
+        assertThat(actual.result?.badge?.text).isEqualTo(resourceReference(R.string.prediction_positions_lost))
+        assertThat(actual.result?.amount).isEqualTo("$8.00")
     }
 
     private fun provideTestModels() = listOf(
         ResultModel(
             PolymarketPositionResult.WON,
-            TangemBadgeUM(
-                text = resourceReference(
-                    R.string.prediction_positions_result_amount,
-                    wrappedList(resourceReference(R.string.prediction_positions_won), "$9.97"),
+            PolymarketPositionUM.Result(
+                badge = TangemBadgeUM(
+                    text = resourceReference(R.string.prediction_positions_won),
+                    status = TangemBadge.Status.Success,
+                    variant = TangemBadge.Variant.Solid,
+                    size = TangemBadge.Size.X6,
+                    iconStart = TangemIconUM.Icon(imageVector = Icons.ic_checkmark_16),
                 ),
-                status = TangemBadge.Status.Success,
-                variant = TangemBadge.Variant.Solid,
-                size = TangemBadge.Size.X6,
-                iconStart = TangemIconUM.Icon(imageVector = Icons.ic_checkmark_16),
+                amount = "$9.97",
             ),
         ),
         ResultModel(
             PolymarketPositionResult.LOST,
-            TangemBadgeUM(
-                text = resourceReference(
-                    R.string.prediction_positions_result_amount,
-                    wrappedList(resourceReference(R.string.prediction_positions_lost), "$11.97"),
+            PolymarketPositionUM.Result(
+                badge = TangemBadgeUM(
+                    text = resourceReference(R.string.prediction_positions_lost),
+                    status = TangemBadge.Status.Error,
+                    size = TangemBadge.Size.X6,
+                    iconStart = TangemIconUM.Icon(imageVector = Icons.ic_heart_broken_16),
                 ),
-                status = TangemBadge.Status.Error,
-                size = TangemBadge.Size.X6,
-                iconStart = TangemIconUM.Icon(imageVector = Icons.ic_heart_broken_16),
+                amount = "$11.97",
             ),
         ),
         ResultModel(
             PolymarketPositionResult.SPLIT,
-            TangemBadgeUM(
-                text = resourceReference(
-                    R.string.prediction_positions_result_amount,
-                    wrappedList(resourceReference(R.string.prediction_positions_split), "$9.97"),
+            PolymarketPositionUM.Result(
+                badge = TangemBadgeUM(
+                    text = resourceReference(R.string.prediction_positions_split),
+                    size = TangemBadge.Size.X6,
+                    iconStart = TangemIconUM.Icon(imageVector = Icons.ic_arrow_split_top_16),
                 ),
-                size = TangemBadge.Size.X6,
-                iconStart = TangemIconUM.Icon(imageVector = Icons.ic_arrow_split_top_16),
+                amount = "$9.97",
             ),
         ),
         ResultModel(
             PolymarketPositionResult.UNKNOWN,
-            TangemBadgeUM(text = resourceReference(R.string.prediction_positions_unknown), size = TangemBadge.Size.X6),
+            PolymarketPositionUM.Result(
+                badge = TangemBadgeUM(
+                    text = resourceReference(R.string.prediction_positions_unknown),
+                    size = TangemBadge.Size.X6,
+                ),
+                amount = null,
+            ),
         ),
     )
 
@@ -204,5 +205,5 @@ internal class PolymarketPositionUMConverterTest {
         // Assert
         verify(exactly = 1) { onClick(position) }
     }
-    data class ResultModel(val result: PolymarketPositionResult, val badge: TangemBadgeUM)
+    data class ResultModel(val result: PolymarketPositionResult, val badge: PolymarketPositionUM.Result)
 }

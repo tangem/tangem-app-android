@@ -32,29 +32,39 @@ internal class ObservedPolymarketApiTest {
     private val polymarketSetSessionKeyEnabledRequest: PolymarketSetSessionKeyEnabledRequest = mockk()
     private val polymarketWalletApprovalsRequest: PolymarketWalletApprovalsRequest = mockk()
     private val polymarketWalletDeployRequest: PolymarketWalletDeployRequest = mockk()
-    private val observed = mutableListOf<ApiResponse<*>>()
-    private val api = ObservedPolymarketApi(delegate = delegate, observer = { observed += it })
+    private val observed = mutableListOf<Pair<ApiResponse<*>, Long>>()
+    private var deviceNow = SENT_AT
+    private val api = ObservedPolymarketApi(
+        delegate = delegate,
+        observer = { response, sentAtMillis -> observed += response to sentAtMillis },
+        deviceClock = { deviceNow },
+    )
 
     @BeforeEach
     fun setup() {
         clearMocks(delegate)
         observed.clear()
+        deviceNow = SENT_AT
     }
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN a BFF answer WHEN any endpoint is called THEN the answer is returned and reported once`(call: Call) =
-        runTest {
-            // Arrange
-            coEvery { call.invoke(delegate) } returns ANSWER
-
-            // Act
-            val actual = call.invoke(api)
-
-            // Assert
-            assertThat(actual).isSameInstanceAs(ANSWER)
-            assertThat(observed).containsExactly(ANSWER)
+    fun `GIVEN a BFF answer WHEN any endpoint is called THEN it is returned and reported once with the send time`(
+        call: Call,
+    ) = runTest {
+        // Arrange
+        coEvery { call.invoke(delegate) } answers {
+            deviceNow = ARRIVED_AT
+            ANSWER
         }
+
+        // Act
+        val actual = call.invoke(api)
+
+        // Assert
+        assertThat(actual).isSameInstanceAs(ANSWER)
+        assertThat(observed).containsExactly(ANSWER to SENT_AT)
+    }
 
     private fun provideTestModels() = listOf(
         Call("getActivity") {
@@ -162,5 +172,7 @@ internal class ObservedPolymarketApiTest {
             cause = ApiResponseError.NetworkException(),
             headers = mapOf("date" to listOf("Thu, 17 Sep 2026 12:34:51 GMT")),
         )
+        const val SENT_AT = 1_789_648_490_000L
+        const val ARRIVED_AT = 1_789_648_493_000L
     }
 }

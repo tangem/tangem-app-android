@@ -16,7 +16,10 @@ import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.features.tangempay.addfunds.LegalLink
+import com.tangem.features.tangempay.addfunds.TangemPayLegalLinksText
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM
 import com.tangem.features.tangempay.withdraw.bank.ui.BankWithdrawValueShimmer
@@ -31,7 +34,17 @@ internal fun BankWithdrawFees(fees: TangemPayBankWithdrawPreviewUM.FeesUM) {
             value = fees.total,
             divider = false,
         )
+        fees.poweredBy?.let { poweredBy -> PoweredBy(poweredBy) }
     }
+}
+
+@Composable
+private fun PoweredBy(poweredBy: TangemPayBankWithdrawPreviewUM.PoweredByUM) {
+    TangemPayLegalLinksText(
+        fullText = stringResourceSafe(R.string.money_account_powered_by, poweredBy.provider),
+        links = listOf(LegalLink(title = poweredBy.provider, onClick = poweredBy.onClick)),
+        modifier = Modifier.padding(vertical = 8.dp),
+    )
 }
 
 @Composable

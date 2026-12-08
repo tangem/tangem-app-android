@@ -138,8 +138,9 @@ CollectiblesFeatureEntry(userWalletId, startRoute) → DefaultCollectiblesEntryC
 stack's `initialConfiguration` in one `when`; there is no gate and no loader route.
 
 **The wallet and the start screen are decided by `GetCollectiblesEntryUseCase` (`domain/collectibles`) and
-shown by the feed.** The use case takes every unlocked multi-currency wallet and drops those whose account waits
-for the address sync (`MissedDerivation`): none left → `None`, one eligible wallet → `Open`, several →
+shown by the feed.** The use case takes every unlocked multi-currency wallet that can hold the owner key
+(`CollectiblesOwnerDeriver.canDeriveOwner`: HD firmware and a Solana seed key; `isEligible`) and drops those whose
+account waits for the address sync (`MissedDerivation`): none left → `None`, one eligible wallet → `Open`, several →
 `ChooseWallet`; a preferred wallet that can be entered is opened without a choice. `Open` starts on onboarding
 when the account is `NotOnboarded`, on main otherwise. `CollectiblesBlockModel` (`features/feed/impl`, hosted by
 `CollectiblesBlockComponent` inside `FeedTopBlocksComponent`) runs it on a tap and shows the
@@ -149,7 +150,7 @@ picked wallet. The region is not checked here — onboarding and main do it.
 Why there and not here: `CollectiblesFeatureEntry` is a full-screen entry of the root stack, and `Children`
 draws only the active child, so a modal sheet raised inside this feature scrims an empty screen.
 
-Reached from three places: the feed tile (visibility from `CollectiblesFeatureToggles.isCollectiblesEnabled`
+Reached from three places: the feed tile (shown only while some `isEligible` wallet is not `MissedDerivation`, so locked-only or single-currency users never see it; visibility from `CollectiblesFeatureToggles.isCollectiblesEnabled`
 via `CollectiblesBlockModel.isVisible`); the `tangem://collectibles[?user_wallet_id=…]` deeplink
 (`impl/deeplink/CollectiblesDeepLinkHandler`, enabled by the same toggle), which pops to the wallet screen, runs the same use
 case and pushes the route — for `ChooseWallet` it first asks `PortfolioSelectorRequester`

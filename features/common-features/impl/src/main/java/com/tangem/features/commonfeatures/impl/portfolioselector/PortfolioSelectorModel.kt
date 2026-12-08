@@ -213,7 +213,9 @@ internal class PortfolioSelectorModel @Inject constructor(
             when (balanceFetcher.mode.value) {
                 // for Wallet mode expected single portfolioData.balances
                 is PortfolioFetcher.Mode.Wallet -> Unit
-                is PortfolioFetcher.Mode.All -> {
+                is PortfolioFetcher.Mode.All,
+                is PortfolioFetcher.Mode.Wallets,
+                -> {
                     if (portfolioData.balances.size > 1) {
                         val isAllSelected = portfolio.accountsBalance.selectablePortfolios()
                             .all { accountStatus -> accountStatus.account.accountId in selectedAccount }

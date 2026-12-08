@@ -48,7 +48,6 @@ import com.tangem.features.txhistory.converter.YieldSupplySpec
 import com.tangem.features.txhistory.converter.YieldWithdrawSpec
 import com.tangem.features.txhistory.converter.displayedAmount
 import com.tangem.features.txhistory.converter.displaySymbol
-import com.tangem.features.txhistory.converter.expectedByText
 import com.tangem.features.txhistory.converter.isFeeOnlyOperation
 import com.tangem.features.txhistory.converter.moneyAccountOwnerIcon
 import com.tangem.features.txhistory.converter.moneyAccountOwnerName
@@ -233,7 +232,11 @@ internal class TxHistoryInfoFieldConverter(
         is JointOperationTx.Yield -> recipientSubtitle(
             address = row.sendOrNull()?.recipient ?: row.yield.intent.moduleAddress,
         )
-        is EarnVaultTx -> ContentSubtitle.Plain(row.operation.expectedByText() ?: TextReference.EMPTY)
+        is EarnVaultTx -> ContentSubtitle.Provider(
+            direction = if (row.isIncoming) ContentSubtitle.Direction.FROM else ContentSubtitle.Direction.TO,
+            name = resourceReference(R.string.transaction_history_vault_provider_name),
+            iconResId = R.drawable.img_gauntlet_22,
+        )
     }
 
     /**

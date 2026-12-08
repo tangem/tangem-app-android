@@ -17,6 +17,8 @@ import com.tangem.domain.wallets.derivations.HotMapDerivationsRepository
 import com.tangem.domain.wallets.hot.HotWalletAccessor
 import com.tangem.domain.wallets.usecase.BackendId
 import com.tangem.hot.sdk.model.DeriveWalletRequest
+import com.tangem.hot.sdk.model.DerivedPublicKeyResponse
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -80,17 +82,7 @@ internal class DefaultHotMapDerivationsRepository @Inject constructor(
         userWallet: UserWallet.Hot,
         derivations: Map<ByteArrayKey, List<DerivationPath>>,
     ): Pair<UserWallet.Hot, Map<ByteArrayKey, ExtendedPublicKeysMap>> {
-        val wallets = userWallet.wallets ?: return userWallet to emptyMap()
-
-        val request = DeriveWalletRequest(
-            derivations.map { entry ->
-                val wallet = wallets.first { it.publicKey.contentEquals(entry.key.bytes) }
-                DeriveWalletRequest.Request(
-                    curve = wallet.curve,
-                    paths = entry.value,
-                )
-            },
-        )
+        val request = userWallet.deriveRequest(derivations) ?: return userWallet to emptyMap()
         val result = hotWalletAccessor.derivePublicKeys(
             hotWalletId = userWallet.hotWalletId,
             request = request,
@@ -100,10 +92,40 @@ internal class DefaultHotMapDerivationsRepository @Inject constructor(
         // in case it was modified during the derive operation
         val updatedUserWallet = userWalletsListRepository.getSyncStrict(userWallet.walletId) as UserWallet.Hot
 
-        val newKeys =
-            result.responses.associate { ByteArrayKey(it.seedKey.publicKey) to ExtendedPublicKeysMap(it.publicKeys) }
+        val newKeys = result.toExtendedPublicKeys()
 
         return updatedUserWallet.updateWithNewKeys(newKeys) to newKeys
+    }
+
+    override suspend fun derivePublicKeysWithUnlock(
+        userWallet: UserWallet.Hot,
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+        unlockHotWallet: UnlockHotWallet,
+    ): Map<ByteArrayKey, ExtendedPublicKeysMap> {
+        val request = userWallet.deriveRequest(derivations) ?: return emptyMap()
+
+        return hotWalletAccessor.derivePublicKeysWithUnlock(unlockHotWallet = unlockHotWallet, request = request)
+            .toExtendedPublicKeys()
+    }
+
+    private fun UserWallet.Hot.deriveRequest(
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+    ): DeriveWalletRequest? {
+        val wallets = wallets ?: return null
+
+        return DeriveWalletRequest(
+            derivations.map { entry ->
+                val wallet = wallets.first { it.publicKey.contentEquals(entry.key.bytes) }
+                DeriveWalletRequest.Request(
+                    curve = wallet.curve,
+                    paths = entry.value,
+                )
+            },
+        )
+    }
+
+    private fun DerivedPublicKeyResponse.toExtendedPublicKeys(): Map<ByteArrayKey, ExtendedPublicKeysMap> {
+        return responses.associate { ByteArrayKey(it.seedKey.publicKey) to ExtendedPublicKeysMap(it.publicKeys) }
     }
 
     override fun mergeDerivedKeys(

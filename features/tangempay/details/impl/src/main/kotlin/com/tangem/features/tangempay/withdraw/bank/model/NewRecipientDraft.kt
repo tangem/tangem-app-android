@@ -8,6 +8,7 @@ import com.tangem.domain.tangempay.model.bankofframp.PostalAddress
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
+import com.tangem.features.tangempay.withdraw.bank.form.model.IbanFormat
 
 /** Answers collected for a recipient the user is adding; a step's answer stays null until that step is taken. */
 internal data class NewRecipientDraft(
@@ -32,12 +33,17 @@ internal data class NewRecipientDraft(
 }
 
 internal fun NewRecipientDraft.isComplete(isBusiness: Boolean, rail: BankRail): Boolean {
-    val formFields = if (rail == BankRail.SPEI) {
-        BankWithdrawFormFields.recipientDetails(isBusiness = isBusiness, rail = rail)
-    } else {
-        if (isThirdParty == null || accountType == null) return false
-        BankWithdrawFormFields.recipientDetails(isBusiness = isBusiness, rail = rail) +
-            BankWithdrawFormFields.bankDetails
+    val formFields = when (rail) {
+        BankRail.SPEI,
+        BankRail.SEPA,
+        -> BankWithdrawFormFields.recipientDetails(isBusiness = isBusiness, rail = rail)
+        BankRail.ACH,
+        BankRail.WIRE,
+        -> {
+            if (isThirdParty == null || accountType == null) return false
+            BankWithdrawFormFields.recipientDetails(isBusiness = isBusiness, rail = rail) +
+                BankWithdrawFormFields.bankDetails
+        }
     }
     return formFields.all { field -> !fields[field].isNullOrBlank() }
 }
@@ -52,15 +58,27 @@ internal fun BankWithdrawDraft.toNewBankAccountDetails(): BankAccountDetails? {
 
 internal fun NewRecipientDraft.toBankAccountDetails(rail: BankRail, isBusiness: Boolean): BankAccountDetails {
     require(isComplete(isBusiness = isBusiness, rail = rail)) { "New recipient draft is incomplete" }
-    val beneficiary = if (isBusiness) {
-        Beneficiary.Business(name = value(BankWithdrawFormField.BusinessName))
-    } else {
-        Beneficiary.Individual(
-            firstName = value(BankWithdrawFormField.FirstName),
-            lastName = value(BankWithdrawFormField.LastName),
-        )
+    return when (rail) {
+        BankRail.SPEI -> toSpeiBankAccountDetails(beneficiary(isBusiness))
+        BankRail.SEPA -> toSepaBankAccountDetails()
+        BankRail.ACH,
+        BankRail.WIRE,
+        -> toUsBankAccountDetails(rail = rail, beneficiary = beneficiary(isBusiness))
     }
-    if (rail == BankRail.SPEI) return toSpeiBankAccountDetails(beneficiary)
+}
+
+private fun NewRecipientDraft.beneficiary(isBusiness: Boolean): Beneficiary = if (isBusiness) {
+    Beneficiary.Business(name = value(BankWithdrawFormField.BusinessName))
+} else {
+    individual()
+}
+
+private fun NewRecipientDraft.individual() = Beneficiary.Individual(
+    firstName = value(BankWithdrawFormField.FirstName),
+    lastName = value(BankWithdrawFormField.LastName),
+)
+
+private fun NewRecipientDraft.toUsBankAccountDetails(rail: BankRail, beneficiary: Beneficiary): BankAccountDetails {
     return BankAccountDetails(
         currency = USD_CURRENCY,
         rail = rail,
@@ -78,6 +96,23 @@ internal fun NewRecipientDraft.toBankAccountDetails(rail: BankRail, isBusiness: 
         accountType = requireNotNull(accountType),
     )
 }
+
+/** The partner stores the IBAN without spaces and takes the bank's country from it, so no bank address is sent. */
+private fun NewRecipientDraft.toSepaBankAccountDetails() = BankAccountDetails(
+    currency = EUR_CURRENCY,
+    rail = BankRail.SEPA,
+    isThirdParty = false,
+    beneficiary = individual(),
+    beneficiaryAddress = postalAddress(
+        address = RECIPIENT_ADDRESS,
+        countryCode = value(BankWithdrawFormField.Country).uppercase(),
+    ),
+    bankName = value(BankWithdrawFormField.BankName),
+    bankAddress = null,
+    accountNumber = IbanFormat.normalize(value(BankWithdrawFormField.Iban)),
+    routingNumber = null,
+    accountType = null,
+)
 
 private fun NewRecipientDraft.toSpeiBankAccountDetails(beneficiary: Beneficiary) = BankAccountDetails(
     currency = MXN_CURRENCY,
@@ -129,3 +164,4 @@ private val BANK_ADDRESS = AddressFields(
 
 private const val USD_CURRENCY = "USD"
 private const val MXN_CURRENCY = "MXN"
+private const val EUR_CURRENCY = "EUR"

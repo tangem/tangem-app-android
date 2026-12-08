@@ -142,7 +142,7 @@ sealed class WcAnalyticEvents(
             AnalyticsParam.DAPP_URL to rawRequest.dAppMetaData.url,
             AnalyticsParam.METHOD_NAME to rawRequest.request.method,
             AnalyticsParam.BLOCKCHAIN to network.name,
-            AnalyticsParam.EMULATION_STATUS to emulationStatus?.status,
+            EMULATION_STATUS to emulationStatus?.status,
             AnalyticsParam.TYPE to securityStatus.toAnalyticVerificationStatus(),
             AnalyticsParam.ACCOUNT_DERIVATION to accountDerivation?.toString(),
         ).mapNotNullValues { it.value },
@@ -324,3 +324,5 @@ fun CheckDAppResult.toAnalyticVerificationStatus(): String = when (this) {
     UNSAFE -> DAppVerificationStatus.Risky
     FAILED_TO_VERIFY -> DAppVerificationStatus.Unknown
 }.status
+
+private const val EMULATION_STATUS = "Emulation Status"

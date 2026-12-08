@@ -31,30 +31,30 @@ internal class WalletMainScreenActionsAnalyticsEventTest {
             expected = EventSpec(id = "[Main Screen] Enable Biometric", params = mapOf("State" to "Off")),
         ),
         EventModel(
-            event = MainScreen.ButtonBuy(status = AnalyticsParam.Status.Success),
+            event = MainScreen.ButtonBuy(status = MainScreen.Status.Success),
             expected = EventSpec(id = "[Main Screen] Button - Buy", params = mapOf("Status" to "Success")),
         ),
         EventModel(
-            event = MainScreen.ButtonBuy(status = AnalyticsParam.Status.Success, screenType = "Hot"),
+            event = MainScreen.ButtonBuy(status = MainScreen.Status.Success, screenType = "Hot"),
             expected = EventSpec(
                 id = "[Main Screen] Button - Buy",
                 params = mapOf("Status" to "Success", "Type" to "Hot"),
             ),
         ),
         EventModel(
-            event = MainScreen.ButtonSwap(status = AnalyticsParam.Status.Error),
+            event = MainScreen.ButtonSwap(status = MainScreen.Status.Error),
             expected = EventSpec(id = "[Main Screen] Button - Swap", params = mapOf("Status" to "Error")),
         ),
         EventModel(
-            event = MainScreen.ButtonSell(status = AnalyticsParam.Status.Pending),
+            event = MainScreen.ButtonSell(status = MainScreen.Status.Pending),
             expected = EventSpec(id = "[Main Screen] Button - Sell", params = mapOf("Status" to "Pending")),
         ),
         EventModel(
-            event = MainScreen.ButtonAddFunds(status = AnalyticsParam.Status.Success),
+            event = MainScreen.ButtonAddFunds(status = MainScreen.Status.Success),
             expected = EventSpec(id = "[Main Screen] Button - Add Funds", params = mapOf("Status" to "Success")),
         ),
         EventModel(
-            event = MainScreen.ButtonTransfer(status = AnalyticsParam.Status.Success),
+            event = MainScreen.ButtonTransfer(status = MainScreen.Status.Success),
             expected = EventSpec(id = "[Main Screen] Button - Transfer", params = mapOf("Status" to "Success")),
         ),
         EventModel(event = MainScreen.ButtonQrScan(), expected = EventSpec(id = "[Main Screen] Button - QR Scan")),

@@ -63,6 +63,7 @@ internal fun MoneyAccountCurrencyRowContent(
             isGrouped = isGrouped,
             subtitle = accountState.subtitle,
             isBalanceHidden = isBalanceHidden,
+            isActionRequired = accountState.isActionRequired,
             modifier = modifier,
             onClick = accountState.onClick,
         )
@@ -340,7 +341,15 @@ private class MoneyAccountCurrencyRowContentPreviewParameterProvider :
         collection = listOf(
             MoneyAccountMainUM.NotStarted(onDetailsClick = {}),
             MoneyAccountMainUM.Unavailable,
-            MoneyAccountMainUM.Onboarding(subtitle = TextReference.Str("Activating…"), onClick = {}),
+            MoneyAccountMainUM.Onboarding(
+                subtitle = TextReference.Str("Activating…"),
+                onClick = {},
+            ),
+            MoneyAccountMainUM.Onboarding(
+                subtitle = TextReference.Str("Action required"),
+                isActionRequired = true,
+                onClick = {},
+            ),
             MoneyAccountMainUM.Failed(subtitle = TextReference.Str("Failed"), onClick = {}),
             MoneyAccountMainUM.Content(
                 subtitle = TextReference.Str("SEPA"),

@@ -15,6 +15,8 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
+import com.tangem.domain.txhistory.fetcher.TxHistoryFetchTrigger
 import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.tokens.model.details.NavigationAction
 import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
@@ -54,6 +56,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
     }
     private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
     private val singleAccountListFetcher: SingleAccountListFetcher = mockk()
+    private val appTxHistoryFetcher: AppTxHistoryFetcher = mockk()
     private var stack: List<Route> = emptyList()
 
     @BeforeEach
@@ -69,6 +72,8 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         }
         every { router.popTo(route = any(), onComplete = any()) } just Runs
         coEvery { singleAccountListFetcher.invoke(any()) } returns Either.Right(Unit)
+        clearMocks(appTxHistoryFetcher, tokenDetailsDeepLinkActionTrigger)
+        every { appTxHistoryFetcher.invoke(any()) } just Runs
     }
 
     @Test
@@ -872,6 +877,93 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         assertThat(stack.last()).isEqualTo(expectedRoute)
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["vault_withdrawal_completed", "vault_withdrawal_returned"])
+    fun `GIVEN vault withdrawal push WHEN handle deeplink THEN its operation is re-read before details open`(
+        type: String,
+    ) = runTest {
+        // Arrange
+        val userWalletId = UserWalletId("011")
+        val currency = mockCryptoCurrency()
+        mockMultiCurrencyWallet(userWalletId)
+        stubPortfolio(userWalletId, currency)
+        coEvery { tokenDetailsDeepLinkActionTrigger.trigger(any()) } just Runs
+        val expectedTrigger = TxHistoryFetchTrigger.EarnVaultTransactionPush(
+            walletId = userWalletId,
+            currency = currency,
+            transactionId = "tx-1",
+        )
+
+        // Act
+        createHandler(scope = this, defaultQueryParams() + (TRANSACTION_ID_KEY to "tx-1") + (TYPE_KEY to type))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { appTxHistoryFetcher.invoke(expectedTrigger) }
+        verifyOrder {
+            appTxHistoryFetcher.invoke(expectedTrigger)
+            router.navigate(any(), any())
+        }
+    }
+
+    @Test
+    fun `GIVEN swap push WHEN handle deeplink THEN no vault re-read`() = runTest {
+        // Arrange
+        val userWalletId = UserWalletId("011")
+        mockMultiCurrencyWallet(userWalletId)
+        stubPortfolio(userWalletId)
+        coEvery { tokenDetailsDeepLinkActionTrigger.trigger(any()) } just Runs
+
+        // Act
+        createHandler(
+            scope = this,
+            defaultQueryParams() + (TRANSACTION_ID_KEY to "tx-1") + (TYPE_KEY to "swap_status_update"),
+        )
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { appTxHistoryFetcher.invoke(any()) }
+    }
+
+    @Test
+    fun `GIVEN vault push without wallet id WHEN handle deeplink THEN no vault re-read`() = runTest {
+        // Arrange
+        val userWalletId = UserWalletId("011")
+        mockMultiCurrencyWallet(userWalletId, requestedId = null)
+        stubPortfolio(userWalletId)
+        coEvery { tokenDetailsDeepLinkActionTrigger.trigger(any()) } just Runs
+
+        // Act
+        createHandler(
+            scope = this,
+            defaultQueryParams() - "user_wallet_id" + (TRANSACTION_ID_KEY to "tx-1") +
+                (TYPE_KEY to "vault_withdrawal_returned"),
+        )
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { appTxHistoryFetcher.invoke(any()) }
+    }
+
+    @Test
+    fun `GIVEN vault push for single currency wallet WHEN handle deeplink THEN no vault re-read`() = runTest {
+        // Arrange
+        val userWalletId = UserWalletId("011")
+        mockSingleCurrencyWallet(userWalletId)
+        stubPortfolio(userWalletId)
+        coEvery { tokenDetailsDeepLinkActionTrigger.trigger(any()) } just Runs
+
+        // Act
+        createHandler(
+            scope = this,
+            defaultQueryParams() + (TRANSACTION_ID_KEY to "tx-1") + (TYPE_KEY to "vault_withdrawal_returned"),
+        )
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { appTxHistoryFetcher.invoke(any()) }
+    }
+
     private fun defaultQueryParams() = mapOf(
         "user_wallet_id" to "011",
         "network_id" to "123",
@@ -896,12 +988,19 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
         )
     }
 
-    private fun mockMultiCurrencyWallet(userWalletId: UserWalletId) {
+    private fun mockMultiCurrencyWallet(userWalletId: UserWalletId, requestedId: UserWalletId? = userWalletId) {
         val wallet: UserWallet = mockk {
             every { isMultiCurrency } returns true
             every { walletId } returns userWalletId
         }
-        coEvery { resolveAndSelectUserWalletUseCase(userWalletId) } returns wallet
+        coEvery { resolveAndSelectUserWalletUseCase(requestedId) } returns wallet
+    }
+
+    private fun stubPortfolio(userWalletId: UserWalletId, currency: CryptoCurrency = mockCryptoCurrency()) {
+        coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns AccountList.empty(
+            userWalletId = userWalletId,
+            cryptoCurrencies = listOf(currency),
+        )
     }
 
     private fun mockSingleCurrencyWallet(userWalletId: UserWalletId) {
@@ -927,6 +1026,7 @@ class DefaultTokenDetailsDeepLinkHandlerTest {
             singleAccountListSupplier = singleAccountListSupplier,
             singleAccountListFetcher = singleAccountListFetcher,
             jointAccountCompromisedAlert = jointAccountCompromisedAlert,
+            appTxHistoryFetcher = appTxHistoryFetcher,
         ).handle(
             request = DeepLinkRequest(
                 uri = mockk<Uri>(),

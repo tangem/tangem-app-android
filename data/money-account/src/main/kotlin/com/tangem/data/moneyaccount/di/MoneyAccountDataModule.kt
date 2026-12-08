@@ -43,9 +43,12 @@ import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
 import com.tangem.domain.tangempay.usecase.GetOnrampFeesUseCase
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
+import com.tangem.domain.tangempay.usecase.bankofframp.ReportMoonpayTransferSentUseCase
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
 import com.tangem.domain.moneyaccount.repository.MoneyAccountActivationRepository
+import com.tangem.domain.moneyaccount.usecase.AcceptMoneyAccountTermsUseCase
 import com.tangem.domain.moneyaccount.usecase.ActivateMoneyAccountUseCase
+import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUseCase
 import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBalanceUseCase
@@ -55,8 +58,11 @@ import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.moneyaccount.usecase.PollTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.RenewTangemPaySessionUseCase
 import com.tangem.domain.moneyaccount.usecase.RunTangemPayMainSyncUseCase
+import com.tangem.domain.moneyaccount.usecase.SignAccountIssueWalletMessageUseCase
 import com.tangem.domain.moneyaccount.usecase.StartTangemPayOnboardingUseCase
 import com.tangem.domain.tangempay.usecase.CreateOnboardingOrderUseCase
+import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
+import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.utils.coroutines.AppCoroutineScope
 import dagger.Binds
 import dagger.Module
@@ -171,6 +177,48 @@ internal interface MoneyAccountDataModule {
 
         @Provides
         @Singleton
+        fun provideSignAccountIssueWalletMessageUseCase(
+            customerOrderRepository: CustomerOrderRepository,
+            authDataSource: TangemPayAuthDataSource,
+            userWalletsListRepository: UserWalletsListRepository,
+        ): SignAccountIssueWalletMessageUseCase {
+            return SignAccountIssueWalletMessageUseCase(
+                repository = customerOrderRepository,
+                authDataSource = authDataSource,
+                userWalletsListRepository = userWalletsListRepository,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideAcceptMoneyAccountTermsUseCase(
+            orderRepository: TangemPayOrderRepository,
+            pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            appCoroutineScope: AppCoroutineScope,
+        ): AcceptMoneyAccountTermsUseCase {
+            return AcceptMoneyAccountTermsUseCase(
+                orderRepository = orderRepository,
+                pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                appCoroutineScope = appCoroutineScope,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideCompleteMoneyAccountVerificationUseCase(
+            orderRepository: TangemPayOrderRepository,
+            pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            appCoroutineScope: AppCoroutineScope,
+        ): CompleteMoneyAccountVerificationUseCase {
+            return CompleteMoneyAccountVerificationUseCase(
+                orderRepository = orderRepository,
+                pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                appCoroutineScope = appCoroutineScope,
+            )
+        }
+
+        @Provides
+        @Singleton
         fun provideStartTangemPayOnboardingUseCase(
             activateMoneyAccountUseCase: ActivateMoneyAccountUseCase,
             createOnboardingOrderUseCase: CreateOnboardingOrderUseCase,
@@ -236,6 +284,7 @@ internal interface MoneyAccountDataModule {
             restoreOrdersUseCase: RestoreOrdersUseCase,
             pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
             paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
+            reportMoonpayTransferSentUseCase: ReportMoonpayTransferSentUseCase,
         ): RunTangemPayMainSyncUseCase {
             return RunTangemPayMainSyncUseCase(
                 tangemPayWithdrawRepository = tangemPayWithdrawRepository,
@@ -243,6 +292,7 @@ internal interface MoneyAccountDataModule {
                 restoreOrdersUseCase = restoreOrdersUseCase,
                 pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
                 paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+                reportMoonpayTransferSentUseCase = reportMoonpayTransferSentUseCase,
             )
         }
 

@@ -6,13 +6,11 @@ import java.math.RoundingMode
 
 /**
  * The calculator rule of the PRD: the balance compounds monthly at `(1 + netRate)^(1/12)` and the top-up is added at
- * the end of each month. A negative [netRate] counts as zero, so the projection never fails.
+ * the end of each month. A negative [netRate] shrinks the balance: a strategy can lose value, and the projection shows it.
  */
 data class DefaultEarnProjection(override val netRate: BigDecimal) : EarnProjection {
 
-    private val effectiveRate: BigDecimal = netRate.max(BigDecimal.ZERO)
-
-    private val monthlyFactor: BigDecimal = monthlyFactorOf(yearlyFactor = BigDecimal.ONE + effectiveRate)
+    private val monthlyFactor: BigDecimal = monthlyFactorOf(yearlyFactor = BigDecimal.ONE + netRate)
 
     override fun project(
         initialFiat: BigDecimal,
@@ -34,13 +32,15 @@ data class DefaultEarnProjection(override val netRate: BigDecimal) : EarnProject
         return EarnProjectionResult(total = last.capital, earned = last.income, points = points)
     }
 
-    override fun yearlyEstimate(amountFiat: BigDecimal): BigDecimal = amountFiat.multiply(effectiveRate).toCents()
+    override fun yearlyEstimate(amountFiat: BigDecimal): BigDecimal = amountFiat.multiply(netRate).toCents()
 
     /**
      * The 12th root of [yearlyFactor], refined by Newton steps in [BigDecimal] from a [Double] estimate: a [Double]
      * root alone would leave a whole year a hair away from `1 + netRate`, which flips an exact half cent.
      */
     private fun monthlyFactorOf(yearlyFactor: BigDecimal): BigDecimal {
+        // A loss of the whole balance or more has no real root: nothing is left after the first month
+        if (yearlyFactor.signum() <= 0) return BigDecimal.ZERO
         val months = BigDecimal(MONTHS_IN_YEAR)
         val monthsLess = BigDecimal(MONTHS_IN_YEAR - 1)
         var factor = BigDecimal.valueOf(Math.pow(yearlyFactor.toDouble(), 1.0 / MONTHS_IN_YEAR))

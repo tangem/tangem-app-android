@@ -11,7 +11,6 @@ import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
 import com.tangem.utils.logging.TangemLogger
 import java.time.Clock
-import java.time.Duration
 
 class PolymarketOrderSigningRouter(
     private val polymarketRepository: PolymarketRepository,
@@ -45,15 +44,6 @@ class PolymarketOrderSigningRouter(
         val isInFlight = operationRunner.isInFlight(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress)
         if (isInFlight) TangemLogger.i("The session key may not sign the Polymarket order: an own operation runs")
         return isInFlight
-    }
-
-    suspend fun sessionKeySigningWindow(userWalletId: UserWalletId): Duration? {
-        val sessionKeyAddress = sessionKeyStore.heldAddress(userWalletId) ?: return null
-        val tradability = tradability(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress)
-        if (tradability !is PolymarketSessionKeyTradability.Tradable) return null
-
-        val signingDeadline = tradability.validUntil - PolymarketSessionKeyAssessor.SIGNING_EXPIRY_MARGIN
-        return Duration.between(clock.instant(), signingDeadline).takeIf { window -> window > Duration.ZERO }
     }
 
     suspend fun reportRefused(

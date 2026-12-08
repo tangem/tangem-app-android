@@ -4,6 +4,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.producer.SingleAccountStatusListProducer
@@ -2128,13 +2129,50 @@ internal class DefaultInitialCurrenciesResolverTest {
             userWalletId,
             initialCryptoCurrency = accountToken,
             swapCurrencyPosition = CurrencyPosition.FROM,
-            accountFlow = AccountFlow.MoneyWithdraw,
+            accountFlow = USD_MONEY_WITHDRAW,
             initialToCryptoCurrency = walletCurrency,
         )
 
         // Assert
         assertThat(from?.account).isEqualTo(Account.Money(userWalletId))
         assertThat(to?.status).isSameInstanceAs(walletStatus)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideMoneyWithdrawSourceModels")
+    fun `GIVEN USD and EUR money accounts with funds WHEN money withdrawal resolved THEN FROM is its account's token`(
+        model: MoneyWithdrawSourceModel,
+    ) = runTest {
+        // Arrange
+        val tokens = MoneyAccountCurrency.entries.associateWith { mockAccountToken() }
+        setupSupplier(
+            listOf(
+                createMoneyAccountStatus(
+                    accountCurrency = tokens.getValue(MoneyAccountCurrency.USD),
+                    currency = MoneyAccountCurrency.USD,
+                    cryptoAmount = model.usdBalance,
+                ),
+                createMoneyAccountStatus(
+                    accountCurrency = tokens.getValue(MoneyAccountCurrency.EUR),
+                    currency = MoneyAccountCurrency.EUR,
+                    cryptoAmount = model.eurBalance,
+                ),
+            ),
+        )
+        setupAvailabilityForAnyCurrency()
+        val withdrawnToken = tokens.getValue(model.withdrawn)
+
+        // Act
+        val (from, _) = resolver.invoke(
+            userWalletId,
+            initialCryptoCurrency = if (model.passesLegacyToken) mockAccountToken() else withdrawnToken,
+            swapCurrencyPosition = CurrencyPosition.FROM,
+            accountFlow = AccountFlow.MoneyWithdraw(model.withdrawn),
+        )
+
+        // Assert
+        assertThat(from?.account to from?.currency)
+            .isEqualTo(Account.Money(userWalletId, model.withdrawn) to withdrawnToken)
     }
 
     @ParameterizedTest
@@ -2185,7 +2223,7 @@ internal class DefaultInitialCurrenciesResolverTest {
                 userWalletId,
                 initialCryptoCurrency = null,
                 swapCurrencyPosition = CurrencyPosition.FROM,
-                accountFlow = AccountFlow.MoneyWithdraw,
+                accountFlow = USD_MONEY_WITHDRAW,
             )
 
             // Assert
@@ -2193,11 +2231,40 @@ internal class DefaultInitialCurrenciesResolverTest {
             assertThat(to).isNull()
         }
 
+    private fun provideMoneyWithdrawSourceModels() = listOf(
+        MoneyWithdrawSourceModel(
+            withdrawn = MoneyAccountCurrency.USD,
+            usdBalance = BigDecimal("100"),
+            eurBalance = BigDecimal("500"),
+        ),
+        MoneyWithdrawSourceModel(
+            withdrawn = MoneyAccountCurrency.USD,
+            usdBalance = BigDecimal("500"),
+            eurBalance = BigDecimal("100"),
+        ),
+        MoneyWithdrawSourceModel(
+            withdrawn = MoneyAccountCurrency.EUR,
+            usdBalance = BigDecimal("500"),
+            eurBalance = BigDecimal("100"),
+        ),
+        MoneyWithdrawSourceModel(
+            withdrawn = MoneyAccountCurrency.EUR,
+            usdBalance = BigDecimal("100"),
+            eurBalance = BigDecimal("500"),
+        ),
+        MoneyWithdrawSourceModel(
+            withdrawn = MoneyAccountCurrency.USD,
+            usdBalance = BigDecimal("100"),
+            eurBalance = BigDecimal("500"),
+            passesLegacyToken = true,
+        ),
+    )
+
     private fun provideEmptyAccountWithdrawals() = listOf(
         AccountTokenCase(accountFlow = AccountFlow.PredictionWithdraw, source = "empty prediction") { token ->
             createPredictionSource(token, fiatAmount = BigDecimal.ZERO)
         },
-        AccountTokenCase(accountFlow = AccountFlow.MoneyWithdraw, source = "empty money") { token ->
+        AccountTokenCase(accountFlow = USD_MONEY_WITHDRAW, source = "empty money") { token ->
             createMoneySource(token)
         },
         AccountTokenCase(accountFlow = AccountFlow.CollectiblesWithdraw, source = "empty collectibles") { token ->
@@ -2209,7 +2276,7 @@ internal class DefaultInitialCurrenciesResolverTest {
         AccountTokenCase(accountFlow = AccountFlow.PredictionWithdraw, source = "prediction") { token ->
             createPredictionSource(token)
         },
-        AccountTokenCase(accountFlow = AccountFlow.MoneyWithdraw, source = "money") { token ->
+        AccountTokenCase(accountFlow = USD_MONEY_WITHDRAW, source = "money") { token ->
             createMoneySource(token)
         },
         AccountTokenCase(accountFlow = AccountFlow.CollectiblesWithdraw, source = "collectibles") { token ->
@@ -2224,7 +2291,7 @@ internal class DefaultInitialCurrenciesResolverTest {
         AccountTokenCase(accountFlow = AccountFlow.CollectiblesTopUp, source = "collectibles") { token ->
             createCollectiblesSource(token)
         },
-        AccountTokenCase(accountFlow = AccountFlow.MoneyWithdraw, source = "prediction") { token ->
+        AccountTokenCase(accountFlow = USD_MONEY_WITHDRAW, source = "prediction") { token ->
             createPredictionSource(token)
         },
         AccountTokenCase(accountFlow = AccountFlow.PredictionWithdraw, source = "money") { token ->
@@ -2253,6 +2320,13 @@ internal class DefaultInitialCurrenciesResolverTest {
         val accountStatus = AccountStatus.Money(account = Account.Money(userWalletId), value = accountValue)
         return accountStatus to requireNotNull(accountValue.cryptoCurrencyStatus)
     }
+
+    data class MoneyWithdrawSourceModel(
+        val withdrawn: MoneyAccountCurrency,
+        val usdBalance: BigDecimal,
+        val eurBalance: BigDecimal,
+        val passesLegacyToken: Boolean = false,
+    )
 
     class AccountTokenCase(
         val accountFlow: AccountFlow?,
@@ -2499,20 +2573,25 @@ internal class DefaultInitialCurrenciesResolverTest {
         every { network.rawId } returns Blockchain.Polygon.toNetworkId()
     }
 
-    private fun createMoneyAccountStatus(accountCurrency: CryptoCurrency.Token): AccountStatus.Money {
+    private fun createMoneyAccountStatus(
+        accountCurrency: CryptoCurrency.Token,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+        cryptoAmount: BigDecimal = BigDecimal.ZERO,
+    ): AccountStatus.Money {
         return AccountStatus.Money(
-            account = Account.Money(userWalletId),
-            value = createActiveMoneyAccountValue(accountCurrency),
+            account = Account.Money(userWalletId, currency),
+            value = createActiveMoneyAccountValue(accountCurrency, cryptoAmount),
         )
     }
 
     private fun createActiveMoneyAccountValue(
         accountCurrency: CryptoCurrency.Token,
+        cryptoAmount: BigDecimal = BigDecimal.ZERO,
     ): MoneyAccountStatusValue.Account.Active = MoneyAccountStatusValue.Account.Active(
         source = StatusSource.ACTUAL,
         cryptoCurrency = accountCurrency,
         balance = MoneyAccountStatusValue.Balance(
-            cryptoAmount = BigDecimal.ZERO,
+            cryptoAmount = cryptoAmount,
             depositAddress = "0xdeposit",
             currencyCode = "USD",
             fiatRate = BigDecimal.ONE,
@@ -2686,6 +2765,7 @@ internal class DefaultInitialCurrenciesResolverTest {
     // endregion
 
     private companion object {
+        val USD_MONEY_WITHDRAW = AccountFlow.MoneyWithdraw(MoneyAccountCurrency.USD)
         const val ARBITRUM_USDC_CHECKSUM = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"
         const val SOLANA_NETWORK_ID = "solana"
         const val SOLANA_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"

@@ -65,6 +65,7 @@ import com.tangem.features.earn.product.api.product.EarnFreshness
 import com.tangem.features.earn.product.api.product.EarnHorizon
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnPeriod
+import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
@@ -110,6 +111,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -562,6 +564,98 @@ internal class EarnInfoModelTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AfterDeposit {
+
+        @ParameterizedTest
+        @MethodSource("provideNotKnownPositions")
+        fun `GIVEN after deposit AND position not read yet WHEN ready THEN zero position shown and no redirect`(
+            position: EarnPositionState,
+        ) = runTest {
+            // Arrange
+            val ready = product.readyState().copy(position = position)
+            product.stateFlow.value = ready
+            val model = createModel(isAfterDeposit = true)
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            val zero = EarnPosition(
+                cryptoAmount = BigDecimal.ZERO,
+                earned = null,
+                description = null,
+                rows = emptyList(),
+                rewards = null,
+                freshness = null,
+            )
+            val expected = converter.convert(
+                product = product,
+                status = status(),
+                appCurrency = AppCurrency.Default,
+                isBalanceHidden = false,
+                ready = ready.copy(position = EarnPositionState.Known(zero)),
+                callbacks = NoOpCallbacks,
+            )
+            assertThat(model.uiState.value?.withoutCallbacks()).isEqualTo(expected?.withoutCallbacks())
+            verify(exactly = 0) { router.navigate(any(), any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN after deposit WHEN model created THEN the product refreshes once`() = runTest {
+            // Arrange
+            product.stateFlow.value = product.readyState().copy(position = EarnPositionState.None)
+
+            // Act
+            val model = createModel(isAfterDeposit = true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(product.refreshCalls).containsExactly(productParams)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN after deposit AND zero position shown WHEN position becomes known THEN it is shown`() = runTest {
+            // Arrange
+            product.stateFlow.value = product.readyState().copy(position = EarnPositionState.None)
+            val model = createModel(isAfterDeposit = true)
+            advanceUntilIdle()
+
+            // Act
+            product.stateFlow.value = knownState()
+            advanceUntilIdle()
+
+            // Assert
+            val expected = converter.convert(
+                product = product,
+                status = status(),
+                appCurrency = AppCurrency.Default,
+                isBalanceHidden = false,
+                ready = knownState(),
+                callbacks = NoOpCallbacks,
+            )
+            assertThat(model.uiState.value?.withoutCallbacks()).isEqualTo(expected?.withoutCallbacks())
+            verify(exactly = 0) { router.navigate(any(), any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN regular open WHEN model created THEN the product is not refreshed`() = runTest {
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(product.refreshCalls).isEmpty()
+            model.onDestroy()
+        }
+
+        private fun provideNotKnownPositions() = listOf(EarnPositionState.None, EarnPositionState.Unknown)
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class UnknownProduct {
 
         @Test
@@ -755,6 +849,20 @@ internal class EarnInfoModelTest {
                 assertThat(params.callback).isSameInstanceAs(model)
                 model.onDestroy()
             }
+
+        @Test
+        fun `GIVEN chartParams WHEN created THEN the average stays out of the header`() = runTest {
+            // Arrange
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            val params = model.chartParams()
+
+            // Assert
+            assertThat(params.isAverageInHeader).isFalse()
+            model.onDestroy()
+        }
 
         @Test
         fun `GIVEN chartParams WHEN the product rate changes THEN the chart rate follows it`() = runTest {
@@ -1596,6 +1704,7 @@ internal class EarnInfoModelTest {
         productId: EarnProductId = product.id,
         cryptoCurrency: CryptoCurrency = ethereum,
         source: EarnEntrySource = EarnEntrySource.TokenPage,
+        isAfterDeposit: Boolean = false,
     ): EarnInfoModel = EarnInfoModel(
         dispatchers = createTestingCoroutineDispatcherProvider(),
         paramsContainer = MutableParamsContainer(
@@ -1604,6 +1713,7 @@ internal class EarnInfoModelTest {
                 cryptoCurrency = cryptoCurrency,
                 productId = productId,
                 source = source,
+                isAfterDeposit = isAfterDeposit,
             ),
         ),
         registry = EarnProductsRegistry(products = products.toSet(), rateSources = emptySet()),

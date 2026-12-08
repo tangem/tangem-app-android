@@ -38,6 +38,7 @@ internal object EarnInfoPreviewData {
         subtitle = stringReference("Ethereum in Mainnet"),
         balanceFiat = stringReference("\$5,200.52"),
         balanceCrypto = stringReference("ETH 1.482"),
+        earned = stringReference("Earned $12.40"),
         rewards = null,
         tabs = EarnInfoTab.entries.toImmutableList(),
         myFunds = EarnInfoUM.MyFundsUM(
