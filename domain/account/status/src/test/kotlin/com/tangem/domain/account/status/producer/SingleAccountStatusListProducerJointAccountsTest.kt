@@ -1,5 +1,7 @@
 package com.tangem.domain.account.status.producer
 
+import com.tangem.domain.core.utils.lceLoading
+import com.tangem.domain.wallets.hot.RestoredWalletSyncStatus
 import com.tangem.domain.jointaccount.verifier.JointAccountCompositionVerifier
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -207,6 +209,30 @@ internal class SingleAccountStatusListProducerJointAccountsTest {
         assertThat(lists.last().totalFiatBalance).isInstanceOf(TotalFiatBalance.Loaded::class.java)
     }
 
+    @Test
+    fun `GIVEN owner key not derived AND restore sync in progress WHEN produced THEN account is loading`() = runTest {
+        // Arrange
+        coEvery {
+            jointAccountCompositionVerifier.isOwnerKeyMissing(userWalletId = any(), ownerKeyIndex = any())
+        } returns true
+        val producer = createProducer(
+            jointAccounts = flowOf(listOf(jointRecord(JointAccount.Status.ACTIVE))),
+            isRestoreSyncing = true,
+        )
+
+        // Act
+        val status = getEmittedValues(producer.produce()).last().jointStatus()
+
+        // Assert
+        val expected = AccountStatus.Joint(
+            account = jointAccount,
+            value = JointAccountStatusValue.Loading,
+            tokenList = TokenList.Empty,
+            priceChangeLce = lceLoading(),
+        )
+        assertThat(status).isEqualTo(expected)
+    }
+
     private fun AccountStatusList.jointStatus(): AccountStatus.Joint {
         return accountStatuses.filterIsInstance<AccountStatus.Joint>().single()
     }
@@ -224,7 +250,10 @@ internal class SingleAccountStatusListProducerJointAccountsTest {
         source = StatusSource.ACTUAL,
     )
 
-    private fun createProducer(jointAccounts: Flow<List<JointAccount>>): DefaultSingleAccountStatusListProducer {
+    private fun createProducer(
+        jointAccounts: Flow<List<JointAccount>>,
+        isRestoreSyncing: Boolean = false,
+    ): DefaultSingleAccountStatusListProducer {
         return DefaultSingleAccountStatusListProducer(
             params = SingleAccountStatusListProducer.Params(userWalletId = walletId),
             flowProducerTools = mockk(),
@@ -267,6 +296,9 @@ internal class SingleAccountStatusListProducerJointAccountsTest {
                 )
             },
             balanceContributionProviders = emptySet(),
+            restoredWalletSyncStatus = mockk<RestoredWalletSyncStatus> {
+                every { isSyncing(any()) } returns flowOf(isRestoreSyncing)
+            },
         )
     }
 

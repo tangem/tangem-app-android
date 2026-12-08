@@ -1,5 +1,6 @@
 package com.tangem.domain.account.status.producer
 
+import com.tangem.domain.wallets.hot.RestoredWalletSyncStatus
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
@@ -227,6 +228,9 @@ internal class SingleAccountStatusListProducerContributionsTest {
                     isJointAccountYieldModeEnabled = { false },
                 ),
             ),
+            restoredWalletSyncStatus = mockk<RestoredWalletSyncStatus> {
+                every { isSyncing(any()) } returns flowOf(false)
+            },
         )
     }
 
