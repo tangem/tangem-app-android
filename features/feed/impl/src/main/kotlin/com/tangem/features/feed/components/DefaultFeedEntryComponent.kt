@@ -214,6 +214,7 @@ internal class DefaultFeedEntryComponent @AssistedInject constructor(
                     },
                     callbacks = marketDetailsCallbacks(onBack = { router.pop() }),
                     preselectedSection = entryRoute.preselectedSection,
+                    preselectedInterval = entryRoute.preselectedInterval,
                     shouldOpenExchanges = entryRoute.shouldOpenExchanges,
                     exchangesCount = entryRoute.exchangesCount,
                 ),
