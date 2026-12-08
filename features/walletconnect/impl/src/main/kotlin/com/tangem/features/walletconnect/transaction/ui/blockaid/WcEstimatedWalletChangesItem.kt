@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.divider.DividerWithPadding
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
@@ -139,19 +140,19 @@ private class EstimatedWalletChangesPreviewProviderTwoItems : PreviewParameterPr
                 WcEstimatedWalletChangeUM(
                     iconRes = R.drawable.ic_send_new_24,
                     title = resourceReference(R.string.common_send),
-                    description = "- 42 USDT",
+                    description = stringReference("- 42 USDT"),
                     tokenIconUrl = "https://tangem.com",
                 ),
                 WcEstimatedWalletChangeUM(
                     iconRes = R.drawable.ic_receive_new_24,
                     title = resourceReference(R.string.common_receive),
-                    description = "+ 1,131.46 MATIC",
+                    description = stringReference("+ 1,131.46 MATIC"),
                     tokenIconUrl = "https://tangem.com",
                 ),
                 WcEstimatedWalletChangeUM(
                     iconRes = R.drawable.img_approvale_new_24,
                     title = resourceReference(R.string.common_approve),
-                    description = "10 Collection",
+                    description = stringReference("10 Collection"),
                     tokenIconUrl = "https://cdn.blockaid.io/nft/0x09851531816f78cF4841f1DeF22fbaB78aDD02c5/29805/" +
                         "polygon?r=ed117da0-6065-4ff8-ba81-cb7395e1ec3d",
                 ),
@@ -168,7 +169,7 @@ private class EstimatedWalletChangesPreviewProviderManyItems :
                 WcEstimatedWalletChangeUM(
                     iconRes = R.drawable.ic_send_new_24,
                     title = resourceReference(R.string.common_send),
-                    description = "Nethers #1111",
+                    description = stringReference("Nethers #1111"),
                     tokenIconUrl = "https://tangem.com",
                 )
             }.toPersistentList(),

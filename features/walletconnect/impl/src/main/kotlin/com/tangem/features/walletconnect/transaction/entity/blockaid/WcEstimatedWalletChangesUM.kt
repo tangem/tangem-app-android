@@ -11,6 +11,7 @@ internal data class WcEstimatedWalletChangesUM(
 internal data class WcEstimatedWalletChangeUM(
     @DrawableRes val iconRes: Int,
     val title: TextReference,
-    val description: String,
+    val description: TextReference,
     val tokenIconUrl: String?,
+    val subtitle: TextReference? = null,
 )

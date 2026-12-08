@@ -33,10 +33,7 @@ internal fun WcEstimatedWalletChangeRow(item: WcEstimatedWalletChangeUM, modifie
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart,
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -52,13 +49,23 @@ internal fun WcEstimatedWalletChangeRow(item: WcEstimatedWalletChangeUM, modifie
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = item.description,
+                    text = item.description.resolveReference(),
                     style = TangemTheme.typography.body1,
                     color = TangemTheme.colors3.text.secondary,
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (item.subtitle != null) {
+                Text(
+                    text = item.subtitle.resolveReference(),
+                    style = TangemTheme.typography.caption2,
+                    color = TangemTheme.colors3.text.tertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
