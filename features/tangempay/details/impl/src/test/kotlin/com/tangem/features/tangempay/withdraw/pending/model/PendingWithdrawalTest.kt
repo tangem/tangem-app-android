@@ -169,6 +169,10 @@ internal class PendingWithdrawalTest {
                 expected = null,
             ),
             StatusModel(
+                payout = MoonpayPayout(order = failedAfterAddressOrder(), draft = draft()),
+                expected = null,
+            ),
+            StatusModel(
                 payout = MoonpayPayout(order = canceledOrder(), draft = draft()),
                 expected = null,
             ),
@@ -179,10 +183,14 @@ internal class PendingWithdrawalTest {
     inner class AbandonedDraftOrderIds {
 
         @Test
-        fun `GIVEN ended orders with drafts WHEN abandoned drafts picked THEN unsigned drafts of canceled ones`() {
+        fun `GIVEN ended orders with drafts WHEN abandoned drafts picked THEN unsigned ones of unused addresses`() {
             // Arrange
             val payouts = listOf(
                 MoonpayPayout(order = canceledOrder(id = "canceled"), draft = draft(orderId = "canceled")),
+                MoonpayPayout(
+                    order = failedAfterAddressOrder(id = "failed-after-address"),
+                    draft = draft(orderId = "failed-after-address"),
+                ),
                 MoonpayPayout(
                     order = canceledOrder(id = "signed"),
                     draft = draft(orderId = "signed", isTransferSigned = true),
@@ -196,7 +204,7 @@ internal class PendingWithdrawalTest {
             val actual = payouts.abandonedDraftOrderIds()
 
             // Assert
-            assertThat(actual).containsExactly("canceled")
+            assertThat(actual).containsExactly("canceled", "failed-after-address")
         }
     }
 
@@ -208,6 +216,13 @@ internal class PendingWithdrawalTest {
         step = OrderStep.BANK_ACCOUNT_REGISTRATION,
         errorCode = "UNKNOWN",
         createdAt = createdAt,
+    )
+
+    private fun failedAfterAddressOrder(id: String = ORDER_ID) = order(
+        id = id,
+        status = TangemPayOrder.Status.CANCELED,
+        step = OrderStep.AWAITING_TRANSFER,
+        errorCode = "UNKNOWN",
     )
 
     private fun canceledOrder(id: String = ORDER_ID) = order(id = id, status = TangemPayOrder.Status.CANCELED)
