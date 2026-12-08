@@ -150,12 +150,12 @@ internal class OtelIncludedEventsContractTest {
             ),
             expectedDroppedParams = setOf(
                 "Commission",
-                AnalyticsParam.SEND_TOKEN,
-                AnalyticsParam.RECEIVE_TOKEN,
-                AnalyticsParam.SEND_BLOCKCHAIN,
-                AnalyticsParam.RECEIVE_BLOCKCHAIN,
-                AnalyticsParam.ACCOUNT_DERIVATION_FROM,
-                AnalyticsParam.ACCOUNT_DERIVATION_TO,
+                "Send Token",
+                "Receive Token",
+                "Send Blockchain",
+                "Receive Blockchain",
+                "Account Derivation (from)",
+                "Account Derivation (to)",
                 AnalyticsParam.FEE_TOKEN,
                 AnalyticsParam.FEE_ASSET_TYPE,
                 AnalyticsParam.REFERRAL,
@@ -171,9 +171,9 @@ internal class OtelIncludedEventsContractTest {
                 errorMessage = "error",
             ),
             expectedDroppedParams = setOf(
-                AnalyticsParam.SEND_TOKEN,
-                AnalyticsParam.RECEIVE_TOKEN,
-                AnalyticsParam.ERROR_MESSAGE,
+                "Send Token",
+                "Receive Token",
+                "Error Message",
             ),
         ),
         ContractModel(
@@ -184,7 +184,7 @@ internal class OtelIncludedEventsContractTest {
                 residence = "Germany",
                 paymentMethod = "Card",
             ),
-            expectedDroppedParams = setOf(AnalyticsParam.TOKEN_PARAM, AnalyticsParam.RESIDENCE, "Currency Type"),
+            expectedDroppedParams = setOf(AnalyticsParam.TOKEN_PARAM, "Residence", "Currency Type"),
         ),
         ContractModel(
             event = OnrampAnalyticsEvent.Errors(
@@ -209,7 +209,7 @@ internal class OtelIncludedEventsContractTest {
                 errorCode = 500,
                 errorMessage = "boom",
             ),
-            expectedDroppedParams = setOf(AnalyticsParam.ERROR_TYPE, AnalyticsParam.ERROR_MESSAGE),
+            expectedDroppedParams = setOf("Error Type", "Error Message"),
         ),
         ContractModel(
             event = MarketsDataAnalyticsEvent.Details.Error(
@@ -222,8 +222,8 @@ internal class OtelIncludedEventsContractTest {
             expectedDroppedParams = setOf(
                 AnalyticsParam.SOURCE,
                 AnalyticsParam.TOKEN_PARAM,
-                AnalyticsParam.ERROR_TYPE,
-                AnalyticsParam.ERROR_MESSAGE,
+                "Error Type",
+                "Error Message",
             ),
         ),
         ContractModel(
@@ -232,7 +232,7 @@ internal class OtelIncludedEventsContractTest {
                 errorType = MarketsDataAnalyticsEvent.Type.Custom,
                 errorCode = null,
             ),
-            expectedDroppedParams = setOf("Request path", AnalyticsParam.ERROR_TYPE, AnalyticsParam.ERROR_MESSAGE),
+            expectedDroppedParams = setOf("Request path", "Error Type", "Error Message"),
         ),
         ContractModel(
             event = WcAnalyticEvents.SignatureRequestFailed(
@@ -254,13 +254,13 @@ internal class OtelIncludedEventsContractTest {
                 accountDerivation = 0,
             ),
             expectedDroppedParams = setOf(
-                AnalyticsParam.DAPP_NAME,
-                AnalyticsParam.DAPP_URL,
-                AnalyticsParam.METHOD_NAME,
+                "DApp Name",
+                "DApp Url",
+                "Method Name",
                 AnalyticsParam.BLOCKCHAIN,
                 AnalyticsParam.ERROR_CODE,
                 AnalyticsParam.ERROR_DESCRIPTION,
-                AnalyticsParam.ACCOUNT_DERIVATION,
+                "Account Derivation",
             ),
         ),
     )

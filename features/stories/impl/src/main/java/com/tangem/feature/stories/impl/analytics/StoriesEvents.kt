@@ -2,7 +2,6 @@ package com.tangem.feature.stories.impl.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.Key.WATCHED
 import com.tangem.domain.stories.models.StoryContentIds
 
 internal sealed class StoriesEvents(
@@ -54,3 +53,5 @@ internal sealed class StoriesEvents(
             }
     }
 }
+
+private const val WATCHED = "Watched"

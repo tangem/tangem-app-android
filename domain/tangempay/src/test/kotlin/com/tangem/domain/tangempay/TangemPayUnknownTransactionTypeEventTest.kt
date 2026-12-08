@@ -16,7 +16,7 @@ internal class TangemPayUnknownTransactionTypeEventTest {
         assertThat(event.event).isEqualTo("Errors")
         assertThat(event.params).containsExactly(
             AnalyticsParam.ERROR_DESCRIPTION, "Unknown Transaction Type",
-            AnalyticsParam.Key.TYPE, "transfer",
+            "Type", "transfer",
         )
     }
 
@@ -26,6 +26,6 @@ internal class TangemPayUnknownTransactionTypeEventTest {
         val event = TangemPayAnalyticsEvents.UnknownTransactionType(type = null)
 
         // Assert
-        assertThat(event.params[AnalyticsParam.Key.TYPE]).isEqualTo("missing")
+        assertThat(event.params["Type"]).isEqualTo("missing")
     }
 }

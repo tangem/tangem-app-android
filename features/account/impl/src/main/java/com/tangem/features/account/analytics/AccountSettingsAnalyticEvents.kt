@@ -1,7 +1,6 @@
 package com.tangem.features.account.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.models.account.AccountName
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.features.account.AccountCreateEditComponent
@@ -22,7 +21,7 @@ sealed class AccountSettingsAnalyticEvents(
         event = "Button - Manage Tokens",
         params = buildMap {
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
         },
     )
@@ -33,7 +32,7 @@ sealed class AccountSettingsAnalyticEvents(
         event = "Button - Archive Account",
         params = buildMap {
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
         },
     )
@@ -44,7 +43,7 @@ sealed class AccountSettingsAnalyticEvents(
         event = "Button - Archive Account Confirmation",
         params = buildMap {
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
         },
     )
@@ -55,7 +54,7 @@ sealed class AccountSettingsAnalyticEvents(
         event = "Button - Cancel Account Archivation",
         params = buildMap {
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
         },
     )
@@ -74,7 +73,7 @@ sealed class AccountSettingsAnalyticEvents(
         event = "Account Edit Screen Opened",
         params = buildMap {
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
         },
     )
@@ -94,7 +93,7 @@ sealed class AccountSettingsAnalyticEvents(
             put("Color", icon.color.name)
             put("Icon", icon.value.name)
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
         },
     )
@@ -114,7 +113,7 @@ sealed class AccountSettingsAnalyticEvents(
             put("Color", icon.color.name)
             put("Icon", icon.value.name)
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
         },
     )
@@ -129,7 +128,7 @@ sealed class AccountSettingsAnalyticEvents(
             put("Error", error)
             put("Source", source.value)
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
         },
     )
@@ -145,3 +144,5 @@ sealed class AccountSettingsAnalyticEvents(
         }
     }
 }
+
+private const val ACCOUNT_DERIVATION = "Account Derivation"

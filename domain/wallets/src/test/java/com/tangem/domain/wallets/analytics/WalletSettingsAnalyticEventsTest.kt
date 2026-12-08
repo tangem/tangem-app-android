@@ -33,7 +33,7 @@ internal class WalletSettingsAnalyticEventsTest {
         val actual = WalletSettingsAnalyticEvents.DeleteWalletError(SocialLoginError.ServerError())
 
         // Assert
-        assertThat(actual.params).containsEntry(AnalyticsParam.ERROR_MESSAGE, "Server error")
+        assertThat(actual.params).containsEntry("Error Message", "Server error")
     }
 
     @ParameterizedTest

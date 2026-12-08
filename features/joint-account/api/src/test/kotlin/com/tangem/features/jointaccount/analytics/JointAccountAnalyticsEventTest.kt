@@ -144,7 +144,7 @@ internal class JointAccountAnalyticsEventTest {
     private fun params(errorCode: String?): Map<String, String> = buildMap {
         put(AnalyticsParam.SOURCE, "Sign")
         errorCode?.let { put(AnalyticsParam.ERROR_CODE, it) }
-        put(AnalyticsParam.ERROR_MESSAGE, HTTP_MESSAGE)
+        put("Error Message", HTTP_MESSAGE)
     }
 
     private companion object {
