@@ -3,7 +3,7 @@ package com.tangem.feature.wallet.child.organizetokens.entity
 import androidx.compose.runtime.Immutable
 
 /**
- * Rounding mode of the [DraggableItem]
+ * Rounding mode of the [OrganizeRowItemUM]
  *
  * @property isShowGap if true then item should have padding on rounded side
  * */

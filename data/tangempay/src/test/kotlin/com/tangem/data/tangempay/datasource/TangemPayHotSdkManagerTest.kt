@@ -121,6 +121,53 @@ internal class TangemPayHotSdkManagerTest {
         }
 
     @Test
+    fun `GIVEN money account path WHEN signHash THEN derives and signs with the key at that path`() = runTest {
+        // Arrange
+        val hash = WITHDRAWAL_HASH.hexToBytes()
+        val signature = Secp256k1.ecdsaSignDigest(hash, derivedPrivateKey)
+        val dataToSign = slot<List<DataToSign>>()
+        val moneyAccountKeyRequest = DeriveWalletRequest(
+            requests = listOf(
+                DeriveWalletRequest.Request(curve = TangemPayUtilities.curve, paths = listOf(EUR_MONEY_ACCOUNT_PATH)),
+            ),
+        )
+        coEvery { hotWalletAccessor.getContextualUnlock(hotWalletId) } returns unlockHotWallet
+        coEvery { tangemHotSdk.derivePublicKey(unlockHotWallet, moneyAccountKeyRequest) } returns
+            DerivedPublicKeyResponse(
+                responses = listOf(
+                    DerivedPublicKeyResponse.ResponseEntry(
+                        curve = TangemPayUtilities.curve,
+                        seedKey = derivedExtendedPublicKey,
+                        publicKeys = mapOf(EUR_MONEY_ACCOUNT_PATH to derivedExtendedPublicKey),
+                    ),
+                ),
+            )
+        coEvery { tangemHotSdk.signHashes(unlockHotWallet, capture(dataToSign)) } returns listOf(
+            SignedData(
+                curve = TangemPayUtilities.curve,
+                derivationPath = EUR_MONEY_ACCOUNT_PATH,
+                signatures = listOf(signature),
+            ),
+        )
+
+        // Act
+        val actual = manager.signHash(
+            hotWallet = hotWallet,
+            hash = WITHDRAWAL_HASH,
+            derivationPath = EUR_MONEY_ACCOUNT_PATH,
+        )
+
+        // Assert
+        val expectedSignature = TangemPayUtilities.unmarshallSignature(
+            signature = signature,
+            hash = hash,
+            extendedPublicKey = derivedExtendedPublicKey,
+        )
+        assertThat(actual).isEqualTo(Either.Right(WithdrawalSignatureResult.Success(expectedSignature)))
+        assertThat(dataToSign.captured.single().derivationPath).isEqualTo(EUR_MONEY_ACCOUNT_PATH)
+    }
+
+    @Test
     fun `GIVEN Tangem Pay key not derived WHEN getWithdrawalSignature THEN returns MissingWallet and never signs`() =
         runTest {
             // Arrange
@@ -359,6 +406,7 @@ internal class TangemPayHotSdkManagerTest {
 
     private companion object {
         const val HASH = "FFAA"
+        val EUR_MONEY_ACCOUNT_PATH = DerivationPath("m/44'/60'/999997'/0/0")
         const val KEY_SIZE = 32
         const val WITHDRAWAL_HASH = "0x1c8aff950685c2ed4bc3174f3472287b56d9517b9c948127319a09a7a36deac8"
         val AUTH_TOKENS = TangemPayAuthTokens(

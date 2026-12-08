@@ -26,7 +26,7 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
 ) {
 
-    fun observe(account: BankWithdrawSourceAccount, offramp: BankOfframpOptions): Flow<BankWithdrawOptions?> =
+    fun observe(account: BankWithdrawSourceAccount, offramp: BankOfframpOptions): Flow<BankWithdrawAvailability> =
         when (account) {
             is BankWithdrawSourceAccount.Payment -> observePaymentAccount(account.userWalletId, offramp)
             is BankWithdrawSourceAccount.Money -> observeMoneyAccount(account, offramp)
@@ -35,22 +35,28 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
     private fun observePaymentAccount(
         userWalletId: UserWalletId,
         offramp: BankOfframpOptions,
-    ): Flow<BankWithdrawOptions?> = paymentAccountStatusSupplier(userWalletId)
+    ): Flow<BankWithdrawAvailability> = paymentAccountStatusSupplier(userWalletId)
         .filterNot { status -> status.value is PaymentAccountStatusValue.Loading }
         .map { status ->
-            val networks = status.networksOrNull() ?: return@map null
+            val networks = status.networksOrNull() ?: return@map BankWithdrawAvailability.Unavailable
+            val heldStatuses = networks.filterIsInstance<PaymentNetworkStatus.Available>().flatMap { network ->
+                network.cryptoCurrencyStatuses.map { currencyStatus -> network to currencyStatus }
+            }
+            val sources = heldStatuses.mapNotNull { (network, currencyStatus) ->
+                currencyStatus.toWithdrawSource(
+                    network = network.network,
+                    chainId = network.chainId,
+                    offramp = offramp,
+                    fiatBalance = currencyStatus.value.fiatAmount,
+                )
+            }
+            // Without a token, or with one that has no fiat value, an empty list does not prove an empty account.
+            val isEveryBalanceKnown = heldStatuses.isNotEmpty() &&
+                heldStatuses.all { (_, currencyStatus) -> currencyStatus.value.fiatAmount != null }
+            if (sources.isEmpty() && !isEveryBalanceKnown) return@map BankWithdrawAvailability.Unavailable
             BankWithdrawOptionsFactory.create(
                 destinations = offramp.destinations,
-                sources = networks.filterIsInstance<PaymentNetworkStatus.Available>().flatMap { network ->
-                    network.cryptoCurrencyStatuses.mapNotNull { currencyStatus ->
-                        currencyStatus.toWithdrawSource(
-                            network = network.network,
-                            chainId = network.chainId,
-                            offramp = offramp,
-                            fiatBalance = currencyStatus.value.fiatAmount,
-                        )
-                    }
-                },
+                sources = sources,
                 balanceCurrencyCode = status.balanceOrNull()?.fiatBalance?.currency,
                 isLimitedPerRail = false,
                 isSpeiOffered = false,
@@ -60,23 +66,21 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
     private fun observeMoneyAccount(
         account: BankWithdrawSourceAccount.Money,
         offramp: BankOfframpOptions,
-    ): Flow<BankWithdrawOptions?> = moneyAccountStatusSupplier(account.userWalletId, account.currency)
+    ): Flow<BankWithdrawAvailability> = moneyAccountStatusSupplier(account.userWalletId, account.currency)
         .map { status ->
-            val active = status.value as? MoneyAccountStatusValue.Account.Active ?: return@map null
-            if (active.isBankOfframpAvailable != true) return@map null
-            val currencyStatus = active.cryptoCurrencyStatus
+            val active = status.value as? MoneyAccountStatusValue.Account.Active
+                ?: return@map BankWithdrawAvailability.Unavailable
+            if (active.isBankOfframpAvailable != true) return@map BankWithdrawAvailability.Unavailable
+            val currencyStatus = active.cryptoCurrencyStatus ?: return@map BankWithdrawAvailability.Unavailable
             val network = active.cryptoCurrency.network
             val chainId = network.toBlockchain().getChainId()?.toLong()
-            val source = if (currencyStatus != null && chainId != null) {
-                currencyStatus.toWithdrawSource(
-                    network = network,
-                    chainId = chainId,
-                    offramp = offramp,
-                    fiatBalance = currencyStatus.value.amount,
-                )
-            } else {
-                null
-            }
+                ?: return@map BankWithdrawAvailability.Unavailable
+            val source = currencyStatus.toWithdrawSource(
+                network = network,
+                chainId = chainId,
+                offramp = offramp,
+                fiatBalance = currencyStatus.value.amount,
+            )
             BankWithdrawOptionsFactory.create(
                 destinations = offramp.destinations,
                 sources = listOfNotNull(source),

@@ -687,7 +687,6 @@ internal class SwapInteractorImplSolanaGaslessTest : SwapInteractorImplTestBase(
         coVerify(exactly = 1) { sendTransactionUseCase(txData = any(), userWallet = any(), network = any()) }
     }
 
-    /** Backed by an explicit plain [UserWallet] mock so the `is UserWallet.Cold` demo check is false. */
     private fun solanaSwapCurrencyStatus(): SwapCurrencyStatus {
         val wallet = mockk<UserWallet>(relaxed = true)
         return buildSwapCurrencyStatus(networkRawId = solanaNetwork, decimals = 9).let {

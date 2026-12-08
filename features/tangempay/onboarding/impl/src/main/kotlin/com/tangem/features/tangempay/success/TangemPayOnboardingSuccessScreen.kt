@@ -35,7 +35,14 @@ internal fun TangemPayOnboardingSuccessScreen(
                 resourceReference(R.string.money_account_onboarding_success_title)
             }
         },
-        description = resourceReference(R.string.tangempay_onboarding_success_description),
+        description = when (product) {
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY -> {
+                resourceReference(R.string.tangempay_onboarding_success_description)
+            }
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT -> {
+                resourceReference(R.string.money_account_main_status_dialog_activating_description)
+            }
+        },
         animated = animated,
         modifier = modifier,
         asset = {

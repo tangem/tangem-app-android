@@ -261,7 +261,7 @@ internal class WalletActivationModel @Inject constructor(
             hotWalletStepperComponentModelCallback.canSkip = false
         }
 
-        override fun onAccessCodeUpdated(userWalletId: UserWalletId) {
+        override fun onAccessCodeUpdated(userWalletId: UserWalletId, accessCode: String) {
             navigateToPushNotificationsOrNext()
             hotWalletStepperComponentModelCallback.canSkip = true
         }

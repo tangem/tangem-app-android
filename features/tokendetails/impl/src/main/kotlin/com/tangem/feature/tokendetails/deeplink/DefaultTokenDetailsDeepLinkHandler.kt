@@ -26,6 +26,8 @@ import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.notifications.models.NotificationType
 import com.tangem.domain.tokens.model.details.NavigationAction
 import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
+import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
+import com.tangem.domain.txhistory.fetcher.TxHistoryFetchTrigger
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
 import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
@@ -53,6 +55,7 @@ internal class DefaultTokenDetailsDeepLinkHandler @Inject constructor(
     private val singleAccountListSupplier: SingleAccountListSupplier,
     private val singleAccountListFetcher: SingleAccountListFetcher,
     private val jointAccountCompromisedAlert: JointAccountCompromisedAlert,
+    private val appTxHistoryFetcher: AppTxHistoryFetcher,
 ) : DeepLinkHandler, TokenDetailsDeepLinkHandler {
 
     override fun handle(request: DeepLinkRequest) {
@@ -114,6 +117,15 @@ internal class DefaultTokenDetailsDeepLinkHandler @Inject constructor(
             }
 
             if (userWallet.isMultiCurrency) {
+                // Read by id alone and stored under this wallet: never fall back to the selected one
+                if (walletId != null) {
+                    refreshVaultWithdrawal(
+                        userWalletId = userWallet.walletId,
+                        currency = cryptoCurrency,
+                        type = type,
+                        transactionId = transactionId,
+                    )
+                }
                 openTokenDetails(
                     router = router,
                     userWalletId = userWallet.walletId,
@@ -128,6 +140,24 @@ internal class DefaultTokenDetailsDeepLinkHandler @Inject constructor(
             if (transactionId != null) openHistoryDetails(type = type, transactionId = transactionId)
             if (isFromOnNewIntent) fetchCurrency(userWallet, cryptoCurrency)
         }
+    }
+
+    /** The row may have been stored before the change the push is about; the screens it opens read it from the DB */
+    private fun refreshVaultWithdrawal(
+        userWalletId: UserWalletId,
+        currency: CryptoCurrency,
+        type: NotificationType,
+        transactionId: String?,
+    ) {
+        if (transactionId == null || !type.isVaultWithdrawal) return
+
+        appTxHistoryFetcher(
+            TxHistoryFetchTrigger.EarnVaultTransactionPush(
+                walletId = userWalletId,
+                currency = currency,
+                transactionId = transactionId,
+            ),
+        )
     }
 
     /** A vault row's id is the vault operation id */

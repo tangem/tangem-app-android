@@ -53,7 +53,7 @@ import kotlinx.coroutines.withContext
 import org.joda.time.DateTime
 import javax.inject.Inject
 
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LargeClass")
 @Stable
 @ModelScoped
 internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
@@ -94,6 +94,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
             onCloseClick = ::onCloseClick,
             onSendClick = ::onSendClick,
             onRetryClick = ::onRetryClick,
+            onFixRecipientClick = ::onFixRecipientClick,
             onEditClick = ::onEditClick,
             onRailClick = ::onRailClick,
             onCheckLaterClick = ::onCheckLaterClick,
@@ -275,6 +276,12 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     private fun onRetryClick() {
         if (isBusy) return
         if (isPrepareFailure) prepare() else complete()
+    }
+
+    private fun onFixRecipientClick() {
+        if (isBusy) return
+        state.update { it.copy(completion = CompletionState.Idle) }
+        router.push(TangemPayBankWithdrawInnerRoute.Edit(BankWithdrawEditTarget.RecipientDetails))
     }
 
     private fun complete() {

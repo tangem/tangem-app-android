@@ -155,7 +155,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
     private val feeLoads = YieldSupplyFeeLoads()
     private var pickedFeeCurrencyStatus: CryptoCurrencyStatus? = null
     private var feeCurrencyChoice: YieldSupplyFeeCurrencyChoice? = null
-    private var enteringYieldTokenId: CryptoCurrency.ID? = null
+    private var hiddenFeeTokenId: CryptoCurrency.ID? = null
 
     /** A joint account creates a request for signatures instead of sending the transaction itself */
     val isJointRequest = jointRequestDelegate.isRequired(cryptoCurrency)
@@ -258,8 +258,9 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         maxFee: YieldSupplyMaxFee,
         estimatedFee: YieldSupplyFee,
     ) {
-        enteringYieldTokenId = resolveEnteringYieldTokenId(updatedTransactionList)
-        if (enteringYieldTokenId == null && pickedFeeCurrencyStatus?.currency?.id == cryptoCurrency.id) {
+        val hiddenTokenId = resolveHiddenFeeTokenId(updatedTransactionList)
+        hiddenFeeTokenId = hiddenTokenId
+        if (hiddenTokenId != null && pickedFeeCurrencyStatus?.currency?.id == hiddenTokenId) {
             pickedFeeCurrencyStatus = null
         }
         updateFeeCurrencySelectable()
@@ -280,6 +281,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             calls = updatedTransactionList,
             feeCurrencyId = feeCryptoCurrencyStatusFlow.value.currency.id,
             gaslessFee = smartGasFee?.fee,
+            hiddenFeeTokenId = hiddenFeeTokenId,
         )
 
         uiState.update(
@@ -432,9 +434,9 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
 
     /**
      * As on iOS, the entered token is offered for the fee only when its module takes an enter amount; whether the
-     * balance then covers the fee is shown once it is picked.
+     * balance then covers the fee is shown once it is picked. Returns the entered token's id when it must be hidden.
      */
-    private suspend fun resolveEnteringYieldTokenId(calls: List<TransactionData.Uncompiled>): CryptoCurrency.ID? {
+    private suspend fun resolveHiddenFeeTokenId(calls: List<TransactionData.Uncompiled>): CryptoCurrency.ID? {
         val token = cryptoCurrency as? CryptoCurrency.Token ?: return null
         if (!isSmartGasNetwork) return null
         val isSupported = yieldSupplyApplyEnterAmountUseCase.supportsEnterAmount(
@@ -442,13 +444,14 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             token = token,
             calls = calls,
         )
-        return token.id.takeIf { isSupported }
+        return token.id.takeUnless { isSupported }
     }
 
     private suspend fun updateFeeCurrencySelectable() {
         val isSelectable = isSmartGasNetwork && yieldSupplySmartGas.hasFeeCurrencyChoice(
             userWallet = userWallet,
             cryptoCurrencyStatus = cryptoCurrencyStatus,
+            hiddenFeeTokenId = hiddenFeeTokenId,
         )
         uiState.update { it.copy(isFeeCurrencySelectable = isSelectable) }
     }
@@ -720,6 +723,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             calls = calls,
             feeCurrencyId = pickedStatus.currency.id,
             gaslessFee = null,
+            hiddenFeeTokenId = hiddenFeeTokenId,
         )
         feeCryptoCurrencyStatusFlow.update { pickedStatus }
         val shownError = error.toPickedFeeCurrencyError()

@@ -1,19 +1,17 @@
 package com.tangem.feature.wallet.child.wallet.model.intents
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.onramp.FetchHotCryptoUseCase
-import com.tangem.domain.settings.NeverToShowWalletsScrollPreview
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.domain.wallets.usecase.SelectWalletUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyApyUpdateUseCase
 import com.tangem.feature.wallet.presentation.router.InnerWalletRouter
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
-import com.tangem.feature.wallet.presentation.wallet.domain.OnrampStatusFactory
+import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent.MainScreen
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletContentFetcher
 import com.tangem.feature.wallet.presentation.wallet.domain.unwrap
 import com.tangem.feature.wallet.presentation.wallet.loaders.WalletScreenContentLoader
@@ -40,10 +38,8 @@ internal class WalletClickIntents @Inject constructor(
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase,
     private val selectWalletUseCase: SelectWalletUseCase,
     private val walletContentFetcher: WalletContentFetcher,
-    private val neverToShowWalletsScrollPreview: NeverToShowWalletsScrollPreview,
     private val rampStateManager: RampStateManager,
     private val fetchHotCryptoUseCase: FetchHotCryptoUseCase,
-    private val onrampStatusFactory: OnrampStatusFactory,
     private val tangemPayIntents: TangemPayClickIntentsImplementor,
     private val moneyAccountIntents: MoneyAccountClickIntentsImplementor,
     private val yieldSupplyApyUpdateUseCase: YieldSupplyApyUpdateUseCase,
@@ -77,8 +73,6 @@ internal class WalletClickIntents @Inject constructor(
         }
 
         modelScope.launch {
-            launch { neverToShowWalletsScrollPreview() }
-
             val maybeUserWallet = selectWalletUseCase(
                 userWalletId = stateController.value.wallets[index].walletCardState.id,
             )
@@ -101,13 +95,9 @@ internal class WalletClickIntents @Inject constructor(
         }
     }
 
-    fun onReloadClick() {
-        refreshSingleCurrencyContent(showRefreshState = true)
-    }
-
     fun onAddFundsClick(userWalletId: UserWalletId) {
         analyticsEventHandler.send(
-            WalletScreenAnalyticsEvent.MainScreen.ButtonAddFunds(status = AnalyticsParam.Status.Success),
+            WalletScreenAnalyticsEvent.MainScreen.ButtonAddFunds(status = MainScreen.Status.Success),
         )
         router.openAddFunds(userWalletId)
     }
@@ -118,7 +108,7 @@ internal class WalletClickIntents @Inject constructor(
 
         analyticsEventHandler.send(
             WalletScreenAnalyticsEvent.MainScreen.ButtonTransfer(
-                status = if (areActionsAvailable) AnalyticsParam.Status.Success else AnalyticsParam.Status.Error,
+                status = if (areActionsAvailable) MainScreen.Status.Success else MainScreen.Status.Error,
             ),
         )
 
@@ -160,31 +150,6 @@ internal class WalletClickIntents @Inject constructor(
                 add(async { yieldSupplyApyUpdateUseCase() })
             }
                 .awaitAll()
-
-            stateController.update(
-                SetRefreshStateTransformer(userWalletId = userWallet.walletId, isRefreshing = false),
-            )
-        }
-    }
-
-    // FIXME: refreshSingleCurrencyContent mustn't update the TxHistory and Buttons. It only must fetch primary
-    //  currency. Now it not works because GetPrimaryCurrency's subscriber uses .distinctUntilChanged()
-    private fun refreshSingleCurrencyContent(showRefreshState: Boolean) {
-        val userWallet = getSelectedWalletSyncUseCase.unwrap() ?: return
-
-        stateController.update(
-            SetRefreshStateTransformer(userWalletId = userWallet.walletId, isRefreshing = showRefreshState),
-        )
-
-        modelScope.launch {
-            walletContentFetcher(userWalletId = userWallet.walletId, forceUpdate = true)
-
-            onrampStatusFactory.updateOnrmapTransactionStatuses(userWallet)
-            walletScreenContentLoader.load(
-                userWallet = userWallet,
-                isRefresh = true,
-                coroutineScope = modelScope,
-            )
 
             stateController.update(
                 SetRefreshStateTransformer(userWalletId = userWallet.walletId, isRefreshing = false),

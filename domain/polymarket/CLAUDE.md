@@ -121,7 +121,7 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   it (deviation from iOS). Android additions: the kept pair, and an operation that starts while a session order is
   signed stops it before the send.
 - Readiness lives in memory only, as on iOS: reconciliation restores it from the signer list (Predictions screens,
-  fast trading settings, and an order sheet whose held key is not tradable). An unread signer list drops it: the
+  fast trading settings, and an open order sheet). An unread signer list drops it: the
   owner signs until a read lists the key again; a failed read is repeated while observed, backing off from 30 s
   to 5 min.
 - An `ACTIVE` key Polymarket does not list after 10 reads (~27 s) still finishes the operation successfully, not

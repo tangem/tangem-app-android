@@ -31,7 +31,7 @@ internal class DefaultPolymarketServerClockTest {
         val clock = DefaultPolymarketServerClock(deviceClock = { DEVICE_NOW })
 
         // Act
-        clock.onResponse(model.response)
+        clock.onResponse(response = model.response, sentAtMillis = DEVICE_NOW)
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(model.expected)
@@ -63,7 +63,7 @@ internal class DefaultPolymarketServerClockTest {
         // Arrange
         var deviceNow = DEVICE_NOW
         val clock = DefaultPolymarketServerClock(deviceClock = { deviceNow })
-        clock.onResponse(success(date = SERVER_DATE))
+        clock.onResponse(response = success(date = SERVER_DATE), sentAtMillis = DEVICE_NOW)
 
         // Act
         deviceNow += ELAPSED
@@ -76,10 +76,10 @@ internal class DefaultPolymarketServerClockTest {
     fun `GIVEN two answers WHEN recorded THEN the later one sets the time`() {
         // Arrange
         val clock = DefaultPolymarketServerClock(deviceClock = { DEVICE_NOW })
-        clock.onResponse(success(date = "Thu, 17 Sep 2026 12:00:00 GMT"))
+        clock.onResponse(response = success(date = "Thu, 17 Sep 2026 12:00:00 GMT"), sentAtMillis = DEVICE_NOW)
 
         // Act
-        clock.onResponse(success(date = SERVER_DATE))
+        clock.onResponse(response = success(date = SERVER_DATE), sentAtMillis = DEVICE_NOW)
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW)
@@ -92,7 +92,7 @@ internal class DefaultPolymarketServerClockTest {
         val clock = DefaultPolymarketServerClock(deviceClock = { SERVER_NOW + shiftMillis })
 
         // Act
-        clock.onResponse(success(date = SERVER_DATE))
+        clock.onResponse(response = success(date = SERVER_DATE), sentAtMillis = SERVER_NOW + shiftMillis)
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW + shiftMillis)
@@ -105,7 +105,7 @@ internal class DefaultPolymarketServerClockTest {
         val clock = DefaultPolymarketServerClock(deviceClock = { SERVER_NOW + shiftMillis })
 
         // Act
-        clock.onResponse(success(date = SERVER_DATE))
+        clock.onResponse(response = success(date = SERVER_DATE), sentAtMillis = SERVER_NOW + shiftMillis)
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW)
@@ -115,13 +115,59 @@ internal class DefaultPolymarketServerClockTest {
     fun `GIVEN recorded answer WHEN an unreadable one follows THEN the time is kept`() {
         // Arrange
         val clock = DefaultPolymarketServerClock(deviceClock = { DEVICE_NOW })
-        clock.onResponse(success(date = SERVER_DATE))
+        clock.onResponse(response = success(date = SERVER_DATE), sentAtMillis = DEVICE_NOW)
 
         // Act
-        clock.onResponse(success(date = null))
+        clock.onResponse(response = success(date = null), sentAtMillis = DEVICE_NOW)
 
         // Assert
         assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW)
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = [0L, 4_000L, 10_000L])
+    fun `GIVEN answer within the round trip limit WHEN recorded THEN now is set against the middle of the trip`(
+        roundTripMillis: Long,
+    ) {
+        // Arrange
+        val clock = DefaultPolymarketServerClock(deviceClock = { DEVICE_NOW + roundTripMillis })
+
+        // Act
+        clock.onResponse(response = success(date = SERVER_DATE), sentAtMillis = DEVICE_NOW)
+
+        // Assert
+        assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW + roundTripMillis / 2)
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = [-1L, 10_001L, 60_000L])
+    fun `GIVEN answer outside the round trip limit WHEN recorded THEN now stays on the device time`(
+        roundTripMillis: Long,
+    ) {
+        // Arrange
+        val clock = DefaultPolymarketServerClock(deviceClock = { DEVICE_NOW + roundTripMillis })
+
+        // Act
+        clock.onResponse(response = success(date = SERVER_DATE), sentAtMillis = DEVICE_NOW)
+
+        // Assert
+        assertThat(clock.nowMillis()).isEqualTo(DEVICE_NOW + roundTripMillis)
+    }
+
+    @Test
+    fun `GIVEN recorded answer WHEN a slow one with a stale date follows THEN the time is kept`() {
+        // Arrange
+        var deviceNow = DEVICE_NOW
+        val clock = DefaultPolymarketServerClock(deviceClock = { deviceNow })
+        clock.onResponse(response = success(date = SERVER_DATE), sentAtMillis = DEVICE_NOW)
+        val slowSentAt = deviceNow
+        deviceNow += SLOW_ROUND_TRIP
+
+        // Act
+        clock.onResponse(response = success(date = SERVER_DATE), sentAtMillis = slowSentAt)
+
+        // Assert
+        assertThat(clock.nowMillis()).isEqualTo(SERVER_NOW + SLOW_ROUND_TRIP)
     }
 
     private fun success(date: String?): ApiResponse<Unit> = ApiResponse.Success(
@@ -134,5 +180,6 @@ internal class DefaultPolymarketServerClockTest {
         const val SERVER_DATE = "Thu, 17 Sep 2026 12:34:51 GMT"
         const val SERVER_NOW = 1_789_648_491_000L
         const val ELAPSED = 7_500L
+        const val SLOW_ROUND_TRIP = 30_000L
     }
 }

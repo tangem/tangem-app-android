@@ -24,6 +24,7 @@ internal data class YieldSupplyFeeCurrencyChoice(
     val calls: List<TransactionData.Uncompiled>,
     val feeCurrencyId: CryptoCurrency.ID,
     val gaslessFee: TransactionFeeExtended?,
+    val hiddenFeeTokenId: CryptoCurrency.ID? = null,
 ) {
 
     /**
@@ -49,6 +50,7 @@ internal data class YieldSupplyFeeCurrencyChoice(
             cryptoCurrencyStatus = cryptoCurrencyStatus,
             nativeFeeCurrencyStatus = nativeFeeCurrencyStatus,
             callback = callback,
+            hiddenFeeTokenId = hiddenFeeTokenId,
         )
     }
 
@@ -71,6 +73,7 @@ internal fun createYieldSupplyFeeSelectorParams(
     cryptoCurrencyStatus: CryptoCurrencyStatus,
     nativeFeeCurrencyStatus: CryptoCurrencyStatus,
     callback: FeeSelectorModelCallback,
+    hiddenFeeTokenId: CryptoCurrency.ID? = null,
 ): FeeSelectorParams.FeeSelectorDetailsParams = FeeSelectorParams.FeeSelectorDetailsParams(
     state = FeeSelectorUM.Loading,
     userWalletId = userWalletId,
@@ -84,6 +87,7 @@ internal fun createYieldSupplyFeeSelectorParams(
     analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.Earning,
     callback = callback,
     shouldShowOnlyTokenOption = true,
+    hiddenFeeTokenId = hiddenFeeTokenId,
 )
 
 /**

@@ -9,10 +9,6 @@ internal fun WalletState.MultiCurrency.Content.enableButtons(): PersistentList<W
     return changeAvailability(enabled = true)
 }
 
-internal fun WalletState.MultiCurrency.Content.disableButtons(): PersistentList<WalletManageButton> {
-    return changeAvailability(enabled = false)
-}
-
 private fun WalletState.MultiCurrency.Content.changeAvailability(enabled: Boolean): PersistentList<WalletManageButton> {
     return buttons
         .map { action ->

@@ -32,6 +32,7 @@ dependencies {
     implementation(projects.core.res)
 
     /** Domain */
+    implementation(projects.domain.account)
     api(projects.domain.assetsdiscovery)
     implementation(projects.domain.appsflyer)
     api(projects.domain.card)
@@ -42,6 +43,8 @@ dependencies {
     api(projects.domain.wallets)
     implementation(projects.domain.cloudBackup)
     implementation(projects.domain.models)
+    implementation(projects.domain.tangempay)
+    implementation(projects.domain.tokens)
     implementation(projects.domain.wallets.models)
 
     /** Data */

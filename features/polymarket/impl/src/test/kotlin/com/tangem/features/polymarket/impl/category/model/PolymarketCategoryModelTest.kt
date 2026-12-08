@@ -597,7 +597,7 @@ internal class PolymarketCategoryModelTest {
         }
 
     @Test
-    fun `GIVEN Sports and the crypto toggle on WHEN opened THEN All stays and a subcategory of the route is ignored`() =
+    fun `GIVEN Sports and the crypto toggle on WHEN opened THEN All stays and an unknown subcategory is ignored`() =
         runTest {
             // Act
             val model = createModel(subcategoryId = 99, isCryptoUpDownEnabled = true)
@@ -607,6 +607,21 @@ internal class PolymarketCategoryModelTest {
             assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(6, 14, 16).inOrder()
             assertThat(model.uiState.value.subcategories.single { it.isSelected }.id).isEqualTo(6)
             assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(6, games))
+        }
+
+    @Test
+    fun `GIVEN Sports with a valid subcategory WHEN opened THEN that subcategory and its first filter are selected`() =
+        runTest {
+            // Act
+            val model = createModel(subcategoryId = 14)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(6, 14, 16).inOrder()
+            assertThat(model.uiState.value.subcategories.single { it.isSelected }.id).isEqualTo(14)
+            assertThat(model.uiState.value.filters.map { it.id }).containsExactly("games", "props").inOrder()
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(14, games))
+            assertThat(feeds.single().actions).containsExactly(BatchAction.Reload(PolymarketEventsListConfig(14, games)))
         }
 
     @ParameterizedTest

@@ -124,6 +124,28 @@ internal class IbanFormatTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Group {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN iban WHEN group THEN whole iban split into blocks of four`(model: GroupModel) {
+            // Act
+            val actual = IbanFormat.group(model.iban)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            GroupModel(iban = "DE89370400440532013000", expected = "DE89 3704 0044 0532 0130 00"),
+            GroupModel(iban = "de89 3704 0044 0532 0130 00", expected = "DE89 3704 0044 0532 0130 00"),
+            GroupModel(iban = "FR1420041010050500013M02606", expected = "FR14 2004 1010 0505 0001 3M02 606"),
+            GroupModel(iban = "DE89", expected = "DE89"),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class ShownAccountNumber {
 
         @ParameterizedTest
@@ -163,4 +185,6 @@ internal class IbanFormatTest {
     data class SanitizeModel(val input: String, val expected: String)
 
     data class MaskModel(val iban: String, val expected: String)
+
+    data class GroupModel(val iban: String, val expected: String)
 }

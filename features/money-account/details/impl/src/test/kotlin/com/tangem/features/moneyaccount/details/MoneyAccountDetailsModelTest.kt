@@ -102,7 +102,10 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -196,6 +199,133 @@ internal class MoneyAccountDetailsModelTest {
             assertThat(states).containsExactly(false, true, false).inOrder()
             model.onDestroy()
         }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AccountCurrency {
+
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN account currency WHEN model created THEN title and network follow the currency`(
+            model: CurrencyModel,
+        ) = runTest {
+            // Act
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(detailsModel.uiState.value.title).isEqualTo(model.expectedTitle)
+            assertThat(detailsModel.uiState.value.subtitle).isEqualTo(model.expectedSubtitle)
+            detailsModel.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN account currency WHEN add funds clicked THEN options sheet opens for the currency product`(
+            model: CurrencyModel,
+        ) = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            val openedSheets = detailsModel.bottomSheetNavigation.trackSlot()
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.uiState.value.onAddFundsClick()
+
+            // Assert
+            assertThat(openedSheets).containsExactly(
+                MoneyAccountDetailsNavigation.AddFundsOptions(
+                    depositAddress = DEPOSIT_ADDRESS,
+                    product = model.expectedProduct,
+                ),
+            )
+            detailsModel.onDestroy()
+        }
+
+        private fun provideCurrencyModels() = listOf(
+            CurrencyModel(
+                currency = MoneyAccountCurrency.USD,
+                expectedTitle = resourceReference(R.string.virtual_account_title),
+                expectedSubtitle = resourceReference(R.string.tangempay_usdc_on_polygon_network),
+                expectedProduct = TangemPayProduct.BANKING_ACCOUNT,
+            ),
+            CurrencyModel(
+                currency = MoneyAccountCurrency.EUR,
+                expectedTitle = resourceReference(R.string.money_account_eur_main_name),
+                expectedSubtitle = resourceReference(R.string.tangempay_eurc_on_base_network),
+                expectedProduct = TangemPayProduct.BANKING_ACCOUNT_EUR,
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PendingWithdrawals {
+
+        @ParameterizedTest
+        @MethodSource("providePendingWithdrawalsModels")
+        fun `GIVEN active account WHEN loaded THEN pending withdrawals are hosted only for the eur account`(
+            model: PendingWithdrawalsModel,
+        ) = runTest {
+            // Act
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(detailsModel.uiState.value.pendingWithdrawalsProductInstanceId)
+                .isEqualTo(model.expectedProductInstanceId)
+            detailsModel.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN eur account WHEN transfer confirmation requested THEN withdraw hub resumes the order`() = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.onConfirmTransferClick(orderId = ORDER_ID)
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    MoneyAccountDetailsRoute.WithdrawHub(
+                        productInstanceId = PRODUCT_INSTANCE_ID,
+                        resumeOrderId = ORDER_ID,
+                    ),
+                    any(),
+                )
+            }
+            detailsModel.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN eur account WHEN pulled to refresh THEN pending withdrawals asked to refresh`() = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            val refreshes = mutableListOf<Unit>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                detailsModel.pendingWithdrawalsRefreshes.toList(refreshes)
+            }
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.pullToRefresh()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(refreshes).hasSize(1)
+            detailsModel.onDestroy()
+        }
+
+        private fun providePendingWithdrawalsModels() = listOf(
+            PendingWithdrawalsModel(currency = MoneyAccountCurrency.USD, expectedProductInstanceId = null),
+            PendingWithdrawalsModel(
+                currency = MoneyAccountCurrency.EUR,
+                expectedProductInstanceId = PRODUCT_INSTANCE_ID,
+            ),
+        )
     }
 
     @Nested
@@ -1765,16 +1895,20 @@ internal class MoneyAccountDetailsModelTest {
         clearMocks(moneyAccountStatusFetcher, answers = false)
     }
 
-    private fun TestScope.createModel(status: MoneyAccountStatusValue, isOpenedFromKycPush: Boolean = false) =
-        createModel(statuses = flowOf(status), isOpenedFromKycPush = isOpenedFromKycPush)
+    private fun TestScope.createModel(
+        status: MoneyAccountStatusValue,
+        isOpenedFromKycPush: Boolean = false,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ) = createModel(statuses = flowOf(status), isOpenedFromKycPush = isOpenedFromKycPush, currency = currency)
 
     private fun TestScope.createModel(
         statuses: Flow<MoneyAccountStatusValue>,
         isOpenedFromKycPush: Boolean = false,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
     ): MoneyAccountDetailsModel {
-        every { moneyAccountStatusSupplier(userWalletId, MoneyAccountCurrency.USD) } returns statuses.map { status ->
+        every { moneyAccountStatusSupplier(userWalletId, currency) } returns statuses.map { status ->
             AccountStatus.Money(
-                account = Account.Money(userWalletId = userWalletId, currency = MoneyAccountCurrency.USD),
+                account = Account.Money(userWalletId = userWalletId, currency = currency),
                 value = status,
             )
         }
@@ -1783,6 +1917,7 @@ internal class MoneyAccountDetailsModelTest {
                 MoneyAccountDetailsComponent.Params(
                     userWalletId = userWalletId,
                     isOpenedFromKycPush = isOpenedFromKycPush,
+                    currency = currency,
                 ),
             ),
             moneyAccountStatusSupplier = moneyAccountStatusSupplier,
@@ -1816,6 +1951,15 @@ internal class MoneyAccountDetailsModelTest {
     )
 
     data class AddFundsModel(val balance: MoneyAccountStatusValue.Balance?, val expectedDepositAddress: String?)
+
+    data class PendingWithdrawalsModel(val currency: MoneyAccountCurrency, val expectedProductInstanceId: String?)
+
+    data class CurrencyModel(
+        val currency: MoneyAccountCurrency,
+        val expectedTitle: TextReference,
+        val expectedSubtitle: TextReference,
+        val expectedProduct: TangemPayProduct,
+    )
 
     enum class SupportEntryPoint { ACCOUNT_MENU, BANK_DETAILS_ERROR }
 
@@ -1961,6 +2105,7 @@ internal class MoneyAccountDetailsModelTest {
         const val SUPPORT_ADDRESS = "support@tangem.com"
         const val DEPOSIT_ADDRESS = "0xdeposit"
         const val PRODUCT_INSTANCE_ID = "instance-1"
+        const val ORDER_ID = "order-1"
         const val TERMS_URL =
             "https://209ac998-318c-47bf-9d28-3253dc0b1670.filesusr.com/ugd/58afc4_064f2e243c72419ca67e8850338d68aa.pdf"
 

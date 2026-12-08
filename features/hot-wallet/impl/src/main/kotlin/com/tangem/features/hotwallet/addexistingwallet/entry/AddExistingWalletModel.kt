@@ -24,6 +24,7 @@ import com.tangem.features.hotwallet.addexistingwallet.entry.routing.AddExisting
 import com.tangem.features.hotwallet.addexistingwallet.im.port.AddExistingWalletImportComponent
 import com.tangem.features.hotwallet.restorecloudbackup.RestoreCloudBackupComponent
 import com.tangem.features.hotwallet.manualbackup.completed.ManualBackupCompletedComponent
+import com.tangem.features.hotwallet.restoresync.HotWalletRestoreSyncer
 import com.tangem.features.hotwallet.accesscode.AccessCodeComponent
 import com.tangem.features.hotwallet.setupfinished.MobileWalletSetupFinishedComponent
 import com.tangem.features.hotwallet.stepper.api.HotWalletStepperComponent
@@ -49,6 +50,7 @@ internal class AddExistingWalletModel @Inject constructor(
     private val setAccessCodeSkippedUseCase: SetAccessCodeSkippedUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
+    private val hotWalletRestoreSyncer: HotWalletRestoreSyncer,
 ) : Model() {
 
     private val params = paramsContainer.require<AddExistingWalletComponent.Params>()
@@ -134,6 +136,7 @@ internal class AddExistingWalletModel @Inject constructor(
                             modelScope.launch(NonCancellable) {
                                 setAccessCodeSkippedUseCase(userWalletId, true)
                             }
+                            hotWalletRestoreSyncer.onAuthSettled(userWalletId, accessCode = null)
                         }
                         navigateToPushNotificationsOrNext()
                     },
@@ -204,8 +207,9 @@ internal class AddExistingWalletModel @Inject constructor(
             hotWalletStepperComponentModelCallback.canSkip = false
         }
 
-        override fun onAccessCodeUpdated(userWalletId: UserWalletId) {
+        override fun onAccessCodeUpdated(userWalletId: UserWalletId, accessCode: String) {
             hotWalletStepperComponentModelCallback.canSkip = true
+            hotWalletRestoreSyncer.onAuthSettled(userWalletId, accessCode.toCharArray())
             navigateToPushNotificationsOrNext()
         }
     }

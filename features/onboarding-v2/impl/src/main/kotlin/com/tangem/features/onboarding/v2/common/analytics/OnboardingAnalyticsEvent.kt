@@ -151,7 +151,7 @@ internal sealed class OnboardingAnalyticsEvent(
             backupCount: Int,
         ) : Backup(
             event = "Select Cloud Backup Screen",
-            params = mapOf(AnalyticsParam.BACKUP_COUNT to backupCount.toString()),
+            params = mapOf(BACKUP_COUNT to backupCount.toString()),
         )
 
         class EnterCloudBackupPasswordScreen : Backup(
@@ -190,3 +190,5 @@ internal sealed class OnboardingAnalyticsEvent(
         )
     }
 }
+
+private const val BACKUP_COUNT = "Backup Count"

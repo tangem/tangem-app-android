@@ -262,8 +262,7 @@ internal object TangemPayBankWithdrawPreviewData {
         recipientCards = persistentListOf(
             RecipientCardUM(
                 rows = persistentListOf(
-                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),
-                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Commerzbank Aktiengesellschaft"),
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 3704 0044 0532 0130 00"),
                 ),
                 onClick = {},
             ),
@@ -278,9 +277,15 @@ internal object TangemPayBankWithdrawPreviewData {
                 ),
                 onClick = {},
             ),
+            RecipientCardUM(
+                rows = persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Commerzbank Aktiengesellschaft"),
+                ),
+                onClick = {},
+            ),
         ),
         sendText = stringReference("Send €501.03"),
-        cancelTransfer = CancelTransferUM(isInProgress = false, onClick = {}),
+        deleteOrder = CancelTransferUM(isInProgress = false, onClick = {}),
     )
 
     private val transferRows = persistentListOf(
@@ -300,7 +305,8 @@ internal object TangemPayBankWithdrawPreviewData {
         description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description),
         icon = TangemStatusIcon.Kind.Warning,
         onCloseClick = {},
-        onRetryClick = null,
+        onRetryClick = {},
+        retryText = resourceReference(R.string.alert_button_try_again),
         rows = transferRows,
     )
 }

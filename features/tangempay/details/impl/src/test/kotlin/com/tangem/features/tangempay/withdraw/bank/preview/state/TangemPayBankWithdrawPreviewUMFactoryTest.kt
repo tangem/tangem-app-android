@@ -75,6 +75,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         onCloseClick = {},
         onSendClick = {},
         onRetryClick = {},
+        onFixRecipientClick = {},
         onEditClick = { edited += it },
         onRailClick = { railClicks++ },
         onCheckLaterClick = {},
@@ -371,13 +372,16 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     internal data class UnavailableModel(val failure: PreviewFailure, val titleRes: Int)
 
-    @Test
-    fun `GIVEN recipient rejected WHEN create THEN rejection with the transfer rows and no retry`() {
+    @ParameterizedTest
+    @MethodSource("provideRecipientRejectedModels")
+    fun `GIVEN recipient rejected WHEN create THEN rejection with the transfer rows and Try again for a typed one`(
+        model: RecipientRejectedModel,
+    ) {
         // Arrange
         val state = PreviewState(completion = CompletionState.Failed(PreviewFailure.RecipientRejected))
 
         // Act
-        val actual = eurFactory().create(draft = sepaDraft(), state = state)
+        val actual = eurFactory().create(draft = model.draft, state = state)
 
         // Assert
         assertThat(actual).isEqualTo(
@@ -386,10 +390,28 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                 description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description),
                 icon = TangemStatusIcon.Kind.Warning,
                 onCloseClick = callbacks.onCloseClick,
-                onRetryClick = null,
+                onRetryClick = model.onRetryClick,
+                retryText = resourceReference(R.string.alert_button_try_again),
                 rows = sepaTransferRows(),
             ),
         )
+    }
+
+    private fun provideRecipientRejectedModels() = listOf(
+        RecipientRejectedModel(
+            name = "recipient typed in the wizard",
+            draft = newSepaDraft(),
+            onRetryClick = callbacks.onFixRecipientClick,
+        ),
+        RecipientRejectedModel(name = "saved recipient", draft = sepaDraft(), onRetryClick = null),
+    )
+
+    internal data class RecipientRejectedModel(
+        val name: String,
+        val draft: BankWithdrawDraft,
+        val onRetryClick: (() -> Unit)?,
+    ) {
+        override fun toString(): String = name
     }
 
     @ParameterizedTest
@@ -472,7 +494,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideCancelTransferModels")
-    fun `GIVEN source account WHEN create THEN Confirm offers cancel transfer only for the EUR account`(
+    fun `GIVEN source account WHEN create THEN Confirm offers delete order only for the EUR account`(
         model: CancelTransferModel,
     ) {
         // Arrange
@@ -482,7 +504,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         val actual = factoryFor(account = model.account).create(draft = model.draft, state = state) as Summary
 
         // Assert
-        assertThat(actual.cancelTransfer).isEqualTo(model.expected)
+        assertThat(actual.deleteOrder).isEqualTo(model.expected)
         assertThat(actual.isSendEnabled).isEqualTo(!model.isCancelling)
     }
 
@@ -629,6 +651,19 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             BankWithdrawEditTarget.RecipientDetails,
             BankWithdrawEditTarget.BankDetails,
         ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN new SEPA recipient WHEN bank card tapped THEN recipient details reopen`() {
+        // Arrange
+        val draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination())
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Act
+        actual.recipientCards.last().onClick?.invoke()
+
+        // Assert
+        assertThat(edited).containsExactly(BankWithdrawEditTarget.RecipientDetails)
     }
 
     @Test
@@ -1194,7 +1229,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideSepaCardModels")
-    fun `GIVEN SEPA recipient WHEN create THEN masked IBAN sits with the bank name and no bank card follows`(
+    fun `GIVEN SEPA recipient WHEN create THEN full IBAN, holder and bank name sit on their own cards`(
         model: SepaCardModel,
     ) {
         // Act
@@ -1216,8 +1251,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             ),
             expectedRows = listOf(
                 persistentListOf(
-                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),
-                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Test Bank"),
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 3704 0044 0532 0130 00"),
                 ),
                 persistentListOf(
                     DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Saburo"),
@@ -1228,14 +1262,16 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                     DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Main St"),
                     DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "10001"),
                 ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Test Bank"),
+                ),
             ),
         ),
         SepaCardModel(
             draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination()),
             expectedRows = listOf(
                 persistentListOf(
-                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "FR14 … 2606"),
-                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "BNP Paribas"),
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "FR14 2004 1010 0505 0001 3M02 606"),
                 ),
                 persistentListOf(
                     DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Anna"),
@@ -1245,6 +1281,9 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                     DetailRowUM(label = BankWithdrawFormField.City.label, value = "Paris"),
                     DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Rue de Rivoli"),
                     DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "75001"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "BNP Paribas"),
                 ),
             ),
         ),
@@ -1339,6 +1378,13 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             accountNumber = "DE89370400440532013000",
             rail = BankRail.SEPA,
         ),
+        destination = sepaDestination(),
+        networkFee = BigDecimal("0.03"),
+    )
+
+    private fun newSepaDraft() = newRecipientDraft(
+        fields = personalFormValues + (BankWithdrawFormField.Iban to "DE89 3704 0044 0532 0130 00"),
+    ).copy(
         destination = sepaDestination(),
         networkFee = BigDecimal("0.03"),
     )

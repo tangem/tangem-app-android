@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.withdraw.hub.model
 
 import androidx.compose.runtime.Stable
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -28,6 +29,7 @@ import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAvailability
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourcesObserver
 import com.tangem.features.tangempay.withdraw.bank.model.recipientsRail
@@ -205,11 +207,15 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
 
     /** Balances move while the hub is open, so the tokens the wizard may start from are resolved on every update. */
     private suspend fun observeAvailableSources(options: BankOfframpOptions) {
-        bankWithdrawSourcesObserver.observe(params.sourceAccount, options).collect { resolved ->
-            state.update { current ->
-                current.copy(options = resolved?.let(OptionsState::Ready) ?: OptionsState.Unavailable)
-            }
+        bankWithdrawSourcesObserver.observe(params.sourceAccount, options).collect { availability ->
+            state.update { current -> current.copy(options = availability.toOptionsState()) }
         }
+    }
+
+    private fun BankWithdrawAvailability.toOptionsState(): OptionsState = when (this) {
+        is BankWithdrawAvailability.Ready -> OptionsState.Ready(options)
+        BankWithdrawAvailability.NothingToWithdraw -> OptionsState.NothingToWithdraw
+        BankWithdrawAvailability.Unavailable -> OptionsState.Unavailable
     }
 
     fun onWithdrawSent() {
@@ -245,40 +251,44 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     }
 
     private fun openWithdrawSwap(toCryptoCurrency: CryptoCurrency? = null) {
-        when (val account = params.sourceAccount) {
-            is BankWithdrawSourceAccount.Payment -> openPaymentAccountSwap(toCryptoCurrency)
-            is BankWithdrawSourceAccount.Money -> router.push(
-                buildWithdrawSwapRoute(
-                    userWalletId = params.userWalletId,
-                    cryptoCurrency = cryptoCurrency,
-                    toCryptoCurrency = toCryptoCurrency,
-                    accountFlow = AccountFlow.MoneyWithdraw(currency = account.currency),
-                    screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
-                ),
-            )
-        }
-    }
-
-    private fun openPaymentAccountSwap(toCryptoCurrency: CryptoCurrency?) {
         modelScope.launch {
-            val hasActiveWithdrawal = tangemPayWithdrawRepository.hasWithdrawOrder(params.userWalletId)
-            if (hasActiveWithdrawal) {
+            if (hasActiveWithdrawal()) {
                 uiMessageSender.send(
                     TangemPayMessagesFactory.createErrorMessage(
                         errorType = TangemPayDetailsErrorType.WithdrawInProgress,
                     ),
                 )
             } else {
-                router.push(
-                    buildWithdrawSwapRoute(
-                        userWalletId = params.userWalletId,
-                        cryptoCurrency = cryptoCurrency,
-                        toCryptoCurrency = toCryptoCurrency,
-                    ),
-                )
+                router.push(createWithdrawSwapRoute(toCryptoCurrency))
             }
         }
     }
+
+    private suspend fun hasActiveWithdrawal(): Boolean = when (val account = params.sourceAccount) {
+        is BankWithdrawSourceAccount.Payment -> tangemPayWithdrawRepository.hasWithdrawOrder(params.userWalletId)
+        is BankWithdrawSourceAccount.Money -> hasActiveMoonpayOrder(account)
+    }
+
+    private suspend fun hasActiveMoonpayOrder(account: BankWithdrawSourceAccount.Money): Boolean {
+        val productInstanceId = account.productInstanceId?.takeIf { account.isEurAccount } ?: return false
+        return moonpayWithdrawOrders.findActiveOrder(params.userWalletId, productInstanceId) != null
+    }
+
+    private fun createWithdrawSwapRoute(toCryptoCurrency: CryptoCurrency?): SwapFeatureEntry =
+        when (val account = params.sourceAccount) {
+            is BankWithdrawSourceAccount.Payment -> buildWithdrawSwapRoute(
+                userWalletId = params.userWalletId,
+                cryptoCurrency = cryptoCurrency,
+                toCryptoCurrency = toCryptoCurrency,
+            )
+            is BankWithdrawSourceAccount.Money -> buildWithdrawSwapRoute(
+                userWalletId = params.userWalletId,
+                cryptoCurrency = cryptoCurrency,
+                toCryptoCurrency = toCryptoCurrency,
+                accountFlow = AccountFlow.MoneyWithdraw(currency = account.currency),
+                screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
+            )
+        }
 
     private fun onBankOptionClick(paymentAccountEvent: AnalyticsEvent, entry: BankWithdrawEntry) {
         analytics.send(
@@ -293,9 +303,12 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     }
 
     private fun onUnavailableBankClick() {
-        uiMessageSender.send(
-            TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.ServiceUnavailable),
-        )
+        val message = if (state.value.options == OptionsState.NothingToWithdraw) {
+            WithdrawHubMessages.createNothingToWithdrawMessage()
+        } else {
+            TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.ServiceUnavailable)
+        }
+        uiMessageSender.send(message)
     }
 
     private fun sendMoneyAccountOnChainOptionSelected() {

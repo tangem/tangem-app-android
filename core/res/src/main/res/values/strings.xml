@@ -4219,6 +4219,7 @@
   <string name="tangempay_withdraw_bank_choose_transfer_method">Choose transfer method</string>
   <string name="tangempay_withdraw_bank_confirm_title">Confirm transfer</string>
   <string name="tangempay_withdraw_bank_data_unreachable">Couldn\'t load transfer details. Check your internet connection or tap to refresh.</string>
+  <string name="tangempay_withdraw_bank_delete_order">Delete this order</string>
   <string name="tangempay_withdraw_bank_error_business">Transfers are not available for this type of business</string>
   <string name="tangempay_withdraw_bank_error_general_title">Unable to perform the operation</string>
   <string name="tangempay_withdraw_bank_error_recipient_region">Transfers to recipient\'s region currently unavailable</string>

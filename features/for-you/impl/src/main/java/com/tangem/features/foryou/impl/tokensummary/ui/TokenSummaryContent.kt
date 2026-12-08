@@ -3,6 +3,7 @@ package com.tangem.features.foryou.impl.tokensummary.ui
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -14,18 +15,27 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.*
+import com.tangem.core.ui.components.marketprice.PriceChangeInPercent
+import com.tangem.core.ui.components.marketprice.PriceChangeType
+import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.ds2.segmentedcontrol.TangemSegmentedControl
+import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_binoculars_20
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.foryou.impl.components.state.AiInsightUM
 import com.tangem.features.foryou.impl.entity.forYouPeriodPickerItems
@@ -39,6 +49,7 @@ import com.tangem.features.foryou.impl.ui.components.GradientScaleBar
 import com.tangem.features.foryou.impl.ui.components.GradientScaleBarState
 import com.tangem.features.foryou.model.ForYouPeriod
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 @Composable
 internal fun TokenSummaryContent(
@@ -47,6 +58,7 @@ internal fun TokenSummaryContent(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
+    val isCardLayout = tokenSummary.isCardLayout
     var buttonHeight by remember { mutableStateOf(0.dp) }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -58,7 +70,7 @@ internal fun TokenSummaryContent(
         ) {
             when (val periodPicker = tokenSummary.periodPicker) {
                 is PeriodPickerUM.Content -> TangemSegmentedControl(
-                    items = periodPicker.items,
+                    items = if (isCardLayout) periodPicker.items.withOutlookCardTitles() else periodPicker.items,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
@@ -72,37 +84,39 @@ internal fun TokenSummaryContent(
                 PeriodPickerUM.Empty -> Unit
             }
 
-            SpacerH32()
-
-            when (val tokenSentiment = tokenSummary.tokenSentiment) {
-                is TokenSentimentUM.Content -> SentimentsContent(
-                    tokenSentiment = tokenSentiment,
-                    aiInsight = tokenSummary.aiInsight,
-                    onOutlookInfoClick = tokenSummary.onOutlookInfoClick,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                is TokenSentimentUM.Empty -> EmptySentimentContent(
-                    tokenSentiment = tokenSentiment,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                is TokenSentimentUM.Loading -> LoadingSentimentContent(
-                    modifier = Modifier.padding(horizontal = 16.dp),
+            tokenSummary.priceBlock?.let { priceBlock ->
+                PriceBlock(
+                    priceBlock = priceBlock,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, top = 32.dp, end = 16.dp),
                 )
             }
+
+            SpacerH32()
+
+            SentimentSection(tokenSummary = tokenSummary, isCardLayout = isCardLayout)
 
             IndicatorsList(
                 indicators = tokenSummary.tokenSentiment.indicators,
                 onInfoClick = tokenSummary.onInfoClick,
-                modifier = Modifier
-                    .fillMaxWidth(),
+                isCard = isCardLayout,
+                modifier = if (isCardLayout) {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                } else {
+                    Modifier.fillMaxWidth()
+                },
             )
 
             // Reserve space equal to the pinned button's full height
             Spacer(modifier = Modifier.height(buttonHeight))
         }
 
-        BottomButton(
+        BottomButtons(
             bottomButton = tokenSummary.bottomButton,
+            tokenSummaryButton = tokenSummary.tokenSummaryButton,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -110,6 +124,117 @@ internal fun TokenSummaryContent(
                 .navigationBarsPadding()
                 .padding(16.dp),
         )
+    }
+}
+
+// TODO localise ([REDACTED_TASK_KEY]): variant B copy from Figma, replace with Lokalise keys
+private const val OUTLOOK_CARD_TITLE = "Market indicators · Beta"
+private const val OUTLOOK_CARD_UPDATED_FORMAT = "Updated: %s"
+private const val OUTLOOK_CARD_PERIOD_DAY = "Day"
+
+private fun outlookCardUpdated(date: String): String = OUTLOOK_CARD_UPDATED_FORMAT.format(date)
+
+private fun ImmutableList<TangemSegmentedControl.Item>.withOutlookCardTitles() =
+    map { item -> item.copy(label = ForYouPeriod.fromId(item.id).outlookCardTitle()) }.toImmutableList()
+
+private fun ForYouPeriod.outlookCardTitle(): TextReference = when (this) {
+    ForYouPeriod.Day -> stringReference(OUTLOOK_CARD_PERIOD_DAY)
+    ForYouPeriod.Week -> resourceReference(R.string.for_you_period_week)
+    ForYouPeriod.Month -> resourceReference(R.string.for_you_period_month)
+}
+
+@Composable
+private fun SentimentSection(tokenSummary: TokenSummaryUm, isCardLayout: Boolean, modifier: Modifier = Modifier) {
+    when (val tokenSentiment = tokenSummary.tokenSentiment) {
+        is TokenSentimentUM.Content -> if (isCardLayout) {
+            SentimentCard(
+                tokenSentiment = tokenSentiment,
+                aiInsight = tokenSummary.aiInsight,
+                onOutlookInfoClick = tokenSummary.onOutlookInfoClick,
+                modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        } else {
+            SentimentsContent(
+                tokenSentiment = tokenSentiment,
+                aiInsight = tokenSummary.aiInsight,
+                onOutlookInfoClick = tokenSummary.onOutlookInfoClick,
+                modifier = modifier.padding(horizontal = 16.dp),
+            )
+        }
+        is TokenSentimentUM.Empty -> if (isCardLayout) {
+            EmptySentimentCard(
+                tokenSentiment = tokenSentiment,
+                modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        } else {
+            EmptySentimentContent(
+                tokenSentiment = tokenSentiment,
+                modifier = modifier.padding(horizontal = 16.dp),
+            )
+        }
+        is TokenSentimentUM.Loading -> LoadingSentimentContent(
+            modifier = modifier.padding(horizontal = 16.dp),
+        )
+    }
+}
+
+@Composable
+private fun PriceBlock(priceBlock: TokenPriceUM, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = priceBlock.price,
+            color = TangemTheme.colors3.text.primary,
+            style = TangemTheme.typography3.heading.medium,
+        )
+
+        SpacerH4()
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = priceBlock.periodCaption.resolveReference(),
+                color = TangemTheme.colors3.text.secondary,
+                style = TangemTheme.typography3.subheading.medium,
+            )
+            priceBlock.change?.let { change ->
+                PriceChangeInPercent(
+                    valueInPercent = change.text,
+                    type = change.type,
+                    textStyle = TangemTheme.typography3.subheading.medium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomButtons(
+    bottomButton: BottomButtonUM,
+    tokenSummaryButton: TokenSummaryButtonUM?,
+    modifier: Modifier = Modifier,
+) {
+    if (tokenSummaryButton == null) {
+        BottomButton(bottomButton = bottomButton, modifier = modifier)
+        return
+    }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TangemButton(
+            modifier = Modifier.fillMaxWidth(),
+            variant = TangemButton.Variant.Secondary,
+            size = TangemButton.Size.X12,
+            text = tokenSummaryButton.text,
+            onClick = tokenSummaryButton.onClick,
+        )
+        BottomButton(bottomButton = bottomButton, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -196,35 +321,12 @@ private fun SentimentsContent(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            modifier = if (tokenSentiment.isOutlookInfoVisible) {
-                Modifier.clickableSingle(
-                    onClickLabel = stringResourceSafe(R.string.common_more_info),
-                    role = Role.Button,
-                    onClick = onOutlookInfoClick,
-                )
-            } else {
-                Modifier
-            },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = stringResourceSafe(R.string.token_summary_title),
-                color = TangemTheme.colors3.text.secondary,
-                style = TangemTheme.typography3.heading.small,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (tokenSentiment.isOutlookInfoVisible) {
-                Icon(
-                    modifier = Modifier.size(16.dp),
-                    painter = painterResource(id = R.drawable.ic_information_24),
-                    contentDescription = null,
-                    tint = TangemTheme.colors3.icon.tertiary,
-                )
-            }
-        }
+        OutlookTitle(
+            title = stringResourceSafe(R.string.token_summary_title),
+            isInfoVisible = tokenSentiment.isOutlookInfoVisible,
+            onClick = onOutlookInfoClick,
+            textStyle = TangemTheme.typography3.heading.small,
+        )
 
         SpacerH4()
 
@@ -260,15 +362,185 @@ private fun SentimentsContent(
 }
 
 @Composable
-private fun IndicatorsList(
-    indicators: ImmutableList<TokenIndicatorUM>,
-    onInfoClick: (TokenIndicatorUM.Loaded) -> Unit,
+private fun OutlookTitle(
+    title: String,
+    isInfoVisible: Boolean,
+    onClick: () -> Unit,
+    textStyle: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = if (isInfoVisible) {
+            modifier.clickableSingle(
+                onClickLabel = stringResourceSafe(R.string.common_more_info),
+                role = Role.Button,
+                onClick = onClick,
+            )
+        } else {
+            modifier
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f, fill = false),
+            color = TangemTheme.colors3.text.secondary,
+            style = textStyle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (isInfoVisible) {
+            Icon(
+                modifier = Modifier.size(16.dp),
+                painter = painterResource(id = R.drawable.ic_information_24),
+                contentDescription = null,
+                tint = TangemTheme.colors3.icon.tertiary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SentimentCard(
+    tokenSentiment: TokenSentimentUM.Content,
+    aiInsight: AiInsightUM,
+    onOutlookInfoClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlookCard(modifier = modifier.fillMaxWidth()) {
+        SentimentCardBody(
+            tokenSentiment = tokenSentiment,
+            aiInsight = aiInsight,
+            onOutlookInfoClick = onOutlookInfoClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        )
+    }
+}
+
+@Composable
+private fun SentimentCardBody(
+    tokenSentiment: TokenSentimentUM.Content,
+    aiInsight: AiInsightUM,
+    onOutlookInfoClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        indicators.forEach { indicator ->
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlookTitle(
+                title = OUTLOOK_CARD_TITLE,
+                isInfoVisible = tokenSentiment.isOutlookInfoVisible,
+                onClick = onOutlookInfoClick,
+                textStyle = TangemTheme.typography3.caption.medium,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            tokenSentiment.lastUpdateDate?.let { date ->
+                Text(
+                    text = outlookCardUpdated(date),
+                    color = TangemTheme.colors3.text.secondary,
+                    style = TangemTheme.typography3.caption.medium,
+                )
+            }
+        }
+
+        SpacerH8()
+
+        Text(
+            text = tokenSentiment.sentiment.resolveReference(),
+            color = TangemTheme.colors3.text.primary,
+            style = TangemTheme.typography3.heading.small,
+        )
+
+        SpacerH16()
+
+        GradientScaleBar(
+            state = GradientScaleBarState.Content(
+                value = tokenSentiment.totalScore,
+                range = -tokenSentiment.scaleMax..tokenSentiment.scaleMax,
+            ),
+        )
+
+        if (aiInsight !is AiInsightUM.Hide) SpacerH24()
+
+        AiInsightContent(aiInsightUM = aiInsight)
+    }
+}
+
+@Composable
+private fun EmptySentimentCard(tokenSentiment: TokenSentimentUM.Empty, modifier: Modifier = Modifier) {
+    val icon = when (tokenSentiment) {
+        is TokenSentimentUM.Empty.NotEnoughIndicators -> TangemAvatar.UiState.Icon(imageVector = Icons.ic_binoculars_20)
+        else -> TangemAvatar.UiState.Icon(iconRes = R.drawable.ic_alert_24)
+    }
+
+    OutlookCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 156.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TangemAvatar(state = icon, size = TangemAvatar.Size.X40)
+            Text(
+                text = tokenSentiment.cardMessage.resolveReference(),
+                color = TangemTheme.colors3.text.secondary,
+                style = TangemTheme.typography3.caption.medium,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OutlookCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    TangemSurface(
+        modifier = modifier,
+        color = TangemTheme.colors3.bg.transparent.primary,
+        shape = RoundedCornerShape(24.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun IndicatorsList(
+    indicators: ImmutableList<TokenIndicatorUM>,
+    onInfoClick: (TokenIndicatorUM.Loaded) -> Unit,
+    isCard: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (isCard) {
+        OutlookCard(modifier = modifier) {
+            IndicatorRows(indicators = indicators, onInfoClick = onInfoClick, isCard = true)
+        }
+    } else {
+        IndicatorRows(indicators = indicators, onInfoClick = onInfoClick, isCard = false, modifier = modifier)
+    }
+}
+
+@Composable
+private fun IndicatorRows(
+    indicators: ImmutableList<TokenIndicatorUM>,
+    onInfoClick: (TokenIndicatorUM.Loaded) -> Unit,
+    isCard: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        indicators.forEachIndexed { index, indicator ->
             IndicatorRow(
                 indicator = indicator,
+                showDivider = !isCard || index != indicators.lastIndex,
                 // A skeleton row has no name and no description to open — nothing to click
                 onInfoClick = if (indicator is TokenIndicatorUM.Loaded) {
                     { onInfoClick(indicator) }
@@ -281,10 +553,15 @@ private fun IndicatorsList(
 }
 
 @Composable
-private fun IndicatorRow(indicator: TokenIndicatorUM, onInfoClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun IndicatorRow(
+    indicator: TokenIndicatorUM,
+    showDivider: Boolean,
+    onInfoClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     TangemRow(
         modifier = modifier,
-        divider = true,
+        divider = showDivider,
         includeInnerPaddings = true,
         contentLead = TangemRowContentLead.Equal,
         verticalAlignment = TangemRowVerticalAlignment.Center,
@@ -378,6 +655,58 @@ private fun TokenSummaryContentPreview() {
     }
 }
 
+@Preview(name = "Price block · Light", showBackground = true, widthDp = 360)
+@Preview(name = "Price block · Dark", uiMode = UI_MODE_NIGHT_YES, showBackground = true, widthDp = 360)
+@Composable
+private fun TokenSummaryContentPriceBlockPreview() {
+    TangemThemePreviewRedesign {
+        TokenSummaryContent(
+            tokenSummary = previewTokenSummary(
+                periodPickerUm = PeriodPickerUM.Content(
+                    forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+                ),
+                tokenSentiment = previewContentSentiment,
+            ).copy(
+                isCardLayout = true,
+                priceBlock = TokenPriceUM(
+                    price = "$2,345.67",
+                    periodCaption = stringReference("Mar 1 – Now"),
+                    change = TokenPriceUM.Change(text = "1.23%", type = PriceChangeType.UP),
+                ),
+            ),
+            contentPadding = PaddingValues.Zero,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(TangemTheme.colors3.bg.primary),
+        )
+    }
+}
+
+@Preview(name = "Token summary button · Light", showBackground = true, widthDp = 360)
+@Preview(name = "Token summary button · Dark", uiMode = UI_MODE_NIGHT_YES, showBackground = true, widthDp = 360)
+@Composable
+private fun TokenSummaryContentButtonPreview() {
+    TangemThemePreviewRedesign {
+        TokenSummaryContent(
+            tokenSummary = previewTokenSummary(
+                periodPickerUm = PeriodPickerUM.Content(
+                    forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+                ),
+                tokenSentiment = previewContentSentiment,
+            ).copy(
+                tokenSummaryButton = TokenSummaryButtonUM(
+                    text = stringReference("Go to token summary"),
+                    onClick = {},
+                ),
+            ),
+            contentPadding = PaddingValues.Zero,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(TangemTheme.colors3.bg.primary),
+        )
+    }
+}
+
 @Preview(name = "Loading · Light", showBackground = true, widthDp = 360)
 @Preview(name = "Loading · Dark", uiMode = UI_MODE_NIGHT_YES, showBackground = true, widthDp = 360)
 @Composable
@@ -446,6 +775,44 @@ private fun TokenSummaryContentSwapUnavailablePreview() {
                 tokenSentiment = previewContentSentiment,
                 bottomButton = previewBottomButton(isEnabled = false),
             ),
+            contentPadding = PaddingValues.Zero,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(TangemTheme.colors3.bg.primary),
+        )
+    }
+}
+
+@Preview(name = "Card · No outlook · Light", showBackground = true, widthDp = 360)
+@Preview(name = "Card · No outlook · Dark", uiMode = UI_MODE_NIGHT_YES, showBackground = true, widthDp = 360)
+@Composable
+private fun TokenSummaryContentCardNoOutlookPreview() {
+    TangemThemePreviewRedesign {
+        TokenSummaryContent(
+            tokenSummary = previewTokenSummary(
+                periodPickerUm = PeriodPickerUM.Empty,
+                tokenSentiment = previewNoOutlookSentiment,
+                bottomButton = previewBottomButton(text = resourceReference(R.string.common_add_funds)),
+            ).copy(isCardLayout = true),
+            contentPadding = PaddingValues.Zero,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(TangemTheme.colors3.bg.primary),
+        )
+    }
+}
+
+@Preview(name = "Card · No response · Light", showBackground = true, widthDp = 360)
+@Preview(name = "Card · No response · Dark", uiMode = UI_MODE_NIGHT_YES, showBackground = true, widthDp = 360)
+@Composable
+private fun TokenSummaryContentCardNoResponsePreview() {
+    TangemThemePreviewRedesign {
+        TokenSummaryContent(
+            tokenSummary = previewTokenSummary(
+                periodPickerUm = PeriodPickerUM.Empty,
+                tokenSentiment = TokenSentimentUM.Empty.NoResponse,
+                bottomButton = previewBottomButton(text = resourceReference(R.string.common_add_funds)),
+            ).copy(isCardLayout = true),
             contentPadding = PaddingValues.Zero,
             modifier = Modifier
                 .fillMaxWidth()

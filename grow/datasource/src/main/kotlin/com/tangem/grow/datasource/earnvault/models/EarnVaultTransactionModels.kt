@@ -55,12 +55,18 @@ data class EarnVaultUpdateTransactionBody(
     val txHash: String? = null,
 )
 
+/**
+ * [syncedAt] is the database time taken before the first page of a read; every page of that read answers the same
+ * value. Nullable only until the backend sends it on prod.
+ */
 @Serializable
 data class EarnVaultTransactionsResponse(
     @SerialName("items")
     val items: List<EarnVaultTransactionDto>,
     @SerialName("nextCursor")
     val nextCursor: String?,
+    @SerialName("syncedAt")
+    val syncedAt: String? = null,
 )
 
 /**

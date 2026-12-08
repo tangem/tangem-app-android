@@ -68,7 +68,7 @@ sealed class WalletSettingsAnalyticEvents(
     ) : WalletSettingsAnalyticEvents(
         event = "Backup Screen Opened",
         params = buildMap {
-            put(AnalyticsParam.MANUAL_BACKUP, isBackedUp.toYesNo())
+            put(MANUAL_BACKUP, isBackedUp.toYesNo())
             cloudBackupState?.let { put(AnalyticsParam.CLOUD_BACKUP, it.value) }
         },
     )
@@ -135,7 +135,7 @@ sealed class WalletSettingsAnalyticEvents(
         event = "Forget Wallet Request",
         params = buildMap {
             put(AnalyticsParam.SOURCE, source)
-            put(AnalyticsParam.MANUAL_BACKUP, isBackedUp.toYesNo())
+            put(MANUAL_BACKUP, isBackedUp.toYesNo())
             cloudBackupState?.let { put(AnalyticsParam.CLOUD_BACKUP, it.value) }
         },
     )
@@ -199,8 +199,8 @@ sealed class WalletSettingsAnalyticEvents(
             put(AnalyticsParam.SOURCE, source)
             put(ACTION, action.value)
             cloudBackupState?.let { put(AnalyticsParam.CLOUD_BACKUP, it.value) }
-            isBackedUp?.let { put(AnalyticsParam.MANUAL_BACKUP, it.toYesNo()) }
-            isSocialBackedUp?.let { put(AnalyticsParam.SOCIAL_BACKUP, it.toYesNo()) }
+            isBackedUp?.let { put(MANUAL_BACKUP, it.toYesNo()) }
+            isSocialBackedUp?.let { put(SOCIAL_BACKUP, it.toYesNo()) }
         },
     ) {
         enum class Action(val value: String) {
@@ -346,3 +346,6 @@ private fun SocialLoginError.deletionMessage(): String = when (this) {
     is SocialLoginError.Unknown,
     -> "Unknown error"
 }
+
+private const val MANUAL_BACKUP = "Manual Backup"
+private const val SOCIAL_BACKUP = "Social Backup"

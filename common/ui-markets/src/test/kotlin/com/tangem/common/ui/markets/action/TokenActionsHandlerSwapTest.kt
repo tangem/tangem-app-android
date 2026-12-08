@@ -33,11 +33,10 @@ internal class TokenActionsHandlerSwapTest {
         currentAppCurrency = Provider { mockk(relaxed = true) },
         onHandleQuickAction = { _, _ -> },
         coroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
-        isDemoCardUseCase = mockk(relaxed = true),
+        demoModeGuard = mockk(relaxed = true),
         backupErrorWarningSender = mockk {
             every { forWallet(any(), any(), any(), any(), any()) } answers { lastArg<() -> Unit>().invoke() }
         },
-        messageSender = mockk(relaxed = true),
     )
 
     private val userWallet: UserWallet = mockk(relaxed = true)

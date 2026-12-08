@@ -4,7 +4,9 @@ import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromUM
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderUM
 import kotlinx.collections.immutable.ImmutableList
@@ -29,7 +31,7 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         override val onBackClick: () -> Unit,
         val onCloseClick: () -> Unit,
         val onSendClick: () -> Unit,
-        val cancelTransfer: CancelTransferUM? = null,
+        val deleteOrder: CancelTransferUM? = null,
     ) : TangemPayBankWithdrawPreviewUM
 
     @Immutable
@@ -50,6 +52,7 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         val icon: TangemStatusIcon.Kind,
         val onCloseClick: () -> Unit,
         val onRetryClick: (() -> Unit)?,
+        val retryText: TextReference = resourceReference(R.string.common_retry),
         val rows: ImmutableList<DetailRowUM> = persistentListOf(),
     ) : TangemPayBankWithdrawPreviewUM {
 

@@ -8,6 +8,7 @@ import com.tangem.common.ui.bottomsheet.receive.mapToAddressModels
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
 import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
 import com.tangem.common.ui.backup.BackupErrorWarningSender
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -29,7 +30,6 @@ import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.extenstions.unwrap
 import com.tangem.domain.core.lce.Lce
 import com.tangem.domain.core.utils.lceError
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.markets.TokenMarketParams
 import com.tangem.domain.models.TokenReceiveConfig
@@ -61,6 +61,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
+import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent.MainScreen
 import com.tangem.feature.wallet.presentation.wallet.domain.unwrap
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.*
@@ -137,7 +138,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
     private val walletEventSender: WalletEventSender,
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase,
     private val walletManagersFacade: WalletManagersFacade,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
+    private val demoModeGuard: DemoModeGuard,
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
     private val getExploreUrlUseCase: GetExploreUrlUseCase,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
@@ -332,7 +333,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
         if (handleUnavailabilityReason(unavailabilityReason)) return
 
-        showErrorIfDemoModeOrElse { userWallet ->
+        runUnlessDemo { userWallet ->
             modelScope.launch(dispatchers.main) {
                 offrampLauncher.launch(
                     userWalletId = userWallet.walletId,
@@ -415,7 +416,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
     }
 
     override fun onExploreClick() {
-        showErrorIfDemoModeOrElse(action = ::openExplorer)
+        runUnlessDemo(action = ::openExplorer)
     }
 
     override fun onAnalyticsClick(cryptoCurrencyStatus: CryptoCurrencyStatus) {
@@ -575,20 +576,16 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
         }
     }
 
-    private fun showErrorIfDemoModeOrElse(action: (UserWallet) -> Unit) {
+    private fun runUnlessDemo(action: (UserWallet) -> Unit) {
         val selectedWallet = getSelectedWalletSyncUseCase.unwrap() ?: return
 
-        if (selectedWallet is UserWallet.Cold && isDemoCardUseCase(cardId = selectedWallet.cardId)) {
-            stateHolder.update(CloseBottomSheetTransformer(userWalletId = stateHolder.getSelectedWalletId()))
-
-            walletEventSender.send(
-                event = WalletEvent.ShowError(
-                    text = resourceReference(id = R.string.alert_demo_feature_disabled),
-                ),
-            )
-        } else {
-            action(selectedWallet)
-        }
+        demoModeGuard.runUnlessDemo(
+            userWallet = selectedWallet,
+            onBlocked = {
+                stateHolder.update(CloseBottomSheetTransformer(userWalletId = stateHolder.getSelectedWalletId()))
+            },
+            action = { action(selectedWallet) },
+        )
     }
 
     override fun onUnavailableTokenActionClick(unavailabilityReason: ScenarioUnavailabilityReason) {
@@ -632,13 +629,13 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
     private fun onMultiWalletActionClick(
         statusFlow: Flow<Lce<Throwable, Any>>,
         route: FeatureEntry,
-        eventCreator: (AnalyticsParam.Status) -> WalletScreenAnalyticsEvent.MainScreen,
+        eventCreator: (MainScreen.Status) -> WalletScreenAnalyticsEvent.MainScreen,
     ) {
         modelScope.launch {
             statusFlow.foldStatus(
                 onContent = { handleContent(route, eventCreator) },
                 onError = {
-                    analyticsEventHandler.send(event = eventCreator(AnalyticsParam.Status.Error))
+                    analyticsEventHandler.send(event = eventCreator(MainScreen.Status.Error))
                     uiMessageSender.send(WalletAlertUM.unavailableOperation())
                 },
                 onLoading = { handleLoading(eventCreator) },
@@ -662,15 +659,15 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
     private fun handleContent(
         route: FeatureEntry,
-        eventCreator: (AnalyticsParam.Status) -> WalletScreenAnalyticsEvent.MainScreen,
+        eventCreator: (MainScreen.Status) -> WalletScreenAnalyticsEvent.MainScreen,
     ) {
-        analyticsEventHandler.send(event = eventCreator(AnalyticsParam.Status.Success))
+        analyticsEventHandler.send(event = eventCreator(MainScreen.Status.Success))
 
         navigationRouter.push(route = route)
     }
 
-    private fun handleLoading(eventCreator: (AnalyticsParam.Status) -> WalletScreenAnalyticsEvent.MainScreen) {
-        analyticsEventHandler.send(event = eventCreator(AnalyticsParam.Status.Pending))
+    private fun handleLoading(eventCreator: (MainScreen.Status) -> WalletScreenAnalyticsEvent.MainScreen) {
+        analyticsEventHandler.send(event = eventCreator(MainScreen.Status.Pending))
 
         uiMessageSender.send(WalletAlertUM.providersStillLoading())
     }

@@ -60,7 +60,7 @@ internal object PolymarketSoccerCardConverter {
         )
     }
 
-    private fun bets(card: PolymarketSoccerCard, held: PolymarketHeldOutcomes): ImmutableList<PolymarketBetUM> {
+    fun bets(card: PolymarketSoccerCard, held: PolymarketHeldOutcomes): ImmutableList<PolymarketBetUM> {
         val lines = card.pickerPositions().orEmpty().flatMap { position ->
             position.buttons.map { button -> button to position.pickerLabel }
         }
@@ -163,7 +163,7 @@ internal object PolymarketSoccerCardConverter {
         }
     }
 
-    private fun title(event: PolymarketSoccerEvent, card: PolymarketSoccerCard): TextReference? {
+    fun title(event: PolymarketSoccerEvent, card: PolymarketSoccerCard): TextReference? {
         val teamSide = (card.content as? PolymarketSoccerCard.Content.OverUnderPicker)?.teamSide
         return PolymarketMatchTitles.card(
             key = card.key,
