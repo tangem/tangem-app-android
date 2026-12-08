@@ -33,6 +33,7 @@ dependencies {
     implementation(projects.features.account.api)
     implementation(projects.features.referral.api)
     implementation(projects.features.tangempay.onboarding.api)
+    implementation(projects.features.tangempay.eligibility.api)
     implementation(projects.features.tokendetails.api)
     implementation(projects.features.wallet.api)
     implementation(projects.features.yieldSupply.api)

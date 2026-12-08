@@ -12,6 +12,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -222,7 +223,7 @@ internal class TangemPayBlockModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.onboardingMode.value).isNull()
+            assertThat(model.route.value).isNull()
             model.onDestroy()
         }
 
@@ -239,8 +240,11 @@ internal class TangemPayBlockModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.onboardingMode.value)
-                .isEqualTo(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromBannerOnMain)
+            assertThat(model.route.value).isEqualTo(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                    mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromBannerOnMain,
+                ),
+            )
             model.onDestroy()
         }
 
@@ -256,11 +260,13 @@ internal class TangemPayBlockModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.onboardingMode.value)
+        assertThat(model.route.value)
             .isEqualTo(
-                TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
-                    userWalletId = walletAId,
-                    kycOrigin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                    mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                        userWalletId = walletAId,
+                        kycOrigin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                    ),
                 ),
             )
         model.onDestroy()
@@ -283,15 +289,86 @@ internal class TangemPayBlockModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.onboardingMode.value)
+        assertThat(model.route.value)
             .isEqualTo(
-                TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
-                    userWalletId = walletBId,
-                    kycOrigin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                    mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                        userWalletId = walletBId,
+                        kycOrigin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                    ),
                 ),
             )
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN a wallet past onboarding but before residency WHEN the pitch is shown THEN it opens eligibility`() =
+        runTest {
+            // Arrange
+            accountLists.value = listOf(accountList(walletAId, mockk<Account.Payment>()))
+            every { paymentAccountStatusSupplier(walletAId) } returns
+                MutableStateFlow(paymentStatus(mockk<PaymentAccountStatusValue.KycRequired>()))
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.isVisible.value).isTrue()
+            assertThat(model.route.value).isEqualTo(TangemPayEligibilityFeatureEntry(userWalletId = walletAId))
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN one wallet in KYC AND another before residency WHEN the pitch is shown THEN it resumes KYC`() =
+        runTest {
+            // Arrange
+            accountLists.value = listOf(
+                accountList(walletAId, mockk<Account.Payment>()),
+                accountList(walletBId, mockk<Account.Payment>()),
+            )
+            every { paymentAccountStatusSupplier(walletAId) } returns
+                MutableStateFlow(paymentStatus(mockk<PaymentAccountStatusValue.KycRequired>()))
+            every { paymentAccountStatusSupplier(walletBId) } returns
+                MutableStateFlow(paymentStatus(mockk<PaymentAccountStatusValue.UnderReview>()))
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.route.value).isEqualTo(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                    mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                        userWalletId = walletBId,
+                        kycOrigin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                    ),
+                ),
+            )
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN one fresh wallet AND another before residency WHEN the pitch is shown THEN it opens eligibility`() =
+        runTest {
+            // Arrange
+            accountLists.value = listOf(
+                accountList(walletAId, mockk<Account.Payment>()),
+                accountList(walletBId, mockk<Account.Payment>()),
+            )
+            every { paymentAccountStatusSupplier(walletAId) } returns
+                MutableStateFlow(paymentStatus(PaymentAccountStatusValue.NotCreated))
+            every { paymentAccountStatusSupplier(walletBId) } returns
+                MutableStateFlow(paymentStatus(mockk<PaymentAccountStatusValue.KycRequired>()))
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.route.value).isEqualTo(TangemPayEligibilityFeatureEntry(userWalletId = walletBId))
+            model.onDestroy()
+        }
 
     private fun createModel(testScope: TestScope): TangemPayBlockModel = TangemPayBlockModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
