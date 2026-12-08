@@ -1,7 +1,9 @@
 package com.tangem.features.polymarket.impl.search.model.transformer
 
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchListState
+import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFooterUM
 import com.tangem.features.polymarket.impl.search.ui.state.PolymarketSearchUM
@@ -29,6 +31,8 @@ internal class PolymarketSearchContentTransformer(
     private val eventUMConverter: PolymarketEventUMConverter,
     private val onReloadClick: () -> Unit,
     private val onNextPageRetryClick: () -> Unit,
+    private val sports: PolymarketSportsState = PolymarketSportsState(emptyMap()),
+    private val quotes: Map<String, PolymarketLiveQuote> = emptyMap(),
 ) : Transformer<PolymarketSearchUM> {
 
     override fun transform(prevState: PolymarketSearchUM): PolymarketSearchUM {
@@ -65,7 +69,7 @@ internal class PolymarketSearchContentTransformer(
         if (events.isEmpty()) return PolymarketSearchUM.ContentUM.NothingFound
 
         return PolymarketSearchUM.ContentUM.Results(
-            events = eventUMConverter.convertList(events).toImmutableList(),
+            events = events.map { eventUMConverter.convert(it, sports.events[it.id], quotes) }.toImmutableList(),
             footer = footer,
         )
     }

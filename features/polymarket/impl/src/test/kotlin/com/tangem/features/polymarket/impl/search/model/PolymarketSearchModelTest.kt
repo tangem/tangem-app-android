@@ -11,8 +11,21 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchFlow
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchingContext
 import com.tangem.domain.polymarket.model.PolymarketSearchConfig
+import com.tangem.domain.polymarket.model.PolymarketLiveQuote
+import com.tangem.domain.polymarket.model.PolymarketSportsState
+import com.tangem.domain.polymarket.model.PolymarketTeam
+import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.createPolymarketMarket
+import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import java.math.BigDecimal
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
@@ -49,6 +62,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.Flow
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import com.tangem.core.res.R
@@ -70,6 +84,26 @@ internal class PolymarketSearchModelTest {
     private val router: Router = mockk(relaxed = true)
     private val searchEventsUseCase: SearchPolymarketEventsUseCase = mockk()
     private val messageSender: UiMessageSender = mockk(relaxed = true)
+    private val sportsState = MutableStateFlow(PolymarketSportsState(emptyMap()))
+    private val sportsResumed = mutableListOf<StateFlow<Boolean>>()
+    private val sportsEvents = mutableListOf<Flow<List<PolymarketEvent>>>()
+    private val observeSports: ObservePolymarketSportsStateUseCase = mockk {
+        every { this@mockk.invoke(any(), any()) } answers {
+            sportsEvents += firstArg<Flow<List<PolymarketEvent>>>()
+            sportsResumed += secondArg<StateFlow<Boolean>>()
+            sportsState
+        }
+    }
+    private val followedQuotes = mutableListOf<Set<String>>()
+    private var activeQuoteCollectors = 0
+    private val observeQuotes: ObservePolymarketLiveQuotesUseCase = mockk {
+        every { this@mockk.invoke(any()) } answers {
+            followedQuotes += firstArg<Set<String>>()
+            flow<Map<String, PolymarketLiveQuote>> { awaitCancellation() }
+                .onStart { activeQuoteCollectors++ }
+                .onCompletion { activeQuoteCollectors-- }
+        }
+    }
 
     private val batchState = MutableStateFlow(
         BatchListState<Int, List<PolymarketEvent>>(data = emptyList(), status = PaginationStatus.None),
@@ -682,7 +716,290 @@ internal class PolymarketSearchModelTest {
             assertThat(refreshes()).isEmpty()
         }
 
-    private fun refreshes() = dispatchedActions.filterIsInstance<BatchAction.UpdateBatches<Int, PolymarketSearchUpdateRequest>>()
+    @Test
+    fun `GIVEN sports on and the screen resumed WHEN a live game is found THEN its score is shown and its quotes followed`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isSportsEnabled = true)
+            model.uiState.value.onQueryChange("warriors")
+            advanceUntilIdle()
+
+            // Act
+            batchState.value = resultsOf(liveMatch())
+            sportsState.value = PolymarketSportsState(mapOf(MATCH_ID to liveGame()))
+            model.onVisibleEventsChange(setOf(MATCH_ID))
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            val card = (model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single()
+            assertThat(card.sports?.let { listOf(it.homeScore, it.awayScore) }).isEqualTo(listOf("1", "2"))
+            assertThat(sportsResumed.single().value).isTrue()
+            assertThat(followedQuotes).containsExactly(setOf("away", "home"))
+            model.onPause()
+        }
+
+    @Test
+    fun `GIVEN a live game followed WHEN the query is cleared THEN the scores socket follows no games`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this, isSportsEnabled = true)
+        model.uiState.value.onQueryChange("warriors")
+        advanceUntilIdle()
+        batchState.value = resultsOf(liveMatch())
+        model.onResume()
+        runCurrent()
+        val followedGames = mutableListOf<List<PolymarketEvent>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            sportsEvents.single().collect { followedGames += it }
+        }
+
+        // Act
+        model.uiState.value.onQueryChange("")
+        advanceUntilIdle()
+        batchState.value = BatchListState(data = emptyList(), status = PaginationStatus.None)
+        runCurrent()
+
+        // Assert
+        assertThat(followedGames.first()).isNotEmpty()
+        assertThat(followedGames.last()).isEmpty()
+        model.onPause()
+    }
+
+    @Test
+    fun `GIVEN live games followed WHEN a new query loads or fails THEN previous query games are no longer followed`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isSportsEnabled = true)
+            model.uiState.value.onQueryChange("warriors")
+            advanceUntilIdle()
+            batchState.value = resultsOf(liveMatch())
+            model.onResume()
+            runCurrent()
+            val followedGames = mutableListOf<List<PolymarketEvent>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                sportsEvents.single().collect { followedGames += it }
+            }
+
+            // Act
+            batchState.value = BatchListState(data = emptyList(), status = PaginationStatus.InitialLoading)
+            runCurrent()
+            val whileLoading = followedGames.last()
+            batchState.value = BatchListState(
+                data = emptyList(),
+                status = PaginationStatus.InitialLoadingError(RuntimeException("network")),
+            )
+            runCurrent()
+
+            // Assert
+            assertThat(followedGames.first()).isNotEmpty()
+            assertThat(whileLoading).isEmpty()
+            assertThat(followedGames.last()).isEmpty()
+            model.onPause()
+        }
+
+    @Test
+    fun `GIVEN sports and crypto Up Down off WHEN results are shown THEN neither scores nor quotes are observed`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isSportsEnabled = false)
+            model.uiState.value.onQueryChange("warriors")
+            advanceUntilIdle()
+
+            // Act
+            batchState.value = resultsOf(liveMatch().copy(isLive = true), createCryptoEvent(index = 1))
+            model.onVisibleEventsChange(setOf(MATCH_ID, "w1"))
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            verify(exactly = 0) { observeSports.invoke(any(), any()) }
+            verify(exactly = 0) { observeQuotes.invoke(any()) }
+            assertThat((model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.first().sports)
+                .isNull()
+            model.onPause()
+        }
+
+    @Test
+    fun `GIVEN live data followed WHEN the screen pauses THEN the scores and quotes subscriptions stop`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this, isSportsEnabled = true)
+        model.uiState.value.onQueryChange("warriors")
+        advanceUntilIdle()
+        batchState.value = resultsOf(liveMatch())
+        sportsState.value = PolymarketSportsState(mapOf(MATCH_ID to liveGame()))
+        model.onVisibleEventsChange(setOf(MATCH_ID))
+        model.onResume()
+        runCurrent()
+        val collectorsWhileResumed = activeQuoteCollectors
+
+        // Act
+        model.onPause()
+        runCurrent()
+
+        // Assert
+        assertThat(collectorsWhileResumed).isEqualTo(1)
+        assertThat(activeQuoteCollectors).isEqualTo(0)
+        assertThat(sportsResumed.single().value).isFalse()
+    }
+
+    @Test
+    fun `GIVEN results shown WHEN the scores socket resnapshots THEN the shown results are asked again`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this, isSportsEnabled = true)
+        model.uiState.value.onQueryChange("warriors")
+        advanceUntilIdle()
+        batchState.value = resultsOf(liveMatch())
+        model.onResume()
+        runCurrent()
+
+        // Act
+        sportsState.value = PolymarketSportsState(mapOf(MATCH_ID to liveGame()), resnapshotRevision = 1)
+        runCurrent()
+
+        // Assert
+        assertThat(refreshes().map { it.updateRequest }).containsExactly(
+            PolymarketSearchUpdateRequest(PolymarketSearchConfig(query = "warriors"), isListComplete = true),
+        )
+        model.onPause()
+    }
+
+    @Test
+    fun `GIVEN fast orders and sports on WHEN a live game outcome is tapped THEN the quick order opens`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this, isSportsEnabled = true, isFastOrdersEnabled = true)
+        val quickOrders = FakeSlotHost(model.quickOrderNavigation)
+        model.uiState.value.onQueryChange("warriors")
+        advanceUntilIdle()
+        batchState.value = resultsOf(liveMatch())
+        sportsState.value = PolymarketSportsState(mapOf(MATCH_ID to liveGame()))
+        runCurrent()
+        val card = (model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single()
+
+        // Act
+        card.rows.single().outcomes.single { it.assetId == "home" }.onClick()
+
+        // Assert
+        assertThat(quickOrders.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Buy(
+                    userWalletId = userWalletId,
+                    eventId = MATCH_ID,
+                    marketId = "market-1",
+                    assetId = "home",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                ),
+                eventTitle = "Warriors vs Lions",
+                windowEndMillis = null,
+            ),
+        )
+        verify(exactly = 0) { router.push(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN fast orders off and sports on WHEN a live game outcome is tapped THEN the order route is pushed`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isSportsEnabled = true, isFastOrdersEnabled = false)
+            val quickOrders = FakeSlotHost(model.quickOrderNavigation)
+            model.uiState.value.onQueryChange("warriors")
+            advanceUntilIdle()
+            batchState.value = resultsOf(liveMatch())
+            sportsState.value = PolymarketSportsState(mapOf(MATCH_ID to liveGame()))
+            runCurrent()
+            val card = (model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single()
+
+            // Act
+            card.rows.single().outcomes.single { it.assetId == "home" }.onClick()
+
+            // Assert
+            assertThat(card.sports).isNotNull()
+            assertThat(quickOrders.configuration).isNull()
+            verify {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = userWalletId,
+                        eventId = MATCH_ID,
+                        marketId = "market-1",
+                        assetId = "home",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                    ),
+                    any(),
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN sports off WHEN a live game outcome is tapped THEN the order route is pushed`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this, isSportsEnabled = false, isFastOrdersEnabled = true)
+        val quickOrders = FakeSlotHost(model.quickOrderNavigation)
+        model.uiState.value.onQueryChange("warriors")
+        advanceUntilIdle()
+        batchState.value = resultsOf(liveMatch())
+        sportsState.value = PolymarketSportsState(mapOf(MATCH_ID to liveGame()))
+        runCurrent()
+        val card = (model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single()
+
+        // Act
+        card.rows.single().outcomes.single { it.assetId == "home" }.onClick()
+
+        // Assert
+        assertThat(quickOrders.configuration).isNull()
+        verify {
+            router.push(
+                PolymarketRoute.PlacePrediction(
+                    userWalletId = userWalletId,
+                    eventId = MATCH_ID,
+                    marketId = "market-1",
+                    assetId = "home",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                ),
+                any(),
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN only the crypto toggle on WHEN a live window is shown THEN its quotes are followed without scores`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isCryptoUpDownEnabled = true, isSportsEnabled = false)
+            model.uiState.value.onQueryChange("bitcoin")
+            advanceUntilIdle()
+
+            // Act
+            batchState.value = resultsOf(createCryptoEvent(index = 1), liveMatch())
+            model.onVisibleEventsChange(setOf("w1"))
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(followedQuotes).containsExactly(setOf("up-1", "down-1"))
+            verify(exactly = 0) { observeSports.invoke(any(), any()) }
+            model.onPause()
+        }
+
+    private fun liveMatch(): PolymarketEvent = createPolymarketEvent(
+        id = MATCH_ID,
+        title = "Warriors vs Lions",
+        markets = listOf(
+            createPolymarketMarket(
+                title = "Warriors vs Lions",
+                outcomes = listOf(
+                    createPolymarketOutcome(assetId = "away", title = "Lions", probability = BigDecimal("0.4")),
+                    createPolymarketOutcome(assetId = "home", title = "Warriors", probability = BigDecimal("0.6")),
+                ),
+            ),
+        ),
+    ).copy(gameId = "11", teams = listOf(AWAY, HOME))
+
+    private fun liveGame() = PolymarketSportsState.Game(
+        gameId = "11", score = PolymarketSportsState.Score(2, 1), period = "Q3", isLive = true, isEnded = false,
+        home = PolymarketSportsState.Team(HOME, 1), away = PolymarketSportsState.Team(AWAY, 0), isStale = false,
+    )
+
+    private fun refreshes() =
+        dispatchedActions.filterIsInstance<BatchAction.UpdateBatches<Int, PolymarketSearchUpdateRequest>>()
 
     private fun resultsOf(vararg events: PolymarketEvent) = BatchListState(
         data = listOf(Batch(key = 0, data = events.toList())),
@@ -698,6 +1015,8 @@ internal class PolymarketSearchModelTest {
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         isCryptoUpDownEnabled: Boolean = false,
+        isSportsEnabled: Boolean = false,
+        isFastOrdersEnabled: Boolean = false,
     ): PolymarketSearchModel {
         every { searchEventsUseCase(any(), capture(contextSlot), any()) } answers {
             // The model owns the actions flow; collecting it here is what makes the dispatched actions assertable.
@@ -730,11 +1049,25 @@ internal class PolymarketSearchModelTest {
             searchPolymarketEventsUseCase = searchEventsUseCase,
             polymarketFeatureToggles = mockk {
                 every { this@mockk.isPolymarketPhaseTwoEnabled } returns false
-                every { this@mockk.isPolymarketSportsEnabled } returns false
+                every { this@mockk.isPolymarketSportsEnabled } returns isSportsEnabled
                 every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled
+                every { this@mockk.isPolymarketFastOrdersEnabled } returns isFastOrdersEnabled
+                every { this@mockk.isPolymarketSoccerMatchEnabled } returns false
+                every { this@mockk.isPolymarketAmericanFootballMatchEnabled } returns false
             },
             serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },
-        ).also { model = it }
+            observeSports = observeSports,
+            observeQuotes = observeQuotes,
+        ).also { created ->
+            model = created
+            testScope.backgroundScope.launch {
+                try {
+                    awaitCancellation()
+                } finally {
+                    created.onDestroy()
+                }
+            }
+        }
     }
 
     private fun successResult(last: Boolean) = BatchFetchResult.Success(
@@ -747,4 +1080,10 @@ internal class PolymarketSearchModelTest {
         id = id,
         slug = "$id-slug",
     )
+
+    private companion object {
+        const val MATCH_ID = "match"
+        val HOME = PolymarketTeam("Warriors", "gsw", null, null, "home")
+        val AWAY = PolymarketTeam("Detroit Lions", "det", "Lions", null, "away")
+    }
 }
