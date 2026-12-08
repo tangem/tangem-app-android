@@ -40,6 +40,7 @@ internal object EarnVaultTestFactory {
         unitsLockedUntil: String? = null,
         isStale: Boolean = false,
         isEarnedStale: Boolean = false,
+        asOf: String = AS_OF,
     ) = EarnVaultPositionEntryDto.Readable(
         EarnVaultPositionDto(
             vaultId = vaultId,
@@ -49,7 +50,7 @@ internal object EarnVaultTestFactory {
             earned = money(earned),
             wrappedOwed = money(wrappedOwed),
             unitsLockedUntil = unitsLockedUntil,
-            asOf = AS_OF,
+            asOf = asOf,
             isStale = isStale,
             isEarnedStale = isEarnedStale,
         ),

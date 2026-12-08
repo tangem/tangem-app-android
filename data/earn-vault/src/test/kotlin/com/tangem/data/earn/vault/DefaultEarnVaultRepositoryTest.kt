@@ -293,7 +293,7 @@ internal class DefaultEarnVaultRepositoryTest {
         runTest {
             // Arrange
             givenMarkets(createMarketDto())
-            givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+            givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
             val repository = createRepository()
             repository.updatePositions(NETWORK, ADDRESS, refresh = false)
             val marketId = createPosition().marketId
@@ -319,10 +319,10 @@ internal class DefaultEarnVaultRepositoryTest {
     fun `GIVEN stored position WHEN next read cannot parse it THEN previous item kept as stale`() = runTest {
         // Arrange
         givenMarkets(createMarketDto())
-        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
         val repository = createRepository()
         repository.updatePositions(NETWORK, ADDRESS, refresh = false)
-        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto().copy(asOf = "not a date"))))
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry(asOf = "not a date"))))
 
         // Act
         repository.updatePositions(NETWORK, ADDRESS, refresh = true)
