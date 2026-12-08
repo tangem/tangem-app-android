@@ -1,9 +1,11 @@
 package com.tangem.features.foryou.impl.di
 
 import com.tangem.core.decompose.model.Model
+import com.tangem.features.foryou.EarnPotentialSupplier
 import com.tangem.features.foryou.ForYouComponent
 import com.tangem.features.foryou.TokenOutlookVariantSupplier
 import com.tangem.features.foryou.impl.DefaultForYouComponent
+import com.tangem.features.foryou.impl.earn.DefaultEarnPotentialSupplier
 import com.tangem.features.foryou.impl.experiment.DefaultTokenOutlookVariantSupplier
 import com.tangem.features.foryou.impl.model.ForYouModel
 import com.tangem.features.foryou.impl.toggles.DefaultForYouFeatureToggles
@@ -36,4 +38,7 @@ internal interface ForYouComponentModule {
     @Binds
     @Singleton
     fun bindTokenOutlookVariantSupplier(impl: DefaultTokenOutlookVariantSupplier): TokenOutlookVariantSupplier
+
+    @Binds
+    fun bindEarnPotentialSupplier(impl: DefaultEarnPotentialSupplier): EarnPotentialSupplier
 }

@@ -21,10 +21,9 @@ import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedPromoCard
 import com.tangem.features.feed.ui.v2.state.EarnBlockUM
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Earn pitch. Always in the row; what it says and where it leads come from [EarnBlockModel]. */
+/** Earn pitch. Whether it shows, what it says and where it leads come from [EarnBlockModel]. */
 internal class EarnBlockComponent(
     context: AppComponentContext,
     callbacks: FeedBlockModalCallbacks,
@@ -37,7 +36,7 @@ internal class EarnBlockComponent(
 
     override val productCard: ProductCard = ProductCard.Earn
 
-    override val isVisible: StateFlow<Boolean> = MutableStateFlow(true)
+    override val isVisible: StateFlow<Boolean> = model.isVisible
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -45,14 +44,16 @@ internal class EarnBlockComponent(
 
         // The line under the title is left out entirely until a rate is known — it cannot be phrased
         // without one.
-        val description = when (val pitch = state.pitch) {
-            is EarnBlockUM.Pitch.Growth -> stringResourceSafe(
-                id = R.string.feed_promo_earn_active_description,
-                pitch.apy,
-                pitch.tokenSymbol,
+        val description = when (val rewards = state.rewards) {
+            is EarnBlockUM.Rewards.Potential -> stringResourceSafe(
+                id = R.string.feed_promo_earn_potential_description,
+                rewards.yearlyAmount,
             )
-            is EarnBlockUM.Pitch.Onboarding -> stringResourceSafe(R.string.feed_promo_earn_description, pitch.apy)
-            EarnBlockUM.Pitch.Plain -> null
+            is EarnBlockUM.Rewards.Remaining -> stringResourceSafe(
+                id = R.string.feed_promo_earn_remaining_description,
+                rewards.yearlyAmount,
+            )
+            null -> pitchDescription(state.pitch)
         }
 
         val title = when (state.pitch) {
@@ -70,6 +71,19 @@ internal class EarnBlockComponent(
             modifier = modifier,
             icon = { EarnIcon() },
         )
+    }
+
+    @Composable
+    private fun pitchDescription(pitch: EarnBlockUM.Pitch): String? {
+        return when (pitch) {
+            is EarnBlockUM.Pitch.Growth -> stringResourceSafe(
+                id = R.string.feed_promo_earn_active_description,
+                pitch.apy,
+                pitch.tokenSymbol,
+            )
+            is EarnBlockUM.Pitch.Onboarding -> stringResourceSafe(R.string.feed_promo_earn_description, pitch.apy)
+            EarnBlockUM.Pitch.Plain -> null
+        }
     }
 
     private fun onClick() {
