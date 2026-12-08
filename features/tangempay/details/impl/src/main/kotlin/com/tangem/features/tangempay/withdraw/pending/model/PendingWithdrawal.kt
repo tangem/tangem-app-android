@@ -8,11 +8,12 @@ import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.model.bankofframp.toMoonpayOfframpState
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayPayout
 
+/** Declared in banner order: what waits for the user comes first. */
 internal enum class PendingWithdrawalStatus {
-    CHECKING,
     READY,
-    IN_PROGRESS,
     REJECTED,
+    CHECKING,
+    IN_PROGRESS,
 }
 
 internal data class PendingWithdrawal(
@@ -24,13 +25,16 @@ internal data class PendingWithdrawal(
 )
 
 /**
- * Newest first. Only this device's draft knows the amount and can resume the confirmation, so an order without
- * one is never offered to confirm, and a rejection is news only to the device that sent it. A signed transfer is
- * already on its way and asks for nothing more.
+ * In status order, newest first within a status. Only this device's draft knows the amount and can resume the
+ * confirmation, so an order without one is never offered to confirm, and a rejection is news only to the device that
+ * sent it. A signed transfer is already on its way and asks for nothing more.
  */
 internal fun List<MoonpayPayout>.toPendingWithdrawals(): List<PendingWithdrawal> =
     mapNotNull(MoonpayPayout::toPendingWithdrawal)
-        .sortedWith(compareBy(nullsLast(reverseOrder())) { it.createdAtMillis })
+        .sortedWith(
+            compareBy<PendingWithdrawal> { it.status }
+                .thenBy(nullsLast(reverseOrder())) { it.createdAtMillis },
+        )
 
 /** Orders that ended without an error were canceled or expired unused: their drafts will never be needed. */
 internal fun List<MoonpayPayout>.abandonedDraftOrderIds(): List<String> = filter { payout ->
