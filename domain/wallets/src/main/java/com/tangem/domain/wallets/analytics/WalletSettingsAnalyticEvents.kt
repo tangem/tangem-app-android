@@ -14,9 +14,9 @@ sealed class WalletSettingsAnalyticEvents(
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category, event, params) {
 
-    data class NftToggleSwitch(val enabled: AnalyticsParam.OnOffState) : WalletSettingsAnalyticEvents(
+    data class NftToggleSwitch(val isEnabled: Boolean) : WalletSettingsAnalyticEvents(
         event = "NFT toggle switch",
-        params = mapOf(STATUS to enabled.value),
+        params = mapOf(STATUS to if (isEnabled) "On" else "Off"),
     )
 
     class WalletSettingsScreenOpened(
@@ -34,14 +34,20 @@ sealed class WalletSettingsAnalyticEvents(
 
     data class ButtonAddAccount(
         private val source: AnalyticsParam.ScreensSources,
-        private val shtorkaState: AnalyticsParam.ShtorkaState? = null,
+        private val shtorkaState: ShtorkaState? = null,
     ) : WalletSettingsAnalyticEvents(
         event = "Button - Add Account",
         params = buildMap {
             put(AnalyticsParam.SOURCE, source.value)
             shtorkaState?.let { put(AnalyticsParam.SHTORKA_STATE, it.value) }
         },
-    )
+    ) {
+        enum class ShtorkaState(val value: String) {
+            Collapsed("Collapsed"),
+            Half("Half"),
+            Full("Full"),
+        }
+    }
 
     class ButtonOpenExistingAccount : WalletSettingsAnalyticEvents(
         event = "Button - Open Existing Account",
@@ -64,7 +70,7 @@ sealed class WalletSettingsAnalyticEvents(
 
     data class BackupScreenOpened(
         val isBackedUp: Boolean,
-        val cloudBackupState: AnalyticsParam.CloudBackupState?,
+        val cloudBackupState: CloudBackupState?,
     ) : WalletSettingsAnalyticEvents(
         event = "Backup Screen Opened",
         params = buildMap {
@@ -129,7 +135,7 @@ sealed class WalletSettingsAnalyticEvents(
 
     data class ForgetWalletRequest(
         val source: String,
-        val cloudBackupState: AnalyticsParam.CloudBackupState?,
+        val cloudBackupState: CloudBackupState?,
         val isBackedUp: Boolean,
     ) : WalletSettingsAnalyticEvents(
         event = "Forget Wallet Request",
@@ -190,7 +196,7 @@ sealed class WalletSettingsAnalyticEvents(
     data class NoticeBackupFirst(
         val source: String,
         val action: Action,
-        val cloudBackupState: AnalyticsParam.CloudBackupState? = null,
+        val cloudBackupState: CloudBackupState? = null,
         val isBackedUp: Boolean? = null,
         val isSocialBackedUp: Boolean? = null,
     ) : WalletSettingsAnalyticEvents(
@@ -312,6 +318,18 @@ sealed class WalletSettingsAnalyticEvents(
         Backup("Backup"),
         AccessCode("Access Code"),
         Remove("Remove"),
+    }
+
+    /**
+     * Cloud backup state of a wallet as it is shown to the user.
+     *
+
+     * no cloud access or the file is gone.
+     */
+    enum class CloudBackupState(val value: String) {
+        Incomplete("Incomplete"),
+        Done("Done"),
+        ActionRequired("Action Required"),
     }
 }
 

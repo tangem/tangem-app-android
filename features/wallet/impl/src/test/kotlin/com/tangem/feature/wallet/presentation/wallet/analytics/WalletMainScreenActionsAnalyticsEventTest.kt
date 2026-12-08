@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.presentation.wallet.analytics
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent.MainScreen
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
@@ -23,11 +22,11 @@ internal class WalletMainScreenActionsAnalyticsEventTest {
 
     private fun provideTestModels() = listOf(
         EventModel(
-            event = MainScreen.EnableBiometrics(AnalyticsParam.OnOffState.On),
+            event = MainScreen.EnableBiometrics(isEnabled = true),
             expected = EventSpec(id = "[Main Screen] Enable Biometric", params = mapOf("State" to "On")),
         ),
         EventModel(
-            event = MainScreen.EnableBiometrics(AnalyticsParam.OnOffState.Off),
+            event = MainScreen.EnableBiometrics(isEnabled = false),
             expected = EventSpec(id = "[Main Screen] Enable Biometric", params = mapOf("State" to "Off")),
         ),
         EventModel(

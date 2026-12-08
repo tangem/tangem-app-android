@@ -1,6 +1,7 @@
 package com.tangem.features.onboarding.v2.common.analytics
 
 import com.tangem.core.analytics.models.*
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 
 internal sealed class OnboardingAnalyticsEvent(
     category: String,
@@ -71,7 +72,7 @@ internal sealed class OnboardingAnalyticsEvent(
          * Tracks successful wallet creation, either on a Tangem card or as a mobile wallet.
          */
         class WalletCreatedSuccessfully(
-            creationType: AnalyticsParam.WalletCreationType = AnalyticsParam.WalletCreationType.PrivateKey,
+            creationType: WalletCreationType = WalletCreationType.PrivateKey,
             seedPhraseLength: Int? = null,
             passPhraseState: AnalyticsParam.EmptyFull,
             referralId: String?,
@@ -136,11 +137,11 @@ internal sealed class OnboardingAnalyticsEvent(
          * interceptors must not add the selected wallet's params
          */
         class ImportWalletRequest(
-            cloudBackup: AnalyticsParam.CloudBackupAvailability,
+            isCloudBackupAvailable: Boolean,
             val isSelectedWalletUnrelated: Boolean = false,
         ) : Backup(
             event = "Import Wallet Request",
-            params = mapOf(AnalyticsParam.CLOUD_BACKUP to cloudBackup.value),
+            params = mapOf(AnalyticsParam.CLOUD_BACKUP to if (isCloudBackupAvailable) "Available" else "Unavailable"),
         ), TrackingContextExcludedEvent {
 
             override val isTrackingContextExcluded: Boolean

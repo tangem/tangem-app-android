@@ -6,6 +6,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.CardContextExcluded
 import com.tangem.core.analytics.models.MobileContextExcluded
 import com.tangem.core.analytics.models.OtelIncludedEvent
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -37,7 +38,7 @@ internal class OnboardingAnalyticsEventTest {
     fun `GIVEN wallet created WHEN otel params classified THEN only the interceptor product type is exported`() {
         // Arrange
         val event = events.walletCreatedSuccessfully(
-            creationType = AnalyticsParam.WalletCreationType.PrivateKey,
+            creationType = WalletCreationType.PrivateKey,
             seedPhraseLength = 12,
             passPhraseState = AnalyticsParam.EmptyFull.Empty,
             referralId = "referral",
@@ -110,7 +111,7 @@ internal class OnboardingAnalyticsEventTest {
         EventModel(
             name = "wallet created with every param",
             event = events.walletCreatedSuccessfully(
-                creationType = AnalyticsParam.WalletCreationType.NewSeed,
+                creationType = WalletCreationType.NewSeed,
                 seedPhraseLength = 24,
                 passPhraseState = AnalyticsParam.EmptyFull.Full,
                 referralId = "ref-42",
@@ -178,7 +179,7 @@ internal class OnboardingAnalyticsEventTest {
         EventModel(
             name = "import wallet request for an unrelated wallet",
             event = events.importWalletRequest(
-                cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
+                isCloudBackupAvailable = true,
                 isSelectedWalletUnrelated = true,
             ),
             expected = EventSpec(
@@ -190,7 +191,7 @@ internal class OnboardingAnalyticsEventTest {
         ),
         EventModel(
             name = "import wallet request for the selected wallet",
-            event = events.importWalletRequest(cloudBackup = AnalyticsParam.CloudBackupAvailability.Unavailable),
+            event = events.importWalletRequest(isCloudBackupAvailable = false),
             expected = EventSpec(
                 id = "[Onboarding / Backup] Import Wallet Request",
                 params = mapOf("Cloud Backup" to "Unavailable"),

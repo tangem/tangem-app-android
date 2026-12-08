@@ -30,6 +30,7 @@ import com.tangem.domain.wallets.backup.CardBackupConverter
 import com.tangem.domain.wallets.models.backup.WalletCardBackup
 import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.features.hotwallet.MnemonicRepository
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent
 import com.tangem.features.onboarding.v2.common.ui.OnboardingDialogUM
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
@@ -250,9 +251,9 @@ internal class MultiWalletSeedPhraseModel @Inject constructor(
                     analyticsHandler.send(
                         OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
                             creationType = if (generatedSeedPhrase) {
-                                AnalyticsParam.WalletCreationType.NewSeed
+                                WalletCreationType.NewSeed
                             } else {
-                                AnalyticsParam.WalletCreationType.SeedImport
+                                WalletCreationType.SeedImport
                             },
                             seedPhraseLength = mnemonic.mnemonicComponents.size,
                             passPhraseState = if (passphrase.isNullOrBlank()) {

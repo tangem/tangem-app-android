@@ -91,9 +91,9 @@ sealed class WalletScreenAnalyticsEvent {
             ),
         )
 
-        class EnableBiometrics(state: AnalyticsParam.OnOffState) : MainScreen(
+        class EnableBiometrics(isEnabled: Boolean) : MainScreen(
             event = "Enable Biometric",
-            params = mapOf("State" to state.value),
+            params = mapOf("State" to if (isEnabled) "On" else "Off"),
         )
 
         class NoticeRateAppButton(result: RateApp) : MainScreen(

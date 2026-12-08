@@ -19,7 +19,7 @@ interface ExternalOnboardingAnalyticsEvents {
     fun buttonCreateWallet(): AnalyticsEvent
 
     fun walletCreatedSuccessfully(
-        creationType: AnalyticsParam.WalletCreationType = AnalyticsParam.WalletCreationType.PrivateKey,
+        creationType: WalletCreationType = WalletCreationType.PrivateKey,
         seedPhraseLength: Int? = null,
         passPhraseState: AnalyticsParam.EmptyFull,
         referralId: String?,
@@ -41,7 +41,7 @@ interface ExternalOnboardingAnalyticsEvents {
      * interceptors must not add the selected wallet's params
      */
     fun importWalletRequest(
-        cloudBackup: AnalyticsParam.CloudBackupAvailability,
+        isCloudBackupAvailable: Boolean,
         isSelectedWalletUnrelated: Boolean = false,
     ): AnalyticsEvent
 
@@ -56,4 +56,10 @@ interface ExternalOnboardingAnalyticsEvents {
     fun wrongCloudBackupPassword(): AnalyticsEvent
 
     fun offlineAttestationFailed(source: AnalyticsParam.ScreensSources): AnalyticsEvent
+
+    enum class WalletCreationType(val value: String) {
+        PrivateKey("Private Key"),
+        NewSeed("New Seed"),
+        SeedImport("Seed Import"),
+    }
 }

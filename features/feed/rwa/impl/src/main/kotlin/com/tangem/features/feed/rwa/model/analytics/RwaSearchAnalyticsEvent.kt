@@ -4,7 +4,6 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_MESSAGE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
-import com.tangem.core.analytics.models.IS_NOT_HTTP_ERROR
 
 /**
  * Events of the Real assets search tab. Category `Search`, not `Rwa`: these describe the search screen,
@@ -57,3 +56,5 @@ internal sealed class RwaSearchAnalyticsEvent(
         ),
     )
 }
+
+private const val IS_NOT_HTTP_ERROR = "Is not http error"

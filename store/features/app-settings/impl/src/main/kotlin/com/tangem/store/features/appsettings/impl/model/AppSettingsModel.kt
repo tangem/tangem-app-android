@@ -7,7 +7,6 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.common.doOnFailure
 import com.tangem.common.doOnSuccess
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
@@ -341,7 +340,7 @@ internal class AppSettingsModel @Inject constructor(
         tangemSdkManager.clearSavedUserCodes()
             .doOnSuccess {
                 analyticsEventHandler.send(
-                    AppSettingsAnalyticsEvent.SaveAccessCodeSwitcherChanged(AnalyticsParam.OnOffState.Off),
+                    AppSettingsAnalyticsEvent.SaveAccessCodeSwitcherChanged(isEnabled = false),
                 )
                 settingsRepository.setShouldSaveAccessCodes(value = false)
                 cardSdkConfigRepository.setAccessCodeRequestPolicy(isBiometricsRequestPolicy = false)
@@ -352,8 +351,7 @@ internal class AppSettingsModel @Inject constructor(
     }
 
     private fun onFlipToHideBalanceToggled(enable: Boolean) {
-        val param = if (enable) AnalyticsParam.OnOffState.On else AnalyticsParam.OnOffState.Off
-        analyticsEventHandler.send(AppSettingsAnalyticsEvent.HideBalanceChanged(param))
+        analyticsEventHandler.send(AppSettingsAnalyticsEvent.HideBalanceChanged(isEnabled = enable))
 
         modelScope.launch {
             val settings = balanceHidingRepository.getBalanceHidingSettings().copy(

@@ -3,7 +3,6 @@ package com.tangem.feature.wallet.child.organizetokens.model
 import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -241,11 +240,7 @@ internal class OrganizeTokensModel @Inject constructor(
     private fun sendAnalyticsEvent(isGroupedByNetwork: Boolean, isSortedByBalance: Boolean) {
         analyticsEventsHandler.send(
             PortfolioOrganizeTokensAnalyticsEvent.Apply(
-                grouping = if (isGroupedByNetwork) {
-                    AnalyticsParam.OnOffState.On
-                } else {
-                    AnalyticsParam.OnOffState.Off
-                },
+                isGrouped = isGroupedByNetwork,
                 organizeSortType = if (isSortedByBalance) {
                     PortfolioOrganizeTokensAnalyticsEvent.OrganizeSortType.ByBalance
                 } else {

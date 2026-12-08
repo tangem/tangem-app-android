@@ -2,7 +2,6 @@ package com.tangem.data.markets.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.IS_NOT_HTTP_ERROR
 import com.tangem.core.analytics.models.OtelIncludedEvent
 import com.tangem.core.analytics.models.OtelMetric
 
@@ -95,3 +94,5 @@ sealed interface MarketsDataAnalyticsEvent {
         Unknown("Unknown"),
     }
 }
+
+private const val IS_NOT_HTTP_ERROR = "Is not http error"

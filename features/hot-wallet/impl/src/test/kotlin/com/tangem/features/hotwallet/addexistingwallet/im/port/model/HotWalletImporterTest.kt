@@ -23,6 +23,7 @@ import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
 import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
 import com.tangem.hot.sdk.model.HotAuth
@@ -369,7 +370,7 @@ internal class HotWalletImporterTest {
                 onboardingAnalyticsEvents.onboardingFinished(source = model.expectedSource),
                 onboardingAnalyticsEvents.walletCreatedSuccessfully(
                     source = model.expectedSource,
-                    creationType = AnalyticsParam.WalletCreationType.SeedImport,
+                    creationType = WalletCreationType.SeedImport,
                     seedPhraseLength = SEED_PHRASE_LENGTH,
                     passPhraseState = AnalyticsParam.EmptyFull.Empty,
                     referralId = null,

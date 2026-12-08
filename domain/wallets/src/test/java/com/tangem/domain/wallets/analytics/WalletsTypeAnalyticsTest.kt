@@ -1,7 +1,6 @@
 package com.tangem.domain.wallets.analytics
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.mockk
@@ -27,17 +26,17 @@ internal class WalletsTypeAnalyticsTest {
         WalletsTypeModel(
             description = "only mobile",
             userWallets = listOf(hotWallet(), hotWallet()),
-            expected = AnalyticsParam.WalletsType.Mobile,
+            expected = Settings.WalletsType.Mobile,
         ),
         WalletsTypeModel(
             description = "only cold",
             userWallets = listOf(coldWallet()),
-            expected = AnalyticsParam.WalletsType.Cold,
+            expected = Settings.WalletsType.Cold,
         ),
         WalletsTypeModel(
             description = "mobile and cold",
             userWallets = listOf(coldWallet(), hotWallet()),
-            expected = AnalyticsParam.WalletsType.Multiple,
+            expected = Settings.WalletsType.Multiple,
         ),
     )
 
@@ -48,7 +47,7 @@ internal class WalletsTypeAnalyticsTest {
     data class WalletsTypeModel(
         val description: String,
         val userWallets: List<UserWallet>?,
-        val expected: AnalyticsParam.WalletsType?,
+        val expected: Settings.WalletsType?,
     ) {
         override fun toString(): String = description
     }

@@ -4,7 +4,6 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_MESSAGE
-import com.tangem.core.analytics.models.IS_NOT_HTTP_ERROR
 import com.tangem.core.analytics.models.OneTimePerSessionEvent
 
 internal sealed class MarketTokenAnalyticsEvent(
@@ -47,3 +46,5 @@ internal sealed class MarketTokenAnalyticsEvent(
         ),
     )
 }
+
+private const val IS_NOT_HTTP_ERROR = "Is not http error"

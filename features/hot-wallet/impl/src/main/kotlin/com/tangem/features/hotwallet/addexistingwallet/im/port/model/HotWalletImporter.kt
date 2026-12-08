@@ -23,6 +23,7 @@ import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
 import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
 import com.tangem.hot.sdk.model.HotAuth
@@ -57,7 +58,7 @@ internal sealed interface HotWalletImportError {
  * Extracted verbatim from the seed-import flow so the recovery-phrase import and the cloud-backup
  * restore converge on the exact same save/sync/analytics sequence: import via the Hot SDK, build the
  * wallet, persist it, kick off the remote sync + assets discovery, and send the onboarding analytics
- * ([AnalyticsParam.WalletCreationType.SeedImport] unless the caller passes another type). Callers own only
+ * ([WalletCreationType.SeedImport] unless the caller passes another type). Callers own only
  * their progress UI, the navigation callback and the seed-phrase backup state they import with. A caller
  * that must keep the wallet out of the list until something else succeeds runs [materialize] and [save]
  * on its own and reports the creation itself.
@@ -89,7 +90,7 @@ internal class HotWalletImporter @Inject constructor(
         passphrase: CharArray?,
         name: String? = null,
         isSeedPhraseBackedUp: Boolean,
-        creationType: AnalyticsParam.WalletCreationType = AnalyticsParam.WalletCreationType.SeedImport,
+        creationType: WalletCreationType = WalletCreationType.SeedImport,
         analyticsSource: AnalyticsParam.ScreensSources = AnalyticsParam.ScreensSources.ImportWallet,
     ): Either<HotWalletImportError, UserWalletId> = either {
         val userWallet = materialize(mnemonic, passphrase, name).bind()
@@ -212,7 +213,7 @@ internal class HotWalletImporter @Inject constructor(
     private suspend fun sendWalletCreatedEvents(
         mnemonic: Mnemonic,
         passphrase: CharArray?,
-        creationType: AnalyticsParam.WalletCreationType,
+        creationType: WalletCreationType,
         analyticsSource: AnalyticsParam.ScreensSources,
     ) {
         analyticsEventHandler.send(

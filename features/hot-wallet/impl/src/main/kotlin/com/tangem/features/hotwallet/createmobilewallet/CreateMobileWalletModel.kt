@@ -28,6 +28,7 @@ import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.createmobilewallet.entity.CreateMobileWalletUM
 import com.tangem.features.hotwallet.createmobilewallet.importoptions.ImportOptionsBottomSheetConfig
 import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
@@ -93,7 +94,7 @@ internal class CreateMobileWalletModel @Inject constructor(
         if (hotWalletFeatureToggles.isGoogleDriveBackupEnabled) {
             analyticsEventHandler.send(
                 event = onboardingAnalyticsEvents.importWalletRequest(
-                    cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
+                    isCloudBackupAvailable = true,
                 ),
             )
             importOptionsBottomSheetNavigation.activate(ImportOptionsBottomSheetConfig)
@@ -136,7 +137,7 @@ internal class CreateMobileWalletModel @Inject constructor(
                 analyticsEventHandler.send(
                     event = onboardingAnalyticsEvents.walletCreatedSuccessfully(
                         source = params.source,
-                        creationType = AnalyticsParam.WalletCreationType.NewSeed,
+                        creationType = WalletCreationType.NewSeed,
                         seedPhraseLength = SEED_PHRASE_LENGTH,
                         passPhraseState = AnalyticsParam.EmptyFull.Empty,
                         referralId = readReferralId(),

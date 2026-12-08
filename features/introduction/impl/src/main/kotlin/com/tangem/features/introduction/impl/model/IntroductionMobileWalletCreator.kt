@@ -13,6 +13,7 @@ import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
 import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
@@ -68,7 +69,7 @@ internal class IntroductionMobileWalletCreator @Inject constructor(
                 analyticsEventHandler.send(
                     onboardingAnalyticsEvents.walletCreatedSuccessfully(
                         source = source,
-                        creationType = AnalyticsParam.WalletCreationType.NewSeed,
+                        creationType = WalletCreationType.NewSeed,
                         seedPhraseLength = SEED_PHRASE_LENGTH,
                         passPhraseState = AnalyticsParam.EmptyFull.Empty,
                         referralId = referralId,

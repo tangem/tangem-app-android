@@ -1030,7 +1030,7 @@ internal class IntroductionModelTest {
                 IntroductionProcess.ButtonIHaveWallet(),
                 IntroductionProcess.IHaveWalletIntroScreenOpened(),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(isCloudBackupAvailable = true),
             ).inOrder()
         }
 
@@ -2066,7 +2066,7 @@ internal class IntroductionModelTest {
 
             // Assert
             assertThat(sentEvents.last()).isEqualTo(
-                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Unavailable),
+                onboardingAnalyticsEvents.importWalletRequest(isCloudBackupAvailable = false),
             )
         }
 
@@ -2140,7 +2140,7 @@ internal class IntroductionModelTest {
                 IntroductionProcess.ButtonIHaveWallet(),
                 IntroductionProcess.IHaveWalletIntroScreenOpened(),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(isCloudBackupAvailable = true),
                 SheetDismissed(SheetDismissed.Sheet.ImportExisting, SheetDismissed.DismissReason.BackButton),
             ).inOrder()
         }
@@ -2179,10 +2179,10 @@ internal class IntroductionModelTest {
                 IntroductionProcess.ButtonIHaveWallet(),
                 IntroductionProcess.IHaveWalletIntroScreenOpened(),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(isCloudBackupAvailable = true),
                 SheetDismissed(SheetDismissed.Sheet.ImportExisting, SheetDismissed.DismissReason.BackButton),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(isCloudBackupAvailable = true),
             ).inOrder()
         }
 
@@ -2203,7 +2203,7 @@ internal class IntroductionModelTest {
                 IntroductionProcess.ButtonIHaveWallet(),
                 IntroductionProcess.IHaveWalletIntroScreenOpened(),
                 IntroductionProcess.ButtonImportExistingWallet(),
-                onboardingAnalyticsEvents.importWalletRequest(AnalyticsParam.CloudBackupAvailability.Available),
+                onboardingAnalyticsEvents.importWalletRequest(isCloudBackupAvailable = true),
             ).inOrder()
         }
 

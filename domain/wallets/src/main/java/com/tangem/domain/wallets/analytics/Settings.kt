@@ -20,21 +20,21 @@ sealed class Settings(
     class ButtonConnections : Settings(event = "Button - Connections")
 
     class ButtonAddHardwareWallet(
-        walletsType: AnalyticsParam.WalletsType?,
+        walletsType: WalletsType?,
     ) : Settings(
         event = "Button - Add Hardware Wallet",
         params = mapOf(WALLETS to walletsType.paramValue()),
     )
 
     class ButtonAddMobileWallet(
-        walletsType: AnalyticsParam.WalletsType?,
+        walletsType: WalletsType?,
     ) : Settings(
         event = "Button - Add Mobile Wallet",
         params = mapOf(WALLETS to walletsType.paramValue()),
     )
 
     class NoticeMoreMobileWallets(
-        walletsType: AnalyticsParam.WalletsType?,
+        walletsType: WalletsType?,
     ) : Settings(
         event = "Notice - More Mobile Wallets",
         params = mapOf(WALLETS to walletsType.paramValue()),
@@ -70,9 +70,15 @@ sealed class Settings(
     ), OneTimeAnalyticsEvent, AppsFlyerIncludedEvent {
         override val oneTimeEventId: String = id
     }
+
+    enum class WalletsType(val value: String) {
+        Mobile("Mobile"),
+        Cold("Cold"),
+        Multiple("Multiple"),
+    }
 }
 
-private fun AnalyticsParam.WalletsType?.paramValue(): String = this?.value ?: "Unknown"
+private fun Settings.WalletsType?.paramValue(): String = this?.value ?: "Unknown"
 
 private const val LIMIT = "Limit"
 private const val WALLETS = "Wallets"

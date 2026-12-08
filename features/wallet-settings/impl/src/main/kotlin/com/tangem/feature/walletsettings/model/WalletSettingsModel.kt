@@ -8,8 +8,6 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.OnOffState.Off
-import com.tangem.core.analytics.models.AnalyticsParam.OnOffState.On
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -366,7 +364,7 @@ internal class WalletSettingsModel @Inject constructor(
             }
             analyticsEventHandler.send(
                 WalletSettingsAnalyticEvents.NftToggleSwitch(
-                    enabled = if (isChecked) On else Off,
+                    isEnabled = isChecked,
                 ),
             )
         }
@@ -655,7 +653,9 @@ internal class WalletSettingsModel @Inject constructor(
     private fun manualBackupState(isBackedUp: Boolean): Boolean? =
         isBackedUp.takeIf { hotWalletFeatureToggles.isGoogleDriveBackupEnabled }
 
-    private suspend fun resolveCloudBackupState(userWallet: UserWallet.Hot): AnalyticsParam.CloudBackupState? {
+    private suspend fun resolveCloudBackupState(
+        userWallet: UserWallet.Hot,
+    ): WalletSettingsAnalyticEvents.CloudBackupState? {
         if (!hotWalletFeatureToggles.isGoogleDriveBackupEnabled) return null
 
         return getCloudBackupStatusUseCase(userWallet.walletId.stringValue).toAnalyticsState()
@@ -708,7 +708,7 @@ internal class WalletSettingsModel @Inject constructor(
                 event = WalletSettingsAnalyticEvents.NoticeBackupFirst(
                     source = AnalyticsParam.ScreensSources.WalletSettings.value,
                     action = WalletSettingsAnalyticEvents.NoticeBackupFirst.Action.Remove,
-                    cloudBackupState = AnalyticsParam.CloudBackupState.Incomplete
+                    cloudBackupState = WalletSettingsAnalyticEvents.CloudBackupState.Incomplete
                         .takeIf { hotWalletFeatureToggles.isGoogleDriveBackupEnabled },
                     isBackedUp = manualBackupState(isBackedUp = false),
                     isSocialBackedUp = socialBackupState(),

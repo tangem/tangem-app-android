@@ -216,7 +216,7 @@ internal class AddWalletModelTest {
 
                 // Assert
                 assertThat(sentEvents).containsExactly(
-                    Settings.ButtonAddHardwareWallet(AnalyticsParam.WalletsType.Multiple),
+                    Settings.ButtonAddHardwareWallet(Settings.WalletsType.Multiple),
                 )
                 assertThat(model.uiState.value.sheetConfig?.isShown).isFalse()
                 verify(exactly = 1) { callbacks.onAddCardClick() }
@@ -790,7 +790,7 @@ internal class AddWalletModelTest {
                 assertThat(sentEvents).containsExactly(
                     IntroductionProcess.ButtonImportExistingWallet(source = AnalyticsParam.ScreensSources.AddNewWallet),
                     onboardingAnalyticsEvents.importWalletRequest(
-                        cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
+                        isCloudBackupAvailable = true,
                         isSelectedWalletUnrelated = true,
                     ),
                 ).inOrder()
@@ -938,7 +938,7 @@ internal class AddWalletModelTest {
             assertThat(sentEvents).containsExactly(
                 IntroductionProcess.ButtonImportExistingWallet(source = AnalyticsParam.ScreensSources.AddNewWallet),
                 onboardingAnalyticsEvents.importWalletRequest(
-                        cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
+                        isCloudBackupAvailable = true,
                         isSelectedWalletUnrelated = true,
                     ),
             ).inOrder()

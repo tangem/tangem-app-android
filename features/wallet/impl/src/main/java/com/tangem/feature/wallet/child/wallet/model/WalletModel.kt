@@ -5,7 +5,6 @@ import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -1047,14 +1046,14 @@ internal class WalletModel @Inject constructor(
     inner class AskBiometryModelCallbacks : AskBiometryComponent.ModelCallbacks {
         override fun onAllowed() {
             analyticsEventsHandler.send(
-                WalletScreenAnalyticsEvent.MainScreen.EnableBiometrics(AnalyticsParam.OnOffState.On),
+                WalletScreenAnalyticsEvent.MainScreen.EnableBiometrics(isEnabled = true),
             )
             innerWalletRouter.dialogNavigation.dismiss()
         }
 
         override fun onDenied() {
             analyticsEventsHandler.send(
-                WalletScreenAnalyticsEvent.MainScreen.EnableBiometrics(AnalyticsParam.OnOffState.Off),
+                WalletScreenAnalyticsEvent.MainScreen.EnableBiometrics(isEnabled = false),
             )
             innerWalletRouter.dialogNavigation.dismiss()
         }
