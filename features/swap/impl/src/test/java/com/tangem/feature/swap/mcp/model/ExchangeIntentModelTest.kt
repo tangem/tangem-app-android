@@ -16,6 +16,8 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.mcp.models.McpAgent
+import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent.IntentType
+import com.tangem.domain.mcp.models.analytics.McpIntentHistoryAnalyticsEvent
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -330,6 +332,48 @@ internal class ExchangeIntentModelTest {
             ).inOrder()
             verify(exactly = 1) { router.navigate(any(), any()) }
             verify(exactly = 1) { router.pop(any()) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN intent opened from history WHEN To transactions THEN the history analytics event is sent once`() =
+        runTest {
+            // Arrange
+            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
+            val model = createModel(testScope = this, isFromHistory = true)
+            advanceUntilIdle()
+
+            // Act
+            val status = model.shownStatus()
+            status.primaryButton.onClick()
+            status.primaryButton.onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    McpIntentHistoryAnalyticsEvent.ButtonToTransactions(IntentType.Exchange),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN intent opened outside history WHEN To transactions THEN no history analytics event is sent`() =
+        runTest {
+            // Arrange
+            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.shownStatus().primaryButton.onClick()
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(
+                    McpIntentHistoryAnalyticsEvent.ButtonToTransactions(IntentType.Exchange),
+                )
+            }
             model.onDestroy()
         }
 
@@ -930,6 +974,7 @@ internal class ExchangeIntentModelTest {
     private fun createModel(
         testScope: TestScope,
         requestedWalletId: UserWalletId? = null,
+        isFromHistory: Boolean = false,
     ): ExchangeIntentModel = ExchangeIntentModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         router = router,
@@ -943,7 +988,11 @@ internal class ExchangeIntentModelTest {
         swapRouteConverter = swapRouteConverter,
         analyticsEventHandler = analyticsEventHandler,
         paramsContainer = MutableParamsContainer(
-            value = ExchangeIntentComponent.Params(intentId = INTENT_ID, walletId = requestedWalletId),
+            value = ExchangeIntentComponent.Params(
+                intentId = INTENT_ID,
+                walletId = requestedWalletId,
+                isFromHistory = isFromHistory,
+            ),
         ),
     )
 

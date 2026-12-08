@@ -11,6 +11,7 @@ import com.tangem.domain.mcp.models.McpAgent
 import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent
 import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent.IntentType
 import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent.Reason
+import com.tangem.domain.mcp.models.analytics.McpIntentHistoryAnalyticsEvent
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -201,6 +202,9 @@ internal class SendIntentModel @Inject constructor(
 
     private fun onToTransactions(walletId: UserWalletId, currency: CryptoCurrency) {
         if (!finish()) return
+        if (params.isFromHistory) {
+            analyticsEventHandler.send(McpIntentHistoryAnalyticsEvent.ButtonToTransactions(type = IntentType.Send))
+        }
         val route = TokenDetailsFeatureEntry(userWalletId = walletId, currency = currency)
 
         // The sheet lives in its own slot: the root stack is changed as it is, then the sheet is dismissed. A token
