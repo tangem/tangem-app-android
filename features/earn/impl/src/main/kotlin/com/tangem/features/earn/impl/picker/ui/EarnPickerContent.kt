@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -100,6 +101,7 @@ import java.math.BigDecimal
 internal fun EarnPickerContent(
     state: EarnPickerUM,
     heroVideo: VideoSurfaceState?,
+    heroPoster: ImageBitmap?,
     onHeroVisibilityChange: (isVisible: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     calculator: @Composable () -> Unit,
@@ -147,7 +149,7 @@ internal fun EarnPickerContent(
             contentPadding = PaddingValues(bottom = with(LocalDensity.current) { footerHeightPx.toDp() }),
         ) {
             item(key = "hero") {
-                EarnPickerHero(video = heroVideo, modifier = Modifier.onSizeChanged { heroHeightPx = it.height })
+                EarnPickerHero(heroVideo, heroPoster, Modifier.onSizeChanged { heroHeightPx = it.height })
             }
             item(key = "title") { EarnPickerTitle(title = state.title, subtitle = state.subtitle) }
             if (state.products.isNotEmpty()) {
@@ -549,6 +551,7 @@ private fun PreviewContent(state: EarnPickerUM) {
         EarnPickerContent(
             state = state,
             heroVideo = null,
+            heroPoster = null,
             onHeroVisibilityChange = {},
             calculator = {
                 Box(

@@ -1,5 +1,6 @@
 package com.tangem.features.earn.impl.picker.model
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -29,6 +30,7 @@ import com.tangem.features.earn.impl.overview.EarnProductSummaries
 import com.tangem.features.earn.impl.overview.EarnProductSummarySupplier
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
 import com.tangem.features.earn.impl.picker.EarnHeroClips
+import com.tangem.features.earn.impl.picker.EarnHeroPosters
 import com.tangem.features.earn.impl.picker.EarnPickerHeroClip
 import com.tangem.features.earn.impl.picker.EarnPickerHeroVideo
 import com.tangem.features.earn.impl.picker.EarnYieldPickerComponent
@@ -105,6 +107,7 @@ internal class EarnPickerModel @Inject constructor(
     private val urlOpener: UrlOpener,
     videoFactory: LoopingVideoController.Factory,
     private val heroClips: EarnHeroClips,
+    private val heroPosters: EarnHeroPosters,
     private val cta: EarnPickerCta,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val depositCapacity: EarnDepositCapacity,
@@ -183,8 +186,15 @@ internal class EarnPickerModel @Inject constructor(
 
     private val offeredIds = MutableStateFlow<List<EarnProductId>>(emptyList())
 
+    private val heroClip = MutableStateFlow<EarnPickerHeroClip?>(null)
+
     val heroVideoState: StateFlow<LoopingVideoState?>
         get() = heroPlayer.state
+
+    /** The first frame of the clip asked for, `null` until it is known. */
+    val heroPoster: StateFlow<ImageBitmap?> = heroClip
+        .flatMapLatest { clip -> clip?.let { posterOf(it.url) } ?: flowOf(null) }
+        .stateIn(modelScope, SharingStarted.Eagerly, null)
 
     val rowInfo: StateFlow<EarnRowInfoUM?>
         field = MutableStateFlow(null)
@@ -199,14 +209,14 @@ internal class EarnPickerModel @Inject constructor(
 
         if (toggles.isGauntletVaultEnabled) {
             combine(selectedId, isDarkTheme, ::heroClipOf)
-                .onEach(heroPlayer::show)
+                .onEach(::showHero)
                 .launchIn(modelScope)
             combine(offeredIds, isDarkTheme.filterNotNull(), heroClips::urlsOf)
                 .distinctUntilChanged()
                 .onEach(heroPlayer::prefetch)
                 .launchIn(modelScope)
         } else {
-            heroPlayer.show(EarnPickerHeroVideo.COMMON)
+            showHero(EarnPickerHeroVideo.COMMON)
         }
 
         combine(
@@ -245,6 +255,17 @@ internal class EarnPickerModel @Inject constructor(
 
     private fun updateHeroVideoRunning() {
         heroPlayer.setRunning(isRunning = isScreenResumed && isHeroVisible)
+    }
+
+    private fun showHero(clip: EarnPickerHeroClip?) {
+        heroClip.value = clip
+        heroPlayer.show(clip)
+    }
+
+    private fun posterOf(url: String): Flow<ImageBitmap?> = flow {
+        val cached = heroPosters.cached(url)
+        emit(cached)
+        if (cached == null) emit(heroPosters.load(url))
     }
 
     private fun heroClipOf(offerId: EarnProductId?, isDarkTheme: Boolean?): EarnPickerHeroClip? {

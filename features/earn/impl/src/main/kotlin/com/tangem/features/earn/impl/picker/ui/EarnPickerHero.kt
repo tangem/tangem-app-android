@@ -2,6 +2,7 @@ package com.tangem.features.earn.impl.picker.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -36,15 +39,15 @@ import com.tangem.core.ui.res.TangemTheme
 import kotlin.math.roundToInt
 
 /**
- * The flat `bg.tertiary` fill is the poster: it fades out once the video's first frame is on screen, and stays without
- * a [video] and during a stack transition. Another clip is prepared off the window while the playing one stays, and
+ * The poster, the clip's own first frame over a flat `bg.tertiary` fill until that frame is known, fades out once the
+ * video's first frame is on screen, and stays without a [video] and during a stack transition. Another clip is prepared off the window while the playing one stays, and
  * the hero cuts to it once it has a frame: two SurfaceViews have no defined order to fade one over the other. The
  * bottom tint always lies over it.
  * The frame keeps the design's 402 × 722 proportion, but only its top 495 count as the page's height: the title, the
  * cards and the description lie over its lower part.
  */
 @Composable
-internal fun EarnPickerHero(video: VideoSurfaceState?, modifier: Modifier = Modifier) {
+internal fun EarnPickerHero(video: VideoSurfaceState?, poster: ImageBitmap?, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -56,7 +59,7 @@ internal fun EarnPickerHero(video: VideoSurfaceState?, modifier: Modifier = Modi
                 layout(width, pageHeight) { placeable.place(0, 0) }
             },
     ) {
-        HeroVideo(video = video)
+        HeroVideo(video = video, poster = poster)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -74,7 +77,7 @@ internal fun EarnPickerHero(video: VideoSurfaceState?, modifier: Modifier = Modi
 }
 
 @Composable
-private fun BoxScope.HeroVideo(video: VideoSurfaceState?) {
+private fun BoxScope.HeroVideo(video: VideoSurfaceState?, poster: ImageBitmap?) {
     var displayed by remember { mutableStateOf(video) }
     val isSwitching = displayed != null && video != null && !video.isFirstFrameShown &&
         displayed?.onAvailable != video.onAvailable
@@ -109,7 +112,17 @@ private fun BoxScope.HeroVideo(video: VideoSurfaceState?) {
             .matchParentSize()
             .graphicsLayer { alpha = posterAlpha.value }
             .background(TangemTheme.colors3.bg.tertiary),
-    )
+    ) {
+        if (poster != null) {
+            // Cropped like the video surface, so the fade to the playing clip does not shift the picture.
+            Image(
+                bitmap = poster,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
 }
 
 /** Moves the content far above the window: an off-window SurfaceView keeps its surface but punches no hole. */

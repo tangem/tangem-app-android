@@ -1,5 +1,6 @@
 package com.tangem.features.earn.impl.picker.model
 
+import androidx.compose.ui.graphics.ImageBitmap
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.none
@@ -56,6 +57,7 @@ import com.tangem.features.earn.impl.overview.USER_WALLET_ID
 import com.tangem.features.earn.impl.overview.createRate
 import com.tangem.features.earn.impl.overview.createSummary
 import com.tangem.features.earn.impl.picker.EarnHeroClips
+import com.tangem.features.earn.impl.picker.EarnHeroPosters
 import com.tangem.features.earn.impl.picker.EarnPickerHeroVideo
 import com.tangem.features.earn.impl.picker.EarnYieldPickerComponent
 import com.tangem.features.earn.impl.picker.ui.state.EarnPickerTab
@@ -139,6 +141,7 @@ internal class EarnPickerModelTest {
     private val videoFactory: LoopingVideoController.Factory = mockk()
     private val heroVideo: LoopingVideoController = mockk(relaxed = true)
     private val heroClipCache: RemoteClipCache = mockk()
+    private val heroPosters: EarnHeroPosters = mockk()
     private val overviewFetcher: EarnOverviewFetcher = mockk()
     private val summarySupplier: EarnProductSummarySupplier = mockk()
     private val accountStatusListSupplier: SingleAccountStatusListSupplier = mockk()
@@ -155,9 +158,11 @@ internal class EarnPickerModelTest {
     @BeforeEach
     fun setUp() {
         clearMocks(router, uiMessageSender, urlOpener, analyticsEventHandler, overviewFetcher, summarySupplier, accountStatusListSupplier, accountStatusList)
-        clearMocks(videoFactory, heroVideo, heroClipCache, depositCapacity)
+        clearMocks(videoFactory, heroVideo, heroClipCache, heroPosters, depositCapacity)
         isGauntletVaultEnabled = false
         coEvery { heroClipCache.download(any()) } returns Unit
+        every { heroPosters.cached(any()) } returns null
+        coEvery { heroPosters.load(any()) } returns null
         coEvery { depositCapacity.availableMax(any(), any(), any(), any()) } returns BigDecimal.ONE.right()
         mockkObject(CryptoCurrencyStatusOperations)
         mockkObject(TangemLogger)
@@ -2660,6 +2665,40 @@ internal class EarnPickerModelTest {
                 model.onDestroy()
             }
 
+        @Test
+        fun `GIVEN a poster not in memory WHEN the clip is asked for THEN the loaded poster is shown`() = runTest {
+            // Arrange
+            val poster: ImageBitmap = mockk()
+            coEvery { heroPosters.load(LENDING_VIDEO.darkUrl) } returns poster
+            val model = createProductModel()
+
+            // Act
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.heroPoster.value).isSameInstanceAs(poster)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a poster in memory WHEN another card is picked THEN its poster is shown`() = runTest {
+            // Arrange
+            val poster: ImageBitmap = mockk()
+            every { heroPosters.cached(VAULT_VIDEO.darkUrl) } returns poster
+            val model = createProductModel()
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+
+            // Act
+            model.onProductClick(vaultWithVideo.id)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.heroPoster.value).isSameInstanceAs(poster)
+            model.onDestroy()
+        }
+
         @ParameterizedTest
         @ValueSource(booleans = [true, false])
         fun `GIVEN offered products WHEN the theme is reported THEN the clips of every product are downloaded`(
@@ -2781,8 +2820,10 @@ internal class EarnPickerModelTest {
             heroClips = EarnHeroClips(
                 registry = registry,
                 cache = heroClipCache,
+                posters = heroPosters,
                 dispatchers = createTestingCoroutineDispatcherProvider(),
             ),
+            heroPosters = heroPosters,
             cta = cta,
             analyticsEventHandler = analyticsEventHandler,
             depositCapacity = depositCapacity,

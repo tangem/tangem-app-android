@@ -32,6 +32,7 @@ import com.tangem.features.earn.impl.overview.EarnProductsRegistry
 import com.tangem.features.earn.impl.overview.USER_WALLET_ID
 import com.tangem.features.earn.impl.overview.createRate
 import com.tangem.features.earn.impl.picker.EarnHeroClips
+import com.tangem.features.earn.impl.picker.EarnHeroPosters
 import com.tangem.features.earn.impl.sheet.EarnYieldSheetConfig
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
 import com.tangem.features.earn.product.api.product.EarnHeroVideo
@@ -68,6 +69,7 @@ internal class EarnBannerModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val usdValuation: EarnUsdValuation = mockk()
     private val heroClipCache: RemoteClipCache = mockk()
+    private val heroPosters: EarnHeroPosters = mockk()
     private val currency: CryptoCurrency = MockCryptoCurrencyFactory().ethereum
     private val otherCurrency: CryptoCurrency = MockCryptoCurrencyFactory().bitcoin
 
@@ -94,10 +96,12 @@ internal class EarnBannerModelTest {
             analyticsEventHandler,
             usdValuation,
             heroClipCache,
+            heroPosters,
         )
         products = setOf(lending, staking)
         isGauntletVaultEnabled = false
         coEvery { heroClipCache.download(any()) } returns Unit
+        coEvery { heroPosters.load(any()) } returns null
         frames.value = EarnOverviews.Empty
         productFrames.value = lendingAndStaking()
         isBalanceHidden.value = false
@@ -485,6 +489,24 @@ internal class EarnBannerModelTest {
             }
 
         @Test
+        fun `GIVEN a shown banner WHEN the theme is reported THEN the posters are loaded before the clips`() = runTest {
+            // Arrange
+            val model = createModel()
+
+            // Act
+            model.onThemeChanged(isDarkTheme = true)
+            advanceUntilIdle()
+
+            // Assert
+            coVerifyOrder {
+                heroPosters.load(lendingVideo.darkUrl)
+                heroPosters.load(stakingVideo.darkUrl)
+                heroClipCache.download(lendingVideo.darkUrl)
+                heroClipCache.download(stakingVideo.darkUrl)
+            }
+        }
+
+        @Test
         fun `GIVEN a shown banner WHEN the theme is not reported THEN nothing is downloaded`() = runTest {
             // Act
             createModel()
@@ -850,6 +872,7 @@ internal class EarnBannerModelTest {
             heroClips = EarnHeroClips(
                 registry = registry,
                 cache = heroClipCache,
+                posters = heroPosters,
                 dispatchers = dispatchers,
             ),
             toggles = object : EarnFeatureToggles {

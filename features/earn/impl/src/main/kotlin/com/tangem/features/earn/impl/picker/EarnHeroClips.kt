@@ -14,6 +14,7 @@ import javax.inject.Inject
 internal class EarnHeroClips @Inject constructor(
     private val registry: EarnProductsRegistry,
     @EarnHeroClip val cache: RemoteClipCache,
+    private val posters: EarnHeroPosters,
     private val dispatchers: CoroutineDispatcherProvider,
 ) {
 
@@ -25,8 +26,9 @@ internal class EarnHeroClips @Inject constructor(
     fun urlsOf(productIds: List<EarnProductId>, isDarkTheme: Boolean): List<String> =
         productIds.mapNotNull { clipOf(it, isDarkTheme)?.url }.distinct()
 
-    /** One by one, in order; a failure is logged and skipped. */
+    /** One by one, in order, the posters first: they stand in for the clips meanwhile. A failure is logged and skipped. */
     suspend fun download(urls: List<String>) {
+        urls.forEach { posters.load(it) }
         urls.forEach { download(it) }
     }
 

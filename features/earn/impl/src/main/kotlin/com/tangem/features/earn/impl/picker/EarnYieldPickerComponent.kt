@@ -63,12 +63,14 @@ internal class EarnYieldPickerComponent @AssistedInject constructor(
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
         val heroVideo by model.heroVideoState.collectAsStateWithLifecycle()
+        val heroPoster by model.heroPoster.collectAsStateWithLifecycle()
         val isDarkTheme = LocalIsInDarkTheme.current
         LaunchedEffect(isDarkTheme) { model.onThemeChanged(isDarkTheme) }
 
         EarnPickerContent(
             state = state,
             heroVideo = heroVideo?.surface,
+            heroPoster = heroPoster,
             onHeroVisibilityChange = model::setHeroVisible,
             modifier = modifier,
             calculator = { calculator.Content(modifier = Modifier) },
