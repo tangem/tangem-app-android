@@ -250,6 +250,20 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             model.onDestroy()
         }
 
+        @Test
+        fun `GIVEN wizard opened before WHEN opened again THEN it gets the same live options`() {
+            // Arrange
+            val model = createModel()
+            model.bankContent().toPersonalAccount.onClick()
+
+            // Act
+            model.bankContent().toPersonalAccount.onClick()
+
+            // Assert
+            assertThat(opened.last().second).isSameInstanceAs(opened.first().second)
+            model.onDestroy()
+        }
+
         private fun provideTestModels(): List<BankOptionClickModel<BankWithdrawEntry>> = listOf(
             BankOptionClickModel(
                 name = "to business account",

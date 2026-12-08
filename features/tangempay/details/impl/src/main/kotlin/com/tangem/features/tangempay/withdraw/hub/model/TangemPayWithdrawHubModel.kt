@@ -136,6 +136,8 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     private val recentsJobHolder = JobHolder()
     private val optionsJobHolder = JobHolder()
 
+    private var liveOptions: StateFlow<BankWithdrawOptions>? = null
+
     val uiState: StateFlow<TangemPayWithdrawHubUM>
         field = MutableStateFlow(umFactory.create(state.value))
 
@@ -319,10 +321,11 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
      */
     private fun openBankWithdraw(entry: BankWithdrawEntry) {
         val options = (state.value.options as? OptionsState.Ready)?.options ?: return
-        val liveOptions = state
+        val liveOptions = liveOptions ?: state
             .map { (it.options as? OptionsState.Ready)?.options }
             .filterNotNull()
             .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = options)
+            .also { liveOptions = it }
         params.onOpenBankWithdraw(entry, liveOptions)
     }
 
