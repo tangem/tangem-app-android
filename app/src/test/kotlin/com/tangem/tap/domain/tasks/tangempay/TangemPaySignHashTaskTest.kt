@@ -170,7 +170,7 @@ internal class TangemPaySignHashTaskTest {
         stubSigning(CompletionResult.Success(signHashResponse(Secp256k1.ecdsaSignDigest(hash, foreignPrivateKey))))
 
         // Act
-        val actual = TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+        val actual = signHashTask().runAndCapture()
 
         // Assert
         assertThat((actual as CompletionResult.Failure).error)
