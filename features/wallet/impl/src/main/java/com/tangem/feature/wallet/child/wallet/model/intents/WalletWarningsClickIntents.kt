@@ -259,7 +259,7 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
     }
 
     override fun onLikeAppClick() {
-        analyticsEventHandler.send(MainScreen.NoticeRateAppButton(AnalyticsParam.RateApp.Liked))
+        analyticsEventHandler.send(MainScreen.NoticeRateAppButton(MainScreen.RateApp.Liked))
 
         modelScope.launch(dispatchers.main) {
             neverToSuggestRateAppUseCase()
@@ -268,7 +268,7 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
     }
 
     override fun onDislikeAppClick() {
-        analyticsEventHandler.send(MainScreen.NoticeRateAppButton(AnalyticsParam.RateApp.Disliked))
+        analyticsEventHandler.send(MainScreen.NoticeRateAppButton(MainScreen.RateApp.Disliked))
 
         modelScope.launch(dispatchers.main) {
             neverToSuggestRateAppUseCase()
@@ -282,7 +282,7 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
     }
 
     override fun onCloseRateAppWarningClick() {
-        analyticsEventHandler.send(MainScreen.NoticeRateAppButton(AnalyticsParam.RateApp.Closed))
+        analyticsEventHandler.send(MainScreen.NoticeRateAppButton(MainScreen.RateApp.Closed))
 
         modelScope.launch(dispatchers.main) {
             remindToRateAppLaterUseCase()

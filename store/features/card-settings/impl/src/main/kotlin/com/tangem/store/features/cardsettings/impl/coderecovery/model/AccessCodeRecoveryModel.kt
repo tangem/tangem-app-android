@@ -3,7 +3,6 @@ package com.tangem.store.features.cardsettings.impl.coderecovery.model
 import androidx.compose.runtime.Stable
 import com.tangem.common.doOnSuccess
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
@@ -53,7 +52,7 @@ internal class AccessCodeRecoveryModel @Inject constructor(
             .doOnSuccess {
                 analyticsEventHandler.send(
                     CardSettingsAnalyticsEvent.AccessCodeRecoveryChanged(
-                        AnalyticsParam.AccessCodeRecoveryStatus.from(isEnabled),
+                        CardSettingsAnalyticsEvent.AccessCodeRecoveryStatus.from(isEnabled),
                     ),
                 )
 

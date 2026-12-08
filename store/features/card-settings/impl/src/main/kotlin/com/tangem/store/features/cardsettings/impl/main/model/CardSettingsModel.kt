@@ -196,7 +196,7 @@ internal class CardSettingsModel @Inject constructor(
         when (item) {
             is CardInfoUM.ChangeAccessCode -> {
                 analyticsEventHandler.send(
-                    CardSettingsAnalyticsEvent.ButtonChangeUserCode(AnalyticsParam.UserCode.AccessCode),
+                    CardSettingsAnalyticsEvent.ButtonChangeUserCode(CardSettingsAnalyticsEvent.UserCode.AccessCode),
                 )
                 changeAccessCode()
             }
