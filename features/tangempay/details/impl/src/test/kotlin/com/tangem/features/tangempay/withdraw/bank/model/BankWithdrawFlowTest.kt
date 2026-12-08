@@ -24,7 +24,21 @@ internal class BankWithdrawFlowTest {
 
         // Assert
         assertThat(actual).containsExactlyElementsIn(model.expected).inOrder()
-        assertThat(BankWithdrawFlow.initialStep(model.entry)).isEqualTo(model.expected.first())
+        assertThat(BankWithdrawFlow.initialStack(model.entry)).containsExactly(model.expected.first())
+    }
+
+    @Test
+    fun `GIVEN saved entry resuming an order WHEN initialStack THEN Confirm opens over the amount step`() {
+        // Arrange
+        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-1", resumedOrderId = "order-1")
+
+        // Act
+        val actual = BankWithdrawFlow.initialStack(entry)
+
+        // Assert
+        assertThat(actual)
+            .containsExactly(TangemPayBankWithdrawInnerRoute.Amount, TangemPayBankWithdrawInnerRoute.Preview)
+            .inOrder()
     }
 
     @Test

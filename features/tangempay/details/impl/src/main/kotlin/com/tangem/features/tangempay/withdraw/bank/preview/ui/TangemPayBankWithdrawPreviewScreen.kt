@@ -373,6 +373,7 @@ private class PreviewProvider : PreviewParameterProvider<TangemPayBankWithdrawPr
         TangemPayBankWithdrawPreviewData.failedGeneral,
         TangemPayBankWithdrawPreviewData.failedUnavailable,
         TangemPayBankWithdrawPreviewData.summarySepa,
+        TangemPayBankWithdrawPreviewData.summarySepaRecipientLoading,
         TangemPayBankWithdrawPreviewData.recipientCheck,
         TangemPayBankWithdrawPreviewData.recipientRejected,
     )

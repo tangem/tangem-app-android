@@ -36,6 +36,7 @@ import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
+import com.tangem.features.tangempay.withdraw.bank.model.ResumeState
 import com.tangem.features.tangempay.withdraw.bank.navigation.BankWithdrawEditTarget
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
@@ -953,6 +954,55 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             ),
         )
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ResumedOrder {
+
+        @ParameterizedTest
+        @MethodSource("provideResumeOutcomeModels")
+        fun `GIVEN resumed order loading WHEN resume settles THEN Confirm reported and prepared only once ready`(
+            model: ResumeOutcomeModel,
+        ) {
+            // Arrange
+            val resumeState = MutableStateFlow(ResumeState.LOADING)
+            val draft = sepaDraft()
+            val previewModel = createModel(draft = draft, sourceAccount = EUR_ACCOUNT, resumeState = resumeState)
+
+            // Act
+            resumeState.value = model.settled
+
+            // Assert
+            verify(exactly = model.expectedTimes) {
+                analytics.send(MoneyAccountAnalyticsEvents.OfframpConfirmationScreenOpened(rail = BankRail.SEPA))
+            }
+            coVerify(exactly = model.expectedTimes) { completion.prepare(draft, any()) }
+            previewModel.onDestroy()
+        }
+
+        private fun provideResumeOutcomeModels() = listOf(
+            ResumeOutcomeModel(settled = ResumeState.LOADING, expectedTimes = 0),
+            ResumeOutcomeModel(settled = ResumeState.READY, expectedTimes = 1),
+            ResumeOutcomeModel(settled = ResumeState.FAILED, expectedTimes = 0),
+        )
+
+        @Test
+        fun `GIVEN resumed order loading WHEN model created THEN the transfer shows and Send waits`() {
+            // Act
+            val model = createModel(
+                draft = sepaDraft(),
+                sourceAccount = EUR_ACCOUNT,
+                resumeState = MutableStateFlow(ResumeState.LOADING),
+            )
+
+            // Assert
+            assertThat(summary(model).transfer).isNotNull()
+            assertThat(summary(model).isSendEnabled).isFalse()
+            model.onDestroy()
+        }
+    }
+
+    data class ResumeOutcomeModel(val settled: ResumeState, val expectedTimes: Int)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -1923,12 +1973,14 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         draftFlow: MutableStateFlow<BankWithdrawDraft> = MutableStateFlow(draft),
         dispatchers: TestingCoroutineDispatcherProvider = this.dispatchers,
         currentTimeProvider: CurrentTimeProvider = CurrentTimeProvider { NOW.millis },
+        resumeState: MutableStateFlow<ResumeState> = MutableStateFlow(ResumeState.READY),
     ): TangemPayBankWithdrawPreviewModel =
         TangemPayBankWithdrawPreviewModel(
             paramsContainer = MutableParamsContainer(
                 TangemPayBankWithdrawPreviewComponent.Params(
                     sourceAccount = sourceAccount,
                     draft = draftFlow,
+                    resumeState = resumeState,
                     isSuccessShown = isSuccessShown,
                     onOrderCreated = onOrderCreated,
                     onTransferSent = onTransferSent,

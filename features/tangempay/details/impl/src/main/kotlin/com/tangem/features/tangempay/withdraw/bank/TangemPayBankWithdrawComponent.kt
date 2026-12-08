@@ -30,6 +30,7 @@ import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFi
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFlow
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
+import com.tangem.features.tangempay.withdraw.bank.model.ResumeState
 import com.tangem.features.tangempay.withdraw.bank.model.TangemPayBankWithdrawModel
 import com.tangem.features.tangempay.withdraw.bank.model.cutToAmountThenPreview
 import com.tangem.features.tangempay.withdraw.bank.navigation.BankWithdrawEditTarget
@@ -39,6 +40,8 @@ import com.tangem.features.tangempay.withdraw.bank.recipients.TangemPayBankWithd
 import com.tangem.features.tangempay.withdraw.bank.success.TangemPayBankWithdrawSuccessComponent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 internal class TangemPayBankWithdrawComponent(
     appComponentContext: AppComponentContext,
@@ -59,9 +62,16 @@ internal class TangemPayBankWithdrawComponent(
         key = "tangemPayBankWithdrawInnerStack",
         source = stackNavigation,
         serializer = TangemPayBankWithdrawInnerRoute.serializer(),
-        initialConfiguration = BankWithdrawFlow.initialStep(params.entry),
+        initialStack = { BankWithdrawFlow.initialStack(params.entry) },
         childFactory = ::screenChild,
     )
+
+    init {
+        componentScope.launch {
+            val resumeState = model.resumeState.first { state -> state != ResumeState.LOADING }
+            if (resumeState == ResumeState.FAILED) leaveResumedConfirm()
+        }
+    }
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -138,6 +148,7 @@ internal class TangemPayBankWithdrawComponent(
             params = TangemPayBankWithdrawPreviewComponent.Params(
                 sourceAccount = params.sourceAccount,
                 draft = model.draft,
+                resumeState = model.resumeState,
                 isSuccessShown = model.isSuccessShown,
                 onOrderCreated = model::onOrderCreated,
                 onTransferSent = model::onTransferSent,
@@ -186,7 +197,6 @@ internal class TangemPayBankWithdrawComponent(
             draft = model.draft,
             options = params.options,
             isSavedAccountsLoaded = model.isSavedAccountsLoaded,
-            isResumedAmountLoaded = model.isResumedAmountLoaded,
             step = step,
             onContinue = { result ->
                 model.onAmountConfirmed(result)
@@ -254,6 +264,10 @@ internal class TangemPayBankWithdrawComponent(
     private fun onOrderSigned() {
         model.onOrderSigned()
         stackNavigation.pushNew(TangemPayBankWithdrawInnerRoute.Success)
+    }
+
+    private fun leaveResumedConfirm() {
+        if (childStack.value.active.configuration == TangemPayBankWithdrawInnerRoute.Preview) stackNavigation.pop()
     }
 
     private fun onStepConfirmed(step: TangemPayBankWithdrawInnerRoute, returnToPreview: Boolean) {

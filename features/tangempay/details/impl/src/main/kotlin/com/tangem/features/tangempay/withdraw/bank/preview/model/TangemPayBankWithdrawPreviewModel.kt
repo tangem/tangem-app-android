@@ -18,6 +18,7 @@ import com.tangem.features.tangempay.common.MoonpayEurDisclaimerLinks
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAnalytics
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
+import com.tangem.features.tangempay.withdraw.bank.model.ResumeState
 import com.tangem.features.tangempay.withdraw.bank.navigation.BankWithdrawEditTarget
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
 import com.tangem.features.tangempay.withdraw.bank.preview.TangemPayBankWithdrawPreviewComponent
@@ -104,7 +105,12 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     )
 
     private val state = MutableStateFlow(
-        PreviewState(isColdWallet = resolveIsColdWallet(), isBalanceHidden = true, countryNames = null),
+        PreviewState(
+            isColdWallet = resolveIsColdWallet(),
+            isBalanceHidden = true,
+            countryNames = null,
+            isResuming = params.resumeState.value == ResumeState.LOADING,
+        ),
     )
 
     /** Shared by prepare and send, so a quote request in progress never runs beside another for a newer draft. */
@@ -132,6 +138,9 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         getBalanceHidingSettingsUseCase.isBalanceHidden()
             .onEach { isBalanceHidden -> state.update { it.copy(isBalanceHidden = isBalanceHidden) } }
             .launchIn(modelScope)
+        params.resumeState
+            .onEach { resumeState -> state.update { it.copy(isResuming = resumeState == ResumeState.LOADING) } }
+            .launchIn(modelScope)
         lockedQuotes()
             .onEach { quote -> state.update { it.copy(quote = quote) } }
             .launchIn(modelScope)
@@ -141,12 +150,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
             .launchIn(modelScope)
         requoteWhenLockRunsOut()
         loadCountryNames()
-        withdrawAnalytics.onConfirmationScreenOpened(params.draft.value)
-        params.draft
-            .map(BankWithdrawDraft::toOrderRequest)
-            .distinctUntilChanged()
-            .onEach { prepare() }
-            .launchIn(modelScope)
+        startOnceResumed()
     }
 
     /** The wallet cannot change while the wizard is open, and a lookup failure keeps the historic card icon. */
@@ -171,6 +175,18 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
                     state.update { it.copy(countryNames = names) }
                 },
             )
+        }
+    }
+
+    /** A resumed order may still turn out unpayable and leave Confirm, so it is not reported or checked before. */
+    private fun startOnceResumed() {
+        modelScope.launch {
+            params.resumeState.first { resumeState -> resumeState == ResumeState.READY }
+            withdrawAnalytics.onConfirmationScreenOpened(params.draft.value)
+            params.draft
+                .map(BankWithdrawDraft::toOrderRequest)
+                .distinctUntilChanged()
+                .collect { prepare() }
         }
     }
 

@@ -290,6 +290,15 @@ internal object TangemPayBankWithdrawPreviewData {
         deleteOrder = CancelTransferUM(isInProgress = false, onClick = {}),
     )
 
+    /** A resumed order shows its amount and fees at once, while its saved recipient is still loading. */
+    val summarySepaRecipientLoading = summarySepa.copy(
+        recipientCards = summarySepa.recipientCards.map { card ->
+            card.copy(rows = card.rows.map { row -> row.copy(value = null) }.toImmutableList(), onClick = null)
+        }.toImmutableList(),
+        isSendEnabled = false,
+        deleteOrder = null,
+    )
+
     private val transferRows = persistentListOf(
         DetailRowUM(label = resourceReference(R.string.send_recipient), value = "Saburo Arasaka"),
         DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),

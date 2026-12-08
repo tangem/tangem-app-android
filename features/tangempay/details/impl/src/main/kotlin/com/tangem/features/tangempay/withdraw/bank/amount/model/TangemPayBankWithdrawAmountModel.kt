@@ -92,17 +92,6 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
 
     private val isScreenVisible = MutableStateFlow(false)
 
-    /**
-
-     * and shows its loading state until it knows whether it can.
-     */
-    private val isResumingToConfirm = MutableStateFlow(
-        params.step == TangemPayBankWithdrawInnerRoute.Amount &&
-            (params.draft.value.entry as? BankWithdrawEntry.Saved)?.resumedOrderId != null,
-    )
-
-    private var hasResumedToConfirm = false
-
     val uiState: StateFlow<TangemPayBankWithdrawAmountUM>
         field = MutableStateFlow(
             umFactory.create(
@@ -115,24 +104,21 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
         )
 
     init {
-        reportScreenOpened()
+        startOnceShown()
         reportAmountErrors()
-        loadNetworkFee()
-        resumeToConfirm()
         combine(
             flow = params.draft,
             flow2 = params.options,
             flow3 = state,
             flow4 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
-            flow5 = isResumingToConfirm,
-        ) { draft, options, amountState, isBalanceHidden, isResuming ->
+        ) { draft, options, amountState, isBalanceHidden ->
             val selection = amountState.resolve(draft = draft, options = options, isEditing = isEditing)
             trackInsufficientFunds(selection.validation)
             umFactory.create(
                 draft = draft,
                 selection = selection,
                 sheet = amountState.sheet,
-                networkFee = if (isResuming) NetworkFeeState.Loading else amountState.networkFee,
+                networkFee = amountState.networkFee,
                 isBalanceHidden = isBalanceHidden,
             ).also { um ->
                 shownAmountError.value = selection.amountError().takeIf { um is TangemPayBankWithdrawAmountUM.Content }
@@ -177,28 +163,16 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
         isScreenVisible.value = isVisible
     }
 
-    /** Left on the amount step when the kept amount, the recipient or the fee is missing, or the amount no longer fits. */
-    private fun resumeToConfirm() {
-        if (!isResumingToConfirm.value) return
+    private fun startOnceShown() {
         modelScope.launch {
-            params.isSavedAccountsLoaded.first { it }
-            params.isResumedAmountLoaded.first { it }
-            val networkFee = state.first { it.networkFee != NetworkFeeState.Loading }.networkFee
-            val result = currentSelection().toResult()
-                ?.takeIf { networkFee is NetworkFeeState.Loaded && params.draft.value.recipient != null }
-            if (result != null) {
-                hasResumedToConfirm = true
-                params.onContinue(result)
-            }
-            isResumingToConfirm.value = false
+            isScreenVisible.first { isVisible -> isVisible }
+            reportScreenOpened()
+            loadNetworkFee()
         }
     }
 
-    /** A resumed order that went straight to Confirm never showed the amount step. */
     private fun reportScreenOpened() {
         modelScope.launch {
-            isResumingToConfirm.first { !it }
-            if (hasResumedToConfirm) return@launch
             val isSavedEntry = params.draft.value.entry is BankWithdrawEntry.Saved
             if (isSavedEntry) params.isSavedAccountsLoaded.first { it }
             val isRailKnown = !isSavedEntry || params.draft.value.recipient != null

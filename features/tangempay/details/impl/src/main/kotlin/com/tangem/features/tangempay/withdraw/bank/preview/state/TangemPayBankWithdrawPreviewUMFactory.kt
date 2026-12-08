@@ -99,15 +99,10 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 onCloseClick = callbacks.onCloseClick,
             ),
             transfer = createTransfer(draft = draft, state = state, charge = charge),
-            recipientCards = draft.recipientDetails()?.let { details ->
-                createRecipientCards(
-                    details = details,
-                    values = draft.shownRecipientValues(details = details, countryNames = state.countryNames),
-                    isEditable = draft.recipient == null && !state.isSending,
-                )
-            } ?: persistentListOf(),
+            recipientCards = createRecipientCards(draft = draft, state = state),
             isSending = state.isSending || state.isCheckingRecipient,
             isSendEnabled = draft.toOrderRequest() != null &&
+                !state.isResuming &&
                 !state.isCheckingRecipient &&
                 !state.isCancellingTransfer &&
                 (!draft.isConverting() || draft.isQuotedWithinBalance(charge)),
@@ -116,7 +111,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             onBackClick = callbacks.onBackClick,
             onCloseClick = callbacks.onCloseClick,
             onSendClick = callbacks.onSendClick,
-            deleteOrder = createCancelTransfer(state).takeIf { isEurAccount },
+            deleteOrder = createCancelTransfer(state).takeIf { isEurAccount && !state.isResuming },
         )
     }
 
@@ -252,17 +247,39 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         return charge?.total(networkFee)?.formatFiat(Currency.getInstance(destination.fee.currency))
     }
 
+    private fun createRecipientCards(draft: BankWithdrawDraft, state: PreviewState): ImmutableList<RecipientCardUM> {
+        val details = draft.recipientDetails()
+        return when {
+            details != null -> createRecipientCards(
+                isBusiness = details.beneficiary is Beneficiary.Business,
+                rail = details.rail,
+                values = draft.shownRecipientValues(details = details, countryNames = state.countryNames),
+                isEditable = draft.recipient == null && !state.isSending,
+            )
+            state.isResuming -> createPendingRecipientCards(rail = draft.destination?.rail)
+            else -> persistentListOf()
+        }
+    }
+
+    private fun createPendingRecipientCards(rail: BankRail?): ImmutableList<RecipientCardUM> {
+        val fields = BankWithdrawFormFields.recipientDetails(isBusiness = false, rail = rail)
+        return createRecipientCards(
+            isBusiness = false,
+            rail = rail,
+            values = fields.associateWith { null },
+            isEditable = false,
+        )
+    }
+
     private fun createRecipientCards(
-        details: BankAccountDetails,
+        isBusiness: Boolean,
+        rail: BankRail?,
         values: Map<BankWithdrawFormField, String?>,
         isEditable: Boolean,
     ): ImmutableList<RecipientCardUM> {
-        val recipientFields = BankWithdrawFormFields.recipientDetails(
-            isBusiness = details.beneficiary is Beneficiary.Business,
-            rail = details.rail,
-        )
+        val recipientFields = BankWithdrawFormFields.recipientDetails(isBusiness = isBusiness, rail = rail)
         // A CLABE already names the bank, so a SPEI recipient gets no bank card even if the backend keeps a bank name.
-        val bankCard = when (details.rail) {
+        val bankCard = when (rail) {
             BankRail.ACH,
             BankRail.WIRE,
             null,
