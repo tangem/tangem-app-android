@@ -175,7 +175,7 @@ internal class PushNotificationSettingsModel @Inject constructor(
         return !wasEnabled && isEnabled
     }
 
-    /** Leaves what an accepted ask sheet leaves, so neither the wallet screen nor onboarding asks again. */
+    /** Stores what an accepted ask sheet stores, so neither the wallet screen nor onboarding asks again. */
     private suspend fun storePushPermissionGrant() {
         notificationsRepository.setUserAllowToSubscribeOnPushNotifications(true)
         neverRequestPermission(PUSH_PERMISSION)
@@ -220,6 +220,8 @@ internal class PushNotificationSettingsModel @Inject constructor(
 
      */
     private fun autoApplyFirstActivationIfNeeded() {
+        // Preferences keep emitting while a tapped toggle waits for the permission, and that toggle wins.
+        if (pendingPermissionToggle != null) return
         if (!wasAutoActivationAttempted.compareAndSet(false, true)) return
         modelScope.launch(dispatchers.io) {
             val areGatesPassed = osNotificationsEnabled.value &&

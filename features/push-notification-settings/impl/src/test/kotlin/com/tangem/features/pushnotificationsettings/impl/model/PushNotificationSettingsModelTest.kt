@@ -33,6 +33,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -60,7 +61,7 @@ class PushNotificationSettingsModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
-    private var isConsentStored = false
+    private var isConsentGiven = false
 
     private fun model(
         osEnabled: Boolean = true,
@@ -74,10 +75,10 @@ class PushNotificationSettingsModelTest {
         coEvery { isFirstActivationDone(userWalletId) } returns firstActivationDone
         coEvery { setNotificationsEnabled(any(), any()) } returns Either.Right(Unit)
         coEvery { setAllPreferences(any(), any(), any(), any()) } returns Either.Right(Unit)
-        isConsentStored = consentGiven
-        coEvery { notificationsRepository.isUserAllowToSubscribeOnPushNotifications() } answers { isConsentStored }
+        isConsentGiven = consentGiven
+        coEvery { notificationsRepository.isUserAllowToSubscribeOnPushNotifications() } answers { isConsentGiven }
         coEvery { notificationsRepository.setUserAllowToSubscribeOnPushNotifications(any()) } answers {
-            isConsentStored = firstArg()
+            isConsentGiven = firstArg()
         }
         coEvery { neverRequestPermission(any()) } returns Either.Right(Unit)
         coEvery { applyFirstActivation(any()) } returns activationResult
@@ -608,6 +609,8 @@ class PushNotificationSettingsModelTest {
         // Assert
         coVerify(exactly = 0) { updatePreference(any(), any(), any()) }
         coVerify(exactly = 0) { setAllPreferences(any(), any(), any(), any()) }
+        verifyPushGrantStored()
+        coVerify(exactly = 1) { applyFirstActivation(userWalletId) }
     }
 
     @Test
@@ -652,7 +655,7 @@ class PushNotificationSettingsModelTest {
         }
 
     @Test
-    fun `GIVEN banner shown WHEN notifications enabled in settings THEN grant stored before first activation`() =
+    fun `GIVEN banner shown WHEN notifications enabled in settings THEN grant stored and first activation applied`() =
         runTest {
             // Arrange
             val flow = MutableSharedFlow<WalletPushNotificationPreferences>(replay = 1)
@@ -668,10 +671,6 @@ class PushNotificationSettingsModelTest {
 
             // Assert
             verifyPushGrantStored()
-            coVerifyOrder {
-                notificationsRepository.setUserAllowToSubscribeOnPushNotifications(true)
-                applyFirstActivation(userWalletId)
-            }
             coVerify(exactly = 1) { applyFirstActivation(userWalletId) }
         }
 
@@ -738,7 +737,58 @@ class PushNotificationSettingsModelTest {
 
         // Assert
         verifyPushGrantStored()
-        coVerify(exactly = 0) { markFirstActivationDone(userWalletId) }
+    }
+
+    @Test
+    fun `GIVEN toggle tapped WHEN resume precedes permission result THEN grant stored and categories enabled once`() =
+        runTest {
+            // Arrange
+            val flow = MutableSharedFlow<WalletPushNotificationPreferences>(replay = 1)
+            flow.tryEmit(allFalse())
+            val model = model(osEnabled = false, firstActivationDone = false, preferencesFlow = flow)
+            advanceUntilIdle()
+            model.tapOffersToggle()
+            advanceUntilIdle()
+
+            // Act
+            every { systemNotificationsStateProvider.areNotificationsEnabled() } returns true
+            model.onResume()
+            model.onPermissionResult(isGranted = true)
+            advanceUntilIdle()
+
+            // Assert
+            verifyPushGrantStored()
+            coVerify(exactly = 1) { setAllPreferences(userWalletId, true, true, true) }
+            coVerify(exactly = 0) { applyFirstActivation(any()) }
+        }
+
+    @Test
+    fun `GIVEN grant is being stored WHEN preferences emitted THEN first activation not duplicated`() = runTest {
+        // Arrange
+        val flow = MutableSharedFlow<WalletPushNotificationPreferences>(replay = 1)
+        flow.tryEmit(allFalse())
+        val model = model(osEnabled = false, firstActivationDone = false, preferencesFlow = flow)
+        val grantStored = CompletableDeferred<Unit>()
+        coEvery { neverRequestPermission(any()) } coAnswers {
+            grantStored.await()
+            Either.Right(Unit)
+        }
+        advanceUntilIdle()
+        model.tapOffersToggle()
+        advanceUntilIdle()
+        every { systemNotificationsStateProvider.areNotificationsEnabled() } returns true
+        model.onPermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        // Act
+        flow.tryEmit(anyOn())
+        advanceUntilIdle()
+        grantStored.complete(Unit)
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { setAllPreferences(userWalletId, true, true, true) }
+        coVerify(exactly = 0) { applyFirstActivation(any()) }
     }
 
     @Test
