@@ -4,12 +4,14 @@ import com.tangem.common.CompletionResult
 import com.tangem.common.core.CardSession
 import com.tangem.common.core.CardSessionRunnable
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.lib.auth.session.WalletNonce
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
 import com.tangem.tap.domain.walletregistration.ColdRegistrationCardContext
 import com.tangem.tap.domain.walletregistration.WalletRegistrationLauncher
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 
 /**
@@ -48,7 +50,8 @@ internal fun interface InSessionColdWalletRegistration {
  * (the card binds on a later one).
  *
  * The registration can extend the operation slightly, but it never changes the outcome: the operation
- * always continues, even if registration fails, throws or is cancelled (errors are logged only). All
+ * always continues, even if registration fails, throws or is cancelled (errors are logged and passed
+ * to [outcome] when given). All
  * other runnable behaviour (preflight, access-code policy, encryption) is delegated to [inner].
  */
 internal class RegisterColdWalletRunnable<T>(
@@ -57,6 +60,7 @@ internal class RegisterColdWalletRunnable<T>(
     private val source: Source,
     private val shouldForceRegistration: Boolean = false,
     private val cardContext: ColdRegistrationCardContext = ColdRegistrationCardContext.SelectedWallet,
+    private val outcome: CompletableDeferred<ColdWalletRegistrationOutcome>? = null,
 ) : CardSessionRunnable<T> by inner {
 
     @Volatile
@@ -121,6 +125,7 @@ internal class RegisterColdWalletRunnable<T>(
             TangemLogger.i(
                 "Cold wallet registration skipped [$source]: card=${card != null}, nonce=${prefetchedNonce != null}",
             )
+            outcome?.complete(ColdWalletRegistrationOutcome.Skipped)
             onComplete()
             return
         }
@@ -135,15 +140,22 @@ internal class RegisterColdWalletRunnable<T>(
                     source = source,
                     shouldForce = shouldForceRegistration,
                     cardContext = cardContext,
+                    outcome = outcome,
                 )
             }
-                .onFailure { TangemLogger.e("Cold wallet registration failed", it) }
+                .onFailure { error ->
+                    TangemLogger.e("Cold wallet registration failed", error)
+                    outcome?.complete(ColdWalletRegistrationOutcome.Failed(reason = error.toString()))
+                }
         }
         // invokeOnCompletion fires even if the job was cancelled or never started (e.g. the session
         // scope was already cancelled), so the operation always proceeds — it can never be left hanging,
         // while still waiting for the registration to finish.
         job.invokeOnCompletion { cause ->
-            if (cause != null) TangemLogger.e("Cold wallet registration cancelled [$source]", cause)
+            if (cause != null) {
+                TangemLogger.e("Cold wallet registration cancelled [$source]", cause)
+                outcome?.complete(ColdWalletRegistrationOutcome.Skipped)
+            }
             onComplete()
         }
     }

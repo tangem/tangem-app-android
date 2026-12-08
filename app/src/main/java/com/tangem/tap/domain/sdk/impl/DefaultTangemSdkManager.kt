@@ -32,6 +32,7 @@ import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.model.*
@@ -503,6 +504,7 @@ internal class DefaultTangemSdkManager(
             source = registration.source,
             shouldForceRegistration = registration.shouldForce,
             cardContext = registration.cardContext,
+            outcome = registration.outcome,
         )
     }
 
@@ -643,21 +645,27 @@ internal class DefaultTangemSdkManager(
     override suspend fun deriveWalletKeysAndProduceTangemPayData(
         userWallet: UserWallet.Cold,
         derivations: Map<ByteArrayKey, List<DerivationPath>>,
+        isTangemPayRequired: Boolean,
     ): Either<Throwable, WalletKeysAndTangemPayData> {
+        val registration = CompletableDeferred<ColdWalletRegistrationOutcome>()
         val result = runTaskAsyncReturnOnMain(
             runnable = DeriveWalletKeysAndTangemPayTask(
                 scanResponse = userWallet.scanResponse,
                 derivations = derivations,
-                tangemPayTask = tangemPayChallengeTask,
+                tangemPayTask = tangemPayChallengeTask.takeIf { isTangemPayRequired },
             ),
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
             preflightReadFilter = UserWalletIdPreflightReadFilter(userWallet),
-            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.Derivation),
+            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.Derivation, outcome = registration),
         )
 
         return when (result) {
             is CompletionResult.Failure<*> -> result.error.left()
-            is CompletionResult.Success<WalletKeysAndTangemPayData> -> result.data.right()
+            is CompletionResult.Success<DeriveWalletKeysAndTangemPayTask.Result> -> WalletKeysAndTangemPayData(
+                walletDerivedKeys = result.data.walletDerivedKeys,
+                tangemPay = result.data.tangemPay,
+                registration = registration.await(),
+            ).right()
         }
     }
 

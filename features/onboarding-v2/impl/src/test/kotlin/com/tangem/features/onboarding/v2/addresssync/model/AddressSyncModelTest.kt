@@ -13,6 +13,7 @@ import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.CanUseBiometryUseCase
@@ -28,6 +29,7 @@ import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.features.onboarding.v2.TitleProvider
 import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor
+import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor.WalletSyncOutcome
 import com.tangem.features.onboarding.v2.addresssync.navigation.AddressSyncStep
 import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
@@ -51,6 +53,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class AddressSyncModelTest {
@@ -113,7 +116,7 @@ internal class AddressSyncModelTest {
             AccountList.empty(userWalletId = walletId, cryptoCurrencies = currencies)
         coEvery { syncWalletOnDeviceInteractor.hasSomethingToSync(walletId, currencies) } returns true
         coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
-            Either.Right(DerivationOutcome.DERIVED)
+            synced(DerivationOutcome.DERIVED)
         every { getWalletLinkStatusUseCase(walletId) } returns flowOf(true)
         every { getUserWalletUseCase(walletId) } returns Either.Right(userWallet)
         coEvery { linkWalletToDeviceUseCase(any()) } returns Either.Right(true)
@@ -346,7 +349,7 @@ internal class AddressSyncModelTest {
         ) = runTest {
             // Arrange
             coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
-                Either.Right(DerivationOutcome.NOTHING_MISSING)
+                synced(DerivationOutcome.NOTHING_MISSING)
             every { getWalletLinkStatusUseCase(walletId) } returns flowOf(model.isLinked)
             coEvery { linkWalletToDeviceUseCase(userWallet) } returns model.link
             val addressSyncModel = createModel(this)
@@ -363,10 +366,56 @@ internal class AddressSyncModelTest {
             Assertions.assertEquals(listOf(AddressSyncStep.SUCCESS), stack)
         }
 
+        @ParameterizedTest
+        @MethodSource("provideRegistrationModels")
+        fun `GIVEN a card tap WHEN Sync THEN the tap registration decides whether to link again`(
+            model: RegistrationSuccessModel,
+        ) = runTest {
+            // Arrange
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
+                synced(model.derivation, model.registration)
+            every { getWalletLinkStatusUseCase(walletId) } returns flowOf(model.isLinked)
+            val addressSyncModel = createModel(this)
+            val stack = addressSyncModel.stackNavigation.trackStack()
+            advanceUntilIdle()
+
+            // Act
+            addressSyncModel.onIntent(AddressSyncIntent.Sync)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = model.expectedLinkCalls) { linkWalletToDeviceUseCase(userWallet) }
+            verify(exactly = 0) { uiMessageSender.send(any()) }
+            Assertions.assertEquals(listOf(AddressSyncStep.SUCCESS), stack)
+        }
+
+        private fun provideRegistrationModels() = listOf(
+            RegistrationSuccessModel(ColdWalletRegistrationOutcome.Registered, isLinked = false, expectedLinkCalls = 0),
+            RegistrationSuccessModel(ColdWalletRegistrationOutcome.Skipped, isLinked = true, expectedLinkCalls = 0),
+            RegistrationSuccessModel(ColdWalletRegistrationOutcome.Skipped, isLinked = false, expectedLinkCalls = 1),
+            RegistrationSuccessModel(
+                registration = ColdWalletRegistrationOutcome.Failed(reason = "Test"),
+                isLinked = true,
+                expectedLinkCalls = 0,
+            ),
+            RegistrationSuccessModel(
+                registration = ColdWalletRegistrationOutcome.Registered,
+                isLinked = false,
+                expectedLinkCalls = 0,
+                derivation = DerivationOutcome.NOTHING_MISSING,
+            ),
+            RegistrationSuccessModel(
+                registration = ColdWalletRegistrationOutcome.Failed(reason = "Test"),
+                isLinked = true,
+                expectedLinkCalls = 0,
+                derivation = DerivationOutcome.NOTHING_MISSING,
+            ),
+        )
+
         @Test
         fun `GIVEN a sync in progress WHEN Sync is tapped again THEN sync runs once`() = runTest {
             // Arrange
-            val result = CompletableDeferred<Either<Throwable, DerivationOutcome>>()
+            val result = CompletableDeferred<Either<Throwable, WalletSyncOutcome>>()
             coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } coAnswers { result.await() }
             val model = createModel(this)
             advanceUntilIdle()
@@ -377,7 +426,7 @@ internal class AddressSyncModelTest {
             model.onIntent(AddressSyncIntent.Sync)
             advanceUntilIdle()
             val stateWhileSyncing = model.state.value
-            result.complete(Either.Right(DerivationOutcome.DERIVED))
+            result.complete(synced(DerivationOutcome.DERIVED))
             advanceUntilIdle()
 
             // Assert
@@ -453,7 +502,7 @@ internal class AddressSyncModelTest {
             // Arrange
             coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returnsMany listOf(
                 Either.Left(IllegalStateException("Test")),
-                Either.Right(DerivationOutcome.DERIVED),
+                synced(DerivationOutcome.DERIVED),
             )
             val message = slot<UiMessage>()
             val model = createModel(this)
@@ -473,12 +522,13 @@ internal class AddressSyncModelTest {
         }
 
         @Test
-        fun `GIVEN the failed dialog WHEN Later THEN state is Exit`() = runTest {
+        fun `GIVEN the failed dialog WHEN Later THEN SUCCESS step is on top`() = runTest {
             // Arrange
             coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
                 Either.Left(IllegalStateException("Test"))
             val message = slot<UiMessage>()
             val model = createModel(this)
+            val stack = model.stackNavigation.trackStack()
             advanceUntilIdle()
             model.onIntent(AddressSyncIntent.Sync)
             advanceUntilIdle()
@@ -486,9 +536,11 @@ internal class AddressSyncModelTest {
 
             // Act
             requireNotNull((message.captured as DialogMessage).secondAction).onClick()
+            advanceUntilIdle()
 
             // Assert
-            Assertions.assertEquals(AddressSyncState.Exit, model.state.value)
+            Assertions.assertEquals(listOf(AddressSyncStep.SUCCESS), stack)
+            Assertions.assertNotEquals(AddressSyncState.Exit, model.state.value)
             coVerify(exactly = 1) { syncWalletOnDeviceInteractor(walletId, currencies) }
         }
 
@@ -500,13 +552,24 @@ internal class AddressSyncModelTest {
                 expectedDialogTitles = listOf(syncFailedTitle),
             ),
             SyncFailureModel(
-                derivation = Either.Right(DerivationOutcome.NOTHING_DERIVED),
+                derivation = synced(DerivationOutcome.NOTHING_DERIVED),
                 expectedDialogTitles = listOf(Dialogs.wrongWalletTapped().title),
             ),
             SyncFailureModel(link = Either.Left(WalletLinkError.Cancelled), expectedDialogTitles = emptyList()),
             SyncFailureModel(link = Either.Left(WalletLinkError.WrongCard), expectedDialogTitles = emptyList()),
             SyncFailureModel(
                 link = Either.Left(WalletLinkError.Failed(WalletLinkError.Failed.Stage.Submit, reason = "Test")),
+                expectedDialogTitles = listOf(syncFailedTitle),
+            ),
+            SyncFailureModel(
+                derivation = synced(DerivationOutcome.DERIVED, ColdWalletRegistrationOutcome.Failed(reason = "Test")),
+                expectedDialogTitles = listOf(syncFailedTitle),
+            ),
+            SyncFailureModel(
+                derivation = synced(
+                    DerivationOutcome.NOTHING_MISSING,
+                    ColdWalletRegistrationOutcome.Failed(reason = "Test"),
+                ),
                 expectedDialogTitles = listOf(syncFailedTitle),
             ),
             SyncFailureModel(
@@ -575,10 +638,22 @@ internal class AddressSyncModelTest {
         val expectedLinkCalls: Int,
     )
 
+    internal data class RegistrationSuccessModel(
+        val registration: ColdWalletRegistrationOutcome,
+        val isLinked: Boolean,
+        val expectedLinkCalls: Int,
+        val derivation: DerivationOutcome = DerivationOutcome.DERIVED,
+    )
+
     internal data class SyncFailureModel(
-        val derivation: Either<Throwable, DerivationOutcome> = Either.Right(DerivationOutcome.NOTHING_MISSING),
+        val derivation: Either<Throwable, WalletSyncOutcome> = synced(DerivationOutcome.NOTHING_MISSING),
         val userWallet: Either<GetUserWalletError, UserWallet> = Either.Right(mockk()),
         val link: Either<WalletLinkError, Boolean> = Either.Right(true),
         val expectedDialogTitles: List<TextReference?>,
     )
 }
+
+private fun synced(
+    derivation: DerivationOutcome,
+    registration: ColdWalletRegistrationOutcome? = null,
+): Either<Throwable, WalletSyncOutcome> = Either.Right(WalletSyncOutcome(derivation, registration))
