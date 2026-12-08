@@ -3,6 +3,7 @@ package com.tangem.features.foryou.impl.tokensummary.model
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import android.text.format.DateFormat
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
@@ -17,12 +18,18 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds2.segmentedcontrol.TangemSegmentedControl
 import com.tangem.domain.markets.FetchCoinIndicatorsUseCase
 import com.tangem.domain.markets.GetCoinIndicatorsUpdatesUseCase
+import com.tangem.core.ui.components.marketprice.PriceChangeType
+import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
+import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.markets.GetTokenFullQuotesUseCase
+import com.tangem.domain.markets.TokenQuotes
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
+import com.tangem.features.foryou.TokenOutlookVariantSupplier
 import com.tangem.features.foryou.TokenSummaryComponent
 import com.tangem.features.foryou.impl.analytics.ForYouAnalyticsEvent
 import com.tangem.features.foryou.impl.tokensummary.entity.BottomButtonUM
@@ -35,19 +42,23 @@ import com.tangem.features.foryou.impl.tokensummary.model.converter.TokenSentime
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryBottomSheetConfig
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryUm
 import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
+import com.tangem.domain.markets.CoinIndicators
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.test.mock.MockAccounts
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -74,6 +85,7 @@ internal class TokenSummaryModelTest {
     private val messageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val fetchCoinIndicatorsUseCase: FetchCoinIndicatorsUseCase = mockk()
     private val getCoinIndicatorsUpdatesUseCase: GetCoinIndicatorsUpdatesUseCase = mockk()
+    private val indicatorsFlow = MutableStateFlow<Map<String, CoinIndicators>>(emptyMap())
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val forYouFeatureToggles: ForYouFeatureToggles = mockk {
         every { isTokenOutlookStatesEnabled } returns false
@@ -94,6 +106,10 @@ internal class TokenSummaryModelTest {
         every { create(any(), any()) } returns mockk { every { state } returns swapHoldingsState }
     }
 
+    private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase = mockk()
+    private val getTokenFullQuotesUseCase: GetTokenFullQuotesUseCase = mockk()
+    private val tokenOutlookVariantSupplier: TokenOutlookVariantSupplier = mockk()
+
     private var model: TokenSummaryModel? = null
 
     @BeforeEach
@@ -102,13 +118,20 @@ internal class TokenSummaryModelTest {
         swapHoldingsState.value = SwapHoldingsState.Loading
         every { forYouFeatureToggles.isTokenOutlookStatesEnabled } returns false
         coEvery { fetchCoinIndicatorsUseCase(any(), any()) } returns Unit.right()
-        every { getCoinIndicatorsUpdatesUseCase() } returns MutableStateFlow(emptyMap())
+        mockkStatic(DateFormat::class)
+        every { DateFormat.getBestDateTimePattern(any(), any()) } returns "MMM d"
+        indicatorsFlow.value = emptyMap()
+        every { getCoinIndicatorsUpdatesUseCase() } returns indicatorsFlow
+        every { tokenOutlookVariantSupplier.isVariantB() } returns false
+        coEvery { getSelectedAppCurrencyUseCase.invokeSync() } returns AppCurrency.Default.right()
+        coEvery { getTokenFullQuotesUseCase(any(), any(), any(), any()) } returns QUOTES.right()
     }
 
     @AfterEach
     fun tearDown() {
         model?.onDestroy()
         model = null
+        unmockkStatic(DateFormat::class)
     }
 
     @Nested
@@ -142,6 +165,216 @@ internal class TokenSummaryModelTest {
             verify { analyticsEventHandler.send(capture(events)) }
             return events.single { it is ForYouAnalyticsEvent.TokenSummary }
         }
+    }
+
+    @Nested
+    inner class VariantB {
+
+        @Test
+        fun `GIVEN variant A WHEN model created THEN no price block`() = runTest {
+            // Act
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.priceBlock).isNull()
+            assertThat(model.uiState.value.isCardLayout).isFalse()
+            coVerify(exactly = 0) { getTokenFullQuotesUseCase(any(), any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN variant B WHEN quotes loaded THEN price block shows the Day change`() = runTest {
+            // Arrange
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
+
+            // Act
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Assert
+            val change = model.uiState.value.priceBlock?.change
+            assertThat(change?.type).isEqualTo(PriceChangeType.UP)
+        }
+
+        @Test
+        fun `GIVEN variant B WHEN price block shown and period changed THEN shown event is sent once`() = runTest {
+            // Arrange
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.periodItems()[1].onClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    ForYouAnalyticsEvent.PriceBlockShown(token = ethereumSymbol, blockchain = ethereumNetwork),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN variant B WHEN quotes requested THEN missing changes are kept null`() = runTest {
+            // Arrange
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
+
+            // Act
+            createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { getTokenFullQuotesUseCase(any(), any(), any(), keepMissingChanges = true) }
+        }
+
+        @Test
+        fun `GIVEN variant B and ETH on an L2 network WHEN quotes requested THEN Ethereum quotes are requested`() =
+            runTest {
+                // Arrange
+                every { tokenOutlookVariantSupplier.isVariantB() } returns true
+                val arbitrumEth = currencyFactory.createCoin(Blockchain.Arbitrum)
+
+                // Act
+                createModel(testScope = this, token = portfolioToken(arbitrumEth))
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    getTokenFullQuotesUseCase(any(), CryptoCurrency.RawID("ethereum"), any(), any())
+                }
+            }
+
+        @Test
+        fun `GIVEN variant A WHEN period changed THEN nothing is requested and no new event is sent`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.periodItems()[1].onClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.priceBlock).isNull()
+            coVerify(exactly = 0) { getTokenFullQuotesUseCase(any(), any(), any(), any()) }
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.PriceBlockShown>()) }
+        }
+
+        @Test
+        fun `GIVEN variant B and empty readings WHEN valid readings arrive THEN tabs stay with the selected period`() =
+            runTest {
+                // Arrange
+                every { tokenOutlookVariantSupplier.isVariantB() } returns true
+                indicatorsFlow.value = mapOf(ethereumSymbol.uppercase() to CoinIndicators(ethereumSymbol, emptyList()))
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                advanceUntilIdle()
+                model.uiState.value.periodItems()[1].onClick()
+                advanceUntilIdle()
+
+                // Act
+                indicatorsFlow.value = mapOf(
+                    ethereumSymbol.uppercase() to CoinIndicators(
+                        ethereumSymbol,
+                        listOf(
+                            CoinIndicators.Reading(
+                                type = CoinIndicators.Reading.Type.RSI,
+                                name = "RSI",
+                                timeframe = CoinIndicators.Reading.Timeframe.WEEK,
+                                value = BigDecimal("55"),
+                                signal = CoinIndicators.Reading.Signal.NEUTRAL,
+                                updatedAt = null,
+                            ),
+                        ),
+                    ),
+                )
+                advanceUntilIdle()
+
+                // Assert
+                val items = model.uiState.value.periodItems()
+                assertThat(items).hasSize(3)
+                assertThat(items.single { it.isSelected }.id).isEqualTo(ForYouPeriod.Week.id)
+                assertThat(model.uiState.value.priceBlock).isNotNull()
+            }
+
+        @Test
+        fun `GIVEN variant A and empty readings WHEN model created THEN picker is Empty as before`() = runTest {
+            // Arrange
+            indicatorsFlow.value = mapOf(ethereumSymbol.uppercase() to CoinIndicators(ethereumSymbol, emptyList()))
+
+            // Act
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.periodPicker).isEqualTo(PeriodPickerUM.Empty)
+        }
+
+        @Test
+        fun `GIVEN variant B WHEN periods switched THEN the experiment is read once per screen`() = runTest {
+            // Arrange
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.periodItems()[1].onClick()
+            model.uiState.value.periodItems()[2].onClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { tokenOutlookVariantSupplier.isVariantB() }
+        }
+
+        @Test
+        fun `GIVEN variant B and Day shown WHEN Week clicked THEN price block shows the Week change`() = runTest {
+            // Arrange
+            every { tokenOutlookVariantSupplier.isVariantB() } returns true
+            val model = createModel(testScope = this, token = portfolioToken(ethereum))
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.periodItems()[1].onClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.priceBlock?.change?.type).isEqualTo(PriceChangeType.DOWN)
+        }
+
+        @Test
+        fun `GIVEN variant B and no Month change WHEN Month clicked THEN price block stays without a change`() =
+            runTest {
+                // Arrange
+                every { tokenOutlookVariantSupplier.isVariantB() } returns true
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.periodItems()[2].onClick()
+                advanceUntilIdle()
+
+                // Assert
+                val priceBlock = model.uiState.value.priceBlock
+                assertThat(priceBlock).isNotNull()
+                assertThat(priceBlock?.change).isNull()
+            }
+
+        @Test
+        fun `GIVEN variant B and quotes unavailable WHEN model created THEN no price block and no shown event`() =
+            runTest {
+                // Arrange
+                every { tokenOutlookVariantSupplier.isVariantB() } returns true
+                coEvery { getTokenFullQuotesUseCase(any(), any(), any(), any()) } returns Unit.left()
+
+                // Act
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.priceBlock).isNull()
+                assertThat(model.uiState.value.isCardLayout).isTrue()
+                verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.PriceBlockShown>()) }
+            }
     }
 
     @Nested
@@ -472,6 +705,9 @@ internal class TokenSummaryModelTest {
             fetchCoinIndicatorsUseCase = fetchCoinIndicatorsUseCase,
             addToPortfolioManagerFactory = addToPortfolioManagerFactory,
             analyticsEventHandler = analyticsEventHandler,
+            getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,
+            getTokenFullQuotesUseCase = getTokenFullQuotesUseCase,
+            tokenOutlookVariantSupplier = tokenOutlookVariantSupplier,
             getCoinIndicatorsUpdatesUseCase = getCoinIndicatorsUpdatesUseCase,
             swapHoldingsDelegateFactory = swapHoldingsDelegateFactory,
             forYouFeatureToggles = forYouFeatureToggles,
@@ -480,5 +716,15 @@ internal class TokenSummaryModelTest {
 
     private companion object {
         val WALLET_ID = UserWalletId("01")
+        val QUOTES = TokenQuotes(
+            currentPrice = BigDecimal("2000"),
+            h24ChangePercent = BigDecimal("1.5"),
+            weekChangePercent = BigDecimal("-3"),
+            monthChangePercent = null,
+            m3ChangePercent = null,
+            m6ChangePercent = null,
+            yearChangePercent = null,
+            allTimeChangePercent = null,
+        )
     }
 }

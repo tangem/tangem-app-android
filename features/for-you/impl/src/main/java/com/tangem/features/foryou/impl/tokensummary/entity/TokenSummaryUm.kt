@@ -8,6 +8,8 @@ internal data class TokenSummaryUm(
     val aiInsight: AiInsightUM,
     val tokenSentiment: TokenSentimentUM,
     val bottomButton: BottomButtonUM,
+    val priceBlock: TokenPriceUM? = null,
+    val isCardLayout: Boolean = false,
     val onInfoClick: (TokenIndicatorUM.Loaded) -> Unit,
     val onOutlookInfoClick: () -> Unit,
     val onCloseClick: () -> Unit,
