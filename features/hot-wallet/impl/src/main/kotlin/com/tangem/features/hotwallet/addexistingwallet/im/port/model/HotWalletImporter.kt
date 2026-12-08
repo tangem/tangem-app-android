@@ -21,7 +21,7 @@ import com.tangem.domain.wallets.usecase.DiscardUnsavedHotWalletUseCase
 import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
 import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
-import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
+import com.tangem.features.hotwallet.restoresync.HotWalletRestoreSyncer
 import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
@@ -67,7 +67,6 @@ internal class HotWalletImporter @Inject constructor(
     private val tangemHotSdk: TangemHotSdk,
     private val hotUserWalletBuilderFactory: HotUserWalletBuilder.Factory,
     private val saveUserWalletUseCase: SaveWalletUseCase,
-    private val syncWalletWithRemoteUseCase: SyncWalletWithRemoteUseCase,
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
@@ -75,6 +74,7 @@ internal class HotWalletImporter @Inject constructor(
     private val isWalletAlreadySavedUseCase: IsWalletAlreadySavedUseCase,
     private val getHotWalletAdditionRestrictionUseCase: GetHotWalletAdditionRestrictionUseCase,
     private val discardUnsavedHotWalletUseCase: DiscardUnsavedHotWalletUseCase,
+    private val hotWalletRestoreSyncer: HotWalletRestoreSyncer,
     private val dispatchers: CoroutineDispatcherProvider,
 ) {
 
@@ -201,9 +201,9 @@ internal class HotWalletImporter @Inject constructor(
     }
 
     private fun startRemoteSync(scope: CoroutineScope, userWalletId: UserWalletId) {
+        val remoteSync = hotWalletRestoreSyncer.syncWithRemote(userWalletId)
         scope.launch(dispatchers.main + NonCancellable) {
-            val syncResult = syncWalletWithRemoteUseCase(userWalletId)
-            if (syncResult == WalletSyncResult.Created) {
+            if (remoteSync.await() == WalletSyncResult.Created) {
                 startAssetsDiscoveryUseCase(userWalletId)
             }
         }
