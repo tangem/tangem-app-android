@@ -14,9 +14,9 @@ sealed class WalletSettingsAnalyticEvents(
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category, event, params) {
 
-    data class NftToggleSwitch(val isEnabled: Boolean) : WalletSettingsAnalyticEvents(
+    data class NftToggleSwitch(val enabled: AnalyticsParam.OnOffState) : WalletSettingsAnalyticEvents(
         event = "NFT toggle switch",
-        params = mapOf(STATUS to if (isEnabled) "On" else "Off"),
+        params = mapOf(STATUS to enabled.value),
     )
 
     class WalletSettingsScreenOpened(

@@ -1,6 +1,7 @@
 package com.tangem.feature.wallet.child.organizetokens.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.AnalyticsParam
 
 sealed class PortfolioOrganizeTokensAnalyticsEvent(
     event: String,
@@ -19,12 +20,12 @@ sealed class PortfolioOrganizeTokensAnalyticsEvent(
     class Group : PortfolioOrganizeTokensAnalyticsEvent("Button - Group")
 
     class Apply(
-        isGrouped: Boolean,
+        grouping: AnalyticsParam.OnOffState,
         organizeSortType: OrganizeSortType,
     ) : PortfolioOrganizeTokensAnalyticsEvent(
         "Button - Apply",
         params = mapOf(
-            "Group" to if (isGrouped) "On" else "Off",
+            "Group" to grouping.value,
             "Sort" to organizeSortType.value,
         ),
     )

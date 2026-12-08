@@ -5,6 +5,7 @@ import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_MESSAGE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
+import com.tangem.core.analytics.models.IS_NOT_HTTP_ERROR
 
 internal sealed class SearchAnalyticsEvent(
     event: String,
@@ -81,5 +82,3 @@ internal sealed class SearchAnalyticsEvent(
 
     class ButtonClearHistoryClick : SearchAnalyticsEvent(event = "Button - Clear History")
 }
-
-private const val IS_NOT_HTTP_ERROR = "Is not http error"

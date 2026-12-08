@@ -8,6 +8,8 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.AnalyticsParam.OnOffState.Off
+import com.tangem.core.analytics.models.AnalyticsParam.OnOffState.On
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -364,7 +366,7 @@ internal class WalletSettingsModel @Inject constructor(
             }
             analyticsEventHandler.send(
                 WalletSettingsAnalyticEvents.NftToggleSwitch(
-                    isEnabled = isChecked,
+                    enabled = if (isChecked) On else Off,
                 ),
             )
         }

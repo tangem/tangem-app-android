@@ -3,6 +3,7 @@ package com.tangem.store.features.appsettings.impl.model
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.settings.SettingsManager
@@ -130,7 +131,7 @@ internal class AppSettingsModelAnalyticsTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(AppSettingsAnalyticsEvent.HideBalanceChanged(isEnabled = model.isChecked))
+            analyticsEventHandler.send(AppSettingsAnalyticsEvent.HideBalanceChanged(model.expectedState))
         }
         appSettingsModel.onDestroy()
     }
@@ -149,7 +150,7 @@ internal class AppSettingsModelAnalyticsTest {
         // Assert
         verify(exactly = 1) {
             analyticsEventHandler.send(
-                AppSettingsAnalyticsEvent.SaveAccessCodeSwitcherChanged(isEnabled = false),
+                AppSettingsAnalyticsEvent.SaveAccessCodeSwitcherChanged(AnalyticsParam.OnOffState.Off),
             )
         }
         model.onDestroy()
@@ -224,13 +225,13 @@ internal class AppSettingsModelAnalyticsTest {
     )
 
     fun provideHideBalanceModels() = listOf(
-        HideBalanceModel(isChecked = true),
-        HideBalanceModel(isChecked = false),
+        HideBalanceModel(isChecked = true, expectedState = AnalyticsParam.OnOffState.On),
+        HideBalanceModel(isChecked = false, expectedState = AnalyticsParam.OnOffState.Off),
     )
 
     data class ThemeModel(val mode: AppThemeMode, val expectedTheme: AppSettingsAnalyticsEvent.ThemeSwitched.Theme)
 
-    data class HideBalanceModel(val isChecked: Boolean)
+    data class HideBalanceModel(val isChecked: Boolean, val expectedState: AnalyticsParam.OnOffState)
 
     private companion object {
         val hidingSettings = BalanceHidingSettings(

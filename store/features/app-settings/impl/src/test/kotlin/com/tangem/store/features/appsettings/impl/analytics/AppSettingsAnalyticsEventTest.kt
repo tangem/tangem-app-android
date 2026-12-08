@@ -2,6 +2,7 @@ package com.tangem.store.features.appsettings.impl.analytics
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -22,12 +23,12 @@ internal class AppSettingsAnalyticsEventTest {
 
     private fun provideTestModels() = listOf(
         EventModel(
-            event = AppSettingsAnalyticsEvent.SaveAccessCodeSwitcherChanged(isEnabled = true),
+            event = AppSettingsAnalyticsEvent.SaveAccessCodeSwitcherChanged(AnalyticsParam.OnOffState.On),
             expectedId = "[Settings / App Settings] Save Access Code Switcher Changed",
             expectedParams = mapOf("State" to "On"),
         ),
         EventModel(
-            event = AppSettingsAnalyticsEvent.SaveAccessCodeSwitcherChanged(isEnabled = false),
+            event = AppSettingsAnalyticsEvent.SaveAccessCodeSwitcherChanged(AnalyticsParam.OnOffState.Off),
             expectedId = "[Settings / App Settings] Save Access Code Switcher Changed",
             expectedParams = mapOf("State" to "Off"),
         ),
@@ -62,12 +63,12 @@ internal class AppSettingsAnalyticsEventTest {
             expectedParams = emptyMap(),
         ),
         EventModel(
-            event = AppSettingsAnalyticsEvent.HideBalanceChanged(isEnabled = true),
+            event = AppSettingsAnalyticsEvent.HideBalanceChanged(AnalyticsParam.OnOffState.On),
             expectedId = "[Settings / App Settings] Hide Balance Changed",
             expectedParams = mapOf("State" to "On"),
         ),
         EventModel(
-            event = AppSettingsAnalyticsEvent.HideBalanceChanged(isEnabled = false),
+            event = AppSettingsAnalyticsEvent.HideBalanceChanged(AnalyticsParam.OnOffState.Off),
             expectedId = "[Settings / App Settings] Hide Balance Changed",
             expectedParams = mapOf("State" to "Off"),
         ),

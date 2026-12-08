@@ -36,7 +36,7 @@ internal sealed class ManageTokensAnalyticEvent(
         event = "Token Switcher Changed",
         params = mapOf(
             AnalyticsParam.Key.TOKEN_PARAM to tokenSymbol,
-            AnalyticsParam.Key.STATE to if (isSelected) "On" else "Off",
+            AnalyticsParam.Key.STATE to AnalyticsParam.OnOffState.from(isSelected),
             AnalyticsParam.Key.SOURCE to source.analyticsName,
         ),
     )

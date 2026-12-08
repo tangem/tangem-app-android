@@ -5,6 +5,8 @@ import com.tangem.core.analytics.models.AnalyticsParam.Key.REFERRAL_ID
 import kotlinx.serialization.Serializable
 import java.math.BigDecimal
 
+const val IS_NOT_HTTP_ERROR = "Is not http error"
+
 sealed class AnalyticsParam {
 
     sealed class CardBalanceState(val value: String) {
@@ -14,6 +16,21 @@ sealed class AnalyticsParam {
         data object BlockchainError : CardBalanceState("Blockchain Error")
         data object NoRate : CardBalanceState("No Rate")
         companion object
+    }
+
+    enum class OnOffState(val value: String) {
+        On("On"),
+        Off("Off"),
+        ;
+
+        companion object {
+
+            fun from(enabled: Boolean): String {
+                val state = if (enabled) On else Off
+
+                return state.value
+            }
+        }
     }
 
     sealed class Error(val value: String) {

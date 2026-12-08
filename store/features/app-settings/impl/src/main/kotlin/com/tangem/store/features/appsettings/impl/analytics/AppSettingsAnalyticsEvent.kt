@@ -1,15 +1,16 @@
 package com.tangem.store.features.appsettings.impl.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.AnalyticsParam
 
 internal sealed class AppSettingsAnalyticsEvent(
     event: String,
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = "Settings / App Settings", event = event, params = params) {
 
-    class SaveAccessCodeSwitcherChanged(isEnabled: Boolean) : AppSettingsAnalyticsEvent(
+    class SaveAccessCodeSwitcherChanged(state: AnalyticsParam.OnOffState) : AppSettingsAnalyticsEvent(
         event = "Save Access Code Switcher Changed",
-        params = mapOf("State" to isEnabled.toOnOff()),
+        params = mapOf("State" to state.value),
     )
 
     class ButtonEnableBiometricAuthentication : AppSettingsAnalyticsEvent(
@@ -34,10 +35,8 @@ internal sealed class AppSettingsAnalyticsEvent(
 
     class EnableBiometrics : AppSettingsAnalyticsEvent(event = "Notice - Enable Biometric")
 
-    class HideBalanceChanged(isEnabled: Boolean) : AppSettingsAnalyticsEvent(
+    class HideBalanceChanged(state: AnalyticsParam.OnOffState) : AppSettingsAnalyticsEvent(
         event = "Hide Balance Changed",
-        params = mapOf("State" to isEnabled.toOnOff()),
+        params = mapOf("State" to state.value),
     )
 }
-
-private fun Boolean.toOnOff(): String = if (this) "On" else "Off"
