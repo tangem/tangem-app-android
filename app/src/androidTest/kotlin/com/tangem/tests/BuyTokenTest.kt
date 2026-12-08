@@ -3,6 +3,7 @@ package com.tangem.tests
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.extensions.assertTextContainsSafe
+import com.tangem.common.extensions.clickAndWaitFor
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.getWireMockRequestCountByQueryParam
@@ -38,7 +39,13 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
+                onMainScreen {
+                    expandHeader()
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -80,7 +87,13 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
+                onMainScreen {
+                    expandHeader()
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -150,7 +163,13 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
+                onMainScreen {
+                    expandHeader()
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -357,7 +376,13 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
+                onMainScreen {
+                    expandHeader()
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -435,7 +460,13 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
+                onMainScreen {
+                    expandHeader()
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -500,7 +531,13 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
+                onMainScreen {
+                    expandHeader()
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {
@@ -581,7 +618,13 @@ class BuyTokenTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { expandHeader(); addFundsButton.clickWithAssertion() }
+                onMainScreen {
+                    expandHeader()
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Click on token with name: '$tokenTitle'") {
                 onChooseTokenBottomSheet {

@@ -118,10 +118,13 @@ class SwapRatingTest : BaseTestCase() {
             step("Open the transaction details") {
                 onTxHistoryScreen { transactionItem(swapHistoryTitle).clickWithAssertion() }
             }
-            step("Assert the rating block is displayed") {
+            step("Assert the 'Rate experience' button is enabled") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
-                    onRatingScreen { block.assertIsDisplayed() }
+                    onRatingScreen { rateExperienceButton.assertIsEnabled() }
                 }
+            }
+            step("Click on the 'Rate experience' button") {
+                onRatingScreen { rateExperienceButton.performClick() }
             }
             step("Click on the '$rating' star rating") {
                 onRatingScreen { star(rating).clickWithAssertion() }
@@ -145,9 +148,9 @@ class SwapRatingTest : BaseTestCase() {
                     onRatingScreen { feedbackInput.assertDoesNotExist() }
                 }
             }
-            step("Assert the rating block is not displayed once the deal is rated") {
+            step("Assert the 'Rate experience' button is disabled once the deal is rated") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
-                    onRatingScreen { block.assertDoesNotExist() }
+                    onRatingScreen { rateExperienceButton.assertIsNotEnabled() }
                 }
             }
         }

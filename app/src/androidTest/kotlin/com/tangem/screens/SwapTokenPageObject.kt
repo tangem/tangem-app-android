@@ -318,6 +318,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     val receiveFiatAmount: KNode = child {
         hasTestTag(SwapTokenScreenTestTags.RECEIVE_FIAT_AMOUNT)
+        useUnmergedTree = true
     }
 
     val slippageRow: KNode = child {

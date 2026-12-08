@@ -983,9 +983,9 @@ class SendViaSwapTest : BaseTestCase() {
     }
 
     @AllureId("10347")
-    @DisplayName("Send via Swap: 'High price impact' banner is displayed")
+    @DisplayName("Send via Swap: 'Liquidity impact' banner is displayed")
     @Test
-    fun sendViaSwapHighPriceImpactWarningTest() {
+    fun sendViaSwapLiquidityImpactWarningTest() {
         val tokenName = "Bitcoin"
         val swapTokenName = "Ethereum"
         val main = "MAIN"
@@ -997,7 +997,7 @@ class SendViaSwapTest : BaseTestCase() {
         val userTokensScenarioState = "Wallet2"
         // swap-v2 raises the "High price impact" banner already at the MEDIUM threshold — hence the Medium mock.
         val quotesScenarioState = "MediumPriceImpact"
-        val bannerTitle = getResourceString(R.string.swapping_high_price_impact_title)
+        val bannerTitle = getResourceString(R.string.swapping_liquidity_impact_title)
         val dialogTitle = getResourceString(R.string.swapping_alert_title)
 
         setupHooks().run {
@@ -1058,7 +1058,7 @@ class SendViaSwapTest : BaseTestCase() {
             step("Assert price impact information icon is displayed") {
                 onSendConfirmScreen { priceImpactInfoIcon.assertIsDisplayed() }
             }
-            step("Assert 'High price impact' warning banner is displayed") {
+            step("Assert 'Liquidity impact' warning banner is displayed") {
                 onSendConfirmScreen { warningTitle(bannerTitle).assertIsDisplayed() }
             }
             step("Click on price impact information icon") {
@@ -1071,9 +1071,9 @@ class SendViaSwapTest : BaseTestCase() {
     }
 
     @AllureId("10388")
-    @DisplayName("Send via Swap: 'Trade too large' banner is displayed")
+    @DisplayName("Send via Swap: 'Liquidity exceeded' banner is displayed")
     @Test
-    fun sendViaSwapTradeTooLargeWarningTest() {
+    fun sendViaSwapLiquidityExceededWarningTest() {
         val tokenName = "Bitcoin"
         val swapTokenName = "Ethereum"
         val main = "MAIN"
@@ -1084,7 +1084,7 @@ class SendViaSwapTest : BaseTestCase() {
         val assetsScenarioState = "BitcoinExchangeEnabled"
         val userTokensScenarioState = "Wallet2"
         val quotesScenarioState = "HighPriceImpact"
-        val bannerTitle = getResourceString(R.string.swapping_trade_too_large_title)
+        val bannerMessage = getResourceString(R.string.swapping_liquidity_exceeded_text)
         val dialogTitle = getResourceString(R.string.swapping_alert_title)
 
         setupHooks().run {
@@ -1145,8 +1145,8 @@ class SendViaSwapTest : BaseTestCase() {
             step("Assert price impact information icon is displayed") {
                 onSendConfirmScreen { priceImpactInfoIcon.assertIsDisplayed() }
             }
-            step("Assert 'Trade too large' warning banner is displayed") {
-                onSendConfirmScreen { warningTitle(bannerTitle).assertIsDisplayed() }
+            step("Assert 'Liquidity exceeded' warning banner is displayed") {
+                onSendConfirmScreen { sendWarningMessage(bannerMessage).assertIsDisplayed() }
             }
             step("Click on price impact information icon") {
                 onSendConfirmScreen { priceImpactInfoIcon.performClick() }
