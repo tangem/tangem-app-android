@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tangem.core.decompose.ui.stack.LocalIsStackTransitionRunning
 import com.tangem.core.media.VideoSurfaceState
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeSourceTangem
@@ -99,14 +101,13 @@ import java.math.BigDecimal
 internal fun EarnPickerContent(
     state: EarnPickerUM,
     heroVideo: VideoSurfaceState?,
+    heroPoster: ImageBitmap?,
     onHeroVisibilityChange: (isVisible: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     calculator: @Composable () -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val isHeroVisible by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    val currentOnHeroVisibilityChange by rememberUpdatedState(onHeroVisibilityChange)
-    LaunchedEffect(isHeroVisible) { currentOnHeroVisibilityChange(isHeroVisible) }
+    ReportHeroVisibility(listState = listState, onHeroVisibilityChange = onHeroVisibilityChange)
     var heroHeightPx by remember { mutableIntStateOf(0) }
     var barHeightPx by remember { mutableIntStateOf(0) }
     var tabsHeightPx by remember { mutableIntStateOf(0) }
@@ -148,7 +149,7 @@ internal fun EarnPickerContent(
             contentPadding = PaddingValues(bottom = with(LocalDensity.current) { footerHeightPx.toDp() }),
         ) {
             item(key = "hero") {
-                EarnPickerHero(video = heroVideo, modifier = Modifier.onSizeChanged { heroHeightPx = it.height })
+                EarnPickerHero(heroVideo, heroPoster, Modifier.onSizeChanged { heroHeightPx = it.height })
             }
             item(key = "title") { EarnPickerTitle(title = state.title, subtitle = state.subtitle) }
             if (state.products.isNotEmpty()) {
@@ -172,6 +173,15 @@ internal fun EarnPickerContent(
                 .onSizeChanged { footerHeightPx = it.height },
         )
     }
+}
+
+@Composable
+private fun ReportHeroVisibility(listState: LazyListState, onHeroVisibilityChange: (isVisible: Boolean) -> Unit) {
+    val isHeroInView by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    // The hero parks its video during a transition; paused, the parked video shows its first frame and stalls nothing.
+    val isHeroVisible = isHeroInView && !LocalIsStackTransitionRunning.current
+    val currentOnHeroVisibilityChange by rememberUpdatedState(onHeroVisibilityChange)
+    LaunchedEffect(isHeroVisible) { currentOnHeroVisibilityChange(isHeroVisible) }
 }
 
 private fun LazyListScope.content(
@@ -541,6 +551,7 @@ private fun PreviewContent(state: EarnPickerUM) {
         EarnPickerContent(
             state = state,
             heroVideo = null,
+            heroPoster = null,
             onHeroVisibilityChange = {},
             calculator = {
                 Box(

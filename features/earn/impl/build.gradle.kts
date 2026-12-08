@@ -32,6 +32,7 @@ dependencies {
     implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
+    implementation(projects.core.decompose.ui)
     implementation(projects.core.local)
     implementation(projects.core.media)
     implementation(projects.core.media.ui)
@@ -78,6 +79,8 @@ dependencies {
 
     /** Other */
     implementation(deps.androidx.annotation)
+    // Opting in to media3's `@UnstableApi` takes androidx's own `OptIn`.
+    implementation(deps.androidx.annotation.experimental)
     implementation(deps.decompose)
     implementation(deps.decompose.ext.compose)
     implementation(deps.haze)

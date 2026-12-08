@@ -28,10 +28,12 @@ internal object EarnHeroVideoModule {
     fun provideHeroClipCache(
         @ApplicationContext context: Context,
         dispatchers: CoroutineDispatcherProvider,
-    ): RemoteClipCache = DiskRemoteClipCache(
-        context = context,
-        dispatchers = dispatchers,
-        dirName = CACHE_DIR_NAME,
-        maxBytes = CACHE_MAX_BYTES,
+    ): RemoteClipCache = SerialDownloadClipCache(
+        delegate = DiskRemoteClipCache(
+            context = context,
+            dispatchers = dispatchers,
+            dirName = CACHE_DIR_NAME,
+            maxBytes = CACHE_MAX_BYTES,
+        ),
     )
 }
