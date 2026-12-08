@@ -45,6 +45,22 @@ internal class FeedBlocksAnalyticsTest {
         assertThat(capturedEvent().params).containsExactly("Shtorka State", model.expectedState)
     }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN shtorka expansion WHEN add account clicked THEN its state reported`(model: ShtorkaStateModel) {
+        // Arrange
+        shtorkaExpansion.value = model.expansion
+
+        // Act
+        analytics.onAddAccountClicked()
+
+        // Assert
+        assertThat(capturedEvent().params).containsExactly(
+            AnalyticsParam.SOURCE, "Markets",
+            "Shtorka State", model.expectedState,
+        )
+    }
+
     private fun provideTestModels() = listOf(
         ShtorkaStateModel(expansion = ShtorkaExpansion.PILL, expectedState = "Collapsed"),
         ShtorkaStateModel(expansion = ShtorkaExpansion.PARTIAL, expectedState = "Half"),
