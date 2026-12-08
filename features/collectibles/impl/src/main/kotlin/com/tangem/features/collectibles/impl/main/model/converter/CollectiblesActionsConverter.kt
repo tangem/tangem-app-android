@@ -33,7 +33,7 @@ internal class CollectiblesActionsConverter(
                 iconStart = TangemIconUM.Icon(imageVector = Icons.ic_arrow_up_24),
                 variant = TangemButton.Variant.Material,
                 size = TangemButton.Size.X14,
-                isEnabled = value.cryptoCurrencyStatus != null,
+                isEnabled = value.balance?.usdcAmount?.signum() == 1,
                 onClick = onWithdrawalClick,
             ),
         )
