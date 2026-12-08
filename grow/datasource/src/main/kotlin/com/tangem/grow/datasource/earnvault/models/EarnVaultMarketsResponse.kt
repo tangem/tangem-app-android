@@ -1,5 +1,6 @@
 package com.tangem.grow.datasource.earnvault.models
 
+import com.tangem.core.remote.json.SkipMalformedElementsSerializer
 import com.tangem.domain.models.serialization.BigDecimalSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -8,7 +9,7 @@ import java.math.BigDecimal
 @Serializable
 data class EarnVaultMarketsResponse(
     @SerialName("items")
-    val items: List<EarnVaultMarketDto>,
+    val items: @Serializable(with = SkipMalformedElementsSerializer::class) List<EarnVaultMarketDto>,
 )
 
 /**

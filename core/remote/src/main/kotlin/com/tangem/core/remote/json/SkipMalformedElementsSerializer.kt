@@ -2,7 +2,6 @@ package com.tangem.core.remote.json
 
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
@@ -33,7 +32,8 @@ class SkipMalformedElementsSerializer<T>(
         return decoder.decodeJsonElement().jsonArray.mapIndexedNotNull { index, element ->
             try {
                 decoder.json.decodeFromJsonElement(elementSerializer, element)
-            } catch (e: SerializationException) {
+            } catch (e: IllegalArgumentException) {
+                // Also a value a custom serializer rejects, e.g. a malformed number; SerializationException extends it
                 TangemLogger.e(
                     "Dropped a malformed element at [$index] of ${elementSerializer.descriptor.serialName}",
                     e,

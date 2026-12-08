@@ -14,6 +14,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultModeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMoneyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionEntryDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultRegisterTransactionsBody
@@ -186,16 +187,18 @@ internal class EarnVaultDtoTest {
             assertThat(actual).isEqualTo(
                 EarnVaultPositionsResponse(
                     items = listOf(
-                        EarnVaultPositionDto(
-                            vaultId = "eth-enhanced-yield",
-                            network = "ethereum",
-                            balance = EarnVaultMoneyDto(amount = "1000000000000000000", usd = "3250.12"),
-                            pendingWithdraw = zero,
-                            earned = EarnVaultMoneyDto(amount = "12000000000000000", usd = "39.00"),
-                            wrappedOwed = zero,
-                            unitsLockedUntil = "2026-11-12T11:00:00.000Z",
-                            asOf = "2026-11-12T10:00:00.000Z",
-                            isStale = false,
+                        EarnVaultPositionEntryDto.Readable(
+                            EarnVaultPositionDto(
+                                vaultId = "eth-enhanced-yield",
+                                network = "ethereum",
+                                balance = EarnVaultMoneyDto(amount = "1000000000000000000", usd = "3250.12"),
+                                pendingWithdraw = zero,
+                                earned = EarnVaultMoneyDto(amount = "12000000000000000", usd = "39.00"),
+                                wrappedOwed = zero,
+                                unitsLockedUntil = "2026-11-12T11:00:00.000Z",
+                                asOf = "2026-11-12T10:00:00.000Z",
+                                isStale = false,
+                            ),
                         ),
                     ),
                 ),
@@ -223,20 +226,83 @@ internal class EarnVaultDtoTest {
             assertThat(actual).isEqualTo(
                 EarnVaultPositionsResponse(
                     items = listOf(
-                        EarnVaultPositionDto(
-                            vaultId = "eth-enhanced-yield",
-                            network = "ethereum",
-                            balance = EarnVaultMoneyDto(amount = "1000000000000000000", usd = "3250.12"),
-                            pendingWithdraw = zero,
-                            earned = zero,
-                            wrappedOwed = zero,
-                            unitsLockedUntil = null,
-                            asOf = "2026-11-12T10:00:00.000Z",
-                            isStale = false,
-                            isEarnedStale = true,
+                        EarnVaultPositionEntryDto.Readable(
+                            EarnVaultPositionDto(
+                                vaultId = "eth-enhanced-yield",
+                                network = "ethereum",
+                                balance = EarnVaultMoneyDto(amount = "1000000000000000000", usd = "3250.12"),
+                                pendingWithdraw = zero,
+                                earned = zero,
+                                wrappedOwed = zero,
+                                unitsLockedUntil = null,
+                                asOf = "2026-11-12T10:00:00.000Z",
+                                isStale = false,
+                                isEarnedStale = true,
+                            ),
                         ),
                     ),
                     unavailable = listOf(EarnVaultUnavailableMarketDto(vaultId = "eth-prime", network = "ethereum")),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN one market with a field of wrong type WHEN markets parsed THEN it is skipped and others kept`() {
+            // Arrange
+            val malformed = marketJson("vaultId" to JsonPrimitive("broken"), "chainId" to JsonObject(emptyMap()))
+            val body = """{"items":[$malformed,$ETH_MARKET_JSON]}"""
+
+            // Act
+            val actual = json.decodeFromString<EarnVaultMarketsResponse>(body)
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnVaultMarketsResponse(items = listOf(createEthMarket())))
+        }
+
+        @Test
+        fun `GIVEN readable and malformed positions WHEN positions parsed THEN each is read as far as it can be`() {
+            // Arrange
+            val body = """
+                {"items":[$ETH_POSITION_JSON,
+                {"vaultId":"eth-prime","network":"ethereum","balance":"not money"},
+                {"vaultId":42,"balance":{"amount":"1","usd":"1"}}]}
+            """.trimIndent()
+
+            // Act
+            val actual = json.decodeFromString<EarnVaultPositionsResponse>(body)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                EarnVaultPositionsResponse(
+                    items = listOf(
+                        EarnVaultPositionEntryDto.Readable(createEthPosition()),
+                        EarnVaultPositionEntryDto.Malformed(
+                            market = EarnVaultUnavailableMarketDto(vaultId = "eth-prime", network = "ethereum"),
+                        ),
+                        EarnVaultPositionEntryDto.Malformed(market = null),
+                    ),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN malformed unavailable market WHEN positions parsed THEN it is skipped and others kept`() {
+            // Arrange
+            val body = """
+                {"items":[],"unavailable":[{"vaultId":"eth-prime"},
+                {"vaultId":"eth-enhanced-yield","network":"ethereum"}]}
+            """.trimIndent()
+
+            // Act
+            val actual = json.decodeFromString<EarnVaultPositionsResponse>(body)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                EarnVaultPositionsResponse(
+                    items = emptyList(),
+                    unavailable = listOf(
+                        EarnVaultUnavailableMarketDto(vaultId = "eth-enhanced-yield", network = "ethereum"),
+                    ),
                 ),
             )
         }
@@ -690,6 +756,21 @@ internal class EarnVaultDtoTest {
         isStale = false,
     )
 
+    private fun createEthPosition(): EarnVaultPositionDto {
+        val zero = EarnVaultMoneyDto(amount = "0", usd = "0")
+        return EarnVaultPositionDto(
+            vaultId = "eth-enhanced-yield",
+            network = "ethereum",
+            balance = EarnVaultMoneyDto(amount = "1000000000000000000", usd = "3250.12"),
+            pendingWithdraw = zero,
+            earned = zero,
+            wrappedOwed = zero,
+            unitsLockedUntil = null,
+            asOf = "2026-11-12T10:00:00.000Z",
+            isStale = false,
+        )
+    }
+
     @Suppress("LongParameterList")
     private fun createTransaction(
         id: String,
@@ -731,6 +812,14 @@ internal class EarnVaultDtoTest {
             "description":"A Gauntlet-curated ETH vault on Ethereum",
             "auditReportUrl":"https://example.com/audit.pdf","withdrawalHours":48,"unitLockSeconds":3600,
             "depositsEnabled":true,"withdrawalsEnabled":true,"asOf":"2026-11-12T10:00:00.000Z","stale":false}
+        """
+
+        const val ETH_POSITION_JSON = """
+            {"vaultId":"eth-enhanced-yield","network":"ethereum",
+            "balance":{"amount":"1000000000000000000","usd":"3250.12"},
+            "pendingWithdraw":{"amount":"0","usd":"0"},"earned":{"amount":"0","usd":"0"},
+            "wrappedOwed":{"amount":"0","usd":"0"},"unitsLockedUntil":null,
+            "asOf":"2026-11-12T10:00:00.000Z","stale":false}
         """
     }
 }

@@ -11,6 +11,7 @@ import com.tangem.domain.quotes.QuotesRepository
 import com.tangem.domain.transaction.FeeRepository
 import com.tangem.domain.yield.supply.YieldSupplyConst.YIELD_SUPPLY_EVM_CONSTANT_GAS_LIMIT
 import com.tangem.domain.yield.supply.fixFee
+import com.tangem.domain.yield.supply.yieldSupplyMinAmount
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -70,15 +71,6 @@ class YieldSupplyMinAmountUseCase(
 
         val tokenValue = rateRatio.multiply(nativeGas.amount.value)
 
-        val feeBuffered = tokenValue.multiply(FEE_BUFFER_MULTIPLIER)
-
-        feeBuffered
-            .divide(MAX_FEE_PERCENT, cryptoCurrencyStatus.currency.decimals, RoundingMode.HALF_UP)
-            .stripTrailingZeros()
-    }
-
-    private companion object {
-        val FEE_BUFFER_MULTIPLIER: BigDecimal = BigDecimal("1.25")
-        val MAX_FEE_PERCENT: BigDecimal = BigDecimal("0.04")
+        yieldSupplyMinAmount(fee = tokenValue, decimals = cryptoCurrencyStatus.currency.decimals)
     }
 }

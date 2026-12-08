@@ -5,6 +5,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMoneyDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionEntryDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
 import com.tangem.utils.converter.Converter
@@ -23,13 +24,20 @@ internal class EarnVaultPositionsConverter @Inject constructor() :
 
     override fun convert(value: Input): EarnVaultPositions {
         val markets = value.markets.associateBy(EarnVaultMarket::id)
-        val reads = value.response.items.map { dto -> dto.marketId() to dto.toDomain(markets) }
+        val entries = value.response.items
+        val reads = entries
+            .filterIsInstance<EarnVaultPositionEntryDto.Readable>()
+            .map { entry -> entry.position.marketId() to entry.position.toDomain(markets) }
         val (readable, unreadable) = reads.partition { (_, position) -> position != null }
+        val malformed = entries
+            .filterIsInstance<EarnVaultPositionEntryDto.Malformed>()
+            .mapNotNull { entry -> entry.market?.let { EarnVaultMarketId(it.vaultId, it.network) } }
 
         return EarnVaultPositions(
             items = readable.mapNotNull { (_, position) -> position },
             unavailable = value.response.unavailable.map { EarnVaultMarketId(it.vaultId, it.network) }.toSet() +
-                unreadable.map { (marketId, _) -> marketId },
+                unreadable.map { (marketId, _) -> marketId } +
+                malformed,
         )
     }
 
