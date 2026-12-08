@@ -6,25 +6,32 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
+import java.time.Instant
 import java.util.Locale
+import java.util.TimeZone
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MarketHeaderUMTest {
 
     private val defaultLocale = Locale.getDefault()
+    private val defaultTimeZone = TimeZone.getDefault()
 
     @BeforeEach
-    fun pinLocale() {
+    fun pinLocaleAndTimeZone() {
         Locale.setDefault(Locale.US)
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
     }
 
     @AfterEach
-    fun restoreLocale() {
+    fun restoreLocaleAndTimeZone() {
         Locale.setDefault(defaultLocale)
+        TimeZone.setDefault(defaultTimeZone)
     }
 
     @ParameterizedTest
@@ -69,6 +76,35 @@ internal class MarketHeaderUMTest {
         PriceLabelModel(outcomePrice = null, isPriceUnavailable = false, entryPrice = "85¢", expected = null),
         PriceLabelModel(outcomePrice = null, isPriceUnavailable = false, entryPrice = null, expected = null),
     )
+
+    @ParameterizedTest
+    @ValueSource(strings = ["2026-09-10T00:00:00Z", "2026-09-10T23:59:59Z"])
+    fun `GIVEN market ending on a UTC day WHEN resolutionDay THEN shows that calendar day like the position`(
+        endDateIso: String,
+    ) {
+        // Arrange
+        val endDate = Instant.parse(endDateIso)
+        val header = header(outcomePrice = QUOTE_PRICE, isPriceUnavailable = false)
+            .copy(resolutionDateMillis = endDate.toEpochMilli())
+
+        // Act
+        val actual = header.resolutionDay()
+
+        // Assert
+        assertThat(actual).isEqualTo("Sep 10, 2026")
+    }
+
+    @Test
+    fun `GIVEN no resolution date WHEN resolutionDay THEN returns null`() {
+        // Arrange
+        val header = header(outcomePrice = QUOTE_PRICE, isPriceUnavailable = false)
+
+        // Act
+        val actual = header.resolutionDay()
+
+        // Assert
+        assertThat(actual).isNull()
+    }
 
     @ParameterizedTest
     @MethodSource("provideExecutionPriceModels")

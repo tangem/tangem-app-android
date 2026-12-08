@@ -4,6 +4,7 @@ import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupp
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
+import com.tangem.domain.models.account.isAccountCreated
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
@@ -11,10 +12,15 @@ import com.tangem.domain.models.wallet.isMultiCurrency
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+
+/** Shared by both reads: without the document the status answers at once, so a separate status budget sits idle */
+private val ENTRY_READ_TIMEOUT = 7.seconds
 
 /**
  * Which wallet the collectibles open on, and whether on onboarding.
@@ -23,9 +29,6 @@ import kotlin.time.Duration.Companion.seconds
  * unlocked. A wallet whose account waits for the address sync ([CollectiblesAccountStatusValue.MissedDerivation])
  * is offered disabled, since the owner key is not on this device yet.
  */
-private val BACKEND_DOCUMENT_TIMEOUT = 5.seconds
-private val STATUS_LOADING_TIMEOUT = 2.seconds
-
 class GetCollectiblesEntryUseCase @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier,
@@ -60,15 +63,20 @@ class GetCollectiblesEntryUseCase @Inject constructor(
     }
 
     private suspend fun readStatus(userWalletId: UserWalletId): CollectiblesAccountStatusValue? {
-        withTimeoutOrNull(BACKEND_DOCUMENT_TIMEOUT) {
+        return withTimeoutOrNull(ENTRY_READ_TIMEOUT) {
             collectiblesAccountRepository.awaitAccountsDocument(userWalletId)
+            entryStatus(userWalletId).firstOrNull { it !is CollectiblesAccountStatusValue.Loading }
+        } ?: entryStatus(userWalletId).firstOrNull()
+    }
+
+    /** A recorded account decides the entry on its own: the status stays loading until its balance is priced */
+    private fun entryStatus(userWalletId: UserWalletId): Flow<CollectiblesAccountStatusValue> {
+        return combine(
+            collectiblesAccountStatusSupplier(userWalletId),
+            collectiblesAccountRepository.getStatus(userWalletId),
+        ) { status, record ->
+            record?.takeIf { status is CollectiblesAccountStatusValue.Loading && it.isAccountCreated } ?: status
         }
-
-        val statuses = collectiblesAccountStatusSupplier(userWalletId)
-
-        return withTimeoutOrNull(STATUS_LOADING_TIMEOUT) {
-            statuses.firstOrNull { it !is CollectiblesAccountStatusValue.Loading }
-        } ?: statuses.firstOrNull()
     }
 
     private fun UserWallet.isEligible(): Boolean = !isLocked && isMultiCurrency

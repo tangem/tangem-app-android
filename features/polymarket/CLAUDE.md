@@ -34,7 +34,8 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   `PredictionWithdraw`.
 - Routes carry `userWalletId`: the entry step may settle a different wallet than the one the feature was opened
   with. Children read the wallet from their route, never from the feature params.
-- Quotes and prices are decimal strings: `BigDecimal`, `compareTo`, never `==`. Market end dates are Eastern time.
+- Quotes and prices are decimal strings: `BigDecimal`, `compareTo`, never `==`. Dates with a time are
+  Eastern; a bare resolution day is the UTC calendar day.
 - Analytics names are the analysts' contract: never invent one, wait for the spec.
 - Outcome toasts of session key operations reach the user anywhere in the app: the shown Predictions host toasts its
   own wallet, otherwise `PolymarketFastTradingOutcomeToasts` does for the wallet Predictions are open for, else the

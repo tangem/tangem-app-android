@@ -20,6 +20,7 @@ import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsCom
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
 import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComponent
+import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
 import com.tangem.features.tangempay.components.TangemPayWithdrawHubComponent
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tokenreceive.TokenReceiveComponent
@@ -42,6 +43,7 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
     private val bankTransferOnrampDetailsComponentFactory: TangemPayBankTransferOnrampDetailsComponent.Factory,
     private val withdrawHubComponentFactory: TangemPayWithdrawHubComponent.Factory,
     private val yieldSupplyComponentFactory: YieldSupplyComponent.Factory,
+    private val pendingWithdrawalsComponentFactory: TangemPayPendingWithdrawalsComponent.Factory,
 ) : MoneyAccountDetailsComponent, AppComponentContext by appComponentContext {
 
     private val stackNavigation = StackNavigation<MoneyAccountDetailsRoute>()
@@ -81,6 +83,7 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
             bankingDetailsErrorComponentFactory = bankingDetailsErrorComponentFactory,
             paySupportAddressComponentFactory = paySupportAddressComponentFactory,
             yieldSupplyComponentFactory = yieldSupplyComponentFactory,
+            pendingWithdrawalsComponentFactory = pendingWithdrawalsComponentFactory,
         )
         is MoneyAccountDetailsRoute.BankDetails -> bankTransferOnrampDetailsComponentFactory.create(
             context = childByContext(componentContext = componentContext, router = innerRouter),
@@ -98,6 +101,7 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
                     productInstanceId = config.productInstanceId,
                     currency = params.currency,
                 ),
+                resumeOrderId = config.resumeOrderId,
             ),
         )
     }

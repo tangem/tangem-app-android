@@ -26,6 +26,7 @@ internal data class MoneyAccountDetailsUM(
     val isSendEnabled: Boolean,
     val txHistoryCurrency: CryptoCurrency.Token?,
     val yieldSupplyCurrency: CryptoCurrency.Token?,
+    val pendingWithdrawalsProductInstanceId: String?,
     val pullToRefreshConfig: PullToRefreshConfig,
     val onTxHistoryReloadClick: () -> Unit,
 )

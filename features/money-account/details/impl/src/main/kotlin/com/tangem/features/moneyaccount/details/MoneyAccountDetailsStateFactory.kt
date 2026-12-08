@@ -14,6 +14,7 @@ import com.tangem.core.ui.res.generated.icons.ic_document_20
 import com.tangem.core.ui.res.generated.icons.ic_error_20
 import com.tangem.core.ui.res.generated.icons.ic_mail_20
 import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
@@ -31,11 +32,22 @@ internal class MoneyAccountDetailsStateFactory(
     private val onTxHistoryReload: () -> Unit,
     private val onRenewSession: () -> Unit,
     private val onProvideKycInformationClick: () -> Unit,
+    private val accountCurrency: MoneyAccountCurrency,
     private val isColdWallet: Boolean,
 ) {
     fun createInitialState(): MoneyAccountDetailsUM = MoneyAccountDetailsUM(
-        title = resourceReference(R.string.virtual_account_title),
-        subtitle = resourceReference(R.string.tangempay_usdc_on_polygon_network),
+        title = resourceReference(
+            when (accountCurrency) {
+                MoneyAccountCurrency.USD -> R.string.virtual_account_title
+                MoneyAccountCurrency.EUR -> R.string.money_account_eur_main_name
+            },
+        ),
+        subtitle = resourceReference(
+            when (accountCurrency) {
+                MoneyAccountCurrency.USD -> R.string.tangempay_usdc_on_polygon_network
+                MoneyAccountCurrency.EUR -> R.string.tangempay_eurc_on_base_network
+            },
+        ),
         balance = MoneyAccountBalanceBlockState.Loading,
         isBalanceHidden = false,
         isBalanceUnavailable = false,
@@ -67,6 +79,7 @@ internal class MoneyAccountDetailsStateFactory(
         isSendEnabled = true,
         txHistoryCurrency = null,
         yieldSupplyCurrency = null,
+        pendingWithdrawalsProductInstanceId = null,
         pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = { onRefresh() }),
         onTxHistoryReloadClick = onTxHistoryReload,
     )
@@ -95,6 +108,9 @@ internal class MoneyAccountDetailsStateFactory(
             },
             txHistoryCurrency = account.cryptoCurrency,
             yieldSupplyCurrency = account.cryptoCurrency,
+            pendingWithdrawalsProductInstanceId = (account as? MoneyAccountStatusValue.Account.Active)
+                ?.productInstanceId
+                ?.takeIf { accountCurrency == MoneyAccountCurrency.EUR },
             isBalanceUnavailable = account.isBalanceUnavailable,
             isAddFundsEnabled = isActionAvailable,
             isSendEnabled = isActionAvailable,

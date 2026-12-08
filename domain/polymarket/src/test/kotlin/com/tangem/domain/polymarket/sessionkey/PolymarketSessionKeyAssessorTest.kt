@@ -766,6 +766,64 @@ internal class PolymarketSessionKeyAssessorTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class OutOfSync {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a session key WHEN isOutOfSync THEN tells whether it needs a reconnect`(model: OutOfSyncModel) {
+            // Act
+            val actual = PolymarketSessionKeyAssessor.isOutOfSync(model.key, model.missingOnExchange)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            OutOfSyncModel(
+                case = "record scoped to CLOB alone and listed",
+                key = key(Owner.OTHER_DEVICE),
+                expected = false,
+            ),
+            OutOfSyncModel(
+                case = "record scoped to clob in another case",
+                key = key(Owner.OTHER_DEVICE).copy(scopes = listOf("clob")),
+                expected = false,
+            ),
+            OutOfSyncModel(
+                case = "record scoped to CLOB and more",
+                key = key(Owner.OTHER_DEVICE).copy(scopes = listOf("CLOB", "ALL")),
+                expected = true,
+            ),
+            OutOfSyncModel(
+                case = "record scoped to other than CLOB",
+                key = key(Owner.OTHER_DEVICE).copy(scopes = listOf("ALL")),
+                expected = true,
+            ),
+            OutOfSyncModel(
+                case = "record without scopes",
+                key = key(Owner.OTHER_DEVICE).copy(scopes = emptyList()),
+                expected = true,
+            ),
+            OutOfSyncModel(
+                case = "record the exchange no longer honours",
+                key = key(Owner.OTHER_DEVICE),
+                missingOnExchange = setOf(Owner.OTHER_DEVICE.address),
+                expected = true,
+            ),
+        )
+    }
+
+    data class OutOfSyncModel(
+        val case: String,
+        val key: PolymarketSessionKey,
+        val missingOnExchange: Set<String> = emptySet(),
+        val expected: Boolean,
+    ) {
+        override fun toString(): String = case
+    }
+
     data class DeviceStateRenewDueModel(
         val state: PolymarketSessionKeyDeviceState,
         val expected: Boolean,
