@@ -13,6 +13,8 @@ internal interface BankWithdrawCompletion {
     val quote: StateFlow<BankOfframpQuote?>
         get() = NO_QUOTE
 
+    fun initialState(draft: BankWithdrawDraft): CompletionState = CompletionState.Idle
+
     suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {}
 
     suspend fun complete(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit)
