@@ -43,20 +43,6 @@ internal class DefaultSettingsRepository(
         appPreferencesStore.store(key = storePreferencesKeys.shouldShowAskBiometryKey, value = value)
     }
 
-    override suspend fun isWalletScrollPreviewEnabled(): Boolean {
-        return appPreferencesStore.getSyncOrDefault(
-            key = storePreferencesKeys.walletsScrollPreviewKey,
-            default = true,
-        )
-    }
-
-    override suspend fun setWalletScrollPreviewAvailability(isEnabled: Boolean) {
-        appPreferencesStore.store(
-            key = storePreferencesKeys.walletsScrollPreviewKey,
-            value = isEnabled,
-        )
-    }
-
     override fun deleteDeprecatedLogs(maxSize: Int) {
         appLogsStore.deleteDeprecatedLogs(maxSize)
     }

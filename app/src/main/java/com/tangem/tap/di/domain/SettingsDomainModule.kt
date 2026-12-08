@@ -111,18 +111,6 @@ internal object SettingsDomainModule {
 
     @Provides
     @Singleton
-    fun provideSetWalletsScrollPreviewIsShown(settingsRepository: SettingsRepository): NeverToShowWalletsScrollPreview {
-        return NeverToShowWalletsScrollPreview(settingsRepository = settingsRepository)
-    }
-
-    @Provides
-    @Singleton
-    fun provideIsWalletsScrollPreviewEnabled(settingsRepository: SettingsRepository): IsWalletsScrollPreviewEnabled {
-        return IsWalletsScrollPreviewEnabled(settingsRepository = settingsRepository)
-    }
-
-    @Provides
-    @Singleton
     fun provideDeleteDeprecatedLogsUseCase(settingsRepository: SettingsRepository): DeleteDeprecatedLogsUseCase {
         return DeleteDeprecatedLogsUseCase(settingsRepository)
     }

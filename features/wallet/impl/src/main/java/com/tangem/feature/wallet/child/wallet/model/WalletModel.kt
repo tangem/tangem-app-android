@@ -74,7 +74,6 @@ import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletAlertUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletEvent
-import com.tangem.feature.wallet.presentation.wallet.state.model.WalletEvent.DemonstrateWalletsScrollPreview.Direction
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletScreenState
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.*
 import com.tangem.feature.wallet.presentation.wallet.state.utils.WalletEventSender
@@ -118,7 +117,6 @@ internal class WalletModel @Inject constructor(
     private val shouldShowMarketsTooltipUseCase: ShouldShowMarketsTooltipUseCase,
     private val setWalletFirstTimeUsageUseCase: SetWalletFirstTimeUsageUseCase,
     private val canUseBiometryUseCase: CanUseBiometryUseCase,
-    private val isWalletsScrollPreviewEnabled: IsWalletsScrollPreviewEnabled,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     private val selectedWalletAnalyticsSender: SelectedWalletAnalyticsSender,
     private val walletNameMigrationUseCase: WalletNameMigrationUseCase,
@@ -736,16 +734,6 @@ internal class WalletModel @Inject constructor(
         otherWallets.forEach { userWallet ->
             modelScope.launch { walletContentFetcher(userWalletId = userWallet.walletId) }
         }
-
-        if (action.wallets.size > 1 && isWalletsScrollPreviewEnabled()) {
-            val direction = if (action.selectedWalletIndex == action.wallets.lastIndex) {
-                Direction.RIGHT
-            } else {
-                Direction.LEFT
-            }
-
-            demonstrateWalletsScrollPreview(direction = direction)
-        }
     }
 
     private fun reinitializeNewWallet(action: WalletsUpdateActionResolver.Action.ReinitializeNewWallet) {
@@ -873,16 +861,6 @@ internal class WalletModel @Inject constructor(
 
         action.unlockedWallets.onEach { userWallet ->
             fetchWalletContent(userWallet = userWallet)
-        }
-    }
-
-    private fun demonstrateWalletsScrollPreview(direction: Direction) {
-        modelScope.launch(dispatchers.mainImmediate) {
-            delay(timeMillis = 1_800)
-
-            walletEventSender.send(
-                event = WalletEvent.DemonstrateWalletsScrollPreview(direction = direction),
-            )
         }
     }
 

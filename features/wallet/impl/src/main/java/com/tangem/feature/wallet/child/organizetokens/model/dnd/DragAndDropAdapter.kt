@@ -1,6 +1,5 @@
 package com.tangem.feature.wallet.child.organizetokens.model.dnd
 
-import com.tangem.feature.wallet.child.organizetokens.entity.DraggableItem
 import com.tangem.feature.wallet.child.organizetokens.entity.OrganizeRowItemUM
 import com.tangem.feature.wallet.child.organizetokens.entity.OrganizeTokensUM
 import com.tangem.feature.wallet.child.organizetokens.entity.RoundingModeUM
@@ -60,10 +59,6 @@ internal class DragAndDropAdapter(
         }
 
         return canDrag
-    }
-
-    override fun onItemDraggingStartLegacy(item: DraggableItem) {
-        /* no-op */
     }
 
     override fun onItemDraggingStart(item: OrganizeRowItemUM) {

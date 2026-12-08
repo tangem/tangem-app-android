@@ -27,7 +27,6 @@ import com.tangem.domain.yield.supply.YieldSupplyRepository
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.domain.yield.supply.usecase.YieldSupplyApyFlowUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyApyUpdateUseCase
-import com.tangem.feature.wallet.presentation.wallet.domain.IsWalletNFTEnabledSyncUseCase
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletNameMigrationUseCase
 import com.tangem.operations.attestation.CardArtworksProvider
 import com.tangem.tap.domain.DefaultUserWalletSelectedHandler
@@ -291,12 +290,6 @@ internal object WalletsDomainModule {
     @Singleton
     fun provideGetCardImageUseCase(cardArtworksProvider: CardArtworksProvider): GetCardImageUseCase {
         return GetCardImageUseCase(cardArtworksProvider = cardArtworksProvider)
-    }
-
-    @Provides
-    @Singleton
-    fun providesIsWalletNFTEnabledSyncUseCase(walletsRepository: WalletsRepository): IsWalletNFTEnabledSyncUseCase {
-        return IsWalletNFTEnabledSyncUseCase(walletsRepository = walletsRepository)
     }
 
     @Provides
