@@ -44,7 +44,7 @@ class YieldSupplyMinAmountUseCase(
     }
 
     /** The minimum at a [nativeFee] already priced for the supply gas, e.g. at the fee the user picked */
-    suspend operator fun invoke(
+    suspend fun atFee(
         userWalletId: UserWalletId,
         cryptoCurrencyStatus: CryptoCurrencyStatus,
         nativeFee: BigDecimal,

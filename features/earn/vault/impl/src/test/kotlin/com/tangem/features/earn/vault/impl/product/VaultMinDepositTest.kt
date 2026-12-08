@@ -221,7 +221,7 @@ internal class VaultMinDepositTest {
         fun `GIVEN selected fee WHEN of THEN minimum priced at that fee for the supply gas`(model: FeeModel) = runTest {
             // Arrange
             val nativeFee = slot<BigDecimal>()
-            coEvery { minAmount(userWalletId, loadedStatus, capture(nativeFee)) } returns BigDecimal("0.05").right()
+            coEvery { minAmount.atFee(userWalletId, loadedStatus, capture(nativeFee)) } returns BigDecimal("0.05").right()
 
             // Act
             val actual = minDeposit.of(userWalletId, currency, model.fee)
@@ -235,7 +235,7 @@ internal class VaultMinDepositTest {
         fun `GIVEN dust above the fee minimum WHEN of with fee THEN dust minimum`() = runTest {
             // Arrange
             every { loadedValue.fiatRate } returns BigDecimal("2")
-            coEvery { minAmount(userWalletId, loadedStatus, any<BigDecimal>()) } returns BigDecimal("0.002").right()
+            coEvery { minAmount.atFee(userWalletId, loadedStatus, any()) } returns BigDecimal("0.002").right()
 
             // Act
             val actual = minDeposit.of(userWalletId, currency, legacyFee)
@@ -248,7 +248,7 @@ internal class VaultMinDepositTest {
         fun `GIVEN use case fails WHEN of with fee THEN null`() = runTest {
             // Arrange
             coEvery {
-                minAmount(userWalletId, loadedStatus, any<BigDecimal>())
+                minAmount.atFee(userWalletId, loadedStatus, any())
             } returns IllegalStateException("no rate").left()
 
             // Act
@@ -268,7 +268,7 @@ internal class VaultMinDepositTest {
 
             // Assert
             assertThat(actual).isNull()
-            coVerify(exactly = 0) { minAmount(any(), any(), any<BigDecimal>()) }
+            coVerify(exactly = 0) { minAmount.atFee(any(), any(), any()) }
         }
 
         @Test

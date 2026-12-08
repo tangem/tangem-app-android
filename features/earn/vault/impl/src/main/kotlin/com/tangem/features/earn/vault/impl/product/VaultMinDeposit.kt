@@ -42,7 +42,7 @@ internal class VaultMinDeposit @Inject constructor(
             TangemLogger.e("Vault minimum deposit unavailable for ${currency.id.value}: fee $fee is not priced")
             return null
         }
-        return minimumOf(userWalletId, currency) { status -> minAmount(userWalletId, status, nativeFee) }
+        return minimumOf(userWalletId, currency) { status -> minAmount.atFee(userWalletId, status, nativeFee) }
     }
 
     private suspend fun minimumOf(

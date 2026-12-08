@@ -163,7 +163,7 @@ class YieldSupplyMinAmountUseCaseTest {
     }
 
     @Test
-    fun `GIVEN picked native fee WHEN invoke THEN minimum in the token at that fee`() = runTest {
+    fun `GIVEN picked native fee WHEN atFee THEN minimum in the token at that fee`() = runTest {
         // Arrange
         val network = createNetwork()
         val nativeCoin = createNativeCoin(network)
@@ -205,7 +205,7 @@ class YieldSupplyMinAmountUseCaseTest {
         )
 
         // Act
-        val result = useCase(userWallet.walletId, tokenStatus, nativeFee = BigDecimal("0.001"))
+        val result = useCase.atFee(userWallet.walletId, tokenStatus, nativeFee = BigDecimal("0.001"))
 
         // Assert
         // 0.001 native * (2 / 0.5) = 0.004 token; * 1.25 / 0.04 = 0.125
