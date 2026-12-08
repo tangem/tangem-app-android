@@ -207,6 +207,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
 
     private suspend fun onActiveOrderExists(request: PayoutRequest, onState: (CompletionState) -> Unit) {
         val active = orders.findActiveOrder(userWalletId = userWalletId, productInstanceId = productInstanceId)
+            .getOrNull()
         val signedDraft = active?.draft?.takeIf(MoonpayWithdrawDraft::isTransferSigned)
         when {
             active == null -> onState(CompletionState.WithdrawalInProgress)
