@@ -1964,7 +1964,10 @@ internal class SwapModel @Inject constructor(
                 )
                 return@launch
             }
-            if (demoModeGuard.blockIfDemo(fromSwapCurrencyStatus.userWallet)) return@launch
+if (demoModeGuard.blockIfDemo(fromSwapCurrencyStatus.userWallet)) {
+                startLoadingQuotesFromLastState()
+                return@launch
+            }
             runCatching(dispatchers.io) {
                 swapInteractor.onSwap(
                     fromSwapCurrencyStatus = fromSwapCurrencyStatus,
