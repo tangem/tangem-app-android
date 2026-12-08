@@ -4,11 +4,21 @@ import android.text.format.DateFormat
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchainsdk.utils.ExcludedBlockchains
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.share.ShareManager
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.marketprice.PriceChangeType
-import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.feedback.SendFeedbackEmailUseCase
+import com.tangem.domain.markets.GetTokenExchangesUseCase
+import com.tangem.domain.markets.GetTokenFullQuotesUseCase
 import com.tangem.domain.markets.GetTokenMarketInfoUseCase
 import com.tangem.domain.markets.GetTokenPriceChartUseCase
 import com.tangem.domain.markets.PreselectedMarketsInterval
@@ -18,8 +28,10 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.news.usecase.GetNewsUseCase
 import com.tangem.domain.settings.usercountry.GetUserCountryUseCase
 import com.tangem.domain.settings.usercountry.models.UserCountryError
+import com.tangem.domain.wallets.usecase.GetWalletsUseCase
+import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
 import com.tangem.features.feed.components.market.details.DefaultMarketsTokenDetailsComponent
-import com.tangem.features.feed.impl.R
+import com.tangem.features.feed.model.market.details.formatter.MarketsDateTimeFormatters
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -35,6 +47,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.joda.time.DateTimeUtils
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -51,15 +64,30 @@ internal class MarketsTokenDetailsModelTest {
     private val getTokenPriceChartUseCase: GetTokenPriceChartUseCase = mockk()
     private val getTokenMarketInfoUseCase: GetTokenMarketInfoUseCase = mockk()
     private val getNewsUseCase: GetNewsUseCase = mockk()
+    private val addToPortfolioManagerFactory: AddToPortfolioManager.Factory = mockk(relaxed = true)
+    private val getTokenFullQuotesUseCase: GetTokenFullQuotesUseCase = mockk()
+    private val getTokenExchangesUseCase: GetTokenExchangesUseCase = mockk()
+    private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk()
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val getUserWalletsUseCase: GetWalletsUseCase = mockk(relaxed = true)
+    private val userWalletsListRepository: UserWalletsListRepository = mockk(relaxed = true)
+    private val excludedBlockchains: ExcludedBlockchains = mockk(relaxed = true)
+    private val urlOpener: UrlOpener = mockk()
+    private val shareManager: ShareManager = mockk()
+    private val router: Router = mockk()
+    private val messageSender: UiMessageSender = mockk()
+    private val callbacks: DefaultMarketsTokenDetailsComponent.Callbacks = mockk(relaxed = true)
 
     @BeforeAll
-    fun mockDateFormat() {
+    fun fixClockAndDateFormat() {
+        DateTimeUtils.setCurrentMillisFixed(NOW)
         mockkStatic(DateFormat::class)
         every { DateFormat.getBestDateTimePattern(any(), any()) } returns "MMM d"
     }
 
     @AfterAll
-    fun unmockDateFormat() {
+    fun restoreClockAndDateFormat() {
+        DateTimeUtils.setCurrentMillisSystem()
         unmockkStatic(DateFormat::class)
     }
 
@@ -71,6 +99,19 @@ internal class MarketsTokenDetailsModelTest {
             getTokenPriceChartUseCase,
             getTokenMarketInfoUseCase,
             getNewsUseCase,
+            addToPortfolioManagerFactory,
+            getTokenFullQuotesUseCase,
+            getTokenExchangesUseCase,
+            sendFeedbackEmailUseCase,
+            analyticsEventHandler,
+            getUserWalletsUseCase,
+            userWalletsListRepository,
+            excludedBlockchains,
+            urlOpener,
+            shareManager,
+            router,
+            messageSender,
+            callbacks,
         )
         every { getSelectedAppCurrencyUseCase() } returns flowOf(APP_CURRENCY.right())
         every { getUserCountryUseCase.invokeSync() } returns UserCountryError.NotSetup.left()
@@ -90,15 +131,17 @@ internal class MarketsTokenDetailsModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(initialState.selectedInterval).isEqualTo(model.expectedInterval)
-        assertThat(initialState.priceChangePercentText).isEqualTo(model.expectedPercentText)
-        assertThat(initialState.priceChangeType).isEqualTo(model.expectedPriceChangeType)
-        assertThat(initialState.dateTimeText == resourceReference(R.string.common_today))
-            .isEqualTo(model.expectedInterval == PriceChangeInterval.H24)
+        val actual = InitialPeriodState(
+            interval = initialState.selectedInterval,
+            percentText = initialState.priceChangePercentText,
+            priceChangeType = initialState.priceChangeType,
+            dateTimeText = initialState.dateTimeText,
+        )
+        assertThat(actual).isEqualTo(model.expected)
         coVerify(exactly = 1) {
             getTokenPriceChartUseCase(
                 appCurrency = any(),
-                interval = model.expectedInterval,
+                interval = model.expected.interval,
                 tokenId = any(),
                 tokenSymbol = any(),
                 preview = any(),
@@ -111,28 +154,31 @@ internal class MarketsTokenDetailsModelTest {
     private fun provideTestModels(): List<IntervalModel> = listOf(
         IntervalModel(
             preselectedInterval = null,
-            expectedInterval = PriceChangeInterval.H24,
-            expectedPercentText = "1.00%",
-            expectedPriceChangeType = PriceChangeType.UP,
+            expected = createExpected(PriceChangeInterval.H24, percentText = "1.00%", PriceChangeType.UP),
         ),
         IntervalModel(
             preselectedInterval = PreselectedMarketsInterval.H24,
-            expectedInterval = PriceChangeInterval.H24,
-            expectedPercentText = "1.00%",
-            expectedPriceChangeType = PriceChangeType.UP,
+            expected = createExpected(PriceChangeInterval.H24, percentText = "1.00%", PriceChangeType.UP),
         ),
         IntervalModel(
             preselectedInterval = PreselectedMarketsInterval.W1,
-            expectedInterval = PriceChangeInterval.WEEK,
-            expectedPercentText = "2.00%",
-            expectedPriceChangeType = PriceChangeType.DOWN,
+            expected = createExpected(PriceChangeInterval.WEEK, percentText = "2.00%", PriceChangeType.DOWN),
         ),
         IntervalModel(
             preselectedInterval = PreselectedMarketsInterval.D30,
-            expectedInterval = PriceChangeInterval.MONTH,
-            expectedPercentText = "3.00%",
-            expectedPriceChangeType = PriceChangeType.UP,
+            expected = createExpected(PriceChangeInterval.MONTH, percentText = "3.00%", PriceChangeType.UP),
         ),
+    )
+
+    private fun createExpected(
+        interval: PriceChangeInterval,
+        percentText: String,
+        priceChangeType: PriceChangeType,
+    ) = InitialPeriodState(
+        interval = interval,
+        percentText = percentText,
+        priceChangeType = priceChangeType,
+        dateTimeText = MarketsDateTimeFormatters.getDefaultDateTimeString(interval = interval, currentTimestamp = NOW),
     )
 
     private fun TestScope.createModel(preselectedInterval: PreselectedMarketsInterval?) = MarketsTokenDetailsModel(
@@ -157,35 +203,41 @@ internal class MarketsTokenDetailsModelTest {
                 shouldShowPortfolio = false,
                 isTokenSummaryEnabled = false,
                 analyticsParams = null,
-                callbacks = mockk(relaxed = true),
+                callbacks = callbacks,
                 preselectedInterval = preselectedInterval,
             ),
         ),
-        addToPortfolioManagerFactory = mockk(relaxed = true),
+        addToPortfolioManagerFactory = addToPortfolioManagerFactory,
         getTokenPriceChartUseCase = getTokenPriceChartUseCase,
         getTokenMarketInfoUseCase = getTokenMarketInfoUseCase,
-        getTokenFullQuotesUseCase = mockk(),
-        getTokenExchangesUseCase = mockk(),
-        sendFeedbackEmailUseCase = mockk(),
-        analyticsEventHandler = mockk(relaxed = true),
-        getUserWalletsUseCase = mockk(relaxed = true),
-        userWalletsListRepository = mockk(relaxed = true),
-        excludedBlockchains = mockk(relaxed = true),
-        urlOpener = mockk(),
+        getTokenFullQuotesUseCase = getTokenFullQuotesUseCase,
+        getTokenExchangesUseCase = getTokenExchangesUseCase,
+        sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
+        analyticsEventHandler = analyticsEventHandler,
+        getUserWalletsUseCase = getUserWalletsUseCase,
+        userWalletsListRepository = userWalletsListRepository,
+        excludedBlockchains = excludedBlockchains,
+        urlOpener = urlOpener,
         getNewsUseCase = getNewsUseCase,
-        shareManager = mockk(),
-        router = mockk(),
-        messageSender = mockk(),
+        shareManager = shareManager,
+        router = router,
+        messageSender = messageSender,
     )
 
     internal data class IntervalModel(
         val preselectedInterval: PreselectedMarketsInterval?,
-        val expectedInterval: PriceChangeInterval,
-        val expectedPercentText: String,
-        val expectedPriceChangeType: PriceChangeType,
+        val expected: InitialPeriodState,
+    )
+
+    internal data class InitialPeriodState(
+        val interval: PriceChangeInterval,
+        val percentText: String?,
+        val priceChangeType: PriceChangeType,
+        val dateTimeText: TextReference,
     )
 
     private companion object {
         val APP_CURRENCY = AppCurrency.Default
+        const val NOW = 1_765_195_200_000L
     }
 }
