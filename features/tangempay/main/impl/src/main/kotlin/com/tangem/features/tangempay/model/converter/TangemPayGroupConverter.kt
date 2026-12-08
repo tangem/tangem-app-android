@@ -102,8 +102,11 @@ internal class TangemPayGroupConverter(
 
     private fun TangemPayMainUM.isActionRequired(): Boolean = this is TangemPayMainUM.Content && isActionRequired
 
-    private fun MoneyAccountStatusValue.isActionRequired(): Boolean =
-        this is MoneyAccountStatusValue.Account.Active && isKycAdditionalInfoRequired
+    private fun MoneyAccountStatusValue.isActionRequired(): Boolean = when (this) {
+        is MoneyAccountStatusValue.Account.Active -> isKycAdditionalInfoRequired
+        is MoneyAccountStatusValue.Onboarding.ActionRequired -> true
+        else -> false
+    }
 
     private fun PaymentAccountStatusValue.isRefreshing(): Boolean =
         this is PaymentAccountStatusValue.Loading || source == StatusSource.CACHE

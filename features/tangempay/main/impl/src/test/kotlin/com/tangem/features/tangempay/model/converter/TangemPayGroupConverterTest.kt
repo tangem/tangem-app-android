@@ -216,6 +216,46 @@ internal class TangemPayGroupConverterTest {
         )
     }
 
+    @ParameterizedTest
+    @MethodSource("provideOnboardingActions")
+    fun `GIVEN eur onboarding requires action WHEN convert THEN group action required`(
+        action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action,
+    ) {
+        // Arrange
+        val converter = converter(expandedAccounts = emptySet())
+
+        // Act
+        val result = converter.convert(
+            paymentStatus = paymentStatus(loadedValue(balance = BigDecimal("1545.35"))),
+            moneyStatuses = listOf(
+                moneyStatus(activeValue(balance = BigDecimal("340.00"))),
+                moneyStatus(value = onboardingActionRequiredValue(action), currency = MoneyAccountCurrency.EUR),
+            ),
+            tangemPayMainUM = tangemPayContent(isActionRequired = false),
+        ) as TangemPayGroupUM.Content
+
+        // Assert
+        assertThat(result).isEqualTo(
+            expectedContent(
+                balance = usd(BigDecimal("1885.35")),
+                isBalanceFlickering = false,
+                isExpanded = false,
+                onClick = result.onClick,
+                isActionRequired = true,
+                accountsCount = 3,
+            ),
+        )
+    }
+
+    private fun provideOnboardingActions() = listOf(
+        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(termsDocuments = emptyList()),
+        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification(
+            verificationUrl = "https://verification.url",
+        ),
+        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
+        MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc,
+    )
+
     @Test
     fun `GIVEN usd and eur not started WHEN convert THEN three accounts counted and pay balance shown`() {
         // Arrange
@@ -448,6 +488,14 @@ internal class TangemPayGroupConverterTest {
         isPaymentAccountIssuing = false,
         isKycAdditionalInfoRequired = false,
     )
+
+    private fun onboardingActionRequiredValue(action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action) =
+        MoneyAccountStatusValue.Onboarding.ActionRequired(
+            source = StatusSource.ACTUAL,
+            customerId = "customer",
+            orderId = "order",
+            action = action,
+        )
 
     private fun notStartedValue() =
         MoneyAccountStatusValue.Onboarding.NotStarted(source = StatusSource.ACTUAL, customerId = "customer")
