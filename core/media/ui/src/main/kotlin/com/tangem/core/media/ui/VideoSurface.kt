@@ -1,6 +1,7 @@
 package com.tangem.core.media.ui
 
 import android.view.SurfaceView
+import android.view.TextureView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
@@ -18,12 +19,14 @@ import kotlin.math.roundToInt
 /**
  * A video filling its bounds like [ContentScale.Crop], covered by [poster] until its first frame is on screen.
  *
+ * @param type   [VideoSurfaceType.TextureView] for a video inside moving or fading content
  * @param poster stays for good if the video fails before its first frame; ideally that frame itself
  */
 @Composable
 fun VideoSurface(
     state: VideoSurfaceState,
     modifier: Modifier = Modifier,
+    type: VideoSurfaceType = VideoSurfaceType.SurfaceView,
     poster: @Composable BoxScope.() -> Unit = {},
 ) {
     val frameSize = state.frameSize
@@ -34,11 +37,13 @@ fun VideoSurface(
             AndroidView(
                 modifier = Modifier.coverSize(aspectRatio = frameSize.aspectRatio),
                 factory = { context ->
-                    SurfaceView(context).also { surfaceView ->
-                        // A layout pass must not resize the surface under the decoder ([REDACTED_TASK_KEY]).
-                        surfaceView.holder.setFixedSize(frameSize.width, frameSize.height)
-                        state.onAvailable(surfaceView)
-                    }
+                    when (type) {
+                        VideoSurfaceType.SurfaceView -> SurfaceView(context).also { surfaceView ->
+                            // A layout pass must not resize the surface under the decoder ([REDACTED_TASK_KEY]).
+                            surfaceView.holder.setFixedSize(frameSize.width, frameSize.height)
+                        }
+                        VideoSurfaceType.TextureView -> TextureView(context)
+                    }.also(state.onAvailable)
                 },
                 onRelease = state.onRelease,
             )
@@ -51,6 +56,14 @@ fun VideoSurface(
             content = poster,
         )
     }
+}
+
+enum class VideoSurfaceType {
+    /** Cheapest, but a hole in the window: it ignores the alpha, transforms and clip of the content around it. */
+    SurfaceView,
+
+    /** Composed like any other view, so it moves, fades and clips with the content around it. */
+    TextureView,
 }
 
 /** In the frame's own shape: some vendor decoders ignore media3's crop and stretch the frame to the surface. */
