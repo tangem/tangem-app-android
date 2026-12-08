@@ -631,6 +631,7 @@ internal class PolymarketSoccerModelTest {
                     userWalletId = wallet,
                     positionId = HOME_POSITION,
                     marketId = "left",
+                    outcomePresentation = HOME_PICK,
                     orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                 ),
             )
@@ -641,6 +642,7 @@ internal class PolymarketSoccerModelTest {
                         userWalletId = wallet,
                         positionId = HOME_POSITION,
                         marketId = "left",
+                        outcomePresentation = HOME_PICK,
                         orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                     ),
                 )
@@ -673,6 +675,7 @@ internal class PolymarketSoccerModelTest {
                         userWalletId = wallet,
                         positionId = HOME_POSITION,
                         marketId = "left",
+                        outcomePresentation = HOME_PICK,
                         orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                     ),
                 )
@@ -778,6 +781,7 @@ internal class PolymarketSoccerModelTest {
                         userWalletId = wallet,
                         positionId = HOME_POSITION,
                         marketId = "left",
+                        outcomePresentation = HOME_PICK,
                         orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                     ),
                 )
@@ -807,6 +811,7 @@ internal class PolymarketSoccerModelTest {
                         userWalletId = wallet,
                         positionId = HOME_POSITION,
                         marketId = "left",
+                        outcomePresentation = HOME_PICK,
                         orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                     ),
                 )
