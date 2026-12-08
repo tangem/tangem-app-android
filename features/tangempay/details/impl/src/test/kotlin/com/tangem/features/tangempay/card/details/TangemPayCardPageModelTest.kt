@@ -141,6 +141,20 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
     }
 
     @Test
+    fun `GIVEN actual card status WHEN it arrives THEN Google Wallet controller gets all wallet cards`() = runTest {
+        // Arrange
+        val model = createModel()
+
+        // Act
+        statusFlow.emit(paymentStatus)
+        runCurrent()
+
+        // Assert
+        verify { googleWalletController.updateCards(listOf(firstCard, secondCard)) }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN details shown WHEN pager moves to another card THEN details row is enabled`() = runTest {
         // Arrange
         val model = createModel()
@@ -437,15 +451,15 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         }
 
         @Test
-        fun `GIVEN actual card status WHEN model created THEN controller gets the card and its frozen state`() =
+        fun `GIVEN actual card status WHEN model created THEN controller gets the frozen state before the card`() =
             runTest {
                 // Act
                 val pageModel = createModel()
 
                 // Assert
                 verifyOrder {
-                    googleWalletController.selectCard(firstCard)
                     googleWalletController.updateFrozenState(firstCard.frozenState)
+                    googleWalletController.selectCard(firstCard)
                 }
                 pageModel.onDestroy()
             }

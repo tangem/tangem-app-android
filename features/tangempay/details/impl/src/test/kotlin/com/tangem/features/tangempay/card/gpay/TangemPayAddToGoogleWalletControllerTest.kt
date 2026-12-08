@@ -244,6 +244,125 @@ internal class TangemPayAddToGoogleWalletControllerTest {
     }
 
     @Nested
+    inner class CardSwitching {
+
+        @Test
+        fun `GIVEN card checked before WHEN it is selected again THEN its entry shown without a new check`() =
+            runTest {
+                // Arrange
+                coEvery { provisioner.getCardStatus(OTHER_LAST_FOUR_DIGITS) } coAnswers { awaitCancellation() }
+                val controller = createCheckedController()
+                controller.selectCard(card = otherAddableCard())
+                runCurrent()
+
+                // Act
+                controller.selectCard(card = addableCard())
+
+                // Assert
+                assertThat(controller.entry.value).isEqualTo(BUTTON)
+                coVerify(exactly = 1) { provisioner.getCardStatus(LAST_FOUR_DIGITS) }
+            }
+
+        @Test
+        fun `GIVEN wallet cards checked up front WHEN another card selected THEN its entry shown at once`() =
+            runTest {
+                // Arrange
+                coEvery { provisioner.getCardStatus(OTHER_LAST_FOUR_DIGITS) } returns CardStatus.Added
+                val controller = createController()
+                controller.updateCards(cards = listOf(addableCard(), otherAddableCard()))
+                controller.show(card = addableCard())
+                runCurrent()
+
+                // Act
+                controller.selectCard(card = otherAddableCard())
+
+                // Assert
+                assertThat(controller.entry.value).isEqualTo(Entry.Added)
+                coVerify(exactly = 1) { provisioner.getCardStatus(OTHER_LAST_FOUR_DIGITS) }
+            }
+
+        @Test
+        fun `GIVEN another card being checked up front WHEN unchecked card selected THEN it is checked first`() =
+            runTest {
+                // Arrange
+                coEvery { provisioner.getCardStatus(LAST_FOUR_DIGITS) } coAnswers { awaitCancellation() }
+                coEvery { provisioner.getCardStatus(OTHER_LAST_FOUR_DIGITS) } returns CardStatus.Added
+                val controller = createController()
+                controller.updateFrozenState(TangemPayCardFrozenState.Unfrozen)
+                controller.updateCards(cards = listOf(addableCard(), otherAddableCard()))
+                runCurrent()
+
+                // Act
+                controller.selectCard(card = otherAddableCard())
+                runCurrent()
+
+                // Assert
+                assertThat(controller.entry.value).isEqualTo(Entry.Added)
+            }
+
+        @Test
+        fun `GIVEN known wallet status WHEN re-check fails THEN known entry kept`() = runTest {
+            // Arrange
+            coEvery { provisioner.getCardStatus(any()) } returns CardStatus.Added
+            val controller = createStartedController()
+            coEvery { provisioner.getCardStatus(any()) } returns CardStatus.Unknown
+
+            // Act
+            walletChanges.tryEmit(Unit)
+            runCurrent()
+
+            // Assert
+            assertThat(controller.entry.value).isEqualTo(Entry.Added)
+            coVerify(exactly = 3) { provisioner.getCardStatus(LAST_FOUR_DIGITS) }
+        }
+
+        @Test
+        fun `GIVEN wallet changed WHEN card seen before selected THEN last entry shown and status re-checked`() =
+            runTest {
+                // Arrange
+                val controller = createController()
+                controller.updateCards(cards = listOf(addableCard(), otherAddableCard()))
+                controller.show(card = addableCard())
+                controller.onStart()
+                runCurrent()
+                walletChanges.tryEmit(Unit)
+                runCurrent()
+                coEvery { provisioner.getCardStatus(OTHER_LAST_FOUR_DIGITS) } coAnswers { awaitCancellation() }
+
+                // Act
+                controller.selectCard(card = otherAddableCard())
+                runCurrent()
+
+                // Assert
+                assertThat(controller.entry.value).isEqualTo(BUTTON)
+                coVerify(exactly = 2) { provisioner.getCardStatus(OTHER_LAST_FOUR_DIGITS) }
+            }
+
+        @Test
+        fun `GIVEN card added after another card selected WHEN it is selected again THEN added status shown`() =
+            runTest {
+                // Arrange
+                val addResult = CompletableDeferred<AddResult>()
+                coEvery { provisioner.addCard(any()) } coAnswers { addResult.await() }
+                val controller = createStartedController()
+                controller.onAddClick()
+                runCurrent()
+                controller.selectCard(card = otherAddableCard())
+                runCurrent()
+                addResult.complete(AddResult.Added)
+                runCurrent()
+                coEvery { provisioner.getCardStatus(LAST_FOUR_DIGITS) } coAnswers { awaitCancellation() }
+
+                // Act
+                controller.selectCard(card = addableCard())
+
+                // Assert
+                assertThat(controller.entry.value).isEqualTo(Entry.Added)
+            }
+
+    }
+
+    @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Experiment {
 
@@ -430,6 +549,7 @@ internal class TangemPayAddToGoogleWalletControllerTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class AddCard {
 
         @Test
@@ -537,6 +657,51 @@ internal class TangemPayAddToGoogleWalletControllerTest {
             assertThat(controller.entry.value).isEqualTo(Entry.Button(isLoading = true))
             coVerify(exactly = 1) { cardDetailsRepository.getProvisioningData(any(), any()) }
             coVerify(exactly = 1) { provisioner.addCard(any()) }
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN card being added WHEN cards switched THEN only that card's button is loading`(
+            model: AddingCardSwitchModel,
+        ) = runTest {
+            // Arrange
+            coEvery { provisioner.addCard(any()) } coAnswers { awaitCancellation() }
+            val controller = createStartedController()
+            controller.onAddClick()
+            runCurrent()
+
+            // Act
+            controller.selectCard(card = otherAddableCard())
+            runCurrent()
+            if (model.isAddedCardSelectedBack) controller.selectCard(card = addableCard())
+
+            // Assert
+            assertThat(controller.entry.value).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            AddingCardSwitchModel(isAddedCardSelectedBack = false, expected = BUTTON),
+            AddingCardSwitchModel(isAddedCardSelectedBack = true, expected = Entry.Button(isLoading = true)),
+        )
+
+        @Test
+        fun `GIVEN card being added WHEN another card's button clicked THEN tap ignored`() = runTest {
+            // Arrange
+            coEvery { provisioner.addCard(any()) } coAnswers { awaitCancellation() }
+            val controller = createStartedController()
+            controller.onAddClick()
+            runCurrent()
+            controller.selectCard(card = otherAddableCard())
+            runCurrent()
+
+            // Act
+            controller.onAddClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { cardDetailsRepository.getProvisioningData(any(), any()) }
+            coVerify(exactly = 1) { provisioner.addCard(any()) }
+            verify(exactly = 1) { analytics.send(ofType<TangemPayAnalyticsEvents.AddToWalletClicked>()) }
         }
 
         @Test
@@ -832,6 +997,8 @@ internal class TangemPayAddToGoogleWalletControllerTest {
 
     internal enum class StatusRecheck { WALLET_CHANGED, SCREEN_RESTARTED }
 
+    internal data class AddingCardSwitchModel(val isAddedCardSelectedBack: Boolean, val expected: Entry)
+
     internal data class ExperimentModel(val variant: String, val expected: Entry, val expectedStatusChecks: Int)
 
     internal data class DisabledModel(
@@ -906,5 +1073,7 @@ internal class TangemPayAddToGoogleWalletControllerTest {
             cardStatus = cardStatus,
             displayName = displayName,
         )
+
+        fun otherAddableCard(): TangemPayCard = addableCard(id = OTHER_CARD_ID, lastDigits = OTHER_LAST_FOUR_DIGITS)
     }
 }
