@@ -248,12 +248,17 @@ internal class PolymarketSoccerModel @Inject constructor(
     private fun cashOut(bet: PolymarketBetUM) {
         val loaded = event ?: return
         val market = loaded.findMarket(bet.marketId) ?: return
+        val betPresentation = matchPickPresentation(title = bet.outcome, accent = bet.accent)
         orders.cashOut(
             eventTitle = loaded.title,
             held = positions.state.value,
             assetId = bet.assetId,
             market = market,
-            outcomePresentation = matchPickPresentation(title = bet.outcome, accent = bet.accent),
+            outcomePresentation = if (betPresentation.title != null) {
+                betPresentation
+            } else {
+                loaded.resolveMatchPick(marketId = bet.marketId, assetId = bet.assetId) ?: betPresentation
+            },
         )
     }
 

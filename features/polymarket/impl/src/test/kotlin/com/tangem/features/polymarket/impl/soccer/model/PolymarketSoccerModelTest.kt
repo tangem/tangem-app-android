@@ -29,6 +29,7 @@ import com.tangem.domain.polymarket.model.PolymarketHistoryToken
 import com.tangem.domain.polymarket.model.PolymarketPricePoint
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
+import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PredictionPriceError
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
@@ -758,6 +759,61 @@ internal class PolymarketSoccerModelTest {
                     orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
                 ),
             )
+        }
+
+    @Test
+    fun `GIVEN a held spread outcome with blank button label WHEN cashed out THEN keeps signed spread line`() =
+        runTest {
+            // Arrange
+            val base = soccerPickerCard()
+            val content = base.content as PolymarketSoccerCard.Content.SidePicker
+            val card = base.copy(
+                markets = base.markets.map { market ->
+                    market.copy(
+                        conditionId = "condition-${market.id}",
+                        volume = null,
+                        outcomes = market.outcomes.map { outcome ->
+                            if (outcome.assetId == AWAY_SPREAD_POSITION.assetId) {
+                                outcome.copy(title = "Away")
+                            } else {
+                                outcome
+                            }
+                        },
+                    )
+                },
+                content = content.copy(
+                    positions = content.positions.map { position ->
+                        position.copy(buttons = position.buttons.map { it.copy(label = " ") })
+                    },
+                ),
+            )
+            coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
+            heldPositions.value = PolymarketHeldPositions(
+                shares = mapOf(AWAY_SPREAD_POSITION to createHeldShares(AWAY_SPREAD_POSITION)),
+            )
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.onCashOutClick(content().cards.single().bets.single())
+            model.onDestroy()
+
+            // Assert
+            verify {
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = AWAY_SPREAD_POSITION,
+                        marketId = "p1",
+                        outcomePresentation = PolymarketOutcomePresentation(
+                            title = stringReference("Away -1.5"),
+                            accent = PolymarketOutcomeAccent.Error,
+                        ),
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    ),
+                )
+            }
         }
 
     @Test
