@@ -117,7 +117,7 @@ internal class CollectiblesDeepLinkHandlerTest {
     }
 
     @Test
-    fun `GIVEN a choice between wallets WHEN handled THEN the selector lists multi-currency wallets and offers only the enterable ones`() = runTest {
+    fun `GIVEN a choice between wallets WHEN handled THEN the selector offers only the enterable wallets`() = runTest {
         // Arrange
         val request = slot<PortfolioSelectorRequester.Request>()
         coEvery { getCollectiblesEntryUseCase(null) } returns
@@ -130,7 +130,7 @@ internal class CollectiblesDeepLinkHandlerTest {
 
         // Assert
         val account: AccountStatus = mockk()
-        assertThat(request.captured.fetcherMode).isEqualTo(PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true))
+        assertThat(request.captured.fetcherMode).isEqualTo(PortfolioFetcher.Mode.Wallets(walletIds = setOf(WALLET_B)))
         assertThat(request.captured.settings)
             .isEqualTo(PortfolioSelectorComponent.Settings(isWalletSelectionOnly = true, isDs3Modal = true))
         assertThat(request.captured.isEnabled(wallet(WALLET_A), account)).isFalse()

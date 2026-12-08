@@ -77,7 +77,7 @@ internal class CollectiblesBlockModel @Inject constructor(
     /** Lazy: reading every wallet's balances is only worth it once the chooser is actually opened. */
     val portfolioFetcher: PortfolioFetcher by lazy {
         portfolioFetcherFactory.create(
-            mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true),
+            mode = PortfolioFetcher.Mode.Wallets(walletIds = emptySet()),
             scope = modelScope,
         )
     }
@@ -124,6 +124,7 @@ internal class CollectiblesBlockModel @Inject constructor(
         .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = true)
 
     private fun showWalletSelector(enterable: Set<UserWalletId>) {
+        portfolioFetcher.updateMode(PortfolioFetcher.Mode.Wallets(walletIds = enterable))
         portfolioSelectorController.isEnabled.value = { wallet, _ -> wallet.walletId in enterable }
         portfolioSelectorController.selectAccount(accountId = null)
         observeWalletSelection()

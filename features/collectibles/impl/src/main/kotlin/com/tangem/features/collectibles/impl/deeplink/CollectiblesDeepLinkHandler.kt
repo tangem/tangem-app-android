@@ -62,7 +62,7 @@ internal class CollectiblesDeepLinkHandler @Inject constructor(
 
     private suspend fun pickWallet(enterable: Set<UserWalletId>): UserWalletId? {
         val request = PortfolioSelectorRequester.Request(
-            fetcherMode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true),
+            fetcherMode = PortfolioFetcher.Mode.Wallets(walletIds = enterable),
             settings = PortfolioSelectorComponent.Settings(isWalletSelectionOnly = true, isDs3Modal = true),
             isEnabled = { wallet, _ -> wallet.walletId in enterable },
         )

@@ -45,11 +45,11 @@ internal class CollectiblesBlockModelTest {
     private val portfolioSelectorController: PortfolioSelectorController = mockk(relaxed = true)
     private val portfolioFetcher: PortfolioFetcher = mockk(relaxed = true)
     private val portfolioFetcherFactory: PortfolioFetcher.Factory = mockk()
+    private val isEnabledPredicate = MutableStateFlow<(UserWallet, AccountStatus) -> Boolean> { _, _ -> true }
     private val collectiblesOwnerDeriver: CollectiblesOwnerDeriver = mockk()
     private val featureToggles: CollectiblesFeatureToggles = mockk()
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier = mockk()
     private val collectiblesAccountRepository: CollectiblesAccountRepository = mockk(relaxed = true)
-    private val isEnabledPredicate = MutableStateFlow<(UserWallet, AccountStatus) -> Boolean> { _, _ -> true }
 
     private lateinit var selection: MutableStateFlow<Pair<UserWallet, AccountStatus.CryptoPortfolio>?>
 
@@ -76,6 +76,7 @@ internal class CollectiblesBlockModelTest {
         every { featureToggles.isCollectiblesEnabled } returns true
         every { collectiblesOwnerDeriver.canDeriveOwner(any()) } returns true
         every { portfolioFetcherFactory.create(any(), any()) } returns portfolioFetcher
+        every { portfolioSelectorController.isEnabled } returns isEnabledPredicate
         selection = MutableStateFlow(null)
         every { portfolioSelectorController.selectedAccountWithData(any()) } returns selection
         // the real controller clears its pick, and the model relies on that to see the next one
@@ -83,7 +84,6 @@ internal class CollectiblesBlockModelTest {
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(walletA, walletB))
         every { collectiblesAccountStatusSupplier(any<UserWalletId>()) } returns
             flowOf(CollectiblesAccountStatusValue.NotOnboarded)
-        every { portfolioSelectorController.isEnabled } returns isEnabledPredicate
         every { collectiblesAccountRepository.getStatus(any()) } returns flowOf(null)
     }
 
@@ -392,7 +392,7 @@ internal class CollectiblesBlockModelTest {
         }
 
     @Test
-    fun `GIVEN a wallet awaits the address sync WHEN the selector is shown THEN that wallet is disabled`() = runTest {
+    fun `GIVEN a wallet awaits the address sync WHEN the selector is shown THEN it is not listed`() = runTest {
         // Arrange
         coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(walletA, walletB, walletC)
         every { collectiblesAccountStatusSupplier(walletAId) } returns
@@ -404,6 +404,9 @@ internal class CollectiblesBlockModelTest {
         advanceUntilIdle()
 
         // Assert
+        verify(exactly = 1) {
+            portfolioFetcher.updateMode(PortfolioFetcher.Mode.Wallets(walletIds = setOf(walletBId, walletCId)))
+        }
         val isEnabled = isEnabledPredicate.value
         assertThat(isEnabled(walletA, accountStatus)).isFalse()
         assertThat(isEnabled(walletB, accountStatus)).isTrue()
@@ -441,7 +444,7 @@ internal class CollectiblesBlockModelTest {
         }
 
     @Test
-    fun `GIVEN the model WHEN the selector reads the wallets THEN only multi-currency wallets are listed`() = runTest {
+    fun `GIVEN the model WHEN the selector reads the wallets before the tap THEN no wallet is listed`() = runTest {
         // Arrange
         val model = createModel(testScope = this)
 
@@ -450,7 +453,7 @@ internal class CollectiblesBlockModelTest {
 
         // Assert
         verify(exactly = 1) {
-            portfolioFetcherFactory.create(mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true), scope = any())
+            portfolioFetcherFactory.create(mode = PortfolioFetcher.Mode.Wallets(walletIds = emptySet()), scope = any())
         }
         model.onDestroy()
     }
@@ -493,6 +496,58 @@ internal class CollectiblesBlockModelTest {
         // Assert
         assertThat(hidden).isFalse()
         assertThat(model.isVisible.value).isTrue()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN only a locked wallet WHEN it gets unlocked THEN the block appears`() = runTest {
+        // Arrange
+        val wallets = MutableStateFlow<List<UserWallet>?>(listOf(mockWallet(id = walletAId, isLocked = true)))
+        every { userWalletsListRepository.userWallets } returns wallets
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val hidden = model.isVisible.value
+
+        // Act
+        wallets.value = listOf(walletA)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(hidden).isFalse()
+        assertThat(model.isVisible.value).isTrue()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the only eligible wallet WHEN it is deleted THEN the block disappears`() = runTest {
+        // Arrange
+        val wallets = MutableStateFlow<List<UserWallet>?>(listOf(walletA, lockedWallet))
+        every { userWalletsListRepository.userWallets } returns wallets
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val shown = model.isVisible.value
+
+        // Act
+        wallets.value = listOf(lockedWallet)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(shown).isTrue()
+        assertThat(model.isVisible.value).isFalse()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the wallet list is not loaded WHEN the model is created THEN the block is hidden`() = runTest {
+        // Arrange
+        every { userWalletsListRepository.userWallets } returns MutableStateFlow<List<UserWallet>?>(null)
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.isVisible.value).isFalse()
         model.onDestroy()
     }
 
