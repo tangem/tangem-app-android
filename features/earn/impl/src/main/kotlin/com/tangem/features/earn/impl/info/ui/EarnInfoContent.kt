@@ -275,6 +275,14 @@ private fun BalanceBlock(state: EarnInfoUM) {
             color = TangemTheme.colors3.text.secondary,
             textAlign = TextAlign.Center,
         )
+        state.lastUpdate?.let { lastUpdate ->
+            Text(
+                text = lastUpdate.resolveReference(),
+                style = TangemTheme.typography3.caption.medium,
+                color = TangemTheme.colors3.text.tertiary,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

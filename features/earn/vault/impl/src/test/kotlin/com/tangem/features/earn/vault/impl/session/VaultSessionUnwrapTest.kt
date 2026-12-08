@@ -194,7 +194,7 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
             EarnSigningStep.Sent(ref),
             EarnSigningStep.Done(ref, vaultUnwrappingResult(held, currency)),
         ).inOrder()
-        coVerify(exactly = 1) { vaultFetcher(any()) }
+        coVerify(exactly = 0) { vaultFetcher(any()) }
         verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
 

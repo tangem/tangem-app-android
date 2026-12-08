@@ -218,7 +218,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             )
             awaitComplete()
         }
-        coVerify(exactly = 1) { vaultFetcher(any()) }
+        coVerify(exactly = 0) { vaultFetcher(any()) }
     }
 
     @Test
@@ -559,6 +559,15 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         // Assert
         assertThat(actual).isEqualTo(Either.Left(GetFeeError.UnknownError))
         coVerify(exactly = 1) { transactions.prepareDeposit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN deposit WHEN max amount THEN positions not refreshed`() = runTest {
+        // Act
+        createSession().maxAmount(deposit)
+
+        // Assert
+        coVerify(exactly = 0) { vaultFetcher(any()) }
     }
 
     private suspend fun verifiedPlan(session: VaultSession): VerifiedPlan {
