@@ -15,18 +15,6 @@ internal sealed class WalletEvent {
 
     data object CopyAddress : WalletEvent()
 
-    data class DemonstrateWalletsScrollPreview(val direction: Direction) : WalletEvent() {
-
-        enum class Direction {
-
-            /** 1 -> 2 */
-            LEFT,
-
-            /** 1 <- 2 */
-            RIGHT,
-        }
-    }
-
     data class RequestPushPermissions(
         val onAllow: () -> Unit,
         val onDeny: () -> Unit,

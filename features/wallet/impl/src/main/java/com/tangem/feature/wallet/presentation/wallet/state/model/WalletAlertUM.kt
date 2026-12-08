@@ -55,13 +55,6 @@ internal object WalletAlertUM {
         )
     }
 
-    fun insufficientTokensCountForSwapping(): DialogMessage {
-        return DialogMessage(
-            title = resourceReference(R.string.action_buttons_swap_no_tokens_added_alert_title),
-            message = resourceReference(R.string.action_buttons_swap_no_tokens_added_alert_message),
-        )
-    }
-
     fun qrCodeUnrecognized(): DialogMessage {
         return DialogMessage(
             title = resourceReference(R.string.qr_scanner_error_unrecognized_title),

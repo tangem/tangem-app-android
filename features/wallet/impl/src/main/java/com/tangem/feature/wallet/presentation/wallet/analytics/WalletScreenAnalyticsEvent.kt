@@ -152,13 +152,7 @@ sealed class WalletScreenAnalyticsEvent {
 
         class NotePromoButton : MainScreen(event = "Note Promo Button")
 
-        class UnlockAllWithBiometrics : MainScreen(event = "Button - Unlock All With Biometrics")
-
-        class UnlockWithCardScan : MainScreen(event = "Button - Unlock With Card Scan")
-
         class EditWalletTapped : MainScreen(event = "Button - Edit Wallet Tapped")
-
-        class DeleteWalletTapped : MainScreen(event = "Button - Delete Wallet Tapped")
 
         class NoticeUnrecognizedQr : MainScreen(
             event = "Notice - Unrecognized QR",
