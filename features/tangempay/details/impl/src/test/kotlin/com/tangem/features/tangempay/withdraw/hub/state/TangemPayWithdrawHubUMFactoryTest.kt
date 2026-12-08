@@ -394,20 +394,6 @@ internal class TangemPayWithdrawHubUMFactoryTest {
     }
 
     @ParameterizedTest
-    @MethodSource("provideSourceModels")
-    fun `GIVEN source account with nothing to withdraw WHEN create THEN bank section unavailable for its balance`(
-        model: SourceModel,
-    ) {
-        // Act
-        val actual = create(options = OptionsState.NothingToWithdraw, sourceAccount = model.sourceAccount)
-
-        // Assert
-        val bankSection = actual.bankSection as BankSectionUM.Content
-        assertThat(bankSection.isAvailable to bankSection.unavailableSubtitle)
-            .isEqualTo(false to resourceReference(R.string.common_insufficient_balance))
-    }
-
-    @ParameterizedTest
     @MethodSource("provideUnavailableClickModels")
     fun `GIVEN source account WHEN create THEN only the EUR bank section explains itself on tap`(
         model: UnavailableClickModel,
@@ -440,22 +426,6 @@ internal class TangemPayWithdrawHubUMFactoryTest {
             name = "payment account",
             sourceAccount = BankWithdrawSourceAccount.Payment(USER_WALLET_ID),
             options = OptionsState.Unavailable,
-            expected = null,
-        ),
-        UnavailableClickModel(
-            name = "EUR account with nothing to withdraw",
-            sourceAccount = EUR_ACCOUNT,
-            options = OptionsState.NothingToWithdraw,
-            expected = onUnavailableBankClick,
-        ),
-        UnavailableClickModel(
-            name = "USD money account with nothing to withdraw",
-            sourceAccount = BankWithdrawSourceAccount.Money(
-                userWalletId = USER_WALLET_ID,
-                productInstanceId = "instance-1",
-                currency = MoneyAccountCurrency.USD,
-            ),
-            options = OptionsState.NothingToWithdraw,
             expected = null,
         ),
     )

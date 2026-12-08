@@ -17,14 +17,8 @@ internal sealed interface OptionsState {
 
     data object NotOffered : OptionsState
 
-    /**
-     * The off-ramp is out of reach: the request failed, no rail is offered, no held token is accepted, or the balance
-     * is unknown.
-     */
+    /** The off-ramp is out of reach: the request failed, no rail is offered, or no held token is accepted. */
     data object Unavailable : OptionsState
-
-    /** The off-ramp would take the account, but it holds nothing to withdraw. */
-    data object NothingToWithdraw : OptionsState
 
     data class Ready(val options: BankWithdrawOptions) : OptionsState
 }

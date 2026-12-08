@@ -5,6 +5,7 @@ import com.tangem.domain.tangempay.model.AmountLimits
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
+import com.tangem.utils.extensions.isPositive
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import java.util.Currency
@@ -17,12 +18,12 @@ internal object BankWithdrawOptionsFactory {
     private val EUR_ACCOUNT_DEFAULT_MIN_AMOUNT = BigDecimal("10.00")
 
     /**
-     * [BankWithdrawAvailability.Unavailable] when the off-ramp offers no rail the account can take — SEPA for the EUR
-     * account; a fixed-fee ACH or wire rail, or SPEI where [isSpeiOffered], for the others — neither the account nor
-     * the rail names a currency the platform knows, or the account holds none of the tokens the off-ramp accepts.
+     * Null when a bank withdrawal cannot start: the off-ramp offers no rail the account can take — SEPA for the EUR
+     * account; a fixed-fee ACH or wire rail, or SPEI where [isSpeiOffered], for the others — the account holds none
+     * of the tokens it accepts, or neither the account nor the rail names a currency the platform knows.
      *
-     * [sources] are the tokens the account holds a positive balance of, so an empty list means there is nothing to
-     * withdraw: a caller that cannot tell the balances does not call this.
+     * An empty account still gets options, so the amount step can report the shortage; once an accepted token holds a
+     * balance, the tokens without one are left out.
      */
     fun create(
         destinations: List<OfframpDestination>,
@@ -31,24 +32,26 @@ internal object BankWithdrawOptionsFactory {
         isLimitedPerRail: Boolean,
         isSpeiOffered: Boolean,
         isEurAccount: Boolean = false,
-    ): BankWithdrawAvailability {
+    ): BankWithdrawOptions? {
         val offeredDestinations = destinations.filter { destination ->
             destination.isTakenBy(isSpeiOffered = isSpeiOffered, isEurAccount = isEurAccount)
         }
-        if (offeredDestinations.isEmpty()) return BankWithdrawAvailability.Unavailable
+        if (offeredDestinations.isEmpty() || sources.none(BankWithdrawSource::isAvailable)) return null
         val currency = currencyOrNull(balanceCurrencyCode)
             ?: currencyOrNull(offeredDestinations.first().fee.currency)
-            ?: return BankWithdrawAvailability.Unavailable
-        if (sources.isEmpty()) return BankWithdrawAvailability.NothingToWithdraw
-        if (sources.none(BankWithdrawSource::isAvailable)) return BankWithdrawAvailability.Unavailable
-        val options = BankWithdrawOptions(
-            sources = sources.sortedByAvailabilityAndSymbol().toImmutableList(),
+            ?: return null
+        return BankWithdrawOptions(
+            sources = sources.withdrawable().sortedByAvailabilityAndSymbol().toImmutableList(),
             destinations = offeredDestinations.toImmutableList(),
             currency = currency,
             defaultAmountLimits = defaultAmountLimits(currency = currency, isEurAccount = isEurAccount),
             isLimitedPerRail = isLimitedPerRail,
         )
-        return BankWithdrawAvailability.Ready(options)
+    }
+
+    private fun List<BankWithdrawSource>.withdrawable(): List<BankWithdrawSource> {
+        val funded = filter { source -> source.fiatBalance.isPositive() }
+        return if (funded.any(BankWithdrawSource::isAvailable)) funded else this
     }
 
     /**
