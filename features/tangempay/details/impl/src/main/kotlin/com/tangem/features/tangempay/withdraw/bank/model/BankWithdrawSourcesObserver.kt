@@ -14,7 +14,6 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOptions
 import com.tangem.features.tangempay.common.balanceOrNull
 import com.tangem.features.tangempay.common.networksOrNull
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
-import com.tangem.utils.extensions.isPositive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.map
@@ -26,7 +25,7 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
 ) {
 
-    fun observe(account: BankWithdrawSourceAccount, offramp: BankOfframpOptions): Flow<BankWithdrawAvailability> =
+    fun observe(account: BankWithdrawSourceAccount, offramp: BankOfframpOptions): Flow<BankWithdrawOptions?> =
         when (account) {
             is BankWithdrawSourceAccount.Payment -> observePaymentAccount(account.userWalletId, offramp)
             is BankWithdrawSourceAccount.Money -> observeMoneyAccount(account, offramp)
@@ -35,28 +34,22 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
     private fun observePaymentAccount(
         userWalletId: UserWalletId,
         offramp: BankOfframpOptions,
-    ): Flow<BankWithdrawAvailability> = paymentAccountStatusSupplier(userWalletId)
+    ): Flow<BankWithdrawOptions?> = paymentAccountStatusSupplier(userWalletId)
         .filterNot { status -> status.value is PaymentAccountStatusValue.Loading }
         .map { status ->
-            val networks = status.networksOrNull() ?: return@map BankWithdrawAvailability.Unavailable
-            val heldStatuses = networks.filterIsInstance<PaymentNetworkStatus.Available>().flatMap { network ->
-                network.cryptoCurrencyStatuses.map { currencyStatus -> network to currencyStatus }
-            }
-            val sources = heldStatuses.mapNotNull { (network, currencyStatus) ->
-                currencyStatus.toWithdrawSource(
-                    network = network.network,
-                    chainId = network.chainId,
-                    offramp = offramp,
-                    fiatBalance = currencyStatus.value.fiatAmount,
-                )
-            }
-            // Without a token, or with one that has no fiat value, an empty list does not prove an empty account.
-            val isEveryBalanceKnown = heldStatuses.isNotEmpty() &&
-                heldStatuses.all { (_, currencyStatus) -> currencyStatus.value.fiatAmount != null }
-            if (sources.isEmpty() && !isEveryBalanceKnown) return@map BankWithdrawAvailability.Unavailable
+            val networks = status.networksOrNull() ?: return@map null
             BankWithdrawOptionsFactory.create(
                 destinations = offramp.destinations,
-                sources = sources,
+                sources = networks.filterIsInstance<PaymentNetworkStatus.Available>().flatMap { network ->
+                    network.cryptoCurrencyStatuses.mapNotNull { currencyStatus ->
+                        currencyStatus.toWithdrawSource(
+                            network = network.network,
+                            chainId = network.chainId,
+                            offramp = offramp,
+                            fiatBalance = currencyStatus.value.fiatAmount,
+                        )
+                    }
+                },
                 balanceCurrencyCode = status.balanceOrNull()?.fiatBalance?.currency,
                 isLimitedPerRail = false,
                 isSpeiOffered = false,
@@ -66,21 +59,23 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
     private fun observeMoneyAccount(
         account: BankWithdrawSourceAccount.Money,
         offramp: BankOfframpOptions,
-    ): Flow<BankWithdrawAvailability> = moneyAccountStatusSupplier(account.userWalletId, account.currency)
+    ): Flow<BankWithdrawOptions?> = moneyAccountStatusSupplier(account.userWalletId, account.currency)
         .map { status ->
-            val active = status.value as? MoneyAccountStatusValue.Account.Active
-                ?: return@map BankWithdrawAvailability.Unavailable
-            if (active.isBankOfframpAvailable != true) return@map BankWithdrawAvailability.Unavailable
-            val currencyStatus = active.cryptoCurrencyStatus ?: return@map BankWithdrawAvailability.Unavailable
+            val active = status.value as? MoneyAccountStatusValue.Account.Active ?: return@map null
+            if (active.isBankOfframpAvailable != true) return@map null
+            val currencyStatus = active.cryptoCurrencyStatus
             val network = active.cryptoCurrency.network
             val chainId = network.toBlockchain().getChainId()?.toLong()
-                ?: return@map BankWithdrawAvailability.Unavailable
-            val source = currencyStatus.toWithdrawSource(
-                network = network,
-                chainId = chainId,
-                offramp = offramp,
-                fiatBalance = currencyStatus.value.amount,
-            )
+            val source = if (currencyStatus != null && chainId != null) {
+                currencyStatus.toWithdrawSource(
+                    network = network,
+                    chainId = chainId,
+                    offramp = offramp,
+                    fiatBalance = currencyStatus.value.amount,
+                )
+            } else {
+                null
+            }
             BankWithdrawOptionsFactory.create(
                 destinations = offramp.destinations,
                 sources = listOfNotNull(source),
@@ -98,12 +93,12 @@ internal class BankWithdrawSourcesObserver @Inject constructor(
         fiatBalance: BigDecimal?,
     ): BankWithdrawSource? {
         val token = currency as? CryptoCurrency.Token ?: return null
-        val positiveBalance = fiatBalance?.takeIf { it.isPositive() } ?: return null
+        val balance = fiatBalance ?: return null
         return BankWithdrawSource(
             network = network,
             chainId = chainId,
             token = token,
-            fiatBalance = positiveBalance,
+            fiatBalance = balance,
             isAvailable = offramp.sources.any { source ->
                 source.chainId == chainId &&
                     source.tokens.any { it.contractAddress.equals(token.contractAddress, ignoreCase = true) }
