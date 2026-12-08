@@ -3773,8 +3773,10 @@
   <string name="tangempay_card_delivery_banner_title">Your card is on its way</string>
   <string name="tangempay_card_delivery_banner_title_many">Your cards are on their way</string>
   <string name="tangempay_card_delivery_email_note">You\'ll get email updates from the delivery company at %s</string>
+  <string name="tangempay_card_delivery_expected_date">Expected around %1$s</string>
   <string name="tangempay_card_delivery_got_card_button">I got my card</string>
   <string name="tangempay_card_delivery_issuing_description">We\'ll hand it to the delivery company once it\'s ready</string>
+  <string name="tangempay_card_delivery_usual_time">Usually takes about 3 weeks</string>
   <string name="tangempay_card_details_activate">Activate card</string>
   <string name="tangempay_card_details_add_funds">Add funds</string>
   <string name="tangempay_card_details_add_funds_subtitle">Top-up options</string>

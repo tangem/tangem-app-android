@@ -127,18 +127,11 @@ internal fun TokenSummaryContent(
     }
 }
 
-// TODO localise ([REDACTED_TASK_KEY]): variant B copy from Figma, replace with Lokalise keys
-private const val OUTLOOK_CARD_TITLE = "Market indicators · Beta"
-private const val OUTLOOK_CARD_UPDATED_FORMAT = "Updated: %s"
-private const val OUTLOOK_CARD_PERIOD_DAY = "Day"
-
-private fun outlookCardUpdated(date: String): String = OUTLOOK_CARD_UPDATED_FORMAT.format(date)
-
 private fun ImmutableList<TangemSegmentedControl.Item>.withOutlookCardTitles() =
     map { item -> item.copy(label = ForYouPeriod.fromId(item.id).outlookCardTitle()) }.toImmutableList()
 
 private fun ForYouPeriod.outlookCardTitle(): TextReference = when (this) {
-    ForYouPeriod.Day -> stringReference(OUTLOOK_CARD_PERIOD_DAY)
+    ForYouPeriod.Day -> resourceReference(R.string.for_you_period_day)
     ForYouPeriod.Week -> resourceReference(R.string.for_you_period_week)
     ForYouPeriod.Month -> resourceReference(R.string.for_you_period_month)
 }
@@ -435,7 +428,7 @@ private fun SentimentCardBody(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             OutlookTitle(
-                title = OUTLOOK_CARD_TITLE,
+                title = stringResourceSafe(R.string.token_summary_title),
                 isInfoVisible = tokenSentiment.isOutlookInfoVisible,
                 onClick = onOutlookInfoClick,
                 textStyle = TangemTheme.typography3.caption.medium,
@@ -443,7 +436,7 @@ private fun SentimentCardBody(
             )
             tokenSentiment.lastUpdateDate?.let { date ->
                 Text(
-                    text = outlookCardUpdated(date),
+                    text = stringResourceSafe(R.string.token_summary_updated_subtitle, date),
                     color = TangemTheme.colors3.text.secondary,
                     style = TangemTheme.typography3.caption.medium,
                 )
