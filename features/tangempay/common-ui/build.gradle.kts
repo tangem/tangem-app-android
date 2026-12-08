@@ -12,7 +12,6 @@ dependencies {
     /** Core */
     api(projects.core.ui)
     api(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     api(projects.core.decompose)
 
     /** Domain */

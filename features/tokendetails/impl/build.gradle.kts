@@ -39,7 +39,6 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.core.utils)
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.local)
     implementation(projects.store.datasource)
     implementation(projects.core.decompose)

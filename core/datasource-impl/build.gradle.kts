@@ -105,7 +105,6 @@ dependencies {
     api(projects.core.analytics)
     implementation(projects.core.configToggles)
     api(projects.core.local)
-    implementation(projects.core.analytics.models)
     api(projects.core.utils)
     api(projects.core.remote)
     api(projects.core.socket)

@@ -18,7 +18,6 @@ dependencies {
 
     /** Core */
     api(projects.core.analytics)
-    api(projects.core.analytics.models)
     api(projects.core.navigation)
     implementation(projects.core.res)
     api(projects.core.ui)

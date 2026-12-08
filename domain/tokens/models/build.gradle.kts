@@ -11,7 +11,7 @@ dependencies {
     // endregion
 
     // region Core modules
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
     // endregion
 
     // region Domain models
