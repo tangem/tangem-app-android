@@ -5,7 +5,6 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
@@ -22,9 +21,11 @@ import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
 import com.tangem.features.hotwallet.CreateMobileWalletComponent
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
@@ -47,6 +48,7 @@ internal class CreateMobileWalletModelTest {
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val appsFlyerRepository: AppsFlyerRepository = mockk(relaxed = true)
 
     @BeforeEach
@@ -129,7 +131,15 @@ internal class CreateMobileWalletModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(ofType<OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully>())
+            analyticsEventHandler.send(
+                onboardingAnalyticsEvents.walletCreatedSuccessfully(
+                    source = AnalyticsParam.ScreensSources.Intro,
+                    creationType = AnalyticsParam.WalletCreationType.NewSeed,
+                    seedPhraseLength = 12,
+                    passPhraseState = AnalyticsParam.EmptyFull.Empty,
+                    referralId = null,
+                ),
+            )
         }
         verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         model.onDestroy()
@@ -144,6 +154,7 @@ internal class CreateMobileWalletModelTest {
         isHotWalletCreationSupported = isHotWalletCreationSupported,
         uiMessageSender = uiMessageSender,
         analyticsEventHandler = analyticsEventHandler,
+        onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         appsFlyerRepository = appsFlyerRepository,
         hotWalletFeatureToggles = mockk(relaxed = true),
     )

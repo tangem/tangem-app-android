@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -49,7 +50,16 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
     private val defaultZone: DateTimeZone = DateTimeZone.getDefault()
     private val onCloseClick: () -> Unit = {}
     private val paymentAccount = BankWithdrawSourceAccount.Payment(UserWalletId("011"))
-    private val moneyAccount = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+    private val moneyAccount = BankWithdrawSourceAccount.Money(
+        UserWalletId("011"),
+        productInstanceId = "instance-1",
+        currency = MoneyAccountCurrency.USD,
+    )
+    private val eurAccount = BankWithdrawSourceAccount.Money(
+        userWalletId = UserWalletId("011"),
+        productInstanceId = "instance-eur",
+        currency = MoneyAccountCurrency.EUR,
+    )
     private val shownAt = DateTime(2028, 5, 2, 9, 41, DateTimeZone.UTC).millis
     private val businessFormValues = personalFormValues -
         BankWithdrawFormField.FirstName -
@@ -113,6 +123,19 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
         assertThat(actual.rows).containsExactly(
             RowUM(resourceReference(R.string.send_recipient), "Andrei Melnikov"),
             RowUM(resourceReference(R.string.virtual_account_requisites_clabe), "002010077777777771"),
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN saved SEPA recipient WHEN built THEN recipient, bank name and masked IBAN rows`() {
+        // Act
+        val actual = create(draft = sepaDraft(), sourceAccount = eurAccount)
+
+        // Assert
+        assertThat(actual.rows).containsExactly(
+            RowUM(resourceReference(R.string.send_recipient), "Andrei Melnikov"),
+            RowUM(resourceReference(R.string.tangempay_withdraw_bank_field_bank_name), "Test Bank"),
+            RowUM(resourceReference(R.string.virtual_account_requisites_iban), "DE89 … 3000"),
         ).inOrder()
     }
 
@@ -241,6 +264,11 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
             ),
             expectedAmount = "$3.61",
         ),
+        TitleAmountModel(
+            sourceAccount = eurAccount,
+            draft = sepaDraft(),
+            expectedAmount = "€501.03",
+        ),
     )
 
     internal data class TitleAmountModel(
@@ -260,6 +288,12 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
     )
 
     private fun BankAccount.withBankName(bankName: String) = copy(details = details.copy(bankName = bankName))
+
+    private fun sepaDraft() = savedDraft().copy(
+        recipient = bankAccount(id = "acc-1", accountNumber = "DE89370400440532013000", rail = BankRail.SEPA),
+        destination = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR"),
+        networkFee = BigDecimal("0.03"),
+    )
 
     private fun savedDraft() = BankWithdrawDraft(
         entry = BankWithdrawEntry.Saved("acc-1"),

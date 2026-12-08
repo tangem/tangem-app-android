@@ -1,7 +1,7 @@
 package com.tangem.domain.transaction.usecase
 
 import com.tangem.blockchain.common.TransactionSigner
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.models.TwinKey
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.models.wallet.UserWallet
@@ -15,7 +15,8 @@ class TransactionSignerProvider(
         return when (userWallet) {
             is UserWallet.Cold -> {
                 val card = userWallet.scanResponse.card
-                val isCardNotBackedUp = card.backupStatus?.isActive != true && !card.isTangemTwins
+                val isCardNotBackedUp = card.backupStatus?.isActive != true &&
+                    !userWallet.cardTypesResolver.isTangemTwins()
 
                 cardSdkConfigRepository.getCommonSigner(
                     cardId = card.cardId.takeIf { isCardNotBackedUp },

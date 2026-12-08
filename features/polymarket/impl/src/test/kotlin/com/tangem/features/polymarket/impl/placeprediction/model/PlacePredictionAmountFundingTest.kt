@@ -254,7 +254,7 @@ internal class PlacePredictionAmountFundingTest : PlacePredictionModelTestBase()
             advanceUntilIdle()
 
             // Act
-            isFundingOpen.value = true
+            awaitingFundsFlow.value = true
             advanceUntilIdle()
 
             // Assert
@@ -266,11 +266,11 @@ internal class PlacePredictionAmountFundingTest : PlacePredictionModelTestBase()
             // Arrange
             val model = createAmountModel(testScope = this)
             advanceUntilIdle()
-            isFundingOpen.value = true
+            awaitingFundsFlow.value = true
             advanceUntilIdle()
 
             // Act
-            isFundingOpen.value = false
+            awaitingFundsFlow.value = false
             advanceUntilIdle()
 
             // Assert

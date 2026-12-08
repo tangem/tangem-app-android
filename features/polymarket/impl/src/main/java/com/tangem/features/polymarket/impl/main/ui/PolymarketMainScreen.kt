@@ -305,6 +305,7 @@ private fun CollapsingFeed(
             collapsingPart = {
                 PolymarketMainHeader(
                     balance = state.balance,
+                    isBalanceHidden = state.isBalanceHidden,
                     isAwaitingFunds = state.isAwaitingFunds,
                     isRegionRestricted = state.isRegionRestricted,
                     fastTradingBanner = state.fastTradingBanner,
@@ -485,6 +486,7 @@ private fun PolymarketMainScreenContentPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = previewCategories(),
                 content = PolymarketFeedContentUM.Content(
                     events = previewEvents(),
@@ -522,6 +524,7 @@ private fun PolymarketMainScreenAwaitingFundsPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = previewCategories(),
                 content = PolymarketFeedContentUM.Content(
                     events = previewEvents(),
@@ -562,6 +565,7 @@ private fun PolymarketMainScreenErrorPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = previewCategories(),
                 content = PolymarketFeedContentUM.Error(onReloadClick = {}),
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
@@ -595,6 +599,7 @@ private fun PolymarketMainScreenEmptyPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = previewCategories(),
                 content = PolymarketFeedContentUM.Empty,
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
@@ -629,6 +634,7 @@ private fun PolymarketMainScreenLoadingPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = persistentListOf(),
                 isCategoriesLoading = true,
                 content = PolymarketFeedContentUM.Loading,

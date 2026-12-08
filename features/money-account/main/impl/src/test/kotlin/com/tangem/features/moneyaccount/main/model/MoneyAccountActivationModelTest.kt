@@ -8,14 +8,20 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.ui.R
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.model.IssueMoneyAccountError
 import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
+import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountActivationUM
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -34,6 +40,8 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import com.tangem.features.moneyaccount.main.impl.R as ImplR
 
 internal class MoneyAccountActivationModelTest {
 
@@ -43,11 +51,21 @@ internal class MoneyAccountActivationModelTest {
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val callback: MoneyAccountActivationComponent.ModelCallback = mockk(relaxed = true)
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(getUserWalletUseCase, issueMoneyAccountUseCase, router, uiMessageSender, urlOpener, callback)
+        clearMocks(
+            getUserWalletUseCase,
+            issueMoneyAccountUseCase,
+            router,
+            uiMessageSender,
+            urlOpener,
+            callback,
+            moneyAccountFeatureToggles,
+        )
         every { getUserWalletUseCase(USER_WALLET_ID) } returns mockk<UserWallet.Cold>().right()
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
     }
 
     @Nested
@@ -69,6 +87,61 @@ internal class MoneyAccountActivationModelTest {
             activationModel.onDestroy()
         }
 
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN currency WHEN model created THEN header and button text match currency`(
+            model: CurrencyModel,
+        ) = runTest {
+            // Arrange
+            every { moneyAccountFeatureToggles.isEurEnabled } returns model.isEurEnabled
+
+            // Act
+            val activationModel = createModel(currency = model.currency)
+
+            // Assert
+            assertThat(activationModel.uiState.value.header).isEqualTo(model.expectedHeader)
+            assertThat(activationModel.uiState.value.activateButtonText).isEqualTo(model.expectedButtonText)
+            activationModel.onDestroy()
+        }
+
+        private fun provideCurrencyModels() = listOf(
+            CurrencyModel(
+                name = "USD, EUR disabled",
+                currency = MoneyAccountCurrency.USD,
+                isEurEnabled = false,
+                expectedHeader = MoneyAccountActivationUM.HeaderUM(
+                    icon = MoneyAccountActivationUM.IconUM.MoneyAvatar,
+                    title = resourceReference(R.string.money_account_main_name),
+                    description = resourceReference(R.string.money_account_main_status_dialog_not_started_description),
+                ),
+                expectedButtonText = resourceReference(R.string.common_activate),
+            ),
+            CurrencyModel(
+                name = "USD, EUR enabled",
+                currency = MoneyAccountCurrency.USD,
+                isEurEnabled = true,
+                expectedHeader = MoneyAccountActivationUM.HeaderUM(
+                    icon = MoneyAccountActivationUM.IconUM.Flag(res = ImplR.drawable.img_flag_usa_40),
+                    title = resourceReference(R.string.money_account_main_name),
+                    description = resourceReference(R.string.money_account_main_status_dialog_not_started_description),
+                ),
+                expectedButtonText = resourceReference(R.string.common_activate),
+            ),
+            CurrencyModel(
+                name = "EUR",
+                currency = MoneyAccountCurrency.EUR,
+                isEurEnabled = true,
+                expectedHeader = MoneyAccountActivationUM.HeaderUM(
+                    icon = MoneyAccountActivationUM.IconUM.Flag(res = ImplR.drawable.img_flag_eu_40),
+                    title = resourceReference(R.string.money_account_eur_main_name),
+                    description = resourceReference(
+                        R.string.money_account_eur_main_status_dialog_not_started_description,
+                    ),
+                ),
+                expectedButtonText = resourceReference(R.string.common_get_started),
+            ),
+        )
+
         private fun provideTestModels() = listOf(
             WalletModel(name = "cold", userWallet = mockk<UserWallet.Cold>().right(), expectedIsColdWallet = true),
             WalletModel(name = "hot", userWallet = mockk<UserWallet.Hot>().right(), expectedIsColdWallet = false),
@@ -82,6 +155,24 @@ internal class MoneyAccountActivationModelTest {
 
     @Nested
     inner class OnActivateClick {
+
+        @Test
+        fun `GIVEN EUR currency WHEN activate clicked THEN nothing happens`() = runTest {
+            // Arrange
+            val activationModel = createModel(currency = MoneyAccountCurrency.EUR)
+
+            // Act
+            activationModel.uiState.value.onActivateClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(activationModel.uiState.value.isActivationInProgress).isFalse()
+            coVerify(exactly = 0) { issueMoneyAccountUseCase(any()) }
+            verify(exactly = 0) { callback.onActivationDismiss() }
+            verify(exactly = 0) { router.push(any(), any()) }
+            verify(exactly = 0) { uiMessageSender.send(any()) }
+            activationModel.onDestroy()
+        }
 
         @Test
         fun `GIVEN issuing in progress WHEN activate clicked THEN progress shown`() = runTest {
@@ -214,9 +305,25 @@ internal class MoneyAccountActivationModelTest {
         override fun toString(): String = name
     }
 
-    private fun TestScope.createModel() = MoneyAccountActivationModel(
+    data class CurrencyModel(
+        val name: String,
+        val currency: MoneyAccountCurrency,
+        val isEurEnabled: Boolean,
+        val expectedHeader: MoneyAccountActivationUM.HeaderUM,
+        val expectedButtonText: TextReference,
+    ) {
+        override fun toString(): String = name
+    }
+
+    private fun TestScope.createModel(
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ) = MoneyAccountActivationModel(
         paramsContainer = MutableParamsContainer(
-            MoneyAccountActivationComponent.Params(userWalletId = USER_WALLET_ID, callback = callback),
+            MoneyAccountActivationComponent.Params(
+                userWalletId = USER_WALLET_ID,
+                currency = currency,
+                callback = callback,
+            ),
         ),
         dispatchers = createTestingCoroutineDispatcherProvider(),
         getUserWalletUseCase = getUserWalletUseCase,
@@ -224,6 +331,7 @@ internal class MoneyAccountActivationModelTest {
         router = router,
         uiMessageSender = uiMessageSender,
         urlOpener = urlOpener,
+        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     )
 
     private companion object {

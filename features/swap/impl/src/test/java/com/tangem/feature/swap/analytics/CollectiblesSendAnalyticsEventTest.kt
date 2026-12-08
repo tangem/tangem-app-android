@@ -1,6 +1,7 @@
 package com.tangem.feature.swap.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.test.core.ProvideTestModels
@@ -125,7 +126,7 @@ internal class CollectiblesSendAnalyticsEventTest {
         AccountFlow.PredictionTopUp,
         AccountFlow.PredictionWithdraw,
         AccountFlow.MoneyTopUp,
-        AccountFlow.MoneyWithdraw,
+        AccountFlow.MoneyWithdraw(MoneyAccountCurrency.USD),
     )
 
     data class PacksFlowModel(

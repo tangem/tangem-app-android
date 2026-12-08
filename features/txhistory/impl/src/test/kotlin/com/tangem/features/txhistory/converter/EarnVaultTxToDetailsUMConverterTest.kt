@@ -1,6 +1,7 @@
 package com.tangem.features.txhistory.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TxIcon
@@ -11,6 +12,7 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_20
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_20
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.domain.txhistory.model.EarnVaultOperation
@@ -19,6 +21,7 @@ import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
 import com.tangem.features.txhistory.impl.R
 import com.tangem.test.mock.earn.MockEarnVault
+import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Test
@@ -27,14 +30,19 @@ import java.math.BigDecimal
 /** Dates are formatted with [headerSubtitle]: the literal depends on the JVM's time zone and locale. */
 internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase() {
 
-    private val converter by lazy {
+    private val converter by lazy { createConverter(currency) }
+
+    private val marketToken by lazy {
+        mockCurrencyFactory.createToken(blockchain = Blockchain.Ethereum, symbol = "USDC", decimals = 6)
+    }
+
+    private fun createConverter(viewed: CryptoCurrency) =
         EarnVaultTxToDetailsUMConverter(
-            currency = currency,
+            currency = viewed,
             menu = persistentListOf(),
             isBalanceHidden = false,
             fiatConversion = FiatConversion.NONE,
         )
-    }
 
     @Test
     fun `GIVEN completed deposit WHEN convert THEN the card shows what the history row shows`() {
@@ -282,6 +290,116 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
         assertThat(rows).isEmpty()
     }
 
+    @Test
+    fun `GIVEN settlement leg sent by the keeper WHEN convert THEN its fee is not counted`() {
+        // Arrange
+        val vaultTx = vaultTx(
+            type = EarnVaultOperation.Type.WITHDRAW,
+            status = EarnVaultOperation.Status.COMPLETED,
+            settlementTxHash = SETTLEMENT_HASH,
+            legs = listOf(
+                leg(hash = TX_HASH, fee = BigDecimal("0.001")),
+                leg(hash = SETTLEMENT_HASH, fee = BigDecimal("0.004"), isOutgoing = false),
+            ),
+        )
+
+        // Act
+        val rows = converter.convert(vaultTx).rows
+
+        // Assert
+        assertThat(rows).containsExactly(feeRow("0.001${StringsSigns.NON_BREAKING_SPACE}ETH"))
+    }
+
+    @Test
+    fun `GIVEN only legs sent by others WHEN convert THEN no fee row`() {
+        // Arrange
+        val vaultTx = vaultTx(
+            type = EarnVaultOperation.Type.WITHDRAW,
+            status = EarnVaultOperation.Status.COMPLETED,
+            settlementTxHash = SETTLEMENT_HASH,
+            legs = listOf(leg(hash = SETTLEMENT_HASH, fee = BigDecimal("0.004"), isOutgoing = false)),
+        )
+
+        // Act
+        val rows = converter.convert(vaultTx).rows
+
+        // Assert
+        assertThat(rows).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN gasless fee among legs WHEN convert THEN the fee is the gasless amount, not the relayer gas`() {
+        // Arrange
+        val vaultTx = vaultTx(
+            type = EarnVaultOperation.Type.DEPOSIT,
+            status = EarnVaultOperation.Status.COMPLETED,
+            legs = listOf(
+                leg(hash = TX_HASH, fee = BigDecimal("0.004")),
+                leg(
+                    hash = TX_HASH,
+                    fee = BigDecimal("0.004"),
+                    type = TransactionType.GaslessFee,
+                    amount = BigDecimal("0.0005"),
+                ),
+            ),
+        )
+
+        // Act
+        val rows = converter.convert(vaultTx).rows
+
+        // Assert
+        assertThat(rows).containsExactly(feeRow("0.0005${StringsSigns.NON_BREAKING_SPACE}ETH"))
+    }
+
+    @Test
+    fun `GIVEN redeem leg incoming in a token market history WHEN convert THEN the user's fee is counted`() {
+        // Arrange
+        val vaultTx = vaultTx(
+            type = EarnVaultOperation.Type.WITHDRAW,
+            status = EarnVaultOperation.Status.COMPLETED,
+            legs = listOf(leg(hash = TX_HASH, fee = BigDecimal("0.001"), isOutgoing = false)),
+        )
+
+        // Act
+        val rows = createConverter(marketToken).convert(vaultTx).rows
+
+        // Assert
+        assertThat(rows).containsExactly(feeRow("0.001${StringsSigns.NON_BREAKING_SPACE}ETH"))
+    }
+
+    @Test
+    fun `GIVEN settlement leg in a token market history WHEN convert THEN its fee is not counted`() {
+        // Arrange
+        val vaultTx = vaultTx(
+            type = EarnVaultOperation.Type.WITHDRAW,
+            status = EarnVaultOperation.Status.COMPLETED,
+            settlementTxHash = SETTLEMENT_HASH,
+            legs = listOf(leg(hash = SETTLEMENT_HASH, fee = BigDecimal("0.004"), isOutgoing = false)),
+        )
+
+        // Act
+        val rows = createConverter(marketToken).convert(vaultTx).rows
+
+        // Assert
+        assertThat(rows).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN main transaction sent by a relayer in coin history WHEN convert THEN its gas is not the user's fee`() {
+        // Arrange
+        val vaultTx = vaultTx(
+            type = EarnVaultOperation.Type.WITHDRAW,
+            status = EarnVaultOperation.Status.COMPLETED,
+            legs = listOf(leg(hash = TX_HASH, fee = BigDecimal("0.004"), isOutgoing = false)),
+        )
+
+        // Act
+        val rows = converter.convert(vaultTx).rows
+
+        // Assert
+        assertThat(rows).isEmpty()
+    }
+
     @Suppress("LongParameterList")
     private fun expectedUM(
         icon: TxIcon,
@@ -316,11 +434,17 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
         isValueHideable = true,
     )
 
-    private fun leg(hash: String, fee: BigDecimal?, type: TransactionType = TransactionType.Transfer) = OnChainTx.BSDK(
+    private fun leg(
+        hash: String,
+        fee: BigDecimal?,
+        type: TransactionType = TransactionType.Transfer,
+        isOutgoing: Boolean = true,
+        amount: BigDecimal = BigDecimal("1.5"),
+    ) = OnChainTx.BSDK(
         txInfo(
             type = type,
-            isOutgoing = true,
-            amount = BigDecimal("1.5"),
+            isOutgoing = isOutgoing,
+            amount = amount,
             fee = fee?.let { SdkAmount(currencySymbol = "ETH", value = it, decimals = 18) },
             txHash = hash,
         ),
@@ -332,6 +456,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
         receivedAmount: BigDecimal? = null,
         expectedByMillis: Long? = null,
         isQueued: Boolean = expectedByMillis != null,
+        settlementTxHash: String? = null,
         legs: List<OnChainTx.BSDK> = emptyList(),
     ) = EarnVaultTx(
         operation = MockEarnVault.createEarnVaultOperation(
@@ -341,6 +466,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
             receivedAmount = receivedAmount,
             txHash = TX_HASH,
             stepTxHashes = listOf(APPROVE_HASH),
+            settlementTxHash = settlementTxHash,
             isQueued = isQueued,
             submittedAtMillis = SUBMITTED_AT,
             expectedByMillis = expectedByMillis,
@@ -351,6 +477,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
 
     private companion object {
         const val APPROVE_HASH = "0xapprove"
+        const val SETTLEMENT_HASH = "0xsettlement"
         const val SUBMITTED_AT = 1_700_000_000_000L
         const val EXPECTED_BY = 1_700_259_200_000L
     }

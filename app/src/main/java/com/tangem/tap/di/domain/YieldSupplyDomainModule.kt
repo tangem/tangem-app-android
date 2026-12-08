@@ -20,6 +20,7 @@ import com.tangem.domain.yield.supply.promo.usecase.GetYieldBoostStatusUseCase
 import com.tangem.domain.yield.supply.promo.usecase.IsYieldBoostPromoEnabledForTokenUseCase
 import com.tangem.domain.yield.supply.promo.usecase.ShouldShowYieldBoostMainBannerUseCase
 import com.tangem.domain.yield.supply.usecase.*
+import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.Module
 import dagger.Provides
@@ -147,10 +148,12 @@ internal object YieldSupplyDomainModule {
     fun provideYieldSupplyIsAvailableUseCase(
         yieldSupplyRepository: YieldSupplyRepository,
         wrappedNativeFactory: YieldSupplyWrappedNativeFactory,
+        jointAccountFeatureToggles: JointAccountFeatureToggles,
     ): YieldSupplyIsAvailableUseCase {
         return YieldSupplyIsAvailableUseCase(
             yieldSupplyRepository = yieldSupplyRepository,
             wrappedNativeFactory = wrappedNativeFactory,
+            isJointAccountYieldModeEnabled = { jointAccountFeatureToggles.isJointAccountYieldModeEnabled },
         )
     }
 

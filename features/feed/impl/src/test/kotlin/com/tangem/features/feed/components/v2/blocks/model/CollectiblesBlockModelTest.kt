@@ -84,6 +84,7 @@ internal class CollectiblesBlockModelTest {
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(walletA, walletB))
         every { collectiblesAccountStatusSupplier(any<UserWalletId>()) } returns
             flowOf(CollectiblesAccountStatusValue.NotOnboarded)
+        every { collectiblesAccountRepository.getStatus(any()) } returns flowOf(null)
     }
 
     /** An old single-currency card cannot derive the vault owner key, so the account does not exist for it. */

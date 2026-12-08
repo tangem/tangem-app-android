@@ -56,6 +56,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
     private val getMoneyAccountBalanceUseCase: GetMoneyAccountBalanceUseCase = mockk()
     private val moneyAccountCurrencyFactory: MoneyAccountCurrencyFactory = mockk()
     private val cryptoCurrency: CryptoCurrency.Token = mockk()
+    private val eurCryptoCurrency: CryptoCurrency.Token = mockk()
     private val resolveMoneyAccountStatusFromSummaryUseCase: ResolveMoneyAccountStatusFromSummaryUseCase = mockk()
     private val getCustomerSummaryUseCase: GetCustomerSummaryUseCase = mockk()
     private val summary: CustomerSummary = mockk()
@@ -95,10 +96,15 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         every { deviceSecurity.isRooted } returns false
         coEvery { moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns null
         coEvery { moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID, MoneyAccountCurrency.EUR) } returns null
-        every { moneyAccountCurrencyFactory.create(USER_WALLET_ID) } returns cryptoCurrency
-        coEvery { getMoneyAccountBalanceUseCase(USER_WALLET_ID, cryptoCurrency) } returns IllegalStateException().left()
+        every { moneyAccountCurrencyFactory.create(USER_WALLET_ID, any()) } returns cryptoCurrency
+        coEvery {
+            getMoneyAccountBalanceUseCase(USER_WALLET_ID, any(), cryptoCurrency)
+        } returns IllegalStateException().left()
         coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH) } returns summary.right()
-        every { resolveMoneyAccountStatusFromSummaryUseCase(summary) } returns null
+        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.USD) } returns null
+        every {
+            resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.EUR)
+        } returns MoneyAccountStatusValue.Empty
         coEvery { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) } returns true.right()
         coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo().right()
         coEvery {
@@ -114,7 +120,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             customerId = CUSTOMER_ID,
             step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
         )
-        every { resolveMoneyAccountStatusFromSummaryUseCase(summary) } returns resolved
+        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.USD) } returns resolved
 
         // Act
         fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
@@ -123,6 +129,107 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         verifyStored(resolved)
         coVerify(exactly = 0) { onboardingRepository.getCustomerInfo(any()) }
     }
+
+    @Test
+    fun `GIVEN summary resolves eur status WHEN invoke THEN it is stored for eur account`() = runTest {
+        // Arrange
+        val resolved = MoneyAccountStatusValue.Onboarding.ActionRequired(
+            source = StatusSource.ACTUAL,
+            customerId = CUSTOMER_ID,
+            orderId = ORDER_ID,
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(termsDocuments = emptyList()),
+        )
+        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.EUR) } returns resolved
+
+        // Act
+        fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
+        verifyStored(usdValue = activating(), eurValue = resolved)
+        coVerify(exactly = 1) { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) }
+        coVerify(exactly = 1) { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideEurOpenedAccountModels")
+    fun `GIVEN eur account opened WHEN invoke THEN status comes from the eur instance without eligibility`(
+        model: EurOpenedAccountModel,
+    ) = runTest {
+        // Arrange
+        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.USD) } returns activating()
+        stubEurOpened()
+        coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo(
+            eurAccountStatus = model.eurAccountStatus,
+            state = model.state,
+        ).right()
+
+        // Act
+        fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
+        verifyStored(usdValue = activating(), eurValue = model.expected)
+        coVerify(exactly = 0) { onboardingRepository.fetchCustomerEligibility(any()) }
+    }
+
+    @Test
+    fun `GIVEN usd and eur opened WHEN invoke THEN customer info fetched once and eligibility only for usd`() =
+        runTest {
+            // Arrange
+            stubEurOpened()
+            coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo(
+                accountStatus = CustomerInfo.ProductInstance.Status.ACTIVE,
+                eurAccountStatus = CustomerInfo.ProductInstance.Status.ACTIVE,
+            ).right()
+            coEvery {
+                onboardingRepository.fetchCustomerEligibility(USER_WALLET_ID)
+            } returns listOf(TangemPayEligibilityType.BANK_OFFRAMP).right()
+
+            // Act
+            fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+            // Assert
+            verifyStored(usdValue = active().copy(isBankOfframpAvailable = true), eurValue = eurActive())
+            coVerify(exactly = 1) { onboardingRepository.getCustomerInfo(USER_WALLET_ID) }
+            coVerify(exactly = 1) { onboardingRepository.fetchCustomerEligibility(USER_WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN cached eur onboarding AND summary request fails WHEN invoke THEN cached eur status is stored`() =
+        runTest {
+            // Arrange
+            mockCachedAccount(value = activating(), currency = MoneyAccountCurrency.EUR)
+            coEvery {
+                getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH)
+            } returns TangemPayApiError.ServerUnavailable.left()
+
+            // Act
+            fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+            // Assert
+            verifyStored(
+                usdValue = MoneyAccountStatusValue.Empty,
+                eurValue = activating().copy(source = StatusSource.ONLY_CACHE),
+            )
+        }
+
+    @Test
+    fun `GIVEN cached eur onboarding AND wallet check fails WHEN invoke THEN cached eur status is stored`() =
+        runTest {
+            // Arrange
+            mockCachedAccount(value = activating(), currency = MoneyAccountCurrency.EUR)
+            coEvery {
+                onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID)
+            } returns TangemPayApiError.ServerUnavailable.left()
+
+            // Act
+            fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+            // Assert
+            verifyStored(
+                usdValue = MoneyAccountStatusValue.Empty,
+                eurValue = activating().copy(source = StatusSource.ONLY_CACHE),
+            )
+        }
 
     @Test
     fun `GIVEN summary request fails WHEN invoke THEN empty is stored without customer me`() = runTest {
@@ -134,7 +241,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
 
         // Assert
         verifyStored(MoneyAccountStatusValue.Empty)
-        coVerify(exactly = 0) { resolveMoneyAccountStatusFromSummaryUseCase(any()) }
+        coVerify(exactly = 0) { resolveMoneyAccountStatusFromSummaryUseCase(any(), any()) }
         coVerify(exactly = 0) { onboardingRepository.getCustomerInfo(any()) }
     }
 
@@ -307,7 +414,10 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
 
         // Assert
-        verifyStored(MoneyAccountStatusValue.Error.ExposedDevice)
+        verifyStored(
+            usdValue = MoneyAccountStatusValue.Error.ExposedDevice,
+            eurValue = MoneyAccountStatusValue.Error.ExposedDevice,
+        )
         coVerify(exactly = 0) { getCustomerSummaryUseCase(any(), any()) }
     }
 
@@ -337,7 +447,9 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo(
             accountStatus = CustomerInfo.ProductInstance.Status.ACTIVE,
         ).right()
-        coEvery { getMoneyAccountBalanceUseCase(USER_WALLET_ID, cryptoCurrency) } returns balance.right()
+        coEvery {
+            getMoneyAccountBalanceUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD, cryptoCurrency)
+        } returns balance.right()
 
         // Act
         fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
@@ -410,7 +522,9 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo(
             accountStatus = CustomerInfo.ProductInstance.Status.ACTIVE,
         ).right()
-        coEvery { getMoneyAccountBalanceUseCase(USER_WALLET_ID, cryptoCurrency) } returns balance.right()
+        coEvery {
+            getMoneyAccountBalanceUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD, cryptoCurrency)
+        } returns balance.right()
         coEvery { onboardingRepository.fetchCustomerEligibility(USER_WALLET_ID) } returns model.channels
 
         // Act
@@ -641,7 +755,10 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         coVerify(exactly = 2) { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) }
     }
 
-    private suspend fun verifyStored(usdValue: MoneyAccountStatusValue) {
+    private suspend fun verifyStored(
+        usdValue: MoneyAccountStatusValue,
+        eurValue: MoneyAccountStatusValue = MoneyAccountStatusValue.Empty,
+    ) {
         coVerify(exactly = 1) {
             moneyAccountStatusesStore.store(
                 statuses = listOf(
@@ -651,20 +768,32 @@ internal class DefaultMoneyAccountStatusFetcherTest {
                     ),
                     AccountStatus.Money(
                         account = Account.Money(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.EUR),
-                        value = MoneyAccountStatusValue.Empty,
+                        value = eurValue,
                     ),
                 ),
             )
         }
     }
 
-    private fun mockCachedAccount(value: MoneyAccountStatusValue) {
+    private fun mockCachedAccount(
+        value: MoneyAccountStatusValue,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ) {
         coEvery {
-            moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID, MoneyAccountCurrency.USD)
+            moneyAccountStatusesStore.getSyncOrNull(USER_WALLET_ID, currency)
         } returns AccountStatus.Money(
-            account = Account.Money(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.USD),
+            account = Account.Money(userWalletId = USER_WALLET_ID, currency = currency),
             value = value,
         )
+    }
+
+    private fun stubEurOpened() {
+        every { resolveMoneyAccountStatusFromSummaryUseCase(summary, MoneyAccountCurrency.EUR) } returns null
+        every { moneyAccountCurrencyFactory.create(USER_WALLET_ID, MoneyAccountCurrency.EUR) } returns eurCryptoCurrency
+        coEvery { contributionsFetcher.fetch(USER_WALLET_ID, eurCryptoCurrency) } returns Unit
+        coEvery {
+            getMoneyAccountBalanceUseCase(USER_WALLET_ID, MoneyAccountCurrency.EUR, eurCryptoCurrency)
+        } returns EUR_BALANCE.right()
     }
 
     private fun stubSummaryKycInProgress() {
@@ -682,6 +811,17 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         isKycAdditionalInfoRequired = isKycAdditionalInfoRequired,
     )
 
+    private fun eurActive() = MoneyAccountStatusValue.Account.Active(
+        source = StatusSource.ACTUAL,
+        cryptoCurrency = eurCryptoCurrency,
+        balance = EUR_BALANCE,
+        customerId = CUSTOMER_ID,
+        productInstanceId = EUR_PRODUCT_INSTANCE_ID,
+        error = null,
+        isBankOfframpAvailable = true,
+        isKycAdditionalInfoRequired = false,
+    )
+
     private fun activating() = MoneyAccountStatusValue.Onboarding.Activating(
         source = StatusSource.ACTUAL,
         customerId = CUSTOMER_ID,
@@ -690,12 +830,16 @@ internal class DefaultMoneyAccountStatusFetcherTest {
 
     private fun createCustomerInfo(
         accountStatus: CustomerInfo.ProductInstance.Status? = null,
+        eurAccountStatus: CustomerInfo.ProductInstance.Status? = null,
         state: CustomerInfo.State = CustomerInfo.State.ACTIVE,
         kycStatus: KycStatus = KycStatus.APPROVED,
     ) = CustomerInfo(
         customerId = CUSTOMER_ID,
         paymentAccount = null,
-        productInstances = listOfNotNull(accountStatus?.let(::createAccountInstance)),
+        productInstances = listOfNotNull(
+            accountStatus?.let(::createAccountInstance),
+            eurAccountStatus?.let(::createEurAccountInstance),
+        ),
         cards = emptyList(),
         kycStatus = kycStatus,
         state = state,
@@ -714,6 +858,30 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.ACCOUNT,
         paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_BANKING_ACCOUNT,
         bankingAccountCurrency = null,
+    )
+
+    private fun createEurAccountInstance(status: CustomerInfo.ProductInstance.Status) =
+        createAccountInstance(status).copy(
+            id = EUR_PRODUCT_INSTANCE_ID,
+            bankingAccountCurrency = CustomerInfo.ProductInstance.BankingAccountCurrency.EUR,
+        )
+
+    private fun provideEurOpenedAccountModels() = listOf(
+        EurOpenedAccountModel(eurAccountStatus = CustomerInfo.ProductInstance.Status.ACTIVE, expected = eurActive()),
+        EurOpenedAccountModel(eurAccountStatus = null, expected = activating()),
+        EurOpenedAccountModel(
+            eurAccountStatus = CustomerInfo.ProductInstance.Status.ACTIVATING,
+            expected = activating(),
+        ),
+        EurOpenedAccountModel(
+            eurAccountStatus = CustomerInfo.ProductInstance.Status.DEACTIVATED,
+            expected = MoneyAccountStatusValue.Empty,
+        ),
+        EurOpenedAccountModel(
+            eurAccountStatus = CustomerInfo.ProductInstance.Status.ACTIVE,
+            state = CustomerInfo.State.FORMER,
+            expected = MoneyAccountStatusValue.Empty,
+        ),
     )
 
     private fun provideTestModels() = listOf(
@@ -814,6 +982,12 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         val expected: MoneyAccountStatusValue.Account,
     )
 
+    data class EurOpenedAccountModel(
+        val eurAccountStatus: CustomerInfo.ProductInstance.Status?,
+        val state: CustomerInfo.State = CustomerInfo.State.ACTIVE,
+        val expected: MoneyAccountStatusValue,
+    )
+
     data class ChannelsModel(
         val channels: Either<TangemPayApiError, List<TangemPayEligibilityType>>,
         val expected: Boolean?,
@@ -824,5 +998,13 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         val OTHER_USER_WALLET_ID = UserWalletId("022")
         const val CUSTOMER_ID = "customer-1"
         const val PRODUCT_INSTANCE_ID = "pi-1"
+        const val EUR_PRODUCT_INSTANCE_ID = "pi-eur-1"
+        const val ORDER_ID = "order-1"
+        val EUR_BALANCE = MoneyAccountStatusValue.Balance(
+            cryptoAmount = BigDecimal.TEN,
+            depositAddress = "0xeurdeposit",
+            currencyCode = "EUR",
+            fiatRate = BigDecimal("1.08"),
+        )
     }
 }

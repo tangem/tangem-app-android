@@ -13,7 +13,7 @@ import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.data.polymarket.builder.PolymarketErc7739SignatureBuilder
 import com.tangem.data.polymarket.secp256k1SeedKey
 import com.tangem.data.wallets.hot.TangemHotWalletSigner
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.models.TwinKey
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -183,7 +183,7 @@ internal class DefaultPolymarketTypedDataSigner @Inject constructor(
         is UserWallet.Hot -> hotSignerFactory.create(userWallet)
         is UserWallet.Cold -> {
             val card = userWallet.scanResponse.card
-            val isCardNotBackedUp = card.backupStatus?.isActive != true && !card.isTangemTwins
+            val isCardNotBackedUp = card.backupStatus?.isActive != true && !userWallet.cardTypesResolver.isTangemTwins()
             cardSdkConfigRepository.getCommonSigner(
                 cardId = card.cardId.takeIf { isCardNotBackedUp },
                 twinKey = TwinKey.getOrNull(scanResponse = userWallet.scanResponse),

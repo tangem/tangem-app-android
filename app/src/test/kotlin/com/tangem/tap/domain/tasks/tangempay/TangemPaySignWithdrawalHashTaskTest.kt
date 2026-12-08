@@ -162,6 +162,21 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         assertThat((actual as CompletionResult.Failure).error).isSameInstanceAs(error)
     }
 
+    @Test
+    fun `GIVEN card signature does not match the derived key WHEN run THEN fails with ExceptionError`() {
+        // Arrange
+        val foreignPrivateKey = ByteArray(KEY_SIZE) { 4 }
+        stubDerivation(CompletionResult.Success(derivedExtendedPublicKey))
+        stubSigning(CompletionResult.Success(signHashResponse(Secp256k1.ecdsaSignDigest(hash, foreignPrivateKey))))
+
+        // Act
+        val actual = TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+
+        // Assert
+        assertThat((actual as CompletionResult.Failure).error)
+            .isInstanceOf(TangemSdkError.ExceptionError::class.java)
+    }
+
     private fun stubDerivation(result: CompletionResult<ExtendedPublicKey>) {
         every { tangemPayDerivationTask().run(session, any()) } answers {
             secondArg<CompletionCallback<ExtendedPublicKey>>().invoke(result)

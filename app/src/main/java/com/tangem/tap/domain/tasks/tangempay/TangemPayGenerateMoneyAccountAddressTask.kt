@@ -23,14 +23,17 @@ import com.tangem.operations.sign.SignHashesCommand
 import com.tangem.operations.sign.SignHashesResponse
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
-class TangemPayGenerateMoneyAccountAddressTask @Inject constructor(
+class TangemPayGenerateMoneyAccountAddressTask @AssistedInject constructor(
     private val dispatchersProvider: CoroutineDispatcherProvider,
     private val tangemPayRemoteDataSource: TangemPayRemoteDataSource,
+    @Assisted private val moneyAccountDerivationPath: DerivationPath,
 ) : CardSessionRunnable<MoneyAccountActivationData> {
 
     override fun run(session: CardSession, callback: CompletionCallback<MoneyAccountActivationData>) {
@@ -54,7 +57,7 @@ class TangemPayGenerateMoneyAccountAddressTask @Inject constructor(
             val result = runDerivationTask(
                 session = session,
                 walletPublicKey = publicKey,
-                derivationPath = TangemPayUtilities.moneyAccountDerivationPath,
+                derivationPath = moneyAccountDerivationPath,
             )
         ) {
             is CompletionResult.Failure<*> -> return CompletionResult.Failure(result.error)
@@ -92,7 +95,7 @@ class TangemPayGenerateMoneyAccountAddressTask @Inject constructor(
 
         val derivedKeys = mapOf(
             publicKey.toMapKey() to ExtendedPublicKeysMap(
-                mapOf(TangemPayUtilities.moneyAccountDerivationPath to depositKey),
+                mapOf(moneyAccountDerivationPath to depositKey),
             ),
         )
 
@@ -202,4 +205,9 @@ class TangemPayGenerateMoneyAccountAddressTask @Inject constructor(
         val authTokens: TangemPayAuthTokens,
         val depositAddressSignature: String,
     )
+
+    @AssistedFactory
+    interface Factory {
+        fun create(moneyAccountDerivationPath: DerivationPath): TangemPayGenerateMoneyAccountAddressTask
+    }
 }

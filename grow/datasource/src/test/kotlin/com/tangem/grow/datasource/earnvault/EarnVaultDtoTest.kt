@@ -365,6 +365,24 @@ internal class EarnVaultDtoTest {
         }
 
         @Test
+        fun `GIVEN transactions json with syncedAt WHEN parsed THEN syncedAt is read`() {
+            // Arrange
+            val body = """{"items":[],"nextCursor":null,"syncedAt":"2026-12-07T12:00:00.123Z"}"""
+
+            // Act
+            val actual = json.decodeFromString<EarnVaultTransactionsResponse>(body)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                EarnVaultTransactionsResponse(
+                    items = emptyList(),
+                    nextCursor = null,
+                    syncedAt = "2026-12-07T12:00:00.123Z",
+                ),
+            )
+        }
+
+        @Test
         fun `GIVEN status and type this app does not know WHEN transaction parsed THEN they fall back to UNKNOWN`() {
             // Arrange
             val body = """

@@ -27,14 +27,17 @@ internal fun OfframpDestination.toTitleReference(): TextReference =
 private fun BankRail.toDefaultTitleReference(): TextReference = when (this) {
     BankRail.ACH -> resourceReference(R.string.tangempay_bank_transfer_fee_ach)
     BankRail.WIRE -> resourceReference(R.string.tangempay_bank_transfer_fee_fedwire)
-    BankRail.SPEI -> stringReference(name)
+    BankRail.SPEI, BankRail.SEPA -> stringReference(name)
 }
 
-/** SPEI settles within minutes; the same-day text belongs to wire, which also reports zero days. */
-internal fun OfframpDestination.toEtaReference(): TextReference = if (rail == BankRail.SPEI && eta.maxDays == 0) {
-    resourceReference(R.string.tangempay_withdraw_bank_eta_within_minutes)
-} else {
-    eta.toTextReference()
+/**
+ * SPEI settles within minutes; the same-day text belongs to wire, which also reports zero days. SEPA shows the
+ * partner's committed time whatever the options report.
+ */
+internal fun OfframpDestination.toEtaReference(): TextReference = when {
+    rail == BankRail.SEPA -> resourceReference(R.string.tangempay_withdraw_bank_eta_sepa)
+    rail == BankRail.SPEI && eta.maxDays == 0 -> resourceReference(R.string.tangempay_withdraw_bank_eta_within_minutes)
+    else -> eta.toTextReference()
 }
 
 private fun OfframpEta.toTextReference(): TextReference = when {

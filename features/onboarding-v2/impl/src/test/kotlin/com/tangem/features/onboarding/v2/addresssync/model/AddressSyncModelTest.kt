@@ -6,28 +6,28 @@ import com.tangem.common.core.TangemSdkError
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.message.DialogMessage
-import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.message.DialogMessage
+import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.CanUseBiometryUseCase
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.settings.ShouldShowAskBiometryUseCase
 import com.tangem.domain.tokens.MultiWalletAccountListFetcher
 import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
-import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.usecase.DerivationOutcome
-import com.tangem.domain.wallets.usecase.DeriveCurrencyAndOwnerKeysUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.features.onboarding.v2.TitleProvider
+import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor
 import com.tangem.features.onboarding.v2.addresssync.navigation.AddressSyncStep
 import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
@@ -60,7 +60,7 @@ internal class AddressSyncModelTest {
     private val shouldAskPermissionUseCase: ShouldAskPermissionUseCase = mockk()
     private val multiWalletAccountListFetcher: MultiWalletAccountListFetcher = mockk()
     private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
-    private val deriveCurrencyAndOwnerKeysUseCase: DeriveCurrencyAndOwnerKeysUseCase = mockk()
+    private val syncWalletOnDeviceInteractor: SyncWalletOnDeviceInteractor = mockk()
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val getWalletLinkStatusUseCase: GetWalletLinkStatusUseCase = mockk()
     private val linkWalletToDeviceUseCase: LinkWalletToDeviceUseCase = mockk()
@@ -96,7 +96,7 @@ internal class AddressSyncModelTest {
             shouldAskPermissionUseCase,
             multiWalletAccountListFetcher,
             singleAccountListSupplier,
-            deriveCurrencyAndOwnerKeysUseCase,
+            syncWalletOnDeviceInteractor,
             getUserWalletUseCase,
             getWalletLinkStatusUseCase,
             linkWalletToDeviceUseCase,
@@ -111,8 +111,8 @@ internal class AddressSyncModelTest {
         coEvery { multiWalletAccountListFetcher.invoke(any()) } returns Either.Right(Unit)
         coEvery { singleAccountListSupplier.getSyncOrNull(walletId) } returns
             AccountList.empty(userWalletId = walletId, cryptoCurrencies = currencies)
-        coEvery { deriveCurrencyAndOwnerKeysUseCase.hasMissingKeys(walletId, currencies) } returns Either.Right(true)
-        coEvery { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) } returns
+        coEvery { syncWalletOnDeviceInteractor.hasSomethingToSync(walletId, currencies) } returns true
+        coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
             Either.Right(DerivationOutcome.DERIVED)
         every { getWalletLinkStatusUseCase(walletId) } returns flowOf(true)
         every { getUserWalletUseCase(walletId) } returns Either.Right(userWallet)
@@ -214,12 +214,12 @@ internal class AddressSyncModelTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN keys and link state WHEN on the sync step THEN Ready only when something is missing`(
+        fun `GIVEN sync and link state WHEN on the sync step THEN Ready only when something is missing`(
             model: SyncRequiredModel,
         ) = runTest {
             // Arrange
-            coEvery { deriveCurrencyAndOwnerKeysUseCase.hasMissingKeys(walletId, currencies) } returns
-                model.hasMissingKeys
+            coEvery { syncWalletOnDeviceInteractor.hasSomethingToSync(walletId, currencies) } returns
+                model.hasSomethingToSync
             every { getWalletLinkStatusUseCase(walletId) } returns flowOf(model.isLinked)
 
             // Act
@@ -237,8 +237,8 @@ internal class AddressSyncModelTest {
                 // Arrange
                 coEvery { canUseBiometryUseCase.strict() } returns true
                 coEvery { shouldShowAskBiometryUseCase() } returns true
-                coEvery { deriveCurrencyAndOwnerKeysUseCase.hasMissingKeys(walletId, currencies) } returns
-                    Either.Right(false)
+                coEvery { syncWalletOnDeviceInteractor.hasSomethingToSync(walletId, currencies) } returns
+                    false
                 val model = createModel(this)
                 model.initConfiguration()
                 advanceUntilIdle()
@@ -264,7 +264,7 @@ internal class AddressSyncModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase.hasMissingKeys(any(), any()) }
+            coVerify(exactly = 0) { syncWalletOnDeviceInteractor.hasSomethingToSync(any(), any()) }
             Assertions.assertEquals(AddressSyncState.Exit, model.state.value)
         }
 
@@ -272,31 +272,26 @@ internal class AddressSyncModelTest {
         fun `GIVEN the wallet has no account list WHEN model is created THEN only owner keys are checked`() = runTest {
             // Arrange
             coEvery { singleAccountListSupplier.getSyncOrNull(walletId) } returns null
-            coEvery { deriveCurrencyAndOwnerKeysUseCase.hasMissingKeys(walletId, emptyList()) } returns
-                Either.Right(true)
+            coEvery { syncWalletOnDeviceInteractor.hasSomethingToSync(walletId, emptyList()) } returns
+                true
 
             // Act
             val model = createModel(this)
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.hasMissingKeys(walletId, emptyList()) }
+            coVerify(exactly = 1) { syncWalletOnDeviceInteractor.hasSomethingToSync(walletId, emptyList()) }
             Assertions.assertEquals(AddressSyncState.Ready(), model.state.value)
         }
 
         private fun provideTestModels() = listOf(
-            SyncRequiredModel(hasMissingKeys = Either.Right(true), isLinked = true, expected = AddressSyncState.Ready()),
+            SyncRequiredModel(hasSomethingToSync = true, isLinked = true, expected = AddressSyncState.Ready()),
             SyncRequiredModel(
-                hasMissingKeys = Either.Right(false),
+                hasSomethingToSync = false,
                 isLinked = false,
                 expected = AddressSyncState.Ready(),
             ),
-            SyncRequiredModel(
-                hasMissingKeys = Either.Left(IllegalStateException("Test")),
-                isLinked = true,
-                expected = AddressSyncState.Ready(),
-            ),
-            SyncRequiredModel(hasMissingKeys = Either.Right(false), isLinked = true, expected = AddressSyncState.Exit),
+            SyncRequiredModel(hasSomethingToSync = false, isLinked = true, expected = AddressSyncState.Exit),
         )
     }
 
@@ -317,7 +312,7 @@ internal class AddressSyncModelTest {
                 advanceUntilIdle()
 
                 // Assert
-                coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) }
+                coVerify(exactly = 1) { syncWalletOnDeviceInteractor(walletId, currencies) }
                 coVerify(exactly = 0) { linkWalletToDeviceUseCase(any()) }
                 coVerify(exactly = 1) { walletBalanceFetcher(WalletBalanceFetcher.Params(userWalletId = walletId)) }
                 verify(exactly = 0) { uiMessageSender.send(any()) }
@@ -350,7 +345,7 @@ internal class AddressSyncModelTest {
             model: LinkSuccessModel,
         ) = runTest {
             // Arrange
-            coEvery { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) } returns
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
                 Either.Right(DerivationOutcome.NOTHING_MISSING)
             every { getWalletLinkStatusUseCase(walletId) } returns flowOf(model.isLinked)
             coEvery { linkWalletToDeviceUseCase(userWallet) } returns model.link
@@ -372,7 +367,7 @@ internal class AddressSyncModelTest {
         fun `GIVEN a sync in progress WHEN Sync is tapped again THEN sync runs once`() = runTest {
             // Arrange
             val result = CompletableDeferred<Either<Throwable, DerivationOutcome>>()
-            coEvery { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) } coAnswers { result.await() }
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } coAnswers { result.await() }
             val model = createModel(this)
             advanceUntilIdle()
             model.onIntent(AddressSyncIntent.Sync)
@@ -387,7 +382,7 @@ internal class AddressSyncModelTest {
 
             // Assert
             Assertions.assertEquals(AddressSyncState.Ready(isSyncing = true), stateWhileSyncing)
-            coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) }
+            coVerify(exactly = 1) { syncWalletOnDeviceInteractor(walletId, currencies) }
         }
 
         private fun provideTestModels() = listOf(
@@ -407,7 +402,7 @@ internal class AddressSyncModelTest {
             model: SyncFailureModel,
         ) = runTest {
             // Arrange
-            coEvery { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) } returns model.derivation
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns model.derivation
             every { getWalletLinkStatusUseCase(walletId) } returns flowOf(false)
             every { getUserWalletUseCase(walletId) } returns model.userWallet
             coEvery { linkWalletToDeviceUseCase(any()) } returns model.link
@@ -429,7 +424,7 @@ internal class AddressSyncModelTest {
         @Test
         fun `GIVEN sync fails WHEN the dialog is shown THEN it matches the design`() = runTest {
             // Arrange
-            coEvery { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) } returns
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
                 Either.Left(IllegalStateException("Test"))
             val message = slot<UiMessage>()
             val model = createModel(this)
@@ -456,7 +451,7 @@ internal class AddressSyncModelTest {
         @Test
         fun `GIVEN the failed dialog WHEN Try again THEN sync runs again`() = runTest {
             // Arrange
-            coEvery { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) } returnsMany listOf(
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returnsMany listOf(
                 Either.Left(IllegalStateException("Test")),
                 Either.Right(DerivationOutcome.DERIVED),
             )
@@ -473,14 +468,14 @@ internal class AddressSyncModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 2) { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) }
+            coVerify(exactly = 2) { syncWalletOnDeviceInteractor(walletId, currencies) }
             Assertions.assertEquals(listOf(AddressSyncStep.SUCCESS), stack)
         }
 
         @Test
         fun `GIVEN the failed dialog WHEN Later THEN state is Exit`() = runTest {
             // Arrange
-            coEvery { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) } returns
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
                 Either.Left(IllegalStateException("Test"))
             val message = slot<UiMessage>()
             val model = createModel(this)
@@ -494,7 +489,7 @@ internal class AddressSyncModelTest {
 
             // Assert
             Assertions.assertEquals(AddressSyncState.Exit, model.state.value)
-            coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase(walletId, currencies) }
+            coVerify(exactly = 1) { syncWalletOnDeviceInteractor(walletId, currencies) }
         }
 
         private fun provideTestModels() = listOf(
@@ -558,7 +553,7 @@ internal class AddressSyncModelTest {
             shouldAskPermissionUseCase = shouldAskPermissionUseCase,
             multiWalletAccountListFetcher = multiWalletAccountListFetcher,
             singleAccountListSupplier = singleAccountListSupplier,
-            deriveCurrencyAndOwnerKeysUseCase = deriveCurrencyAndOwnerKeysUseCase,
+            syncWalletOnDeviceInteractor = syncWalletOnDeviceInteractor,
             getUserWalletUseCase = getUserWalletUseCase,
             getWalletLinkStatusUseCase = getWalletLinkStatusUseCase,
             linkWalletToDeviceUseCase = linkWalletToDeviceUseCase,
@@ -569,7 +564,7 @@ internal class AddressSyncModelTest {
     }
 
     internal data class SyncRequiredModel(
-        val hasMissingKeys: Either<Throwable, Boolean>,
+        val hasSomethingToSync: Boolean,
         val isLinked: Boolean,
         val expected: AddressSyncState,
     )

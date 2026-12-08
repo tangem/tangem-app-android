@@ -13,10 +13,10 @@ import com.tangem.domain.polymarket.model.PolymarketSearchConfig
 import com.tangem.domain.polymarket.model.PolymarketSearchUpdateRequest
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
-import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedClock
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedOrders
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedWindowReload
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketWindowList
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
@@ -59,8 +59,8 @@ internal class PolymarketSearchModel @Inject constructor(
     paramsContainer: ParamsContainer,
     private val router: Router,
     override val dispatchers: CoroutineDispatcherProvider,
-    private val messageSender: UiMessageSender,
-    private val regionAccess: PredictionRegionAccess,
+    messageSender: UiMessageSender,
+    regionAccess: PredictionRegionAccess,
     searchPolymarketEventsUseCase: SearchPolymarketEventsUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
     serverClock: PolymarketServerClock,
@@ -82,12 +82,24 @@ internal class PolymarketSearchModel @Inject constructor(
     private val isResumed = MutableStateFlow(false)
     private val visibleEventIds = MutableStateFlow(emptySet<String>())
 
+    private val orders = PolymarketFeedOrders(
+        userWalletId = params.userWalletId,
+        router = router,
+        messageSender = messageSender,
+        regionAccess = regionAccess,
+        toggles = polymarketFeatureToggles,
+        orderOrigin = { PredictionsAnalytics.OrderOrigin.Search },
+    )
+
+    val quickOrderNavigation = orders.quickOrderNavigation
+
     private val eventUMConverter = PolymarketEventUMConverter(
         onEventClick = ::onEventClick,
-        onOutcomeClick = ::onOutcomeClick,
+        onOutcomeClick = orders::buy,
         isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
         isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled,
         cryptoWindowClock = cryptoWindowClock,
+        onCryptoOutcomeClick = orders::buyInCryptoWindow,
     )
 
     // Replays the latest action: a Reload can be dispatched while the pagination is still subscribing,
@@ -241,20 +253,6 @@ internal class PolymarketSearchModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 kind = event.kind,
                 isCryptoUpDown = event.cryptoWindow != null,
-            ),
-        )
-    }
-
-    private fun onOutcomeClick(eventId: String, marketId: String, assetId: String) {
-        if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
-
-        router.push(
-            PolymarketRoute.PlacePrediction(
-                eventId = eventId,
-                userWalletId = params.userWalletId,
-                marketId = marketId,
-                assetId = assetId,
-                orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
             ),
         )
     }

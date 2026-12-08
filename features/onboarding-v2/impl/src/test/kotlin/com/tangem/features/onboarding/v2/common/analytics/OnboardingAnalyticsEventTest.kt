@@ -1,0 +1,253 @@
+package com.tangem.features.onboarding.v2.common.analytics
+
+import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.CardContextExcluded
+import com.tangem.core.analytics.models.MobileContextExcluded
+import com.tangem.core.analytics.models.OtelIncludedEvent
+import com.tangem.test.core.ProvideTestModels
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+internal class OnboardingAnalyticsEventTest {
+
+    private val events = DefaultExternalOnboardingAnalyticsEvents()
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN an onboarding event WHEN built THEN id, params and wallet context exclusion match the spec`(
+        model: EventModel,
+    ) {
+        // Act
+        val actual = EventSpec(
+            id = model.event.id,
+            params = model.event.params,
+            isCardContextExcluded = model.event.let { it is CardContextExcluded && it.isTrackingContextExcluded },
+            isMobileContextExcluded = model.event.let { it is MobileContextExcluded && it.isTrackingContextExcluded },
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(model.expected)
+    }
+
+    @Test
+    fun `GIVEN wallet created WHEN otel params classified THEN only the interceptor product type is exported`() {
+        // Arrange
+        val event = events.walletCreatedSuccessfully(
+            creationType = AnalyticsParam.WalletCreationType.PrivateKey,
+            seedPhraseLength = 12,
+            passPhraseState = AnalyticsParam.EmptyFull.Empty,
+            referralId = "referral",
+            source = AnalyticsParam.ScreensSources.Onboarding,
+        )
+        val allowedParams = (event as OtelIncludedEvent).otelMetric.allowedParams
+
+        // Act
+        val dropped = event.params.keys - allowedParams
+        val fromInterceptors = allowedParams - event.params.keys
+
+        // Assert
+        assertThat(dropped).containsExactly(
+            "Creation Type",
+            "Passphrase",
+            "Seed Phrase Length",
+            "Source",
+            "Referral",
+            "Referral_ID",
+        )
+        assertThat(fromInterceptors).containsExactly("Product Type")
+        assertThat(event.otelParamOverrides).isEmpty()
+    }
+
+    @Suppress("LongMethod")
+    private fun provideTestModels() = listOf(
+        EventModel(
+            name = "onboarding started with a source",
+            event = events.onboardingStarted(AnalyticsParam.ScreensSources.SignIn),
+            expected = EventSpec(id = "[Onboarding] Onboarding Started", params = mapOf("Source" to "Sign In")),
+        ),
+        EventModel(
+            name = "onboarding started without a source",
+            event = events.onboardingStarted(),
+            expected = EventSpec(id = "[Onboarding] Onboarding Started"),
+        ),
+        EventModel(
+            name = "onboarding finished with a source",
+            event = events.onboardingFinished(AnalyticsParam.ScreensSources.SignIn),
+            expected = EventSpec(id = "[Onboarding] Onboarding Finished", params = mapOf("Source" to "Sign In")),
+        ),
+        EventModel(
+            name = "onboarding finished without a source",
+            event = events.onboardingFinished(),
+            expected = EventSpec(id = "[Onboarding] Onboarding Finished"),
+        ),
+        EventModel(
+            name = "mobile wallet button",
+            event = events.buttonMobileWallet(source = AnalyticsParam.ScreensSources.AddNewWallet.value),
+            expected = EventSpec(
+                id = "[Onboarding] Button - Mobile Wallet",
+                params = mapOf("Source" to "Add New Wallet"),
+            ),
+        ),
+        EventModel(
+            name = "create wallet screen opened",
+            event = OnboardingAnalyticsEvent.CreateWallet.ScreenOpened(),
+            expected = EventSpec(id = "[Onboarding / Create Wallet] Create Wallet Screen Opened"),
+        ),
+        EventModel(
+            name = "create wallet button",
+            event = events.buttonCreateWallet(),
+            expected = EventSpec(id = "[Onboarding / Create Wallet] Button - Create Wallet"),
+        ),
+        EventModel(
+            name = "other options button",
+            event = OnboardingAnalyticsEvent.CreateWallet.ButtonOtherOptions(),
+            expected = EventSpec(id = "[Onboarding / Create Wallet] Button - Other Options"),
+        ),
+        EventModel(
+            name = "wallet created with every param",
+            event = events.walletCreatedSuccessfully(
+                creationType = AnalyticsParam.WalletCreationType.NewSeed,
+                seedPhraseLength = 24,
+                passPhraseState = AnalyticsParam.EmptyFull.Full,
+                referralId = "ref-42",
+                source = AnalyticsParam.ScreensSources.SocialLogin,
+            ),
+            expected = EventSpec(
+                id = "[Onboarding / Create Wallet] Wallet Created Successfully",
+                params = mapOf(
+                    "Creation Type" to "New Seed",
+                    "Passphrase" to "Full",
+                    "Seed Phrase Length" to "24",
+                    "Source" to "Social Login",
+                    "Referral" to "True",
+                    "Referral_ID" to "ref-42",
+                ),
+            ),
+        ),
+        EventModel(
+            name = "wallet created with defaults",
+            event = events.walletCreatedSuccessfully(
+                passPhraseState = AnalyticsParam.EmptyFull.Empty,
+                referralId = null,
+            ),
+            expected = EventSpec(
+                id = "[Onboarding / Create Wallet] Wallet Created Successfully",
+                params = mapOf(
+                    "Creation Type" to "Private Key",
+                    "Passphrase" to "Empty",
+                    "Referral" to "False",
+                    "Referral_ID" to "Empty",
+                ),
+            ),
+        ),
+        EventModel(
+            name = "create mobile screen opened",
+            event = events.createMobileScreenOpened(AnalyticsParam.ScreensSources.Intro),
+            expected = EventSpec(
+                id = "[Onboarding / Seed Phrase] Create Mobile Screen Opened",
+                params = mapOf("Source" to "Introduction"),
+            ),
+        ),
+        EventModel(
+            name = "import wallet button",
+            event = events.buttonImportWallet(),
+            expected = EventSpec(id = "[Onboarding / Seed Phrase] Button - Import Wallet"),
+        ),
+        EventModel(
+            name = "import seed phrase screen opened",
+            event = events.importSeedPhraseScreenOpened(),
+            expected = EventSpec(id = "[Onboarding / Seed Phrase] Import Seed Phrase Screen Opened"),
+        ),
+        EventModel(
+            name = "import button",
+            event = events.buttonImport(),
+            expected = EventSpec(id = "[Onboarding / Seed Phrase] Button - Import"),
+        ),
+        EventModel(
+            name = "backup finished",
+            event = events.backupFinished(AnalyticsParam.BackupType.Manual),
+            expected = EventSpec(
+                id = "[Onboarding / Backup] Backup Finished",
+                params = mapOf("Backup Type" to "Manual"),
+            ),
+        ),
+        EventModel(
+            name = "import wallet request for an unrelated wallet",
+            event = events.importWalletRequest(
+                cloudBackup = AnalyticsParam.CloudBackupAvailability.Available,
+                isSelectedWalletUnrelated = true,
+            ),
+            expected = EventSpec(
+                id = "[Onboarding / Backup] Import Wallet Request",
+                params = mapOf("Cloud Backup" to "Available"),
+                isCardContextExcluded = true,
+                isMobileContextExcluded = true,
+            ),
+        ),
+        EventModel(
+            name = "import wallet request for the selected wallet",
+            event = events.importWalletRequest(cloudBackup = AnalyticsParam.CloudBackupAvailability.Unavailable),
+            expected = EventSpec(
+                id = "[Onboarding / Backup] Import Wallet Request",
+                params = mapOf("Cloud Backup" to "Unavailable"),
+            ),
+        ),
+        EventModel(
+            name = "select cloud backup screen",
+            event = events.selectCloudBackupScreen(backupCount = 3),
+            expected = EventSpec(
+                id = "[Onboarding / Backup] Select Cloud Backup Screen",
+                params = mapOf("Backup Count" to "3"),
+            ),
+        ),
+        EventModel(
+            name = "enter cloud backup password screen",
+            event = events.enterCloudBackupPasswordScreen(),
+            expected = EventSpec(id = "[Onboarding / Backup] Enter Cloud Backup Password Screen"),
+        ),
+        EventModel(
+            name = "import completed screen opened",
+            event = events.importCompletedScreenOpened(AnalyticsParam.BackupType.Cloud),
+            expected = EventSpec(
+                id = "[Onboarding / Backup] Import Completed Screen Opened",
+                params = mapOf("Backup Type" to "Cloud"),
+            ),
+        ),
+        EventModel(
+            name = "import cloud backup error",
+            event = events.importCloudBackupError(errorMessage = "Read error"),
+            expected = EventSpec(
+                id = "[Onboarding / Backup] Import Cloud Backup Error",
+                params = mapOf("Error Message" to "Read error"),
+            ),
+        ),
+        EventModel(
+            name = "wrong cloud backup password",
+            event = events.wrongCloudBackupPassword(),
+            expected = EventSpec(id = "[Onboarding / Backup] Wrong Cloud Backup Password"),
+        ),
+        EventModel(
+            name = "offline attestation failed",
+            event = events.offlineAttestationFailed(AnalyticsParam.ScreensSources.Onboarding),
+            expected = EventSpec(
+                id = "[Error] Offline Attestation Failed",
+                params = mapOf("Source" to "Onboarding"),
+            ),
+        ),
+    )
+
+    internal data class EventModel(val name: String, val event: AnalyticsEvent, val expected: EventSpec) {
+        override fun toString(): String = name
+    }
+
+    internal data class EventSpec(
+        val id: String,
+        val params: Map<String, String> = emptyMap(),
+        val isCardContextExcluded: Boolean = false,
+        val isMobileContextExcluded: Boolean = false,
+    )
+}

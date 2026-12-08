@@ -74,7 +74,6 @@ internal class PolymarketCryptoEventModel @Inject constructor(
             scope = modelScope,
             userWalletId = params.userWalletId,
             observeHeldPositions = observeHeldPositions,
-            observeQuotes = observeQuotes,
         ),
         clock = clock,
         onStaleData = {

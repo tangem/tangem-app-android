@@ -102,7 +102,7 @@ private fun ContentState(
             }
         }
 
-        marketCards(markets = state.activeMarkets)
+        marketCards(markets = state.activeMarkets, onCashOutClick = state.onCashOutClick)
 
         if (state.closedMarkets.isNotEmpty()) {
             if (state.activeMarkets.isNotEmpty()) {
@@ -115,7 +115,7 @@ private fun ContentState(
             }
 
             if (state.isClosedMarketsExpanded) {
-                marketCards(markets = state.closedMarkets)
+                marketCards(markets = state.closedMarkets, onCashOutClick = state.onCashOutClick)
             }
         }
 

@@ -275,6 +275,7 @@ internal class AccountDetailsModel @Inject constructor(
             is JointAccountStatusValue.Error.Compromised -> totalMembers
             JointAccountStatusValue.Loading,
             JointAccountStatusValue.Error.Unavailable,
+            JointAccountStatusValue.Error.NoAddress,
             null,
             -> return null
         }

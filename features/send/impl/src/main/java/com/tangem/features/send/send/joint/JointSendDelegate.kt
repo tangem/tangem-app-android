@@ -96,17 +96,15 @@ internal class JointSendDelegate @Inject constructor(
         destinationUM: DestinationUM,
     ): Either<GetFeeError, TransactionFee> = either {
         val network = currencyStatus.currency.network
-        val call = createFeeCall(
+        val feeCall = createFeeCall(
             userWalletId = userWalletId,
             currencyStatus = currencyStatus,
             amountUM = amountUM,
             destinationUM = destinationUM,
         ).bind()
 
-        gasBuilder
-            .build(userWalletId = userWalletId, network = network, call = call, gasToken = SafeGasToken.Coin)
+        buildCoinSafeTx(userWalletId = userWalletId, network = network, feeCall = feeCall)
             .map(JointSendFeeConverter(network = network)::convert)
-            .mapLeft(GetFeeError::DataError)
             .bind()
     }
 
@@ -127,15 +125,13 @@ internal class JointSendDelegate @Inject constructor(
         destinationUM: DestinationUM,
     ): Either<GetFeeError, TransactionFeeExtended> = either {
         val currency = currencyStatus.currency
-        val call = createFeeCall(
+        val feeCall = createFeeCall(
             userWalletId = userWalletId,
             currencyStatus = currencyStatus,
             amountUM = amountUM,
             destinationUM = destinationUM,
         ).bind()
-        val coinSafeTx = gasBuilder
-            .build(userWalletId = userWalletId, network = currency.network, call = call, gasToken = SafeGasToken.Coin)
-            .mapLeft(GetFeeError::DataError)
+        val coinSafeTx = buildCoinSafeTx(userWalletId = userWalletId, network = currency.network, feeCall = feeCall)
             .bind()
         val nativeFee = JointSendFeeConverter(network = currency.network).convert(coinSafeTx)
         val coinFee = TransactionFeeExtended(
@@ -144,37 +140,34 @@ internal class JointSendDelegate @Inject constructor(
             nativeFee = nativeFee,
         )
 
+        val quote = TokenQuote(
+            userWalletId = userWalletId,
+            call = feeCall.call,
+            coinSafeTx = coinSafeTx,
+            nativeFee = nativeFee,
+        )
         if (feeCurrencyStatus != null) {
             if (feeCurrencyStatus.currency !is CryptoCurrency.Token) return@either coinFee
-            return@either quoteInToken(coinSafeTx = coinSafeTx, tokenStatus = feeCurrencyStatus, nativeFee = nativeFee)
-                .bind()
+            return@either quoteInToken(quote = quote, tokenStatus = feeCurrencyStatus).bind()
         }
 
         val coinBalance = feeCoinStatus.value.amount.orZero()
         if (coinBalance >= nativeFee.normal.amount.value.orZero()) return@either coinFee
 
-        findSmartGasTokenFee(
-            userWalletId = userWalletId,
-            account = account,
-            network = currency.network,
-            coinSafeTx = coinSafeTx,
-            nativeFee = nativeFee,
-        ) ?: coinFee
+        findSmartGasTokenFee(account = account, network = currency.network, quote = quote) ?: coinFee
     }
 
     private suspend fun findSmartGasTokenFee(
-        userWalletId: UserWalletId,
         account: Account.Joint,
         network: Network,
-        coinSafeTx: SafeTx,
-        nativeFee: TransactionFee,
+        quote: TokenQuote,
     ): TransactionFeeExtended? {
         val tokens = account.cryptoCurrencies
             .filter { it is CryptoCurrency.Token && it.network == network && it.id.rawCurrencyId != null }
         if (tokens.isEmpty()) return null
 
         val statusesByAccount = getAccountCurrencyStatusUseCase
-            .invokeSync(userWalletId = userWalletId, currencies = tokens)
+            .invokeSync(userWalletId = quote.userWalletId, currencies = tokens)
             .getOrNull()
             .orEmpty()
 
@@ -185,14 +178,13 @@ internal class JointSendDelegate @Inject constructor(
             .filter { it.value.amount.orZero() > BigDecimal.ZERO }
             .sortedByDescending { it.value.amount.orZero() }
             .firstNotNullOfOrNull { tokenStatus ->
-                quoteInToken(coinSafeTx = coinSafeTx, tokenStatus = tokenStatus, nativeFee = nativeFee).getOrNull()
+                quoteInToken(quote = quote, tokenStatus = tokenStatus).getOrNull()
             }
     }
 
     private suspend fun quoteInToken(
-        coinSafeTx: SafeTx,
+        quote: TokenQuote,
         tokenStatus: CryptoCurrencyStatus,
-        nativeFee: TransactionFee,
     ): Either<GetFeeError, TransactionFeeExtended> = either {
         val feeToken = tokenStatus.currency as CryptoCurrency.Token
         val network = feeToken.network
@@ -201,42 +193,104 @@ internal class JointSendDelegate @Inject constructor(
             .mapLeft(GetFeeError.GaslessError::DataError)
             .bind()
 
-        // The same reading the builder would price in the token: its coin price already carries the margin
-        val tokenSafeTx = coinSafeTx.copy(
-            gasPrice = gasToken.gasPriceInTokenCurrency(coinGasPrice = coinSafeTx.gasPrice),
-            gasToken = gasToken.address,
-        )
+        val tokenSafeTx = buildTokenSafeTx(quote = quote, gasToken = gasToken, tokenStatus = tokenStatus).bind()
         val tokenFee = JointSendFeeConverter(network = network, feeToken = feeToken, gasToken = gasToken)
             .convert(tokenSafeTx)
 
         val feeTokenBalance = tokenStatus.value.amount.orZero()
         ensure(feeTokenBalance >= tokenFee.normal.amount.value.orZero()) { GetFeeError.GaslessError.NotEnoughFunds }
 
-        TransactionFeeExtended(transactionFee = tokenFee, feeTokenId = feeToken.id, nativeFee = nativeFee)
+        TransactionFeeExtended(transactionFee = tokenFee, feeTokenId = feeToken.id, nativeFee = quote.nativeFee)
     }
+
+    private suspend fun buildTokenSafeTx(
+        quote: TokenQuote,
+        gasToken: SafeGasToken,
+        tokenStatus: CryptoCurrencyStatus,
+    ): Either<GetFeeError, SafeTx> = either {
+        if (gasToken !is SafeGasToken.Token || tokenStatus.value.yieldSupply == null) {
+            // The same reading the builder would price in the token: its coin price already carries the margin
+            return@either quote.coinSafeTx.copy(
+                gasPrice = gasToken.gasPriceInTokenCurrency(coinGasPrice = quote.coinSafeTx.gasPrice),
+                gasToken = gasToken.address,
+            )
+        }
+
+        // The fee is withdrawn from the Yield Module by one more call, and its gas is part of the fee
+        val network = tokenStatus.currency.network
+        val moduleAddress = readYieldModuleAddress(quote.userWalletId, network)
+            .mapLeft(GetFeeError.GaslessError::DataError)
+            .bind()
+
+        gasBuilder
+            .buildWithFeeWithdraw(
+                userWalletId = quote.userWalletId,
+                network = network,
+                calls = listOf(quote.call),
+                gasToken = gasToken,
+                moduleAddress = moduleAddress,
+            )
+            .mapLeft(GetFeeError.GaslessError::DataError)
+            .bind()
+    }
+
+    private suspend fun readYieldModuleAddress(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): Either<Throwable, String> {
+        return networkReader.getYieldModuleAddress(userWalletId = userWalletId, network = network)
+    }
+
+    /** What pricing the fee in a token starts from: the call the operation carries and its fee in the coin */
+    private class TokenQuote(
+        val userWalletId: UserWalletId,
+        val call: SafeInnerCall,
+        val coinSafeTx: SafeTx,
+        val nativeFee: TransactionFee,
+    )
 
     suspend fun prepareOperation(
         account: Account.Joint,
         currencyStatus: CryptoCurrencyStatus,
         amount: BigDecimal,
         destinationUM: DestinationUM,
-        feeToken: CryptoCurrency.Token?,
+        feeTokenStatus: CryptoCurrencyStatus?,
     ): Either<JointOperationCreateError, PreparedJointOperation.Creation> = either {
+        val userWalletId = account.accountId.userWalletId
+        val feeToken = feeTokenStatus?.currency as? CryptoCurrency.Token
         val currency = currencyStatus.currency
         val network = currency.network
         val transfer = ensureNotNull(JointTransferIntentFactory.create(amount, destinationUM, currency)) {
             JointOperationCreateError.InvalidPayload
         }
-        val intent = createIntent(account.accountId.userWalletId, currencyStatus, transfer).bind()
+        val intent = createIntent(userWalletId, currencyStatus, transfer).bind()
         val gasToken = resolveGasToken(network = network, feeToken = feeToken)
             .mapLeft(JointOperationCreateError::Failed)
             .bind()
+        // A fee token in Yield Mode is held by the module, so the operation withdraws the fee from it
+        val isFeeTokenInYieldMode = feeTokenStatus != null && feeToken != null &&
+            feeTokenStatus.value.yieldSupply != null
+        val feeModuleAddress = if (isFeeTokenInYieldMode) {
+            readYieldModuleAddress(userWalletId, network).mapLeft(JointOperationCreateError::Failed).bind()
+        } else {
+            null
+        }
 
         when (intent) {
-            is JointOperationIntent.Transfer -> createJointOperationUseCase
-                .prepare(account = account, network = network, intent = intent.transfer, gasToken = gasToken)
-            is JointOperationIntent.Yield -> createJointOperationUseCase
-                .prepareYield(account = account, network = network, intent = intent.yield, gasToken = gasToken)
+            is JointOperationIntent.Transfer -> createJointOperationUseCase.prepare(
+                account = account,
+                network = network,
+                intent = intent.transfer,
+                gasToken = gasToken,
+                feeModuleAddress = feeModuleAddress,
+            )
+            is JointOperationIntent.Yield -> createJointOperationUseCase.prepareYield(
+                account = account,
+                network = network,
+                intent = intent.yield,
+                gasToken = gasToken,
+                feeModuleAddress = feeModuleAddress,
+            )
         }.bind()
     }
 
@@ -245,7 +299,7 @@ internal class JointSendDelegate @Inject constructor(
         currencyStatus: CryptoCurrencyStatus,
         amountUM: AmountState,
         destinationUM: DestinationUM,
-    ): Either<GetFeeError, SafeInnerCall> = either {
+    ): Either<GetFeeError, FeeCall> = either {
         val currency = currencyStatus.currency
         val transfer = ensureNotNull(JointTransferIntentFactory.create(amountUM, destinationUM, currency)) {
             GetFeeError.DataError(IllegalStateException("The joint transfer form is incomplete"))
@@ -259,7 +313,26 @@ internal class JointSendDelegate @Inject constructor(
         }
 
         ensureNotNull(call) { GetFeeError.DataError(IllegalStateException("The joint transfer cannot be encoded")) }
+
+        FeeCall(call = call, isGasSimulated = intent is JointOperationIntent.Yield)
     }
+
+    private suspend fun buildCoinSafeTx(
+        userWalletId: UserWalletId,
+        network: Network,
+        feeCall: FeeCall,
+    ): Either<GetFeeError, SafeTx> = gasBuilder
+        .build(
+            userWalletId = userWalletId,
+            network = network,
+            call = feeCall.call,
+            gasToken = SafeGasToken.Coin,
+            isGasSimulated = feeCall.isGasSimulated,
+        )
+        .mapLeft(GetFeeError::DataError)
+
+    /** @property isGasSimulated a call of the Yield Module is priced by the simulation, as the operation will be */
+    private class FeeCall(val call: SafeInnerCall, val isGasSimulated: Boolean)
 
     // As in a personal send: a token with a Yield Mode status leaves through its module, which holds what the
     // provider has, so a plain ERC-20 transfer would only reach the part left on the account

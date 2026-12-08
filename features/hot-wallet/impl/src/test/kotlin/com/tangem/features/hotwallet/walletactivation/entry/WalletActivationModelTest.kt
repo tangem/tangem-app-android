@@ -15,8 +15,10 @@ import com.tangem.domain.wallets.usecase.ClearHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.hotwallet.WalletActivationComponent
 import com.tangem.features.hotwallet.walletactivation.entry.routing.WalletActivationRoute
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
@@ -38,6 +40,7 @@ internal class WalletActivationModelTest {
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxUnitFun = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val clearHotWalletContextualUnlockUseCase: ClearHotWalletContextualUnlockUseCase = mockk()
     private val paramsContainer: ParamsContainer = mockk()
 
@@ -187,6 +190,7 @@ internal class WalletActivationModelTest {
             uiMessageSender = uiMessageSender,
             trackingContextProxy = trackingContextProxy,
             analyticsEventHandler = analyticsEventHandler,
+            onboardingAnalyticsEvents = onboardingAnalyticsEvents,
             clearHotWalletContextualUnlockUseCase = clearHotWalletContextualUnlockUseCase,
         )
     }

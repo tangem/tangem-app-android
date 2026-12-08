@@ -3,7 +3,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
-import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
+import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
@@ -17,9 +17,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.time.Duration
 import kotlin.time.toKotlinDuration
 
 @Suppress("LongParameterList")
@@ -29,7 +30,7 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
     @Assisted private val scope: CoroutineScope,
     getUserWalletUseCase: GetUserWalletUseCase,
     private val featureToggles: PolymarketFeatureToggles,
-    private val getPredictionOrderSessionKeyWindowUseCase: GetPredictionOrderSessionKeyWindowUseCase,
+    private val observePredictionOrderSessionKeyWindowUseCase: ObservePredictionOrderSessionKeyWindowUseCase,
     private val dispatchers: CoroutineDispatcherProvider,
 ) {
 
@@ -63,27 +64,33 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
         }
 
         sessionKeyLookup = scope.launch {
-            val signingWindow = withContext(dispatchers.io) {
-                getPredictionOrderSessionKeyWindowUseCase(userWalletId = userWalletId)
-            }
-            signingWindowExpiry?.cancel()
-            if (signingWindow == null) {
-                sessionKeyStyle = ownerStyle
-                applyIfIdle()
-                return@launch
-            }
-            sessionKeyStyle = PlaceButtonStyleUM.PLAIN
+            observePredictionOrderSessionKeyWindowUseCase(userWalletId = userWalletId)
+                .flowOn(dispatchers.io)
+                .collect { signingWindow -> applySigningWindow(signingWindow = signingWindow, ownerStyle = ownerStyle) }
+        }
+    }
+
+    fun stopSessionKeyChecks() {
+        sessionKeyLookup?.cancel()
+    }
+
+    private fun applySigningWindow(signingWindow: Duration?, ownerStyle: PlaceButtonStyleUM) {
+        signingWindowExpiry?.cancel()
+        if (signingWindow == null) {
+            sessionKeyStyle = ownerStyle
             applyIfIdle()
-            signingWindowExpiry = scope.launch {
-                delay(signingWindow.toKotlinDuration())
-                sessionKeyStyle = ownerStyle
-                applyIfIdle()
-            }
+            return
+        }
+        sessionKeyStyle = PlaceButtonStyleUM.PLAIN
+        applyIfIdle()
+        signingWindowExpiry = scope.launch {
+            delay(signingWindow.toKotlinDuration())
+            sessionKeyStyle = ownerStyle
+            applyIfIdle()
         }
     }
 
     fun onSessionKeyLost() {
-        sessionKeyLookup?.cancel()
         signingWindowExpiry?.cancel()
         sessionKeyStyle = ownerStyle
     }

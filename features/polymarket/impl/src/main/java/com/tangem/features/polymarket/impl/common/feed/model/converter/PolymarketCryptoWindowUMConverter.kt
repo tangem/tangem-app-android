@@ -22,9 +22,11 @@ import java.math.BigDecimal
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
+internal typealias PolymarketCryptoOutcomeClick = (event: PolymarketEvent, marketId: String, assetId: String) -> Unit
+
 internal class PolymarketCryptoWindowUMConverter(
     private val clock: PolymarketServerClock,
-    private val onOutcomeClick: (eventId: String, marketId: String, assetId: String) -> Unit,
+    private val onOutcomeClick: PolymarketCryptoOutcomeClick,
 ) {
 
     /** A refresh can come without the price the window started from; the card keeps the one it has shown. */
@@ -88,7 +90,7 @@ internal class PolymarketCryptoWindowUMConverter(
                 title = stringReference(outcome.title),
                 price = stringReference(price.formatPolymarketPrice()),
                 isEnabled = isOpen,
-                onClick = { if (clock.nowMillis() < endMillis) onOutcomeClick(event.id, market.id, outcome.assetId) },
+                onClick = { if (clock.nowMillis() < endMillis) onOutcomeClick(event, market.id, outcome.assetId) },
             )
         }.toImmutableList()
     }

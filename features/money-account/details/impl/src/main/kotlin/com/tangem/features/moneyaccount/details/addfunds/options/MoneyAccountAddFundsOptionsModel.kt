@@ -38,18 +38,22 @@ internal class MoneyAccountAddFundsOptionsModel @Inject constructor(
 
     private val converter = MoneyAccountAddFundsOptionsUMConverter(
         depositAddress = params.depositAddress,
+        product = params.product,
         onSwapClick = ::onSwapClick,
         onReceiveClick = ::onReceiveClick,
         onBankTransferClick = ::onBankTransferClick,
     )
 
-    private val isBankDetailsScreenLoadingEnabled = moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled
+    private val isEurAccount = params.product == TangemPayProduct.BANKING_ACCOUNT_EUR
 
-    private var input = Input(hasSpei = isBankDetailsScreenLoadingEnabled)
+    private val isBankDetailsLoadedOnScreen =
+        isEurAccount || moneyAccountFeatureToggles.isBankDetailsScreenLoadingEnabled
+
+    private var input = Input(hasSpei = isBankDetailsLoadedOnScreen && !isEurAccount)
 
     @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val prefetchedBankCredentials: Deferred<Either<TangemPayApiError, List<BankCredentials>>>? =
-        if (!isBankDetailsScreenLoadingEnabled) {
+        if (!isBankDetailsLoadedOnScreen) {
             modelScope.async { loadBankCredentials() }
         } else {
             null
@@ -78,9 +82,12 @@ internal class MoneyAccountAddFundsOptionsModel @Inject constructor(
     }
 
     private fun onBankTransferClick() {
-        if (isBankDetailsScreenLoadingEnabled) {
-            sendMethodSelected(MoneyAccountAnalyticsEvents.AddFundsMethod.BANK_TRANSFER)
-            params.listener.onBankDetailsClick()
+        if (isBankDetailsLoadedOnScreen) {
+            sendMethodSelected(
+                method = MoneyAccountAnalyticsEvents.AddFundsMethod.BANK_TRANSFER,
+                currency = MoneyAccountAnalyticsEvents.DepositCurrency.EUR.takeIf { isEurAccount },
+            )
+            params.listener.onBankDetailsClick(params.product)
         } else {
             loadBankDetailsBeforeOpening()
         }

@@ -8,6 +8,7 @@ import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.spend.datasource.tangempay.models.response.OrderDataResponse
 import com.tangem.spend.datasource.tangempay.models.response.TangemPayOrderResponse
 import com.tangem.test.core.ProvideTestModels
+import org.joda.time.DateTime
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -50,6 +51,28 @@ internal class TangemPayOrderConverterTest {
 
         // Assert
         assertThat(actual.details).isEqualTo(model.expected)
+    }
+
+    @Test
+    fun `GIVEN failed order with a creation time WHEN convert THEN error code and creation time kept`() {
+        // Act
+        val actual = TangemPayOrderConverter.convert(
+            result(data = UNKNOWN_DATA, status = "CANCELED", errorCode = "UNKNOWN", createdAt = CREATED_AT),
+        )
+
+        // Assert
+        assertThat(actual.errorCode).isEqualTo("UNKNOWN")
+        assertThat(actual.createdAt).isEqualTo(DateTime.parse(CREATED_AT))
+    }
+
+    @Test
+    fun `GIVEN blank error code and unparsable creation time WHEN convert THEN both left out`() {
+        // Act
+        val actual = TangemPayOrderConverter.convert(result(data = UNKNOWN_DATA, errorCode = " ", createdAt = "now"))
+
+        // Assert
+        assertThat(actual.errorCode).isNull()
+        assertThat(actual.createdAt).isNull()
     }
 
     private fun provideTestModels() = listOf(
@@ -242,14 +265,14 @@ internal class TangemPayOrderConverterTest {
             ),
         ),
         DetailsModel(
-            data = OrderDataResponse.AccountIssueBanking(
+            data = OrderDataResponse.AccountIssueBankingRain(
                 specificationName = "SP_2",
                 depositAddress = "0xdep",
                 productInstanceId = "pi-1",
                 paymentAccountId = "pa-1",
                 automationId = null,
             ),
-            expected = OrderDetails.AccountIssueBanking(
+            expected = OrderDetails.AccountIssueBankingRain(
                 specificationName = "SP_2",
                 depositAddress = "0xdep",
                 productInstanceId = "pi-1",
@@ -257,18 +280,80 @@ internal class TangemPayOrderConverterTest {
                 automationId = null,
             ),
         ),
+        DetailsModel(
+            data = OrderDataResponse.AccountIssueBankingMoonpay(
+                specificationName = "SP_000013",
+                depositAddress = "0xdep",
+                productInstanceId = "pi-1",
+                paymentAccountId = "pa-1",
+                termsDocuments = listOf(
+                    OrderDataResponse.AccountIssueBankingMoonpay.TermsDocument(
+                        id = "doc-1",
+                        displayName = "Terms and Conditions",
+                        url = "https://www.moonpay.com/en-gb/legal/terms",
+                    ),
+                ),
+                verificationUrl = "https://www.moonpay.com/verify",
+            ),
+            expected = OrderDetails.AccountIssueBankingMoonpay(
+                specificationName = "SP_000013",
+                depositAddress = "0xdep",
+                productInstanceId = "pi-1",
+                paymentAccountId = "pa-1",
+                termsDocuments = listOf(
+                    OrderDetails.AccountIssueBankingMoonpay.TermsDocument(
+                        id = "doc-1",
+                        displayName = "Terms and Conditions",
+                        url = "https://www.moonpay.com/en-gb/legal/terms",
+                    ),
+                ),
+                verificationUrl = "https://www.moonpay.com/verify",
+            ),
+        ),
+        DetailsModel(
+            data = OrderDataResponse.BankOfframpMoonpay(
+                productInstanceId = "pi-1",
+                bankAccountId = "ba-1",
+                depositAddress = "0xdep",
+            ),
+            expected = OrderDetails.BankOfframpMoonpay(
+                productInstanceId = "pi-1",
+                bankAccountId = "ba-1",
+                depositAddress = "0xdep",
+            ),
+        ),
+        DetailsModel(
+            data = OrderDataResponse.BankOfframpMoonpay(
+                productInstanceId = "pi-1",
+                bankAccountId = " ",
+                depositAddress = "",
+            ),
+            expected = OrderDetails.BankOfframpMoonpay(
+                productInstanceId = "pi-1",
+                bankAccountId = null,
+                depositAddress = null,
+            ),
+        ),
         DetailsModel(data = UNKNOWN_DATA, expected = OrderDetails.Unknown),
     )
 
-    private fun result(data: OrderDataResponse, status: String = "PROCESSING") = TangemPayOrderResponse.Result(
+    private fun result(
+        data: OrderDataResponse,
+        status: String = "PROCESSING",
+        errorCode: String? = null,
+        createdAt: String? = null,
+    ) = TangemPayOrderResponse.Result(
         id = "order-1",
         status = status,
         step = "STARTING",
         data = data,
+        errorCode = errorCode,
+        createdAt = createdAt,
     )
 
     private companion object {
         val UNKNOWN_DATA = OrderDataResponse.Unknown(type = "SOMETHING_NEW", payload = null)
+        const val CREATED_AT = "2026-12-03T10:15:00Z"
     }
 
     internal data class StatusModel(val status: String, val expected: TangemPayOrder.Status)

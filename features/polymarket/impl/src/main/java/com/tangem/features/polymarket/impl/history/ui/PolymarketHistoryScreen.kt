@@ -81,18 +81,22 @@ internal fun PolymarketHistoryScreen(state: PolymarketHistoryUM, modifier: Modif
                 indicatorOffset = contentPadding.calculateTopPadding(),
             ) {
                 key(state.filterKey) {
-                    HistoryContent(state.content, contentPadding)
+                    HistoryContent(state.content, state.isBalanceHidden, contentPadding)
                 }
             }
         }
-        PolymarketActivityDetailsSheet(state = state.details, onDismiss = state.onDismissDetails)
+        PolymarketActivityDetailsSheet(
+            state = state.details,
+            isBalanceHidden = state.isBalanceHidden,
+            onDismiss = state.onDismissDetails,
+        )
     }
 }
 
 @Composable
-private fun HistoryContent(content: Content, contentPadding: PaddingValues) {
+private fun HistoryContent(content: Content, isBalanceHidden: Boolean, contentPadding: PaddingValues) {
     when (content) {
-        is Content.Data -> HistoryList(content, contentPadding)
+        is Content.Data -> HistoryList(content, isBalanceHidden, contentPadding)
         Content.Loading -> PolymarketHistorySkeleton(contentPadding = contentPadding)
         else -> Box(
             modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp)
@@ -145,7 +149,7 @@ private fun HistoryTopBar(state: PolymarketHistoryUM) {
 }
 
 @Composable
-private fun HistoryList(content: Content.Data, contentPadding: PaddingValues) {
+private fun HistoryList(content: Content.Data, isBalanceHidden: Boolean, contentPadding: PaddingValues) {
     val layoutDirection = LocalLayoutDirection.current
     val listState = rememberLazyListState()
     val nextPage = content.nextPage
@@ -169,7 +173,7 @@ private fun HistoryList(content: Content.Data, contentPadding: PaddingValues) {
                 PolymarketActivityDateHeader(title = group.title)
             }
             items(group.activities, key = { "activity:${it.id}" }, contentType = { "activity" }) { activity ->
-                PolymarketActivityRow(state = activity)
+                PolymarketActivityRow(state = activity, isBalanceHidden = isBalanceHidden)
             }
         }
         when (nextPage) {

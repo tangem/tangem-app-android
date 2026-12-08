@@ -4,13 +4,15 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.decompose.model.Model
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
-import com.tangem.core.decompose.model.Model
+import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
+import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
@@ -19,10 +21,9 @@ import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
-import com.tangem.domain.polymarket.model.PredictionOrderStatus
-import com.tangem.domain.polymarket.model.PredictionOrderState
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
-import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.polymarket.model.PredictionOrderState
+import com.tangem.domain.polymarket.model.PredictionOrderStatus
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.model.PredictionPriceError
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
@@ -59,11 +60,12 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
-import java.math.BigDecimal
-import java.util.Locale
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -77,9 +79,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
-import com.tangem.domain.polymarket.model.PolymarketEvent
-import kotlinx.coroutines.CompletableDeferred
+import java.math.BigDecimal
 import java.time.Instant
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
@@ -505,7 +507,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a card wallet with a usable session key WHEN the screen opens THEN the button is plain`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
 
                 // Act
                 val model = openOrderModel()
@@ -518,7 +520,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a card wallet without a usable session key WHEN the screen opens THEN the card is asked`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+                sessionKeyWindow.value = null
 
                 // Act
                 val model = openOrderModel()
@@ -533,15 +535,15 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             openOrderModel()
 
             // Assert
-            coVerify(exactly = 1) { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) }
+            verify(exactly = 1) { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) }
         }
 
         @Test
         fun `GIVEN the session key becomes usable WHEN the screen resumes THEN the button turns plain`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returnsMany
-                    listOf(null, SIGNING_WINDOW)
+                every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returnsMany
+                    listOf(flowOf(null), flowOf(SIGNING_WINDOW))
                 val model = openOrderModel()
                 model.onPause()
 
@@ -557,8 +559,8 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN the session key stops being usable WHEN the screen resumes THEN the card is asked`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returnsMany
-                    listOf(SIGNING_WINDOW, null)
+                every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returnsMany
+                    listOf(flowOf(SIGNING_WINDOW), flowOf(null))
                 val model = openOrderModel()
                 model.onPause()
 
@@ -582,7 +584,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 val model = createQuotedModel()
                 runCurrent()
                 model.tapPlace()
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
 
                 // Act
                 model.onPause()
@@ -600,10 +602,116 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
+        fun `GIVEN no usable session key WHEN the signing window opens THEN the button turns plain without a resume`() =
+            runOrderTest {
+                // Arrange
+                val model = openOrderModel()
+
+                // Act
+                sessionKeyWindow.value = SIGNING_WINDOW
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            }
+
+        @Test
+        fun `GIVEN a usable session key WHEN the signing window closes THEN the card is asked`() = runOrderTest {
+            // Arrange
+            sessionKeyWindow.value = SIGNING_WINDOW
+            val model = openOrderModel()
+
+            // Act
+            sessionKeyWindow.value = null
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+        }
+
+        @Test
+        fun `GIVEN a paused screen WHEN the signing window opens THEN the card is still asked`() = runOrderTest {
+            // Arrange
+            val model = openOrderModel()
+
+            // Act
+            model.onPause()
+            sessionKeyWindow.value = SIGNING_WINDOW
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+        }
+
+        @Test
+        fun `GIVEN fast orders are off WHEN the signing window opens THEN the session key is not observed`() =
+            runOrderTest {
+                // Arrange
+                every { featureToggles.isPolymarketFastOrdersEnabled } returns false
+                val model = openOrderModel()
+
+                // Act
+                sessionKeyWindow.value = SIGNING_WINDOW
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+                verify(exactly = 0) { observeSessionKeyWindowUseCase(userWalletId = any()) }
+            }
+
+        @Test
+        fun `GIVEN an order being signed WHEN the signing window opens THEN the style waits for idle`() =
+            runOrderTest {
+                // Arrange
+                coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                coEvery { signOrderInteractor(request = any()) } coAnswers {
+                    delay(timeMillis = SIGNING_MILLIS)
+                    PredictionOrderFailure.Signing(error = PolymarketSigningError.UserCancelled).left()
+                }
+                val model = createQuotedModel()
+                runCurrent()
+                model.tapPlace()
+
+                // Act
+                sessionKeyWindow.value = SIGNING_WINDOW
+                runCurrent()
+                val whileSigning = model.uiState.value.placeButtonStyle
+                advanceTimeBy(delayTimeMillis = SIGNING_MILLIS + 1)
+                runCurrent()
+
+                // Assert
+                assertThat(whileSigning).isEqualTo(PlaceButtonStyleUM.CARD)
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            }
+
+        @Test
+        fun `GIVEN the session key was lost at a tap WHEN the signing window reopens THEN the button turns plain`() =
+            runOrderTest {
+                // Arrange
+                sessionKeyWindow.value = SIGNING_WINDOW
+                coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                val model = createQuotedModel()
+                runCurrent()
+                model.tapPlace()
+                runCurrent()
+                val afterTap = model.uiState.value.placeButtonStyle
+
+                // Act
+                sessionKeyWindow.value = null
+                runCurrent()
+                sessionKeyWindow.value = SIGNING_WINDOW
+                runCurrent()
+
+                // Assert
+                assertThat(afterTap).isEqualTo(PlaceButtonStyleUM.CARD)
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            }
+
+        @Test
         fun `GIVEN a hot wallet with a usable session key WHEN the screen opens THEN the button is plain`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
 
                 // Act
@@ -617,7 +725,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a hot wallet without a usable session key WHEN the screen opens THEN the button is held`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+                sessionKeyWindow.value = null
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
 
                 // Act
@@ -632,7 +740,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
 
                 // Act
@@ -640,14 +748,14 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.HOLD)
-                coVerify(exactly = 0) { signingRouter.sessionKeySigningWindow(userWalletId = any()) }
+                verify(exactly = 0) { observeSessionKeyWindowUseCase(userWalletId = any()) }
             }
 
         @Test
         fun `GIVEN the wallet is not found WHEN the screen opens THEN the session key is not checked`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 every { getUserWalletUseCase(any()) } returns GetUserWalletError.UserWalletNotFound.left()
 
                 // Act
@@ -655,7 +763,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.HOLD)
-                coVerify(exactly = 0) { signingRouter.sessionKeySigningWindow(userWalletId = any()) }
+                verify(exactly = 0) { observeSessionKeyWindowUseCase(userWalletId = any()) }
             }
 
         @Test
@@ -663,7 +771,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 val model = createQuotedModel()
                 runCurrent()
@@ -683,7 +791,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a plain card button WHEN the router picks the owner key THEN nothing is signed and the card is asked`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 val snackbar = slot<SnackbarMessage>()
                 every { messageSender.send(capture(snackbar)) } returns Unit
@@ -707,7 +815,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN the session key of a card could not sign WHEN the card button is tapped THEN the card signs`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 val model = createQuotedModel()
                 runCurrent()
@@ -729,7 +837,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 val model = createQuotedModel()
                 runCurrent()
@@ -750,7 +858,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns SESSION_ROUTE
                 coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns
                     PredictionPlaceOrderError.Unauthorized(detail = "Unauthorized/Invalid api key").left()
@@ -773,7 +881,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a plain card button WHEN the exchange refuses the session key THEN the card is asked for the next tap`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns SESSION_ROUTE
                 coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns
                     PredictionPlaceOrderError.Unauthorized(detail = "Unauthorized/Invalid api key").left()
@@ -799,7 +907,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a card button WHEN the router picks the owner key THEN the owner key signs`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+                sessionKeyWindow.value = null
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 val model = createQuotedModel()
                 runCurrent()
@@ -817,7 +925,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
+                sessionKeyWindow.value = null
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 val model = createQuotedModel()
                 runCurrent()
@@ -835,7 +943,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         @Test
         fun `GIVEN a usable session key WHEN the card button is tapped THEN only the owner key signs`() = runOrderTest {
             // Arrange
-            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+            sessionKeyWindow.value = SIGNING_WINDOW
             coEvery { signingRouter.route(addresses = ADDRESSES) } returns SESSION_ROUTE
             val model = createQuotedModel()
             runCurrent()
@@ -856,7 +964,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a usable session key WHEN the hold button is held THEN only the owner key signs`() = runOrderTest {
             // Arrange
             every { getUserWalletUseCase(any()) } returns hotWallet().right()
-            coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+            sessionKeyWindow.value = SIGNING_WINDOW
             coEvery { signingRouter.route(addresses = ADDRESSES) } returns SESSION_ROUTE
             val model = createQuotedModel()
             runCurrent()
@@ -876,7 +984,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a plain button WHEN the signing window elapses on an open screen THEN the card is asked`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 val model = openOrderModel()
                 advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.toMillis() - 1)
                 runCurrent()
@@ -895,7 +1003,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a plain button WHEN the screen pauses before the window elapses THEN the resume check decides`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 val model = openOrderModel()
                 advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.toMillis() / 2)
                 model.onPause()
@@ -932,8 +1040,8 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a cached plain style WHEN an owner placement fails THEN the session key is checked again`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returnsMany
-                    listOf(SIGNING_WINDOW, null)
+                every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returnsMany
+                    listOf(flowOf(SIGNING_WINDOW), flowOf(null))
                 coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 coEvery { signOrderInteractor(request = any()) } returns
                     PredictionOrderFailure.Signing(error = PolymarketSigningError.UserCancelled).left()
@@ -945,7 +1053,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 runCurrent()
 
                 // Assert
-                coVerify(exactly = 2) { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) }
+                verify(exactly = 2) { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) }
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
             }
@@ -955,7 +1063,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns SIGNING_WINDOW
+                sessionKeyWindow.value = SIGNING_WINDOW
                 val model = openOrderModel()
                 model.onPause()
 
@@ -965,16 +1073,16 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
-                coVerify(exactly = 0) { signingRouter.sessionKeySigningWindow(userWalletId = any()) }
+                verify(exactly = 0) { observeSessionKeyWindowUseCase(userWalletId = any()) }
             }
 
         @Test
         fun `GIVEN the session key check has not answered WHEN the order is quoted THEN the place button is disabled`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } coAnswers {
+                every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns flow {
                     delay(timeMillis = SESSION_KEY_LOOKUP_MILLIS)
-                    SIGNING_WINDOW
+                    emit(SIGNING_WINDOW)
                 }
 
                 // Act
@@ -990,9 +1098,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a quoted order WHEN the session key check answers THEN the place button is enabled in its style`() =
             runOrderTest {
                 // Arrange
-                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } coAnswers {
+                every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns flow {
                     delay(timeMillis = SESSION_KEY_LOOKUP_MILLIS)
-                    SIGNING_WINDOW
+                    emit(SIGNING_WINDOW)
                 }
                 val model = createQuotedModel()
 
@@ -1235,7 +1343,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                     side = PredictionOrderSide.SELL,
                     userWalletId = USER_WALLET_ID,
                     positionId = null,
-                    isPositionClosed = true,
+                    shouldReturnToMainOnClose = false,
                 )
                 assertThat(status.captured).isEqualTo(expectedRoute)
                 coVerify(exactly = 1) {
@@ -1245,6 +1353,26 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 }
                 coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
                 verify(exactly = 0) { router.push(any<PlacePredictionRoute.Summary>(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a sell returning to main on full close WHEN whole position fills THEN status returns to main`() =
+            runOrderTest {
+                // Arrange
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    createSellQuote(shares = HELD).right()
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
+                    createPlaceResult(makingAmount = HELD, takingAmount = BigDecimal("11.01")).right()
+                val model = createQuotedModel(params = SELL_PARAMS.copy(shouldReturnToMainOnFullClose = true))
+                val status = slot<PlacePredictionRoute.Status>()
+                every { router.replaceAll(capture(status), onComplete = any()) } returns Unit
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                assertThat(status.captured.shouldReturnToMainOnClose).isTrue()
             }
 
         @Test

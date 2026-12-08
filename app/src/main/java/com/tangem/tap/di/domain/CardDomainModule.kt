@@ -13,6 +13,7 @@ import com.tangem.domain.demo.models.DemoConfig
 import com.tangem.domain.jointaccount.repository.JointOwnerKeysRepository
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.domain.wallets.derivations.DerivationsRepository
+import com.tangem.domain.wallets.derivations.HotMapDerivationsRepository
 import com.tangem.domain.wallets.usecase.*
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.tap.domain.card.DefaultResetCardUseCase
@@ -56,11 +57,13 @@ internal object CardDomainModule {
     @Singleton
     fun provideDeriveCurrencyAndOwnerKeysUseCase(
         derivationsRepository: DerivationsRepository,
+        hotDerivationsRepository: HotMapDerivationsRepository,
         jointOwnerKeysRepository: JointOwnerKeysRepository,
         collectiblesOwnerKeysRepository: CollectiblesOwnerKeysRepository,
     ): DeriveCurrencyAndOwnerKeysUseCase {
         return DeriveCurrencyAndOwnerKeysUseCase(
             derivationsRepository = derivationsRepository,
+            hotDerivationsRepository = hotDerivationsRepository,
             jointOwnerKeysRepository = jointOwnerKeysRepository,
             collectiblesOwnerKeysRepository = collectiblesOwnerKeysRepository,
         )

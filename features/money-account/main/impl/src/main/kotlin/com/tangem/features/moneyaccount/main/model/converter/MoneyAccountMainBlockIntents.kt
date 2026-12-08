@@ -1,5 +1,6 @@
 package com.tangem.features.moneyaccount.main.model.converter
 
+import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
 import com.tangem.domain.models.wallet.UserWalletId
 
 internal interface MoneyAccountMainBlockIntents {
@@ -7,6 +8,14 @@ internal interface MoneyAccountMainBlockIntents {
     fun onMoneyAccountNotStartedClicked(userWalletId: UserWalletId)
 
     fun onMoneyAccountActivatingClicked()
+
+    fun onMoneyAccountCompleteVerificationClicked()
+
+    fun onMoneyAccountAcceptTermsClicked(
+        userWalletId: UserWalletId,
+        orderId: String,
+        termsDocuments: List<TermsDocument>,
+    )
 
     fun onMoneyAccountFailedClicked(userWalletId: UserWalletId, customerId: String)
 

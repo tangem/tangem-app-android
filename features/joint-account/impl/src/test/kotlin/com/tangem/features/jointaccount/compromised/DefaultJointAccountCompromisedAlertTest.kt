@@ -79,6 +79,19 @@ internal class DefaultJointAccountCompromisedAlertTest {
     }
 
     @Test
+    fun `GIVEN joint account without owner key WHEN showIfCompromised THEN blocked with no alert`() = runTest {
+        // Arrange
+        stubStatuses(jointStatus(JointAccountStatusValue.Error.NoAddress))
+
+        // Act
+        val actual = alert.showIfCompromised(userWalletId = userWalletId, accountId = jointAccount.accountId.value)
+
+        // Assert
+        assertThat(actual).isTrue()
+        verify(exactly = 0) { uiMessageSender.send(any()) }
+    }
+
+    @Test
     fun `GIVEN active joint account WHEN showIfCompromised THEN nothing is shown`() = runTest {
         // Arrange
         stubStatuses(jointStatus(active))

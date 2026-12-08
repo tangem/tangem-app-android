@@ -3,7 +3,6 @@ package com.tangem.features.yield.supply.impl.promobottomsheet.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -57,7 +56,6 @@ import kotlin.math.exp
 
 private val ASSET_ICON_SIZE = 36.dp
 private val ASSET_ICON_STEP = 24.dp
-private val ASSET_ICON_RING = 2.dp
 private val TOKENS_COUNT_MAX_WIDTH = 139.dp
 private val GRAPH_GLOW_COLOR = Color(0xFF0C9F3D)
 private val GRAPH_GLOW_OFFSET = DpOffset(x = 0.dp, y = 7.dp)
@@ -259,7 +257,6 @@ private fun AssetsCapsule(tokensCount: TextReference, iconUrls: ImmutableList<St
 
 @Composable
 private fun OverlappingAssetIcons(iconUrls: ImmutableList<String>) {
-    val ringColor = TangemTheme.colors3.bg.secondary
     val placeholder = ColorPainter(TangemTheme.colors3.bg.tertiary)
     val context = LocalContext.current
 
@@ -274,8 +271,6 @@ private fun OverlappingAssetIcons(iconUrls: ImmutableList<String>) {
                     .zIndex((iconUrls.size - index).toFloat())
                     .padding(start = ASSET_ICON_STEP * index)
                     .size(ASSET_ICON_SIZE)
-                    .border(width = ASSET_ICON_RING, color = ringColor, shape = CircleShape)
-                    .padding(ASSET_ICON_RING)
                     .clip(CircleShape),
             )
         }

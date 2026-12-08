@@ -7,20 +7,24 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.share.ShareManager
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.BankDetails
 import com.tangem.domain.tangempay.usecase.GetOnrampFeesUseCase
+import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.ProcessingTimeUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.Status
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesLoader
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUMConverter
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayRouteFeeUMConverter
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
+import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.ImmutableList
@@ -33,6 +37,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private const val SEPA_EXCHANGE_RATE = "1 EURC = 1 EUR"
 
 @Suppress("LongParameterList")
 @Stable
@@ -47,6 +53,7 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
     private val getOnrampFeesUseCase: GetOnrampFeesUseCase,
     private val clipboardManager: ClipboardManager,
     private val shareManager: ShareManager,
+    private val urlOpener: UrlOpener,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankTransferOnrampDetailsComponent.Params>()
@@ -69,10 +76,16 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
                 status = Status.Loading,
                 tabs = persistentListOf(),
                 requisites = persistentListOf(),
+                requisitesNotes = persistentListOf(),
                 fees = TangemPayOnrampFeesUM.Loading,
                 isSwiftWarningShown = false,
+                limitsTitle = resourceReference(R.string.tangempay_bank_transfer_details_limitations),
                 minimumDeposit = null,
                 dailyDepositLimit = null,
+                processingTime = null,
+                exchangeRate = null,
+                isMoonpayDisclaimerShown = params.product == TangemPayProduct.BANKING_ACCOUNT_EUR,
+                onDisclaimerLinkClick = ::onDisclaimerLinkClick,
                 onShareClick = ::onShareClick,
                 onCloseClick = ::onCloseClick,
             ),
@@ -161,8 +174,18 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
         val selected = copy(
             tabs = createTabs(selectedIndex = index),
             requisites = requisitesConverter.convert(credentials),
-            isSwiftWarningShown = !credentials.isSpei,
+            requisitesNotes = TangemPayRequisitesNotesUMConverter.convert(credentials),
+            isSwiftWarningShown = !credentials.isSpei && !credentials.isSepa,
+            limitsTitle = resourceReference(
+                if (credentials.isSepa) {
+                    R.string.tangempay_bank_transfer_details_limits
+                } else {
+                    R.string.tangempay_bank_transfer_details_limitations
+                },
+            ),
             minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials),
+            processingTime = credentials.toProcessingTime(),
+            exchangeRate = stringReference(SEPA_EXCHANGE_RATE).takeIf { credentials.isSepa },
         )
         if (hasOnrampFees) {
             return selected.copy(dailyDepositLimit = dailyDepositLimitConverter.convert(credentials))
@@ -170,6 +193,14 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
         return selected.copy(
             fees = TangemPayRouteFeeUMConverter.convert(credentials),
             dailyDepositLimit = null,
+        )
+    }
+
+    private fun BankCredentials.toProcessingTime(): ProcessingTimeUM? {
+        val railName = rail?.takeIf { isSepa } ?: return null
+        return ProcessingTimeUM(
+            rail = stringReference(railName),
+            value = resourceReference(R.string.tangempay_bank_transfer_details_processing_time_sepa),
         )
     }
 
@@ -193,6 +224,10 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
     private fun onShareClick() {
         analytics.onShareClicked(selectedCredentials)
         val requisites = uiState.value.requisites
-        shareManager.shareText(requisites.joinToString(separator = "\n") { "${it.key}: ${it.value}" })
+        shareManager.shareText(requisites.joinToString(separator = "\n") { "${it.key}: ${it.copyValue}" })
+    }
+
+    private fun onDisclaimerLinkClick(url: String) {
+        urlOpener.openUrl(url)
     }
 }

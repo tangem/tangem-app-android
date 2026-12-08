@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.utils.parseBigDecimal
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.PolymarketServerClock
@@ -123,6 +124,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     refreshPredictionDepositRequisitesInteractor: RefreshPredictionDepositRequisitesInteractor,
     receiveSheetFactory: PolymarketReceiveSheetFactory,
     private val walletLinkRetry: PolymarketWalletLinkRetry,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) {
 
     private val quoteJobHolder = JobHolder()
@@ -189,6 +191,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         }
         observeAccountStatus()
         observeFundingWindow()
+        observeBalanceHiding()
         loadTradingAllowance()
         if (windowEndMillis != null) watchWindowEnd()
     }
@@ -358,9 +361,19 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             .launchIn(scope)
     }
 
+    private fun observeBalanceHiding() {
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
+            .launchIn(scope)
+    }
+
     private fun observeFundingWindow() {
-        predictionFundingWindow.isOpen(userWalletId = params.userWalletId)
-            .onEach { isOpen -> uiState.update(SetAwaitingFundsTransformer(isAwaitingFunds = isOpen)) }
+        if (params.side != PredictionOrderSide.BUY) return
+
+        predictionFundingWindow.isAwaitingFunds(userWalletId = params.userWalletId)
+            .onEach { isAwaitingFunds ->
+                uiState.update(SetAwaitingFundsTransformer(isAwaitingFunds = isAwaitingFunds))
+            }
             .flowOn(dispatchers.default)
             .launchIn(scope)
     }

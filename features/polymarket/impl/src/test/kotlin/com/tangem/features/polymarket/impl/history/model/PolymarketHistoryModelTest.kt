@@ -7,6 +7,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketActivity
 import com.tangem.domain.polymarket.model.PolymarketActivityFilter
@@ -49,6 +50,10 @@ internal class PolymarketHistoryModelTest {
     private val session: PolymarketActivitySession = mockk(relaxed = true)
     private val state = MutableStateFlow(PolymarketActivityState())
     private val wallet = UserWalletId("011")
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PolymarketHistoryModelTest.isBalanceHidden
+    }
     private var model: PolymarketHistoryModel? = null
 
     @AfterEach
@@ -71,6 +76,22 @@ internal class PolymarketHistoryModelTest {
         verify(exactly = 1) { session.resume(any()) }
         verify(exactly = 1) { session.pause() }
         verify(exactly = 1) { router.pop() }
+    }
+
+    @Test
+    fun `GIVEN balances shown WHEN the user hides them THEN the history is marked hidden`() = runTest {
+        // Arrange
+        val model = createModel()
+        runCurrent()
+        val wasHidden = model.uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.isBalanceHidden).isTrue()
     }
 
     @Test
@@ -343,6 +364,7 @@ internal class PolymarketHistoryModelTest {
             createSession = createSession,
             exportActivity = exporter,
             messageSender = messageSender,
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
         ).also { model = it }
     }
 

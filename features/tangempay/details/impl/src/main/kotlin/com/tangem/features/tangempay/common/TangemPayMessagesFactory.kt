@@ -2,12 +2,15 @@ package com.tangem.features.tangempay.common
 
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.message.*
+import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.bottomSheetMessage
+import com.tangem.core.ui.message.modalMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_error_28
 import com.tangem.core.ui.res.generated.icons.ic_snowflake_20
@@ -43,20 +46,7 @@ internal object TangemPayMessagesFactory {
                     onClick { closeBs() }
                 }
             }
-            TangemPayDetailsErrorType.WithdrawInProgress -> bottomSheetMessage {
-                infoBlock {
-                    icon(R.drawable.ic_clock_24) {
-                        type = MessageBottomSheetUM.Icon.Type.Informative
-                        backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Informative
-                    }
-                    title = TextReference.Res(R.string.tangempay_card_details_withdraw_in_progress_title)
-                    body = TextReference.Res(R.string.tangempay_card_details_withdraw_in_progress_description)
-                }
-                secondaryButton {
-                    text = resourceReference(R.string.common_got_it)
-                    onClick { closeBs() }
-                }
-            }
+            TangemPayDetailsErrorType.WithdrawInProgress -> createWithdrawalInProgressMessage(onDismissed = {})
             TangemPayDetailsErrorType.ServiceUnavailable -> bottomSheetMessage {
                 infoBlock {
                     icon(R.drawable.img_attention_20) {
@@ -71,6 +61,42 @@ internal object TangemPayMessagesFactory {
                 }
             }
         }
+    }
+
+    fun createWithdrawalInProgressMessage(onDismissed: () -> Unit): BottomSheetMessage = bottomSheetMessage {
+        withdrawInProgressInfoBlock()
+        secondaryButton {
+            text = resourceReference(R.string.common_got_it)
+            onClick { closeBs() }
+        }
+        onDismiss(onDismissed)
+    }
+
+    fun createActiveWithdrawalMessage(onCancelTransferClick: () -> Unit): BottomSheetMessage {
+        return bottomSheetMessage {
+            withdrawInProgressInfoBlock()
+            secondaryButton {
+                text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer)
+                onClick {
+                    onCancelTransferClick()
+                    closeBs()
+                }
+            }
+            primaryButton {
+                text = resourceReference(R.string.common_got_it)
+                onClick { closeBs() }
+            }
+        }
+    }
+
+    fun createRejectedWithdrawalMessage(onDismissed: () -> Unit): ModalMessage = modalMessage {
+        status {
+            variant = TangemModalStatus.Variant.Warning
+            title = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_title)
+            description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description)
+        }
+        primaryButton { text = resourceReference(R.string.common_got_it) }
+        onDismiss(onDismissed)
     }
 
     fun createFreezeCardMessage(onFreezeClicked: () -> Unit): BottomSheetMessage {
@@ -296,6 +322,15 @@ internal object TangemPayMessagesFactory {
             }
         }
     }
+}
+
+private fun MessageBottomSheetUM.withdrawInProgressInfoBlock() = infoBlock {
+    icon(R.drawable.ic_clock_24) {
+        type = MessageBottomSheetUM.Icon.Type.Informative
+        backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Informative
+    }
+    title = TextReference.Res(R.string.tangempay_card_details_withdraw_in_progress_title)
+    body = TextReference.Res(R.string.tangempay_card_details_withdraw_in_progress_description)
 }
 
 private fun MessageBottomSheetUM.errorInfoBlock(init: MessageBottomSheetUM.InfoBlock.() -> Unit) = infoBlock {

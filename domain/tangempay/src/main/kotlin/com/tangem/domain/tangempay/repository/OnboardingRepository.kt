@@ -5,6 +5,7 @@ import com.tangem.core.error.UniversalError
 import com.tangem.domain.models.tangempay.TangemPayEligibilityType
 import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
 import com.tangem.domain.models.tangempay.TangemPayProduct
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.AccountFee
 import com.tangem.domain.tangempay.model.AccountFeeGroupType
@@ -13,6 +14,8 @@ import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.TangemPayInitialCredentials
+import com.tangem.domain.tangempay.model.TangemPayInitialData
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions")
@@ -23,6 +26,13 @@ interface OnboardingRepository {
     suspend fun isTangemPayInitialDataProduced(userWalletId: UserWalletId): Boolean
 
     suspend fun produceInitialData(userWalletId: UserWalletId)
+
+    suspend fun produceHotInitialData(
+        hotWallet: UserWallet.Hot,
+        unlockHotWallet: UnlockHotWallet,
+    ): Either<Throwable, Unit>
+
+    suspend fun storeInitialData(userWalletId: UserWalletId, initialData: TangemPayInitialData)
 
     suspend fun storeInitialCredentials(userWalletId: UserWalletId, initialCredentials: TangemPayInitialCredentials)
 

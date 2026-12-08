@@ -54,6 +54,7 @@ import com.tangem.features.polymarket.impl.placeprediction.ui.components.Predict
 import com.tangem.features.polymarket.impl.placeprediction.ui.components.PredictionPlaceButton
 import com.tangem.features.polymarket.impl.placeprediction.ui.preview.PlacePredictionOrderPreviewProvider
 import com.tangem.features.polymarket.impl.placeprediction.ui.preview.PreviewAmountPresets
+import com.tangem.features.polymarket.impl.placeprediction.ui.isTotalLoading
 import com.tangem.features.polymarket.impl.placeprediction.ui.totalText
 import com.tangem.features.polymarket.impl.quickorder.entity.PolymarketQuickOrderUM
 import com.tangem.features.polymarket.impl.quickorder.model.PolymarketQuickOrderIntents
@@ -162,7 +163,7 @@ private fun OrderDetails(
         PredictionOrderDetailsCard(
             slippage = order.slippage,
             total = order.totalText(),
-            isTotalLoading = order.quote is QuoteUM.Loading,
+            isTotalLoading = order.isTotalLoading(),
             onSlippageClick = intents::onSlippageClick.takeIf { isAdjustable },
             onTotalClick = intents::onFeeClick.takeIf { isAdjustable && order.canShowFeeBreakdown() },
         )

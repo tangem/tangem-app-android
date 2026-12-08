@@ -24,7 +24,6 @@ import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.ReceiveAddressModel
 import com.tangem.domain.models.TokenReceiveConfig
-import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
@@ -40,6 +39,7 @@ import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.Not
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.models.tangempay.TangemPayProduct
+import com.tangem.domain.models.tangempay.tangemPayProduct
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.KycAdditionalInfoAccount
 import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
@@ -52,6 +52,7 @@ import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsCom
 import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tangempay.TangemPayConstants
+import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
 import com.tangem.features.tangempay.common.kyc.KycAdditionalInfoNotice
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.utils.annotations.RemoveWithToggle
@@ -87,7 +88,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     getUserWalletUseCase: GetUserWalletUseCase,
     kycAdditionalInfoPopupStore: KycAdditionalInfoPopupStore,
     detailsRequester: DefaultMoneyAccountDetailsRequester,
-) : Model(), MoneyAccountAddFundsOptionsListener {
+) : Model(), MoneyAccountAddFundsOptionsListener, TangemPayPendingWithdrawalsComponent.ModelCallback {
 
     private val params = paramsContainer.require<MoneyAccountDetailsComponent.Params>()
     private val stateFactory = MoneyAccountDetailsStateFactory(
@@ -101,12 +102,16 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         onTxHistoryReload = ::onTxHistoryReload,
         onRenewSession = ::onRenewSession,
         onProvideKycInformationClick = ::onProvideKycInformationClick,
+        accountCurrency = params.currency,
         isColdWallet = getUserWalletUseCase(params.userWalletId).getOrNull()?.isColdWallet == true,
     )
     val uiState: StateFlow<MoneyAccountDetailsUM>
         field = MutableStateFlow(stateFactory.createInitialState())
 
     val bottomSheetNavigation: SlotNavigation<MoneyAccountDetailsNavigation> = SlotNavigation()
+
+    val pendingWithdrawalsRefreshes: Flow<Unit>
+        field = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     private var currentState: MoneyAccountStatusValue.Account? = null
     private val statusRefreshJobHolder = JobHolder()
@@ -122,7 +127,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     )
 
     init {
-        moneyAccountStatusSupplier.invoke(params.userWalletId, MoneyAccountCurrency.USD)
+        moneyAccountStatusSupplier.invoke(params.userWalletId, params.currency)
             .map { it.value }
             .onEach { value ->
                 when (value) {
@@ -174,6 +179,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     private fun onRefresh() {
         if (uiState.value.pullToRefreshConfig.isRefreshing) return
         updateRefreshing(isRefreshing = true)
+        pendingWithdrawalsRefreshes.tryEmit(Unit)
         modelScope.launch {
             if (uiState.value.txHistoryCurrency != null) txHistoryContentUpdateEmitter.triggerUpdate()
             refreshStatus().join()
@@ -235,7 +241,10 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     private fun openAddFundsOptions() {
         val account = currentState ?: return
         bottomSheetNavigation.activate(
-            MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = account.balance?.depositAddress),
+            MoneyAccountDetailsNavigation.AddFundsOptions(
+                depositAddress = account.balance?.depositAddress,
+                product = params.currency.tangemPayProduct,
+            ),
         )
     }
 
@@ -247,6 +256,11 @@ internal class MoneyAccountDetailsModel @Inject constructor(
             ?.takeIf { it.isBankOfframpAvailable == true }
             ?.productInstanceId
         router.push(MoneyAccountDetailsRoute.WithdrawHub(productInstanceId = bankTransferProductInstanceId))
+    }
+
+    override fun onConfirmTransferClick(orderId: String) {
+        val instanceId = uiState.value.pendingWithdrawalsProductInstanceId
+        router.push(MoneyAccountDetailsRoute.WithdrawHub(productInstanceId = instanceId, resumeOrderId = orderId))
     }
 
     override fun onSwapClick() {
@@ -300,9 +314,9 @@ internal class MoneyAccountDetailsModel @Inject constructor(
             .map { details -> onBankDetailsLoaded(details.credentials) }
     }
 
-    override fun onBankDetailsClick() {
+    override fun onBankDetailsClick(product: TangemPayProduct) {
         bottomSheetNavigation.dismiss()
-        router.push(MoneyAccountDetailsRoute.BankDetails())
+        router.push(MoneyAccountDetailsRoute.BankDetails(product = product))
     }
 
     @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")

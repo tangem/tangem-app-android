@@ -11,7 +11,7 @@ import com.tangem.common.map
 import com.tangem.crypto.bip39.Mnemonic
 import com.tangem.crypto.hdWallet.DerivationNode
 import com.tangem.crypto.hdWallet.masterkey.AnyMasterKeyFactory
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
+import com.tangem.domain.card.common.extensions.isTestCard
 import com.tangem.domain.card.CardTypesResolver
 import com.tangem.domain.card.configs.CardConfig
 import com.tangem.domain.demo.models.DemoConfig

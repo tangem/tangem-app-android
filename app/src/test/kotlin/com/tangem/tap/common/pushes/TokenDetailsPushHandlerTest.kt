@@ -10,6 +10,8 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.models.wallet.isMultiCurrency
+import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
+import com.tangem.domain.txhistory.fetcher.TxHistoryFetchTrigger
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -20,6 +22,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TokenDetailsPushHandlerTest {
@@ -28,6 +32,7 @@ class TokenDetailsPushHandlerTest {
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase = mockk()
     private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
     private val singleAccountListFetcher: SingleAccountListFetcher = mockk()
+    private val appTxHistoryFetcher: AppTxHistoryFetcher = mockk(relaxUnitFun = true)
 
     private val handler = TokenDetailsPushHandler(
         appCoroutineScope = mockk<AppCoroutineScope>(),
@@ -36,12 +41,14 @@ class TokenDetailsPushHandlerTest {
         singleAccountListSupplier = singleAccountListSupplier,
         singleAccountListFetcher = singleAccountListFetcher,
         foregroundActivityProvider = mockk(),
+        appTxHistoryFetcher = appTxHistoryFetcher,
     )
 
     private val userWalletId = UserWalletId("011")
 
     @BeforeEach
     fun setUp() {
+        clearMocks(appTxHistoryFetcher)
         mockkObject(TangemLogger)
         coEvery { singleAccountListFetcher.invoke(any()) } returns Either.Right(Unit)
     }
@@ -123,6 +130,102 @@ class TokenDetailsPushHandlerTest {
         coVerify(exactly = 0) { singleAccountListFetcher.invoke(any()) }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["vault_withdrawal_completed", "vault_withdrawal_returned"])
+    fun `GIVEN vault withdrawal push with transaction id WHEN handle push THEN its operation is re-read`(type: String) =
+        runTest {
+            // Arrange
+            val currency = mockCryptoCurrency()
+            every { getUserWalletUseCase.invoke(userWalletId) } returns Either.Right(multiCurrencyWallet())
+            coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns accountList(listOf(currency))
+
+            // Act
+            handler.refreshVaultWithdrawal(vaultData(type = type))
+
+            // Assert
+            verify(exactly = 1) {
+                appTxHistoryFetcher.invoke(
+                    TxHistoryFetchTrigger.EarnVaultTransactionPush(
+                        walletId = userWalletId,
+                        currency = currency,
+                        transactionId = TRANSACTION_ID,
+                    ),
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN swap push with transaction id WHEN handle push THEN no vault re-read`() = runTest {
+        // Arrange
+        every { getUserWalletUseCase.invoke(userWalletId) } returns Either.Right(multiCurrencyWallet())
+        coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns
+            accountList(listOf(mockCryptoCurrency()))
+
+        // Act
+        handler.refreshVaultWithdrawal(vaultData(type = "swap_status_update"))
+
+        // Assert
+        verify(exactly = 0) { appTxHistoryFetcher.invoke(any()) }
+    }
+
+    @Test
+    fun `GIVEN vault push without transaction id WHEN handle push THEN no vault re-read`() = runTest {
+        // Arrange
+        every { getUserWalletUseCase.invoke(userWalletId) } returns Either.Right(multiCurrencyWallet())
+        coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns
+            accountList(listOf(mockCryptoCurrency()))
+
+        // Act
+        handler.refreshVaultWithdrawal(vaultData(type = "vault_withdrawal_returned") - "transaction_id")
+
+        // Assert
+        verify(exactly = 0) { appTxHistoryFetcher.invoke(any()) }
+    }
+
+    @Test
+    fun `GIVEN vault push for currency not in portfolio WHEN handle push THEN no vault re-read`() = runTest {
+        // Arrange
+        every { getUserWalletUseCase.invoke(userWalletId) } returns Either.Right(multiCurrencyWallet())
+        coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns accountList(emptyList())
+
+        // Act
+        handler.refreshVaultWithdrawal(vaultData(type = "vault_withdrawal_returned"))
+
+        // Assert
+        verify(exactly = 0) { appTxHistoryFetcher.invoke(any()) }
+    }
+
+    @Test
+    fun `GIVEN vault push for locked wallet WHEN handle push THEN no vault re-read`() = runTest {
+        // Arrange
+        every { getUserWalletUseCase.invoke(userWalletId) } returns Either.Right(multiCurrencyWallet(isLocked = true))
+
+        // Act
+        handler.refreshVaultWithdrawal(vaultData(type = "vault_withdrawal_returned"))
+
+        // Assert
+        verify(exactly = 0) { appTxHistoryFetcher.invoke(any()) }
+    }
+
+    @Test
+    fun `GIVEN vault push without wallet id WHEN handle push THEN no vault re-read`() = runTest {
+        // Arrange
+        every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(multiCurrencyWallet())
+        coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns
+            accountList(listOf(mockCryptoCurrency()))
+
+        // Act
+        handler.refreshVaultWithdrawal(vaultData(type = "vault_withdrawal_returned") - "user_wallet_id")
+
+        // Assert
+        verify(exactly = 0) { appTxHistoryFetcher.invoke(any()) }
+    }
+
+    private fun vaultData(type: String) = defaultData() + mapOf(
+        "type" to type,
+        "transaction_id" to TRANSACTION_ID,
+    )
+
     private fun defaultData() = mapOf(
         "user_wallet_id" to "011",
         "network_id" to "123",
@@ -130,8 +233,8 @@ class TokenDetailsPushHandlerTest {
         "derivation_path" to "777",
     )
 
-    private fun multiCurrencyWallet(): UserWallet = mockk {
-        every { isLocked } returns false
+    private fun multiCurrencyWallet(isLocked: Boolean = false): UserWallet = mockk {
+        every { this@mockk.isLocked } returns isLocked
         every { isMultiCurrency } returns true
         every { walletId } returns userWalletId
     }
@@ -151,5 +254,9 @@ class TokenDetailsPushHandlerTest {
             body = CryptoCurrency.ID.Body.NetworkIdWithDerivationPath(rawId = "321", derivationPath = "777"),
             suffix = CryptoCurrency.ID.Suffix.RawID("321"),
         )
+    }
+
+    private companion object {
+        const val TRANSACTION_ID = "9b2e4c1a-5d3f-4a7b-8c6e-1f2d3a4b5c6d"
     }
 }

@@ -34,7 +34,7 @@ internal class MoneyAccountMainBlockConverter(
             )
             is MoneyAccountStatusValue.Onboarding.ActionRequired -> MoneyAccountMainUM.Onboarding(
                 subtitle = resourceReference(R.string.money_account_main_status_activating),
-                onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
+                onClick = statusValue.onClick(userWalletId = userWalletId),
             )
             is MoneyAccountStatusValue.Onboarding.Failed -> MoneyAccountMainUM.Failed(
                 subtitle = resourceReference(R.string.money_account_main_status_failed),
@@ -49,6 +49,26 @@ internal class MoneyAccountMainBlockConverter(
                 userWalletId = userWalletId,
                 currency = value.account.currency,
             )
+        }
+    }
+
+    private fun MoneyAccountStatusValue.Onboarding.ActionRequired.onClick(userWalletId: UserWalletId): () -> Unit {
+        return when (val action = action) {
+            is MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms -> {
+                {
+                    moneyAccountIntents.onMoneyAccountAcceptTermsClicked(
+                        userWalletId = userWalletId,
+                        orderId = orderId,
+                        termsDocuments = action.termsDocuments,
+                    )
+                }
+            }
+            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification -> {
+                moneyAccountIntents::onMoneyAccountCompleteVerificationClicked
+            }
+            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
+            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc,
+            -> moneyAccountIntents::onMoneyAccountActivatingClicked
         }
     }
 

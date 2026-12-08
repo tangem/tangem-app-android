@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import com.google.accompanist.systemuicontroller.SystemUiController
 import com.google.accompanist.systemuicontroller.rememberSystemUiController
 import com.tangem.core.ui.res.LocalIsInDarkTheme
@@ -35,6 +36,17 @@ class SystemBarsIconsController(private val systemUiController: SystemUiControll
             systemUiController.systemBarsDarkContentEnabled = !isDarkTheme
             systemUiController.isNavigationBarContrastEnforced = false
         }
+    }
+
+    internal fun applyTheme(isDarkTheme: Boolean) {
+        // The theme's effect runs after the screen's one and would take its icons back
+        if (count > 0) return
+
+        systemUiController.setSystemBarsColor(
+            color = Color.Transparent,
+            darkIcons = !isDarkTheme,
+            isNavigationBarContrastEnforced = false,
+        )
     }
 }
 

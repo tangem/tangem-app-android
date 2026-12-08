@@ -34,6 +34,7 @@ import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.appendStyled
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveAnnotatedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -60,13 +61,19 @@ internal fun PredictionSharesBlock(
     position: SellPositionUM,
     proceeds: SharesProceedsUM,
     onAmountChange: (String) -> Unit,
+    isBalanceHidden: Boolean,
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
     isCalculatorDivided: Boolean = false,
 ) {
     TangemSurface(modifier = modifier, color = TangemTheme.colors3.bg.secondary, shape = PolymarketCardShape) {
         Column {
-            ProceedsSection(selected = selected, position = position, proceeds = proceeds)
+            ProceedsSection(
+                selected = selected,
+                position = position,
+                proceeds = proceeds,
+                isBalanceHidden = isBalanceHidden,
+            )
             if (isCalculatorDivided) {
                 HorizontalDivider(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp),
@@ -93,7 +100,12 @@ private fun SellPositionUM.availableLabel(): String = when (this) {
 }
 
 @Composable
-private fun ProceedsSection(selected: BigDecimal, position: SellPositionUM, proceeds: SharesProceedsUM) {
+private fun ProceedsSection(
+    selected: BigDecimal,
+    position: SellPositionUM,
+    proceeds: SharesProceedsUM,
+    isBalanceHidden: Boolean,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -107,19 +119,29 @@ private fun ProceedsSection(selected: BigDecimal, position: SellPositionUM, proc
             color = TangemTheme.colors3.text.secondary,
         )
         ProceedsFigure(proceeds = proceeds)
-        Text(
-            modifier = Modifier.padding(top = CAPTION_GAP),
-            text = resourceReference(
-                id = R.string.prediction_close_selling_of,
-                formatArgs = wrappedList(
-                    selected.formatPolymarketShares().emphasized(),
-                    position.availableLabel().emphasized(),
-                ),
-            ).resolveAnnotatedReference(),
-            style = TangemTheme.typography3.caption.medium,
-            color = TangemTheme.colors3.text.secondary,
-            textAlign = TextAlign.Center,
-        )
+        if (position is SellPositionUM.Loading) {
+            TangemShimmer(
+                modifier = Modifier
+                    .padding(top = CAPTION_GAP)
+                    .fillMaxWidth(fraction = SHIMMER_WIDTH_FRACTION),
+                style = TangemTheme.typography3.caption.medium,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            Text(
+                modifier = Modifier.padding(top = CAPTION_GAP),
+                text = resourceReference(
+                    id = R.string.prediction_close_selling_of,
+                    formatArgs = wrappedList(
+                        selected.formatPolymarketShares().emphasized(),
+                        position.availableLabel().orMaskWithStars(isBalanceHidden).emphasized(),
+                    ),
+                ).resolveAnnotatedReference(),
+                style = TangemTheme.typography3.caption.medium,
+                color = TangemTheme.colors3.text.secondary,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -229,6 +251,7 @@ private fun PredictionSharesBlockPreview(
             position = state.position,
             proceeds = state.proceeds,
             onAmountChange = {},
+            isBalanceHidden = false,
         )
     }
 }
@@ -265,7 +288,7 @@ private class PredictionSharesBlockPreviewProvider : PreviewParameterProvider<Pr
         PredictionSharesBlockPreviewState(
             selected = BigDecimal("0.00"),
             position = SellPositionUM.Loading,
-            proceeds = SharesProceedsUM.Unavailable,
+            proceeds = SharesProceedsUM.Loading,
         ),
         PredictionSharesBlockPreviewState(
             selected = BigDecimal("0.00"),
