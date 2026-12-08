@@ -17,6 +17,7 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModalContentUM
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_lightning_28
@@ -214,8 +215,37 @@ internal class MoneyAccountRowModelTest {
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
         val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
         assertThat(content.title)
-            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+            .isEqualTo(
+                resourceReference(
+                    id = R.string.money_account_main_status_dialog_activating_title_v2,
+                    formatArgs = wrappedList("USD"),
+                ),
+            )
         model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideActivatingTitleModels")
+    fun `GIVEN account currency WHEN activating clicked THEN modal title names that currency`(
+        model: ActivatingTitleModel,
+    ) = runTest {
+        // Arrange
+        val message = slot<UiMessage>()
+        val rowModel = createModel(scope = this, currency = model.currency)
+
+        // Act
+        rowModel.onMoneyAccountActivatingClicked()
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
+        assertThat(content.title).isEqualTo(
+            resourceReference(
+                id = R.string.money_account_main_status_dialog_activating_title_v2,
+                formatArgs = wrappedList(model.expectedCurrencyCode),
+            ),
+        )
+        rowModel.onDestroy()
     }
 
     @ParameterizedTest
@@ -316,7 +346,12 @@ internal class MoneyAccountRowModelTest {
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
         val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
         assertThat(content.title)
-            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+            .isEqualTo(
+                resourceReference(
+                    id = R.string.money_account_main_status_dialog_activating_title_v2,
+                    formatArgs = wrappedList("USD"),
+                ),
+            )
         model.onDestroy()
     }
 
@@ -338,7 +373,12 @@ internal class MoneyAccountRowModelTest {
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
         val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
         assertThat(content.title)
-            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+            .isEqualTo(
+                resourceReference(
+                    id = R.string.money_account_main_status_dialog_activating_title_v2,
+                    formatArgs = wrappedList("USD"),
+                ),
+            )
         model.onDestroy()
     }
 
@@ -391,7 +431,12 @@ internal class MoneyAccountRowModelTest {
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
         val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
         assertThat(content.title)
-            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+            .isEqualTo(
+                resourceReference(
+                    id = R.string.money_account_main_status_dialog_activating_title_v2,
+                    formatArgs = wrappedList("USD"),
+                ),
+            )
         verify(exactly = 0) { router.push(any(), any()) }
         model.onDestroy()
     }
@@ -472,6 +517,13 @@ internal class MoneyAccountRowModelTest {
         }
         model.onDestroy()
     }
+
+    private fun provideActivatingTitleModels(): List<ActivatingTitleModel> = listOf(
+        ActivatingTitleModel(currency = MoneyAccountCurrency.USD, expectedCurrencyCode = "USD"),
+        ActivatingTitleModel(currency = MoneyAccountCurrency.EUR, expectedCurrencyCode = "EUR"),
+    )
+
+    data class ActivatingTitleModel(val currency: MoneyAccountCurrency, val expectedCurrencyCode: String)
 
     private fun provideCompleteVerificationResults(): List<Either<TangemPayApiError, Unit>> = listOf(
         Unit.right(),
