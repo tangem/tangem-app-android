@@ -178,8 +178,12 @@ internal class MoneyAccountStatusValueDMConverterTest {
             ),
         ),
         ActionRequiredModel(
-            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification,
-            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteVerification,
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification(
+                verificationUrl = "https://example.com/verify",
+            ),
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteVerification(
+                verificationUrl = "https://example.com/verify",
+            ),
         ),
         ActionRequiredModel(
             action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,

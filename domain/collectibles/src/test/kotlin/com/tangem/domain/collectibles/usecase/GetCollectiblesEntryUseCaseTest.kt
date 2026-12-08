@@ -1,6 +1,7 @@
 package com.tangem.domain.collectibles.usecase
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerDeriver
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
@@ -34,17 +35,25 @@ internal class GetCollectiblesEntryUseCaseTest {
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier = mockk()
     private val collectiblesAccountRepository: CollectiblesAccountRepository = mockk()
+    private val collectiblesOwnerDeriver: CollectiblesOwnerDeriver = mockk()
 
     private val useCase = GetCollectiblesEntryUseCase(
         userWalletsListRepository = userWalletsListRepository,
         collectiblesAccountStatusSupplier = collectiblesAccountStatusSupplier,
         collectiblesAccountRepository = collectiblesAccountRepository,
+        collectiblesOwnerDeriver = collectiblesOwnerDeriver,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(userWalletsListRepository, collectiblesAccountStatusSupplier, collectiblesAccountRepository)
+        clearMocks(
+            userWalletsListRepository,
+            collectiblesAccountStatusSupplier,
+            collectiblesAccountRepository,
+            collectiblesOwnerDeriver,
+        )
         coEvery { collectiblesAccountRepository.awaitAccountsDocument(any()) } just Runs
+        every { collectiblesOwnerDeriver.canDeriveOwner(any()) } returns true
         every { collectiblesAccountRepository.getStatus(any()) } returns flowOf(null)
     }
 
@@ -52,7 +61,10 @@ internal class GetCollectiblesEntryUseCaseTest {
     @ProvideTestModels
     fun `GIVEN wallets and a preferred wallet WHEN invoked THEN returns the entry`(model: EntryModel) = runTest {
         // Arrange
-        coEvery { userWalletsListRepository.userWalletsSync() } returns model.wallets.map { it.toUserWallet() }
+        val userWallets = model.wallets.map { spec ->
+            spec.toUserWallet().also { every { collectiblesOwnerDeriver.canDeriveOwner(it) } returns spec.canDeriveOwner }
+        }
+        coEvery { userWalletsListRepository.userWalletsSync() } returns userWallets
         model.wallets.forEach { wallet ->
             val statuses = if (wallet.isVaultBeingRead) {
                 flowOf(CollectiblesAccountStatusValue.Loading, wallet.status)
@@ -188,6 +200,16 @@ internal class GetCollectiblesEntryUseCaseTest {
             expected = Entry.None,
         ),
         EntryModel(
+            name = "only a wallet that cannot hold the owner key",
+            wallets = listOf(WalletSpec(id = WALLET_A, canDeriveOwner = false, status = ONBOARDED)),
+            expected = Entry.None,
+        ),
+        EntryModel(
+            name = "a wallet that cannot hold the owner key and an eligible one",
+            wallets = listOf(WalletSpec(id = WALLET_A, canDeriveOwner = false), WalletSpec(id = WALLET_B)),
+            expected = Entry.Open(userWalletId = WALLET_B, isOnboardingRequired = true),
+        ),
+        EntryModel(
             name = "the only eligible wallet awaits the address sync",
             wallets = listOf(WalletSpec(id = WALLET_A, status = CollectiblesAccountStatusValue.MissedDerivation)),
             expected = Entry.None,
@@ -223,12 +245,21 @@ internal class GetCollectiblesEntryUseCaseTest {
             expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_A), main(WALLET_B))),
         ),
         EntryModel(
-            name = "several eligible wallets, one awaiting the address sync",
+            name = "two eligible wallets, one awaiting the address sync",
             wallets = listOf(
                 WalletSpec(id = WALLET_A, status = CollectiblesAccountStatusValue.MissedDerivation),
                 WalletSpec(id = WALLET_B),
             ),
-            expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_B))),
+            expected = Entry.Open(userWalletId = WALLET_B, isOnboardingRequired = true),
+        ),
+        EntryModel(
+            name = "three eligible wallets, one awaiting the address sync",
+            wallets = listOf(
+                WalletSpec(id = WALLET_A, status = CollectiblesAccountStatusValue.MissedDerivation),
+                WalletSpec(id = WALLET_B),
+                WalletSpec(id = WALLET_C, status = ONBOARDED),
+            ),
+            expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_B), main(WALLET_C))),
         ),
         EntryModel(
             name = "several eligible wallets and an enterable preferred one",
@@ -257,9 +288,10 @@ internal class GetCollectiblesEntryUseCaseTest {
             wallets = listOf(
                 WalletSpec(id = WALLET_A),
                 WalletSpec(id = WALLET_B, status = CollectiblesAccountStatusValue.MissedDerivation),
+                WalletSpec(id = WALLET_C),
             ),
             preferredWalletId = WALLET_B,
-            expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_A))),
+            expected = Entry.ChooseWallet(options = listOf(onboarding(WALLET_A), onboarding(WALLET_C))),
         ),
         EntryModel(
             name = "the vault of a wallet without an account is still being read",
@@ -304,6 +336,7 @@ internal class GetCollectiblesEntryUseCaseTest {
         val id: UserWalletId,
         val isLocked: Boolean = false,
         val isMultiCurrency: Boolean = true,
+        val canDeriveOwner: Boolean = true,
         val status: CollectiblesAccountStatusValue = CollectiblesAccountStatusValue.NotOnboarded,
         val isVaultBeingRead: Boolean = false,
     )

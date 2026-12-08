@@ -113,7 +113,9 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
                     TermsDocumentDM(id = document.id, displayName = document.displayName, url = document.url)
                 },
             )
-            RequiredAction.CompleteVerification -> RequiredActionDM.CompleteVerification
+            is RequiredAction.CompleteVerification -> RequiredActionDM.CompleteVerification(
+                verificationUrl = verificationUrl,
+            )
             RequiredAction.SignWalletMessage -> RequiredActionDM.SignWalletMessage
             RequiredAction.CompleteAdditionalKyc -> RequiredActionDM.CompleteAdditionalKyc
         }
@@ -126,7 +128,9 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
                     TermsDocument(id = document.id, displayName = document.displayName, url = document.url)
                 },
             )
-            RequiredActionDM.CompleteVerification -> RequiredAction.CompleteVerification
+            is RequiredActionDM.CompleteVerification -> RequiredAction.CompleteVerification(
+                verificationUrl = verificationUrl,
+            )
             RequiredActionDM.SignWalletMessage -> RequiredAction.SignWalletMessage
             RequiredActionDM.CompleteAdditionalKyc -> RequiredAction.CompleteAdditionalKyc
         }

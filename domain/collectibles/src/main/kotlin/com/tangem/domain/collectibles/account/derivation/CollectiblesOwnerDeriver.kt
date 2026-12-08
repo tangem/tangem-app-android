@@ -3,6 +3,7 @@ package com.tangem.domain.collectibles.account.derivation
 import arrow.core.Either
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.models.account.DerivationIndex
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 
 /**
@@ -27,4 +28,10 @@ interface CollectiblesOwnerDeriver {
      * The owner address if the key is already stored on this device, `null` otherwise. Never opens a card session.
      */
     suspend fun storedOwner(userWalletId: UserWalletId): String?
+
+    /**
+     * Whether [userWallet] can hold the owner key at all: a card firmware with HD wallets and a Solana seed key.
+     * Reads the wallet only — no card session, no stored derivations.
+     */
+    fun canDeriveOwner(userWallet: UserWallet): Boolean
 }

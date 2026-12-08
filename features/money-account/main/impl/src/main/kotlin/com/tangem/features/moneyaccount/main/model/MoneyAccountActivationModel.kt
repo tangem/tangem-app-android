@@ -67,12 +67,11 @@ internal class MoneyAccountActivationModel @Inject constructor(
     }
 
     private fun onActivateClick() {
-        if (params.currency == MoneyAccountCurrency.EUR) return
         if (uiState.value.isActivationInProgress) return
 
         modelScope.launch {
             uiState.update { it.copy(isActivationInProgress = true) }
-            issueMoneyAccountUseCase(params.userWalletId)
+            issueMoneyAccountUseCase(userWalletId = params.userWalletId, currency = params.currency)
                 .onRight {
                     params.callback.onActivationDismiss()
                     val product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD

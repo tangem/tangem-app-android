@@ -50,6 +50,7 @@ internal fun MoneyAccountMainBlockContent(
         is MoneyAccountMainUM.Onboarding -> MoneyAccountRow(
             isGrouped = isGrouped,
             subtitle = state.subtitle,
+            isActionRequired = state.isActionRequired,
             modifier = modifier,
             onClick = state.onClick,
         )
@@ -314,7 +315,15 @@ private class MoneyAccountMainBlockContentPreviewParameterProvider :
     CollectionPreviewParameterProvider<MoneyAccountMainUM>(
         collection = listOf(
             MoneyAccountMainUM.Unavailable,
-            MoneyAccountMainUM.Onboarding(subtitle = TextReference.Str("Activating…"), onClick = {}),
+            MoneyAccountMainUM.Onboarding(
+                subtitle = TextReference.Str("Activating…"),
+                onClick = {},
+            ),
+            MoneyAccountMainUM.Onboarding(
+                subtitle = resourceReference(R.string.tangempay_action_required_title),
+                isActionRequired = true,
+                onClick = {},
+            ),
             MoneyAccountMainUM.Failed(subtitle = TextReference.Str("Failed"), onClick = {}),
             MoneyAccountMainUM.Content(
                 subtitle = TextReference.Str("Polygon network"),

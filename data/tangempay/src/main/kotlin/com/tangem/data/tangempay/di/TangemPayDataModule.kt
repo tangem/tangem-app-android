@@ -728,8 +728,10 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
-        fun provideResolveMoneyAccountStatusFromSummaryUseCase(): ResolveMoneyAccountStatusFromSummaryUseCase {
-            return ResolveMoneyAccountStatusFromSummaryUseCase()
+        fun provideResolveMoneyAccountStatusFromSummaryUseCase(
+            orderRepository: TangemPayOrderRepository,
+        ): ResolveMoneyAccountStatusFromSummaryUseCase {
+            return ResolveMoneyAccountStatusFromSummaryUseCase(orderRepository = orderRepository)
         }
 
         @Provides

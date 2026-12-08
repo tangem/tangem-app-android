@@ -47,7 +47,9 @@ sealed interface MoneyAccountStatusValueDM {
 
             @Serializable
             @SerialName("complete_verification")
-            data object CompleteVerification : ActionDM
+            data class CompleteVerification(
+                @SerialName("verification_url") val verificationUrl: String,
+            ) : ActionDM
 
             @Serializable
             @SerialName("sign_wallet_message")

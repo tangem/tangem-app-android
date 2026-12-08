@@ -45,6 +45,9 @@ interface PortfolioFetcher {
     sealed interface Mode {
         data class All(val isOnlyMultiCurrency: Boolean) : Mode
         data class Wallet(val walletId: UserWalletId) : Mode
+
+        /** Only [walletIds]: the wallets a feature can work with, so the rest are not listed at all */
+        data class Wallets(val walletIds: Set<UserWalletId>) : Mode
     }
 
     /**

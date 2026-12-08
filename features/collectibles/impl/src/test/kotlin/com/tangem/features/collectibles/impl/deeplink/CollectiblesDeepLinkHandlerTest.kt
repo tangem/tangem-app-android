@@ -14,6 +14,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorRequester
 import com.tangem.features.wallet.WalletFeatureEntry
@@ -129,6 +130,7 @@ internal class CollectiblesDeepLinkHandlerTest {
 
         // Assert
         val account: AccountStatus = mockk()
+        assertThat(request.captured.fetcherMode).isEqualTo(PortfolioFetcher.Mode.Wallets(walletIds = setOf(WALLET_B)))
         assertThat(request.captured.settings)
             .isEqualTo(PortfolioSelectorComponent.Settings(isWalletSelectionOnly = true, isDs3Modal = true))
         assertThat(request.captured.isEnabled(wallet(WALLET_A), account)).isFalse()

@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.model
 
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.tangempay.model.TangemPayOnboardingStarter.BackStack
 import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
@@ -183,7 +184,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
 
     private suspend fun activateUsdAccount(userWalletId: UserWalletId) {
         uiState.update { TangemPayOnboardingScreenState.IssuingUsdAccount }
-        issueMoneyAccount(userWalletId).fold(
+        issueMoneyAccount(userWalletId = userWalletId, currency = MoneyAccountCurrency.USD).fold(
             ifLeft = { error ->
                 back()
                 if (error != IssueMoneyAccountError.UserCancelled) {
