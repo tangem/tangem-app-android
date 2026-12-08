@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal class TangemPaySignWithdrawalHashTaskTest {
+internal class TangemPaySignHashTaskTest {
 
     init {
         CryptoUtils.initCrypto()
@@ -68,7 +68,7 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         stubSigning(CompletionResult.Success(signHashResponse(cardSignature)))
 
         // Act
-        val actual = TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+        val actual = signHashTask().runAndCapture()
 
         // Assert
         val expected = TangemPayUtilities.unmarshallSignature(
@@ -86,7 +86,7 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         stubSigning(CompletionResult.Success(signHashResponse(Secp256k1.ecdsaSignDigest(hash, derivedPrivateKey))))
 
         // Act
-        TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+        signHashTask().runAndCapture()
 
         // Assert
         verify(exactly = 1) { tangemPaySignCommand().run(session, any()) }
@@ -98,7 +98,7 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         every { session.environment.card } returns null
 
         // Act
-        val actual = TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+        val actual = signHashTask().runAndCapture()
 
         // Assert
         assertThat((actual as CompletionResult.Failure).error)
@@ -112,7 +112,7 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         every { session.environment.card } returns cardWith(wallet(EllipticCurve.Ed25519, walletPublicKey))
 
         // Act
-        val actual = TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+        val actual = signHashTask().runAndCapture()
 
         // Assert
         assertThat((actual as CompletionResult.Failure).error.code)
@@ -126,7 +126,7 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         every { session.environment.card } returns cardWith(wallet(EllipticCurve.Secp256k1, publicKey = null))
 
         // Act
-        val actual = TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+        val actual = signHashTask().runAndCapture()
 
         // Assert
         assertThat((actual as CompletionResult.Failure).error.code)
@@ -141,7 +141,7 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         stubDerivation(CompletionResult.Failure(error))
 
         // Act
-        val actual = TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+        val actual = signHashTask().runAndCapture()
 
         // Assert
         assertThat((actual as CompletionResult.Failure).error).isSameInstanceAs(error)
@@ -156,7 +156,7 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         stubSigning(CompletionResult.Failure(error))
 
         // Act
-        val actual = TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+        val actual = signHashTask().runAndCapture()
 
         // Assert
         assertThat((actual as CompletionResult.Failure).error).isSameInstanceAs(error)
@@ -170,7 +170,7 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         stubSigning(CompletionResult.Success(signHashResponse(Secp256k1.ecdsaSignDigest(hash, foreignPrivateKey))))
 
         // Act
-        val actual = TangemPaySignWithdrawalHashTask(hash = hash).runAndCapture()
+        val actual = signHashTask().runAndCapture()
 
         // Assert
         assertThat((actual as CompletionResult.Failure).error)
@@ -200,7 +200,12 @@ internal class TangemPaySignWithdrawalHashTaskTest {
         EqMatcher(TangemPayUtilities.customDerivationPath),
     )
 
-    private fun TangemPaySignWithdrawalHashTask.runAndCapture(): CompletionResult<String> {
+    private fun signHashTask() = TangemPaySignHashTask(
+        hash = hash,
+        derivationPath = TangemPayUtilities.customDerivationPath,
+    )
+
+    private fun TangemPaySignHashTask.runAndCapture(): CompletionResult<String> {
         var result: CompletionResult<String>? = null
         run(session) { result = it }
         return requireNotNull(result)

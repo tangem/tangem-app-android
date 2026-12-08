@@ -56,8 +56,11 @@ import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.moneyaccount.usecase.PollTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.RenewTangemPaySessionUseCase
 import com.tangem.domain.moneyaccount.usecase.RunTangemPayMainSyncUseCase
+import com.tangem.domain.moneyaccount.usecase.SignAccountIssueWalletMessageUseCase
 import com.tangem.domain.moneyaccount.usecase.StartTangemPayOnboardingUseCase
 import com.tangem.domain.tangempay.usecase.CreateOnboardingOrderUseCase
+import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
+import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.utils.coroutines.AppCoroutineScope
 import dagger.Binds
 import dagger.Module
@@ -167,6 +170,20 @@ internal interface MoneyAccountDataModule {
                 orderRepository = orderRepository,
                 pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
                 appCoroutineScope = appCoroutineScope,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideSignAccountIssueWalletMessageUseCase(
+            customerOrderRepository: CustomerOrderRepository,
+            authDataSource: TangemPayAuthDataSource,
+            userWalletsListRepository: UserWalletsListRepository,
+        ): SignAccountIssueWalletMessageUseCase {
+            return SignAccountIssueWalletMessageUseCase(
+                repository = customerOrderRepository,
+                authDataSource = authDataSource,
+                userWalletsListRepository = userWalletsListRepository,
             )
         }
 

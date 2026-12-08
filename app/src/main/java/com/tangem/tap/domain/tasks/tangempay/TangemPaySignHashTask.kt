@@ -15,7 +15,10 @@ import com.tangem.operations.derivation.DeriveWalletPublicKeyTask
 import com.tangem.operations.sign.SignHashCommand
 import com.tangem.utils.logging.TangemLogger
 
-class TangemPaySignWithdrawalHashTask(private val hash: ByteArray) : CardSessionRunnable<String> {
+class TangemPaySignHashTask(
+    private val hash: ByteArray,
+    private val derivationPath: DerivationPath,
+) : CardSessionRunnable<String> {
 
     override fun run(session: CardSession, callback: CompletionCallback<String>) {
         val card = session.environment.card ?: run {
@@ -27,8 +30,6 @@ class TangemPaySignWithdrawalHashTask(private val hash: ByteArray) : CardSession
     }
 
     private fun proceedSign(card: Card, session: CardSession, callback: CompletionCallback<String>) {
-        val derivationPath = TangemPayUtilities.customDerivationPath
-
         val wallet = card.wallets.firstOrNull { it.curve == TangemPayUtilities.curve } ?: run {
             callback(CompletionResult.Failure(TangemPayActivationError.MissingWallet.tangemError))
             return
@@ -63,7 +64,7 @@ class TangemPaySignWithdrawalHashTask(private val hash: ByteArray) : CardSession
 
     private fun signData(
         targetWalletPublicKey: ByteArray,
-        derivationPath: DerivationPath?,
+        derivationPath: DerivationPath,
         extendedPublicKey: ExtendedPublicKey,
         session: CardSession,
         callback: CompletionCallback<String>,
