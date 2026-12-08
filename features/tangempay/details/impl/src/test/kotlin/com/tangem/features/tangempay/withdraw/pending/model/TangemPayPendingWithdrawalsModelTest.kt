@@ -112,6 +112,21 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
     }
 
     @Test
+    fun `GIVEN order failed after its address was issued WHEN loaded THEN no banner no refusal and draft discarded`() =
+        runTest {
+            // Arrange
+            stubPayouts(MoonpayPayout(order = rejectedOrder(step = OrderStep.AWAITING_TRANSFER), draft = draft()))
+
+            // Act
+            val model = visibleModel()
+
+            // Assert
+            assertThat(model.uiState.value.banners).isEmpty()
+            verify(exactly = 0) { analytics.send(any()) }
+            coVerify(exactly = 1) { orders.discardDraft(USER_WALLET_ID, ORDER_ID) }
+        }
+
+    @Test
     fun `GIVEN check still running or order of another device WHEN banners visible THEN no check reported`() =
         runTest {
             // Arrange
@@ -368,9 +383,9 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
             waitBand = RecipientCheckWaitBand.FROM_1_HOUR_TO_24_HOURS,
         )
 
-    private fun rejectedOrder() = order(
+    private fun rejectedOrder(step: OrderStep = OrderStep.BANK_ACCOUNT_REGISTRATION) = order(
         status = TangemPayOrder.Status.CANCELED,
-        step = OrderStep.BANK_ACCOUNT_REGISTRATION,
+        step = step,
         errorCode = "UNKNOWN",
     )
 

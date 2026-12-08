@@ -88,6 +88,8 @@ private class MoneyAccountBankWithdrawCompletion(
 
     private var lastCompleted: BankWithdrawCompletion? = null
 
+    override fun initialState(draft: BankWithdrawDraft): CompletionState = forRail(draft).initialState(draft)
+
     override suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
         forRail(draft).prepare(draft, onState)
     }

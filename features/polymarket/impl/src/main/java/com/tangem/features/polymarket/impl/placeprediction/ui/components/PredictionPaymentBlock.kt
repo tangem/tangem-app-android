@@ -19,15 +19,13 @@ import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.core.ui.utils.parseToBigDecimal
-import com.tangem.domain.polymarket.approval.PolymarketContracts
-import com.tangem.features.polymarket.impl.common.PolymarketConst
+import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.features.polymarket.impl.common.formatPolymarketEnteredAmount
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
+import com.tangem.features.polymarket.impl.common.formatPolymarketShares
 import com.tangem.features.polymarket.impl.common.ui.PolymarketCardShape
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.balance
-import com.tangem.features.polymarket.impl.common.formatPolymarketShares
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import java.math.BigDecimal
 
@@ -96,8 +94,7 @@ private fun BuyAmountRow(amountValue: String, payout: BigDecimal?) {
             verticalArrangement = Arrangement.spacedBy(space = 4.dp),
         ) {
             Text(
-                text = amountValue.parseToBigDecimal(PolymarketConst.COLLATERAL_DISPLAY_DECIMALS)
-                    .formatPolymarketEnteredAmount(),
+                text = formatSummaryBuyAmount(amountValue),
                 style = TangemTheme.typography3.heading.medium,
                 color = TangemTheme.colors3.text.primary,
             )
@@ -137,7 +134,7 @@ private fun SellAmountRow(amountValue: String, payout: BigDecimal?) {
             Text(
                 text = stringResourceSafe(
                     R.string.prediction_close_selling_tokens,
-                    amountValue.parseToBigDecimal(PolymarketContracts.SHARE_DECIMALS).formatPolymarketShares(),
+                    formatSummarySellShares(amountValue),
                 ),
                 style = TangemTheme.typography3.caption.medium,
                 color = TangemTheme.colors3.text.secondary,
@@ -146,6 +143,12 @@ private fun SellAmountRow(amountValue: String, payout: BigDecimal?) {
         PredictionAccountResIcon(size = AccountIconSize.Default)
     }
 }
+
+internal fun formatSummaryBuyAmount(amountValue: String): String =
+    (amountValue.parseBigDecimalOrNull() ?: BigDecimal.ZERO).formatPolymarketEnteredAmount()
+
+internal fun formatSummarySellShares(amountValue: String): String =
+    (amountValue.parseBigDecimalOrNull() ?: BigDecimal.ZERO).formatPolymarketShares()
 
 @Composable
 private fun HeaderText(text: String) {
