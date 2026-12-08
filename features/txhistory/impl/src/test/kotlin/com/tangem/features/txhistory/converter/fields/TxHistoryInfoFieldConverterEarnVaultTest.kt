@@ -1,6 +1,5 @@
 package com.tangem.features.txhistory.converter.fields
 
-import android.text.format.DateFormat
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
@@ -18,21 +17,16 @@ import com.tangem.domain.txhistory.model.EarnVaultOperation.Status as OpStatus
 import com.tangem.domain.txhistory.model.EarnVaultOperation.Type as OpType
 import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
-import com.tangem.features.txhistory.converter.headerSubtitle
 import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.earn.MockEarnVault
-import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
 import io.mockk.verify
-import org.junit.jupiter.api.AfterAll
-import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -51,18 +45,6 @@ internal class TxHistoryInfoFieldConverterEarnVaultTest {
         ),
     )
 
-    @BeforeAll
-    fun mockDateFormat() {
-        // The "Expected by" subtitle formats its date via DateFormat.getBestDateTimePattern, an Android stub on the JVM.
-        mockkStatic(DateFormat::class)
-        every { DateFormat.getBestDateTimePattern(any(), any()) } answers { secondArg() }
-    }
-
-    @AfterAll
-    fun unmockDateFormat() {
-        unmockkStatic(DateFormat::class)
-    }
-
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN vault operation WHEN convert THEN title status amount and icon follow its type and status`(
@@ -75,57 +57,20 @@ internal class TxHistoryInfoFieldConverterEarnVaultTest {
         assertThat(RowCells(result.title, result.status, result.amount, result.icon)).isEqualTo(model.expected)
     }
 
-    @Test
-    fun `GIVEN withdrawal in progress with expected time WHEN convert THEN subtitle names when it is expected`() {
-        // Arrange
-        val row = vaultTx(
-            type = OpType.WITHDRAW,
-            status = OpStatus.WITHDRAWAL_IN_PROGRESS,
-            isIncoming = true,
-            expectedByMillis = EXPECTED_BY_MILLIS,
-        )
-
+    @ParameterizedTest
+    @MethodSource("provideSubtitleModels")
+    fun `GIVEN vault operation WHEN convert THEN subtitle names the vault in its direction`(model: SubtitleModel) {
         // Act
-        val result = converter.convert(row) as TransactionItemUM.Content
+        val result = converter.convert(model.row) as TransactionItemUM.Content
 
         // Assert
         assertThat(result.subtitle).isEqualTo(
-            ContentSubtitle.Plain(
-                resourceReference(
-                    R.string.transaction_history_expected_by,
-                    wrappedList(headerSubtitle(EXPECTED_BY_MILLIS)),
-                ),
+            ContentSubtitle.Provider(
+                direction = model.expectedDirection,
+                name = resourceReference(R.string.transaction_history_vault_provider_name),
+                iconResId = R.drawable.img_gauntlet_22,
             ),
         )
-    }
-
-    @Test
-    fun `GIVEN withdrawal in progress without expected time WHEN convert THEN subtitle is empty`() {
-        // Arrange
-        val row = vaultTx(type = OpType.WITHDRAW, status = OpStatus.WITHDRAWAL_IN_PROGRESS, isIncoming = true)
-
-        // Act
-        val result = converter.convert(row) as TransactionItemUM.Content
-
-        // Assert
-        assertThat(result.subtitle).isEqualTo(ContentSubtitle.Plain(TextReference.EMPTY))
-    }
-
-    @Test
-    fun `GIVEN completed deposit WHEN convert THEN subtitle is empty`() {
-        // Arrange
-        val row = vaultTx(
-            type = OpType.DEPOSIT,
-            status = OpStatus.COMPLETED,
-            isIncoming = false,
-            expectedByMillis = EXPECTED_BY_MILLIS,
-        )
-
-        // Act
-        val result = converter.convert(row) as TransactionItemUM.Content
-
-        // Assert
-        assertThat(result.subtitle).isEqualTo(ContentSubtitle.Plain(TextReference.EMPTY))
     }
 
     @Test
@@ -142,6 +87,8 @@ internal class TxHistoryInfoFieldConverterEarnVaultTest {
             .isEqualTo(ClickCells(txHash = TX_HASH, currencySymbol = "ETH", warning = null))
         verify(exactly = 1) { onRowClick(row) }
     }
+
+    internal data class SubtitleModel(val row: EarnVaultTx, val expectedDirection: ContentSubtitle.Direction)
 
     internal data class RowModel(val row: EarnVaultTx, val expected: RowCells)
 
@@ -227,6 +174,25 @@ internal class TxHistoryInfoFieldConverterEarnVaultTest {
         )
     }
 
+    private fun provideSubtitleModels(): List<SubtitleModel> = listOf(
+        SubtitleModel(
+            vaultTx(OpType.DEPOSIT, OpStatus.COMPLETED, isIncoming = false),
+            ContentSubtitle.Direction.TO,
+        ),
+        SubtitleModel(
+            vaultTx(OpType.WITHDRAW, OpStatus.WITHDRAWAL_IN_PROGRESS, isIncoming = true, expectedByMillis = 1L),
+            ContentSubtitle.Direction.FROM,
+        ),
+        SubtitleModel(
+            vaultTx(OpType.UNWRAP, OpStatus.COMPLETED, isIncoming = true),
+            ContentSubtitle.Direction.FROM,
+        ),
+        SubtitleModel(
+            vaultTx(OpType.UNWRAP, OpStatus.COMPLETED, isIncoming = false),
+            ContentSubtitle.Direction.TO,
+        ),
+    )
+
     private fun vaultTx(
         type: OpType,
         status: OpStatus,
@@ -250,6 +216,5 @@ internal class TxHistoryInfoFieldConverterEarnVaultTest {
 
     private companion object {
         const val TX_HASH = "vault-operation-1"
-        const val EXPECTED_BY_MILLIS = 1_700_100_000_000L
     }
 }

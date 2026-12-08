@@ -22,5 +22,8 @@ data class EarnVaultOperation(
 
     enum class Status { SUBMITTED, WITHDRAWAL_IN_PROGRESS, COMPLETED, RETURNED, FAILED }
 
-    val hashes: List<String> get() = listOfNotNull(txHash) + stepTxHashes + listOfNotNull(settlementTxHash)
+    /** The settlement is sent by the vault's keeper, not the wallet */
+    val userSignedHashes: List<String> get() = listOfNotNull(txHash) + stepTxHashes
+
+    val hashes: List<String> get() = userSignedHashes + listOfNotNull(settlementTxHash)
 }
