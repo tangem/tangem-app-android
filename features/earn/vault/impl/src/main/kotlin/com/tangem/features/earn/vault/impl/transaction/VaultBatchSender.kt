@@ -1,9 +1,13 @@
 package com.tangem.features.earn.vault.impl.transaction
 
 import arrow.core.Either
+import arrow.core.getOrElse
+import arrow.core.left
 import arrow.core.raise.either
 import arrow.core.raise.ensure
+import arrow.core.right
 import com.tangem.domain.earn.vault.EarnVaultRepository
+import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultRegistration
 import com.tangem.domain.earn.vault.models.EarnVaultSendResult
 import com.tangem.domain.earn.vault.models.EarnVaultSignedStep
@@ -12,9 +16,11 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.transaction.error.SendTransactionError
+import com.tangem.domain.transaction.models.EvmTransactionExecution
 import com.tangem.domain.transaction.usecase.BroadcastSignedTransactionUseCase
 import com.tangem.domain.transaction.usecase.GetEvmPendingNonceUseCase
 import com.tangem.domain.transaction.usecase.SignEvmBatchUseCase
+import com.tangem.domain.transaction.usecase.gasless.GetEvmTransactionExecutionUseCase
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.async
@@ -50,14 +56,24 @@ internal sealed interface VaultSendError {
 
     data class NotSent(val error: SendTransactionError) : VaultSendError
 
-    /** The gasless service gave no answer: the batch may still go on chain */
-    data class OutcomeUnknown(val error: SendTransactionError) : VaultSendError
+    /**
+     * The gasless service gave no answer, or a step's broadcast failed and the chain cannot tell whether it went;
+     * [sent] reached the network before that step
+     */
+    data class OutcomeUnknown(
+        val error: SendTransactionError,
+        val sent: List<VaultSentTransaction> = emptyList(),
+    ) : VaultSendError
+
+    /** The backend did not recognise the signed batch at its registration, so none of it was sent */
+    data object Refused : VaultSendError
 }
 
 internal class DefaultVaultBatchSender @Inject constructor(
     private val signEvmBatch: SignEvmBatchUseCase,
     private val broadcast: BroadcastSignedTransactionUseCase,
     private val getPendingNonce: GetEvmPendingNonceUseCase,
+    private val getTransactionExecution: GetEvmTransactionExecutionUseCase,
     private val repository: EarnVaultRepository,
     private val appScope: AppCoroutineScope,
 ) : VaultBatchSender {
@@ -95,20 +111,24 @@ internal class DefaultVaultBatchSender @Inject constructor(
         network: Network,
         registration: EarnVaultRegistration.Signed,
     ): Either<VaultSendError, List<VaultSentTransaction>> = either {
-        register(userWalletId, registration)
+        register(userWalletId, registration).bind()
 
         val sent = mutableListOf<VaultSentTransaction>()
         val networkId = registration.marketId.networkId
         for (step in registration.transactions) {
             broadcast(step.rawTransaction, userWalletId, network).onLeft { error ->
-                if (!isNonceTaken(userWalletId, network, step)) {
-                    reportInBackground(
-                        userWalletId = userWalletId,
-                        networkId = networkId,
-                        step = step,
-                        result = EarnVaultSendResult.Failed(error.getDescription()),
-                    )
-                    raise(VaultSendError.StepFailed(sent = sent.toList(), failedStep = step.type, error = error))
+                when (stepOutcome(userWalletId, network, step)) {
+                    StepOutcome.SENT -> Unit
+                    StepOutcome.UNKNOWN -> raise(VaultSendError.OutcomeUnknown(error = error, sent = sent.toList()))
+                    StepOutcome.NOT_SENT -> {
+                        reportInBackground(
+                            userWalletId = userWalletId,
+                            networkId = networkId,
+                            step = step,
+                            result = EarnVaultSendResult.Failed(error.getDescription()),
+                        )
+                        raise(VaultSendError.StepFailed(sent = sent.toList(), failedStep = step.type, error = error))
+                    }
                 }
             }
             reportInBackground(
@@ -122,35 +142,63 @@ internal class DefaultVaultBatchSender @Inject constructor(
         sent
     }
 
-    /** A slow backend must not hold the user's funds: the steps go out whatever the registration ends with */
-    private suspend fun register(userWalletId: UserWalletId, registration: EarnVaultRegistration) {
+    /**
+     * A slow or failing backend must not hold the user's funds: the steps go out whatever the registration ends with,
+     * unless the backend answers that it does not know the batch or its transactions
+     */
+    private suspend fun register(
+        userWalletId: UserWalletId,
+        registration: EarnVaultRegistration,
+    ): Either<VaultSendError.Refused, Unit> {
         val result = withTimeoutOrNull(REGISTRATION_TIMEOUT) {
             repository.registerTransactions(userWalletId, registration)
         }
         val batchId = registration.batchId
-        when {
-            result == null -> TangemLogger.e("Earn vault batch $batchId registration timed out; sending it")
-            result.isLeft() -> TangemLogger.e("Earn vault batch $batchId not registered; sending it: $result")
+        val error = result?.leftOrNull()
+        return when {
+            result == null -> {
+                TangemLogger.e("Earn vault batch $batchId registration timed out; sending it")
+                Unit.right()
+            }
+            error == EarnVaultError.UnknownTransaction || error == EarnVaultError.InvalidTransaction -> {
+                TangemLogger.e("Earn vault batch $batchId refused by the backend; not sending it: $error")
+                VaultSendError.Refused.left()
+            }
+            error != null -> {
+                TangemLogger.e("Earn vault batch $batchId not registered; sending it: $error")
+                Unit.right()
+            }
+            else -> Unit.right()
         }
     }
 
-    /** A broadcast can fail after the network took the transaction: a taken nonce tells it did */
-    private suspend fun isNonceTaken(userWalletId: UserWalletId, network: Network, step: EarnVaultSignedStep): Boolean =
-        getPendingNonce(userWalletId, network).fold(
-            ifLeft = { error ->
-                TangemLogger.e("Earn vault step ${step.txHash}: pending nonce not read: $error")
-                false
-            },
-            ifRight = { pendingNonce ->
-                val isTaken = pendingNonce > step.nonce
-                if (isTaken) {
-                    TangemLogger.i(
-                        "Earn vault step ${step.txHash} counted as sent: nonce ${step.nonce} is taken",
-                    )
-                }
-                isTaken
-            },
-        )
+    /**
+     * A broadcast can fail after the network took the transaction. A taken nonce tells only that some transaction took
+     * it, so the step counts as sent once its own hash succeeded on chain; one still in the mempool has no receipt yet
+     */
+    private suspend fun stepOutcome(
+        userWalletId: UserWalletId,
+        network: Network,
+        step: EarnVaultSignedStep,
+    ): StepOutcome {
+        val pendingNonce = getPendingNonce(userWalletId, network).getOrElse { error ->
+            TangemLogger.e("Earn vault step ${step.txHash}: pending nonce not read: $error")
+            return StepOutcome.UNKNOWN
+        }
+        if (pendingNonce <= step.nonce) return StepOutcome.NOT_SENT
+
+        val execution = getTransactionExecution(userWalletId, network, step.txHash).getOrElse { error ->
+            TangemLogger.e("Earn vault step ${step.txHash}: nonce ${step.nonce} is taken, receipt not read", error)
+            return StepOutcome.UNKNOWN
+        }
+        TangemLogger.i("Earn vault step ${step.txHash}: nonce ${step.nonce} is taken, the step is $execution")
+        return when (execution) {
+            EvmTransactionExecution.Succeeded -> StepOutcome.SENT
+            // The steps after a reverted one would revert too and only burn gas
+            EvmTransactionExecution.Reverted -> StepOutcome.NOT_SENT
+            EvmTransactionExecution.NotFound -> StepOutcome.UNKNOWN
+        }
+    }
 
     private fun reportInBackground(
         userWalletId: UserWalletId,
@@ -167,6 +215,8 @@ internal class DefaultVaultBatchSender @Inject constructor(
             ).onLeft { TangemLogger.e("Earn vault send result of ${step.txHash} not reported: $it") }
         }
     }
+
+    private enum class StepOutcome { SENT, NOT_SENT, UNKNOWN }
 
     private companion object {
         val REGISTRATION_TIMEOUT = 5.seconds

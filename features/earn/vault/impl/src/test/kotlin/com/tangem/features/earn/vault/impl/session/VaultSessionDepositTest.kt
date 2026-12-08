@@ -85,7 +85,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
     fun `GIVEN amount below minimum WHEN prepare THEN below minimum`() = runTest {
         // Arrange
         val minimum = BigDecimal("2")
-        coEvery { minDeposit.of(userWallet.walletId, currency) } returns minimum
+        coEvery { minDeposit.of(userWallet.walletId, currency, fee) } returns minimum
 
         // Act
         val actual = createSession().prepare(deposit, exactAmount, feeSelection)
@@ -93,6 +93,51 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         // Assert
         assertThat(actual).isEqualTo(Either.Left(EarnSessionError.BelowMinimum(minimum)))
         coVerify(exactly = 0) { transactions.prepareDeposit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN amount below the minimum only at the selected fee WHEN prepare THEN below minimum`() =
+        runTest {
+            // Arrange
+            val fastFee = (fee as Fee.Ethereum.Legacy).copy(gasPrice = BigInteger.valueOf(40_000_000_000))
+            val minimum = BigDecimal("1.5")
+            coEvery { minDeposit.of(userWallet.walletId, currency) } returns BigDecimal("0.01")
+            coEvery { minDeposit.of(userWallet.walletId, currency, fastFee) } returns minimum
+
+            // Act
+            val actual = createSession().prepare(deposit, exactAmount, feeSelection.copy(fee = fastFee))
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Left(EarnSessionError.BelowMinimum(minimum)))
+            coVerify(exactly = 0) { transactions.prepareDeposit(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN minimum unknown at the selected fee WHEN prepare THEN failed`() = runTest {
+        // Arrange
+        coEvery { minDeposit.of(userWallet.walletId, currency, fee) } returns null
+
+        // Act
+        val actual = createSession().prepare(deposit, exactAmount, feeSelection)
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Left(EarnSessionError.Failed()))
+        coVerify(exactly = 0) { transactions.prepareDeposit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN minimum rose above the plan amount WHEN verify THEN rejected below minimum`() = runTest {
+        // Arrange
+        val session = createSession()
+        val plan = session.prepare(deposit, exactAmount, feeSelection).getOrNull()!!
+        val minimum = BigDecimal("2")
+        coEvery { minDeposit.of(userWallet.walletId, currency, fee) } returns minimum
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnVerification.Rejected(EarnSessionError.BelowMinimum(minimum)))
     }
 
     @Test
@@ -568,6 +613,56 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             // Assert
             coVerify(exactly = 2) { transactions.prepareDeposit(userWallet, any(), minimum) }
         }
+
+    @Test
+    fun `GIVEN entire balance deposit WHEN load fee THEN priced from the minimum without preparing the balance`() =
+        runTest {
+            // Arrange
+            val balance = state.balance!!
+            val minimum = BigDecimal("0.01")
+            val minimumBatch = verifiedDeposit(batchId = "batch-minimum")
+            val minimumSteps = listOf(createStepTransaction(type = EarnVaultStepType.DEPOSIT, gasLimit = 170_000))
+            coEvery { transactions.prepareDeposit(userWallet, any(), minimum) } returns Either.Right(minimumBatch)
+            every { transactions.build(minimumBatch, any()) } returns Either.Right(minimumSteps)
+            coEvery { fees.levels(userWallet, currency, minimumSteps) } returns Either.Right(TransactionFee.Single(fee))
+
+            // Act
+            val actual = createSession().loadFee(deposit, EarnAmount.Entire)
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Right(TransactionFee.Single(fee)))
+            coVerify(exactly = 1) { transactions.prepareDeposit(userWallet, any(), minimum) }
+            coVerify(exactly = 0) { transactions.prepareDeposit(userWallet, any(), balance) }
+        }
+
+    @Test
+    fun `GIVEN entire balance deposit and no minimum WHEN load fee THEN the balance is prepared`() = runTest {
+        // Arrange
+        val balance = state.balance!!
+        coEvery { minDeposit.of(userWallet.walletId, currency) } returns null
+        coEvery { transactions.prepareDeposit(userWallet, any(), balance) } returns Either.Right(batch)
+        coEvery { fees.levels(userWallet, currency, steps) } returns Either.Right(TransactionFee.Single(fee))
+
+        // Act
+        val actual = createSession().loadFee(deposit, EarnAmount.Entire)
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Right(TransactionFee.Single(fee)))
+        coVerify(exactly = 1) { transactions.prepareDeposit(userWallet, any(), balance) }
+    }
+
+    @Test
+    fun `GIVEN exact deposit WHEN load fee THEN the exact amount is prepared, not the minimum`() = runTest {
+        // Arrange
+        coEvery { fees.levels(userWallet, currency, steps) } returns Either.Right(TransactionFee.Single(fee))
+
+        // Act
+        createSession().loadFee(deposit, exactAmount)
+
+        // Assert
+        coVerify(exactly = 1) { transactions.prepareDeposit(userWallet, any(), amount) }
+        coVerify(exactly = 0) { minDeposit.of(any(), any()) }
+    }
 
     @Test
     fun `GIVEN backend rejects full balance and no minimum WHEN load fee THEN unknown error`() = runTest {

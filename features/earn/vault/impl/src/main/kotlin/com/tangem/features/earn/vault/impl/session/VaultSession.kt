@@ -2,7 +2,6 @@ package com.tangem.features.earn.vault.impl.session
 
 import arrow.core.Either
 import arrow.core.getOrElse
-import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
@@ -29,7 +28,6 @@ import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
 import com.tangem.features.earn.product.api.analytics.earnTxAnalytics
 import com.tangem.features.earn.product.api.analytics.sendTxSendFailed
 import com.tangem.features.earn.product.api.analytics.sendTxSent
-import com.tangem.features.earn.product.api.product.EarnBlock
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.Deposit
@@ -51,6 +49,7 @@ import com.tangem.features.earn.vault.impl.product.VAULT_TIMEOUT
 import com.tangem.features.earn.vault.impl.product.VaultMinDeposit
 import com.tangem.features.earn.vault.impl.product.VaultTexts
 import com.tangem.features.earn.vault.impl.product.depositBlockOf
+import com.tangem.features.earn.vault.impl.product.toRejection
 import com.tangem.features.earn.vault.impl.product.unwrapBlockOf
 import com.tangem.features.earn.vault.impl.product.vaultHowItWorks
 import com.tangem.features.earn.vault.impl.product.vaultMarketKey
@@ -105,6 +104,8 @@ internal class VaultSession @AssistedInject constructor(
 
     private val plans = VaultPlanFactory(transactions, params.currency)
 
+    private val checks = VaultRequestChecks(params.userWalletId, params.currency, minDeposit)
+
     private val finalResultHashes: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** Withdrawals sent by this session, whose tracked results keep the period and fee rows */
@@ -145,6 +146,7 @@ internal class VaultSession @AssistedInject constructor(
                 userWallet = userWallet,
                 state = state,
                 request = request,
+                isEntireBalance = action is Deposit && amount !is EarnAmount.Exact,
                 minDeposit = { minDeposit.of(params.userWalletId, params.currency) },
             ).getOrElse { raise(GetFeeError.UnknownError) }
             val steps = transactions.build(preparation.batch, unpricedFee(params.currency)).getOrElse {
@@ -185,8 +187,8 @@ internal class VaultSession @AssistedInject constructor(
         }
         block?.let { raise(it.toRejection()) }
         val request = ensureNotNull(requestOf(action, amount, state)) { EarnSessionError.Failed() }
-        ensureValid(request, state)
         val selectedFee = ensureNotNull(fee.fee as? Fee.Ethereum) { EarnSessionError.Failed() }
+        checks.validate(request, state, selectedFee).bind()
         val gaslessFee = fee.extended?.takeIf { it.isGasless && action.isGaslessAllowed }
         ensure(gaslessFee != null || selectedFee !is Fee.Ethereum.TokenCurrency) { EarnSessionError.Failed() }
         val userWallet = getUserWalletUseCase(params.userWalletId).getOrElse { raise(EarnSessionError.Failed()) }
@@ -201,7 +203,7 @@ internal class VaultSession @AssistedInject constructor(
             fee = selectedFee,
             feeType = fee.feeType,
             gaslessFee = gaslessFee,
-        ).bind()
+        ).bind().also { plan -> checks.ensureWorthSending(plan).bind() }
     }
 
     override suspend fun verify(plan: EarnPlan): EarnVerification {
@@ -256,38 +258,22 @@ internal class VaultSession @AssistedInject constructor(
     private suspend fun recheck(plan: VaultPlan): Either<EarnSessionError, EarnVerification> = either {
         ensure(toggles.isGauntletVaultEnabled) { EarnSessionError.Failed() }
         val selectedFee = ensureNotNull(plan.fee as? Fee.Ethereum) { EarnSessionError.Failed() }
-        val feeValue = ensureNotNull(plan.fee.amount.value) { EarnSessionError.Failed() }
+        val isUnwrap = plan.batch is VerifiedVaultBatch.Unwrap
+        if (isUnwrap) refreshOwed().bind()
         val state = ensureNotNull(currentState()) { EarnSessionError.Failed() }
-        val balance = ensureNotNull(state.balance) { EarnSessionError.Failed() }
         val gaslessFee = plan.gaslessFee
-        val feePayingBalance = if (gaslessFee != null) {
-            ensureNotNull(gaslessFees.balanceOf(params.userWalletId, gaslessFee)) { EarnSessionError.Failed() }
-        } else {
-            balance
+        val gaslessBalance = gaslessFee?.let {
+            ensureNotNull(gaslessFees.balanceOf(params.userWalletId, it)) { EarnSessionError.Failed() }
         }
-        // Checked against the confirmed fee: a costlier re-prepared plan comes back as Changed and the flow re-prices it
-        val request = when (plan.batch) {
-            is VerifiedVaultBatch.Deposit -> {
-                depositBlockOf(state)?.let { raise(it.toRejection()) }
-                val amount = ensureNotNull(plan.amount) { EarnSessionError.Failed() }
-                ensure(amount + feeValue <= balance) { EarnSessionError.InsufficientBalance }
-                VaultRequest.Deposit(amount)
-            }
-            is VerifiedVaultBatch.Withdrawal -> {
-                withdrawBlockOf(state, preparations.now())?.let { raise(it.toRejection()) }
-                // The withdrawn amount arrives only after the batch: the fee is paid from what the wallet holds now
-                ensure(feeValue <= feePayingBalance) { EarnSessionError.InsufficientBalance }
-                VaultRequest.Withdrawal(plan.amount).also { ensureValid(it, state) }
-            }
-            is VerifiedVaultBatch.Unwrap -> {
-                unwrapBlockOf(state)?.let { raise(it.toRejection()) }
-                ensure(feeValue <= balance) { EarnSessionError.InsufficientBalance }
-                val owed = ensureNotNull(state.position.lastKnown()?.wrappedOwed) { EarnSessionError.Failed() }
-                VaultRequest.Unwrap(owed).also { ensureValid(it, state) }
-            }
-        }
+        val request = checks.recheck(
+            plan = plan,
+            state = state,
+            gaslessBalance = gaslessBalance,
+            now = preparations.now(),
+        )
+            .bind()
         // Checked here, right before signing: the flow calls execute straight after verify, so execute does not recheck
-        if (preparations.isQuoteValid(plan.preparedAt) && !plan.isGaslessQuoteShort) {
+        if (!isUnwrap && preparations.isQuoteValid(plan.preparedAt) && !plan.isGaslessQuoteShort) {
             return@either EarnVerification.Verified(VaultVerifiedPlan(plan))
         }
 
@@ -303,6 +289,7 @@ internal class VaultSession @AssistedInject constructor(
             feeType = plan.feeType,
             gaslessFee = gaslessFee,
         ).bind()
+        checks.ensureWorthSending(newPlan).bind()
         val isRepriced = isRepriced(old = plan, new = newPlan, networkId = params.currency.network.rawId)
         if (newPlan.isGaslessQuoteShort || isRepriced) {
             EarnVerification.Changed(newPlan)
@@ -311,22 +298,13 @@ internal class VaultSession @AssistedInject constructor(
         }
     }
 
-    private suspend fun Raise<EarnSessionError>.ensureValid(request: VaultRequest, state: VaultMarketState) {
-        when (request) {
-            is VaultRequest.Deposit -> {
-                ensure(request.amount.signum() > 0) { EarnSessionError.Failed() }
-                val minimum = minDeposit.of(params.userWalletId, params.currency)
-                if (minimum != null) ensure(request.amount >= minimum) { EarnSessionError.BelowMinimum(minimum) }
+    /** The owed figure is cached by the backend for minutes and shrinks as soon as the wallet unwraps elsewhere */
+    private suspend fun refreshOwed(): Either<EarnSessionError, Unit> =
+        vaultFetcher(VaultFetcher.Params(userWalletId = params.userWalletId, currency = params.currency))
+            .mapLeft { error ->
+                TangemLogger.e("Vault positions not refreshed before the unwrap", error)
+                EarnSessionError.Failed(error)
             }
-            is VaultRequest.Withdrawal -> {
-                val position = ensureNotNull(state.position.lastKnown()?.balance) { EarnSessionError.Failed() }
-                val withdrawn = request.amount ?: position
-                // A position that shrank after the quote, e.g. from another device, would revert the redeem on-chain
-                ensure(withdrawn.signum() > 0 && withdrawn <= position) { EarnSessionError.Failed() }
-            }
-            is VaultRequest.Unwrap -> ensure(request.owed.signum() > 0) { EarnSessionError.Failed() }
-        }
-    }
 
     private suspend fun FlowCollector<EarnSigningStep>.emitSendFailure(
         plan: VaultPlan,
@@ -334,10 +312,10 @@ internal class VaultSession @AssistedInject constructor(
         error: VaultSendError,
     ) {
         val batch = plan.batch
-        val unwrapFailure = (error as? VaultSendError.StepFailed)?.takeIf { it.isUnwrapFailureAfterMainStep(batch) }
-        if (batch is VerifiedVaultBatch.Withdrawal && unwrapFailure != null) {
-            TangemLogger.e("Vault withdrawal sent, its unwrap failed: ${unwrapFailure.error.getDescription()}")
-            emitSent(plan = plan, tx = tx, sent = unwrapFailure.sent, isFinalResult = true) {
+        val sentBeforeUnwrap = error.sentBeforeUnwrap(batch)
+        if (batch is VerifiedVaultBatch.Withdrawal && sentBeforeUnwrap != null) {
+            TangemLogger.e("Vault withdrawal sent, its unwrap failed or its outcome is unknown: $error")
+            emitSent(plan = plan, tx = tx, sent = sentBeforeUnwrap, isFinalResult = true) {
                 plan.unwrapPendingResult(batch, params.currency)
             }
             return
@@ -466,8 +444,15 @@ private val VerifiedVaultBatch.mainSteps: Set<EarnVaultStepType>
         is VerifiedVaultBatch.Unwrap -> setOf(EarnVaultStepType.UNWRAP)
     }
 
-private fun VaultSendError.StepFailed.isUnwrapFailureAfterMainStep(batch: VerifiedVaultBatch): Boolean =
-    failedStep == EarnVaultStepType.UNWRAP && sent.any { it.type in batch.mainSteps }
+/** The steps sent when only the unwrap after the main step failed or got no answer */
+private fun VaultSendError.sentBeforeUnwrap(batch: VerifiedVaultBatch): List<VaultSentTransaction>? {
+    val sent = when (this) {
+        is VaultSendError.StepFailed -> sent.takeIf { failedStep == EarnVaultStepType.UNWRAP }
+        is VaultSendError.OutcomeUnknown -> sent
+        else -> null
+    }
+    return sent?.takeIf { steps -> steps.any { it.type in batch.mainSteps } }
+}
 
 private fun VaultSendError.StepFailed.lastSentBeforeMainStep(batch: VerifiedVaultBatch): VaultSentTransaction? =
     sent.takeIf { steps -> steps.none { it.type in batch.mainSteps } }?.lastOrNull()
@@ -488,8 +473,6 @@ private val VerifiedVaultBatch.operation: VaultOperation
         is VerifiedVaultBatch.Withdrawal -> VaultOperation.Withdraw
         is VerifiedVaultBatch.Unwrap -> VaultOperation.Unwrap
     }
-
-private fun EarnBlock.toRejection(): EarnSessionError = EarnSessionError.Rejected(reason)
 
 /** Exact deposit amounts come already less the fee */
 private fun requestOf(action: EarnFlowAction, amount: EarnAmount?, state: VaultMarketState): VaultRequest? =

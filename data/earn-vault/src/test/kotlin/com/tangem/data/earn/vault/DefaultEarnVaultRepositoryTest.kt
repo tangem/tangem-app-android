@@ -625,7 +625,12 @@ internal class DefaultEarnVaultRepositoryTest {
                 amount = "2500000",
             )
             assertThat(body.captured).isEqualTo(expectedBody)
-            assertThat(result).isEqualTo(EarnVaultDepositPreparation(expectedBatch, BigDecimal("2.5")).right())
+            val expected = EarnVaultDepositPreparation(
+                batch = expectedBatch,
+                amount = BigDecimal("2.5"),
+                amountUnits = BigInteger("2500000"),
+            )
+            assertThat(result).isEqualTo(expected.right())
             coVerify(exactly = 1) { api.prepareDeposit("011", any()) }
         }
 
@@ -701,6 +706,7 @@ internal class DefaultEarnVaultRepositoryTest {
                 batch = expectedBatch,
                 expectedAmount = BigDecimal("1.500000"),
                 minAmount = BigDecimal("1.400000"),
+                minAmountUnits = BigInteger("1400000"),
                 unwrapAmount = BigDecimal("0.000005"),
             )
             assertThat(result).isEqualTo(expected.right())
