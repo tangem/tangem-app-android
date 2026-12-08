@@ -113,6 +113,7 @@ dependencies {
     api(projects.core.utils)
     implementation(projects.core.abTests)
     implementation(projects.core.configToggles)
+    implementation(projects.core.local)
     implementation(projects.core.media)
     implementation(projects.core.media.ui)
     implementation(projects.core.pagination)
