@@ -237,6 +237,23 @@ internal class MoneyAccountActivationModelTest {
         }
 
         @Test
+        fun `GIVEN EUR issuing succeeds WHEN activate clicked THEN sheet dismissed and success screen not opened`() =
+            runTest {
+                // Arrange
+                coEvery { issueMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.EUR) } returns Unit.right()
+                val activationModel = createModel(currency = MoneyAccountCurrency.EUR)
+
+                // Act
+                activationModel.uiState.value.onActivateClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { callback.onActivationDismiss() }
+                verify(exactly = 0) { router.push(any(), any()) }
+                activationModel.onDestroy()
+            }
+
+        @Test
         fun `GIVEN issuing fails WHEN activate clicked THEN progress hidden and error dialog shown`() = runTest {
             // Arrange
             coEvery {
