@@ -15,6 +15,7 @@ import com.tangem.feature.swap.models.states.ProviderState
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -23,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -55,7 +57,7 @@ internal class SwapModelDemoModeTest : SwapModelTestBase() {
 
         // Act
         model.uiState.swapButton.onClick()
-        advanceUntilIdle()
+        runCurrent()
 
         // Assert
         val dialog = messages.single() as DialogMessage
@@ -67,6 +69,24 @@ internal class SwapModelDemoModeTest : SwapModelTestBase() {
                 intentId = any(),
             )
         }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN demo card wallet WHEN swap blocked THEN quotes reload and swap button leaves progress`() = runTest {
+        // Arrange
+        every { isDemoCardUseCase(any<UserWallet>()) } returns true
+        every { messageSender.send(any()) } returns Unit
+        val model = createModelReadyToSwap()
+        clearMocks(swapInteractor, answers = false)
+
+        // Act
+        model.uiState.swapButton.onClick()
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { swapInteractor.findBestQuote(any(), any(), any(), any(), any(), any(), any(), any()) }
+        assertThat(model.uiState.swapButton.isInProgress).isFalse()
         model.onDestroy()
     }
 
