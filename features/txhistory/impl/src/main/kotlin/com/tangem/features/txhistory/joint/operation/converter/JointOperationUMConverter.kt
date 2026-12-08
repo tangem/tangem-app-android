@@ -1,5 +1,6 @@
 package com.tangem.features.txhistory.joint.operation.converter
 
+import androidx.annotation.StringRes
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.common.ui.cosign.CosignRequestRowUM
 import com.tangem.common.ui.cosign.SignatureProgressUM
@@ -15,6 +16,7 @@ import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_20
+import com.tangem.core.ui.res.generated.icons.ic_chart_line_vertical_20
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
 import com.tangem.core.ui.res.generated.icons.ic_cross_24
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_20
@@ -29,9 +31,11 @@ import com.tangem.features.txhistory.joint.operation.model.JointOperationFiat
 import com.tangem.features.txhistory.joint.operation.model.JointOperationRecipient
 import com.tangem.features.txhistory.joint.operation.model.JointOperationState
 import com.tangem.features.txhistory.joint.operation.model.JointOperationState.Role
+import com.tangem.features.txhistory.joint.operation.model.JointOperationState.YieldSwitch
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
+import java.math.BigInteger
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import com.tangem.core.ui.R as CoreUiR
@@ -56,18 +60,13 @@ internal class JointOperationUMConverter(
                 state = state,
                 menu = menu(
                     state = state,
-                    canCreateContact = value.recipient.canCreateContact,
+                    canCreateContact = value.recipient?.canCreateContact == true,
                     canRefuse = !value.isRefusing,
                 ),
             ),
             isBalanceHidden = value.isBalanceHidden,
-            amountBlock = TxHistoryDetailsUM.AmountBlockUM(
-                icon = TxHistoryDetailsUM.AmountIconUM.Single(iconStateConverter.convert(currency)),
-                amount = stringReference(amountOf(state)),
-                fiatAmount = fiatAmountOf(state = state, fiat = value.fiat),
-                isFailed = false,
-            ),
-            counterparty = value.recipient.owner.toCounterpartyUM(
+            amountBlock = amountBlock(state = state, fiat = value.fiat),
+            counterparty = value.recipient?.owner?.toCounterpartyUM(
                 label = resourceReference(R.string.send_recipient),
                 onCopyClick = onCopyRecipientClick,
             ),
@@ -92,19 +91,27 @@ internal class JointOperationUMConverter(
         state: JointOperationState,
         menu: ImmutableList<TxHistoryDetailsUM.MenuItemUM>,
     ): TxHistoryDetailsUM.HeaderUM {
+        // A switch of Yield Mode is named the same while it collects signatures and once it is sent, as in the list
+        val switchTitle = when (state.yieldSwitch) {
+            YieldSwitch.ENABLE -> CoreUiR.string.transaction_history_enabling_yield_mode
+            YieldSwitch.DISABLE -> CoreUiR.string.transaction_history_disabling_yield_mode
+            null -> null
+        }
+        val icon = TxIcon.Vector(if (switchTitle == null) Icons.ic_arrow_up_20 else Icons.ic_chart_line_vertical_20)
+
         return if (state.isSending) {
             TxHistoryDetailsUM.HeaderUM(
-                icon = TxIcon.Vector(Icons.ic_arrow_up_20),
+                icon = icon,
                 status = TransactionItemUM.Content.Status.Unconfirmed,
-                title = resourceReference(CoreUiR.string.common_sending),
+                title = resourceReference(switchTitle ?: CoreUiR.string.common_sending),
                 subtitle = resourceReference(CoreUiR.string.joint_operation_sending_to_network),
                 menu = menu,
             )
         } else {
             TxHistoryDetailsUM.HeaderUM(
-                icon = TxIcon.Vector(Icons.ic_arrow_up_20),
+                icon = icon,
                 status = TransactionItemUM.Content.Status.Confirmed,
-                title = resourceReference(CoreUiR.string.transaction_history_pending_send),
+                title = resourceReference(switchTitle ?: CoreUiR.string.transaction_history_pending_send),
                 subtitle = resourceReference(CoreUiR.string.transaction_history_awaiting_signatures),
                 statusStyle = TxHistoryDetailsUM.HeaderUM.StatusStyle.Warning,
                 menu = menu,
@@ -122,13 +129,15 @@ internal class JointOperationUMConverter(
     )
 
     private fun menu(state: JointOperationState, canCreateContact: Boolean, canRefuse: Boolean) = buildList {
-        add(
-            TxHistoryDetailsUM.MenuItemUM(
-                icon = Icons.ic_copy_24,
-                title = resourceReference(CoreUiR.string.common_copy_address),
-                action = TxHistoryDetailsUM.MenuItemUM.Action.Direct(onCopyRecipientClick),
-            ),
-        )
+        if (state.recipient != null) {
+            add(
+                TxHistoryDetailsUM.MenuItemUM(
+                    icon = Icons.ic_copy_24,
+                    title = resourceReference(CoreUiR.string.common_copy_address),
+                    action = TxHistoryDetailsUM.MenuItemUM.Action.Direct(onCopyRecipientClick),
+                ),
+            )
+        }
         if (canCreateContact) {
             add(
                 TxHistoryDetailsUM.MenuItemUM(
@@ -164,12 +173,13 @@ internal class JointOperationUMConverter(
         val hasSigned = state.ownAnswer == Answer.SIGNED || state.ownAnswer == Answer.CREATED
         val canSign = state.canSign && !hasAnswered && !isRefusing
 
-        val (buttonText, caption) = when {
-            state.ownAnswer == Answer.DECLINED ->
-                CoreUiR.string.joint_operation_declined to CoreUiR.string.joint_operation_declined_footer
-            hasSigned -> CoreUiR.string.joint_operation_signed to CoreUiR.string.joint_operation_signed_footer
-            else -> CoreUiR.string.common_sign to CoreUiR.string.joint_operation_auto_sends_footer
+        val isDeclined = state.ownAnswer == Answer.DECLINED
+        val buttonText = when {
+            isDeclined -> CoreUiR.string.joint_operation_declined
+            hasSigned -> CoreUiR.string.joint_operation_signed
+            else -> CoreUiR.string.common_sign
         }
+        val caption = captionRes(state = state, isDeclined = isDeclined, hasSigned = hasSigned)
 
         return TxHistoryDetailsUM.CosignActionUM(
             buttonText = resourceReference(buttonText),
@@ -185,26 +195,70 @@ internal class JointOperationUMConverter(
         )
     }
 
-    private fun amountOf(state: JointOperationState): String {
-        val formatted = amountValue(state).format { crypto(cryptoCurrency = currency, ignoreSymbolPosition = true) }
+    @StringRes
+    private fun captionRes(state: JointOperationState, isDeclined: Boolean, hasSigned: Boolean): Int = when {
+        isDeclined -> CoreUiR.string.joint_operation_declined_footer
+        // Signed or not, a switch of Yield Mode takes effect by itself once enough members approve it
+        state.yieldSwitch == YieldSwitch.ENABLE -> CoreUiR.string.yield_module_joint_signatures_description
+        state.yieldSwitch == YieldSwitch.DISABLE -> CoreUiR.string.yield_module_joint_signatures_disable_description
+        hasSigned -> CoreUiR.string.joint_operation_signed_footer
+        else -> CoreUiR.string.joint_operation_auto_sends_footer
+    }
 
-        return "${StringsSigns.MINUS} $formatted"
+    private fun amountBlock(state: JointOperationState, fiat: JointOperationFiat): TxHistoryDetailsUM.AmountBlockUM {
+        val asset = TxHistoryDetailsUM.AmountIconUM.Item.Currency(iconStateConverter.convert(currency))
+        val provider = TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22)
+        val amountWei = state.amountWei
+
+        return when (state.yieldSwitch) {
+            // As in the history: the provider leads what it takes in and follows what it gives back
+            YieldSwitch.ENABLE -> switchAmountBlock(
+                icon = TxHistoryDetailsUM.AmountIconUM.OverlappingPair(leading = provider, trailing = asset),
+                labelRes = CoreUiR.string.yield_module_transaction_to_supply,
+                fiat = fiat,
+            )
+            YieldSwitch.DISABLE -> switchAmountBlock(
+                icon = TxHistoryDetailsUM.AmountIconUM.OverlappingPair(leading = asset, trailing = provider),
+                labelRes = CoreUiR.string.yield_module_transaction_to_return,
+                fiat = fiat,
+            )
+            null -> {
+                val amount = (amountWei ?: BigInteger.ZERO).toBigDecimal().movePointLeft(currency.decimals)
+                TxHistoryDetailsUM.AmountBlockUM(
+                    icon = TxHistoryDetailsUM.AmountIconUM.Single(iconStateConverter.convert(currency)),
+                    amount = stringReference("${StringsSigns.MINUS} ${amount.formatted()}"),
+                    fiatAmount = fiatAmountOf(amount = amount, fiat = fiat),
+                    isFailed = false,
+                )
+            }
+        }
+    }
+
+    /** The operation names no amount: the whole balance goes to the provider or comes back, so the balance is shown */
+    private fun switchAmountBlock(
+        icon: TxHistoryDetailsUM.AmountIconUM,
+        @StringRes labelRes: Int,
+        fiat: JointOperationFiat,
+    ) = TxHistoryDetailsUM.AmountBlockUM(
+        icon = icon,
+        amount = stringReference(fiat.balance?.formatted() ?: StringsSigns.DASH_SIGN),
+        label = resourceReference(labelRes),
+        fiatAmount = fiat.balance?.let { balance -> fiatAmountOf(amount = balance, fiat = fiat) },
+        isFailed = false,
+    )
+
+    private fun BigDecimal.formatted(): String {
+        return format { crypto(cryptoCurrency = currency, ignoreSymbolPosition = true) }
     }
 
     /** A missing quote reaches the status as a zero rate, so zero means "unpriced", not "worth nothing" */
-    private fun fiatAmountOf(state: JointOperationState, fiat: JointOperationFiat): TextReference? {
+    private fun fiatAmountOf(amount: BigDecimal, fiat: JointOperationFiat): TextReference? {
         val rate = fiat.rate?.takeIf { it.signum() > 0 } ?: return null
-        val formatted = (amountValue(state) * rate).format {
+        val formatted = (amount * rate).format {
             fiat(fiatCurrencyCode = fiat.appCurrency.code, fiatCurrencySymbol = fiat.appCurrency.symbol)
         }
 
         return stringReference(formatted)
-    }
-
-    private fun amountValue(state: JointOperationState): BigDecimal {
-        val amountWei = state.amountWei ?: TODO("The sheet of a Yield Mode switch waits for its texts")
-
-        return amountWei.toBigDecimal().movePointLeft(currency.decimals)
     }
 
     /** The fee is the refund cap the Safe pays the relayer, the actual gas comes in lower, hence the tilde */
@@ -225,7 +279,7 @@ internal class JointOperationUMConverter(
         val isSigning: Boolean,
         val isRefusing: Boolean,
         val hasAnswered: Boolean,
-        val recipient: JointOperationRecipient,
+        val recipient: JointOperationRecipient?,
         val isBalanceHidden: Boolean,
         val isColdWallet: Boolean,
         val fiat: JointOperationFiat,
