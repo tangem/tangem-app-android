@@ -48,6 +48,7 @@ import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -93,7 +94,10 @@ private fun RecipientCheckScreen(state: TangemPayBankWithdrawPreviewUM.Recipient
                     .fillMaxWidth()
                     .padding(FooterPadding),
             ) {
-                CancelTransferButton(cancelTransfer = state.cancelTransfer)
+                CancelOrderButton(
+                    text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer),
+                    cancelOrder = state.cancelTransfer,
+                )
                 TangemButton(
                     variant = TangemButton.Variant.Primary,
                     size = TangemButton.Size.X12,
@@ -107,8 +111,9 @@ private fun RecipientCheckScreen(state: TangemPayBankWithdrawPreviewUM.Recipient
 }
 
 @Composable
-private fun CancelTransferButton(
-    cancelTransfer: TangemPayBankWithdrawPreviewUM.CancelTransferUM,
+private fun CancelOrderButton(
+    text: TextReference,
+    cancelOrder: TangemPayBankWithdrawPreviewUM.CancelTransferUM,
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
 ) {
@@ -116,10 +121,10 @@ private fun CancelTransferButton(
         modifier = modifier,
         variant = TangemButton.Variant.SecondaryError,
         size = TangemButton.Size.X12,
-        text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer),
-        isLoading = cancelTransfer.isInProgress,
+        text = text,
+        isLoading = cancelOrder.isInProgress,
         isEnabled = isEnabled,
-        onClick = cancelTransfer.onClick,
+        onClick = cancelOrder.onClick,
     )
 }
 
@@ -227,6 +232,14 @@ private fun SummaryScreen(state: TangemPayBankWithdrawPreviewUM.Summary, modifie
                         onClick = transfer.route.onClick,
                     )
                 }
+                state.deleteOrder?.let { deleteOrder ->
+                    CancelOrderButton(
+                        text = resourceReference(R.string.tangempay_withdraw_bank_delete_order),
+                        cancelOrder = deleteOrder,
+                        modifier = Modifier.fillMaxWidth(),
+                        isEnabled = !state.isSending,
+                    )
+                }
                 if (state.recipientCards.isNotEmpty()) {
                     RecipientInfo(cards = state.recipientCards)
                 }
@@ -320,24 +333,15 @@ private fun SendFooter(state: TangemPayBankWithdrawPreviewUM.Summary, modifier: 
             }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TangemButton(
-                modifier = Modifier.fillMaxWidth(),
-                size = TangemButton.Size.X12,
-                text = state.sendText,
-                iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24).takeIf { state.isColdWallet },
-                isLoading = state.isSending,
-                isEnabled = state.isSendEnabled,
-                onClick = state.onSendClick,
-            )
-            state.cancelTransfer?.let { cancelTransfer ->
-                CancelTransferButton(
-                    cancelTransfer = cancelTransfer,
-                    modifier = Modifier.fillMaxWidth(),
-                    isEnabled = !state.isSending,
-                )
-            }
-        }
+        TangemButton(
+            modifier = Modifier.fillMaxWidth(),
+            size = TangemButton.Size.X12,
+            text = state.sendText,
+            iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24).takeIf { state.isColdWallet },
+            isLoading = state.isSending,
+            isEnabled = state.isSendEnabled,
+            onClick = state.onSendClick,
+        )
     }
 }
 
