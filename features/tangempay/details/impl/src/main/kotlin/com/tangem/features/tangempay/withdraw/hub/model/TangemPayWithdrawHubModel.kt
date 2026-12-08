@@ -31,6 +31,7 @@ import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourcesObserver
 import com.tangem.features.tangempay.withdraw.bank.model.recipientsRail
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
 import com.tangem.features.tangempay.withdraw.buildWithdrawSwapRoute
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUMFactory
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -73,6 +75,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter,
     private val analytics: AnalyticsEventHandler,
+    private val moonpayWithdrawOrders: MoonpayWithdrawOrders,
     moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model() {
 
@@ -121,6 +124,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
                 )
             },
             onRetryRecentsClick = ::loadRecents,
+            onUnavailableBankClick = ::onUnavailableBankClick,
         ),
     )
 
@@ -141,6 +145,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
         if (isBankTransferOffered) {
             loadRecents()
             loadOptions()
+            params.resumeOrderId?.let(::resumeWithdrawal)
         }
         if (params.sourceAccount is BankWithdrawSourceAccount.Payment) {
             analytics.send(TangemPayAnalyticsEvents.Offramp.BankTransferSheetOpened())
@@ -174,6 +179,14 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
                 ifRight = { options -> observeAvailableSources(options) },
             )
         }.saveIn(optionsJobHolder)
+    }
+
+    private fun resumeWithdrawal(orderId: String) {
+        modelScope.launch {
+            val bankAccountId = moonpayWithdrawOrders.findBankAccountId(params.userWalletId, orderId) ?: return@launch
+            state.first { it.options != OptionsState.Loading }
+            openBankWithdraw(entry = BankWithdrawEntry.Saved(bankAccountId = bankAccountId, resumedOrderId = orderId))
+        }
     }
 
     private fun observeTokenRecents() {
@@ -279,6 +292,12 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
         openBankWithdraw(entry = entry)
     }
 
+    private fun onUnavailableBankClick() {
+        uiMessageSender.send(
+            TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.ServiceUnavailable),
+        )
+    }
+
     private fun sendMoneyAccountOnChainOptionSelected() {
         if (params.sourceAccount !is BankWithdrawSourceAccount.Money) return
         analytics.send(
@@ -304,6 +323,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
 
     data class Params(
         val sourceAccount: BankWithdrawSourceAccount,
+        val resumeOrderId: String? = null,
         val onOpenBankWithdraw: (entry: BankWithdrawEntry, options: StateFlow<BankWithdrawOptions>) -> Unit,
     ) {
         val userWalletId: UserWalletId get() = sourceAccount.userWalletId

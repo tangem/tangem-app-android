@@ -43,6 +43,7 @@ import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
 import com.tangem.domain.tangempay.usecase.GetOnrampFeesUseCase
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
+import com.tangem.domain.tangempay.usecase.bankofframp.ReportMoonpayTransferSentUseCase
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
 import com.tangem.domain.moneyaccount.repository.MoneyAccountActivationRepository
 import com.tangem.domain.moneyaccount.usecase.ActivateMoneyAccountUseCase
@@ -253,6 +254,7 @@ internal interface MoneyAccountDataModule {
             restoreOrdersUseCase: RestoreOrdersUseCase,
             pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
             paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
+            reportMoonpayTransferSentUseCase: ReportMoonpayTransferSentUseCase,
         ): RunTangemPayMainSyncUseCase {
             return RunTangemPayMainSyncUseCase(
                 tangemPayWithdrawRepository = tangemPayWithdrawRepository,
@@ -260,6 +262,7 @@ internal interface MoneyAccountDataModule {
                 restoreOrdersUseCase = restoreOrdersUseCase,
                 pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
                 paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+                reportMoonpayTransferSentUseCase = reportMoonpayTransferSentUseCase,
             )
         }
 

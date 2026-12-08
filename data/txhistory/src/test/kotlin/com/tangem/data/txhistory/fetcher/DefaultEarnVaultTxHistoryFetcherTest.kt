@@ -1,5 +1,6 @@
 package com.tangem.data.txhistory.fetcher
 
+import com.google.common.truth.Truth.assertThat
 import arrow.core.left
 import arrow.core.right
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
@@ -47,6 +48,7 @@ internal class DefaultEarnVaultTxHistoryFetcherTest {
         every { repository.marketsFlow() } returns flowOf(listOf(market))
         coEvery { walletManagersFacade.getDefaultAddress(WALLET_ID, currency.network) } returns ADDRESS
         coEvery { syncer.sync(any(), any(), any(), any()) } returns Unit.right()
+        coEvery { syncer.refreshTransaction(any(), any(), any(), any(), any()) } returns Unit.right()
     }
 
     @Test
@@ -161,6 +163,80 @@ internal class DefaultEarnVaultTxHistoryFetcherTest {
         coVerify(exactly = 4) { syncer.sync(WALLET_ID, "ethereum", "0xaaa", listOf(market)) }
     }
 
+    @Test
+    fun `GIVEN withdrawal push WHEN fetch THEN re-reads its operation by id`() = runTest {
+        // Arrange
+        val fetcher = createFetcher(createUtils())
+
+        // Act
+        fetcher.invoke(pushTrigger())
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { syncer.refreshTransaction(WALLET_ID, "ethereum", "0xaaa", listOf(market), TX_ID) }
+        coVerify(exactly = 0) { syncer.sync(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN sync in progress WHEN withdrawal push THEN its operation is re-read after the sync`() = runTest {
+        // Arrange
+        coEvery { syncer.sync(any(), any(), any(), any()) } coAnswers {
+            delay(SLOW_SYNC_MILLIS)
+            Unit.right()
+        }
+        var refreshedAtMillis: Long? = null
+        coEvery { syncer.refreshTransaction(any(), any(), any(), any(), any()) } coAnswers {
+            refreshedAtMillis = testScheduler.currentTime
+            Unit.right()
+        }
+        val fetcher = createFetcher(createUtils())
+
+        // Act
+        fetcher.invoke(TxHistoryFetchTrigger.TokenDetailsOpen(WALLET_ID, currency, modelScope = this))
+        runCurrent()
+        fetcher.invoke(pushTrigger())
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(refreshedAtMillis).isEqualTo(SLOW_SYNC_MILLIS)
+    }
+
+    @Test
+    fun `GIVEN re-read fails WHEN withdrawal push THEN it is not retried`() = runTest {
+        // Arrange
+        coEvery {
+            syncer.refreshTransaction(any(), any(), any(), any(), any())
+        } returns IllegalStateException("not found").left()
+        val fetcher = createFetcher(createUtils())
+
+        // Act
+        fetcher.invoke(pushTrigger())
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { syncer.refreshTransaction(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN no market on currency network WHEN withdrawal push THEN nothing is read`() = runTest {
+        // Arrange
+        every { repository.marketsFlow() } returns flowOf(listOf(MockEarnVault.createMarket(networkId = "base")))
+        val fetcher = createFetcher(createUtils())
+
+        // Act
+        fetcher.invoke(pushTrigger())
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { syncer.refreshTransaction(any(), any(), any(), any(), any()) }
+    }
+
+    private fun pushTrigger() = TxHistoryFetchTrigger.EarnVaultTransactionPush(
+        walletId = WALLET_ID,
+        currency = currency,
+        transactionId = TX_ID,
+    )
+
     private fun TestScope.createUtils(): DefaultTxHistoryFetcherUtils = DefaultTxHistoryFetcherUtils(
         appScope = TestAppCoroutineScope(testScope = this),
         analyticsEventHandler = mockk(relaxed = true),
@@ -180,5 +256,6 @@ internal class DefaultEarnVaultTxHistoryFetcherTest {
         val WALLET_ID: UserWalletId = MockAccounts.userWalletId
         const val ADDRESS = "0xAAA"
         const val SLOW_SYNC_MILLIS = 10_000L
+        const val TX_ID = "9b2e4c1a-5d3f-4a7b-8c6e-1f2d3a4b5c6d"
     }
 }

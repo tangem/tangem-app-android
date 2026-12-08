@@ -13,6 +13,7 @@ import com.tangem.domain.card.common.tangempay.TangemPayUtilities
 import com.tangem.domain.tangempay.error.TangemPayActivationError
 import com.tangem.operations.derivation.DeriveWalletPublicKeyTask
 import com.tangem.operations.sign.SignHashCommand
+import com.tangem.utils.logging.TangemLogger
 
 class TangemPaySignHashTask(
     private val hash: ByteArray,
@@ -77,18 +78,32 @@ class TangemPaySignHashTask(
         signTask.run(session) { result ->
             when (result) {
                 is CompletionResult.Success -> {
-                    val rsvSignature = TangemPayUtilities.unmarshallSignature(
-                        signature = result.data.signature,
-                        hash = hash,
-                        extendedPublicKey = extendedPublicKey,
-                    )
-
-                    callback(CompletionResult.Success(rsvSignature))
+                    val signature = result.data.signature
+                    callback(unmarshalSignature(signature = signature, extendedPublicKey = extendedPublicKey))
                 }
                 is CompletionResult.Failure -> {
                     callback(CompletionResult.Failure(result.error))
                 }
             }
         }
+    }
+
+    private fun unmarshalSignature(
+        signature: ByteArray,
+        extendedPublicKey: ExtendedPublicKey,
+    ): CompletionResult<String> {
+        return runCatching {
+            TangemPayUtilities.unmarshallSignature(
+                signature = signature,
+                hash = hash,
+                extendedPublicKey = extendedPublicKey,
+            )
+        }.fold(
+            onSuccess = { rsvSignature -> CompletionResult.Success(rsvSignature) },
+            onFailure = { error ->
+                TangemLogger.e("Failed to unmarshal Tangem Pay withdrawal signature", error)
+                CompletionResult.Failure(TangemSdkError.ExceptionError(error))
+            },
+        )
     }
 }

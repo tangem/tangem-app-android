@@ -71,6 +71,14 @@ internal sealed class ForYouAnalyticsEvent(
         params = tokenParams(token, blockchain),
     )
 
+    data class PriceBlockShown(
+        private val token: String,
+        private val blockchain: String?,
+    ) : ForYouAnalyticsEvent(
+        event = "Price Block Shown",
+        params = tokenParams(token, blockchain),
+    )
+
     data class AddFunds(
         private val token: String,
         private val blockchain: String?,

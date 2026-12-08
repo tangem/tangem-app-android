@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.withdraw.bank.form.model
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -26,6 +27,7 @@ internal enum class BankWithdrawFormField(
     // numbers nor the fields that only ever open a picker are data a password manager fills.
     val contentType: ContentType? = null,
     val helperText: TextReference? = null,
+    val visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     AccountNumber(
         label = resourceReference(R.string.tangempay_withdraw_bank_field_account_number),
@@ -42,6 +44,12 @@ internal enum class BankWithdrawFormField(
         placeholder = stringReference(CLABE_PLACEHOLDER),
         kind = BankWithdrawFieldKind.TextField(KeyboardType.Number, KeyboardCapitalization.None),
         helperText = resourceReference(R.string.tangempay_withdraw_bank_field_clabe_hint),
+    ),
+    Iban(
+        label = resourceReference(R.string.virtual_account_requisites_iban),
+        placeholder = stringReference(IBAN_PLACEHOLDER),
+        kind = BankWithdrawFieldKind.TextField(KeyboardType.Ascii, KeyboardCapitalization.Characters),
+        visualTransformation = IbanVisualTransformation,
     ),
     FirstName(
         label = resourceReference(R.string.tangempay_order_data_first_name),
@@ -137,4 +145,5 @@ private val FREE_TEXT_REGION_KIND = BankWithdrawFieldKind.TextField(KeyboardType
 
 private const val NUMBER_PLACEHOLDER = "000000000000"
 private const val CLABE_PLACEHOLDER = "000000000000000000"
+private const val IBAN_PLACEHOLDER = "0000 0000 0000 0000 0000 0000"
 private const val POSTAL_CODE_PLACEHOLDER = "0000"

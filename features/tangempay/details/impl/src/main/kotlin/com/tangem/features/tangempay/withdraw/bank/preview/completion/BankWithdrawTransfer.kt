@@ -22,6 +22,7 @@ internal class BankWithdrawTransfer @Inject constructor(
         token: CryptoCurrency.Token,
         request: BankWithdrawSendRequest,
         maxNetworkFee: BigDecimal,
+        onSigned: suspend () -> Unit = {},
     ): BankWithdrawSendResult {
         val pending = attempts.resolvePending(userWalletId = userWalletId, network = token.network, request = request)
         val result = when (pending) {
@@ -36,18 +37,21 @@ internal class BankWithdrawTransfer @Inject constructor(
                 request = request,
                 maxNetworkFee = maxNetworkFee,
                 unexecuted = (pending as? PendingWithdrawAttempt.Unexecuted)?.attempt,
+                onSigned = onSigned,
             )
         }
         currentCoroutineContext().ensureActive()
         return result
     }
 
+    @Suppress("LongParameterList")
     private suspend fun sendSigned(
         userWalletId: UserWalletId,
         token: CryptoCurrency.Token,
         request: BankWithdrawSendRequest,
         maxNetworkFee: BigDecimal,
         unexecuted: BankWithdrawAttempt?,
+        onSigned: suspend () -> Unit,
     ): BankWithdrawSendResult {
         var signed: BankWithdrawAttempt? = null
         val sent = moneyAccountTransfer.send(
@@ -64,6 +68,7 @@ internal class BankWithdrawTransfer @Inject constructor(
                     unexecuted = unexecuted,
                     message = message,
                 )
+                onSigned()
             },
         )
         return withContext(NonCancellable) {

@@ -5,6 +5,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.repository.TangemPayWithdrawRepository
 import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
+import com.tangem.domain.tangempay.usecase.bankofframp.ReportMoonpayTransferSentUseCase
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,7 @@ class RunTangemPayMainSyncUseCase(
     private val restoreOrdersUseCase: RestoreOrdersUseCase,
     private val pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
+    private val reportMoonpayTransferSentUseCase: ReportMoonpayTransferSentUseCase,
 ) {
 
     operator fun invoke(userWallet: UserWallet): Flow<Unit> = channelFlow {
@@ -32,6 +34,9 @@ class RunTangemPayMainSyncUseCase(
         }
         launch {
             restoreActiveCardOrdersUseCase(userWallet.walletId)
+        }
+        launch {
+            reportMoonpayTransferSentUseCase.reportSigned(userWallet.walletId)
         }
         restoreOrdersOnSync(userWallet = userWallet, coroutineScope = this)
         pollTangemPayAccountStatusesUseCase(userWallet.walletId).launchIn(this)

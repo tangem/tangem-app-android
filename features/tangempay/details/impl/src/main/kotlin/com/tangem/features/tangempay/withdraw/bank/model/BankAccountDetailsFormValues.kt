@@ -34,5 +34,8 @@ internal fun BankAccountDetails.toFormValues(): Map<BankWithdrawFormField, Strin
     }.toMap()
 }
 
-private fun BankAccountDetails.accountNumberField(): BankWithdrawFormField =
-    if (rail == BankRail.SPEI) BankWithdrawFormField.Clabe else BankWithdrawFormField.AccountNumber
+private fun BankAccountDetails.accountNumberField(): BankWithdrawFormField = when (rail) {
+    BankRail.SPEI -> BankWithdrawFormField.Clabe
+    BankRail.SEPA -> BankWithdrawFormField.Iban
+    BankRail.ACH, BankRail.WIRE, null -> BankWithdrawFormField.AccountNumber
+}

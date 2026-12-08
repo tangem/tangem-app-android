@@ -11,6 +11,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.recents.RecentTokenTransfer
 import com.tangem.features.tangempay.details.impl.R
@@ -49,6 +50,7 @@ internal class TangemPayWithdrawHubUMFactoryTest {
     private val onSeeAllClick: () -> Unit = mockk(relaxed = true)
     private val onRetryRecentsClick: () -> Unit = mockk(relaxed = true)
     private val onRecentTokenClick: (String) -> Unit = mockk(relaxed = true)
+    private val onUnavailableBankClick: () -> Unit = mockk(relaxed = true)
 
     private val callbacks = TangemPayWithdrawHubUMFactory.Callbacks(
         onBackClick = onBackClick,
@@ -59,6 +61,7 @@ internal class TangemPayWithdrawHubUMFactoryTest {
         onSeeAllClick = onSeeAllClick,
         onRetryRecentsClick = onRetryRecentsClick,
         onRecentTokenClick = onRecentTokenClick,
+        onUnavailableBankClick = onUnavailableBankClick,
     )
 
     @BeforeEach
@@ -286,6 +289,19 @@ internal class TangemPayWithdrawHubUMFactoryTest {
     }
 
     @Test
+    fun `GIVEN saved SEPA account WHEN create THEN its recent shows the masked IBAN`() {
+        // Arrange
+        val account = bankAccount(id = "acc-1", accountNumber = "DE89370400440532013000", rail = BankRail.SEPA)
+        val recents = RecentsState.Loaded(accounts = listOf(account), hasMoreAccounts = false)
+
+        // Act
+        val actual = create(options = OptionsState.Unavailable, recents = recents).bankSection as BankSectionUM.Content
+
+        // Assert
+        assertThat((actual.recents as RecentsUM.Content).recipients.single().accountNumber).isEqualTo("DE89 … 3000")
+    }
+
+    @Test
     fun `GIVEN options unavailable WHEN create THEN bank section unavailable and keeps its recents`() {
         // Arrange
         val recents = RecentsState.Loaded(accounts = listOf(bankAccount(id = "acc-1")), hasMoreAccounts = false)
@@ -375,6 +391,52 @@ internal class TangemPayWithdrawHubUMFactoryTest {
                 (actual.bankSection as BankSectionUM.Content).unavailableSubtitle,
             ),
         ).isEqualTo(Triple(model.expectedTitle, model.expectedSwapSubtitle, model.expectedUnavailableSubtitle))
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideUnavailableClickModels")
+    fun `GIVEN source account WHEN create THEN only the EUR bank section explains itself on tap`(
+        model: UnavailableClickModel,
+    ) {
+        // Act
+        val actual = create(options = model.options, sourceAccount = model.sourceAccount)
+
+        // Assert
+        assertThat((actual.bankSection as BankSectionUM.Content).onUnavailableClick).isEqualTo(model.expected)
+    }
+
+    private fun provideUnavailableClickModels() = listOf(
+        UnavailableClickModel(
+            name = "EUR account",
+            sourceAccount = EUR_ACCOUNT,
+            options = OptionsState.Unavailable,
+            expected = onUnavailableBankClick,
+        ),
+        UnavailableClickModel(
+            name = "USD money account",
+            sourceAccount = BankWithdrawSourceAccount.Money(
+                userWalletId = USER_WALLET_ID,
+                productInstanceId = "instance-1",
+                currency = MoneyAccountCurrency.USD,
+            ),
+            options = OptionsState.Unavailable,
+            expected = null,
+        ),
+        UnavailableClickModel(
+            name = "payment account",
+            sourceAccount = BankWithdrawSourceAccount.Payment(USER_WALLET_ID),
+            options = OptionsState.Unavailable,
+            expected = null,
+        ),
+    )
+
+    data class UnavailableClickModel(
+        val name: String,
+        val sourceAccount: BankWithdrawSourceAccount,
+        val options: OptionsState,
+        val expected: (() -> Unit)?,
+    ) {
+        override fun toString(): String = name
     }
 
     private fun create(

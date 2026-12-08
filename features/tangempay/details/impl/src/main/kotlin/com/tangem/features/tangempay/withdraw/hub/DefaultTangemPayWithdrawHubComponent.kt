@@ -40,6 +40,7 @@ internal class DefaultTangemPayWithdrawHubComponent @AssistedInject constructor(
     private val model: TangemPayWithdrawHubModel = getOrCreateModel(
         params = TangemPayWithdrawHubModel.Params(
             sourceAccount = params.sourceAccount,
+            resumeOrderId = params.resumeOrderId,
             onOpenBankWithdraw = ::openBankWithdraw,
         ),
     )

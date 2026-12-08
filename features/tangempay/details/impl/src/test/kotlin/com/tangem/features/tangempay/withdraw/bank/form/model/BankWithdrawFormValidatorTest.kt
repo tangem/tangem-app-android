@@ -1,10 +1,12 @@
 package com.tangem.features.tangempay.withdraw.bank.form.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class BankWithdrawFormValidatorTest {
@@ -17,6 +19,40 @@ internal class BankWithdrawFormValidatorTest {
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideSepaModels")
+    fun `GIVEN SEPA recipient values WHEN validate THEN partner limits applied`(model: ValidationModel) {
+        // Act
+        val actual = BankWithdrawFormValidator.validate(
+            field = model.field,
+            values = model.values,
+            rail = BankRail.SEPA,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(model.expected)
+    }
+
+    @Test
+    fun `GIVEN SEPA form with short city and bad IBAN WHEN validate all THEN both reported`() {
+        // Arrange
+        val fields = listOf(BankWithdrawFormField.Iban, BankWithdrawFormField.City, BankWithdrawFormField.FirstName)
+        val values = mapOf(
+            BankWithdrawFormField.Iban to "DE89370400440532013001",
+            BankWithdrawFormField.City to "M",
+            BankWithdrawFormField.FirstName to "Anna",
+        )
+
+        // Act
+        val actual = BankWithdrawFormValidator.validateAll(fields = fields, values = values, rail = BankRail.SEPA)
+
+        // Assert
+        assertThat(actual).containsExactly(
+            BankWithdrawFormField.Iban, BankWithdrawFieldError.InvalidIban,
+            BankWithdrawFormField.City, BankWithdrawFieldError.InvalidFormat,
+        )
     }
 
     @Test
@@ -62,6 +98,10 @@ internal class BankWithdrawFormValidatorTest {
         single(BankWithdrawFormField.Clabe, "002010077777777772", expected = BankWithdrawFieldError.InvalidClabe),
         single(BankWithdrawFormField.Clabe, "00201007777777777", expected = BankWithdrawFieldError.InvalidClabe),
         single(BankWithdrawFormField.Clabe, "", expected = BankWithdrawFieldError.Required),
+        single(BankWithdrawFormField.Iban, "DE89370400440532013000", expected = null),
+        single(BankWithdrawFormField.Iban, "DE89370400440532013001", expected = BankWithdrawFieldError.InvalidIban),
+        single(BankWithdrawFormField.City, "R", expected = null),
+        withCountry(BankWithdrawFormField.PostalCode, "12", country = "DE", expected = null),
         single(BankWithdrawFormField.AccountNumber, "4830", expected = null),
         single(BankWithdrawFormField.AccountNumber, "12345678901234567", expected = null),
         single(BankWithdrawFormField.AccountNumber, "483", expected = BankWithdrawFieldError.InvalidFormat),
@@ -167,6 +207,37 @@ internal class BankWithdrawFormValidatorTest {
         single(BankWithdrawFormField.BankCity, "", expected = BankWithdrawFieldError.Required),
         single(BankWithdrawFormField.BankCity, "东京", expected = BankWithdrawFieldError.NonLatin),
         single(BankWithdrawFormField.BankAddressLine1, "1 Main St", expected = null),
+    )
+
+    private fun provideSepaModels() = listOf(
+        single(BankWithdrawFormField.Iban, "DE89370400440532013000", expected = null),
+        single(BankWithdrawFormField.Iban, "GE29NB0000000101904917", expected = BankWithdrawFieldError.IbanOutsideSepa),
+        single(BankWithdrawFormField.Iban, "", expected = BankWithdrawFieldError.Required),
+        single(BankWithdrawFormField.FirstName, "a".repeat(50), expected = null),
+        single(BankWithdrawFormField.FirstName, "a".repeat(51), expected = BankWithdrawFieldError.InvalidFormat),
+        single(BankWithdrawFormField.LastName, "Müller", expected = null),
+        single(BankWithdrawFormField.LastName, "Мюллер", expected = BankWithdrawFieldError.NonLatin),
+        single(BankWithdrawFormField.BankName, "a".repeat(255), expected = null),
+        single(BankWithdrawFormField.City, "Ry", expected = null),
+        single(BankWithdrawFormField.City, "R", expected = BankWithdrawFieldError.InvalidFormat),
+        single(BankWithdrawFormField.City, "x".repeat(101), expected = BankWithdrawFieldError.InvalidFormat),
+        single(BankWithdrawFormField.AddressLine1, "x".repeat(100), expected = null),
+        single(BankWithdrawFormField.AddressLine1, "1", expected = BankWithdrawFieldError.InvalidFormat),
+        withCountry(BankWithdrawFormField.Region, "Bavaria", country = "DE", expected = null),
+        withCountry(BankWithdrawFormField.PostalCode, "123", country = "DE", expected = null),
+        withCountry(
+            BankWithdrawFormField.PostalCode,
+            "12",
+            country = "DE",
+            expected = BankWithdrawFieldError.InvalidFormat,
+        ),
+        withCountry(
+            BankWithdrawFormField.PostalCode,
+            "1".repeat(21),
+            country = "DE",
+            expected = BankWithdrawFieldError.InvalidFormat,
+        ),
+        withCountry(BankWithdrawFormField.PostalCode, "10001", country = "US", expected = null),
     )
 
     private fun single(field: BankWithdrawFormField, value: String, expected: BankWithdrawFieldError?) =

@@ -30,6 +30,18 @@ internal class NewRecipientDraftTest {
         BankWithdrawFormField.BankPostalCode to "94105",
     )
 
+    private val sepaFields = mapOf(
+        BankWithdrawFormField.Iban to "DE89370400440532013000",
+        BankWithdrawFormField.BankName to " Commerzbank ",
+        BankWithdrawFormField.FirstName to "Anna",
+        BankWithdrawFormField.LastName to "Müller",
+        BankWithdrawFormField.Country to "de",
+        BankWithdrawFormField.Region to "Bayern",
+        BankWithdrawFormField.City to "München",
+        BankWithdrawFormField.AddressLine1 to "Hauptstraße 12",
+        BankWithdrawFormField.PostalCode to "80331",
+    )
+
     private val businessFields = personalFields
         .minus(BankWithdrawFormField.FirstName)
         .minus(BankWithdrawFormField.LastName)
@@ -121,6 +133,67 @@ internal class NewRecipientDraftTest {
                 accountType = null,
             ),
         )
+    }
+
+    @Test
+    fun `GIVEN complete SEPA draft WHEN to bank account details THEN own compact EUR IBAN without bank address`() {
+        // Arrange
+        val grouped = BankWithdrawFormField.Iban to "de89 3704 0044 0532 0130 00"
+        val draft = NewRecipientDraft(fields = sepaFields + grouped)
+
+        // Act
+        val actual = draft.toBankAccountDetails(rail = BankRail.SEPA, isBusiness = false)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            BankAccountDetails(
+                currency = "EUR",
+                rail = BankRail.SEPA,
+                isThirdParty = false,
+                beneficiary = Beneficiary.Individual(firstName = "Anna", lastName = "Müller"),
+                beneficiaryAddress = PostalAddress(
+                    line1 = "Hauptstraße 12",
+                    line2 = null,
+                    city = "München",
+                    region = "Bayern",
+                    postalCode = "80331",
+                    countryCode = "DE",
+                ),
+                bankName = "Commerzbank",
+                bankAddress = null,
+                accountNumber = "DE89370400440532013000",
+                routingNumber = null,
+                accountType = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN SEPA fields without transfer or account type WHEN is complete THEN true unless bank name blank`() {
+        // Arrange
+        val draft = NewRecipientDraft(fields = sepaFields)
+        val withoutBankName = NewRecipientDraft(fields = sepaFields + (BankWithdrawFormField.BankName to " "))
+
+        // Assert
+        assertThat(draft.isComplete(isBusiness = false, rail = BankRail.SEPA)).isTrue()
+        assertThat(withoutBankName.isComplete(isBusiness = false, rail = BankRail.SEPA)).isFalse()
+    }
+
+    @Test
+    fun `GIVEN complete SEPA wizard draft WHEN to new bank account details THEN SEPA details`() {
+        // Arrange
+        val draft = BankWithdrawDraft(
+            entry = BankWithdrawEntry.NewPersonal,
+            newRecipient = NewRecipientDraft(fields = sepaFields),
+            destination = offrampDestination(rail = BankRail.SEPA),
+        )
+
+        // Act
+        val actual = draft.toNewBankAccountDetails()
+
+        // Assert
+        assertThat(actual?.rail).isEqualTo(BankRail.SEPA)
+        assertThat(actual?.accountNumber).isEqualTo("DE89370400440532013000")
     }
 
     @Test
