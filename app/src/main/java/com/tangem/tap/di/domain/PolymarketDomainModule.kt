@@ -60,7 +60,6 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
-import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderMarketUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionLiveBuyTermsUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
@@ -439,26 +438,16 @@ internal object PolymarketDomainModule {
 
     @Provides
     @Singleton
-    fun provideGetPredictionOrderSessionKeyWindowUseCase(
-        router: PolymarketOrderSigningRouter,
-        sessionKeyStore: PolymarketSessionKeyStore,
-        stateService: PolymarketSessionKeyStateService,
-        tradingStore: PolymarketSessionKeyTradingStore,
-    ): GetPredictionOrderSessionKeyWindowUseCase = GetPredictionOrderSessionKeyWindowUseCase(
-        router = router,
-        sessionKeyStore = sessionKeyStore,
-        stateService = stateService,
-        tradingStore = tradingStore,
-    )
-
-    @Provides
-    @Singleton
     fun provideObservePredictionOrderSessionKeyWindowUseCase(
-        observeSessionKeyOperationUseCase: ObservePolymarketSessionKeyOperationUseCase,
-        getPredictionOrderSessionKeyWindowUseCase: GetPredictionOrderSessionKeyWindowUseCase,
+        stateService: PolymarketSessionKeyStateService,
+        operationRunner: PolymarketSessionKeyOperationRunner,
+        tradingStore: PolymarketSessionKeyTradingStore,
+        serverClock: PolymarketServerClock,
     ): ObservePredictionOrderSessionKeyWindowUseCase = ObservePredictionOrderSessionKeyWindowUseCase(
-        observeSessionKeyOperationUseCase = observeSessionKeyOperationUseCase,
-        getPredictionOrderSessionKeyWindowUseCase = getPredictionOrderSessionKeyWindowUseCase,
+        stateService = stateService,
+        operationRunner = operationRunner,
+        tradingStore = tradingStore,
+        clock = serverClock.asClock(),
     )
 
     @Provides
