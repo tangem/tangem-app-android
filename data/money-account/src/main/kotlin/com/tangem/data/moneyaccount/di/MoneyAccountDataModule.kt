@@ -46,7 +46,9 @@ import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
 import com.tangem.domain.tangempay.usecase.bankofframp.ReportMoonpayTransferSentUseCase
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
 import com.tangem.domain.moneyaccount.repository.MoneyAccountActivationRepository
+import com.tangem.domain.moneyaccount.usecase.AcceptMoneyAccountTermsUseCase
 import com.tangem.domain.moneyaccount.usecase.ActivateMoneyAccountUseCase
+import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUseCase
 import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBalanceUseCase
@@ -184,6 +186,34 @@ internal interface MoneyAccountDataModule {
                 repository = customerOrderRepository,
                 authDataSource = authDataSource,
                 userWalletsListRepository = userWalletsListRepository,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideAcceptMoneyAccountTermsUseCase(
+            orderRepository: TangemPayOrderRepository,
+            pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            appCoroutineScope: AppCoroutineScope,
+        ): AcceptMoneyAccountTermsUseCase {
+            return AcceptMoneyAccountTermsUseCase(
+                orderRepository = orderRepository,
+                pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                appCoroutineScope = appCoroutineScope,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideCompleteMoneyAccountVerificationUseCase(
+            orderRepository: TangemPayOrderRepository,
+            pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            appCoroutineScope: AppCoroutineScope,
+        ): CompleteMoneyAccountVerificationUseCase {
+            return CompleteMoneyAccountVerificationUseCase(
+                orderRepository = orderRepository,
+                pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                appCoroutineScope = appCoroutineScope,
             )
         }
 

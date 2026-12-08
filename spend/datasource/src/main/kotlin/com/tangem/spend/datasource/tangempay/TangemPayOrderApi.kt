@@ -1,6 +1,7 @@
 package com.tangem.spend.datasource.tangempay
 
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.spend.datasource.tangempay.models.request.AccountIssueTermsRequest
 import com.tangem.spend.datasource.tangempay.models.request.OrderRequest
 import com.tangem.spend.datasource.tangempay.models.response.TangemPayOrderResponse
 import com.tangem.spend.datasource.tangempay.models.response.TangemPayOrdersResponse
@@ -35,6 +36,21 @@ interface TangemPayOrderApi {
 
     @POST("v1/order/{order_id}/bank-offramp/transfer-sent")
     suspend fun reportBankOfframpTransferSent(
+        @Header("Authorization") authHeader: String,
+        @Header("X-Idempotency-Key") idempotencyKey: String,
+        @Path("order_id") orderId: String,
+    ): ApiResponse<Unit>
+
+    @POST("v1/order/{order_id}/account-issue/terms")
+    suspend fun acceptAccountIssueTerms(
+        @Header("Authorization") authHeader: String,
+        @Header("X-Idempotency-Key") idempotencyKey: String,
+        @Path("order_id") orderId: String,
+        @Body body: AccountIssueTermsRequest,
+    ): ApiResponse<Unit>
+
+    @POST("v1/order/{order_id}/account-issue/verification-action-completed")
+    suspend fun completeAccountIssueVerificationAction(
         @Header("Authorization") authHeader: String,
         @Header("X-Idempotency-Key") idempotencyKey: String,
         @Path("order_id") orderId: String,

@@ -27,4 +27,17 @@ interface TangemPayOrderRepository {
         orderId: String,
         idempotencyKey: String,
     ): Either<TangemPayApiError, Unit>
+
+    suspend fun acceptAccountIssueTerms(
+        userWalletId: UserWalletId,
+        orderId: String,
+        documentIds: List<String>,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit>
+
+    suspend fun completeAccountIssueVerificationAction(
+        userWalletId: UserWalletId,
+        orderId: String,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit>
 }

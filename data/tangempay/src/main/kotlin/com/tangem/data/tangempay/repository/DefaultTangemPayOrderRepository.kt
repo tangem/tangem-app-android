@@ -11,6 +11,7 @@ import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.spend.datasource.tangempay.TangemPayOrderApi
+import com.tangem.spend.datasource.tangempay.models.request.AccountIssueTermsRequest
 import javax.inject.Inject
 
 internal class DefaultTangemPayOrderRepository @Inject constructor(
@@ -69,6 +70,36 @@ internal class DefaultTangemPayOrderRepository @Inject constructor(
     ): Either<TangemPayApiError, Unit> {
         return requestHelper.performRequest(userWalletId) { authHeader ->
             orderApi.reportBankOfframpTransferSent(
+                authHeader = authHeader,
+                idempotencyKey = idempotencyKey,
+                orderId = orderId,
+            )
+        }.mapLeft(::notFoundAsOrderNotFound)
+    }
+
+    override suspend fun acceptAccountIssueTerms(
+        userWalletId: UserWalletId,
+        orderId: String,
+        documentIds: List<String>,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit> {
+        return requestHelper.performRequest(userWalletId) { authHeader ->
+            orderApi.acceptAccountIssueTerms(
+                authHeader = authHeader,
+                idempotencyKey = idempotencyKey,
+                orderId = orderId,
+                body = AccountIssueTermsRequest(documentIds = documentIds),
+            )
+        }.mapLeft(::notFoundAsOrderNotFound)
+    }
+
+    override suspend fun completeAccountIssueVerificationAction(
+        userWalletId: UserWalletId,
+        orderId: String,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit> {
+        return requestHelper.performRequest(userWalletId) { authHeader ->
+            orderApi.completeAccountIssueVerificationAction(
                 authHeader = authHeader,
                 idempotencyKey = idempotencyKey,
                 orderId = orderId,

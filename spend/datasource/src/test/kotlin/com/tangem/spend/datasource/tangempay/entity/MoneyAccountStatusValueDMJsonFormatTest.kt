@@ -173,10 +173,12 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
             status = MoneyAccountStatusValueDM.ActionRequired(
                 customerId = "cust-2",
                 orderId = "order-2",
-                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteVerification,
+                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteVerification(
+                    verificationUrl = "https://www.moonpay.com/verify",
+                ),
             ),
             json = """{"__type":"action_required","customer_id":"cust-2","order_id":"order-2",""" +
-                """"action":{"__type":"complete_verification"}}""",
+                """"action":{"__type":"complete_verification","verification_url":"https://www.moonpay.com/verify"}}""",
         ),
         FormatModel(
             status = MoneyAccountStatusValueDM.ActionRequired(

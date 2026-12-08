@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import com.tangem.features.moneyaccount.main.impl.R as ImplR
 
@@ -156,21 +157,21 @@ internal class MoneyAccountActivationModelTest {
     @Nested
     inner class OnActivateClick {
 
-        @Test
-        fun `GIVEN EUR currency WHEN activate clicked THEN nothing happens`() = runTest {
+        @ParameterizedTest
+        @EnumSource(MoneyAccountCurrency::class)
+        fun `GIVEN currency WHEN activate clicked THEN account issued for that currency`(
+            currency: MoneyAccountCurrency,
+        ) = runTest {
             // Arrange
-            val activationModel = createModel(currency = MoneyAccountCurrency.EUR)
+            coEvery { issueMoneyAccountUseCase(USER_WALLET_ID, currency) } returns Unit.right()
+            val activationModel = createModel(currency = currency)
 
             // Act
             activationModel.uiState.value.onActivateClick()
             advanceUntilIdle()
 
             // Assert
-            assertThat(activationModel.uiState.value.isActivationInProgress).isFalse()
-            coVerify(exactly = 0) { issueMoneyAccountUseCase(any()) }
-            verify(exactly = 0) { callback.onActivationDismiss() }
-            verify(exactly = 0) { router.push(any(), any()) }
-            verify(exactly = 0) { uiMessageSender.send(any()) }
+            coVerify(exactly = 1) { issueMoneyAccountUseCase(USER_WALLET_ID, currency) }
             activationModel.onDestroy()
         }
 
@@ -178,7 +179,7 @@ internal class MoneyAccountActivationModelTest {
         fun `GIVEN issuing in progress WHEN activate clicked THEN progress shown`() = runTest {
             // Arrange
             val result = CompletableDeferred<Either<IssueMoneyAccountError, Unit>>()
-            coEvery { issueMoneyAccountUseCase(USER_WALLET_ID) } coAnswers { result.await() }
+            coEvery { issueMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } coAnswers { result.await() }
             val activationModel = createModel()
 
             // Act
@@ -196,7 +197,7 @@ internal class MoneyAccountActivationModelTest {
         fun `GIVEN issuing in progress WHEN activate clicked again THEN issued once`() = runTest {
             // Arrange
             val result = CompletableDeferred<Either<IssueMoneyAccountError, Unit>>()
-            coEvery { issueMoneyAccountUseCase(USER_WALLET_ID) } coAnswers { result.await() }
+            coEvery { issueMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } coAnswers { result.await() }
             val activationModel = createModel()
             activationModel.uiState.value.onActivateClick()
             advanceUntilIdle()
@@ -206,7 +207,7 @@ internal class MoneyAccountActivationModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { issueMoneyAccountUseCase(USER_WALLET_ID) }
+            coVerify(exactly = 1) { issueMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) }
             result.complete(Unit.right())
             advanceUntilIdle()
             activationModel.onDestroy()
@@ -215,7 +216,7 @@ internal class MoneyAccountActivationModelTest {
         @Test
         fun `GIVEN issuing succeeds WHEN activate clicked THEN sheet dismissed and success screen opened`() = runTest {
             // Arrange
-            coEvery { issueMoneyAccountUseCase(USER_WALLET_ID) } returns Unit.right()
+            coEvery { issueMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns Unit.right()
             val activationModel = createModel()
 
             // Act
@@ -238,7 +239,9 @@ internal class MoneyAccountActivationModelTest {
         @Test
         fun `GIVEN issuing fails WHEN activate clicked THEN progress hidden and error dialog shown`() = runTest {
             // Arrange
-            coEvery { issueMoneyAccountUseCase(USER_WALLET_ID) } returns IssueMoneyAccountError.Failed.left()
+            coEvery {
+                issueMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD)
+            } returns IssueMoneyAccountError.Failed.left()
             val activationModel = createModel()
 
             // Act
@@ -256,7 +259,9 @@ internal class MoneyAccountActivationModelTest {
         @Test
         fun `GIVEN user cancelled WHEN activate clicked THEN progress hidden and no dialog`() = runTest {
             // Arrange
-            coEvery { issueMoneyAccountUseCase(USER_WALLET_ID) } returns IssueMoneyAccountError.UserCancelled.left()
+            coEvery {
+                issueMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD)
+            } returns IssueMoneyAccountError.UserCancelled.left()
             val activationModel = createModel()
 
             // Act

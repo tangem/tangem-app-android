@@ -33,7 +33,8 @@ internal class MoneyAccountMainBlockConverter(
                 onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
             )
             is MoneyAccountStatusValue.Onboarding.ActionRequired -> MoneyAccountMainUM.Onboarding(
-                subtitle = resourceReference(R.string.money_account_main_status_activating),
+                subtitle = resourceReference(R.string.tangempay_action_required_title),
+                isActionRequired = true,
                 onClick = statusValue.onClick(userWalletId = userWalletId),
             )
             is MoneyAccountStatusValue.Onboarding.Failed -> MoneyAccountMainUM.Failed(
@@ -63,12 +64,26 @@ internal class MoneyAccountMainBlockConverter(
                     )
                 }
             }
-            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification -> {
-                moneyAccountIntents::onMoneyAccountCompleteVerificationClicked
+            is MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification -> {
+                {
+                    moneyAccountIntents.onMoneyAccountCompleteVerificationClicked(
+                        userWalletId = userWalletId,
+                        orderId = orderId,
+                        verificationUrl = action.verificationUrl,
+                    )
+                }
             }
-            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
-            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc,
-            -> moneyAccountIntents::onMoneyAccountActivatingClicked
+            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc -> {
+                { moneyAccountIntents.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId) }
+            }
+            MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage -> {
+                {
+                    moneyAccountIntents.onMoneyAccountSignWalletMessageClicked(
+                        userWalletId = userWalletId,
+                        orderId = orderId,
+                    )
+                }
+            }
         }
     }
 

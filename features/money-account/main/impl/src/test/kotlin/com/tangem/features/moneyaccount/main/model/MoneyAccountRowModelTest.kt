@@ -1,6 +1,8 @@
 package com.tangem.features.moneyaccount.main.model
 
+import arrow.core.Either
 import arrow.core.left
+import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -9,6 +11,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModalContentUM
@@ -31,9 +34,15 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUseCase
+import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.moneyaccount.main.component.MoneyAccountEurVerifiedFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -43,6 +52,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.coVerifyOrder
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.flow.flowOf
@@ -53,8 +63,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MoneyAccountRowModelTest {
 
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier = mockk()
@@ -64,6 +78,8 @@ internal class MoneyAccountRowModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val router: Router = mockk(relaxUnitFun = true)
     private val callback: MoneyAccountRowComponent.ModelCallback = mockk(relaxUnitFun = true)
+    private val urlOpener: UrlOpener = mockk(relaxUnitFun = true)
+    private val completeMoneyAccountVerificationUseCase: CompleteMoneyAccountVerificationUseCase = mockk()
 
     private val userWalletId = UserWalletId(stringValue = "0123456789ABCDEF")
 
@@ -77,6 +93,8 @@ internal class MoneyAccountRowModelTest {
             analyticsEventHandler,
             router,
             callback,
+            urlOpener,
+            completeMoneyAccountVerificationUseCase,
         )
     }
 
@@ -155,7 +173,11 @@ internal class MoneyAccountRowModelTest {
         val model = createModel(scope = this)
 
         // Act
-        model.onMoneyAccountCompleteVerificationClicked()
+        model.onMoneyAccountCompleteVerificationClicked(
+            userWalletId = userWalletId,
+            orderId = ORDER_ID,
+            verificationUrl = VERIFICATION_URL,
+        )
 
         // Assert
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
@@ -182,7 +204,113 @@ internal class MoneyAccountRowModelTest {
         val model = createModel(scope = this)
 
         // Act
-        model.onMoneyAccountCompleteVerificationClicked()
+        model.onMoneyAccountCompleteVerificationClicked(
+            userWalletId = userWalletId,
+            orderId = ORDER_ID,
+            verificationUrl = VERIFICATION_URL,
+        )
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
+        assertThat(content.title)
+            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideCompleteVerificationResults")
+    fun `GIVEN action required modal WHEN provide information clicked THEN verification completed and url opened`(
+        result: Either<TangemPayApiError, Unit>,
+    ) = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        coEvery { completeMoneyAccountVerificationUseCase(userWalletId, ORDER_ID) } returns result
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+        model.onMoneyAccountCompleteVerificationClicked(
+            userWalletId = userWalletId,
+            orderId = ORDER_ID,
+            verificationUrl = VERIFICATION_URL,
+        )
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val provideInformationButton = (message.captured as ModalMessage).messageModalUM.buttons.single()
+
+        // Act
+        provideInformationButton.onClick { }
+        advanceUntilIdle()
+
+        // Assert
+        coVerifyOrder {
+            completeMoneyAccountVerificationUseCase(userWalletId = userWalletId, orderId = ORDER_ID)
+            urlOpener.openUrl(VERIFICATION_URL)
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle on WHEN complete additional kyc clicked THEN action required modal sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId)
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val modal = (message.captured as ModalMessage).messageModalUM
+        assertThat(modal.content).isEqualTo(
+            TangemModalContentUM.Status(
+                variant = TangemModalStatus.Variant.Warning,
+                title = resourceReference(R.string.money_account_main_status_dialog_action_required_title),
+                description = resourceReference(R.string.money_account_main_status_dialog_action_required_description),
+                asset = TangemModalContentUM.Status.Asset.Glyph(Icons.ic_lightning_28),
+            ),
+        )
+        assertThat(modal.buttons.map { it.text to it.variant }).containsExactly(
+            resourceReference(R.string.tangempay_kyc_additional_info_button) to TangemButton.Variant.Primary,
+        )
+        verify(exactly = 0) { router.push(any(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN action required modal WHEN provide information clicked THEN kyc opened`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+        model.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId)
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val provideInformationButton = (message.captured as ModalMessage).messageModalUM.buttons.single()
+
+        // Act
+        provideInformationButton.onClick { }
+
+        // Assert
+        verify(exactly = 1) {
+            router.push(
+                KycFeatureEntry(
+                    userWalletId = userWalletId,
+                    origin = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null),
+                ),
+                any(),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle off WHEN complete additional kyc clicked THEN activating modal sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns false
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId)
 
         // Assert
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
@@ -229,6 +357,42 @@ internal class MoneyAccountRowModelTest {
 
         // Assert
         verify(exactly = 0) { uiMessageSender.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle on WHEN sign wallet message clicked THEN eur verified screen opened`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountSignWalletMessageClicked(userWalletId = userWalletId, orderId = "order-1")
+
+        // Assert
+        verify(exactly = 1) {
+            router.push(MoneyAccountEurVerifiedFeatureEntry(userWalletId = userWalletId, orderId = "order-1"), any())
+        }
+        verify(exactly = 0) { uiMessageSender.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle off WHEN sign wallet message clicked THEN activating modal sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns false
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountSignWalletMessageClicked(userWalletId = userWalletId, orderId = "order-1")
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val content = (message.captured as ModalMessage).messageModalUM.content as TangemModalContentUM.Status
+        assertThat(content.title)
+            .isEqualTo(resourceReference(R.string.money_account_main_status_dialog_activating_title))
+        verify(exactly = 0) { router.push(any(), any()) }
         model.onDestroy()
     }
 
@@ -309,6 +473,11 @@ internal class MoneyAccountRowModelTest {
         model.onDestroy()
     }
 
+    private fun provideCompleteVerificationResults(): List<Either<TangemPayApiError, Unit>> = listOf(
+        Unit.right(),
+        TangemPayApiError.ServerUnavailable.left(),
+    )
+
     private fun accountStatusList(vararg statuses: AccountStatus): AccountStatusList = mockk {
         every { accountStatuses } returns statuses.toList()
     }
@@ -356,11 +525,15 @@ internal class MoneyAccountRowModelTest {
             paySupportRouting = PaySupportRouting(),
             analyticsEventHandler = analyticsEventHandler,
             router = router,
+            urlOpener = urlOpener,
+            completeMoneyAccountVerificationUseCase = completeMoneyAccountVerificationUseCase,
         )
     }
 
     private companion object {
         const val CUSTOMER_ID = "id"
         const val SUPPORT_ADDRESS = "support@tangem.com"
+        const val ORDER_ID = "order-1"
+        const val VERIFICATION_URL = "https://www.moonpay.com/verify"
     }
 }

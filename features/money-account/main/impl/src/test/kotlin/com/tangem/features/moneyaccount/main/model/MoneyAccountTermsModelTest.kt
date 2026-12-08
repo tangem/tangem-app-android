@@ -1,16 +1,25 @@
 package com.tangem.features.moneyaccount.main.model
 
+import arrow.core.left
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.usecase.AcceptMoneyAccountTermsUseCase
+import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.moneyaccount.main.component.MoneyAccountTermsComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -19,10 +28,12 @@ internal class MoneyAccountTermsModelTest {
 
     private val urlOpener: UrlOpener = mockk(relaxUnitFun = true)
     private val callback: MoneyAccountTermsComponent.ModelCallback = mockk(relaxUnitFun = true)
+    private val acceptMoneyAccountTermsUseCase: AcceptMoneyAccountTermsUseCase = mockk()
+    private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(urlOpener, callback)
+        clearMocks(urlOpener, callback, acceptMoneyAccountTermsUseCase, uiMessageSender)
     }
 
     @Test
@@ -65,11 +76,65 @@ internal class MoneyAccountTermsModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN terms accepted WHEN agree clicked THEN all document ids sent and sheet dismissed`() = runTest {
+        // Arrange
+        coEvery {
+            acceptMoneyAccountTermsUseCase(USER_WALLET_ID, ORDER_ID, listOf("doc-1", "doc-2"))
+        } returns Unit.right()
+        val model = createModel()
+
+        // Act
+        model.uiState.value.onAgreeClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { acceptMoneyAccountTermsUseCase(USER_WALLET_ID, ORDER_ID, listOf("doc-1", "doc-2")) }
+        verify(exactly = 1) { callback.onTermsDismiss() }
+        verify(exactly = 0) { uiMessageSender.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN terms acceptance fails WHEN agree clicked THEN error shown and sheet kept open`() = runTest {
+        // Arrange
+        coEvery {
+            acceptMoneyAccountTermsUseCase(USER_WALLET_ID, ORDER_ID, any())
+        } returns TangemPayApiError.ServerUnavailable.left()
+        val model = createModel()
+
+        // Act
+        model.uiState.value.onAgreeClick()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value.isAgreeInProgress).isFalse()
+        verify(exactly = 1) { uiMessageSender.send(any<DialogMessage>()) }
+        verify(exactly = 0) { callback.onTermsDismiss() }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN acceptance in progress WHEN agree clicked again THEN request sent once`() = runTest {
+        // Arrange
+        coEvery { acceptMoneyAccountTermsUseCase(USER_WALLET_ID, ORDER_ID, any()) } returns Unit.right()
+        val model = createModel()
+
+        // Act
+        model.uiState.value.onAgreeClick()
+        model.uiState.value.onAgreeClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { acceptMoneyAccountTermsUseCase(USER_WALLET_ID, ORDER_ID, any()) }
+        model.onDestroy()
+    }
+
     private fun TestScope.createModel() = MoneyAccountTermsModel(
         paramsContainer = MutableParamsContainer(
             MoneyAccountTermsComponent.Params(
                 userWalletId = USER_WALLET_ID,
-                orderId = "order-1",
+                orderId = ORDER_ID,
                 termsDocuments = listOf(
                     TermsDocument(id = "doc-1", displayName = "Terms and Conditions", url = "https://example.com/terms"),
                     TermsDocument(id = "doc-2", displayName = "Privacy Policy", url = "https://example.com/privacy"),
@@ -79,9 +144,12 @@ internal class MoneyAccountTermsModelTest {
         ),
         dispatchers = createTestingCoroutineDispatcherProvider(),
         urlOpener = urlOpener,
+        acceptMoneyAccountTermsUseCase = acceptMoneyAccountTermsUseCase,
+        uiMessageSender = uiMessageSender,
     )
 
     private companion object {
         val USER_WALLET_ID = UserWalletId(stringValue = "0123456789ABCDEF")
+        const val ORDER_ID = "order-1"
     }
 }

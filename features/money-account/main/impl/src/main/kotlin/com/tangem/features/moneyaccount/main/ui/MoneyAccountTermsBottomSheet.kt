@@ -67,6 +67,7 @@ internal fun MoneyAccountTermsBottomSheet(state: MoneyAccountTermsUM) {
             )
             Footer(
                 termsDocuments = state.termsDocuments,
+                isAgreeInProgress = state.isAgreeInProgress,
                 onAgreeClick = state.onAgreeClick,
             )
         },
@@ -74,7 +75,11 @@ internal fun MoneyAccountTermsBottomSheet(state: MoneyAccountTermsUM) {
 }
 
 @Composable
-private fun Footer(termsDocuments: ImmutableList<MoneyAccountTermsUM.TermsDocumentUM>, onAgreeClick: () -> Unit) {
+private fun Footer(
+    termsDocuments: ImmutableList<MoneyAccountTermsUM.TermsDocumentUM>,
+    isAgreeInProgress: Boolean,
+    onAgreeClick: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -87,6 +92,7 @@ private fun Footer(termsDocuments: ImmutableList<MoneyAccountTermsUM.TermsDocume
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
             text = resourceReference(R.string.money_account_eur_main_status_dialog_accept_terms_action),
+            isLoading = isAgreeInProgress,
             onClick = onAgreeClick,
         )
         TermsNotice(termsDocuments = termsDocuments)
@@ -176,6 +182,7 @@ private fun MoneyAccountTermsBottomSheet_Preview() {
                     MoneyAccountTermsUM.TermsDocumentUM(id = "2", name = "Privacy Policy", onClick = {}),
                     MoneyAccountTermsUM.TermsDocumentUM(id = "3", name = "Another Document", onClick = {}),
                 ),
+                isAgreeInProgress = false,
                 onAgreeClick = {},
                 onDismiss = {},
             ),

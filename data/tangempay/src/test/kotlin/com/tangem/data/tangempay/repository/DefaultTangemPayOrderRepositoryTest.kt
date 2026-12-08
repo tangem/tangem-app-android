@@ -12,6 +12,7 @@ import com.tangem.domain.tangempay.model.OrderStep
 import com.tangem.domain.tangempay.model.OrderType
 import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.spend.datasource.tangempay.TangemPayOrderApi
+import com.tangem.spend.datasource.tangempay.models.request.AccountIssueTermsRequest
 import com.tangem.spend.datasource.tangempay.models.request.OrderRequest
 import com.tangem.spend.datasource.tangempay.models.response.OrderDataResponse
 import com.tangem.spend.datasource.tangempay.models.response.TangemPayOrderResponse
@@ -291,6 +292,95 @@ internal class DefaultTangemPayOrderRepositoryTest {
 
             // Act
             val result = repository.reportBankOfframpTransferSent(USER_WALLET_ID, ORDER_ID, IDEMPOTENCY_KEY)
+
+            // Assert
+            assertThat(result).isEqualTo(TangemPayApiError.OrderNotFound.left())
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AcceptAccountIssueTerms {
+
+        @Test
+        fun `GIVEN order awaiting terms WHEN accepted THEN document ids and idempotency key are sent`() = runTest {
+            // Arrange
+            val body = AccountIssueTermsRequest(documentIds = listOf("doc-1", "doc-2"))
+            coEvery {
+                orderApi.acceptAccountIssueTerms(AUTH_HEADER, IDEMPOTENCY_KEY, ORDER_ID, body)
+            } returns ApiResponse.Success(Unit)
+
+            // Act
+            val result = repository.acceptAccountIssueTerms(
+                userWalletId = USER_WALLET_ID,
+                orderId = ORDER_ID,
+                documentIds = listOf("doc-1", "doc-2"),
+                idempotencyKey = IDEMPOTENCY_KEY,
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(Unit.right())
+            coVerify(exactly = 1) { orderApi.acceptAccountIssueTerms(AUTH_HEADER, IDEMPOTENCY_KEY, ORDER_ID, body) }
+        }
+
+        @Test
+        fun `GIVEN order not found WHEN accepted THEN OrderNotFound is returned`() = runTest {
+            // Arrange
+            coEvery {
+                requestHelper.performRequest<Any>(userWalletId = any(), requestBlock = any())
+            } returns TangemPayApiError.NotFound.left()
+
+            // Act
+            val result = repository.acceptAccountIssueTerms(
+                userWalletId = USER_WALLET_ID,
+                orderId = ORDER_ID,
+                documentIds = listOf("doc-1"),
+                idempotencyKey = IDEMPOTENCY_KEY,
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(TangemPayApiError.OrderNotFound.left())
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class CompleteAccountIssueVerificationAction {
+
+        @Test
+        fun `GIVEN order awaiting verification WHEN completed THEN idempotency key is sent`() = runTest {
+            // Arrange
+            coEvery {
+                orderApi.completeAccountIssueVerificationAction(AUTH_HEADER, IDEMPOTENCY_KEY, ORDER_ID)
+            } returns ApiResponse.Success(Unit)
+
+            // Act
+            val result = repository.completeAccountIssueVerificationAction(
+                userWalletId = USER_WALLET_ID,
+                orderId = ORDER_ID,
+                idempotencyKey = IDEMPOTENCY_KEY,
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(Unit.right())
+            coVerify(exactly = 1) {
+                orderApi.completeAccountIssueVerificationAction(AUTH_HEADER, IDEMPOTENCY_KEY, ORDER_ID)
+            }
+        }
+
+        @Test
+        fun `GIVEN order not found WHEN completed THEN OrderNotFound is returned`() = runTest {
+            // Arrange
+            coEvery {
+                requestHelper.performRequest<Any>(userWalletId = any(), requestBlock = any())
+            } returns TangemPayApiError.NotFound.left()
+
+            // Act
+            val result = repository.completeAccountIssueVerificationAction(
+                userWalletId = USER_WALLET_ID,
+                orderId = ORDER_ID,
+                idempotencyKey = IDEMPOTENCY_KEY,
+            )
 
             // Assert
             assertThat(result).isEqualTo(TangemPayApiError.OrderNotFound.left())
