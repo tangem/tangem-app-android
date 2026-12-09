@@ -180,7 +180,7 @@ internal class StakingBalanceEntryConverter(
         return when {
             // TON allows withdrawing funds in the preparing state, unlike other networks.
             isTon(networkId) && this.type == StakingEntryType.PREPARING -> {
-                getPendingActions().any { it.type == StakingActionType.WITHDRAW }
+                !this.isPending && getPendingActions().any { it.type == StakingActionType.WITHDRAW }
             }
             else -> this.type.isClickableType() && !this.isPending
         }
