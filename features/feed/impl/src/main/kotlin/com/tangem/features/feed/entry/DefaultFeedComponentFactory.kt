@@ -29,6 +29,7 @@ internal class DefaultFeedComponentFactory @Inject constructor(
                         )
                     },
                     preselectedSection = entry.preselectedSection,
+                    preselectedInterval = entry.preselectedInterval,
                     shouldOpenExchanges = entry.shouldOpenExchanges,
                     exchangesCount = entry.exchangesCount,
                 ),

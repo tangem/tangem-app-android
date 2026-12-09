@@ -23,6 +23,7 @@ import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.decompose.ComposableModularBottomSheetContentComponent
 import com.tangem.core.ui.res.LocalMainBottomSheetColor
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.markets.PreselectedMarketsInterval
 import com.tangem.domain.markets.PreselectedTokenDetailsSection
 import com.tangem.domain.markets.TokenMarketParams
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -245,6 +246,7 @@ internal class DefaultMarketsTokenDetailsComponent(
         val analyticsParams: AnalyticsParams?,
         val callbacks: Callbacks,
         val preselectedSection: PreselectedTokenDetailsSection? = null,
+        val preselectedInterval: PreselectedMarketsInterval? = null,
         val shouldOpenExchanges: Boolean = false,
         val exchangesCount: Int? = null,
     )

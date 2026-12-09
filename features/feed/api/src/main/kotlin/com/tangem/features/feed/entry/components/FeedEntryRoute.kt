@@ -18,6 +18,7 @@ sealed interface FeedEntryRoute {
         val shouldShowPortfolio: Boolean,
         val analyticsParams: AnalyticsParams? = null,
         val preselectedSection: PreselectedTokenDetailsSection? = null,
+        val preselectedInterval: PreselectedMarketsInterval? = null,
         val shouldOpenExchanges: Boolean = false,
         val exchangesCount: Int? = null,
     ) : FeedEntryRoute {
