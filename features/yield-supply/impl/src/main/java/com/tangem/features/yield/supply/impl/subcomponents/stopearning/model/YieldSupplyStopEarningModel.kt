@@ -368,7 +368,7 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
             .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = null)
     }
 
-    private suspend fun loadJointRequestFee(load: Int) {
+    private suspend fun loadJointRequestFee(load: Int, isRebuilt: Boolean = false) {
         if (uiState.value.isTransactionSending) return
         if (!feeLoads.takeOver(load, currentCoroutineContext().job)) return
 
@@ -379,6 +379,7 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
             tokenStatus = cryptoCurrencyStatus,
             maxNetworkFee = BigInteger.ZERO,
             pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
+            isRebuilt = isRebuilt,
         )
         jointFee = fee
         if (fee == null) {
@@ -417,7 +418,13 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
             fee = fee,
             onCreated = params.callback::onStopEarningTransactionSent,
             onNotCreated = ::onJointRequestNotCreated,
+            onStateMoved = ::onJointRequestStateMoved,
         )
+    }
+
+    private fun onJointRequestStateMoved() {
+        val load = feeLoads.start()
+        modelScope.launch { loadJointRequestFee(load = load, isRebuilt = true) }
     }
 
     private fun onJointRequestNotCreated() {
