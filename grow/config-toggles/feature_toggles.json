@@ -98,5 +98,9 @@
     {
         "name": "AND_20495_SWAP_TRON_GASLESS_TRANSFER_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED",
+        "version": "undefined"
     }
 ]

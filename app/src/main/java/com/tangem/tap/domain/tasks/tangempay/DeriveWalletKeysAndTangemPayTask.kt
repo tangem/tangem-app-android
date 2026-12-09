@@ -12,7 +12,6 @@ import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.tangempay.model.TangemPayInitialData
-import com.tangem.domain.tangempay.model.WalletKeysAndTangemPayData
 import com.tangem.operations.derivation.DeriveMultipleWalletPublicKeysTask
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
 import com.tangem.tap.domain.tasks.product.ColdWalletRegistrationHost
@@ -24,12 +23,12 @@ import kotlinx.coroutines.launch
 internal class DeriveWalletKeysAndTangemPayTask(
     private val scanResponse: ScanResponse,
     private val derivations: Map<ByteArrayKey, List<DerivationPath>>,
-    private val tangemPayTask: CardSessionRunnable<TangemPayInitialData>,
-) : CardSessionRunnable<WalletKeysAndTangemPayData>, ColdWalletRegistrationHost {
+    private val tangemPayTask: CardSessionRunnable<TangemPayInitialData>?,
+) : CardSessionRunnable<DeriveWalletKeysAndTangemPayTask.Result>, ColdWalletRegistrationHost {
 
     override var coldWalletRegistration: InSessionColdWalletRegistration? = null
 
-    override fun run(session: CardSession, callback: CompletionCallback<WalletKeysAndTangemPayData>) {
+    override fun run(session: CardSession, callback: CompletionCallback<Result>) {
         session.scope.launch {
             val result = runSuspendCatching { runSuspend(session) }
                 .getOrElse { error -> CompletionResult.Failure(TangemSdkError.ExceptionError(error)) }
@@ -37,13 +36,13 @@ internal class DeriveWalletKeysAndTangemPayTask(
         }
     }
 
-    private suspend fun runSuspend(session: CardSession): CompletionResult<WalletKeysAndTangemPayData> {
+    private suspend fun runSuspend(session: CardSession): CompletionResult<Result> {
         return when (val walletKeys = deriveWalletKeys(session)) {
             is CompletionResult.Failure -> CompletionResult.Failure(walletKeys.error)
             is CompletionResult.Success -> {
                 registerColdWallet(session)
                 CompletionResult.Success(
-                    WalletKeysAndTangemPayData(
+                    Result(
                         walletDerivedKeys = walletKeys.data,
                         tangemPay = produceTangemPayData(session),
                     ),
@@ -70,8 +69,9 @@ internal class DeriveWalletKeysAndTangemPayTask(
         registered.await()
     }
 
-    private suspend fun produceTangemPayData(session: CardSession): Either<Throwable, TangemPayInitialData> {
-        return when (val result = session.await(tangemPayTask)) {
+    private suspend fun produceTangemPayData(session: CardSession): Either<Throwable, TangemPayInitialData>? {
+        val task = tangemPayTask ?: return null
+        return when (val result = session.await(task)) {
             is CompletionResult.Failure -> result.error.left()
             is CompletionResult.Success -> result.data.right()
         }
@@ -82,4 +82,9 @@ internal class DeriveWalletKeysAndTangemPayTask(
         task.run(session = this, callback = deferred::complete)
         return deferred.await()
     }
+
+    data class Result(
+        val walletDerivedKeys: Map<ByteArrayKey, ExtendedPublicKeysMap>,
+        val tangemPay: Either<Throwable, TangemPayInitialData>?,
+    )
 }

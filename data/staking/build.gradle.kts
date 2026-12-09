@@ -50,7 +50,6 @@ dependencies {
     api(projects.core.configToggles)
     implementation(projects.store.datasource)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     implementation(projects.grow.datasource)
     // endregion
 

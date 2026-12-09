@@ -6,10 +6,15 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import java.math.BigDecimal
 
-/** @property source the weakest of the markets' sources */
+/**
+ * @property delisted markets gone from the market list that may still hold the user's money: the last known position
+ * stays in the balance, marked stale, until the backend stops reporting it. Nothing else is offered for them
+ * @property source   the weakest of the listed markets' sources
+ */
 internal data class VaultSnapshot(
     val markets: Map<VaultMarketKey, VaultMarketState>,
     val source: StatusSource,
+    val delisted: Map<VaultMarketKey, VaultMarketState> = emptyMap(),
 ) {
 
     companion object {

@@ -39,7 +39,7 @@ internal sealed class SocialLoginAnalyticsEvents(
 
     class ErrorShown(errorMessage: String) : SocialLoginAnalyticsEvents(
         event = "Error Shown",
-        params = mapOf(AnalyticsParam.ERROR_MESSAGE to errorMessage),
+        params = mapOf(ERROR_MESSAGE to errorMessage),
     )
 }
 
@@ -47,3 +47,5 @@ private val SocialLoginProvider.analyticsName: String
     get() = when (this) {
         SocialLoginProvider.Google -> "Google"
     }
+
+private const val ERROR_MESSAGE = "Error Message"

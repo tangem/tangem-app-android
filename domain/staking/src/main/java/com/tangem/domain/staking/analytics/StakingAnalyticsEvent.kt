@@ -69,7 +69,7 @@ sealed class StakingAnalyticsEvent(
     ) : StakingAnalyticsEvent(
         event = "Selected Currency",
         params = mapOf(
-            AnalyticsParam.TYPE to if (isAppCurrency) "App Currency" else "Token",
+            TYPE to if (isAppCurrency) "App Currency" else "Token",
         ),
     )
 
@@ -127,9 +127,9 @@ sealed class StakingAnalyticsEvent(
     ) : StakingAnalyticsEvent(
         event = "Errors",
         params = buildMap {
-            addIfValueIsNotNull(AnalyticsParam.ERROR_MESSAGE, stakingError.message)
+            addIfValueIsNotNull(ERROR_MESSAGE, stakingError.message)
             addIfValueIsNotNull(AnalyticsParam.ERROR_CODE, stakingError.code)
-            addIfValueIsNotNull(AnalyticsParam.METHOD_NAME, stakingError.methodName)
+            addIfValueIsNotNull(METHOD_NAME, stakingError.methodName)
         },
     )
 
@@ -207,7 +207,7 @@ sealed class StakingAnalyticsEvent(
         params = mapOf(
             AnalyticsParam.TOKEN_PARAM to token,
             AnalyticsParam.BLOCKCHAIN to blockchain,
-            AnalyticsParam.ERROR_MESSAGE to "Maximum amount: $maxAmount",
+            ERROR_MESSAGE to "Maximum amount: $maxAmount",
         ),
     )
 
@@ -222,7 +222,7 @@ sealed class StakingAnalyticsEvent(
         params = mapOf(
             AnalyticsParam.TOKEN_PARAM to token,
             AnalyticsParam.BLOCKCHAIN to blockchain,
-            AnalyticsParam.PROVIDER to provider,
+            PROVIDER to provider,
             "Blockaid" to blockaid,
             "Mobile_check" to mobileCheck,
         ),
@@ -239,3 +239,8 @@ fun MutableMap<String, String>.addIfValueIsNotNull(key: String, value: Any?) {
         put(key, value.toString())
     }
 }
+
+private const val TYPE = "Type"
+private const val ERROR_MESSAGE = "Error Message"
+private const val METHOD_NAME = "Method Name"
+private const val PROVIDER = "Provider"

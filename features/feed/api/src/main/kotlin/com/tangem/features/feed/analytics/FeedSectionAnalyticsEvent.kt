@@ -1,10 +1,7 @@
 package com.tangem.features.feed.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam.Key.CATEGORY
-import com.tangem.core.analytics.models.AnalyticsParam.Key.PERIOD
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 
 /**
  * Events shared by every feed section, told apart by [SECTION].
@@ -79,3 +76,6 @@ enum class FeedSortPeriod(val analyticsValue: String) {
 }
 
 private const val SECTION = "Section"
+private const val PERIOD = "Period"
+private const val TYPE = "Type"
+private const val CATEGORY = "Category"

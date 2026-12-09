@@ -3,7 +3,6 @@ package com.tangem.features.feed.model.news.details.analytics
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_MESSAGE
 import com.tangem.core.analytics.models.IS_NOT_HTTP_ERROR
 import com.tangem.core.analytics.models.OneTimePerSessionEvent
 
@@ -87,3 +86,5 @@ internal sealed class NewsDetailsAnalyticsEvent(
         const val THROTTLE_SECONDS = 10L
     }
 }
+
+private const val ERROR_MESSAGE = "Error Message"

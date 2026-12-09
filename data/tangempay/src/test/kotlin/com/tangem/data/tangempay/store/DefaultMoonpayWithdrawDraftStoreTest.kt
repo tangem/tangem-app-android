@@ -103,6 +103,38 @@ internal class DefaultMoonpayWithdrawDraftStoreTest {
         )
     }
 
+    @Test
+    fun `GIVEN unreadable stored drafts WHEN getAll THEN empty list`() = runTest {
+        // Arrange
+        storeRaw(WALLET_A, value = "{not a list")
+
+        // Act
+        val actual = store.getAll(WALLET_A)
+
+        // Assert
+        assertThat(actual).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN unreadable stored drafts WHEN draft saved THEN it replaces them`() = runTest {
+        // Arrange
+        storeRaw(WALLET_A, value = "{not a list")
+
+        // Act
+        store.save(WALLET_A, draft())
+
+        // Assert
+        assertThat(store.getAll(WALLET_A)).containsExactly(draft())
+    }
+
+    private suspend fun storeRaw(userWalletId: UserWalletId, value: String) {
+        preferencesDataStore.updateData { preferences ->
+            preferences.toMutablePreferences().apply {
+                set(stringPreferencesKey("money_account_moonpay_withdraw_drafts_${userWalletId.stringValue}"), value)
+            }
+        }
+    }
+
     private fun createStore(preferencesDataStore: DataStore<Preferences>) = DefaultMoonpayWithdrawDraftStore(
         prefs = createAppPreferencesStore(
             dispatchers = TestingCoroutineDispatcherProvider(),

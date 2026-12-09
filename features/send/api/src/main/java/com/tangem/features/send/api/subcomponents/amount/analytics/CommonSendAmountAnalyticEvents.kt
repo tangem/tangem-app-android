@@ -4,7 +4,6 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 
 sealed class CommonSendAmountAnalyticEvents(
@@ -44,3 +43,5 @@ sealed class CommonSendAmountAnalyticEvents(
         AppCurrency("App Currency"),
     }
 }
+
+private const val TYPE = "Type"

@@ -4,7 +4,6 @@ import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfi
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.formatStyled
 import com.tangem.core.ui.format.bigdecimal.getJavaCurrencyByCode
@@ -55,7 +54,7 @@ internal class MoneyAccountDetailsStateFactory(
         kycAdditionalInfoBanner = null,
         menuItems = persistentListOf(
             MoneyAccountMenuItemUM(
-                title = stringReference("Terms and Limits"),
+                title = resourceReference(R.string.money_account_menu_item_terms),
                 icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_document_20,
                     tintReference = { TangemTheme.colors3.icon.primary },

@@ -103,6 +103,27 @@ internal class VaultContributionProviderTest {
             .isEqualTo(VaultContribution(amount = BigDecimal("1.5"), source = StatusSource.ONLY_CACHE))
     }
 
+    @Test
+    fun `GIVEN position of delisted market WHEN resolve THEN it is counted as stale`() = runTest {
+        // Arrange
+        val last = VaultTestFactory.createPosition(balance = BigDecimal("3"), isStale = true)
+        val delisted = state(VaultPositionState.Unknown(last), StatusSource.ONLY_CACHE)
+        stubSnapshots(
+            VaultSnapshot(
+                markets = emptyMap(),
+                source = StatusSource.ACTUAL,
+                delisted = mapOf(VaultMarketKey(eth.id, delisted.market.id.vaultId) to delisted),
+            ),
+        )
+
+        // Act
+        val resolver = provider.contributions(userWallet).last()
+
+        // Assert
+        assertThat(resolver.resolve(eth, null))
+            .isEqualTo(VaultContribution(amount = BigDecimal("3"), source = StatusSource.ONLY_CACHE))
+    }
+
     @ParameterizedTest
     @MethodSource("keptModels")
     fun `GIVEN position seen before WHEN it is no longer known THEN it is kept`(model: KeptModel) = runTest {

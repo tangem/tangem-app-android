@@ -81,7 +81,6 @@ dependencies {
     implementation(projects.domain.onramp.models)
     implementation(projects.domain.tokens.models)
     implementation(projects.domain.txhistory.models)
-    implementation(projects.core.analytics.models)
     // endregion
 
     // region Features

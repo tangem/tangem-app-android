@@ -3,7 +3,6 @@ package com.tangem.domain.mcp.models.analytics
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.REASON
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.domain.mcp.models.McpAgent
@@ -132,3 +131,5 @@ private fun McpRequest.Intent.Source.analyticsValue(): String = when (this) {
     is McpRequest.Intent.Source.Express -> "express"
     is McpRequest.Intent.Source.Transaction -> "transaction"
 }
+
+private const val REASON = "Reason"

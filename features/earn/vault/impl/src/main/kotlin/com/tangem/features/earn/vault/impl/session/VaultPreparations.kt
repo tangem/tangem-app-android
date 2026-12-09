@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.UUID
 
 internal sealed interface VaultRequest {
@@ -77,8 +78,10 @@ internal class VaultPreparations(
     }
 
     /**
-     * Max passes the whole balance before its fee is known, and the backend rejects that amount; the steps' gas does
-     * not depend on the amount, so the fee is priced from a batch for the minimum deposit, never cached for a plan
+     * Max passes the whole balance before its fee is known, and the backend rejects that amount. Its fee is priced the
+     * way Send prices a contract call: from a batch for half the balance, or for the minimum deposit when half is below
+     * it or is rejected too. That batch is for another amount, so its gas is only close, and it is never cached for a
+     * plan
      */
     suspend fun prepareForFee(
         userWallet: UserWallet,
@@ -89,22 +92,24 @@ internal class VaultPreparations(
     ): Either<VaultTxError, VaultPreparation> {
         if (request is VaultRequest.Deposit && isEntireBalance) {
             val minimum = minDeposit()
-            if (minimum != null) return prepareMinimum(userWallet, state, minimum)
+            val half = request.amount.divide(TWO).setScale(state.currency.decimals, RoundingMode.DOWN)
+            if (minimum != null && half < minimum) return prepareUncached(userWallet, state, minimum)
+            val prepared = prepareUncached(userWallet, state, half)
+            if (minimum == null || !prepared.isBalanceRejected()) return prepared
+            return prepareUncached(userWallet, state, minimum)
         }
         val prepared = reuseOrPrepare(userWallet = userWallet, state = state, request = request)
-        val isBalanceRejected = request is VaultRequest.Deposit &&
-            prepared.leftOrNull() == VaultTxError.Backend(EarnVaultError.InsufficientBalance)
-        if (!isBalanceRejected) return prepared
+        if (request !is VaultRequest.Deposit || !prepared.isBalanceRejected()) return prepared
         val minimum = minDeposit() ?: return prepared
-        return prepareMinimum(userWallet, state, minimum)
+        return prepareUncached(userWallet, state, minimum)
     }
 
-    private suspend fun prepareMinimum(
+    private suspend fun prepareUncached(
         userWallet: UserWallet,
         state: VaultMarketState,
-        minimum: BigDecimal,
+        amount: BigDecimal,
     ): Either<VaultTxError, VaultPreparation> = mutex.withLock {
-        prepareNow(userWallet = userWallet, state = state, request = VaultRequest.Deposit(minimum))
+        prepareNow(userWallet = userWallet, state = state, request = VaultRequest.Deposit(amount))
     }
 
     fun now(): Instant = Instant.fromEpochMilliseconds(timeProvider.nowMillis())
@@ -130,13 +135,18 @@ internal class VaultPreparations(
             .map { batch -> VaultPreparation.Unwrap(owed = request.owed, batch = batch, preparedAt = now()) }
     }
         .onLeft { TangemLogger.e("Vault $request not prepared: $it") }
-
-    private fun VaultPreparation.isFor(request: VaultRequest): Boolean = when (this) {
-        is VaultPreparation.Deposit -> request is VaultRequest.Deposit && amount.compareTo(request.amount) == 0
-        is VaultPreparation.Withdrawal -> request is VaultRequest.Withdrawal && amount.isSameAmountAs(request.amount)
-        is VaultPreparation.Unwrap -> request is VaultRequest.Unwrap && owed.compareTo(request.owed) == 0
-    }
-
-    private fun BigDecimal?.isSameAmountAs(other: BigDecimal?): Boolean =
-        if (this == null || other == null) this == other else compareTo(other) == 0
 }
+
+private val TWO = BigDecimal(2)
+
+private fun Either<VaultTxError, VaultPreparation>.isBalanceRejected(): Boolean =
+    leftOrNull() == VaultTxError.Backend(EarnVaultError.InsufficientBalance)
+
+internal fun VaultPreparation.isFor(request: VaultRequest): Boolean = when (this) {
+    is VaultPreparation.Deposit -> request is VaultRequest.Deposit && amount.compareTo(request.amount) == 0
+    is VaultPreparation.Withdrawal -> request is VaultRequest.Withdrawal && amount.isSameAmountAs(request.amount)
+    is VaultPreparation.Unwrap -> request is VaultRequest.Unwrap && owed.compareTo(request.owed) == 0
+}
+
+private fun BigDecimal?.isSameAmountAs(other: BigDecimal?): Boolean =
+    if (this == null || other == null) this == other else compareTo(other) == 0

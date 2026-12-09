@@ -5,7 +5,7 @@ plugins {
 }
 
 dependencies {
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
     api(projects.core.local)
     api(projects.core.remote)
     api(projects.core.utils)

@@ -22,10 +22,10 @@ class MoneyAccountMenuTest : BaseTestCase() {
 
     private val eligibilityState = "PaeraCustomer"
     private val moneyAccountScenario = "tangem_pay_money_account"
-    private val termsTitle = "Terms and Limits"
+    private val termsTitle = getResourceString(CoreResR.string.money_account_menu_item_terms)
 
     @AllureId("13340")
-    @DisplayName("Money account menu: an account-only client sees 'Terms and Limits' and 'Support'")
+    @DisplayName("Money account menu: an account-only client sees 'Terms and fees' and 'Support'")
     @Test
     fun accountOnlyClientMenuHasTermsAndSupportTest() {
         val accountOnlyState = "AccountActiveNoCards"
@@ -78,7 +78,7 @@ class MoneyAccountMenuTest : BaseTestCase() {
     }
 
     @AllureId("13342")
-    @DisplayName("Money account menu: 'Terms and Limits' opens the account terms")
+    @DisplayName("Money account menu: 'Terms and fees' opens the account terms")
     @Test
     fun termsOpensAccountTermsTest() {
         val accountActiveState = "AccountActive"

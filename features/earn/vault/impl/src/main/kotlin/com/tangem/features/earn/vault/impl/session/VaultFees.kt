@@ -19,14 +19,18 @@ internal class VaultFees @Inject constructor(
     private val getEthSpecificFee: GetEthSpecificFeeUseCase,
 ) {
 
-    /** A step can depend on the one before it, so the steps are not estimated apart: the batch is priced for their gas */
+    /**
+     * A step can depend on the one before it, so the steps are not estimated apart: the batch is priced for their gas.
+     * [gasMargin] covers a batch priced for another amount than the one sent
+     */
     suspend fun levels(
         userWallet: UserWallet,
         currency: CryptoCurrency,
         steps: List<VaultStepTransaction>,
+        gasMargin: BigInteger = BigInteger.ZERO,
     ): Either<GetFeeError, TransactionFee> = either {
         ensure(steps.isNotEmpty()) { GetFeeError.UnknownError }
-        val gasLimit = steps.fold(BigInteger.ZERO) { total, step ->
+        val gasLimit = steps.fold(gasMargin) { total, step ->
             total + ensureNotNull(step.transaction.ethGasLimit) { GetFeeError.UnknownError }
         }
         getEthSpecificFee(

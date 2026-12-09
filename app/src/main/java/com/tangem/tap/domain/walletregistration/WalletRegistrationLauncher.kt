@@ -9,6 +9,7 @@ import com.tangem.common.core.CardSession
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.UserWalletIdBuilder
@@ -32,6 +33,7 @@ import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Wallet
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -40,7 +42,8 @@ import kotlin.coroutines.resume
 
 /**
  * Single entry point that registers wallets with the Tangem Auth Service. Failures are logged and
- * reported to analytics, never shown to the user (registration is retried on the next launch / card scan). MOBILE wallets register without UI; COLD wallets attest
+ * reported to analytics; a caller that passes an outcome receives the result, others never show it
+ * (registration is retried on the next launch / card scan). MOBILE wallets register without UI; COLD wallets attest
  * inside a live card session (no extra tap) and POST after the session closes.
  */
 @Suppress("LongParameterList")
@@ -190,15 +193,18 @@ class WalletRegistrationLauncher @Inject internal constructor(
         source: Source,
         shouldForce: Boolean = false,
         cardContext: ColdRegistrationCardContext = ColdRegistrationCardContext.SelectedWallet,
+        outcome: CompletableDeferred<ColdWalletRegistrationOutcome>? = null,
     ) {
         if (!CardDTO(card).isColdRegistrationSupported) {
             TangemLogger.i("Cold wallet registration skipped [$source]: twin card")
+            outcome?.complete(ColdWalletRegistrationOutcome.Skipped)
             return
         }
         val cardDto = CardDTO(withWalletKeys(session, card, source))
         val walletId = UserWalletIdBuilder.card(cardDto).build()?.toBase64()
         if (walletId == null) {
             TangemLogger.i("Cold wallet registration skipped [$source]: no wallet on the card")
+            outcome?.complete(ColdWalletRegistrationOutcome.Skipped)
             return
         }
 
@@ -208,6 +214,7 @@ class WalletRegistrationLauncher @Inject internal constructor(
         }
         if (nonce == null) {
             TangemLogger.i("Cold wallet registration skipped [$source]: no nonce, the forced marker is dropped")
+            outcome?.complete(ColdWalletRegistrationOutcome.Skipped)
             return
         }
 
@@ -219,6 +226,7 @@ class WalletRegistrationLauncher @Inject internal constructor(
             source = source,
             shouldForce = shouldForce,
             cardParams = cardParams(cardContext, session, cardDto),
+            outcome = outcome,
         )
     }
 
@@ -275,6 +283,7 @@ class WalletRegistrationLauncher @Inject internal constructor(
         source: Source,
         shouldForce: Boolean,
         cardParams: Map<String, String>?,
+        outcome: CompletableDeferred<ColdWalletRegistrationOutcome>?,
     ) {
         val prepared = walletRegistrar.prepare(
             walletId = walletId,
@@ -289,15 +298,20 @@ class WalletRegistrationLauncher @Inject internal constructor(
                 source = source,
                 cardParams = cardParams,
             )
+            outcome?.complete(ColdWalletRegistrationOutcome.Failed(reason = error.toString()))
             return
         }
-        if (prepared == null) return // already registered
+        if (prepared == null) {
+            outcome?.complete(ColdWalletRegistrationOutcome.Registered)
+            return
+        }
 
         appCoroutineScope.launch {
             runSuspendCatching {
                 walletRegistrar.submit(prepared)
                     .onRight { result ->
                         if (result == WalletRegistrationResult.Registered) sendColdWalletLinked(source, cardParams)
+                        outcome?.complete(ColdWalletRegistrationOutcome.Registered)
                     }
                     .onLeft { error ->
                         TangemLogger.e("Cold wallet registration submit deferred: $error")
@@ -307,6 +321,7 @@ class WalletRegistrationLauncher @Inject internal constructor(
                             source = source,
                             cardParams = cardParams,
                         )
+                        outcome?.complete(ColdWalletRegistrationOutcome.Failed(reason = error.toString()))
                     }
             }.onFailure { error ->
                 TangemLogger.e("Cold wallet registration submit failed", error)
@@ -316,8 +331,9 @@ class WalletRegistrationLauncher @Inject internal constructor(
                     source = source,
                     cardParams = cardParams,
                 )
+                outcome?.complete(ColdWalletRegistrationOutcome.Failed(reason = error.toString()))
             }
-        }
+        }.invokeOnCompletion { outcome?.complete(ColdWalletRegistrationOutcome.Skipped) }
     }
 
     /**

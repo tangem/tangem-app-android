@@ -2,9 +2,7 @@ package com.tangem.features.txhistory.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.STATUS
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 
 private const val TRANSACTION_HISTORY_CATEGORY = "Transaction History"
 private const val TITLE = "Title"
@@ -47,3 +45,6 @@ internal sealed class TxHistoryAnalyticsEvent(
         ),
     )
 }
+
+private const val TYPE = "Type"
+private const val STATUS = "Status"

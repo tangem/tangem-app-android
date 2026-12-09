@@ -49,9 +49,9 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Button - Connect",
         params = buildMap {
-            put(AnalyticsParam.DAPP_NAME, dAppName)
+            put(DAPP_NAME, dAppName)
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
         },
     )
@@ -64,11 +64,11 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "DApp Connection Requested",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to dAppName,
-            AnalyticsParam.DAPP_URL to dAppUrl,
+            DAPP_NAME to dAppName,
+            DAPP_URL to dAppUrl,
             NETWORKS to network.joinToString(",") { it.name },
             DOMAIN_VERIFICATION to domainVerification.toAnalyticVerificationStatus(),
-            AnalyticsParam.ACCOUNT_DERIVATION to "0",
+            ACCOUNT_DERIVATION to "0",
         ),
     )
 
@@ -90,8 +90,8 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "dApp Connected",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to sessionProposal.dAppMetaData.name,
-            AnalyticsParam.DAPP_URL to sessionProposal.dAppMetaData.url,
+            DAPP_NAME to sessionProposal.dAppMetaData.name,
+            DAPP_URL to sessionProposal.dAppMetaData.url,
             AnalyticsParam.BLOCKCHAIN to sessionForApprove.network.joinToString(",") { it.name },
             DOMAIN_VERIFICATION to securityStatus.toAnalyticVerificationStatus(),
         ),
@@ -111,8 +111,8 @@ sealed class WcAnalyticEvents(
     class SessionDisconnected(dAppMetaData: WcAppMetaData) : WcAnalyticEvents(
         event = "dApp Disconnected",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to dAppMetaData.name,
-            AnalyticsParam.DAPP_URL to dAppMetaData.url,
+            DAPP_NAME to dAppMetaData.name,
+            DAPP_URL to dAppMetaData.url,
         ),
     )
 
@@ -122,9 +122,9 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Transaction Details Opened",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to rawRequest.dAppMetaData.name,
-            AnalyticsParam.DAPP_URL to rawRequest.dAppMetaData.url,
-            AnalyticsParam.METHOD_NAME to rawRequest.request.method,
+            DAPP_NAME to rawRequest.dAppMetaData.name,
+            DAPP_URL to rawRequest.dAppMetaData.url,
+            METHOD_NAME to rawRequest.request.method,
             AnalyticsParam.BLOCKCHAIN to network.name,
         ),
     )
@@ -138,13 +138,13 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Signature Request Received",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to rawRequest.dAppMetaData.name,
-            AnalyticsParam.DAPP_URL to rawRequest.dAppMetaData.url,
-            AnalyticsParam.METHOD_NAME to rawRequest.request.method,
+            DAPP_NAME to rawRequest.dAppMetaData.name,
+            DAPP_URL to rawRequest.dAppMetaData.url,
+            METHOD_NAME to rawRequest.request.method,
             AnalyticsParam.BLOCKCHAIN to network.name,
             EMULATION_STATUS to emulationStatus?.status,
-            AnalyticsParam.TYPE to securityStatus.toAnalyticVerificationStatus(),
-            AnalyticsParam.ACCOUNT_DERIVATION to accountDerivation?.toString(),
+            TYPE to securityStatus.toAnalyticVerificationStatus(),
+            ACCOUNT_DERIVATION to accountDerivation?.toString(),
         ).mapNotNullValues { it.value },
     ) {
         enum class EmulationStatus(val status: String) {
@@ -163,13 +163,13 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Signature Request Handled",
         params = buildMap {
-            put(AnalyticsParam.DAPP_NAME, rawRequest.dAppMetaData.name)
-            put(AnalyticsParam.DAPP_URL, rawRequest.dAppMetaData.url)
-            put(AnalyticsParam.METHOD_NAME, rawRequest.request.method)
+            put(DAPP_NAME, rawRequest.dAppMetaData.name)
+            put(DAPP_URL, rawRequest.dAppMetaData.url)
+            put(METHOD_NAME, rawRequest.request.method)
             put(AnalyticsParam.BLOCKCHAIN, network.name)
-            put(AnalyticsParam.TYPE, securityStatus.toAnalyticVerificationStatus())
+            put(TYPE, securityStatus.toAnalyticVerificationStatus())
             accountDerivation?.let {
-                put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString())
+                put(ACCOUNT_DERIVATION, it.toString())
             }
             put(AnalyticsParam.Key.FEE_ASSET_TYPE, feeAssetType.value)
         },
@@ -184,13 +184,13 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Signature Request Failed",
         params = buildMap {
-            put(AnalyticsParam.DAPP_NAME, rawRequest.dAppMetaData.name)
-            put(AnalyticsParam.DAPP_URL, rawRequest.dAppMetaData.url)
-            put(AnalyticsParam.METHOD_NAME, rawRequest.request.method)
+            put(DAPP_NAME, rawRequest.dAppMetaData.name)
+            put(DAPP_URL, rawRequest.dAppMetaData.url)
+            put(METHOD_NAME, rawRequest.request.method)
             put(AnalyticsParam.BLOCKCHAIN, network.name)
             put(AnalyticsParam.ERROR_CODE, errorCode)
             put(AnalyticsParam.ERROR_DESCRIPTION, errorMessage)
-            accountDerivation?.let { put(AnalyticsParam.ACCOUNT_DERIVATION, it.toString()) }
+            accountDerivation?.let { put(ACCOUNT_DERIVATION, it.toString()) }
         },
     ), OtelIncludedEvent {
 
@@ -205,9 +205,9 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Signature Request Received with Failed",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to rawRequest.dAppMetaData.name,
-            AnalyticsParam.DAPP_URL to rawRequest.dAppMetaData.url,
-            AnalyticsParam.METHOD_NAME to rawRequest.request.method,
+            DAPP_NAME to rawRequest.dAppMetaData.name,
+            DAPP_URL to rawRequest.dAppMetaData.url,
+            METHOD_NAME to rawRequest.request.method,
             AnalyticsParam.BLOCKCHAIN to blockchain,
             AnalyticsParam.ERROR_CODE to errorCode,
             AnalyticsParam.ERROR_DESCRIPTION to errorMessage,
@@ -219,9 +219,9 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Solana Multi Transaction Failure",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to rawRequest.dAppMetaData.name,
-            AnalyticsParam.DAPP_URL to rawRequest.dAppMetaData.url,
-            AnalyticsParam.METHOD_NAME to rawRequest.request.method,
+            DAPP_NAME to rawRequest.dAppMetaData.name,
+            DAPP_URL to rawRequest.dAppMetaData.url,
+            METHOD_NAME to rawRequest.request.method,
         ),
     )
 
@@ -230,7 +230,7 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Button - Sign",
         params = mapOf(
-            AnalyticsParam.METHOD_NAME to rawRequest.request.method,
+            METHOD_NAME to rawRequest.request.method,
         ),
     )
 
@@ -239,7 +239,7 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Button - Cancel",
         params = mapOf(
-            AnalyticsParam.TYPE to type.type,
+            TYPE to type.type,
         ),
     ) {
         enum class Type(val type: String) {
@@ -257,8 +257,8 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Button - Disconnect",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to session.sdkModel.appMetaData.name,
-            AnalyticsParam.DAPP_URL to session.sdkModel.appMetaData.url,
+            DAPP_NAME to session.sdkModel.appMetaData.name,
+            DAPP_URL to session.sdkModel.appMetaData.url,
         ),
     )
 
@@ -269,13 +269,13 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Notice - Security Alert",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to dAppMetaData.name,
-            AnalyticsParam.DAPP_URL to dAppMetaData.url,
+            DAPP_NAME to dAppMetaData.name,
+            DAPP_URL to dAppMetaData.url,
             AnalyticsParam.SOURCE to when (source) {
                 Source.Domain -> "Domain"
                 Source.SmartContract -> "Smart Contract"
             },
-            AnalyticsParam.TYPE to securityStatus.toAnalyticVerificationStatus(),
+            TYPE to securityStatus.toAnalyticVerificationStatus(),
         ),
     ) {
         enum class Source { Domain, SmartContract }
@@ -286,7 +286,7 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Solana Large Transaction",
         params = mapOf(
-            AnalyticsParam.DAPP_NAME to dappName,
+            DAPP_NAME to dappName,
         ),
     )
 
@@ -295,7 +295,7 @@ sealed class WcAnalyticEvents(
     ) : WcAnalyticEvents(
         event = "Solana Large Transaction Status",
         params = mapOf(
-            AnalyticsParam.STATUS to status.value,
+            STATUS to status.value,
         ),
     ) {
         enum class Status(val value: String) {
@@ -326,3 +326,9 @@ fun CheckDAppResult.toAnalyticVerificationStatus(): String = when (this) {
 }.status
 
 private const val EMULATION_STATUS = "Emulation Status"
+private const val TYPE = "Type"
+private const val DAPP_NAME = "DApp Name"
+private const val DAPP_URL = "DApp Url"
+private const val METHOD_NAME = "Method Name"
+private const val STATUS = "Status"
+private const val ACCOUNT_DERIVATION = "Account Derivation"

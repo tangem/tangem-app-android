@@ -78,7 +78,7 @@ internal sealed class CustomTokenAnalyticsEvent(
     class Address(isValid: Boolean, source: ManageTokensSource) : CustomTokenAnalyticsEvent(
         event = "Custom Token Address",
         params = mapOf(
-            AnalyticsParam.Key.VALIDATION to Validation.from(isValid),
+            VALIDATION to Validation.from(isValid),
             AnalyticsParam.Key.SOURCE to source.analyticsName,
         ),
     )
@@ -105,3 +105,4 @@ internal sealed class CustomTokenAnalyticsEvent(
 }
 
 private const val DERIVATION = "Derivation"
+private const val VALIDATION = "Validation"

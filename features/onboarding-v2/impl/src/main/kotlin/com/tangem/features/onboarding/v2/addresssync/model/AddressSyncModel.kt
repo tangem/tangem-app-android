@@ -15,6 +15,7 @@ import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.settings.CanUseBiometryUseCase
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.settings.ShouldShowAskBiometryUseCase
@@ -194,16 +195,29 @@ internal class AddressSyncModel @Inject constructor(
                 false
             },
             ifRight = { outcome ->
-                when (outcome) {
-                    DerivationOutcome.DERIVED -> true
+                when (outcome.derivation) {
+                    DerivationOutcome.DERIVED -> outcome.registration == null || ensureLinked(outcome.registration)
+                    DerivationOutcome.NOTHING_MISSING -> ensureLinked(outcome.registration)
                     DerivationOutcome.NOTHING_DERIVED -> {
                         uiMessageSender.send(Dialogs.wrongWalletTapped())
                         false
                     }
-                    DerivationOutcome.NOTHING_MISSING -> isLinked() || linkWallet()
                 }
             },
         )
+    }
+
+    private suspend fun ensureLinked(registration: ColdWalletRegistrationOutcome?): Boolean {
+        return when (registration) {
+            ColdWalletRegistrationOutcome.Registered -> true
+            is ColdWalletRegistrationOutcome.Failed -> isLinked() || run {
+                showSyncFailed(message = "Unable to register the wallet: ${registration.reason}")
+                false
+            }
+            ColdWalletRegistrationOutcome.Skipped,
+            null,
+            -> isLinked() || linkWallet()
+        }
     }
 
     private fun handleDerivationError(throwable: Throwable) {
@@ -252,7 +266,7 @@ internal class AddressSyncModel @Inject constructor(
         secondActionBuilder = {
             EventMessageAction(
                 title = resourceReference(R.string.common_later),
-                onClick = { state.value = AddressSyncState.Exit },
+                onClick = { nextScreen(AddressSyncIntent.Next(step = AddressSyncStep.SUCCESS)) },
             )
         },
     )
