@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
+import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.feed.components.v2.MarketDataRouteFactory
@@ -25,11 +26,17 @@ internal class FeedForYouModel @Inject constructor(
     private val marketDataRouteFactory: MarketDataRouteFactory,
 ) : Model(), ForYouComponent.ForYouModelCallbacks {
 
-    override fun onTokenClick(userWalletId: UserWalletId, currency: CryptoCurrency, selectedPeriodId: String?) {
+    override fun onTokenClick(
+        userWalletId: UserWalletId,
+        currency: CryptoCurrency,
+        selectedPeriodId: String?,
+        selectedAccountIds: Set<AccountId>?,
+    ) {
         router.push(
             route = FeedRoute.TokenSummary(
                 token = FeedRoute.TokenSummary.Token.Portfolio(cryptoCurrency = currency),
                 selectedTokenPeriodId = selectedPeriodId,
+                selectedAccountIds = selectedAccountIds,
             ),
         )
     }

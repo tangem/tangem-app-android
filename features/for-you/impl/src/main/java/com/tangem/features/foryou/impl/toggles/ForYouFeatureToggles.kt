@@ -16,6 +16,12 @@ internal interface ForYouFeatureToggles {
     val isTokenSummaryButtonEnabled: Boolean
 
     val isEarnOpportunitiesChartEnabled: Boolean
+
+    /**
+     * "Go to swap" on the token outlook narrows the holdings down to the accounts selected in Portfolio review and
+     * to the ones available for swap.
+     */
+    val isSwapTokenFilterEnabled: Boolean
 }
 
 internal class DefaultForYouFeatureToggles @Inject constructor(
@@ -33,4 +39,7 @@ internal class DefaultForYouFeatureToggles @Inject constructor(
 
     override val isEarnOpportunitiesChartEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED)
+
+    override val isSwapTokenFilterEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19866_FOR_YOU_SWAP_TOKEN_FILTER_ENABLED)
 }

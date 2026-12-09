@@ -8,6 +8,7 @@ import com.tangem.common.ui.markets.tokenselector.TokenSelectorEntry
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -21,11 +22,7 @@ import com.tangem.features.foryou.TokenSummaryComponent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
-import io.mockk.clearMocks
-import io.mockk.coEvery
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
+import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -36,11 +33,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.*
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
@@ -201,6 +194,64 @@ internal class SwapHoldingsDelegateTest {
                 // Assert — the chooser must not list the locked wallet's holding next to the reachable one
                 val expected = SwapHoldingsState.Resolved(holdings = listOf(holding(WALLET_ID, loadedEthereum)))
                 assertThat(delegate.state.value).isEqualTo(expected)
+            }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AccountFilter {
+
+        @BeforeEach
+        fun givenTwoWalletsHoldingTheToken() {
+            givenWallets(WALLET_ID, OTHER_WALLET_ID)
+            givenPortfolios(
+                WALLET_ID to listOf(loadedEthereum),
+                OTHER_WALLET_ID to listOf(loadedEthereum),
+            )
+            givenSwapReason(ScenarioUnavailabilityReason.None, walletId = OTHER_WALLET_ID)
+        }
+
+        @Test
+        fun `GIVEN no account filter WHEN resolved THEN holdings of every account are offered`() = runTest {
+            // Arrange
+            val delegate = createDelegate(accountIds = null)
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            val expected = SwapHoldingsState.Resolved(
+                holdings = listOf(holding(WALLET_ID, loadedEthereum), holding(OTHER_WALLET_ID, loadedEthereum)),
+            )
+            assertThat(delegate.state.value).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN one account selected WHEN resolved THEN only its holding is offered`() = runTest {
+            // Arrange
+            val delegate = createDelegate(accountIds = setOf(portfolio(OTHER_WALLET_ID).account.accountId))
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            val expected = SwapHoldingsState.Resolved(holdings = listOf(holding(OTHER_WALLET_ID, loadedEthereum)))
+            assertThat(delegate.state.value).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN the selected account does not hold the token WHEN resolved THEN the token reads as not held`() =
+            runTest {
+                // Arrange
+                val otherAccountId = MockAccounts.createAccount(derivationIndex = 2, userWalletId = WALLET_ID).accountId
+                val delegate = createDelegate(accountIds = setOf(otherAccountId))
+
+                // Act
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(delegate.state.value).isEqualTo(SwapHoldingsState.NotHeld)
+                verify(exactly = 0) { getCryptoCurrencyActionsUseCase(any(), any(), any()) }
             }
     }
 
@@ -475,6 +526,7 @@ internal class SwapHoldingsDelegateTest {
      */
     private fun TestScope.createDelegate(
         token: TokenSummaryComponent.Token = marketToken(ethereum),
+        accountIds: Set<AccountId>? = null,
     ): SwapHoldingsDelegate {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val dispatchers = TestingCoroutineDispatcherProvider(
@@ -492,6 +544,7 @@ internal class SwapHoldingsDelegateTest {
             dispatchers = dispatchers,
             modelScope = CoroutineScope(testDispatcher).also(delegateScopes::add),
             token = token,
+            accountIds = accountIds,
         )
     }
 

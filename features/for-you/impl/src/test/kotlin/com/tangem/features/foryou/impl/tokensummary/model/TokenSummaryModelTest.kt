@@ -1,9 +1,9 @@
 package com.tangem.features.foryou.impl.tokensummary.model
 
+import android.text.format.DateFormat
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
-import android.text.format.DateFormat
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
@@ -13,16 +13,16 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.ds2.segmentedcontrol.TangemSegmentedControl
-import com.tangem.domain.markets.FetchCoinIndicatorsUseCase
-import com.tangem.domain.markets.GetCoinIndicatorsUpdatesUseCase
+import com.tangem.core.navigation.Router
 import com.tangem.core.ui.components.marketprice.PriceChangeType
+import com.tangem.core.ui.ds2.segmentedcontrol.TangemSegmentedControl
+import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
-import com.tangem.domain.markets.GetTokenFullQuotesUseCase
-import com.tangem.domain.markets.TokenQuotes
+import com.tangem.domain.markets.*
+import com.tangem.domain.markets.CoinIndicators.Reading.Timeframe
+import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -32,29 +32,14 @@ import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManag
 import com.tangem.features.foryou.TokenOutlookVariantSupplier
 import com.tangem.features.foryou.TokenSummaryComponent
 import com.tangem.features.foryou.impl.analytics.ForYouAnalyticsEvent
-import com.tangem.features.foryou.impl.tokensummary.entity.BottomButtonUM
-import com.tangem.features.foryou.impl.tokensummary.entity.IndicatorType
-import com.tangem.features.foryou.impl.tokensummary.entity.PeriodPickerUM
-import com.tangem.features.foryou.impl.tokensummary.entity.TokenIndicatorUM
-import com.tangem.domain.markets.CoinIndicators.Reading.Timeframe
-import com.tangem.features.foryou.impl.tokensummary.entity.TokenSentimentUM
-import com.tangem.features.foryou.impl.tokensummary.model.converter.TokenSentimentConverter
-import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryBottomSheetConfig
-import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryUm
 import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
-import com.tangem.domain.markets.CoinIndicators
+import com.tangem.features.foryou.impl.tokensummary.entity.*
+import com.tangem.features.foryou.impl.tokensummary.model.converter.TokenSentimentConverter
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.test.mock.MockAccounts
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
-import io.mockk.clearMocks
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
-import io.mockk.verify
+import io.mockk.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -90,6 +75,7 @@ internal class TokenSummaryModelTest {
     private val forYouFeatureToggles: ForYouFeatureToggles = mockk {
         every { isTokenOutlookStatesEnabled } returns false
         every { isTokenSummaryButtonEnabled } returns false
+        every { isSwapTokenFilterEnabled } returns false
     }
 
     // Real, never-written channels: the model only collects them, so nothing has to be emitted.
@@ -104,7 +90,7 @@ internal class TokenSummaryModelTest {
 
     private val swapHoldingsState = MutableStateFlow<SwapHoldingsState>(SwapHoldingsState.Loading)
     private val swapHoldingsDelegateFactory: SwapHoldingsDelegate.Factory = mockk {
-        every { create(any(), any()) } returns mockk { every { state } returns swapHoldingsState }
+        every { create(any(), any(), any()) } returns mockk { every { state } returns swapHoldingsState }
     }
 
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase = mockk()
@@ -118,12 +104,13 @@ internal class TokenSummaryModelTest {
 
     @BeforeEach
     fun setup() {
-        clearMocks(analyticsEventHandler, router, answers = false)
+        clearMocks(analyticsEventHandler, router, messageSender, answers = false)
         marketDataClicks.clear()
         dismissCount = 0
         every { forYouFeatureToggles.isTokenSummaryButtonEnabled } returns false
         swapHoldingsState.value = SwapHoldingsState.Loading
         every { forYouFeatureToggles.isTokenOutlookStatesEnabled } returns false
+        every { forYouFeatureToggles.isSwapTokenFilterEnabled } returns false
         coEvery { fetchCoinIndicatorsUseCase(any(), any()) } returns Unit.right()
         mockkStatic(DateFormat::class)
         every { DateFormat.getBestDateTimePattern(any(), any()) } returns "MMM d"
@@ -429,7 +416,7 @@ internal class TokenSummaryModelTest {
                             CoinIndicators.Reading(
                                 type = CoinIndicators.Reading.Type.RSI,
                                 name = "RSI",
-                                timeframe = CoinIndicators.Reading.Timeframe.WEEK,
+                                timeframe = Timeframe.WEEK,
                                 value = BigDecimal("55"),
                                 signal = CoinIndicators.Reading.Signal.NEUTRAL,
                                 updatedAt = null,
@@ -760,6 +747,136 @@ internal class TokenSummaryModelTest {
     }
 
     @Nested
+    inner class SwapTokenFilter {
+
+        private val unavailableReason = ScenarioUnavailabilityReason.TokenNoQuotes(cryptoCurrencyName = "Ethereum")
+        private val selectedAccountIds = setOf(
+            MockAccounts.createAccount(derivationIndex = 1, userWalletId = OTHER_WALLET_ID).accountId,
+        )
+
+        @Test
+        fun `GIVEN filter toggle on WHEN model created THEN holdings are narrowed down to the selected accounts`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isSwapTokenFilterEnabled } returns true
+
+                // Act
+                createModel(
+                    testScope = this,
+                    token = portfolioToken(ethereum),
+                    selectedAccountIds = selectedAccountIds,
+                )
+
+                // Assert
+                verify(exactly = 1) {
+                    swapHoldingsDelegateFactory.create(any(), portfolioToken(ethereum), selectedAccountIds)
+                }
+            }
+
+        @Test
+        fun `GIVEN filter toggle off WHEN model created THEN holdings are not narrowed down to any account`() =
+            runTest {
+                // Act
+                createModel(
+                    testScope = this,
+                    token = portfolioToken(ethereum),
+                    selectedAccountIds = selectedAccountIds,
+                )
+
+                // Assert
+                verify(exactly = 1) { swapHoldingsDelegateFactory.create(any(), portfolioToken(ethereum), null) }
+            }
+
+        @Test
+        fun `GIVEN filter toggle on and only one holding available WHEN go to swap clicked THEN swap opens from it`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isSwapTokenFilterEnabled } returns true
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                swapHoldingsState.value = SwapHoldingsState.Resolved(
+                    holdings = listOf(holding(WALLET_ID, unavailableReason), holding(OTHER_WALLET_ID)),
+                )
+                advanceUntilIdle()
+
+                // Act
+                model.clickBottomButton()
+
+                // Assert
+                val expected = SwapFeatureEntry(
+                    userWalletId = OTHER_WALLET_ID,
+                    fromCryptoCurrency = ethereum,
+                    screenSource = AnalyticsParam.ScreensSources.ForYou.value,
+                )
+                verify(exactly = 1) { router.push(route = expected, onComplete = any()) }
+            }
+
+        @Test
+        fun `GIVEN filter toggle off and only one holding available WHEN go to swap clicked THEN chooser opens`() =
+            runTest {
+                // Arrange
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                val activated = mutableListOf<TokenSummaryBottomSheetConfig?>()
+                model.bottomSheetNavigation.subscribe { event -> activated += event.transformer(null) }
+                val holdings = listOf(holding(WALLET_ID, unavailableReason), holding(OTHER_WALLET_ID))
+                swapHoldingsState.value = SwapHoldingsState.Resolved(holdings = holdings)
+                advanceUntilIdle()
+
+                // Act
+                model.clickBottomButton()
+
+                // Assert
+                assertThat(activated).containsExactly(TokenSummaryBottomSheetConfig.SwapChooser)
+                assertThat(model.swapHoldings.value).isEqualTo(holdings)
+                verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            }
+
+        @Test
+        fun `GIVEN filter toggle on and several holdings available WHEN go to swap clicked THEN chooser lists only them`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isSwapTokenFilterEnabled } returns true
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                val activated = mutableListOf<TokenSummaryBottomSheetConfig?>()
+                model.bottomSheetNavigation.subscribe { event -> activated += event.transformer(null) }
+                val available = listOf(holding(WALLET_ID), holding(OTHER_WALLET_ID))
+                swapHoldingsState.value = SwapHoldingsState.Resolved(
+                    holdings = available + holding(WALLET_ID, unavailableReason),
+                )
+                advanceUntilIdle()
+
+                // Act
+                model.clickBottomButton()
+
+                // Assert
+                assertThat(activated).containsExactly(TokenSummaryBottomSheetConfig.SwapChooser)
+                assertThat(model.swapHoldings.value).isEqualTo(available)
+                verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            }
+
+        @Test
+        fun `GIVEN filter toggle on and no holding available WHEN go to swap clicked THEN unavailability is explained`() =
+            runTest {
+                // Arrange
+                every { forYouFeatureToggles.isSwapTokenFilterEnabled } returns true
+                val model = createModel(testScope = this, token = portfolioToken(ethereum))
+                val activated = mutableListOf<TokenSummaryBottomSheetConfig?>()
+                model.bottomSheetNavigation.subscribe { event -> activated += event.transformer(null) }
+                swapHoldingsState.value = SwapHoldingsState.Resolved(
+                    holdings = listOf(holding(WALLET_ID, unavailableReason), holding(OTHER_WALLET_ID, unavailableReason)),
+                )
+                advanceUntilIdle()
+
+                // Act
+                model.clickBottomButton()
+
+                // Assert
+                verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
+                assertThat(activated).isEmpty()
+                verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+            }
+    }
+
+    @Nested
     inner class OutlookInfo {
 
         @Test
@@ -798,9 +915,12 @@ internal class TokenSummaryModelTest {
         tangemIconUrl = "",
     )
 
-    private fun holding(): SwapHolding {
-        val wallet = MockUserWalletFactory.create().copy(walletId = WALLET_ID)
-        val account = MockAccounts.createAccount(derivationIndex = 1, userWalletId = WALLET_ID)
+    private fun holding(
+        walletId: UserWalletId = WALLET_ID,
+        reason: ScenarioUnavailabilityReason = ScenarioUnavailabilityReason.None,
+    ): SwapHolding {
+        val wallet = MockUserWalletFactory.create().copy(walletId = walletId)
+        val account = MockAccounts.createAccount(derivationIndex = 1, userWalletId = walletId)
         val portfolio = mockk<AccountStatus.Personal> { every { this@mockk.account } returns account }
 
         return SwapHolding(
@@ -821,7 +941,7 @@ internal class TokenSummaryModelTest {
                     ),
                 ),
             ),
-            unavailabilityReason = ScenarioUnavailabilityReason.None,
+            unavailabilityReason = reason,
         )
     }
 
@@ -829,6 +949,7 @@ internal class TokenSummaryModelTest {
         testScope: TestScope,
         token: TokenSummaryComponent.Token,
         selectedPeriodId: String? = null,
+        selectedAccountIds: Set<AccountId>? = null,
     ): TokenSummaryModel {
         val testDispatcher = StandardTestDispatcher(testScope.testScheduler)
 
@@ -837,6 +958,7 @@ internal class TokenSummaryModelTest {
                 TokenSummaryComponent.Params(
                     token = token,
                     selectedTokenPeriodId = selectedPeriodId,
+                    selectedAccountIds = selectedAccountIds,
                     callbacks = object : TokenSummaryComponent.TokenSummaryModelCallbacks {
                         override fun onDismiss() {
                             dismissCount++
@@ -871,6 +993,7 @@ internal class TokenSummaryModelTest {
 
     private companion object {
         val WALLET_ID = UserWalletId("01")
+        val OTHER_WALLET_ID = UserWalletId("02")
         val QUOTES = TokenQuotes(
             currentPrice = BigDecimal("2000"),
             h24ChangePercent = BigDecimal("1.5"),

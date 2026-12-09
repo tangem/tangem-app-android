@@ -3,14 +3,20 @@ package com.tangem.features.foryou
 import com.tangem.core.decompose.factory.ComponentFactory
 import com.tangem.core.ui.decompose.ComposableModularBottomSheetContentComponent
 import com.tangem.domain.markets.TokenMarketInfo
+import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.currency.CryptoCurrency
 import kotlinx.serialization.Serializable
 
 interface TokenSummaryComponent : ComposableModularBottomSheetContentComponent {
 
+    /**
+     * @property selectedAccountIds accounts the swap from the summary token is narrowed down to; `null` — every
+     * account holding the token
+     */
     data class Params(
         val token: Token,
         val selectedTokenPeriodId: String? = null,
+        val selectedAccountIds: Set<AccountId>? = null,
         val callbacks: TokenSummaryModelCallbacks,
     )
 
