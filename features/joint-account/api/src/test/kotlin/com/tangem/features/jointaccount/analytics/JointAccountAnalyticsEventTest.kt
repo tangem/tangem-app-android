@@ -1,7 +1,6 @@
 package com.tangem.features.jointaccount.analytics
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.OtelMetric
 import com.tangem.core.remote.response.ApiResponseError
@@ -50,8 +49,8 @@ internal class JointAccountAnalyticsEventTest {
                 "Members Count" to "3",
                 "Threshold" to "2",
                 "Threshold Reached" to "Yes",
-                AnalyticsParam.BLOCKCHAIN to "Polygon",
-                AnalyticsParam.TOKEN_PARAM to "POL",
+                "Blockchain" to "Polygon",
+                "Token" to "POL",
             ),
         )
     }
@@ -142,8 +141,8 @@ internal class JointAccountAnalyticsEventTest {
     )
 
     private fun params(errorCode: String?): Map<String, String> = buildMap {
-        put(AnalyticsParam.SOURCE, "Sign")
-        errorCode?.let { put(AnalyticsParam.ERROR_CODE, it) }
+        put("Source", "Sign")
+        errorCode?.let { put("Error Code", it) }
         put("Error Message", HTTP_MESSAGE)
     }
 
