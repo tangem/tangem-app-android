@@ -3,9 +3,11 @@ package com.tangem.lib.auth.devicekey.internal
 import android.security.keystore.KeyGenParameterSpec
 import arrow.core.None
 import com.google.common.truth.Truth.assertThat
+import com.tangem.lib.auth.devicekey.DeviceKeyManager
 import com.tangem.lib.auth.devicekey.DeviceKeySigningException
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import com.tangem.utils.coroutines.runSuspendCatching
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -13,6 +15,7 @@ import io.mockk.mockkConstructor
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -25,6 +28,11 @@ import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.cert.Certificate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DefaultDeviceKeyManagerTest {
@@ -108,22 +116,22 @@ class DefaultDeviceKeyManagerTest {
         every { cert.publicKey } returns publicKey
         every { keyStore.getCertificate(KEY_ALIAS) } returns cert
 
-        val result = manager.getPublicKeyRawPoint()
+        val result = manager.withKey { it.getPublicKeyRawPoint() }
 
-        assertThat(result.getOrNull()).isEqualTo(rawPoint)
+        assertThat(result).isEqualTo(rawPoint)
     }
 
     @Test
-    fun `getPublicKeyRawPoint returns None when certificate not found`() = runTest {
+    fun `getPublicKeyRawPoint throws when certificate not found`() = runTest {
         every { keyStore.getCertificate(KEY_ALIAS) } returns null
 
-        val result = manager.getPublicKeyRawPoint()
+        val error = runSuspendCatching { manager.withKey { it.getPublicKeyRawPoint() } }.exceptionOrNull()
 
-        assertThat(result).isEqualTo(None)
+        assertThat(error).isInstanceOf(IllegalStateException::class.java)
     }
 
     @Test
-    fun `getPublicKeyRawPoint returns None when point prefix is not uncompressed`() = runTest {
+    fun `getPublicKeyRawPoint throws when point prefix is not uncompressed`() = runTest {
         val rawPoint = ByteArray(65) { (it + 1).toByte() }.apply { this[0] = 0x02 }
         val x509Header = ByteArray(26) { 0x30 }
         val encoded = x509Header + rawPoint
@@ -135,9 +143,9 @@ class DefaultDeviceKeyManagerTest {
         every { cert.publicKey } returns publicKey
         every { keyStore.getCertificate(KEY_ALIAS) } returns cert
 
-        val result = manager.getPublicKeyRawPoint()
+        val error = runSuspendCatching { manager.withKey { it.getPublicKeyRawPoint() } }.exceptionOrNull()
 
-        assertThat(result).isEqualTo(None)
+        assertThat(error).isInstanceOf(IllegalStateException::class.java)
     }
 
     @Test
@@ -157,7 +165,7 @@ class DefaultDeviceKeyManagerTest {
 
         mockkSignatureGetInstance(javaSig)
 
-        val result = manager.sign(data)
+        val result = manager.withKey { it.sign(data) }
 
         assertThat(result).hasLength(64)
         assertThat(result.copyOfRange(0, 32)).isEqualTo(r)
@@ -191,7 +199,7 @@ class DefaultDeviceKeyManagerTest {
         every { keyStore.getKey(KEY_ALIAS, null) } returns null
 
         val exception = assertThrows<DeviceKeySigningException> {
-            manager.sign("data".toByteArray())
+            manager.withKey { it.sign("data".toByteArray()) }
         }
         assertThat(exception.message).contains("Device key not found")
     }
@@ -207,7 +215,7 @@ class DefaultDeviceKeyManagerTest {
         mockkSignatureGetInstance(javaSig)
 
         val exception = assertThrows<DeviceKeySigningException> {
-            manager.sign("data".toByteArray())
+            manager.withKey { it.sign("data".toByteArray()) }
         }
         assertThat(exception.message).isEqualTo("Signing failed")
         assertThat(exception.cause).isInstanceOf(RuntimeException::class.java)
@@ -415,6 +423,49 @@ class DefaultDeviceKeyManagerTest {
         verify(exactly = 0) { keyStore.deleteEntry(any()) }
     }
 
+    @ParameterizedTest
+    @MethodSource("provideKeyReaderModels")
+    fun `GIVEN call using key of older version WHEN completeMigration THEN deletes it after the call`(
+        model: KeyReaderModel,
+    ) {
+        // Arrange
+        every { keyStore.containsAlias(LEGACY_KEY_ALIAS) } returns true
+        every { keyStore.containsAlias(KEY_ALIAS) } returns true
+        val readStarted = CountDownLatch(1)
+        val finishRead = CountDownLatch(1)
+        val legacyKeyRead = AtomicBoolean(false)
+        fun <T> pausedRead(value: T): T {
+            readStarted.countDown()
+            check(finishRead.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            legacyKeyRead.set(true)
+            return value
+        }
+        val legacyKey = mockk<PrivateKey>()
+        val legacyCertificate = certificateOf(ByteArray(26) { 0x30 } + ByteArray(65) { 0x04 })
+        every { keyStore.getKey(LEGACY_KEY_ALIAS, null) } answers { pausedRead(legacyKey) }
+        every { keyStore.getCertificate(LEGACY_KEY_ALIAS) } answers { pausedRead(legacyCertificate) }
+        val deletedDuringRead = AtomicBoolean(false)
+        every { keyStore.deleteEntry(LEGACY_KEY_ALIAS) } answers { deletedDuringRead.set(!legacyKeyRead.get()) }
+        val javaSig = mockk<java.security.Signature>(relaxed = true)
+        every { javaSig.sign() } returns buildDer(ByteArray(32) { 0x01 }, ByteArray(32) { 0x02 })
+        mockkSignatureGetInstance(javaSig)
+        val readResult = AtomicReference<Result<Any?>>()
+        val reader = thread { readResult.set(runCatching { runBlocking { model.read(manager) } }) }
+        check(readStarted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+        // Act
+        val migration = thread { runBlocking { manager.completeMigration() } }
+        migration.awaitParkedOrFinished()
+        finishRead.countDown()
+        reader.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
+        migration.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
+
+        // Assert
+        assertThat(readResult.get().getOrNull()).isNotNull()
+        assertThat(deletedDuringRead.get()).isFalse()
+        verify(exactly = 1) { keyStore.deleteEntry(LEGACY_KEY_ALIAS) }
+    }
+
     private fun provideTestModels() = listOf(
         MigrationRequiredModel(
             name = "no key of an older version",
@@ -441,6 +492,22 @@ class DefaultDeviceKeyManagerTest {
         PendingMigrationModel(name = "only older key", hasLegacyKey = true, hasMigrationKey = false, expected = false),
         PendingMigrationModel(name = "only new key", hasLegacyKey = false, hasMigrationKey = true, expected = false),
     )
+
+    private fun provideKeyReaderModels() = listOf(
+        KeyReaderModel(name = "withKey") { manager ->
+            manager.withKey { key -> key.getPublicKeyRawPoint() to key.sign("data".toByteArray()) }
+        },
+        KeyReaderModel(name = "signDer") { manager -> manager.signDer("data".toByteArray()) },
+        KeyReaderModel(name = "getPublicKeyEncoded") { manager -> manager.getPublicKeyEncoded().getOrNull() },
+    )
+
+    private fun Thread.awaitParkedOrFinished() {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS)
+        while (state != Thread.State.WAITING && state != Thread.State.TERMINATED) {
+            check(System.nanoTime() < deadline) { "Thread neither parked nor finished" }
+            Thread.sleep(1)
+        }
+    }
 
     private fun mockKeyGeneration(spec: KeyGenParameterSpec): KeyPairGenerator {
         mockkConstructor(KeyGenParameterSpec.Builder::class)
@@ -498,8 +565,13 @@ class DefaultDeviceKeyManagerTest {
         override fun toString(): String = name
     }
 
+    class KeyReaderModel(val name: String, val read: suspend (DeviceKeyManager) -> Any?) {
+        override fun toString(): String = name
+    }
+
     private companion object {
         const val KEY_ALIAS = "tangem_device_tee_key"
         const val LEGACY_KEY_ALIAS = "tangem_device_key"
+        const val TIMEOUT_SECONDS = 5L
     }
 }

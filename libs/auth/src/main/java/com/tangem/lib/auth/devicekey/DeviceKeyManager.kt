@@ -24,19 +24,11 @@ interface DeviceKeyManager {
     suspend fun getPublicKeyEncoded(): Option<ByteArray>
 
     /**
-     * Raw uncompressed EC point (0x04 || x || y, 65 bytes) of the device public key. Use this to
-     * build the DPoP proof JWK, where the `x` / `y` coordinates are sliced out directly.
-     * @return the raw point, or [arrow.core.None] if it cannot be read.
+     * Runs [block] with the device key in use. The public key [block] reads and the signatures it makes come from one
+     * key: [completeMigration] waits for [block] to return before it swaps the key.
+     * @throws DeviceKeySigningException if the key manager is disabled
      */
-    suspend fun getPublicKeyRawPoint(): Option<ByteArray>
-
-    /**
-     * Signs [data] with SHA256withECDSA and returns the signature as raw 64-byte `r || s`
-     * (each component zero-padded to 32 bytes) — the form JOSE/JWS (ES256) expects. Use this for
-     * the DPoP proof.
-     * @throws DeviceKeySigningException if signing fails
-     */
-    suspend fun sign(data: ByteArray): ByteArray
+    suspend fun <T> withKey(block: (DeviceKey) -> T): T
 
     /**
      * Signs [data] with SHA256withECDSA and returns the signature in ASN.1 **DER** form
