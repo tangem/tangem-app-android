@@ -3,6 +3,7 @@ package com.tangem.domain.transaction.usecase.gasless
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.ApprovalERC20TokenCallData
+import com.tangem.blockchain.blockchains.ethereum.tokenmethods.WrappedNativeWithdrawCallData
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.smartcontract.CompiledSmartContractCallData
@@ -110,6 +111,23 @@ internal class CreateAndSendEvmGaslessDestinationAddressTest {
         assertThrows<IllegalStateException> {
             CreateAndSendEvmGaslessTransactionUseCase.getDestinationAddress(txData)
         }
+    }
+
+    @Test
+    fun `GIVEN unwrap without contract address WHEN getDestinationAddress THEN returns wrapped token`() {
+        // Arrange — a vault instant withdrawal unwraps the paid-out wrapped coin; the step carries no token amount
+        val wrappedToken = "0xweth"
+        val txData = uncompiled(
+            destinationAddress = wrappedToken,
+            extras = EthereumTransactionExtras(callData = WrappedNativeWithdrawCallData(mockk(relaxed = true))),
+            contractAddress = null,
+        )
+
+        // Act
+        val to = CreateAndSendEvmGaslessTransactionUseCase.getDestinationAddress(txData)
+
+        // Assert
+        assertThat(to).isEqualTo(wrappedToken)
     }
 
     @ParameterizedTest
