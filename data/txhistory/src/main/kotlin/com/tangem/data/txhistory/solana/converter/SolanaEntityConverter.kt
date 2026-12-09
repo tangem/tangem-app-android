@@ -78,9 +78,18 @@ internal fun SolanaAddressTransaction.toRows(blockchain: String, address: String
                 postBalance = meta.postBalances?.getOrNull(position),
             )
         },
-        instructions = toInstructionEntities(blockchain, address, signature, message, meta),
-        tokenBalances = meta.preTokenBalances.orEmpty().map { it.toEntity(blockchain, address, signature, false) } +
-            meta.postTokenBalances.orEmpty().map { it.toEntity(blockchain, address, signature, true) },
+        instructions = toInstructionEntities(
+            blockchain = blockchain,
+            address = address,
+            signature = signature,
+            message = message,
+            meta = meta,
+        ),
+        tokenBalances = meta.preTokenBalances.orEmpty().map {
+            it.toEntity(blockchain = blockchain, address = address, signature = signature, isPost = false)
+        } + meta.postTokenBalances.orEmpty().map {
+            it.toEntity(blockchain = blockchain, address = address, signature = signature, isPost = true)
+        },
     )
 }
 
@@ -102,11 +111,23 @@ private fun toInstructionEntities(
     meta: SolanaAddressTransaction.Meta,
 ): List<SolanaInstructionEntity> {
     val topLevel = message.instructions.mapIndexed { index, instruction ->
-        instruction.toEntity(blockchain, address, signature, index, SolanaInstructionEntity.TOP_LEVEL)
+        instruction.toEntity(
+            blockchain = blockchain,
+            address = address,
+            signature = signature,
+            instructionIndex = index,
+            innerIndex = SolanaInstructionEntity.TOP_LEVEL,
+        )
     }
     val inner = meta.innerInstructions.orEmpty().flatMap { group ->
         group.instructions.mapIndexed { innerIndex, instruction ->
-            instruction.toEntity(blockchain, address, signature, group.index, innerIndex)
+            instruction.toEntity(
+                blockchain = blockchain,
+                address = address,
+                signature = signature,
+                instructionIndex = group.index,
+                innerIndex = innerIndex,
+            )
         }
     }
 

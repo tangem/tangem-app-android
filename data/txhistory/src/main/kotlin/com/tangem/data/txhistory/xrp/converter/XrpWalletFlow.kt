@@ -106,9 +106,9 @@ internal class XrpWalletFlow private constructor(
                     sum + (line.balanceAfter - line.balanceBefore).multiply(BigDecimal(sign))
                 }
 
-                IssuedChange(currency, issuer, amount, counterparty = null)
+                IssuedChange(currency = currency, issuer = issuer, amount = amount, counterparty = null)
                     .takeIf { amount.signum() != 0 }
-                    ?.let { it.copy(counterparty = counterpartyOf(address, isOutgoing = amount.signum() < 0)) }
+                    ?.copy(counterparty = counterpartyOf(address, isOutgoing = amount.signum() < 0))
             }
 
         /** What a payment names: the recipient of what left the account, the sender of what came to it */

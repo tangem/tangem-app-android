@@ -217,9 +217,25 @@ internal class DefaultEtherscanHistoryRepository @Inject constructor(
     }
 
     private suspend fun readRows(target: Target, fromBlock: Long, toBlock: Long) = EtherscanTransactionConverter.Rows(
-        normal = dao.getNormalTxs(target.chainId, target.address, fromBlock, toBlock),
-        token = dao.getTokenTxs(target.chainId, target.address, target.contractAddresses, fromBlock, toBlock),
-        internal = dao.getInternalTxs(target.chainId, target.address, fromBlock, toBlock),
+        normal = dao.getNormalTxs(
+            chainId = target.chainId,
+            address = target.address,
+            fromBlock = fromBlock,
+            toBlock = toBlock,
+        ),
+        token = dao.getTokenTxs(
+            chainId = target.chainId,
+            address = target.address,
+            contractAddresses = target.contractAddresses,
+            fromBlock = fromBlock,
+            toBlock = toBlock,
+        ),
+        internal = dao.getInternalTxs(
+            chainId = target.chainId,
+            address = target.address,
+            fromBlock = fromBlock,
+            toBlock = toBlock,
+        ),
     )
 
     private companion object {

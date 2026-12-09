@@ -24,7 +24,7 @@ internal const val TRON_CLAIM_REWARDS_CONTRACT = "WithdrawBalanceContract"
  * (staking, the delegation of resources, a vote) move none, though BlockBook shows the staked amount as an output to
  * the account itself.
  */
-internal val BlockBookTransaction.Tron.sendsCoin: Boolean
+internal val BlockBookTransaction.Tron.isSendingCoin: Boolean
     get() = contractType == null || contractType == "TransferContract" || contractType == "TriggerSmartContract"
 
 /**

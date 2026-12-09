@@ -141,7 +141,14 @@ internal class SolanaWalletFlow private constructor(
                 solChangeWithoutRent = solChangeWithoutFee + rent,
                 solCounterparty = solCounterparty(steps, address, solChangeWithoutFee + rent),
                 tokenChanges = tx.tokenChanges(address).map { change ->
-                    change.copy(counterparty = tokenCounterparty(steps, tokenAccounts, address, change))
+                    change.copy(
+                        counterparty = tokenCounterparty(
+                            steps = steps,
+                            tokenAccounts = tokenAccounts,
+                            address = address,
+                            change = change,
+                        ),
+                    )
                 },
                 steps = steps,
             )
@@ -176,7 +183,8 @@ internal class SolanaWalletFlow private constructor(
                     }
                     val decimals = entries.firstNotNullOfOrNull { (balance, _) -> balance.decimals } ?: 0
 
-                    TokenChange(mint, decimals, amount, counterparty = null).takeIf { amount.signum() != 0 }
+                    TokenChange(mint = mint, decimals = decimals, amount = amount, counterparty = null)
+                        .takeIf { amount.signum() != 0 }
                 }
         }
 

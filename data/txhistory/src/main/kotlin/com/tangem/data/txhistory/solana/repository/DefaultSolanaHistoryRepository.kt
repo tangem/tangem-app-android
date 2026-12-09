@@ -74,11 +74,11 @@ internal class DefaultSolanaHistoryRepository @Inject constructor(
             store(rows)
             dao.upsertLoadState(state)
         }
-        val storedTransactions = rows.map {
+        val storedTransactions = rows.map { row ->
             SolanaLoadedTransaction(
-                signature = it.tx.signature,
-                slot = it.tx.slot,
-                timestampSeconds = it.tx.blockTimeSeconds,
+                signature = row.tx.signature,
+                slot = row.tx.slot,
+                timestampSeconds = row.tx.blockTimeSeconds,
             )
         }
 
@@ -169,10 +169,30 @@ internal class DefaultSolanaHistoryRepository @Inject constructor(
         val address = query.address
 
         return SolanaTransactionConverter.Rows(
-            transactions = dao.getTransactions(blockchain, address, fromSlot, toSlot),
-            accounts = dao.getAccounts(blockchain, address, fromSlot, toSlot),
-            instructions = dao.getInstructions(blockchain, address, fromSlot, toSlot),
-            tokenBalances = dao.getTokenBalances(blockchain, address, fromSlot, toSlot),
+            transactions = dao.getTransactions(
+                blockchain = blockchain,
+                address = address,
+                fromSlot = fromSlot,
+                toSlot = toSlot,
+            ),
+            accounts = dao.getAccounts(
+                blockchain = blockchain,
+                address = address,
+                fromSlot = fromSlot,
+                toSlot = toSlot,
+            ),
+            instructions = dao.getInstructions(
+                blockchain = blockchain,
+                address = address,
+                fromSlot = fromSlot,
+                toSlot = toSlot,
+            ),
+            tokenBalances = dao.getTokenBalances(
+                blockchain = blockchain,
+                address = address,
+                fromSlot = fromSlot,
+                toSlot = toSlot,
+            ),
         )
     }
 

@@ -81,11 +81,11 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
             store(rows)
             dao.upsertLoadState(state)
         }
-        val storedTransactions = rows.map {
+        val storedTransactions = rows.map { row ->
             BlockBookLoadedTransaction(
-                txid = it.tx.txid,
-                blockHeight = it.tx.blockHeight,
-                timestampSeconds = it.tx.blockTimeSeconds,
+                txid = row.tx.txid,
+                blockHeight = row.tx.blockHeight,
+                timestampSeconds = row.tx.blockTimeSeconds,
             )
         }
 
@@ -178,12 +178,42 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
         val address = target.address
 
         return BlockBookTransactionConverter.Rows(
-            transactions = dao.getTransactions(blockchain, address, fromBlock, toBlock),
-            inputs = dao.getInputs(blockchain, address, fromBlock, toBlock),
-            outputs = dao.getOutputs(blockchain, address, fromBlock, toBlock),
-            tokenTransfers = dao.getTokenTransfers(blockchain, address, fromBlock, toBlock),
-            internalTransfers = dao.getInternalTransfers(blockchain, address, fromBlock, toBlock),
-            votes = dao.getTronVotes(blockchain, address, fromBlock, toBlock),
+            transactions = dao.getTransactions(
+                blockchain = blockchain,
+                address = address,
+                fromBlock = fromBlock,
+                toBlock = toBlock,
+            ),
+            inputs = dao.getInputs(
+                blockchain = blockchain,
+                address = address,
+                fromBlock = fromBlock,
+                toBlock = toBlock,
+            ),
+            outputs = dao.getOutputs(
+                blockchain = blockchain,
+                address = address,
+                fromBlock = fromBlock,
+                toBlock = toBlock,
+            ),
+            tokenTransfers = dao.getTokenTransfers(
+                blockchain = blockchain,
+                address = address,
+                fromBlock = fromBlock,
+                toBlock = toBlock,
+            ),
+            internalTransfers = dao.getInternalTransfers(
+                blockchain = blockchain,
+                address = address,
+                fromBlock = fromBlock,
+                toBlock = toBlock,
+            ),
+            votes = dao.getTronVotes(
+                blockchain = blockchain,
+                address = address,
+                fromBlock = fromBlock,
+                toBlock = toBlock,
+            ),
         )
     }
 

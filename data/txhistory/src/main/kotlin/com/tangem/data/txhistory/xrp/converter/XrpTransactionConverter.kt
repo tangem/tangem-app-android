@@ -75,8 +75,20 @@ internal class XrpTransactionConverter(
         val current = if (kind == XrpLedgerNode.Kind.Created) new else final
 
         return when (entryType) {
-            ACCOUNT_ROOT -> accountRoot(kind, current, new, previous, final)
-            RIPPLE_STATE -> rippleState(kind, current, new, previous, final)
+            ACCOUNT_ROOT -> accountRoot(
+                kind = kind,
+                current = current,
+                new = new,
+                previous = previous,
+                final = final,
+            )
+            RIPPLE_STATE -> rippleState(
+                kind = kind,
+                current = current,
+                new = new,
+                previous = previous,
+                final = final,
+            )
             OFFER -> current.text(ACCOUNT)?.let { XrpLedgerNode.Offer(kind, it) }
             else -> null
         }
@@ -100,7 +112,7 @@ internal class XrpTransactionConverter(
             }
         }
 
-        return XrpLedgerNode.AccountRoot(kind, account, balanceBefore = before, balanceAfter = after)
+        return XrpLedgerNode.AccountRoot(kind = kind, account = account, balanceBefore = before, balanceAfter = after)
     }
 
     private fun rippleState(

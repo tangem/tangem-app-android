@@ -66,11 +66,11 @@ internal class DefaultXrpHistoryRepository @Inject constructor(
             store(rows)
             dao.upsertLoadState(state)
         }
-        val storedTransactions = rows.map {
+        val storedTransactions = rows.map { row ->
             XrpLoadedTransaction(
-                hash = it.tx.hash,
-                ledgerIndex = it.tx.ledgerIndex,
-                timestampSeconds = it.tx.dateRippleSeconds?.plus(RIPPLE_EPOCH_OFFSET_SECONDS),
+                hash = row.tx.hash,
+                ledgerIndex = row.tx.ledgerIndex,
+                timestampSeconds = row.tx.dateRippleSeconds?.plus(RIPPLE_EPOCH_OFFSET_SECONDS),
             )
         }
 
@@ -159,8 +159,18 @@ internal class DefaultXrpHistoryRepository @Inject constructor(
         val address = query.address
 
         return XrpTransactionConverter.Rows(
-            transactions = dao.getTransactions(blockchain, address, fromLedger, toLedger),
-            nodes = dao.getNodes(blockchain, address, fromLedger, toLedger),
+            transactions = dao.getTransactions(
+                blockchain = blockchain,
+                address = address,
+                fromLedger = fromLedger,
+                toLedger = toLedger,
+            ),
+            nodes = dao.getNodes(
+                blockchain = blockchain,
+                address = address,
+                fromLedger = fromLedger,
+                toLedger = toLedger,
+            ),
         )
     }
 

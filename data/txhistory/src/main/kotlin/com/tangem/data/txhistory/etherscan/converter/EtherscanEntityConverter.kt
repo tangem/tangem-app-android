@@ -115,9 +115,9 @@ internal fun List<EtherscanInternalTransaction>.toInternalTxEntities(
     address: String,
 ): List<EtherscanInternalTxEntity> {
     val positions = mutableMapOf<String, Int>()
-    return mapNotNullReportingSkipped(list = "txlistinternal") {
-        val hash = it.txHash
-        it.toInternalTxEntity(
+    return mapNotNullReportingSkipped(list = "txlistinternal") { record ->
+        val hash = record.txHash
+        record.toInternalTxEntity(
             chainId = chainId,
             address = address,
             position = if (hash == null) 0 else positions.nextPosition(hash),
@@ -126,7 +126,11 @@ internal fun List<EtherscanInternalTransaction>.toInternalTxEntities(
 }
 
 /** Every record takes a place, one the converter then drops included, so a record keeps its place from load to load */
-private fun MutableMap<String, Int>.nextPosition(hash: String): Int = merge(hash, 1, Int::plus)!! - 1
+private fun MutableMap<String, Int>.nextPosition(hash: String): Int {
+    val position = getOrDefault(hash, 0)
+    this[hash] = position + 1
+    return position
+}
 
 private inline fun <T, R> List<T>.mapNotNullReportingSkipped(list: String, transform: (T) -> R?): List<R> {
     val entities = mapNotNull(transform)

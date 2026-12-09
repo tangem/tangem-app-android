@@ -31,12 +31,12 @@ internal data class BlockBookUtxoFlow(
     /** The address signed the transaction: some input is its own */
     val isOutgoing: Boolean get() = ownInputsCount > 0
 
+    /** What the address paid, `null` when it did not sign the transaction or did not fund all of it */
+    val paidFee: BigDecimal? get() = fee.takeIf { isOutgoing && areAllInputsOwn }
+
     /** What went to other addresses: the own inputs less what came back to the address and less the fee it paid */
     val sent: BigDecimal
         get() = (ownIn - ownOut - paidFee.orZero()).max(BigDecimal.ZERO)
-
-    /** What the address paid, `null` when it did not sign the transaction or did not fund all of it */
-    val paidFee: BigDecimal? get() = fee.takeIf { isOutgoing && areAllInputsOwn }
 
     companion object {
 

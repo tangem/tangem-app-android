@@ -103,7 +103,13 @@ internal class EtherscanTransactionConverter(
                 confirmations = confirmations,
             ),
             fee = if (isOutgoing) {
-                EtherscanFieldConverter.toPaidFee(gasUsed, gasPrice, l1FeesPaid, fee, coinDecimals)
+                EtherscanFieldConverter.toPaidFee(
+                    gasUsed = gasUsed,
+                    gasPrice = gasPrice,
+                    l1FeesPaid = l1FeesPaid,
+                    fee = fee,
+                    decimals = coinDecimals,
+                )
             } else {
                 null
             },
