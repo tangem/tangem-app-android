@@ -55,11 +55,14 @@ import com.tangem.features.tangempay.tariffPlanState
 import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 import java.math.BigDecimal
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
 import com.tangem.features.tangempay.card.closure.TangemPayCardCloseCoordinator
 import com.tangem.features.tangempay.card.closure.TangemPayClosedCard
 import com.tangem.features.tangempay.card.closure.TangemPayNoMailAppCard
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineLoader
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToGoogleWalletController
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToGoogleWalletController.Entry as GoogleWalletEntry
 import com.tangem.features.tangempay.details.impl.R
@@ -107,6 +110,13 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
     private val observeCashbackSummaryUseCase: ObserveCashbackSummaryUseCase = mockk()
     private val closedCardsFlow = MutableSharedFlow<TangemPayClosedCard>()
     private val noMailAppCardsFlow = MutableSharedFlow<TangemPayNoMailAppCard>()
+    private val deliveryLinesFlow = MutableStateFlow<Map<String, TextReference>>(emptyMap())
+    private val deliveryLineLoader: TangemPayDeliveryLineLoader = mockk {
+        every { observe(any()) } returns deliveryLinesFlow
+    }
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk {
+        every { isPlasticDeliveryDateEnabled } returns true
+    }
     private val closeCoordinator: TangemPayCardCloseCoordinator = mockk {
         every { closedCards } returns closedCardsFlow
         every { noMailAppCards } returns noMailAppCardsFlow
@@ -532,8 +542,10 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         private val issuedDeliveringCard = firstCard.copy(state = TangemPayCardState.Delivering)
 
         @BeforeEach
-        fun resetAnalytics() {
+        fun setUp() {
             clearMocks(analytics, answers = false)
+            deliveryLinesFlow.value = emptyMap()
+            every { tangemPayFeatureToggles.isPlasticDeliveryDateEnabled } returns true
         }
 
         @Test
@@ -564,6 +576,57 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
 
                 // Assert
                 assertThat(pageModel.uiState.value.delivery).isInstanceOf(TangemPayCardDeliveryUM.OnItsWay::class.java)
+            }
+
+        @Test
+        fun `GIVEN delivery line not loaded WHEN actual status emitted THEN OnItsWay description is loading`() =
+            runTest {
+                // Arrange
+                every { loadedStatus.cards } returns listOf(issuedDeliveringCard, secondCard)
+                val pageModel = createModel().destroyAfterTest()
+
+                // Act
+                statusFlow.emit(paymentStatus)
+                runCurrent()
+
+                // Assert
+                val delivery = pageModel.uiState.value.delivery as TangemPayCardDeliveryUM.OnItsWay
+                assertThat(delivery.description).isEqualTo(TangemPayDeliveryLineUM.Loading)
+            }
+
+        @Test
+        fun `GIVEN delivery date toggle off WHEN actual status emitted THEN OnItsWay has no description`() =
+            runTest {
+                // Arrange
+                every { tangemPayFeatureToggles.isPlasticDeliveryDateEnabled } returns false
+                every { loadedStatus.cards } returns listOf(issuedDeliveringCard, secondCard)
+                val pageModel = createModel().destroyAfterTest()
+
+                // Act
+                statusFlow.emit(paymentStatus)
+                runCurrent()
+
+                // Assert
+                val delivery = pageModel.uiState.value.delivery as TangemPayCardDeliveryUM.OnItsWay
+                assertThat(delivery.description).isNull()
+            }
+
+        @Test
+        fun `GIVEN delivery line loaded WHEN actual status emitted THEN OnItsWay shows the line of the card`() =
+            runTest {
+                // Arrange
+                every { loadedStatus.cards } returns listOf(issuedDeliveringCard, secondCard)
+                val pageModel = createModel().destroyAfterTest()
+                statusFlow.emit(paymentStatus)
+                runCurrent()
+
+                // Act
+                deliveryLinesFlow.value = mapOf(issuedDeliveringCard.id to DELIVERY_LINE)
+                runCurrent()
+
+                // Assert
+                val delivery = pageModel.uiState.value.delivery as TangemPayCardDeliveryUM.OnItsWay
+                assertThat(delivery.description).isEqualTo(TangemPayDeliveryLineUM.Text(DELIVERY_LINE))
             }
 
         @Test
@@ -1405,10 +1468,13 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         paySupportRouting = PaySupportRouting(),
         observeCashbackSummaryUseCase = observeCashbackSummaryUseCase,
         googleWalletControllerFactory = googleWalletControllerFactory,
+        deliveryLineLoader = deliveryLineLoader,
+        tangemPayFeatureToggles = tangemPayFeatureToggles,
     )
 
     private companion object {
         const val PRODUCT_INSTANCE_ID = "pi_account"
+        val DELIVERY_LINE = resourceReference(R.string.tangempay_card_delivery_usual_time)
 
         val BANK_CREDENTIALS = bankCredentials()
         val PAY_MAIN_ROUTE = TangemPayAccountDetailsInnerRoute.AccountDetails

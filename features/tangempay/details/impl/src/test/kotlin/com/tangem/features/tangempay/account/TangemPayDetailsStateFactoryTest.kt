@@ -29,6 +29,7 @@ import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.tangempay.TangemPayCardType
 import com.tangem.features.tangempay.addFundsButton
 import com.tangem.features.tangempay.awaitingDepositOrder
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.customerTariffPlan
 import com.tangem.features.tangempay.recurringFee
 import com.tangem.features.tangempay.tariffPlan
@@ -845,6 +846,27 @@ internal class TangemPayDetailsStateFactoryTest {
         // Assert
         verify(exactly = 1) { intents.onActivateCardClick("plastic") }
         verify(exactly = 0) { intents.onCardClick(any()) }
+    }
+
+    @Test
+    fun `GIVEN exactly one delivering card WHEN getLoadedState THEN banner keeps the card id and activation description`() {
+        // Arrange
+        val status = loadedStatus(
+            statusCards = listOf(
+                activeUnfrozenCard,
+                tangemPayCard(id = "plastic", state = TangemPayCardState.Delivering),
+            ),
+        )
+
+        // Act
+        val banner = factory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
+
+        // Assert
+        val delivering = banner as CardsProgressBannerUM.Delivering
+        assertThat(delivering.cardId).isEqualTo("plastic")
+        assertThat(delivering.description).isEqualTo(
+            TangemPayDeliveryLineUM.Text(resourceReference(R.string.tangempay_card_delivery_banner_description)),
+        )
     }
 
     @Test

@@ -78,6 +78,7 @@ import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.account.cashback.TangemPayCashbackController
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.components.TangemPayDetailsContainerComponent
 import com.tangem.features.tangempay.customerTariffPlan
 import com.tangem.features.tangempay.details.impl.R
@@ -716,6 +717,71 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
                 analytics.send(ofType<TangemPayAnalyticsEvents.Plastic.CardInTransitBannerShowed>())
             }
             model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN delivery date toggle off WHEN delivering card loaded THEN banner keeps the activation description`() =
+            runTest {
+                // Arrange
+                val statusFlow = flowOf(paymentStatus(loadedStatus(cardState = TangemPayCardState.Delivering)))
+
+                // Act
+                val model = createModel(
+                    testScope = this,
+                    statusFlow = statusFlow,
+                    deliveryLines = flowOf(mapOf("card_1" to DELIVERY_LINE)),
+                )
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.deliveringBannerDescription()).isEqualTo(
+                    TangemPayDeliveryLineUM.Text(resourceReference(R.string.tangempay_card_delivery_banner_description)),
+                )
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN delivery date toggle on and line not loaded WHEN delivering card loaded THEN banner description is loading`() =
+            runTest {
+                // Arrange
+                val statusFlow = flowOf(paymentStatus(loadedStatus(cardState = TangemPayCardState.Delivering)))
+
+                // Act
+                val model = createModel(
+                    testScope = this,
+                    statusFlow = statusFlow,
+                    isPlasticDeliveryDateEnabled = true,
+                )
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.deliveringBannerDescription()).isEqualTo(TangemPayDeliveryLineUM.Loading)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN delivery date toggle on and line loaded WHEN delivering card loaded THEN banner shows the line`() =
+            runTest {
+                // Arrange
+                val statusFlow = flowOf(paymentStatus(loadedStatus(cardState = TangemPayCardState.Delivering)))
+
+                // Act
+                val model = createModel(
+                    testScope = this,
+                    statusFlow = statusFlow,
+                    isPlasticDeliveryDateEnabled = true,
+                    deliveryLines = flowOf(mapOf("card_1" to DELIVERY_LINE)),
+                )
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.deliveringBannerDescription()).isEqualTo(TangemPayDeliveryLineUM.Text(DELIVERY_LINE))
+                model.onDestroy()
+            }
+
+        private fun TangemPayDetailsModel.deliveringBannerDescription(): TangemPayDeliveryLineUM {
+            val banner = uiState.value.balanceBlockState.cardsBlockState?.progressBanner
+            return (banner as CardsProgressBannerUM.Delivering).description
         }
 
         @Test
@@ -1462,6 +1528,8 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         isBalanceHidden: Boolean = false,
         isOpenedFromKycPush: Boolean = false,
         isBankDetailsScreenLoadingEnabled: Boolean = false,
+        isPlasticDeliveryDateEnabled: Boolean = false,
+        deliveryLines: Flow<Map<String, TextReference>> = flowOf(emptyMap()),
     ): TangemPayDetailsModel {
         val initialStatus = paymentStatus(
             value = statusValue ?: loadedStatus(
@@ -1508,13 +1576,19 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             tangemPayCurrencyFactory = mockk(relaxed = true),
             tangemPayFeatureToggles = featureToggles(
                 isBankDetailsScreenLoadingEnabled = isBankDetailsScreenLoadingEnabled,
+                isPlasticDeliveryDateEnabled = isPlasticDeliveryDateEnabled,
             ),
             kycAdditionalInfoPopupStore = kycAdditionalInfoPopupStore,
+            deliveryLineLoader = mockk { every { observe(any()) } returns deliveryLines },
         ).destroyAfterTest()
     }
 
-    private fun featureToggles(isBankDetailsScreenLoadingEnabled: Boolean): TangemPayFeatureToggles = mockk {
+    private fun featureToggles(
+        isBankDetailsScreenLoadingEnabled: Boolean,
+        isPlasticDeliveryDateEnabled: Boolean,
+    ): TangemPayFeatureToggles = mockk {
         every { this@mockk.isBankDetailsScreenLoadingEnabled } returns isBankDetailsScreenLoadingEnabled
+        every { this@mockk.isPlasticDeliveryDateEnabled } returns isPlasticDeliveryDateEnabled
     }
 
     private fun bankOfframpOrder(id: String = "order-1"): Order = Order(
@@ -1650,6 +1724,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
     private companion object {
         const val PRODUCT_INSTANCE_ID = "pi_account"
+        val DELIVERY_LINE = resourceReference(R.string.tangempay_card_delivery_usual_time)
         val ADDITIONAL_INFO_ORIGIN = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null)
 
         val DEEPLINK_PLAN_STATE: TangemPayTariffPlanState = tariffPlanState()

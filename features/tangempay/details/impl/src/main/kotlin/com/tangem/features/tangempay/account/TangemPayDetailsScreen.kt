@@ -60,6 +60,7 @@ import com.tangem.core.ui.test.BaseActionButtonsBlockTestTags
 import com.tangem.core.ui.test.NotificationTestTags
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.core.ui.test.TokenDetailsTopBarTestTags
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.common.PayContextMenuButton
 import com.tangem.features.tangempay.common.PayMenuButton
 import com.tangem.features.tangempay.common.TangemPayActionButton
@@ -281,7 +282,8 @@ private fun LazyListScope.progressBannerItem(progressBanner: CardsProgressBanner
                         .padding(horizontal = 16.dp)
                         .testTag(TangemPayTestTags.DELIVERY_BANNER),
                     showGlowRing = false,
-                    description = resourceReference(R.string.tangempay_card_delivery_banner_description),
+                    description = (progressBanner.description as? TangemPayDeliveryLineUM.Text)?.text,
+                    isDescriptionLoading = progressBanner.description is TangemPayDeliveryLineUM.Loading,
                     secondaryButton = TangemMessageBanner.Button(
                         text = resourceReference(R.string.tangempay_card_delivery_got_card_button),
                         onClick = progressBanner.onActivateClick,
