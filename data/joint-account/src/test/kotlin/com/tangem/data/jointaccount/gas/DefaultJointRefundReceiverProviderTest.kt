@@ -31,7 +31,7 @@ internal class DefaultJointRefundReceiverProviderTest {
     )
 
     @BeforeEach
-    fun resetMocks() {
+    fun resetMocks() = runTest {
         clearMocks(jointAccountApi, apiConfigsManager)
         provider.invalidate()
         setEnvironment(ApiEnvironment.PROD)

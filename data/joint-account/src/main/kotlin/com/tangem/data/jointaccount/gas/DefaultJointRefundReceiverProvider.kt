@@ -39,9 +39,8 @@ internal class DefaultJointRefundReceiverProvider @Inject constructor(
         address
     }
 
-    override fun invalidate() {
-        remembered.value = null
-    }
+    // Under the lock, so a read still on its way cannot remember the address again after it is forgotten
+    override suspend fun invalidate() = mutex.withLock { remembered.value = null }
 
     private class Remembered(val environment: ApiEnvironment, val address: String)
 }

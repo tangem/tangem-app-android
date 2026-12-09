@@ -10,5 +10,5 @@ interface JointRefundReceiverProvider {
     suspend fun refundReceiver(): String
 
     /** Forgets the remembered address, so the next [refundReceiver] asks the backend again */
-    fun invalidate()
+    suspend fun invalidate()
 }
