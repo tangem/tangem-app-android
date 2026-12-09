@@ -379,6 +379,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     private fun provideGeneralFailureModels() = listOf(
         GeneralFailureModel(failure = PreviewFailure.General, onRetryClick = callbacks.onRetryClick),
         GeneralFailureModel(failure = PreviewFailure.TransferOutcomeUnknown, onRetryClick = null),
+        GeneralFailureModel(failure = PreviewFailure.UnpayableOrder, onRetryClick = null),
     )
 
     internal data class GeneralFailureModel(val failure: PreviewFailure, val onRetryClick: (() -> Unit)?)

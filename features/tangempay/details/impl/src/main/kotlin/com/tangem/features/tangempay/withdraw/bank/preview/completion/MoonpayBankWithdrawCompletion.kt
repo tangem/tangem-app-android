@@ -99,7 +99,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         }
         if (!order.isPayableWith(request.token)) {
             logger.e("MoonPay payout order ${order.id} gave ${order.depositAddress}, not an address of its network")
-            onState(CompletionState.Failed(PreviewFailure.General))
+            onState(CompletionState.Failed(PreviewFailure.UnpayableOrder))
             return
         }
         val bankAccountId = order.bankAccountId

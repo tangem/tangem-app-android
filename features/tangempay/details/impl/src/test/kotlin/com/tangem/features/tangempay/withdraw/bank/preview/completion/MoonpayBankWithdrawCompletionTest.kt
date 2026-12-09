@@ -1029,7 +1029,7 @@ internal class MoonpayBankWithdrawCompletionTest {
             }
 
         @Test
-        fun `GIVEN deposit address is not an EVM address WHEN complete THEN nothing signed or reported`() = runTest {
+        fun `GIVEN deposit address is not an EVM address WHEN complete THEN unpayable and nothing signed`() = runTest {
             // Arrange
             stubStartOrder(runningOrder(OrderPollingState.Loaded(order(depositAddress = SANDBOX_DEPOSIT_ADDRESS))))
             val completion = createCompletion()
@@ -1041,7 +1041,7 @@ internal class MoonpayBankWithdrawCompletionTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(states).containsExactly(CompletionState.Failed(PreviewFailure.General))
+            assertThat(states).containsExactly(CompletionState.Failed(PreviewFailure.UnpayableOrder))
             coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
             coVerify(exactly = 0) { orderRepository.reportBankOfframpTransferSent(any(), any(), any()) }
             assertThat(attemptStore.attempts).isEmpty()
