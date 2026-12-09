@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasSetTextAction as withSetTextAction
 import androidx.compose.ui.test.hasTestTag as withTestTag
 
 enum class TangemPayBankWithdrawField {
+    Clabe,
     AccountNumber,
     RoutingNumber,
     FirstName,
@@ -65,6 +66,12 @@ class TangemPayBankWithdrawFormPageObject(semanticsProvider: SemanticsNodeIntera
         hasAnyAncestor(withTestTag(TangemPayTestTags.bankWithdrawFormField(field.name)))
         hasText(text)
         useUnmergedTree = true
+    }
+
+    fun clabeSuggestion(text: String): KNode = child {
+        hasText(text)
+        hasClickAction()
+        hasAnyAncestor(withTestTag(TangemPayTestTags.BANK_WITHDRAW_FORM_SCREEN))
     }
 
     fun valueOf(field: TangemPayBankWithdrawField, value: String): KNode = child {
