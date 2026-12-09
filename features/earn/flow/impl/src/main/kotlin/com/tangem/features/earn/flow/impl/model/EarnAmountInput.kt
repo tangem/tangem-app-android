@@ -38,7 +38,7 @@ internal class EarnAmountInput(private val clickIntents: AmountScreenClickIntent
             cryptoCurrencyStatus = status,
             maxEnterAmount = EnterAmountBoundary(amount = max, fiatRate = status.value.fiatRate),
             iconStateConverter = iconStateConverter,
-            isBalanceHidden = false,
+            isBalanceHidden = state.isBalanceHidden,
             accountTitleUM = state.source ?: AccountTitleUM.Text(TextReference.EMPTY),
         ).convert(AmountParameters(title = TextReference.EMPTY, value = ""))
     }
@@ -138,10 +138,24 @@ internal class EarnAmountInput(private val clickIntents: AmountScreenClickIntent
     fun withInitial(state: EarnFlowState): EarnFlowState =
         initial(state)?.let { withPendingShare(state.copy(amountState = it)) } ?: state
 
-    /** The minimum joins the field validation from now on, so the field shows the error right away. */
-    fun withMinimum(state: EarnFlowState, min: BigDecimal): EarnFlowState {
-        val withMinimum = state.copy(minAmount = min)
-        return withMinimum.copy(amountState = revalidate(withMinimum) ?: state.amountState)
+    /**
+     * The minimum joins the field validation from now on, so the field shows the error right away. It is priced at
+     * [pricedAt], the fee it was prepared with: a fee that has dropped since then drops it at once.
+     */
+    fun withMinimum(state: EarnFlowState, min: BigDecimal, pricedAt: BigDecimal?): EarnFlowState {
+        val withMinimum = state.copy(minAmount = min, minAmountFee = pricedAt)
+        val validated = withMinimum.copy(amountState = revalidate(withMinimum) ?: state.amountState)
+        val currentFee = state.feeSelection?.fee?.amount?.value ?: return validated
+        return withFee(validated, currentFee)
+    }
+
+    /** A higher fee keeps the minimum as a floor; the session checks the real one again when it prepares */
+    fun withFee(state: EarnFlowState, fee: BigDecimal?): EarnFlowState {
+        val pricedAt = state.minAmountFee
+        val isMinimumOutdated = state.minAmount != null && (pricedAt == null || fee == null || fee < pricedAt)
+        if (!isMinimumOutdated) return state
+        val withoutMinimum = state.copy(minAmount = null, minAmountFee = null)
+        return withoutMinimum.copy(amountState = revalidate(withoutMinimum) ?: state.amountState)
     }
 
     private fun EarnFlowState.minBoundary(): EnterAmountBoundary? =

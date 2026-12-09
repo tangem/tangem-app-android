@@ -35,7 +35,6 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.ui)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     // endregion
 
     // region Project - Common

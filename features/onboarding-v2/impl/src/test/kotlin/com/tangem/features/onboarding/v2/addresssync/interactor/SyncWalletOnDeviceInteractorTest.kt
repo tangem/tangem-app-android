@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
@@ -13,6 +14,7 @@ import com.tangem.domain.tangempay.model.WalletKeysAndTangemPayData
 import com.tangem.domain.tangempay.usecase.IsTangemPaySyncRequiredUseCase
 import com.tangem.domain.tangempay.usecase.StoreTangemPayInitialDataUseCase
 import com.tangem.domain.wallets.usecase.DerivationOutcome
+import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor.WalletSyncOutcome
 import com.tangem.domain.wallets.usecase.DeriveCurrencyAndOwnerKeysUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
@@ -152,20 +154,38 @@ internal class SyncWalletOnDeviceInteractorTest {
     inner class SyncWithoutTangemPay {
 
         @ParameterizedTest
-        @EnumSource(DerivationOutcome::class)
-        fun `GIVEN Tangem Pay needs no sync WHEN invoke THEN keys are synced the usual way`(
-            outcome: DerivationOutcome,
+        @EnumSource(ColdWalletRegistrationOutcomeType::class)
+        fun `GIVEN Tangem Pay needs no sync WHEN invoke THEN keys are derived on the card with the registration outcome`(
+            type: ColdWalletRegistrationOutcomeType,
         ) = runTest {
             // Arrange
             coEvery { isTangemPaySyncRequiredUseCase(WALLET_ID) } returns Either.Right(false)
-            coEvery { deriveCurrencyAndOwnerKeysUseCase(WALLET_ID, CURRENCIES) } returns Either.Right(outcome)
+            coEvery { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, false) } returns
+                Either.Right(WalletKeysAndTangemPayData(DERIVED_KEYS, tangemPay = null, registration = type.outcome))
 
             // Act
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(outcome))
-            coVerify(exactly = 0) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(any(), any()) }
+            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, type.outcome)))
+            coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) }
+            coVerify(exactly = 0) { storeTangemPayInitialDataUseCase(any(), any()) }
+            coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN nothing to derive AND Tangem Pay needs no sync WHEN invoke THEN the card is not tapped`() = runTest {
+            // Arrange
+            coEvery { isTangemPaySyncRequiredUseCase(WALLET_ID) } returns Either.Right(false)
+            coEvery { deriveCurrencyAndOwnerKeysUseCase.getMissingDerivations(WALLET_ID, CURRENCIES) } returns
+                Either.Right(mapOf(SEED_KEY to emptyList()))
+
+            // Act
+            val actual = interactor(WALLET_ID, CURRENCIES)
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.NOTHING_MISSING, null)))
+            coVerify(exactly = 0) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(any(), any(), any()) }
         }
 
         @Test
@@ -179,8 +199,9 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.DERIVED))
+            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, registration = null)))
             coVerify(exactly = 0) { isTangemPaySyncRequiredUseCase(any()) }
+            coVerify(exactly = 0) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(any(), any(), any()) }
         }
 
         @Test
@@ -189,8 +210,8 @@ internal class SyncWalletOnDeviceInteractorTest {
             coEvery { deriveCurrencyAndOwnerKeysUseCase.hasMissingKeys(WALLET_ID, CURRENCIES) } returns
                 Either.Right(false)
             coEvery { isTangemPaySyncRequiredUseCase(WALLET_ID) } returns Either.Right(false)
-            coEvery { deriveCurrencyAndOwnerKeysUseCase(WALLET_ID, CURRENCIES) } returns
-                Either.Right(DerivationOutcome.NOTHING_MISSING)
+            coEvery { deriveCurrencyAndOwnerKeysUseCase.getMissingDerivations(WALLET_ID, CURRENCIES) } returns
+                Either.Right(emptyMap())
             interactor.hasSomethingToSync(WALLET_ID, CURRENCIES)
 
             // Act
@@ -209,14 +230,14 @@ internal class SyncWalletOnDeviceInteractorTest {
                 Either.Left(TangemPayApiError.Unspecified),
                 Either.Right(true),
             )
-            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData)))
+            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData), REGISTERED))
             interactor.hasSomethingToSync(WALLET_ID, CURRENCIES)
 
             // Act
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.DERIVED))
+            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
             coVerify(exactly = 2) { isTangemPaySyncRequiredUseCase(WALLET_ID) }
             coVerify(exactly = 1) { storeTangemPayInitialDataUseCase(WALLET_ID, tangemPayInitialData) }
         }
@@ -228,14 +249,14 @@ internal class SyncWalletOnDeviceInteractorTest {
         @Test
         fun `GIVEN keys and Tangem Pay produced WHEN invoke THEN both are stored in one tap`() = runTest {
             // Arrange
-            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData)))
+            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData), REGISTERED))
 
             // Act
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.DERIVED))
-            coVerify(exactly = 1) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS) }
+            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            coVerify(exactly = 1) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, true) }
             coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) }
             coVerify(exactly = 1) { storeTangemPayInitialDataUseCase(WALLET_ID, tangemPayInitialData) }
             coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase(any(), any()) }
@@ -244,13 +265,13 @@ internal class SyncWalletOnDeviceInteractorTest {
         @Test
         fun `GIVEN Tangem Pay fails in the tap WHEN invoke THEN keys are stored AND sync succeeds`() = runTest {
             // Arrange
-            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Left(IllegalStateException("backend"))))
+            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Left(IllegalStateException("backend")), REGISTERED))
 
             // Act
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.DERIVED))
+            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
             coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) }
             coVerify(exactly = 0) { storeTangemPayInitialDataUseCase(any(), any()) }
         }
@@ -264,7 +285,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.DERIVED))
+            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
             coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(any(), any()) }
         }
 
@@ -278,21 +299,21 @@ internal class SyncWalletOnDeviceInteractorTest {
                 val actual = interactor(WALLET_ID, CURRENCIES)
 
                 // Assert
-                assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.NOTHING_MISSING))
+                assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.NOTHING_MISSING, REGISTERED)))
                 coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(any(), any()) }
             }
 
         private fun stubTapWithoutKeys(tangemPay: Either<Throwable, TangemPayInitialData>) {
             coEvery { deriveCurrencyAndOwnerKeysUseCase.getMissingDerivations(WALLET_ID, CURRENCIES) } returns
                 Either.Right(emptyMap())
-            coEvery { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, emptyMap()) } returns
-                Either.Right(WalletKeysAndTangemPayData(emptyMap(), tangemPay))
+            coEvery { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, emptyMap(), true) } returns
+                Either.Right(WalletKeysAndTangemPayData(emptyMap(), tangemPay, REGISTERED))
         }
 
         @Test
         fun `GIVEN the card derived nothing AND Tangem Pay stored WHEN invoke THEN outcome is DERIVED`() = runTest {
             // Arrange
-            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData)))
+            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData), REGISTERED))
             coEvery { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) } returns
                 Either.Right(DerivationOutcome.NOTHING_DERIVED)
 
@@ -300,14 +321,14 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.DERIVED))
+            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
         }
 
         @Test
         fun `GIVEN the card derived nothing AND Tangem Pay failed WHEN invoke THEN outcome is NOTHING_DERIVED`() =
             runTest {
                 // Arrange
-                stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Left(IllegalStateException("backend"))))
+                stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Left(IllegalStateException("backend")), REGISTERED))
                 coEvery { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) } returns
                     Either.Right(DerivationOutcome.NOTHING_DERIVED)
 
@@ -315,36 +336,36 @@ internal class SyncWalletOnDeviceInteractorTest {
                 val actual = interactor(WALLET_ID, CURRENCIES)
 
                 // Assert
-                assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.NOTHING_DERIVED))
+                assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.NOTHING_DERIVED, REGISTERED)))
             }
 
         @Test
-        fun `GIVEN Tangem Pay stored WHEN invoke again THEN keys are synced the usual way`() = runTest {
+        fun `GIVEN Tangem Pay stored WHEN invoke again THEN Tangem Pay is not produced again`() = runTest {
             // Arrange
-            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData)))
-            coEvery { deriveCurrencyAndOwnerKeysUseCase(WALLET_ID, CURRENCIES) } returns
-                Either.Right(DerivationOutcome.NOTHING_MISSING)
+            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData), REGISTERED))
+            coEvery { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, false) } returns
+                Either.Right(WalletKeysAndTangemPayData(DERIVED_KEYS, tangemPay = null, registration = REGISTERED))
             interactor(WALLET_ID, CURRENCIES)
 
             // Act
-            val actual = interactor(WALLET_ID, CURRENCIES)
+            interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.NOTHING_MISSING))
-            coVerify(exactly = 1) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(any(), any()) }
+            coVerify(exactly = 1) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, true) }
+            coVerify(exactly = 1) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, false) }
         }
 
         @Test
         fun `GIVEN Tangem Pay failed WHEN invoke again THEN Tangem Pay is tried again`() = runTest {
             // Arrange
-            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Left(IllegalStateException("backend"))))
+            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Left(IllegalStateException("backend")), REGISTERED))
             interactor(WALLET_ID, CURRENCIES)
 
             // Act
             interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            coVerify(exactly = 2) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS) }
+            coVerify(exactly = 2) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, true) }
             coVerify(exactly = 1) { isTangemPaySyncRequiredUseCase(WALLET_ID) }
         }
 
@@ -352,7 +373,7 @@ internal class SyncWalletOnDeviceInteractorTest {
         fun `GIVEN storing keys fails WHEN invoke THEN error returned AND Tangem Pay still stored`() = runTest {
             // Arrange
             val error = IllegalStateException("storage")
-            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData)))
+            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData), REGISTERED))
             coEvery { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) } returns
                 Either.Left(error)
 
@@ -367,7 +388,7 @@ internal class SyncWalletOnDeviceInteractorTest {
         @Test
         fun `GIVEN storing Tangem Pay fails WHEN invoke THEN sync still succeeds`() = runTest {
             // Arrange
-            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData)))
+            stubTap(WalletKeysAndTangemPayData(DERIVED_KEYS, Either.Right(tangemPayInitialData), REGISTERED))
             coEvery { storeTangemPayInitialDataUseCase(WALLET_ID, tangemPayInitialData) } returns
                 Either.Left(IllegalStateException("storage"))
 
@@ -375,14 +396,14 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(DerivationOutcome.DERIVED))
+            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
         }
 
         @Test
         fun `GIVEN the tap fails WHEN invoke THEN error returned AND nothing stored`() = runTest {
             // Arrange
             val error = IllegalStateException("tag lost")
-            coEvery { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS) } returns
+            coEvery { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, true) } returns
                 Either.Left(error)
 
             // Act
@@ -396,8 +417,14 @@ internal class SyncWalletOnDeviceInteractorTest {
     }
 
     private fun stubTap(data: WalletKeysAndTangemPayData) {
-        coEvery { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS) } returns
+        coEvery { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, true) } returns
             Either.Right(data)
+    }
+
+    enum class ColdWalletRegistrationOutcomeType(val outcome: ColdWalletRegistrationOutcome) {
+        Registered(ColdWalletRegistrationOutcome.Registered),
+        Skipped(ColdWalletRegistrationOutcome.Skipped),
+        Failed(ColdWalletRegistrationOutcome.Failed(reason = "Test")),
     }
 
     internal data class HasSomethingToSyncModel(
@@ -412,5 +439,6 @@ internal class SyncWalletOnDeviceInteractorTest {
         val SEED_KEY = ByteArrayKey(byteArrayOf(1, 2, 3))
         val DERIVATIONS = mapOf(SEED_KEY to listOf(DerivationPath("m/44'/0'/0'/0/0")))
         val DERIVED_KEYS = mapOf(SEED_KEY to ExtendedPublicKeysMap(emptyMap()))
+        val REGISTERED = ColdWalletRegistrationOutcome.Registered
     }
 }

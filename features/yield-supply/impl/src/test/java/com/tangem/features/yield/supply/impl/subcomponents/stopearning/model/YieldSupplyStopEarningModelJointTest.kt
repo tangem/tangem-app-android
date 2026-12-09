@@ -92,6 +92,7 @@ internal class YieldSupplyStopEarningModelJointTest : YieldSupplyStopEarningMode
                 fee = capture(fee),
                 onCreated = capture(onCreated),
                 onNotCreated = capture(onNotCreated),
+                onStateMoved = any(),
             )
             } returns Unit
             val model = createModel()
@@ -141,6 +142,53 @@ internal class YieldSupplyStopEarningModelJointTest : YieldSupplyStopEarningMode
             coVerify(exactly = 1) {
                 jointRequestDelegate.notifyAboutFee(fee = tokenFee.right(), isProcessorFeeHigh = any())
             }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN the request no longer fits the Yield Mode state WHEN it is reported THEN the fee is loaded again as rebuilt`() =
+        runTest {
+            // Arrange
+            val rebuiltLoads = mutableListOf<Boolean>()
+            val onNotCreated = slot<() -> Unit>()
+            val onStateMoved = slot<() -> Unit>()
+            coEvery {
+                jointRequestDelegate.loadFee(
+                    userWalletId = userWalletId,
+                    switch = YieldSupplyJointSwitch.Disable,
+                    tokenStatus = cryptoCurrencyStatus,
+                    maxNetworkFee = BigInteger.ZERO,
+                    pickedFeeCurrencyStatus = null,
+                    isRebuilt = capture(rebuiltLoads),
+                )
+            } returns jointFee(feeCurrencyStatus = coinStatus).right()
+            every {
+                jointRequestDelegate.create(
+                    scope = any(),
+                    userWallet = userWallet,
+                    switch = YieldSupplyJointSwitch.Disable,
+                    tokenStatus = cryptoCurrencyStatus,
+                    fee = any(),
+                    onCreated = any(),
+                    onNotCreated = capture(onNotCreated),
+                    onStateMoved = capture(onStateMoved),
+                )
+            } returns Unit
+            val model = createModel()
+            advanceUntilIdle()
+            model.onClick()
+            advanceUntilIdle()
+            val loadsBefore = rebuiltLoads.toList()
+
+            // Act
+            onNotCreated.captured()
+            onStateMoved.captured()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(loadsBefore).doesNotContain(true)
+            assertThat(rebuiltLoads).isEqualTo(loadsBefore + true)
+            assertThat(model.uiState.value.isTransactionSending).isFalse()
             model.onDestroy()
         }
 

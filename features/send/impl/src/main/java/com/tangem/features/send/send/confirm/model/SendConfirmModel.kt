@@ -487,6 +487,7 @@ internal class SendConfirmModel @Inject constructor(
             }
             is JointOperationCreateError.InvalidPayload,
             is JointOperationCreateError.YieldStateReached,
+            is JointOperationCreateError.YieldStateMoved,
             -> {
                 TangemLogger.e("Unable to create the joint operation: $error")
                 alertFactory.getGenericErrorState(onFailedTxEmailClick = { onFailedTxEmailClick(error.toString()) })

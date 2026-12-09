@@ -70,6 +70,7 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
      *
      * @param maxNetworkFee the most the processor may charge for one supply, in the smallest units of the token
      * @param pickedFeeCurrencyStatus the fee currency the user picked, `null` to let the estimate choose
+     * @param isRebuilt the fee is loaded because the request of the previous one no longer fitted the Yield Mode state
      */
     suspend fun loadFee(
         userWalletId: UserWalletId,
@@ -77,6 +78,7 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
         tokenStatus: CryptoCurrencyStatus,
         maxNetworkFee: BigInteger,
         pickedFeeCurrencyStatus: CryptoCurrencyStatus?,
+        isRebuilt: Boolean = false,
     ): Either<GetFeeError, YieldSupplyJointFee> {
         return estimate(
             userWalletId = userWalletId,
@@ -85,6 +87,7 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
             maxNetworkFee = maxNetworkFee,
             pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
         )
+            .map { fee -> YieldSupplyJointFee(fee = fee, maxNetworkFee = maxNetworkFee, isRebuilt = isRebuilt) }
             .onLeft { TangemLogger.e("Unable to estimate the fee of the joint Yield Mode request: $it") }
             .mapLeft { if (pickedFeeCurrencyStatus != null) it.toPickedFeeCurrencyError() else it }
     }
@@ -106,20 +109,18 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
         tokenStatus: CryptoCurrencyStatus,
         maxNetworkFee: BigInteger,
         pickedFeeCurrencyStatus: CryptoCurrencyStatus?,
-    ): Either<GetFeeError, YieldSupplyJointFee> {
+    ): Either<GetFeeError, YieldSupplyJointOperations.Fee> {
         val owner = (tokenStatus.currency as? CryptoCurrency.Token)
             ?.let { operations.findOwner(userWalletId = userWalletId, token = it) }
             ?: return GetFeeError.DataError(IllegalStateException("The joint account is not found")).left()
 
-        return operations
-            .loadFee(
-                switch = switch,
-                owner = owner,
-                tokenStatus = tokenStatus,
-                maxNetworkFee = maxNetworkFee,
-                pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
-            )
-            .map { YieldSupplyJointFee(fee = it, maxNetworkFee = maxNetworkFee) }
+        return operations.loadFee(
+            switch = switch,
+            owner = owner,
+            tokenStatus = tokenStatus,
+            maxNetworkFee = maxNetworkFee,
+            pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
+        )
     }
 
     /**
@@ -127,6 +128,9 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
      *
 
 
+
+
+     * rebuilt once more, an alert explains the failure
      */
     @Suppress("LongParameterList")
     fun create(
@@ -137,6 +141,7 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
         fee: YieldSupplyJointFee,
         onCreated: () -> Unit,
         onNotCreated: () -> Unit,
+        onStateMoved: () -> Unit,
     ) {
         val attempt = Attempt(
             scope = scope,
@@ -144,6 +149,7 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
             currency = tokenStatus.currency,
             onCreated = onCreated,
             onNotCreated = onNotCreated,
+            onStateMoved = onStateMoved.takeUnless { fee.isRebuilt },
         )
         scope.launch {
             val token = tokenStatus.currency as? CryptoCurrency.Token
@@ -258,6 +264,10 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
                 titleRes = R.string.joint_account_send_network_changed_title,
                 messageRes = R.string.joint_account_send_network_changed_subtitle,
             )
+            is JointOperationCreateError.YieldStateMoved -> attempt.onStateMoved?.invoke() ?: run {
+                TangemLogger.e("Unable to create the rebuilt joint Yield Mode request: $error")
+                alertFactory.getGenericErrorState(onFailedTxEmailClick = { onSupportClick(attempt, error.toString()) })
+            }
             is JointOperationCreateError.CompositionMismatch -> {
                 TangemLogger.e("Unable to create the joint Yield Mode request: $error")
                 alertFactory.getJointRequestBlockedState(onSupportClick = { onSupportClick(attempt, error.toString()) })
@@ -316,13 +326,18 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
         internal val prepared: PreparedJointOperation.Creation?,
     )
 
-    /** One tap on the button of the sheet: who creates the request, and where the outcome is reported */
+    /**
+     * One tap on the button of the sheet: who creates the request, and where the outcome is reported
+     *
+     * @property onStateMoved `null` when the request was rebuilt already, so it is not rebuilt once more
+     */
     internal class Attempt(
         val scope: CoroutineScope,
         val userWallet: UserWallet,
         val currency: CryptoCurrency,
         val onCreated: () -> Unit,
         val onNotCreated: () -> Unit,
+        val onStateMoved: (() -> Unit)?,
     )
 }
 
@@ -330,10 +345,12 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
  * The fee a request of a joint account is shown with
  *
 
+ * @property isRebuilt the request of the fee shown before no longer fitted the Yield Mode state of the token
  */
 internal class YieldSupplyJointFee(
     private val fee: YieldSupplyJointOperations.Fee,
     val maxNetworkFee: BigInteger,
+    val isRebuilt: Boolean = false,
 ) {
     val extended: TransactionFeeExtended get() = fee.fee
     val feeCurrencyStatus: CryptoCurrencyStatus get() = fee.feeCurrencyStatus

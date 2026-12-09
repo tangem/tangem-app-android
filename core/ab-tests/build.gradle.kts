@@ -36,7 +36,7 @@ dependencies {
     // endregion
 
     // region Core modules
-    implementation(projects.core.analytics.models)
+    implementation(projects.core.analytics)
     implementation(projects.core.utils)
     // endregion
 

@@ -12,6 +12,7 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate.Verdict
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
+import com.tangem.domain.jointaccount.model.JointOperationCreateError.YieldStateMoved.Reason
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.usecase.CreateJointOperationUseCase.SubmitResult
 import com.tangem.domain.models.StatusSource
@@ -72,12 +73,14 @@ internal class YieldSupplyJointRequestDelegateTest {
 
     private var createdCount = 0
     private var notCreatedCount = 0
+    private var stateMovedCount = 0
 
     @BeforeEach
     fun resetMocks() {
         clearMocks(operations, ensureWalletLinkedUseCase, notificationsUpdateTrigger, alertFactory)
         createdCount = 0
         notCreatedCount = 0
+        stateMovedCount = 0
         coEvery { ensureWalletLinkedUseCase(userWallet) } returns true
         coEvery { operations.findOwner(userWalletId = userWalletId, token = token) } returns owner
         coEvery { notificationsUpdateTrigger.triggerUpdate(any()) } returns Unit
@@ -334,6 +337,26 @@ internal class YieldSupplyJointRequestDelegateTest {
             }
 
         @Test
+        fun `GIVEN the backend read another Yield Mode state WHEN create THEN the fee is asked again with no alert`() =
+            runTest {
+                // Arrange
+                val prepared = prepared(verdict = Verdict.Safe)
+                stubPrepare(result = prepared.right())
+                coEvery { operations.submit(prepared = prepared) } returns
+                    JointOperationCreateError.YieldStateMoved(reason = Reason.TOKEN_NOT_ACTIVE).left()
+
+                // Act
+                create()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 0) { alertFactory.getJointRequestNoticeState(titleRes = any(), messageRes = any()) }
+                assertThat(notCreatedCount).isEqualTo(1)
+                assertThat(stateMovedCount).isEqualTo(1)
+                assertThat(createdCount).isEqualTo(0)
+            }
+
+        @Test
         fun `GIVEN a risky request WHEN create THEN it waits for the user and is submitted on create anyway`() =
             runTest {
                 // Arrange
@@ -393,15 +416,40 @@ internal class YieldSupplyJointRequestDelegateTest {
                 assertThat(notCreatedCount).isEqualTo(1)
             }
 
-        private fun TestScope.create() {
+        @Test
+        fun `GIVEN the request was rebuilt already WHEN the Yield Mode state is refused again THEN an alert`() =
+            runTest {
+                // Arrange
+                val prepared = prepared(verdict = Verdict.Safe)
+                stubPrepare(result = prepared.right())
+                coEvery { operations.submit(prepared = prepared) } returns
+                    JointOperationCreateError.YieldStateMoved(reason = Reason.TOKEN_NOT_ACTIVE).left()
+
+                // Act
+                create(isRebuilt = true)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { alertFactory.getGenericErrorState(onFailedTxEmailClick = any(), popBack = any()) }
+                assertThat(notCreatedCount).isEqualTo(1)
+                assertThat(stateMovedCount).isEqualTo(0)
+                assertThat(createdCount).isEqualTo(0)
+            }
+
+        private fun TestScope.create(isRebuilt: Boolean = false) {
             request.create(
                 scope = this,
                 userWallet = userWallet,
                 switch = YieldSupplyJointSwitch.Disable,
                 tokenStatus = tokenStatus,
-                fee = YieldSupplyJointFee(fee = fee(feeCurrencyStatus = coinStatus), maxNetworkFee = MAX_NETWORK_FEE),
+                fee = YieldSupplyJointFee(
+                    fee = fee(feeCurrencyStatus = coinStatus),
+                    maxNetworkFee = MAX_NETWORK_FEE,
+                    isRebuilt = isRebuilt,
+                ),
                 onCreated = { createdCount++ },
                 onNotCreated = { notCreatedCount++ },
+                onStateMoved = { stateMovedCount++ },
             )
         }
 

@@ -138,9 +138,39 @@ internal class EarnTxAnalyticsEventTest {
         }
 
         @Test
-        fun `GIVEN transaction without params WHEN sent or failed THEN nothing goes out`() {
+        fun `GIVEN signed transaction WHEN sendTxSigned THEN only Signed goes out with the offer params`() {
+            // Act
+            analyticsEventHandler.sendTxSigned(VAULT_ANALYTICS, DEPOSIT_TX)
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    EarnTxAnalyticsEvent.TransactionSigned("Vault", DEPOSIT_TX).withOfferParams(VAULT_ANALYTICS),
+                )
+            }
+            verify(exactly = 1) { analyticsEventHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN submitted transaction WHEN sendTxSubmitted THEN only Submitted goes out with the offer params`() {
+            // Act
+            analyticsEventHandler.sendTxSubmitted(VAULT_ANALYTICS, DEPOSIT_TX)
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    EarnTxAnalyticsEvent.TransactionSubmitted("Vault", DEPOSIT_TX).withOfferParams(VAULT_ANALYTICS),
+                )
+            }
+            verify(exactly = 1) { analyticsEventHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN transaction without params WHEN sent, signed, submitted or failed THEN nothing goes out`() {
             // Act
             analyticsEventHandler.sendTxSent(VAULT_ANALYTICS, EarnTxAnalytics())
+            analyticsEventHandler.sendTxSigned(VAULT_ANALYTICS, EarnTxAnalytics())
+            analyticsEventHandler.sendTxSubmitted(VAULT_ANALYTICS, EarnTxAnalytics())
             analyticsEventHandler.sendTxSendFailed(
                 analytics = VAULT_ANALYTICS,
                 tx = EarnTxAnalytics(),

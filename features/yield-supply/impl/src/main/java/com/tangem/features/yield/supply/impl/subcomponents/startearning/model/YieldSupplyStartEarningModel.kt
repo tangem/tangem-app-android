@@ -189,7 +189,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         ).getOrElse { BigDecimal.ZERO }
     }
 
-    private suspend fun onLoadFee(load: Int) {
+    private suspend fun onLoadFee(load: Int, isJointRequestRebuilt: Boolean = false) {
         if (cryptoCurrencyStatus.value is CryptoCurrencyStatus.Loading || uiState.value.isTransactionSending) return
         if (!feeLoads.takeOver(load, currentCoroutineContext().job)) return
 
@@ -215,7 +215,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         }
 
         if (isJointRequest) {
-            loadJointRequestFee(maxFee = maxFee, estimatedFee = estimatedFee)
+            loadJointRequestFee(maxFee = maxFee, estimatedFee = estimatedFee, isRebuilt = isJointRequestRebuilt)
             return
         }
 
@@ -774,13 +774,18 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = null)
     }
 
-    private suspend fun loadJointRequestFee(maxFee: YieldSupplyMaxFee, estimatedFee: YieldSupplyFee) {
+    private suspend fun loadJointRequestFee(
+        maxFee: YieldSupplyMaxFee,
+        estimatedFee: YieldSupplyFee,
+        isRebuilt: Boolean,
+    ) {
         val loaded = jointRequestDelegate.loadFee(
             userWalletId = userWalletId,
             switch = YieldSupplyJointSwitch.Enable,
             tokenStatus = cryptoCurrencyStatus,
             maxNetworkFee = maxFee.tokenMaxFee.movePointRight(cryptoCurrency.decimals).toBigInteger(),
             pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
+            isRebuilt = isRebuilt,
         )
         val fee = loaded.getOrNull()
         jointFee = fee
@@ -826,7 +831,13 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             fee = fee,
             onCreated = params.callback::onTransactionSent,
             onNotCreated = { uiState.update(YieldSupplyTransactionReadyTransformer) },
+            onStateMoved = ::onJointRequestStateMoved,
         )
+    }
+
+    private fun onJointRequestStateMoved() {
+        val load = feeLoads.start()
+        modelScope.launch { onLoadFee(load = load, isJointRequestRebuilt = true) }
     }
 
     private suspend fun showFeeUnknownError() {
