@@ -69,7 +69,8 @@ internal fun FeedTopBlocksContent(
     FeedAutoScrollHint(
         listState = listState,
         itemKeys = remember(columns) { columns.map { it.first().key } },
-        isAllowed = isAutoScrollHintAllowed && !isTouched,
+        isAllowed = isAutoScrollHintAllowed,
+        isTouched = isTouched,
         use = { currentUseAutoScrollHint() },
     )
 
