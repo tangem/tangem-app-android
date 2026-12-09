@@ -11,6 +11,7 @@ import com.tangem.core.remote.Timeouts
 import com.tangem.datasource.BuildConfig
 import com.tangem.core.remote.auth.SessionAuthAuthenticator
 import com.tangem.core.remote.auth.SessionAuthInterceptor
+import com.tangem.core.remote.auth.ServerTimeInterceptor
 import com.tangem.core.remote.config.ApiConfig
 import com.tangem.core.remote.config.ApiConfigs
 import com.tangem.core.remote.config.ApiEnvironmentConfig
@@ -71,6 +72,7 @@ internal class DefaultRetrofitFactory @Inject constructor(
     private val environmentConfig: EnvironmentConfig,
     @SessionAuthInterceptor private val sessionAuthInterceptor: Provider<Interceptor>,
     @SessionAuthAuthenticator private val sessionAuthenticator: Provider<Authenticator>,
+    @ServerTimeInterceptor private val serverTimeInterceptor: Interceptor,
 ) : RetrofitFactory {
 
     private val configsBaseUrls: Map<ApiConfig.ID, Set<String>> = getConfigsBaseUrls()
@@ -119,6 +121,7 @@ internal class DefaultRetrofitFactory @Inject constructor(
                 OkHttpClient.Builder()
                     .applyApiConfig(apiConfigId = apiConfigId, environmentConfig = environmentConfig)
                     .applyWireMockRedirect()
+                    .addNetworkInterceptor(serverTimeInterceptor)
                     .applySessionAuth(sessionAuth)
                     .let {
                         if (applyTimeoutAnnotations) it.applyTimeoutAnnotations() else it

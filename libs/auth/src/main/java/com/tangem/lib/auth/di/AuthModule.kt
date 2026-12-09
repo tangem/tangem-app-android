@@ -1,6 +1,7 @@
 package com.tangem.lib.auth.di
 
 import android.content.Context
+import android.os.SystemClock
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.api.PerformanceTracer
@@ -15,12 +16,16 @@ import com.tangem.core.remote.RetrofitApiSpec
 import com.tangem.core.remote.RetrofitFactory
 import com.tangem.core.remote.auth.SessionAuthAuthenticator
 import com.tangem.core.remote.auth.SessionAuthInterceptor
+import com.tangem.core.remote.auth.ServerTimeInterceptor
+import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.core.remote.build
 import com.tangem.core.remote.config.ApiConfig
 import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.datasource.local.preferences.AppPreferencesStore
+import com.tangem.lib.auth.DefaultAuthFeatureToggles
 import com.tangem.lib.auth.attestation.AttestationProvider
+import com.tangem.lib.auth.clock.ServerClock
 import com.tangem.lib.auth.devicekey.DeviceKeyManager
 import com.tangem.lib.auth.devicekey.internal.AndroidStrongBoxKeyDetector
 import com.tangem.lib.auth.devicekey.internal.DefaultDeviceKeyManager
@@ -30,6 +35,7 @@ import com.tangem.lib.auth.dpop.internal.DefaultDpopProofFactory
 import com.tangem.lib.auth.http.DpopAuthorizationInterceptor
 import com.tangem.lib.auth.http.SessionAuthenticator
 import com.tangem.lib.auth.http.StaleWalletLinkCleaner
+import com.tangem.lib.auth.http.ServerClockSyncInterceptor
 import com.tangem.lib.auth.nonce.AuthNonceDecryptor
 import com.tangem.lib.auth.nonce.internal.DefaultAuthNonceDecryptor
 import com.tangem.lib.auth.nonce.internal.DisabledAuthNonceDecryptor
@@ -167,14 +173,32 @@ internal object AuthModule {
 
     @Provides
     @Singleton
+    fun provideServerClock(featureTogglesManager: FeatureTogglesManager): ServerClock {
+        return ServerClock(
+            deviceClock = Clock.System,
+            elapsedRealtimeMillis = SystemClock::elapsedRealtime,
+            authFeatureToggles = DefaultAuthFeatureToggles(featureTogglesManager),
+        )
+    }
+
+    @Provides
+    @Singleton
+    @ServerTimeInterceptor
+    fun provideServerTimeInterceptor(serverClock: ServerClock): Interceptor {
+        return ServerClockSyncInterceptor(serverClock)
+    }
+
+    @Provides
+    @Singleton
     fun provideDpopProofFactory(
         deviceKeyManager: DeviceKeyManager,
+        serverClock: ServerClock,
         dispatchers: CoroutineDispatcherProvider,
     ): DpopProofFactory {
         return DefaultDpopProofFactory(
             deviceKeyManager = deviceKeyManager,
             json = Json.Default,
-            clock = Clock.System,
+            clock = serverClock,
             dispatchers = dispatchers,
         )
     }
@@ -192,6 +216,7 @@ internal object AuthModule {
         errorConverter: AuthErrorConverter,
         nonceRequestTracker: NonceRequestTracker,
         deviceRegistrar: Lazy<DeviceRegistrar>,
+        serverClock: ServerClock,
         dispatchers: CoroutineDispatcherProvider,
     ): SessionTokenRefresher {
         return DefaultSessionTokenRefresher(
@@ -204,7 +229,7 @@ internal object AuthModule {
             errorConverter = errorConverter,
             nonceRequestTracker = nonceRequestTracker,
             deviceRegistrar = deviceRegistrar,
-            clock = Clock.System,
+            clock = serverClock,
             dispatchers = dispatchers,
         )
     }

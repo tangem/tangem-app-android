@@ -18,3 +18,11 @@ annotation class SessionAuthInterceptor
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class SessionAuthAuthenticator
+
+/**
+ * Marks the OkHttp network [okhttp3.Interceptor] that follows the backend's clock by the `Date` header of every answer
+ * from a Tangem host, so DPoP proofs carry the backend's time. Installed on every client: it skips other hosts itself.
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ServerTimeInterceptor
