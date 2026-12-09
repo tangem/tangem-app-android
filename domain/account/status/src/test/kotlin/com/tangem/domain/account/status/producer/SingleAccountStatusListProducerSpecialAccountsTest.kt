@@ -1,5 +1,6 @@
 package com.tangem.domain.account.status.producer
 
+import com.tangem.domain.wallets.hot.RestoredWalletSyncStatus
 import com.tangem.domain.jointaccount.verifier.JointAccountCompositionVerifier
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
@@ -256,6 +257,9 @@ internal class SingleAccountStatusListProducerSpecialAccountsTest {
                 every { this@mockk.invoke(Unit) } returns flowOf(emptyMap())
             },
             balanceContributionProviders = emptySet(),
+            restoredWalletSyncStatus = mockk<RestoredWalletSyncStatus> {
+                every { isSyncing(any()) } returns flowOf(false)
+            },
         )
     }
 

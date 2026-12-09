@@ -46,6 +46,7 @@ import com.tangem.domain.tokens.operations.PriceChangeCalculator
 import com.tangem.domain.tokens.operations.TokenListFactory
 import com.tangem.domain.tokens.operations.TotalFiatBalanceCalculator
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
+import com.tangem.domain.wallets.hot.RestoredWalletSyncStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
@@ -95,6 +96,7 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
     private val networkStatusSupplier: MultiNetworkStatusSupplier,
     private val quoteStatusSupplier: MultiQuoteStatusSupplier,
     private val balanceContributionProviders: Set<@JvmSuppressWildcards BalanceContributionProvider>,
+    private val restoredWalletSyncStatus: RestoredWalletSyncStatus,
 ) : SingleAccountStatusListProducer {
 
     private val logger = TangemLogger.withTag(TAG)
@@ -187,7 +189,10 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
             flow2 = moneyAccountStatusesFlow(walletId = walletId),
             flow3 = predictionStatusFlow(userWallet = userWallet),
             flow4 = collectiblesStatusFlow(walletId = walletId),
-        ) { paymentStatus, moneyAccountStatuses, predictionValue, collectiblesValue ->
+            flow5 = restoredWalletSyncStatus.isSyncing(userWalletId = walletId),
+        ) { actualPaymentStatus, moneyAccountStatuses, predictionValue, actualCollectiblesValue, isRestoreSyncing ->
+            val paymentStatus = actualPaymentStatus.maskWhileRestoreSyncing(isRestoreSyncing)
+            val collectiblesValue = actualCollectiblesValue.maskWhileRestoreSyncing(isRestoreSyncing)
             val predictionStatus = AccountStatus.Prediction(
                 account = Account.Prediction(userWalletId = walletId),
                 value = predictionValue,
@@ -210,7 +215,8 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
             flow2 = cryptoCurrencyStatusFlow,
             flow3 = specialStatusesFlow,
             flow4 = jointAccountsFlow(walletId = walletId),
-        ) { accountList, currencyStatusMap, specialStatuses, jointAccounts ->
+            flow5 = restoredWalletSyncStatus.isSyncing(userWalletId = walletId),
+        ) { accountList, currencyStatusMap, specialStatuses, jointAccounts, isRestoreSyncing ->
             logger.i(
                 "combine[$walletId] transform:" +
                     "accounts=${accountList.accounts.size}, " +
@@ -232,6 +238,7 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
                         currencyStatusMap = currencyStatusMap,
                         jointAccounts = jointAccounts,
                         accountList = accountList,
+                        isRestoreSyncing = isRestoreSyncing,
                     )
                 }
             }
@@ -263,6 +270,7 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
         currencyStatusMap: Map<AccountCurrencyId, CryptoCurrencyStatus>,
         jointAccounts: Map<String, JointAccount>?,
         accountList: AccountList,
+        isRestoreSyncing: Boolean,
     ): AccountStatus.Joint {
         val loadedAccounts = jointAccounts ?: return account.loadingJointAccountStatus
         val jointAccount = loadedAccounts[account.accountId.value] ?: return account.errorJointAccountStatus
@@ -271,7 +279,9 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
             userWalletId = account.userWalletId,
             ownerKeyIndex = account.ownerKeyIndex,
         )
-        if (isOwnerKeyMissing) return account.noAddressJointAccountStatus
+        if (isOwnerKeyMissing) {
+            return if (isRestoreSyncing) account.loadingJointAccountStatus else account.noAddressJointAccountStatus
+        }
 
         val isVerified = jointAccountCompositionVerifier.isVerified(account = account, jointAccount = jointAccount)
         if (!isVerified) {
@@ -417,6 +427,7 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
         val contributionResolversFlow: SharedFlow<List<ContributionResolver>> = contributionResolversFlow(userWallet)
             .onEach { logger.i("flattenCurrencyStatusFlow[$walletId]: contributionResolvers emitted size=${it.size}") }
             .shareIn(this, started = SharingStarted.Eagerly, replay = 1)
+        val restoreSyncFlow: Flow<Boolean> = restoredWalletSyncStatus.isSyncing(userWalletId = walletId)
 
         return flattenCurrency
             .distinctUntilChanged()
@@ -426,11 +437,13 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
                     flow = networkStatusFlow,
                     flow2 = quoteStatusFlow,
                     flow3 = contributionResolversFlow,
-                    transform = { b, c, d -> Box(
+                    flow4 = restoreSyncFlow,
+                    transform = { b, c, d, e -> Box(
                         flattenCurrencyMap = a,
                         networkStatusMap = b,
                         quoteStatusMap = c,
                         contributionResolvers = d,
+                        isRestoreSyncing = e,
                     ) },
                 )
             }
@@ -449,20 +462,34 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
 
     private fun Box.toCurrencyStatuses(): Map<AccountCurrencyId, CryptoCurrencyStatus> {
         return flattenCurrencyMap.mapValues { (acId: AccountCurrencyId, currency) ->
-            val (_, id) = acId
             val networkStatus: NetworkStatus? = networkStatusMap[currency.network.id]
-            val quoteStatus: QuoteStatus? = id.rawCurrencyId?.let { rawID -> quoteStatusMap[rawID] }
-            val contributions = contributionResolvers.mapNotNull { resolver ->
-                resolver.resolve(currency = currency, networkStatus = networkStatus)
-            }
+            val isDerivationPending = isRestoreSyncing && networkStatus?.value is NetworkStatus.MissedDerivation
 
-            CryptoCurrencyStatusFactory.create(
-                currency = currency,
-                maybeNetworkStatus = networkStatus.toOption(),
-                maybeQuoteStatus = quoteStatus.toOption(),
-                contributions = contributions,
-            )
+            if (isDerivationPending) {
+                currency.toLoadingCurrencyStatus()
+            } else {
+                createCurrencyStatus(acId = acId, currency = currency, networkStatus = networkStatus)
+            }
         }
+    }
+
+    private fun Box.createCurrencyStatus(
+        acId: AccountCurrencyId,
+        currency: CryptoCurrency,
+        networkStatus: NetworkStatus?,
+    ): CryptoCurrencyStatus {
+        val (_, id) = acId
+        val quoteStatus: QuoteStatus? = id.rawCurrencyId?.let { rawID -> quoteStatusMap[rawID] }
+        val contributions = contributionResolvers.mapNotNull { resolver ->
+            resolver.resolve(currency = currency, networkStatus = networkStatus)
+        }
+
+        return CryptoCurrencyStatusFactory.create(
+            currency = currency,
+            maybeNetworkStatus = networkStatus.toOption(),
+            maybeQuoteStatus = quoteStatus.toOption(),
+            contributions = contributions,
+        )
     }
 
     /** Frames of every registered [BalanceContributionProvider]: the portfolio takes every contribution type. */
@@ -486,6 +513,18 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
             source = StatusSource.ACTUAL,
         ).lceContent(),
     )
+
+    private fun AccountStatus.Payment.maskWhileRestoreSyncing(isRestoreSyncing: Boolean): AccountStatus.Payment {
+        val isSyncPending = isRestoreSyncing && value is PaymentAccountStatusValue.Error.NotSynced
+        return if (isSyncPending) copy(value = PaymentAccountStatusValue.Loading) else this
+    }
+
+    private fun CollectiblesAccountStatusValue.maskWhileRestoreSyncing(
+        isRestoreSyncing: Boolean,
+    ): CollectiblesAccountStatusValue {
+        val isSyncPending = isRestoreSyncing && this is CollectiblesAccountStatusValue.MissedDerivation
+        return if (isSyncPending) CollectiblesAccountStatusValue.Loading else this
+    }
 
     private fun CryptoCurrency.toLoadingCurrencyStatus() = CryptoCurrencyStatus(
         currency = this,
@@ -545,6 +584,7 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
         val networkStatusMap: Map<Network.ID, NetworkStatus>,
         val quoteStatusMap: Map<CryptoCurrency.RawID, QuoteStatus>,
         val contributionResolvers: List<ContributionResolver>,
+        val isRestoreSyncing: Boolean,
     )
 
     @AssistedFactory
