@@ -17,6 +17,9 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.joda.time.DateTime
 import org.joda.time.DateTimeZone
@@ -152,6 +155,104 @@ internal class GetPlasticCardDeliveryDatesUseCaseTest {
             )
         }
     }
+
+    @Test
+    fun `GIVEN dates loaded WHEN same cards requested again THEN orders are not requested again`() = runTest {
+        // Arrange
+        givenOrders(issueOrder(productInstanceId = PRODUCT_INSTANCE_ID, createdAt = "2026-11-03T12:00:00Z"))
+        useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.UTC)
+
+        // Act
+        val actual = useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.UTC)
+
+        // Assert
+        assertThat(actual).isEqualTo(mapOf(CARD_ID to LocalDate(2026, 11, 24)).right())
+        coVerify(exactly = 1) { orderRepository.findOrders(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN dates loaded WHEN card set changes THEN orders are requested again`() = runTest {
+        // Arrange
+        givenOrders()
+        useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.UTC)
+
+        // Act
+        useCase(
+            userWalletId = USER_WALLET_ID,
+            cards = listOf(card(), card(id = "other_card", productInstanceId = "other_product_instance")),
+            zone = DateTimeZone.UTC,
+        )
+
+        // Assert
+        coVerify(exactly = 2) { orderRepository.findOrders(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN dates loaded WHEN time zone changes THEN orders are requested again`() = runTest {
+        // Arrange
+        givenOrders()
+        useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.UTC)
+
+        // Act
+        useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.forOffsetHours(5))
+
+        // Assert
+        coVerify(exactly = 2) { orderRepository.findOrders(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN repository error WHEN same cards requested again THEN orders are requested again`() = runTest {
+        // Arrange
+        coEvery { orderRepository.findOrders(any(), any(), any()) } returnsMany listOf(
+            TangemPayApiError.ServerUnavailable.left(),
+            emptyList<TangemPayOrder>().right(),
+        )
+        useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.UTC)
+
+        // Act
+        val actual = useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.UTC)
+
+        // Assert
+        assertThat(actual).isEqualTo(mapOf(CARD_ID to null).right())
+        coVerify(exactly = 2) { orderRepository.findOrders(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN orders request in flight WHEN same cards requested THEN orders are requested once`() = runTest {
+        // Arrange
+        val ordersResponse = CompletableDeferred<Unit>()
+        coEvery { orderRepository.findOrders(any(), any(), any()) } coAnswers {
+            ordersResponse.await()
+            emptyList<TangemPayOrder>().right()
+        }
+
+        // Act
+        val first = async { useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.UTC) }
+        val second = async { useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.UTC) }
+        runCurrent()
+        ordersResponse.complete(Unit)
+
+        // Assert
+        val expected = mapOf(CARD_ID to null).right()
+        assertThat(listOf(first.await(), second.await())).containsExactly(expected, expected)
+        coVerify(exactly = 1) { orderRepository.findOrders(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN dates loaded for one wallet WHEN another wallet requested THEN orders are requested for it`() =
+        runTest {
+            // Arrange
+            val otherWalletId = UserWalletId("ddeeff")
+            givenOrders()
+            useCase(userWalletId = USER_WALLET_ID, cards = listOf(card()), zone = DateTimeZone.UTC)
+
+            // Act
+            useCase(userWalletId = otherWalletId, cards = listOf(card()), zone = DateTimeZone.UTC)
+
+            // Assert
+            coVerify(exactly = 1) { orderRepository.findOrders(USER_WALLET_ID, any(), any()) }
+            coVerify(exactly = 1) { orderRepository.findOrders(otherWalletId, any(), any()) }
+        }
 
     private fun givenOrders(vararg orders: TangemPayOrder) {
         coEvery { orderRepository.findOrders(any(), any(), any()) } returns orders.toList().right()

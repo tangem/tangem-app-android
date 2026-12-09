@@ -439,6 +439,7 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
+        @Singleton
         fun provideGetPlasticCardDeliveryDatesUseCase(
             orderRepository: TangemPayOrderRepository,
         ): GetPlasticCardDeliveryDatesUseCase {
