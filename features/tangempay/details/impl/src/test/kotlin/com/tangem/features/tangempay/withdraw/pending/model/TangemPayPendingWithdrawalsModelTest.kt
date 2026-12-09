@@ -10,7 +10,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckResult
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckScreen
@@ -25,6 +24,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
 import com.tangem.features.tangempay.details.impl.R
@@ -56,19 +56,19 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
     private val orders: MoonpayWithdrawOrders = mockk(relaxed = true)
     private val getBankAccountsUseCase: GetBankAccountsUseCase = mockk()
     private val callback: TangemPayPendingWithdrawalsComponent.ModelCallback = mockk(relaxed = true)
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
     private val refreshRequests = MutableSharedFlow<Unit>()
 
     @BeforeEach
     fun setUp() {
-        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        every { tangemPayFeatureToggles.isEurBankWithdrawEnabled } returns true
         coEvery { getBankAccountsUseCase(any(), any(), any()) } returns emptyList<BankAccount>().right()
     }
 
     @Test
-    fun `GIVEN EUR disabled WHEN banners become visible THEN orders are not read`() = runTest {
+    fun `GIVEN EUR bank withdraw disabled WHEN banners become visible THEN orders are not read`() = runTest {
         // Arrange
-        every { moneyAccountFeatureToggles.isEurEnabled } returns false
+        every { tangemPayFeatureToggles.isEurBankWithdrawEnabled } returns false
         val model = createModel()
 
         // Act
@@ -412,7 +412,7 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
             analyticsEventHandler = analytics,
             currentTimeProvider = CurrentTimeProvider { NOW.millis },
         ),
-        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
+        tangemPayFeatureToggles = tangemPayFeatureToggles,
         getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(false) },
     ).destroyAfterTest()
 
