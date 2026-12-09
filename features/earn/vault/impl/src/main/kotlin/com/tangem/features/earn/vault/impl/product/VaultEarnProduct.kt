@@ -44,21 +44,16 @@ import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withTimeoutOrNull
-import java.math.BigDecimal
 import javax.inject.Inject
 import com.tangem.core.ui.R as CoreUiR
 
@@ -67,7 +62,6 @@ internal class VaultEarnProduct @Inject constructor(
     private val vaultSupplier: VaultSupplier,
     private val vaultFetcher: VaultFetcher,
     private val apyHistoryLoader: VaultApyHistoryLoader,
-    private val minDeposit: VaultMinDeposit,
     private val toggles: EarnFeatureToggles,
     private val stateMapper: VaultStateMapper,
     private val summaryConverter: VaultSummaryConverter,
@@ -141,11 +135,10 @@ internal class VaultEarnProduct @Inject constructor(
                 .distinctUntilChanged()
                 .shareIn(scope = this, started = SharingStarted.Eagerly, replay = 1)
 
-            combine(lookups, minimumOf(lookups, params), lockTicksOf(lookups)) { lookup, minimum, _ ->
-                when {
-                    lookup !is MarketLookup.Done -> EarnProductState.Loading
-                    lookup.state != null && minimum == Minimum.Pending -> EarnProductState.Loading
-                    else -> stateMapper.map(lookup.state, (minimum as? Minimum.Known)?.value)
+            combine(lookups, lockTicksOf(lookups)) { lookup, _ ->
+                when (lookup) {
+                    MarketLookup.Loading -> EarnProductState.Loading
+                    is MarketLookup.Done -> stateMapper.map(lookup.state)
                 }
             }
                 .distinctUntilChanged()
@@ -158,21 +151,6 @@ internal class VaultEarnProduct @Inject constructor(
         .map { (it as? MarketLookup.Done)?.state?.position?.lastKnown()?.unitsLockedUntil }
         .distinctUntilChanged()
         .flatMapLatest(lockTicks::of)
-
-    /** Pending until the first answer, which [VaultMinDeposit] gives within its timeout; retried while unknown */
-    private fun minimumOf(lookups: Flow<MarketLookup>, params: EarnProduct.Params): Flow<Minimum> = lookups
-        .filter { (it as? MarketLookup.Done)?.state != null }
-        .conflate()
-        .transformWhile<MarketLookup, Minimum> {
-            val minimum = minDeposit.of(params.userWalletId, params.currency)
-            emit(Minimum.Known(minimum))
-            minimum == null
-        }
-        .catch { error ->
-            TangemLogger.e("Vault minimum deposit failed", error)
-            emit(Minimum.Known(null))
-        }
-        .onStart { emit(Minimum.Pending) }
 
     override suspend fun apyHistory(params: EarnProduct.Params, period: EarnPeriod): Either<Throwable, EarnApyHistory> {
         val key = marketKeyOf(params) ?: return NO_APY_HISTORY.right()
@@ -212,11 +190,6 @@ internal class VaultEarnProduct @Inject constructor(
     private sealed interface MarketLookup {
         data object Loading : MarketLookup
         data class Done(val state: VaultMarketState?) : MarketLookup
-    }
-
-    private sealed interface Minimum {
-        data object Pending : Minimum
-        data class Known(val value: BigDecimal?) : Minimum
     }
 
     companion object {
