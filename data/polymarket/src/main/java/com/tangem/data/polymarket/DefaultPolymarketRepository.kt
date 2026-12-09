@@ -280,10 +280,7 @@ internal class DefaultPolymarketRepository @Inject constructor(
             ).left()
         }
 
-        val orderHash = Either
-            .catch { PolymarketOrderTypedDataBuilder.orderHash(order = signedOrder.order, domain = signedOrder.domain) }
-            .mapLeft { PredictionPlaceOrderError.NotSent(detail = it.message) }
-            .getOrElse { return@withContext it.left() }
+        val orderHash = signedOrder.orderHash
 
         val json = Either
             .catch { PolymarketPlaceOrderBodyBuilder.build(
