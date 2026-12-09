@@ -66,40 +66,39 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
     }
 
     /**
-     * The fee of the request, with the notifications of the sheet told about it either way.
+     * The fee of the request. The sheet tells its notifications about it with [notifyAboutFee] once it has taken
+     * the fee currency, which the notifications check the fee against.
      *
      * @param maxNetworkFee the most the processor may charge for one supply, in the smallest units of the token
      * @param pickedFeeCurrencyStatus the fee currency the user picked, `null` to let the estimate choose
-     * @return `null` when there is no fee to show: the notifications explain why
      */
-    @Suppress("LongParameterList")
     suspend fun loadFee(
         userWalletId: UserWalletId,
         switch: YieldSupplyJointSwitch,
         tokenStatus: CryptoCurrencyStatus,
         maxNetworkFee: BigInteger,
         pickedFeeCurrencyStatus: CryptoCurrencyStatus?,
-        isProcessorFeeHigh: Boolean = false,
-    ): YieldSupplyJointFee? {
-        val estimate = estimate(
+    ): Either<GetFeeError, YieldSupplyJointFee> {
+        return estimate(
             userWalletId = userWalletId,
             switch = switch,
             tokenStatus = tokenStatus,
             maxNetworkFee = maxNetworkFee,
             pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
-        ).onLeft { TangemLogger.e("Unable to estimate the fee of the joint Yield Mode request: $it") }
-        val fee = estimate.getOrNull()
-        val isCurrencyPicked = pickedFeeCurrencyStatus != null
+        )
+            .onLeft { TangemLogger.e("Unable to estimate the fee of the joint Yield Mode request: $it") }
+            .mapLeft { if (pickedFeeCurrencyStatus != null) it.toPickedFeeCurrencyError() else it }
+    }
 
+    /** Tells the notifications of the sheet about the [fee], or why there is none */
+    suspend fun notifyAboutFee(fee: Either<GetFeeError, YieldSupplyJointFee>, isProcessorFeeHigh: Boolean = false) {
         notificationsUpdateTrigger.triggerUpdate(
             data = YieldSupplyNotificationData(
-                feeValue = fee?.feeValue,
-                feeError = estimate.leftOrNull()?.let { if (isCurrencyPicked) it.toPickedFeeCurrencyError() else it },
-                shouldShowHighFeeNotification = fee != null && isProcessorFeeHigh,
+                feeValue = fee.getOrNull()?.feeValue,
+                feeError = fee.leftOrNull(),
+                shouldShowHighFeeNotification = fee.isRight() && isProcessorFeeHigh,
             ),
         )
-
-        return fee
     }
 
     private suspend fun estimate(

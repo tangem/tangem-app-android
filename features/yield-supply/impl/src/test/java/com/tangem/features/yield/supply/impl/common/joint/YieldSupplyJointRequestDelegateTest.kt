@@ -135,28 +135,20 @@ internal class YieldSupplyJointRequestDelegateTest {
     inner class LoadFee {
 
         @Test
-        fun `GIVEN the fee is estimated WHEN loadFee THEN it is returned and the notifications get its value`() =
+        fun `GIVEN the fee is estimated WHEN loadFee THEN it is returned and the notifications are not told yet`() =
             runTest {
                 // Arrange
                 stubFee(picked = null, result = fee(feeCurrencyStatus = coinStatus).right())
 
                 // Act
-                val actual = loadFee(picked = null, isProcessorFeeHigh = true)!!
+                val actual = loadFee(picked = null).getOrNull()!!
 
                 // Assert
                 assertThat(actual.feeValue).isEqualTo(FEE_VALUE)
                 assertThat(actual.maxNetworkFee).isEqualTo(MAX_NETWORK_FEE)
                 assertThat(actual.feeCurrencyStatus).isEqualTo(coinStatus)
                 assertThat(actual.tokenFee).isNull()
-                coVerify(exactly = 1) {
-                    notificationsUpdateTrigger.triggerUpdate(
-                        YieldSupplyNotificationData(
-                            feeValue = FEE_VALUE,
-                            feeError = null,
-                            shouldShowHighFeeNotification = true,
-                        ),
-                    )
-                }
+                coVerify(exactly = 0) { notificationsUpdateTrigger.triggerUpdate(any()) }
             }
 
         @Test
@@ -166,7 +158,7 @@ internal class YieldSupplyJointRequestDelegateTest {
             stubFee(picked = tokenStatus, result = fee.right())
 
             // Act
-            val actual = loadFee(picked = tokenStatus)!!
+            val actual = loadFee(picked = tokenStatus).getOrNull()!!
 
             // Assert
             assertThat(actual.tokenFee).isEqualTo(fee.fee)
@@ -174,7 +166,7 @@ internal class YieldSupplyJointRequestDelegateTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN the estimate fails WHEN loadFee THEN no fee and the notifications explain the failure`(
+        fun `GIVEN the estimate fails WHEN loadFee THEN the error the sheet shows is returned`(
             model: FeeErrorModel,
         ) = runTest {
             // Arrange
@@ -185,12 +177,7 @@ internal class YieldSupplyJointRequestDelegateTest {
             val actual = loadFee(picked = picked)
 
             // Assert
-            assertThat(actual).isNull()
-            coVerify(exactly = 1) {
-                notificationsUpdateTrigger.triggerUpdate(
-                    YieldSupplyNotificationData(feeValue = null, feeError = model.shown),
-                )
-            }
+            assertThat(actual).isEqualTo(model.shown.left())
         }
 
         private fun provideTestModels(): List<FeeErrorModel> {
@@ -213,7 +200,7 @@ internal class YieldSupplyJointRequestDelegateTest {
         }
 
         @Test
-        fun `GIVEN the account is not found WHEN loadFee THEN no fee and nothing is estimated`() = runTest {
+        fun `GIVEN the account is not found WHEN loadFee THEN an error and nothing is estimated`() = runTest {
             // Arrange
             coEvery { operations.findOwner(userWalletId = userWalletId, token = token) } returns null
 
@@ -221,22 +208,17 @@ internal class YieldSupplyJointRequestDelegateTest {
             val actual = loadFee(picked = null)
 
             // Assert
-            assertThat(actual).isNull()
+            assertThat(actual.isLeft()).isTrue()
             coVerify(exactly = 0) { operations.loadFee(any(), any(), any(), any(), any()) }
-            coVerify(exactly = 1) {
-                notificationsUpdateTrigger.triggerUpdate(match { it.feeValue == null && it.feeError != null })
-            }
         }
 
-        private suspend fun loadFee(picked: CryptoCurrencyStatus?, isProcessorFeeHigh: Boolean = false) =
-            request.loadFee(
-                userWalletId = userWalletId,
-                switch = YieldSupplyJointSwitch.Disable,
-                tokenStatus = tokenStatus,
-                maxNetworkFee = MAX_NETWORK_FEE,
-                pickedFeeCurrencyStatus = picked,
-                isProcessorFeeHigh = isProcessorFeeHigh,
-            )
+        private suspend fun loadFee(picked: CryptoCurrencyStatus?) = request.loadFee(
+            userWalletId = userWalletId,
+            switch = YieldSupplyJointSwitch.Disable,
+            tokenStatus = tokenStatus,
+            maxNetworkFee = MAX_NETWORK_FEE,
+            pickedFeeCurrencyStatus = picked,
+        )
 
         private fun stubFee(
             picked: CryptoCurrencyStatus?,
@@ -251,6 +233,47 @@ internal class YieldSupplyJointRequestDelegateTest {
                     pickedFeeCurrencyStatus = picked,
                 )
             } returns result
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class NotifyAboutFee {
+
+        @Test
+        fun `GIVEN a fee WHEN notifyAboutFee THEN the notifications get its value`() = runTest {
+            // Arrange
+            val fee = YieldSupplyJointFee(fee = fee(feeCurrencyStatus = coinStatus), maxNetworkFee = MAX_NETWORK_FEE)
+
+            // Act
+            request.notifyAboutFee(fee = fee.right(), isProcessorFeeHigh = true)
+
+            // Assert
+            coVerify(exactly = 1) {
+                notificationsUpdateTrigger.triggerUpdate(
+                    YieldSupplyNotificationData(
+                        feeValue = FEE_VALUE,
+                        feeError = null,
+                        shouldShowHighFeeNotification = true,
+                    ),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN no fee WHEN notifyAboutFee THEN the notifications get the error and no high fee`() = runTest {
+            // Arrange
+            val error = GetFeeError.UnknownError
+
+            // Act
+            request.notifyAboutFee(fee = error.left(), isProcessorFeeHigh = true)
+
+            // Assert
+            coVerify(exactly = 1) {
+                notificationsUpdateTrigger.triggerUpdate(
+                    YieldSupplyNotificationData(feeValue = null, feeError = error),
+                )
+            }
         }
     }
 

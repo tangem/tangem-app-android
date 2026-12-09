@@ -1,8 +1,11 @@
 package com.tangem.features.yield.supply.impl.subcomponents.startearning.model
 
+import arrow.core.left
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.cosign.CosignRequestBannerUM
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
@@ -130,6 +133,30 @@ internal class YieldSupplyStartEarningModelJointTest : YieldSupplyStartEarningMo
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN the request is priced in a token WHEN model created THEN the notifications are told once it pays`() =
+        runTest {
+            // Arrange
+            val tokenFee = jointFee(feeCurrencyStatus = cryptoCurrencyStatus)
+            stubJointFee(fee = tokenFee)
+            lateinit var model: YieldSupplyStartEarningModel
+            var feeCurrencyWhenNotified: CryptoCurrencyStatus? = null
+            coEvery { jointRequestDelegate.notifyAboutFee(fee = any(), isProcessorFeeHigh = any()) } answers {
+                feeCurrencyWhenNotified = model.feeCryptoCurrencyStatusFlow.value
+            }
+
+            // Act
+            model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(feeCurrencyWhenNotified).isEqualTo(cryptoCurrencyStatus)
+            coVerify(exactly = 1) {
+                jointRequestDelegate.notifyAboutFee(fee = tokenFee.right(), isProcessorFeeHigh = any())
+            }
+            model.onDestroy()
+        }
+
     private fun stubJointFee(fee: YieldSupplyJointFee?) {
         coEvery {
             jointRequestDelegate.loadFee(
@@ -138,9 +165,8 @@ internal class YieldSupplyStartEarningModelJointTest : YieldSupplyStartEarningMo
                 tokenStatus = cryptoCurrencyStatus,
                 maxNetworkFee = MAX_NETWORK_FEE,
                 pickedFeeCurrencyStatus = null,
-                isProcessorFeeHigh = any(),
             )
-        } returns fee
+        } returns (fee?.right() ?: GetFeeError.UnknownError.left())
     }
 
     private fun jointFee(feeCurrencyStatus: CryptoCurrencyStatus): YieldSupplyJointFee {
