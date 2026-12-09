@@ -45,7 +45,8 @@ import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.BuildPredictionOrderDraftUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
-import com.tangem.domain.polymarket.usecase.CheckPredictionBalanceRefusalUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
 import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketPositionsSessionUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCase
@@ -558,13 +559,15 @@ internal object PolymarketDomainModule {
 
     @Provides
     @Singleton
-    fun provideCheckPredictionBalanceRefusalUseCase(
+    fun provideCheckPredictionBuyRefusalUseCase(
         getBalance: GetPolymarketBalanceInteractor,
+    ): CheckPredictionBuyRefusalUseCase = CheckPredictionBuyRefusalUseCase(getBalance = getBalance)
+
+    @Provides
+    @Singleton
+    fun provideCheckPredictionSellRefusalUseCase(
         positionsRepository: PolymarketPositionsRepository,
-    ): CheckPredictionBalanceRefusalUseCase = CheckPredictionBalanceRefusalUseCase(
-        getBalance = getBalance,
-        positionsRepository = positionsRepository,
-    )
+    ): CheckPredictionSellRefusalUseCase = CheckPredictionSellRefusalUseCase(positionsRepository = positionsRepository)
 
     @Provides
     @Singleton

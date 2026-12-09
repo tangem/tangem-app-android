@@ -18,13 +18,16 @@ import com.tangem.domain.polymarket.interactor.PredictionSubmitOrderError
 import com.tangem.domain.polymarket.interactor.SubmitPredictionOrderInteractor
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
+import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
-import com.tangem.domain.polymarket.model.PredictionBalanceRefusal
+import com.tangem.domain.polymarket.model.PredictionBuyRefusal
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.domain.polymarket.model.PredictionSellRefusal
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
-import com.tangem.domain.polymarket.usecase.CheckPredictionBalanceRefusalUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
@@ -58,6 +61,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.math.BigDecimal
 
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
 internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
@@ -72,7 +76,8 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
     private val submitPredictionOrderInteractor: SubmitPredictionOrderInteractor,
     private val awaitDelayedPredictionOrderUseCase: AwaitDelayedPredictionOrderUseCase,
-    private val checkPredictionBalanceRefusalUseCase: CheckPredictionBalanceRefusalUseCase,
+    private val checkPredictionBuyRefusalUseCase: CheckPredictionBuyRefusalUseCase,
+    private val checkPredictionSellRefusalUseCase: CheckPredictionSellRefusalUseCase,
     private val predictionFundingWindow: PredictionFundingWindow,
     private val reportPolymarketOrderUseCase: ReportPolymarketOrderUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
@@ -273,40 +278,48 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         addresses: PolymarketAddresses,
         frozen: SignableQuoteUM,
     ) {
-        val refusal = withContext(dispatchers.default) {
-            when (val params = params) {
-                is PlacePredictionComponent.Params.Buy -> checkPredictionBalanceRefusalUseCase.forBuy(
-                    addresses = addresses,
-                    total = frozen.quote.total,
-                )
-                is PlacePredictionComponent.Params.Sell -> checkPredictionBalanceRefusalUseCase.forSell(
-                    addresses = addresses,
-                    positionId = params.positionId,
-                )
+        val isCollateralShort = when (val params = params) {
+            is PlacePredictionComponent.Params.Buy -> rereadBalance(addresses = addresses, total = frozen.quote.total)
+            is PlacePredictionComponent.Params.Sell -> {
+                rereadPosition(addresses = addresses, positionId = params.positionId)
+                false
             }
         }
 
-        when (refusal) {
-            is PredictionBalanceRefusal.CollateralShort -> {
-                uiState.update(SetBalanceTransformer(balance = refusal.balance))
-                logger.e("The exchange refused the order for the balance, which is short now: $error")
-                returnToIdle()
-                return
-            }
-            is PredictionBalanceRefusal.CollateralEnough -> {
-                uiState.update(SetBalanceTransformer(balance = refusal.balance))
-            }
-            is PredictionBalanceRefusal.Position -> {
-                val position = refusal.position
-                if (position == null) {
-                    uiState.update(SetSellPositionStateTransformer(position = SellPositionUM.NotHeld))
-                } else {
-                    uiState.update(SetPositionTransformer(position = position))
-                }
-            }
-            PredictionBalanceRefusal.Unread -> Unit
+        if (isCollateralShort) {
+            logger.e("The exchange refused the order for the balance, which is short now: $error")
+            returnToIdle()
+        } else {
+            showPlaceFailure(reason = "Order refused for the balance: $error", reportAnalytics = false)
         }
-        showPlaceFailure(reason = "Order refused for the balance: $error", reportAnalytics = false)
+    }
+
+    private suspend fun rereadBalance(addresses: PolymarketAddresses, total: BigDecimal): Boolean {
+        val refusal = withContext(dispatchers.default) {
+            checkPredictionBuyRefusalUseCase(addresses = addresses, total = total)
+        }
+
+        when (refusal) {
+            is PredictionBuyRefusal.CollateralShort -> uiState.update(SetBalanceTransformer(balance = refusal.balance))
+            is PredictionBuyRefusal.CollateralEnough -> uiState.update(SetBalanceTransformer(balance = refusal.balance))
+            PredictionBuyRefusal.Unread -> Unit
+        }
+
+        return refusal is PredictionBuyRefusal.CollateralShort
+    }
+
+    private suspend fun rereadPosition(addresses: PolymarketAddresses, positionId: PolymarketPositionId) {
+        val refusal = withContext(dispatchers.default) {
+            checkPredictionSellRefusalUseCase(addresses = addresses, positionId = positionId)
+        }
+
+        when (refusal) {
+            is PredictionSellRefusal.Held -> uiState.update(SetPositionTransformer(position = refusal.position))
+            PredictionSellRefusal.NotHeld -> {
+                uiState.update(SetSellPositionStateTransformer(position = SellPositionUM.NotHeld))
+            }
+            PredictionSellRefusal.Unread -> Unit
+        }
     }
 
     private suspend fun onPlaceOutcome(
