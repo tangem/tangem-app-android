@@ -5,6 +5,7 @@ import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketHeldSharesSnapshot
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.model.PolymarketPositionsCount
 import com.tangem.domain.polymarket.model.PolymarketPositionsError
 import com.tangem.domain.polymarket.model.PolymarketPositionsPage
 import com.tangem.domain.polymarket.model.PolymarketPositionsPageRequest
@@ -43,4 +44,9 @@ interface PolymarketPositionsRepository {
 
     /** The current value of every open holding, read from the data API without a wallet id. Zero when there are none. */
     suspend fun getPositionsValue(addresses: PolymarketAddresses): Either<PolymarketPositionsError, BigDecimal>
+
+    /** Counts of open positions split into active and claimable (resolved) over the first page. */
+    suspend fun getPositionsCount(
+        addresses: PolymarketAddresses,
+    ): Either<PolymarketPositionsError, PolymarketPositionsCount>
 }

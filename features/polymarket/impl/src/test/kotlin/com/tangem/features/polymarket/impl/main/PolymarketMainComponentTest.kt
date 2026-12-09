@@ -32,8 +32,10 @@ import com.tangem.features.polymarket.impl.fasttrading.banner.FakeFastTradingBan
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainModel
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainParams
+import com.tangem.features.polymarket.impl.main.model.PolymarketMyPredictionsLoader
 import com.tangem.features.polymarket.impl.main.model.PolymarketPositionsPreviewLoader
 import com.tangem.features.polymarket.impl.main.model.PolymarketPositionsPreviewModel
+import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictionsRowUM
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsPreviewUM
 import com.tangem.pagination.BatchListState
 import com.tangem.pagination.BatchUpdateResult
@@ -139,6 +141,10 @@ internal class PolymarketMainComponentTest {
                     router = router,
                     dispatchers = TestingCoroutineDispatcherProvider(),
                     loader = positionsPreviewLoader,
+                    myPredictionsLoader = mockk<PolymarketMyPredictionsLoader>(relaxed = true).also {
+                        every { it.state } returns MutableStateFlow(PolymarketMyPredictionsRowUM())
+                    },
+                    toggles = mockk(relaxed = true),
                     getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(false) },
                 )
             },

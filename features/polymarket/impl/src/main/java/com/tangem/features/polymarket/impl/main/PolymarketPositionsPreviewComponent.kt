@@ -12,9 +12,11 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainBlocksRefresh
 import com.tangem.features.polymarket.impl.main.model.PolymarketPositionsPreviewModel
+import com.tangem.features.polymarket.impl.main.ui.PolymarketMyPredictionsRow
 import com.tangem.features.polymarket.impl.main.ui.PolymarketPositionsPreview
+import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsPreviewUM
 
-/** "My predictions" block of the main screen: the first open positions and the ways into the full list. */
+/** "My predictions" block of the main screen: either the compact summary row or the legacy positions preview. */
 internal class PolymarketPositionsPreviewComponent(
     context: AppComponentContext,
     params: Params,
@@ -31,12 +33,19 @@ internal class PolymarketPositionsPreviewComponent(
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
 
-        PolymarketPositionsPreview(
-            state = state,
-            modifier = modifier,
-            onActiveClick = model::onActiveClick,
-            onFinishedClick = model::onFinishedClick,
-        )
+        when (val current = state) {
+            is PolymarketPositionsPreviewUM.Row -> PolymarketMyPredictionsRow(
+                state = current.state,
+                onClick = model::onActiveClick,
+                modifier = modifier,
+            )
+            else -> PolymarketPositionsPreview(
+                state = current,
+                modifier = modifier,
+                onActiveClick = model::onActiveClick,
+                onFinishedClick = model::onFinishedClick,
+            )
+        }
     }
 
     data class Params(

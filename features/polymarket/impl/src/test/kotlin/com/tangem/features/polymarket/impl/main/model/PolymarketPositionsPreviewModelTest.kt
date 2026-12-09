@@ -9,7 +9,11 @@ import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.main.PolymarketPositionsPreviewComponent
+import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictionsRowUM
+import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictionsRowUM.Subtitle
+import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictionsRowUM.Value
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsPreviewUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
@@ -33,7 +37,10 @@ internal class PolymarketPositionsPreviewModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val loader: PolymarketPositionsPreviewLoader = mockk(relaxed = true)
+    private val myPredictionsLoader: PolymarketMyPredictionsLoader = mockk(relaxed = true)
+    private val toggles: PolymarketFeatureToggles = mockk(relaxed = true)
     private val loaderState = MutableStateFlow<PolymarketPositionsPreviewUM>(PolymarketPositionsPreviewUM.Loading)
+    private val myPredictionsState = MutableStateFlow(PolymarketMyPredictionsRowUM())
     private val isBalanceHidden = MutableStateFlow(false)
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
         every { isBalanceHidden() } returns this@PolymarketPositionsPreviewModelTest.isBalanceHidden
@@ -44,8 +51,10 @@ internal class PolymarketPositionsPreviewModelTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(router, loader)
+        clearMocks(router, loader, myPredictionsLoader, toggles)
         every { loader.state } returns loaderState
+        every { myPredictionsLoader.state } returns myPredictionsState
+        every { toggles.isPolymarketMainScreenEnabled } returns false
         blocksRefresh = PolymarketMainBlocksRefresh()
     }
 
@@ -156,6 +165,65 @@ internal class PolymarketPositionsPreviewModelTest {
         verify(exactly = 0) { router.push(ofType<PolymarketRoute.PositionDetails>(), any()) }
     }
 
+    @Test
+    fun `GIVEN compact row toggle on WHEN resumed and paused THEN only summary loader runs and row state is exposed`() =
+        runTest {
+            // Arrange
+            every { toggles.isPolymarketMainScreenEnabled } returns true
+            val loadedRow = PolymarketMyPredictionsRowUM(
+                subtitle = Subtitle.Counts(active = "2", resolved = "1"),
+                value = Value.Amount("$150.00"),
+            )
+            val model = createModel(testScope = this)
+
+            // Act
+            myPredictionsState.value = loadedRow
+            runCurrent()
+            model.onResume()
+            model.onPause()
+
+            // Assert
+            assertThat(model.uiState.value).isEqualTo(PolymarketPositionsPreviewUM.Row(loadedRow))
+            verify(exactly = 1) { myPredictionsLoader.resume(any(), USER_WALLET_ID) }
+            verify(exactly = 1) { myPredictionsLoader.pause() }
+            verify(exactly = 0) { loader.resume(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN compact row toggle on WHEN balances are hidden THEN row value is marked hidden`() = runTest {
+        // Arrange
+        every { toggles.isPolymarketMainScreenEnabled } returns true
+        val loadedRow = PolymarketMyPredictionsRowUM(
+            subtitle = Subtitle.Counts(active = "2", resolved = "2"),
+            value = Value.Amount("$583.00"),
+        )
+        myPredictionsState.value = loadedRow
+        val model = createModel(testScope = this)
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(model.uiState.value).isEqualTo(
+            PolymarketPositionsPreviewUM.Row(loadedRow.copy(isBalanceHidden = true)),
+        )
+    }
+
+    @Test
+    fun `GIVEN compact row toggle on WHEN host refreshes blocks THEN only summary loader refreshes`() = runTest {
+        // Arrange
+        every { toggles.isPolymarketMainScreenEnabled } returns true
+        createModel(testScope = this)
+
+        // Act
+        blocksRefresh.refreshAll()
+
+        // Assert
+        coVerify(exactly = 1) { myPredictionsLoader.refresh(any(), USER_WALLET_ID) }
+        coVerify(exactly = 0) { loader.refresh(any(), any(), any()) }
+    }
+
     private fun capturePositionClick(model: PolymarketPositionsPreviewModel): (PolymarketPosition.Open) -> Unit {
         val click = slot<(PolymarketPosition.Open) -> Unit>()
         model.onResume()
@@ -173,6 +241,8 @@ internal class PolymarketPositionsPreviewModelTest {
         router = router,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         loader = loader,
+        myPredictionsLoader = myPredictionsLoader,
+        toggles = toggles,
         getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
     ).also { model = it }
 
