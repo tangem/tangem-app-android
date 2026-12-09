@@ -40,7 +40,7 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_right_20
  * Design-system v2 footer: screen-level actions pinned to the
  * bottom edge over a fade that separates them from the content scrolling underneath.
  *
- * Version: 1.0.0
+ * Version: 1.0.1
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=9062-4588)
  *
@@ -70,6 +70,10 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_right_20
  * @param blurBackground Whether the fade blurs the content scrolling below it. Place the footer as a
  *   sibling of the haze-source content (the way a scaffold overlays its bars), not inside it —
  *   nested in the source, the footer's material content has no area left to sample.
+ * @param followsKeyboard Whether the footer adapts to an open keyboard: drops [windowInsets] and
+ *   switches the vertical content padding to 12dp. Pass `false` when the footer is not lifted above
+ *   the keyboard, e.g. on a screen without text input, where a keyboard left open by the previous
+ *   screen would otherwise shift the footer while it closes.
  * @param extraTop Optional slot above [content] — typically a centered hint about the action.
  * @param content Actions block pinned to the bottom.
  */
@@ -82,10 +86,12 @@ fun TangemFooter(
     fadeEnabled: Boolean = true,
     fadeVariant: TangemFade.Variant = TangemFade.Variant.Hard,
     blurBackground: Boolean = true,
+    followsKeyboard: Boolean = true,
     extraTop: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val isKeyboardVisible by rememberIsKeyboardVisible()
+    val isKeyboardShown by rememberIsKeyboardVisible()
+    val isKeyboardVisible = followsKeyboard && isKeyboardShown
 
     val fadeAlpha = animateFloatAsState(
         targetValue = if (fadeEnabled) 1f else 0f,
@@ -155,6 +161,7 @@ fun TangemFooter(
  * @param fadeEnabled See [TangemFooter].
  * @param fadeVariant See [TangemFooter].
  * @param blurBackground See [TangemFooter].
+ * @param followsKeyboard See [TangemFooter].
  * @param extraTop See [TangemFooter].
  * @param buttonStart Leading action, aligned to the start edge.
  * @param buttonEnd Trailing action, aligned to the end edge.
@@ -168,6 +175,7 @@ fun TangemFooter(
     fadeEnabled: Boolean = true,
     fadeVariant: TangemFade.Variant = TangemFade.Variant.Hard,
     blurBackground: Boolean = true,
+    followsKeyboard: Boolean = true,
     extraTop: (@Composable () -> Unit)? = null,
     buttonStart: @Composable () -> Unit,
     buttonEnd: @Composable () -> Unit,
@@ -179,6 +187,7 @@ fun TangemFooter(
         fadeEnabled = fadeEnabled,
         fadeVariant = fadeVariant,
         blurBackground = blurBackground,
+        followsKeyboard = followsKeyboard,
         extraTop = extraTop,
     ) {
         Row(
@@ -207,7 +216,7 @@ private fun Modifier.exceedTop(amount: Dp): Modifier = layout { measurable, cons
 
 object TangemFooter {
 
-    val version = DsVersion(major = 1, minor = 0, patch = 0)
+    val version = DsVersion(major = 1, minor = 0, patch = 1)
 
     /** Default inner padding of the content column: vertical 8, horizontal 16. */
     @Suppress("MagicNumber")
