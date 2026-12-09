@@ -63,7 +63,6 @@ dependencies {
 
     // region Core modules
     api(projects.core.analytics)
-    api(projects.core.analytics.models)
     // Core shouldn't depend on core, but with utils, logging and preferences storage it's necessary.
     implementation(projects.core.local)
     implementation(projects.core.utils)

@@ -29,7 +29,6 @@ dependencies {
 
     /** Core modules */
     api(projects.core.analytics)
-    api(projects.core.analytics.models)
     api(projects.core.configToggles)
     api(projects.core.decompose)
     api(projects.core.navigation)

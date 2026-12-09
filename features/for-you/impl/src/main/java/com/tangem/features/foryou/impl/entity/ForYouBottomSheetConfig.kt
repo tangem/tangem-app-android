@@ -9,6 +9,8 @@ internal sealed interface ForYouBottomSheetConfig {
 
     data object PortfolioSelector : ForYouBottomSheetConfig
 
+    data object EarnPortfolioSelector : ForYouBottomSheetConfig
+
     data class ManageFunds(
         val rawCurrencyId: CryptoCurrency.RawID,
     ) : ForYouBottomSheetConfig

@@ -49,7 +49,6 @@ import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalyti
 import com.tangem.features.feed.nav.FeedRoute
 import com.tangem.features.feed.nav.FeedScreenComponent
 import com.tangem.features.feed.nav.FeedScreenFactory
-import com.tangem.features.feed.nav.FeedTabId
 import com.tangem.features.feed.nav.FeedTabSet
 import com.tangem.features.feed.ui.v2.FeedSearchBarHeader
 import com.tangem.features.feed.ui.v2.onEachTouch
@@ -103,7 +102,8 @@ internal class DefaultFeedV2Component @AssistedInject constructor(
      * the same section may be asked for twice with the user having switched tab in between, and a
      * conflated state would not re-emit it.
      */
-    private val requestedTab = MutableSharedFlow<FeedTabId>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val requestedTab =
+        MutableSharedFlow<FeedTabRequest>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /**
      * Drained by [Content], the only place the host's `onExpandSheet` lambda is reachable from.
@@ -287,7 +287,13 @@ internal class DefaultFeedV2Component @AssistedInject constructor(
         // otherwise stay parked with no tab ever coming to clear it
         if (tab != request.section?.tabId) feedEntryController.consumeFilter()
 
-        tab?.let(requestedTab::tryEmit)
+        // the source names how the user reached the asked-for section, not the one it fell back to
+        val source = request.source?.value?.takeIf { tab == request.section?.tabId }
+        tab?.let { tabId ->
+            requestedTab.tryEmit(
+                FeedTabRequest(id = tabId, source = source, shouldCollapseTopBlocks = request.shouldCollapseTopBlocks),
+            )
+        }
         if (request.isForYou) feedRouter.push(FeedRoute.ForYou)
         expandSheetRequests.trySend(element = Unit)
         feedEntryController.consumeEntry()

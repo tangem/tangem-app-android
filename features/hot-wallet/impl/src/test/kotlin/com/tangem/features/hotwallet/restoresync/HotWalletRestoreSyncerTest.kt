@@ -36,6 +36,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -44,6 +45,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class HotWalletRestoreSyncerTest {
@@ -371,6 +373,96 @@ internal class HotWalletRestoreSyncerTest {
         coVerify(exactly = 1) { unlockHotWalletContextualUseCase(any(), any()) }
         coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase(USER_WALLET, CURRENCIES, any()) }
         assertThat(secondCode.isWiped()).isTrue()
+    }
+
+    @Test
+    fun `GIVEN restored wallet WHEN auth settled THEN syncing until balance fetched`() = runTest {
+        // Arrange
+        var isSyncingWhileFetchingBalance: Boolean? = null
+        val syncer = createSyncer()
+        coEvery { walletBalanceFetcher(any()) } coAnswers {
+            isSyncingWhileFetchingBalance = syncer.isSyncingNow()
+            Unit.right()
+        }
+        syncer.syncWithRemote(WALLET_ID)
+
+        // Act
+        syncer.onAuthSettled(WALLET_ID, ACCESS_CODE.toCharArray())
+        val isSyncingRightAfterAuth = syncer.isSyncingNow()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(isSyncingRightAfterAuth).isTrue()
+        assertThat(isSyncingWhileFetchingBalance).isTrue()
+        assertThat(syncer.isSyncingNow()).isFalse()
+    }
+
+    @Test
+    fun `GIVEN remote sync started WHEN auth not settled THEN not syncing`() = runTest {
+        // Arrange
+        val syncer = createSyncer()
+
+        // Act
+        syncer.syncWithRemote(WALLET_ID)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(syncer.isSyncingNow()).isFalse()
+    }
+
+    @Test
+    fun `GIVEN new wallet created on the backend WHEN auth settled THEN never syncing`() = runTest {
+        // Arrange
+        coEvery { syncWalletWithRemoteUseCase(WALLET_ID) } returns WalletSyncResult.Created
+        val syncer = createSyncer()
+        syncer.syncWithRemote(WALLET_ID)
+        advanceUntilIdle()
+
+        // Act
+        syncer.onAuthSettled(WALLET_ID, accessCode = null)
+
+        // Assert
+        assertThat(syncer.isSyncingNow()).isFalse()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideSyncEndModels")
+    fun `GIVEN sync step outcome WHEN sync ends THEN syncing finished`(model: SyncEndModel) = runTest {
+        // Arrange
+        model.arrange(this@HotWalletRestoreSyncerTest)
+        val syncer = createSyncer()
+        syncer.syncWithRemote(WALLET_ID)
+
+        // Act
+        syncer.onAuthSettled(WALLET_ID, ACCESS_CODE.toCharArray())
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(syncer.isSyncingNow()).isFalse()
+    }
+
+    private suspend fun HotWalletRestoreSyncer.isSyncingNow(): Boolean = isSyncing(WALLET_ID).first()
+
+    private fun provideSyncEndModels() = listOf(
+        SyncEndModel(name = "wallet created on the backend") {
+            coEvery { syncWalletWithRemoteUseCase(WALLET_ID) } returns WalletSyncResult.Created
+        },
+        SyncEndModel(name = "no hot wallet") {
+            every { getUserWalletUseCase(WALLET_ID) } returns GetUserWalletError.UserWalletNotFound.left()
+        },
+        SyncEndModel(name = "unlock failed") {
+            coEvery { unlockHotWalletContextualUseCase(HOT_WALLET_ID, any()) } returns IllegalStateException().left()
+        },
+        SyncEndModel(name = "accounts not fetched") {
+            coEvery { multiWalletAccountListFetcher(any()) } returns IllegalStateException().left()
+        },
+        SyncEndModel(name = "balance not fetched") {
+            coEvery { walletBalanceFetcher(any()) } returns IllegalStateException().left()
+        },
+    )
+
+    class SyncEndModel(private val name: String, val arrange: HotWalletRestoreSyncerTest.() -> Unit) {
+        override fun toString(): String = name
     }
 
     private fun TestScope.createSyncer() = HotWalletRestoreSyncer(

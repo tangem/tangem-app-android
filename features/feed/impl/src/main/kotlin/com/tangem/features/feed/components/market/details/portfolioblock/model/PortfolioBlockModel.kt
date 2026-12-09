@@ -236,8 +236,9 @@ internal class PortfolioBlockModel @Inject constructor(
         cryptoCurrencyIdState.update { it ?: allCurrencies.first().currency.id }
 
         val unlockedPortfolios = portfolios.filterNot { it.userWallet.isLocked }
+        val unlockedCurrencies = unlockedPortfolios.flatMap { it.currencies }
 
-        return when (unlockedPortfolios.flatMap { it.currencies }.resolveFunding()) {
+        return when (unlockedCurrencies.resolveFunding()) {
             PortfolioFunding.UNKNOWN -> flowOf(PortfolioBlockUM.Hidden)
             PortfolioFunding.UNFUNDED -> flowOf(
                 PortfolioBlockUM.GetToken(
@@ -246,7 +247,7 @@ internal class PortfolioBlockModel @Inject constructor(
                 ),
             )
             PortfolioFunding.FUNDED -> swapSupportResolver.observe(unlockedPortfolios.toHoldings()).map { swapSupport ->
-                buildFundedState(snapshot = snapshot, currencies = allCurrencies, swapSupport = swapSupport)
+                buildFundedState(snapshot = snapshot, currencies = unlockedCurrencies, swapSupport = swapSupport)
             }
         }
     }

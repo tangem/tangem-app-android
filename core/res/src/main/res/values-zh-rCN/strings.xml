@@ -450,7 +450,7 @@
   <string name="collectibles_stories_ownership_title">完全所有权</string>
   <string name="collectibles_stories_security_subtitle">你的收藏安全存放在你的自托管钱包中。私钥归你所有。</string>
   <string name="collectibles_stories_security_title">链上存储，自托管</string>
-  <string name="collectibles_stories_transparency_subtitle">浏览开包可能获得的卡牌及其概率，并观看其他人的实时开包。</string>
+  <string name="collectibles_stories_transparency_subtitle">查看开包可能获得的卡牌及其概率</string>
   <string name="collectibles_stories_transparency_title">透明购买</string>
   <string name="collectibles_turbo_mode_bottomsheet_message">Turbo 模式会自动出售所有普通卡牌。以最快速度追寻圣杯</string>
   <string name="collectibles_turbo_mode_bottomsheet_title">Turbo模式</string>
@@ -920,7 +920,7 @@
   <string name="earn_product_details_risk_high_description">可能使用杠杆并承担市场风险，流动性较低。提款可能需要较长时间，并可能涉及滑点或交易对手风险。</string>
   <string name="earn_product_details_risk_info_title">风险说明</string>
   <string name="earn_product_details_risk_low_description">流动性高，提款时间较短。无清算或方向性风险。验证节点、协议及智能合约风险仍然适用。</string>
-  <string name="earn_product_details_risk_medium_description">流动性高，提款目标在 48 小时内完成。主动管理可能增加杠杆或方向性风险。</string>
+  <string name="earn_product_details_risk_medium_description">流动性高，提款目标在 72 小时内完成。主动管理可能增加杠杆或方向性风险。</string>
   <string name="earn_product_details_staking_benefit_subtitle">您通过保障网络安全赚取收益，而非通过借贷。</string>
   <string name="earn_product_details_staking_benefit_title">来自以太坊本身的收益。</string>
   <string name="earn_product_details_staking_withdrawals_info">提款最多需要 5 天，因为以太坊通过退出队列释放已质押的 ETH。</string>
@@ -2286,8 +2286,8 @@
   <string name="prediction_place_delayed_timeout_title">订单仍在处理中</string>
   <string name="prediction_place_error_description">无法提交订单。请稍后重试。</string>
   <string name="prediction_place_fee">手续费</string>
-  <string name="prediction_place_insufficient_balance_bet">余额不足 — 请充值以进行预测</string>
   <string name="prediction_place_insufficient_balance_fees">余额不足以支付手续费</string>
+  <string name="prediction_place_insufficient_balance_prediction">余额不足 — 请充值以进行预测</string>
   <string name="prediction_place_min_amount_error">最低金额为 %s</string>
   <string name="prediction_place_notification_awaiting_funds_description">您的资金正在转入中。余额每隔几秒会自动更新，您可以留在此页面。</string>
   <string name="prediction_place_notification_awaiting_funds_title">等待资金到账</string>
@@ -3200,9 +3200,9 @@
   <string name="tangempay_card_activation_description">输入您卡号的最后 4 位数字</string>
   <string name="tangempay_card_activation_error">末位数字有误，请重试</string>
   <string name="tangempay_card_activation_error_already_active">该卡已激活</string>
-  <string name="tangempay_card_activation_error_in_progress">激活正在进行中，请稍候。</string>
-  <string name="tangempay_card_activation_error_not_physical">这不是实体卡</string>
-  <string name="tangempay_card_activation_error_not_ready">该卡尚未准备好激活。请在收到卡片后重试。</string>
+  <string name="tangempay_card_activation_error_in_progress">您的卡片已在激活中</string>
+  <string name="tangempay_card_activation_error_not_physical">该卡无法激活</string>
+  <string name="tangempay_card_activation_error_not_ready">您的卡片尚未准备好</string>
   <string name="tangempay_card_activation_in_progress">正在激活您的卡片</string>
   <string name="tangempay_card_close">注销</string>
   <string name="tangempay_card_close_error_message">请稍后重试或联系客服</string>
@@ -3470,10 +3470,10 @@
   <string name="tangempay_onboarding_title">立即获取你的 Tangem Pay 卡</string>
   <string name="tangempay_order_card_error_active_order">卡片订单正在处理中。</string>
   <string name="tangempay_order_card_error_insufficient_balance">余额不足以支付配送费。请增加资金后重试。</string>
-  <string name="tangempay_order_card_error_invalid_address">请检查配送地址后重试。</string>
-  <string name="tangempay_order_card_error_invalid_emboss_name">请检查卡片上的姓名后重试。</string>
-  <string name="tangempay_order_card_error_invalid_source_card">该卡无法更换。</string>
-  <string name="tangempay_order_card_error_offer_unavailable">该卡已不再提供。</string>
+  <string name="tangempay_order_card_error_invalid_address">请检查配送地址后重试</string>
+  <string name="tangempay_order_card_error_invalid_emboss_name">请检查卡片上的姓名后重试</string>
+  <string name="tangempay_order_card_error_invalid_source_card">该卡无法更换</string>
+  <string name="tangempay_order_card_error_offer_unavailable">该卡已不再提供</string>
   <string name="tangempay_order_data_address_line1">地址第 1 行</string>
   <string name="tangempay_order_data_address_line2">地址第 2 行</string>
   <string name="tangempay_order_data_city">城市</string>
@@ -3531,7 +3531,7 @@
   <string name="tangempay_reissue_card_confirm">更换卡片</string>
   <string name="tangempay_reissue_card_description">这将生成一组新的卡片信息。您原有的信息将失效。此操作无法撤销。</string>
   <string name="tangempay_reissue_card_fee_label">更换费用</string>
-  <string name="tangempay_reissue_card_fee_unreachable_error_title">无法获得更换费用信息</string>
+  <string name="tangempay_reissue_card_fee_unreachable_error_title">暂时无法计算费用</string>
   <string name="tangempay_reissue_card_in_progress">更换您的数字卡</string>
   <string name="tangempay_reissue_card_in_progress_description">通常需要5分钟。极少数情况下，可能需要长达48小时。</string>
   <string name="tangempay_reissue_card_insufficient_funds">资金不足，无法更换卡片</string>

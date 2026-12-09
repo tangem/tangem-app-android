@@ -45,7 +45,7 @@ internal sealed class PredictionsAnalyticsEvent(
         category: PredictionsAnalytics.Category,
     ) : PredictionsAnalyticsEvent(
         event = "Event Screen Opened",
-        params = mapOf(AnalyticsParam.CATEGORY to category.value),
+        params = mapOf(CATEGORY_PARAM to category.value),
     )
 
     class OrderScreenOpened(
@@ -77,7 +77,7 @@ internal sealed class PredictionsAnalyticsEvent(
         event = "Button - Withdraw",
         params = buildMap {
             put(AnalyticsParam.STATE, state.value)
-            reason?.let { put(AnalyticsParam.REASON, it.value) }
+            reason?.let { put(REASON, it.value) }
         },
     )
 
@@ -235,9 +235,13 @@ internal object PredictionsAnalytics {
         val origin: OrderOrigin,
     ) {
         fun toParams(): Map<String, String> = mapOf(
-            AnalyticsParam.ACTION to action.value,
+            ACTION to action.value,
             AnalyticsParam.SOURCE to origin.source.value,
-            AnalyticsParam.CATEGORY to origin.category.value,
+            CATEGORY_PARAM to origin.category.value,
         )
     }
 }
+
+private const val CATEGORY_PARAM = "Category"
+private const val ACTION = "Action"
+private const val REASON = "Reason"

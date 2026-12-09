@@ -14,6 +14,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.modalMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_28
@@ -28,6 +29,7 @@ import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
+import com.tangem.domain.models.account.fiatCurrencyCode
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
@@ -121,7 +123,10 @@ internal class MoneyAccountRowModel @Inject constructor(
         val modal = modalMessage {
             status {
                 variant = TangemModalStatus.Variant.Info
-                title = resourceReference(R.string.money_account_main_status_dialog_activating_title)
+                title = resourceReference(
+                    id = R.string.money_account_main_status_dialog_activating_title_v2,
+                    formatArgs = wrappedList(params.currency.fiatCurrencyCode),
+                )
                 description = resourceReference(R.string.money_account_main_status_dialog_activating_description)
                 glyph(Icons.ic_clock_28)
             }
@@ -258,13 +263,18 @@ internal class MoneyAccountRowModel @Inject constructor(
     }
 
     private fun contactSupport(userWalletId: UserWalletId, customerId: String) {
-        val context = paySupportRouting.context(source = PaySupportSource.MONEY_ACCOUNT_FAILED, customerId = customerId)
+        val context = paySupportRouting.context(
+            source = PaySupportSource.MONEY_ACCOUNT_FAILED,
+            customerId = customerId,
+            moneyAccountCurrency = params.currency,
+        )
         analyticsEventHandler.send(context.toRequestSupportEvent())
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = customerId,
+                    currency = params.currency,
                 ),
                 paySupportContext = context,
             ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }

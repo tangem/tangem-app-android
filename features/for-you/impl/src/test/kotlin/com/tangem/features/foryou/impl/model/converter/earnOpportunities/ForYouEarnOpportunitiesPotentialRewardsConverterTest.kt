@@ -14,11 +14,13 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.foryou.impl.entity.ForYouEarnOpportunitiesType
 import com.tangem.features.foryou.impl.entity.EarnOpportunitiesUM
+import com.tangem.features.foryou.impl.entity.ForYouEarnOpportunitiesType
 import com.tangem.features.foryou.impl.entity.ForYouWalletHeaderUM
 import com.tangem.test.mock.MockAccounts
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 internal class ForYouEarnOpportunitiesPotentialRewardsConverterTest {
@@ -262,8 +264,31 @@ internal class ForYouEarnOpportunitiesPotentialRewardsConverterTest {
         assertThat(result.tokenList.map { it.header }).containsExactly(headerB, headerA).inOrder()
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN rewards chart toggle WHEN convert THEN chart is built only with the toggle on`(isEnabled: Boolean) {
+        // Arrange
+        val earnData = createEarnOpportunities(
+            earnCurrencies = mapOf(
+                createStatus(
+                    createEarnCurrency(tokenId = "token-a", currencyId = "token-a"),
+                    createRowLoadedValue(),
+                ) to createEarnApyInfo(isActive = false, potentialRewards = BigDecimal("5")),
+            ),
+            accountPotentialReward = BigDecimal("5"),
+        )
+        val converter = createConverter(isAccountsModeEnabled = false, isRewardsChartEnabled = isEnabled)
+
+        // Act
+        val result = converter.convert(listOf(earnData)) as EarnOpportunitiesUM.Content
+
+        // Assert
+        assertThat(result.rewardsChart != null).isEqualTo(isEnabled)
+    }
+
     private fun createConverter(
         isAccountsModeEnabled: Boolean,
+        isRewardsChartEnabled: Boolean = true,
         expandClick: (String) -> Unit = {},
         onTokenClick: (UserWalletId?, CryptoCurrency, ForYouEarnOpportunitiesType) -> Unit = { _, _, _ -> },
         walletHeaders: Map<UserWalletId, ForYouWalletHeaderUM> = emptyMap(),
@@ -273,6 +298,8 @@ internal class ForYouEarnOpportunitiesPotentialRewardsConverterTest {
         expandClick = expandClick,
         onTokenClick = onTokenClick,
         onAllEarnTokensClick = {},
+        onMaxPotentialRewardsInfoClick = {},
+        isRewardsChartEnabled = isRewardsChartEnabled,
         walletHeaders = walletHeaders,
     )
 

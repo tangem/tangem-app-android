@@ -53,7 +53,7 @@ internal fun PolymarketBets(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             modifier = Modifier.semantics { heading() },
-            text = (title ?: resourceReference(R.string.prediction_history_your_bet)).resolveReference(),
+            text = (title ?: resourceReference(R.string.prediction_history_your_prediction)).resolveReference(),
             color = TangemTheme.colors3.text.secondary,
             style = TangemTheme.typography3.caption.medium,
             maxLines = if (title == null) 1 else Int.MAX_VALUE,

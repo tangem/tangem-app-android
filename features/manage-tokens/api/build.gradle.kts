@@ -21,7 +21,7 @@ dependencies {
     implementation(projects.libs.crypto)
 
     /* Project - Core */
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)

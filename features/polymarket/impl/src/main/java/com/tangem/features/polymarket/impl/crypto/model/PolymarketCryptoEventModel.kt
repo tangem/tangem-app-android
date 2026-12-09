@@ -12,6 +12,7 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
@@ -56,12 +57,14 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     private val regionAccess: PredictionRegionAccess,
     private val urlOpener: UrlOpener,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketCryptoEventComponent.Params>()
     private var isDescriptionExpanded = false
     private var isResumed = false
     private var quickBetAssetId: String? = null
+    private var isBalanceHidden = false
 
     private val controller = PolymarketCryptoEventController(
         scope = modelScope,
@@ -105,6 +108,12 @@ internal class PolymarketCryptoEventModel @Inject constructor(
             )
         }
         modelScope.launch { controller.state.collect(::show) }
+        modelScope.launch {
+            getBalanceHidingSettingsUseCase.isBalanceHidden().collect { isHidden ->
+                isBalanceHidden = isHidden
+                (controller.state.value as? PolymarketCryptoEventState.Content)?.let(::show)
+            }
+        }
         controller.load()
     }
 
@@ -206,7 +215,12 @@ internal class PolymarketCryptoEventModel @Inject constructor(
             PolymarketCryptoEventState.NotUpDown -> if (isResumed) openOrdinaryScreen()
             is PolymarketCryptoEventState.Content -> {
                 if (quickBetAssetId?.let(state::quickBetOptions)?.isEmpty() == true) quickBetAssetId = null
-                uiState.value = converter.convert(state, isDescriptionExpanded, quickBetAssetId)
+                uiState.value = converter.convert(
+                    state = state,
+                    isDescriptionExpanded = isDescriptionExpanded,
+                    quickBetAssetId = quickBetAssetId,
+                    isBalanceHidden = isBalanceHidden,
+                )
             }
         }
     }

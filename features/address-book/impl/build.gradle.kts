@@ -32,7 +32,6 @@ dependencies {
     api(projects.core.ui)
     api(projects.core.utils)
     api(projects.core.analytics)
-    api(projects.core.analytics.models)
     api(projects.domain.common)
     implementation(projects.core.navigation)
 

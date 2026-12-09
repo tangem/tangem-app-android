@@ -13,6 +13,7 @@ import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBet
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM.Action
 import com.tangem.test.core.ProvideTestModels
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
@@ -24,10 +25,39 @@ internal class PolymarketCryptoQuickBetUMConverterTest {
     @ProvideTestModels
     fun `GIVEN an option WHEN convert THEN its row states what it does and what it brings`(model: Model) {
         // Act
-        val actual = PolymarketCryptoQuickBetUMConverter.convert(listOf(model.option))
+        val actual = PolymarketCryptoQuickBetUMConverter.convert(listOf(model.option), isBalanceHidden = false)
 
         // Assert
         assertThat(actual).containsExactly(model.expected)
+    }
+
+    @Test
+    fun `GIVEN balances hidden WHEN convert THEN only the cash out amounts are masked`() {
+        // Arrange
+        val options = listOf(
+            Buy(amount = BigDecimal(25), payout = BigDecimal("62.5")),
+            CashOut(
+                proceeds = BigDecimal("75"),
+                profit = Profit(amount = BigDecimal("12.50"), ratio = BigDecimal("0.2")),
+            ),
+        )
+
+        // Act
+        val actual = PolymarketCryptoQuickBetUMConverter.convert(options, isBalanceHidden = true)
+
+        // Assert
+        assertThat(actual).containsExactly(
+            PolymarketCryptoQuickBetUM(
+                action = Action.Buy(amount = BigDecimal(25)),
+                title = stringReference("$25"),
+                caption = resourceReference(R.string.prediction_crypto_win_amount, wrappedList("$62.50")),
+            ),
+            PolymarketCryptoQuickBetUM(
+                action = Action.CashOut,
+                title = resourceReference(R.string.prediction_crypto_cash_out_amount, wrappedList("***")),
+                caption = stringReference("***"),
+            ),
+        ).inOrder()
     }
 
     private fun provideTestModels() = listOf(

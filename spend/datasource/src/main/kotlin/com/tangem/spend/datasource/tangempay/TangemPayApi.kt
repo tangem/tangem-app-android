@@ -181,13 +181,6 @@ interface TangemPayApi {
         @Body body: BankOfframpSignatureRequest,
     ): ApiResponse<Unit>
 
-    @POST("v1/order/{order_id}/bank-offramp/transfer-sent")
-    suspend fun reportBankOfframpTransferSent(
-        @Header("Authorization") authHeader: String,
-        @Header("X-Idempotency-Key") idempotencyKey: String,
-        @Path("order_id") orderId: String,
-    ): ApiResponse<Unit>
-
     @GET("v1/order/{order_id}/account-issue/wallet-message")
     suspend fun getAccountIssueWalletMessage(
         @Header("Authorization") authHeader: String,

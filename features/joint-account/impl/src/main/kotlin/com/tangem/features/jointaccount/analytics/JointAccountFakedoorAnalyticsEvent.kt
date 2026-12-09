@@ -15,7 +15,7 @@ internal class JointAccountFakedoorAnalyticsEvent(
     event = "Fakedoor Popup Displayed",
     params = buildMap {
         put(AnalyticsParam.SOURCE, source.value)
-        put(AnalyticsParam.ACTION, action.value)
+        put(ACTION, action.value)
         blockchain?.let { put(AnalyticsParam.BLOCKCHAIN, it) }
         token?.let { put(AnalyticsParam.TOKEN_PARAM, it) }
     },
@@ -35,3 +35,5 @@ private val FakedoorAction.value: String
         FakedoorAction.SwapAndSend -> "Swap&Send"
         FakedoorAction.Sell -> "Sell"
     }
+
+private const val ACTION = "Action"

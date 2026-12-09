@@ -57,4 +57,21 @@ internal class DefaultSwapFeatureTogglesTest {
         // Assert
         assertThat(actual).isEqualTo(isEnabled)
     }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN Tron gasless transfer toggle WHEN read isTronGaslessTransferEnabled THEN reflects toggle`(
+        isEnabled: Boolean,
+    ) {
+        // Arrange
+        every {
+            featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20495_SWAP_TRON_GASLESS_TRANSFER_ENABLED)
+        } returns isEnabled
+
+        // Act
+        val actual = toggles.isTronGaslessTransferEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isEnabled)
+    }
 }

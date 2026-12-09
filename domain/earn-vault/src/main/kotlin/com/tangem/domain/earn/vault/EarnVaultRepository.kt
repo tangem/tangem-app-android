@@ -31,11 +31,23 @@ interface EarnVaultRepository {
     fun positionsFlow(networkId: String, address: String): Flow<EarnVaultPositions?>
 
     /**
-     * A failure keeps the previously stored positions.
+     * A failure keeps the previously stored positions. The last positions of [address] are also kept on disk for
+     * [userWalletId]: after a restart a market the backend reports unavailable keeps its last known position, stale.
      *
      * @param refresh skips the backend's 5-minute position cache: for a pull-to-refresh and after own transactions
      */
-    suspend fun updatePositions(networkId: String, address: String, refresh: Boolean): Either<EarnVaultError, Unit>
+    suspend fun updatePositions(
+        userWalletId: UserWalletId,
+        networkId: String,
+        address: String,
+        refresh: Boolean,
+    ): Either<EarnVaultError, Unit>
+
+    /**
+     * Markets of the positions last read for the wallet, kept across restarts: one gone from [marketsFlow] may still
+     * hold the user's money
+     */
+    fun heldMarketsFlow(userWalletId: UserWalletId): Flow<List<EarnVaultMarket>>
 
     suspend fun getApyHistory(
         marketId: EarnVaultMarketId,

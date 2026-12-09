@@ -16,7 +16,7 @@ internal class CollectiblesActionsConverterTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN an account status WHEN convert THEN add funds needs a read vault and withdrawal a positive balance`(
+    fun `GIVEN an account status WHEN convert THEN actions need a fresh read and a funded vault`(
         model: ActionsModel,
     ) {
         // Act
@@ -63,10 +63,29 @@ internal class CollectiblesActionsConverterTest {
             isAddFundsEnabled = true,
             isWithdrawalEnabled = true,
         ),
+        ActionsModel(
+            status = onboarded(amount = BigDecimal.TEN, source = StatusSource.CACHE),
+            isAddFundsEnabled = false,
+            isWithdrawalEnabled = false,
+        ),
+        ActionsModel(
+            status = onboarded(amount = BigDecimal.TEN, source = StatusSource.ONLY_CACHE),
+            isAddFundsEnabled = false,
+            isWithdrawalEnabled = false,
+        ),
+        ActionsModel(
+            status = CollectiblesAccountStatusValue.UpdateRequired(
+                source = StatusSource.ONLY_CACHE,
+                vaultBalance = MockCollectibles.vaultBalance(amount = BigDecimal.TEN),
+            ),
+            isAddFundsEnabled = false,
+            isWithdrawalEnabled = false,
+        ),
     )
 
-    private fun onboarded(amount: BigDecimal) = CollectiblesAccountStatusValue.Onboarded(
-        source = StatusSource.ACTUAL,
-        vaultBalance = MockCollectibles.vaultBalance(amount = amount),
-    )
+    private fun onboarded(amount: BigDecimal, source: StatusSource = StatusSource.ACTUAL) =
+        CollectiblesAccountStatusValue.Onboarded(
+            source = source,
+            vaultBalance = MockCollectibles.vaultBalance(amount = amount),
+        )
 }

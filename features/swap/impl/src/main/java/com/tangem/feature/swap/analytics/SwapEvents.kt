@@ -2,18 +2,10 @@ package com.tangem.feature.swap.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACCOUNT_DERIVATION_FROM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACCOUNT_DERIVATION_TO
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BALANCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_MESSAGE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.FEE_TOKEN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.PROVIDER
-import com.tangem.core.analytics.models.AnalyticsParam.Key.RECEIVE_BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.RECEIVE_TOKEN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.SEND_BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.SEND_TOKEN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
@@ -223,7 +215,7 @@ sealed class SwapEvents(
 
     class FilterProvider(filterType: String) : SwapEvents(
         event = "Filter Provider",
-        params = mapOf(AnalyticsParam.Key.TYPE to filterType),
+        params = mapOf(TYPE to filterType),
     )
 
     /** [errorCode] is `-1` when the request got no response */
@@ -530,3 +522,13 @@ private fun PredefinedPercentAmount.toAnalyticsValue(): String = when (this) {
     PredefinedPercentAmount.PERCENT_75 -> "75"
     PredefinedPercentAmount.MAX -> "Max"
 }
+
+private const val TYPE = "Type"
+private const val ERROR_MESSAGE = "Error Message"
+private const val PROVIDER = "Provider"
+private const val SEND_TOKEN = "Send Token"
+private const val RECEIVE_TOKEN = "Receive Token"
+private const val SEND_BLOCKCHAIN = "Send Blockchain"
+private const val RECEIVE_BLOCKCHAIN = "Receive Blockchain"
+private const val ACCOUNT_DERIVATION_FROM = "Account Derivation (from)"
+private const val ACCOUNT_DERIVATION_TO = "Account Derivation (to)"

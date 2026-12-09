@@ -9,12 +9,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.ui.decompose.ComposableContentComponent
-import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.feature.walletsettings.component.AddAccountTypeComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.feed.components.v2.blocks.*
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
-import com.tangem.features.feed.components.v2.blocks.analytics.ProductCard
+import com.tangem.features.feed.components.v2.blocks.analytics.shownProductCards
 import com.tangem.features.feed.ui.v2.FeedTopBlocksContent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -35,7 +34,8 @@ import kotlinx.coroutines.flow.stateIn
  * component of its own that decides when it is shown and what it draws (see [FeedBlock]), so a new
  * card touches only its own files and the list below.
  *
- * Order is the declaration order of [blocks] — a host decision, like `FeedTabsOrder` for the tabs.
+ * Order is the declaration order of [blocks] — a host decision, like `FeedTabsOrder` for the tabs. The
+ * product cards keep the fixed product order: Pay, Earn, Predict, Packs, Referral.
  */
 @Stable
 internal class FeedTopBlocksComponent(
@@ -80,10 +80,6 @@ internal class FeedTopBlocksComponent(
             shtorkaExpansion = blocksAnalytics.shtorkaExpansion,
             isOnScreen = blocksOnScreen.map { keys -> PredictionsBlockComponent.KEY in keys },
             isRowSettled = isRowSettled,
-        ),
-        ReferralBlockComponent(
-            context = child(key = ReferralBlockComponent.KEY),
-            portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
             blocksAnalytics = blocksAnalytics,
         ),
         CollectiblesBlockComponent(
@@ -92,6 +88,11 @@ internal class FeedTopBlocksComponent(
             shtorkaExpansion = blocksAnalytics.shtorkaExpansion,
             isOnScreen = blocksOnScreen.map { keys -> CollectiblesBlockComponent.KEY in keys },
             isRowSettled = isRowSettled,
+            blocksAnalytics = blocksAnalytics,
+        ),
+        ReferralBlockComponent(
+            context = child(key = ReferralBlockComponent.KEY),
+            portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
             blocksAnalytics = blocksAnalytics,
         ),
     )
@@ -110,12 +111,6 @@ internal class FeedTopBlocksComponent(
 
     fun setRowSettled(isSettled: Boolean) {
         isRowSettled.value = isSettled
-    }
-
-    private fun shownProductCards(keysOnScreen: Set<String>, expansion: ShtorkaExpansion): List<ProductCard> {
-        if (expansion == ShtorkaExpansion.PILL) return emptyList()
-
-        return blocks.filter { it.key in keysOnScreen }.mapNotNull { it.productCard }
     }
 
     @Composable

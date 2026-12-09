@@ -38,7 +38,7 @@ internal class ForYouPortfolioReviewMarketChartConverter(
         return when (value) {
             is TotalFiatBalance.Loaded -> MarketChartUM.Loaded(
                 donutChart = DonutChartUM.Loaded(
-                    totalAmount = value.amount.toFiat(),
+                    totalAmount = stringReference(value.amount.toFiat()),
                     donutSegmentList = createSegments(totalAmount = value.amount),
                     onSegmentTap = onSegmentTap,
                 ),

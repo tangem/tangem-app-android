@@ -187,7 +187,7 @@ private fun PartnerDisclaimer(disclaimer: PartnerDisclaimerUM) {
         onLinkClick = disclaimer.onLinkClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 16.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
     )
 }
 

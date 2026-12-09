@@ -368,13 +368,16 @@ internal class MoneyAccountDetailsModel @Inject constructor(
 
     private fun sendSupportEmail(source: PaySupportSource?) {
         val customerId = currentState?.customerId ?: return
-        val context = source?.let { paySupportRouting.context(source = it, customerId = customerId) }
+        val context = source?.let {
+            paySupportRouting.context(source = it, customerId = customerId, moneyAccountCurrency = params.currency)
+        }
         context?.let { analytics.send(it.toRequestSupportEvent()) }
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
                     walletMetaInfo = WalletMetaInfo(userWalletId = params.userWalletId),
                     customerId = customerId,
+                    currency = params.currency,
                 ),
                 paySupportContext = context,
             ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }

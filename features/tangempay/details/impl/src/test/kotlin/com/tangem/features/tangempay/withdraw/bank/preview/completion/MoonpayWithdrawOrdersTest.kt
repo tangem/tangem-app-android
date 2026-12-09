@@ -85,6 +85,36 @@ internal class MoonpayWithdrawOrdersTest {
         assertThat(actual).containsExactly(MoonpayPayout(order = order, draft = null))
     }
 
+    @Test
+    fun `GIVEN orders cannot be read WHEN active order found THEN the error is returned`() = runTest {
+        // Arrange
+        coEvery { orderRepository.findOrders(any(), any(), any()) } returns TangemPayApiError.OrderNotFound.left()
+
+        // Act
+        val actual = orders.findActiveOrder(userWalletId = USER_WALLET_ID, productInstanceId = PRODUCT_INSTANCE_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(TangemPayApiError.OrderNotFound.left())
+    }
+
+    @Test
+    fun `GIVEN only other accounts have active orders WHEN active order found THEN none is returned`() = runTest {
+        // Arrange
+        coEvery {
+            orderRepository.findOrders(
+                userWalletId = USER_WALLET_ID,
+                types = setOf(TangemPayOrder.Type.BANK_OFFRAMP_MOONPAY),
+                statuses = setOf(TangemPayOrder.Status.NEW, TangemPayOrder.Status.PROCESSING),
+            )
+        } returns listOf(order(id = "order-1", productInstanceId = "instance-usd")).right()
+
+        // Act
+        val actual = orders.findActiveOrder(userWalletId = USER_WALLET_ID, productInstanceId = PRODUCT_INSTANCE_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(null.right())
+    }
+
     private fun order(id: String, productInstanceId: String = PRODUCT_INSTANCE_ID) = TangemPayOrder(
         id = id,
         status = TangemPayOrder.Status.PROCESSING,

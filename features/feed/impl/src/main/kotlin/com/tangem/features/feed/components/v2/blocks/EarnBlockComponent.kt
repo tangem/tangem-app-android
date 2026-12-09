@@ -15,7 +15,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chart_line_vertical_24
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
-import com.tangem.features.feed.components.v2.blocks.analytics.ProductCard
 import com.tangem.features.feed.components.v2.blocks.model.EarnBlockModel
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
@@ -33,8 +32,6 @@ internal class EarnBlockComponent(
     private val model: EarnBlockModel = getOrCreateModel(params = callbacks)
 
     override val size: FeedBlock.Size = FeedBlock.Size.Large
-
-    override val productCard: ProductCard = ProductCard.Earn
 
     override val isVisible: StateFlow<Boolean> = model.isVisible
 
@@ -87,8 +84,7 @@ internal class EarnBlockComponent(
     }
 
     private fun onClick() {
-        blocksAnalytics.onProductCardClicked(productCard)
-        model.onClick()
+        blocksAnalytics.onProductCardClick(blockKey = KEY, open = model::onClick)
     }
 
     companion object {

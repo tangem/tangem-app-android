@@ -31,6 +31,7 @@ import com.tangem.domain.models.wallet.isColdWallet
 import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
+import com.tangem.domain.wallets.hot.RestoredWalletSyncStatus
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.IsNeedToBackupUseCase
@@ -77,6 +78,7 @@ internal class GetWalletNotificationsFactory @Inject constructor(
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase,
     private val getWalletLinkStatusUseCase: GetWalletLinkStatusUseCase,
     private val walletLinkProgressHolder: WalletLinkProgressHolder,
+    private val restoredWalletSyncStatus: RestoredWalletSyncStatus,
 ) {
     private fun assetsDiscoveryProgressFlow(userWallet: UserWallet): Flow<AssetsDiscoveryProgress> =
         if (userWallet is UserWallet.Hot) {
@@ -115,16 +117,20 @@ internal class GetWalletNotificationsFactory @Inject constructor(
         val params = SingleAccountStatusListProducer.Params(userWallet.walletId)
 
         return combine(
-            accountDependencies.singleAccountStatusListSupplier(params),
-            onboardingRepository.isMainOnboardingBannerHidden(userWallet.walletId).distinctUntilChanged(),
-            ::Pair,
+            flow = accountDependencies.singleAccountStatusListSupplier(params),
+            flow2 = onboardingRepository.isMainOnboardingBannerHidden(userWallet.walletId).distinctUntilChanged(),
+            flow3 = restoredWalletSyncStatus.isSyncing(userWallet.walletId),
+            transform = ::Triple,
         )
             .runningFold(initial = null, operation = ::reduceAccountState)
             .filterNotNull()
     }
 
-    private fun reduceAccountState(previous: AccountState?, update: Pair<AccountStatusList, Boolean>): AccountState {
-        val (accountList, isTangemPayPromoHidden) = update
+    private fun reduceAccountState(
+        previous: AccountState?,
+        update: Triple<AccountStatusList, Boolean, Boolean>,
+    ): AccountState {
+        val (accountList, isTangemPayPromoHidden, isRestoreSyncing) = update
 
         return AccountState(
             accountList = accountList,
@@ -133,6 +139,7 @@ internal class GetWalletNotificationsFactory @Inject constructor(
                 wasShown = previous?.isOutdatedDataShown == true,
             ),
             isTangemPayPromoHidden = isTangemPayPromoHidden,
+            isRestoreSyncing = isRestoreSyncing,
         )
     }
 
@@ -242,6 +249,7 @@ internal class GetWalletNotificationsFactory @Inject constructor(
                     flattenCurrencies = flattenCurrencies,
                     jointAccounts = jointAccounts,
                     collectiblesAccounts = collectiblesAccounts,
+                    isRestoreSyncing = accountState.isRestoreSyncing,
                     clickIntents = clickIntents,
                 )
 
@@ -390,6 +398,7 @@ internal class GetWalletNotificationsFactory @Inject constructor(
         flattenCurrencies: List<CryptoCurrencyStatus>,
         jointAccounts: List<Account.Joint>,
         collectiblesAccounts: List<Account.Collectibles>,
+        isRestoreSyncing: Boolean,
         clickIntents: WalletClickIntents,
     ) {
         addIf(
@@ -397,14 +406,16 @@ internal class GetWalletNotificationsFactory @Inject constructor(
             condition = cardTypesResolver != null && isDemoCardUseCase(cardId = cardTypesResolver.getCardId()),
         )
 
-        addMissingAddressesNotification(
-            userWallet = userWallet,
-            derivedKeysWallet = derivedKeysWallet,
-            flattenCurrencies = flattenCurrencies,
-            jointAccounts = jointAccounts,
-            collectiblesAccounts = collectiblesAccounts,
-            clickIntents = clickIntents,
-        )
+        if (!isRestoreSyncing) {
+            addMissingAddressesNotification(
+                userWallet = userWallet,
+                derivedKeysWallet = derivedKeysWallet,
+                flattenCurrencies = flattenCurrencies,
+                jointAccounts = jointAccounts,
+                collectiblesAccounts = collectiblesAccounts,
+                clickIntents = clickIntents,
+            )
+        }
     }
 
     private suspend fun MutableList<WalletNotificationUM>.addMissingAddressesNotification(
@@ -630,6 +641,7 @@ internal class GetWalletNotificationsFactory @Inject constructor(
         val accountList: AccountStatusList,
         val isOutdatedDataShown: Boolean,
         val isTangemPayPromoHidden: Boolean,
+        val isRestoreSyncing: Boolean,
     )
 
     private companion object {

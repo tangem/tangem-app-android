@@ -45,6 +45,16 @@ internal class FeedSectionAnalyticsEventTest {
         assertThat(event.params).containsExactlyEntriesIn(mapOf(SECTION_KEY to "Assets"))
     }
 
+    @Test
+    fun `GIVEN a source WHEN section entry reported THEN event carries it as Source`() {
+        // Act
+        val event = FeedSectionAnalyticsEvent.EnterSection(FeedTabId.Earn.analyticsSection, source = "All Services")
+
+        // Assert
+        assertThat(event.id).isEqualTo("[Markets] Enter Section")
+        assertThat(event.params).isEqualTo(mapOf(SECTION_KEY to "Earn", "Source" to "All Services"))
+    }
+
     internal data class SectionModel(val tabId: FeedTabId, val expected: String)
 
     private fun provideTestModels() = listOf(

@@ -25,10 +25,12 @@ import com.tangem.utils.converter.Converter
  * @property onClick invoked when the chip is tapped — opens the portfolio selector
  * @property onClearClick invoked when the trailing cross of an active chip is tapped — resets the
  * selection back to all accounts
+ * @property id chip identity; each section's chip has its own, see [ID] and [EARN_ID]
  */
 internal class ForYouPortfolioFilterConverter(
     private val onClick: () -> Unit,
     private val onClearClick: () -> Unit,
+    private val id: String = ID,
 ) : Converter<ForYouSelectedPortfolio, TangemFilterItemUM> {
 
     override fun convert(value: ForYouSelectedPortfolio): TangemFilterItemUM {
@@ -37,26 +39,26 @@ internal class ForYouPortfolioFilterConverter(
         return when {
             selectedAccounts.isEmpty() -> {
                 TangemFilterItemUM.Inactive(
-                    id = ID,
+                    id = id,
                     label = resourceReference(R.string.common_select_account),
                     onClick = onClick,
                 )
             }
             selectedAccounts.size == value.totalAccountsCount -> {
                 TangemFilterItemUM.Inactive(
-                    id = ID,
+                    id = id,
                     label = resourceReference(R.string.common_all_accounts),
                     onClick = onClick,
                 )
             }
             selectedAccounts.size == 1 -> TangemFilterItemUM.Active(
-                id = ID,
+                id = id,
                 value = selectedAccounts.first().accountName.toUM().value,
                 onClick = onClick,
                 onClearClick = onClearClick,
             )
             else -> TangemFilterItemUM.Active(
-                id = ID,
+                id = id,
                 value = resourceReference(R.string.common_accounts),
                 counter = selectedAccounts.size,
                 onClick = onClick,
@@ -68,10 +70,13 @@ internal class ForYouPortfolioFilterConverter(
     companion object {
 
         /**
-         * Stable chip identity, shared with the initial [TangemFilterItemUM.Loading] built in
-         * `ForYouModel`. The screen shows a single filter, and keeping one id across all states lets
-         * the chip keep its press state while the selection changes.
+         * Stable identity of the portfolio-review chip, shared with the initial [TangemFilterItemUM.Loading]
+         * built in `ForYouModel`. Keeping one id across all states lets the chip keep its press state while
+         * the selection changes.
          */
         const val ID = "portfolio_selector"
+
+        /** Stable identity of the earn-opportunities chip; see [ID]. */
+        const val EARN_ID = "earn_portfolio_selector"
     }
 }

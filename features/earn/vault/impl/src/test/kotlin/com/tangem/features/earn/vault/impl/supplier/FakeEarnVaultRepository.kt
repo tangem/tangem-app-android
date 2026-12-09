@@ -26,6 +26,7 @@ import java.math.BigDecimal
 internal class FakeEarnVaultRepository : EarnVaultRepository {
 
     val markets = MutableStateFlow<List<EarnVaultMarket>?>(null)
+    val heldMarkets = MutableStateFlow<List<EarnVaultMarket>>(emptyList())
     private val positions = MutableStateFlow<Map<String, StoredRead>>(emptyMap())
 
     var marketsOnUpdate: List<EarnVaultMarket>? = null
@@ -55,12 +56,15 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     override fun positionsFlow(networkId: String, address: String): Flow<EarnVaultPositions?> =
         positions.map { it[key(networkId, address)]?.positions }.distinctUntilChanged { old, new -> old === new }
 
+    override fun heldMarketsFlow(userWalletId: UserWalletId): Flow<List<EarnVaultMarket>> = heldMarkets
+
     override suspend fun updatePositions(
+        userWalletId: UserWalletId,
         networkId: String,
         address: String,
         refresh: Boolean,
     ): Either<EarnVaultError, Unit> {
-        positionUpdates += PositionsUpdate(networkId, address, refresh)
+        positionUpdates += PositionsUpdate(userWalletId, networkId, address, refresh)
         positionsError?.let { return it.left() }
         positionsOnUpdate[address]?.let { value -> storePositions(networkId, address, value.copy()) }
         return Unit.right()
@@ -124,5 +128,10 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     /** Compared by identity, as the repository's read time sets apart two reads of equal positions */
     private class StoredRead(val positions: EarnVaultPositions)
 
-    data class PositionsUpdate(val networkId: String, val address: String, val refresh: Boolean)
+    data class PositionsUpdate(
+        val userWalletId: UserWalletId,
+        val networkId: String,
+        val address: String,
+        val refresh: Boolean,
+    )
 }

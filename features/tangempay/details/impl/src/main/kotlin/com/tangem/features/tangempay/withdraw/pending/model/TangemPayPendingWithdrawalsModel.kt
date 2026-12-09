@@ -63,6 +63,8 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
 
     private val reportedRecipientChecks = mutableSetOf<String>()
 
+    private val lookedUpRecipientIds = mutableSetOf<String>()
+
     private var isCancelling = false
 
     private var isVisible = false
@@ -147,10 +149,12 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
 
     /** A withdrawal started on another device has no draft: only the saved recipient can name whom it pays. */
     private suspend fun loadMissingRecipientNames(pending: List<PendingWithdrawal>) {
-        val isAnyNameMissing = pending.any { withdrawal ->
-            withdrawal.draft == null && withdrawal.bankAccountId?.let { it !in recipientNames.value } == true
+        val missingIds = pending.mapNotNullTo(mutableSetOf()) { withdrawal ->
+            withdrawal.bankAccountId?.takeIf { id ->
+                withdrawal.draft == null && id !in recipientNames.value && id !in lookedUpRecipientIds
+            }
         }
-        if (!isAnyNameMissing) return
+        if (missingIds.isEmpty()) return
         getBankAccountsUseCase(
             userWalletId = params.userWalletId,
             includeSpeiRecipients = false,
@@ -158,6 +162,7 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
         )
             .onLeft { logger.e("Recipients of pending withdrawals cannot be read: $it") }
             .onRight { accounts ->
+                lookedUpRecipientIds += missingIds
                 recipientNames.value = accounts.associate { it.id to it.details.beneficiary.toFullName() }
             }
     }

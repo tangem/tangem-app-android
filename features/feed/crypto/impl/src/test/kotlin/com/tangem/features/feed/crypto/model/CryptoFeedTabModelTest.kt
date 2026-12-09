@@ -597,6 +597,27 @@ internal class CryptoFeedTabModelTest {
     }
 
     @Test
+    fun `GIVEN a category the user picked WHEN a reset request lands THEN the list is unfiltered and not reported`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            filterController.onSelectionApplied(selectionOf(id = "layer-1", name = "Layer 1"))
+            advanceUntilIdle()
+
+            // Act
+            pendingFilter.value = FeedEntryFilter(tabId = FeedTabId.Crypto, shouldResetFilters = true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(actions.reloadCategoryIds()).containsExactly(null, "layer-1", null).inOrder()
+            assertThat(model.chip()).isInstanceOf(TangemFilterItemUM.Inactive::class.java)
+            assertThat(sectionEvents()).containsExactly(
+                FeedSectionAnalyticsEvent.SelectCategory(section = "Crypto", categoryId = "layer-1"),
+            )
+        }
+
+    @Test
     fun `GIVEN a deeplink for another tab WHEN the tab opens THEN it is left alone and the list is unfiltered`() =
         runTest {
             // Arrange

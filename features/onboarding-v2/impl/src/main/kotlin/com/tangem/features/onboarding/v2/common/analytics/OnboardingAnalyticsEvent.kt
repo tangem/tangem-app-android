@@ -127,7 +127,7 @@ internal sealed class OnboardingAnalyticsEvent(
             backupType: AnalyticsParam.BackupType,
         ) : Backup(
             event = "Backup Finished",
-            params = mapOf(AnalyticsParam.BACKUP_TYPE to backupType.value),
+            params = mapOf(BACKUP_TYPE to backupType.value),
         )
 
         /**
@@ -141,7 +141,7 @@ internal sealed class OnboardingAnalyticsEvent(
             val isSelectedWalletUnrelated: Boolean = false,
         ) : Backup(
             event = "Import Wallet Request",
-            params = mapOf(AnalyticsParam.CLOUD_BACKUP to if (isCloudBackupAvailable) "Available" else "Unavailable"),
+            params = mapOf(CLOUD_BACKUP to if (isCloudBackupAvailable) "Available" else "Unavailable"),
         ), TrackingContextExcludedEvent {
 
             override val isTrackingContextExcluded: Boolean
@@ -163,14 +163,14 @@ internal sealed class OnboardingAnalyticsEvent(
             backupType: AnalyticsParam.BackupType,
         ) : Backup(
             event = "Import Completed Screen Opened",
-            params = mapOf(AnalyticsParam.BACKUP_TYPE to backupType.value),
+            params = mapOf(BACKUP_TYPE to backupType.value),
         )
 
         class ImportCloudBackupError(
             errorMessage: String,
         ) : Backup(
             event = "Import Cloud Backup Error",
-            params = mapOf(AnalyticsParam.ERROR_MESSAGE to errorMessage),
+            params = mapOf(ERROR_MESSAGE to errorMessage),
         )
 
         class WrongCloudBackupPassword : Backup(
@@ -193,3 +193,6 @@ internal sealed class OnboardingAnalyticsEvent(
 }
 
 private const val BACKUP_COUNT = "Backup Count"
+private const val ERROR_MESSAGE = "Error Message"
+private const val CLOUD_BACKUP = "Cloud Backup"
+private const val BACKUP_TYPE = "Backup Type"

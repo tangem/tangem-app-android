@@ -48,7 +48,6 @@ dependencies {
     implementation(projects.store.datasource)
     implementation(projects.grow.datasource)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     // endregion
 
     // region Data modules

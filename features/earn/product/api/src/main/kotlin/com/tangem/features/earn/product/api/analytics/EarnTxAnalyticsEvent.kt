@@ -38,8 +38,18 @@ sealed class EarnTxAnalyticsEvent(
 }
 
 fun AnalyticsEventHandler.sendTxSent(analytics: EarnProductAnalytics, tx: EarnTxAnalytics) {
+    sendTxSigned(analytics, tx)
+    sendTxSubmitted(analytics, tx)
+}
+
+/** For a session that learns of the signature apart from the send: a signed transaction may still fail to go out */
+fun AnalyticsEventHandler.sendTxSigned(analytics: EarnProductAnalytics, tx: EarnTxAnalytics) {
     if (!tx.isReported) return
     send(EarnTxAnalyticsEvent.TransactionSigned(analytics.category, tx).withOfferParams(analytics))
+}
+
+fun AnalyticsEventHandler.sendTxSubmitted(analytics: EarnProductAnalytics, tx: EarnTxAnalytics) {
+    if (!tx.isReported) return
     send(EarnTxAnalyticsEvent.TransactionSubmitted(analytics.category, tx).withOfferParams(analytics))
 }
 

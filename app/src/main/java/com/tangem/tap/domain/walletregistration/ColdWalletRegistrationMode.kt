@@ -1,6 +1,8 @@
 package com.tangem.tap.domain.walletregistration
 
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
+import kotlinx.coroutines.CompletableDeferred
 
 /** Whether a card session binds the cold wallet to the device on the same tap */
 internal sealed interface ColdWalletRegistrationMode {
@@ -12,6 +14,7 @@ internal sealed interface ColdWalletRegistrationMode {
         val source: BackendAuthAnalyticsEvent.Source,
         val shouldForce: Boolean = false,
         val cardContext: ColdRegistrationCardContext = ColdRegistrationCardContext.SelectedWallet,
+        val outcome: CompletableDeferred<ColdWalletRegistrationOutcome>? = null,
     ) : ColdWalletRegistrationMode
 }
 

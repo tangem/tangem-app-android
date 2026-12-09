@@ -116,7 +116,7 @@ internal class YieldSupplyActiveModel @Inject constructor(
     private val userWalletId = params.userWalletId
     private val cryptoCurrency = cryptoCurrencyStatusFlow.value.currency
 
-    // The sheets send a transaction of a single signer; a joint account creates a request for signatures instead
+    // These sheets send a transaction of a single signer, and a joint account has no request for them yet
     private val isSingleSignerFlowUnavailable = cryptoCurrency.isJoint
 
     private var wasClaimOfferedBeforeWithdrawal = false
@@ -232,8 +232,8 @@ internal class YieldSupplyActiveModel @Inject constructor(
      * through to the withdrawal whatever the owner chose.
      */
     fun onStopEarning() {
-        if (isSingleSignerFlowUnavailable) return
-        if (YieldSupplyWithdrawalClaimBatching.isSupported(cryptoCurrency.network)) {
+        // A joint account has no claim to offer first, so its request to turn the mode off opens right away
+        if (isSingleSignerFlowUnavailable || YieldSupplyWithdrawalClaimBatching.isSupported(cryptoCurrency.network)) {
             slotNavigation.activate(YieldSupplyActiveRoute.Exit)
         } else {
             offerClaimBeforeWithdrawal()

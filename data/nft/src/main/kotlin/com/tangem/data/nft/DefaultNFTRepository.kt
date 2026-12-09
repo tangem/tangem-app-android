@@ -17,7 +17,7 @@ import com.tangem.data.nft.converter.NFTSdkAssetIdentifierConverter
 import com.tangem.data.nft.converter.NFTSdkAssetSalePriceConverter
 import com.tangem.data.nft.converter.NFTSdkCollectionConverter
 import com.tangem.data.nft.converter.NFTSdkCollectionIdentifierConverter
-import com.tangem.domain.card.common.extensions.canHandleToken
+import com.tangem.domain.card.common.extensions.blockchainSupport
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncStrict
 import com.tangem.domain.models.StatusSource
@@ -642,6 +642,6 @@ internal class DefaultNFTRepository @Inject constructor(
         val blockchain = Blockchain.fromNetworkId(rawId) ?: return false
 
         return blockchain.canHandleNFTs() &&
-            userWallet.canHandleToken(blockchain, excludedBlockchains)
+            userWallet.blockchainSupport(excludedBlockchains).canHandleToken(blockchain)
     }
 }

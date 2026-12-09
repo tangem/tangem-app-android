@@ -23,6 +23,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.order.OrderLaunch
+import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrderPollingState
 import com.tangem.domain.tangempay.order.OrderRef
 import com.tangem.domain.tangempay.order.RunningOrder
@@ -59,9 +60,13 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -79,6 +84,7 @@ internal class MoonpayBankWithdrawCompletionTest {
 
     private val userWalletId = UserWalletId("011")
     private val startOrderUseCase: StartOrderUseCase = mockk()
+    private val orderPoller: OrderPoller = mockk(relaxed = true)
     private val orderRepository: TangemPayOrderRepository = mockk()
     private val bankOfframpOrderRepository: BankOfframpOrderRepository = mockk()
     private val moneyAccountTransfer: MoneyAccountTransfer = mockk()
@@ -123,6 +129,7 @@ internal class MoonpayBankWithdrawCompletionTest {
     fun resetMocks() {
         clearMocks(
             startOrderUseCase,
+            orderPoller,
             orderRepository,
             bankOfframpOrderRepository,
             moneyAccountTransfer,
@@ -345,6 +352,7 @@ internal class MoonpayBankWithdrawCompletionTest {
                 ),
             ).inOrder()
             assertThat(isCanceled).isTrue()
+            coVerify(exactly = 1) { startOrderUseCase(any(), any()) }
             coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, SECOND_ORDER_ID) }
         }
 
@@ -503,6 +511,39 @@ internal class MoonpayBankWithdrawCompletionTest {
                 .inOrder()
             assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(ORDER_ID)
             verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        }
+
+        @ParameterizedTest
+        @MethodSource("providePollingStopModels")
+        fun `GIVEN recipient check ends WHEN prepare THEN the order polling stopped and forgotten`(
+            model: PollingStopModel,
+        ) = runTest {
+            // Arrange
+            val orderRef = OrderRef(userWalletId = userWalletId, id = ORDER_ID)
+            stubStartOrder(RunningOrder(ref = orderRef, state = model.states))
+            val completion = createCompletion()
+
+            // Act
+            val check = launch { completion.prepare(draft, states::add) }
+            model.leaveAfterMillis?.let { millis ->
+                advanceTimeBy(millis)
+                check.cancel()
+            }
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { orderPoller.stopAndForget(orderRef) }
+        }
+
+        private fun providePollingStopModels() = listOf(
+            PollingStopModel(name = "order ready", states = flowOf(awaitingTransfer()), leaveAfterMillis = null),
+            PollingStopModel(name = "check outlasts the wait", states = checkingRecipient(), leaveAfterMillis = null),
+            PollingStopModel(name = "screen left mid-check", states = checkingRecipient(), leaveAfterMillis = 5_000L),
+        )
+
+        private fun checkingRecipient() = flow {
+            emit(OrderPollingState.Loaded(order(step = OrderStep.BANK_ACCOUNT_REGISTRATION)))
+            awaitCancellation()
         }
 
         @ParameterizedTest
@@ -1074,19 +1115,136 @@ internal class MoonpayBankWithdrawCompletionTest {
     inner class CancelOrder {
 
         @Test
-        fun `GIVEN created order WHEN cancelOrder THEN canceled and the draft dropped`() = runTest {
+        fun `GIVEN order awaiting the transfer WHEN cancelOrder THEN canceled at once and the draft dropped`() =
+            runTest {
+                // Arrange
+                val completion = createCompletion()
+                completion.prepare(draft, states::add)
+
+                // Act
+                val actual = completion.cancelOrder()
+
+                // Assert
+                assertThat(actual).isTrue()
+                assertThat(launches).hasSize(1)
+                coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, ORDER_ID) }
+                assertThat(draftStore.drafts).isEmpty()
+            }
+
+        @Test
+        fun `GIVEN order still checking the recipient WHEN cancelOrder THEN canceled once it awaits the transfer`() =
+            runTest {
+                // Arrange
+                var cancelRequestedAtMillis: Long? = null
+                coEvery { bankOfframpOrderRepository.cancelOrder(userWalletId, ORDER_ID) } coAnswers {
+                    cancelRequestedAtMillis = currentTime
+                    Unit.right()
+                }
+                val completion = createCompletion()
+                stubStartOrder(outlastingCheck())
+                completion.prepare(draft, states::add)
+                stubStartOrder(
+                    RunningOrder(
+                        ref = OrderRef(userWalletId = userWalletId, id = ORDER_ID),
+                        state = flow {
+                            emit(OrderPollingState.Loaded(order(step = OrderStep.ROUTE_ISSUE)))
+                            delay(timeMillis = 5_000L)
+                            emit(awaitingTransfer())
+                        },
+                    ),
+                )
+
+                // Act
+                val actual = completion.cancelOrder()
+
+                // Assert
+                assertThat(actual).isTrue()
+                assertThat(launches.last())
+                    .isEqualTo(OrderLaunch.Track(orderId = ORDER_ID, status = TangemPayOrder.Status.PROCESSING))
+                assertThat(cancelRequestedAtMillis).isEqualTo(35_000L)
+                coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, ORDER_ID) }
+                assertThat(draftStore.drafts).isEmpty()
+            }
+
+        @Test
+        fun `GIVEN order never leaves the check WHEN cancelOrder THEN the cancel is asked after 30 seconds`() =
+            runTest {
+                // Arrange
+                coEvery { bankOfframpOrderRepository.cancelOrder(userWalletId, ORDER_ID) } returns
+                    BankOfframpError.BadRequest.left()
+                val completion = createCompletion()
+                stubStartOrder(outlastingCheck())
+                completion.prepare(draft, states::add)
+
+                // Act
+                val actual = completion.cancelOrder()
+
+                // Assert
+                assertThat(actual).isFalse()
+                assertThat(currentTime).isEqualTo(60_000L)
+                coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, ORDER_ID) }
+                assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(ORDER_ID)
+            }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN order canceled during the check WHEN cancelOrder THEN canceled without a request`(
+            model: CanceledModel,
+        ) = runTest {
             // Arrange
             val completion = createCompletion()
+            stubStartOrder(outlastingCheck())
             completion.prepare(draft, states::add)
+            stubStartOrder(
+                runningOrder(
+                    OrderPollingState.Loaded(
+                        order(status = TangemPayOrder.Status.CANCELED, errorCode = model.errorCode),
+                    ),
+                ),
+            )
 
             // Act
             val actual = completion.cancelOrder()
 
             // Assert
             assertThat(actual).isTrue()
-            coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, ORDER_ID) }
+            coVerify(exactly = 0) { bankOfframpOrderRepository.cancelOrder(any(), any()) }
             assertThat(draftStore.drafts).isEmpty()
         }
+
+        private fun provideTestModels() = listOf(
+            CanceledModel(errorCode = null),
+            CanceledModel(errorCode = "UNKNOWN"),
+        )
+
+        @Test
+        fun `GIVEN blocking order still checking WHEN cancelOrder THEN canceled once it awaits the transfer`() =
+            runTest {
+                // Arrange
+                coEvery { startOrderUseCase(userWalletId, any()) } returns
+                    TangemPayApiError.BankOfframpActiveOrderExists.left()
+                coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns
+                    listOf(order(id = SECOND_ORDER_ID, step = OrderStep.ROUTE_ISSUE)).right()
+                val completion = createCompletion()
+                completion.prepare(draft, states::add)
+                stubStartOrder(
+                    runningOrder(
+                        OrderPollingState.Loaded(order(id = SECOND_ORDER_ID, step = OrderStep.ROUTE_ISSUE)),
+                        awaitingTransfer(id = SECOND_ORDER_ID),
+                        id = SECOND_ORDER_ID,
+                    ),
+                )
+
+                // Act
+                val actual = completion.cancelOrder()
+
+                // Assert
+                assertThat(actual).isTrue()
+                assertThat(launches).containsExactly(
+                    OrderLaunch.Track(orderId = SECOND_ORDER_ID, status = TangemPayOrder.Status.PROCESSING),
+                )
+                coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, SECOND_ORDER_ID) }
+            }
 
         @Test
         fun `GIVEN cancel refused WHEN cancelOrder THEN not canceled and the draft kept`() = runTest {
@@ -1150,6 +1308,7 @@ internal class MoonpayBankWithdrawCompletionTest {
             onNetworkFeeChanged = onNetworkFeeChanged,
             newRecipientListener = newRecipientListener,
             startOrderUseCase = startOrderUseCase,
+            orderPoller = orderPoller,
             orders = MoonpayWithdrawOrders(
                 orderRepository = orderRepository,
                 bankOfframpOrderRepository = bankOfframpOrderRepository,
@@ -1187,6 +1346,14 @@ internal class MoonpayBankWithdrawCompletionTest {
     )
 
     private fun awaitingTransfer(id: String = ORDER_ID) = OrderPollingState.Loaded(order(id = id))
+
+    private fun outlastingCheck() = RunningOrder(
+        ref = OrderRef(userWalletId = userWalletId, id = ORDER_ID),
+        state = flow {
+            emit(OrderPollingState.Loaded(order(step = OrderStep.BANK_ACCOUNT_REGISTRATION)))
+            awaitCancellation()
+        },
+    )
 
     private fun order(
         id: String = ORDER_ID,
@@ -1244,6 +1411,14 @@ internal class MoonpayBankWithdrawCompletionTest {
     }
 
     internal data class CanceledModel(val errorCode: String?)
+
+    internal data class PollingStopModel(
+        val name: String,
+        val states: Flow<OrderPollingState>,
+        val leaveAfterMillis: Long?,
+    ) {
+        override fun toString(): String = name
+    }
 
     internal data class ForeignOrderModel(val name: String, val order: TangemPayOrder) {
         override fun toString(): String = name

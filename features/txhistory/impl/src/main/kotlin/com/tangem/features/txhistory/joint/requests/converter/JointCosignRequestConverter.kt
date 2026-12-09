@@ -39,7 +39,7 @@ internal class JointCosignRequestConverter(
         onClick = { onClick(request.operation.operationId) },
     )
 
-    // The sheet of switching Yield Mode is not there yet, so such a row opens nothing
+    // A repeated approve and a lone withdraw have no sheet, so such a row opens nothing
     private fun yield(request: JointCosignRequest.Yield): TransactionItemUM = when (val intent = request.yield.intent) {
         is JointYieldIntent.Send -> sending(
             request = request,
@@ -51,11 +51,13 @@ internal class JointCosignRequestConverter(
             request = request,
             title = resourceReference(R.string.transaction_history_enabling_yield_mode),
             direction = ContentSubtitle.Direction.TO,
+            onClick = { onClick(request.operation.operationId) },
         )
         is JointYieldIntent.Disable -> yieldMode(
             request = request,
             title = resourceReference(R.string.transaction_history_disabling_yield_mode),
             direction = ContentSubtitle.Direction.FROM,
+            onClick = { onClick(request.operation.operationId) },
         )
         is JointYieldIntent.Approve -> yieldMode(
             request = request.copy(balance = null),
@@ -92,6 +94,7 @@ internal class JointCosignRequestConverter(
         request: JointCosignRequest.Yield,
         title: TextReference,
         direction: ContentSubtitle.Direction,
+        onClick: () -> Unit = {},
     ) = TransactionItemUM.Content(
         txHash = request.operation.operationId,
         amount = request.balance?.formatted(),
@@ -104,7 +107,7 @@ internal class JointCosignRequestConverter(
             name = resourceReference(R.string.yield_module_provider),
             iconResId = R.drawable.img_aave_22,
         ),
-        onClick = {},
+        onClick = onClick,
     )
 
     private fun JointCosignRequest.status(): TransactionItemUM.Content.Status {

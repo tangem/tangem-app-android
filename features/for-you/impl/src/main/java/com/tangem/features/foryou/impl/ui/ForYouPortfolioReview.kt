@@ -33,42 +33,43 @@ import com.tangem.features.foryou.impl.components.MarketChart
 import com.tangem.features.foryou.impl.entity.ForYouPeriodDropdownUM
 import com.tangem.features.foryou.impl.entity.PortfolioReviewUM
 import com.tangem.features.foryou.impl.entity.forYouPeriodDropdown
+import com.tangem.features.foryou.impl.entity.ForYouPeriodFilterUM
+import com.tangem.features.foryou.impl.entity.forYouPeriodFilter
 import com.tangem.features.foryou.impl.entity.forYouPeriodPickerItems
 import com.tangem.features.foryou.impl.ui.components.ForYouPortfolioTokenListV2
 import com.tangem.features.foryou.impl.ui.preview.ForYouPortfolioReviewPreviewData
 import com.tangem.features.foryou.model.ForYouPeriod
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 
+@Suppress("LongParameterList")
 @Composable
 internal fun ForYouPortfolioReview(
+    periodFilter: ForYouPeriodFilterUM,
+    @RemoveWithToggle("AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED")
     periodPickerUM: ImmutableList<TangemSegmentedControl.Item>,
     portfolioReviewUM: PortfolioReviewUM,
     portfolioFilter: TangemFilterItemUM,
+    @RemoveWithToggle("AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED")
+    isRedesignEnabled: Boolean,
     modifier: Modifier = Modifier,
     periodDropdown: ForYouPeriodDropdownUM? = null,
 ) {
     Column(modifier = modifier) {
-        PortfolioReviewHeader(portfolioFilter = portfolioFilter, periodDropdown = periodDropdown)
-        SpacerH(if (periodDropdown != null) 8.dp else 16.dp)
-
-        MarketChart(
-            marketChart = portfolioReviewUM.marketChartUM,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        SpacerH(8.dp)
-
-        if (periodDropdown == null) {
-            when (portfolioReviewUM) {
-                is PortfolioReviewUM.Content -> TangemSegmentedControl(
-                    items = periodPickerUM,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                is PortfolioReviewUM.Loading -> TangemSegmentedControl(
-                    state = TangemSegmentedControl.State.Loading,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+        if (isRedesignEnabled) {
+            RedesignedHeaderAndChart(
+                periodFilter = periodFilter,
+                portfolioReviewUM = portfolioReviewUM,
+                portfolioFilter = portfolioFilter,
+            )
             SpacerH8()
+        } else {
+            LegacyHeaderAndChart(
+                periodPickerUM = periodPickerUM,
+                portfolioReviewUM = portfolioReviewUM,
+                portfolioFilter = portfolioFilter,
+                periodDropdown = periodDropdown,
+            )
         }
         ForYouPortfolioTokenListV2(items = portfolioReviewUM.tokenList)
 
@@ -81,6 +82,67 @@ internal fun ForYouPortfolioReview(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.RedesignedHeaderAndChart(
+    periodFilter: ForYouPeriodFilterUM,
+    portfolioReviewUM: PortfolioReviewUM,
+    portfolioFilter: TangemFilterItemUM,
+) {
+    Text(
+        text = stringResourceSafe(R.string.for_you_portfolio_review_title),
+        style = TangemTheme.typography3.heading.small,
+        color = TangemTheme.colors3.text.primary,
+    )
+    SpacerH(16.dp)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TangemFilterItem(state = portfolioFilter, variant = TangemFilterItem.Variant.Material)
+        PeriodFilter(periodFilter = periodFilter, isLoading = portfolioReviewUM is PortfolioReviewUM.Loading)
+    }
+    SpacerH(12.dp)
+
+    MarketChart(
+        marketChart = portfolioReviewUM.marketChartUM,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@RemoveWithToggle("AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED")
+@Composable
+private fun ColumnScope.LegacyHeaderAndChart(
+    periodPickerUM: ImmutableList<TangemSegmentedControl.Item>,
+    portfolioReviewUM: PortfolioReviewUM,
+    portfolioFilter: TangemFilterItemUM,
+    periodDropdown: ForYouPeriodDropdownUM?,
+) {
+    PortfolioReviewHeader(portfolioFilter = portfolioFilter, periodDropdown = periodDropdown)
+    SpacerH(if (periodDropdown != null) 8.dp else 16.dp)
+
+    MarketChart(
+        marketChart = portfolioReviewUM.marketChartUM,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    SpacerH(8.dp)
+
+    if (periodDropdown == null) {
+        when (portfolioReviewUM) {
+            is PortfolioReviewUM.Content -> TangemSegmentedControl(
+                items = periodPickerUM,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            is PortfolioReviewUM.Loading -> TangemSegmentedControl(
+                state = TangemSegmentedControl.State.Loading,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        SpacerH8()
     }
 }
 
@@ -138,7 +200,7 @@ private fun PeriodDropdown(periodDropdown: ForYouPeriodDropdownUM, modifier: Mod
     Box(modifier = modifier) {
         TangemFilterItem(
             state = TangemFilterItemUM.Inactive(
-                id = PERIOD_FILTER_ID,
+                id = PERIOD_DROPDOWN_ID,
                 label = periodDropdown.selectedLabel,
                 onClick = { isExpanded = true },
             ),
@@ -153,7 +215,33 @@ private fun PeriodDropdown(periodDropdown: ForYouPeriodDropdownUM, modifier: Mod
     }
 }
 
-private const val PERIOD_FILTER_ID = "for_you_period"
+@Composable
+private fun PeriodFilter(periodFilter: ForYouPeriodFilterUM, isLoading: Boolean) {
+    var isMenuExpanded by remember { mutableStateOf(false) }
+
+    Box {
+        TangemFilterItem(
+            state = if (isLoading) {
+                TangemFilterItemUM.Loading(id = PERIOD_FILTER_ID)
+            } else {
+                TangemFilterItemUM.Inactive(
+                    id = PERIOD_FILTER_ID,
+                    label = periodFilter.selected,
+                    onClick = { isMenuExpanded = true },
+                )
+            },
+            variant = TangemFilterItem.Variant.Material,
+        )
+        TangemMenu(
+            state = periodFilter.options,
+            isExpanded = isMenuExpanded,
+            onDismissRequest = { isMenuExpanded = false },
+        )
+    }
+}
+
+private const val PERIOD_DROPDOWN_ID = "for_you_period"
+private const val PERIOD_FILTER_ID = "period_selector"
 
 // region Preview
 @Composable
@@ -171,8 +259,10 @@ private fun ForYouPortfolioReview_Review(
                 label = stringReference("All accounts"),
                 onClick = {},
             ),
+            periodFilter = forYouPeriodFilter(selected = ForYouPeriod.Day, onClick = {}),
             periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
             periodDropdown = forYouPeriodDropdown(selected = ForYouPeriod.Day, onClick = {}),
+            isRedesignEnabled = true,
         )
     }
 }

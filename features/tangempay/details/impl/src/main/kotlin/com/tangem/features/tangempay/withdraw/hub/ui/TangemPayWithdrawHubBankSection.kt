@@ -70,10 +70,10 @@ internal fun BankSection(state: BankSectionUM, subtitle: TextReference?, modifie
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             BankActionCard(
                                 state = state.toPersonalAccount,
-                                onClick = state.clickOf(state.toPersonalAccount.onClick),
+                                onClick = state.clickOf(state.toPersonalAccount),
                             )
                             state.toBusinessAccount?.let { card ->
-                                BankActionCard(state = card, onClick = state.clickOf(card.onClick))
+                                BankActionCard(state = card, onClick = state.clickOf(card))
                             }
                         }
                     }
@@ -122,11 +122,15 @@ private fun LazyListScope.recentsItems(section: BankSectionUM.Content) {
 private fun BankSectionUM.Content.clickOf(onClick: () -> Unit): (() -> Unit)? =
     if (isAvailable) onClick else onUnavailableClick
 
+private fun BankSectionUM.Content.clickOf(card: TangemPayWithdrawHubUM.ActionCardUM): (() -> Unit)? =
+    if (card.isEnabled) clickOf(card.onClick) else null
+
 @Composable
 private fun BankActionCard(state: TangemPayWithdrawHubUM.ActionCardUM, onClick: (() -> Unit)?) {
     Row(
         modifier = Modifier
             .width(CardWidth)
+            .alpha(if (state.isEnabled) 1f else UNAVAILABLE_ALPHA)
             .clip(RoundedCornerShape(ActionCardCornerRadius))
             .background(TangemTheme.colors3.bg.status.infoSubtle)
             .clickableSingle(enabled = onClick != null, role = Role.Button, onClick = { onClick?.invoke() })

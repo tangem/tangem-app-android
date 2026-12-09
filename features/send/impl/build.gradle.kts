@@ -73,7 +73,6 @@ dependencies {
     implementation(projects.domain.account.status)
     implementation(projects.domain.addressBook)
     implementation(projects.domain.transaction)
-    implementation(projects.core.analytics.models)
     implementation(projects.domain.core)
     implementation(projects.domain.tangempay)
     implementation(projects.domain.mcp)
