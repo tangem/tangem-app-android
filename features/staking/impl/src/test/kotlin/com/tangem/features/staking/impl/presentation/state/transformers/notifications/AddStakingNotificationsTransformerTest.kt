@@ -335,6 +335,32 @@ internal class AddStakingNotificationsTransformerTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class NoFee {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no fee to send WHEN transform THEN primary button disabled`(model: NoFeeModel) {
+            // Arrange
+            val state = state().let { prev ->
+                prev.copy(confirmationState = confirmation(prev).copy(feeState = model.feeState))
+            }
+
+            // Act
+            val actual = confirmation(transformer().transform(state))
+
+            // Assert
+            assertThat(actual.isPrimaryButtonEnabled).isFalse()
+        }
+
+        private fun provideTestModels() = listOf(
+            NoFeeModel(FeeState.Loading),
+            NoFeeModel(FeeState.Error),
+            NoFeeModel(feeContent(fee = null)),
+        )
+    }
+
+    @Nested
     inner class Verdict {
 
         private val symbol = currencyStatus().currency.symbol
@@ -813,4 +839,6 @@ internal class AddStakingNotificationsTransformerTest {
     private fun confirmation(state: StakingUiState) = state.confirmationState as StakingStates.ConfirmationState.Data
 
     internal data class OtherStakingErrorModel(val error: StakingError)
+
+    internal data class NoFeeModel(val feeState: FeeState)
 }

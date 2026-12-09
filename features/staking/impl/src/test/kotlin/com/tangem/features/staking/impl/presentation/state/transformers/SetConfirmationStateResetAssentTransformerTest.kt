@@ -10,24 +10,55 @@ import com.tangem.domain.models.currency.balance.BalanceContribution
 import com.tangem.domain.staking.model.StakingBalance
 import com.tangem.domain.staking.model.StakingID
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
+import com.tangem.features.staking.impl.presentation.state.FeeState
 import com.tangem.features.staking.impl.presentation.state.InnerConfirmationStakingState
 import com.tangem.features.staking.impl.presentation.state.StakingStates
 import com.tangem.features.staking.impl.presentation.state.StakingStep
 import com.tangem.features.staking.impl.presentation.state.StakingUiState
+import com.tangem.features.staking.impl.presentation.state.feeContent
 import com.tangem.features.staking.impl.presentation.state.previewdata.ConfirmationStatePreviewData
 import com.tangem.features.staking.impl.presentation.state.stub.StakingClickIntentsStub
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
 /**
  * Guards the freshness gate on the staking confirm button at one representative site.
  *
- * All six transformers that gate `isPrimaryButtonEnabled` read the same expression; this one is the only place
- * where it is the *whole* condition, so a failure here can only mean the gate itself is wrong. The others carry
- * extra conjuncts (an amount check, a notifications check) that would muddy the signal, and cost far more setup.
+ * All six transformers that gate `isPrimaryButtonEnabled` read the same expression; here it is joined only by the
+ * has-fee check, so a failure here can only mean one of the two gates is wrong. The others carry extra conjuncts
+ * (an amount check, a notifications check) that would muddy the signal, and cost far more setup.
  */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SetConfirmationStateResetAssentTransformerTest {
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN no fee to send WHEN transform THEN the primary button is disabled`(model: NoFeeModel) {
+        // Arrange
+        val transformer = SetConfirmationStateResetAssentTransformer(
+            cryptoCurrencyStatus = statusWith(CryptoCurrencyStatus.Sources()),
+        )
+        val confirmationState = ConfirmationStatePreviewData.assentStakingState.copy(feeState = model.feeState)
+
+        // Act
+        val actual = transformer.transform(stakingUiState(confirmationState))
+
+        // Assert
+        val confirmation = actual.confirmationState as StakingStates.ConfirmationState.Data
+        assertThat(confirmation.isPrimaryButtonEnabled).isFalse()
+    }
+
+    private fun provideTestModels() = listOf(
+        NoFeeModel(FeeState.Loading),
+        NoFeeModel(FeeState.Error),
+        NoFeeModel(feeContent(fee = null)),
+    )
+
+    internal data class NoFeeModel(val feeState: FeeState)
 
     @Test
     fun `GIVEN every source actual WHEN transform THEN the primary button is enabled`() {

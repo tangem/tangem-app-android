@@ -115,6 +115,63 @@ internal class StakingModelTransactionTest : StakingModelTestBase() {
         }
 
     @Test
+    fun `GIVEN staking fee error WHEN getFee THEN fee error shown as refresh notification instead of alert`() =
+        runTest {
+            // Arrange
+            stubNotificationUseCases()
+            stubCurrencyCheckWithoutWarnings()
+            every { messageSender.send(any()) } just Runs
+            arrangeFeeLoader { _, onStakingFeeError, _, _ -> onStakingFeeError(StakingError.DomainError("d")) }
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val transformers = mutableListOf<Transformer<StakingUiState>>()
+            every { stateController.update(capture(transformers)) } just Runs
+
+            // Act
+            model.getFee()
+            advanceUntilIdle()
+
+            // Assert
+            val confirmation = transformers.filterIsInstance<AddStakingNotificationsTransformer>().single()
+                .transform(createAssentConfirmationUiState()).confirmationState as StakingStates.ConfirmationState.Data
+            assertThat(confirmation.notifications.filterIsInstance<NotificationUM.Warning.NetworkFeeUnreachable>())
+                .hasSize(1)
+            assertThat(transformers).contains(AddStakingErrorTransformer)
+            assertThat(transformers.none { it is SetConfirmationStateResetAssentTransformer }).isTrue()
+            verify(exactly = 0) { messageSender.send(any()) }
+
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN staking fee error followed by fee WHEN getFee THEN fee error notification cleared`() = runTest {
+        // Arrange
+        stubNotificationUseCases()
+        stubCurrencyCheckWithoutWarnings()
+        arrangeTransactionSender()
+        arrangeFeeLoader { onStakingFee, onStakingFeeError, _, _ ->
+            onStakingFeeError(StakingError.DomainError("d"))
+            onStakingFee(ethFee(BigDecimal("0.01")), false)
+        }
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val transformers = mutableListOf<Transformer<StakingUiState>>()
+        every { stateController.update(capture(transformers)) } just Runs
+
+        // Act
+        model.getFee()
+        advanceUntilIdle()
+
+        // Assert
+        val confirmation = transformers.filterIsInstance<AddStakingNotificationsTransformer>().last()
+            .transform(createAssentConfirmationUiState()).confirmationState as StakingStates.ConfirmationState.Data
+        assertThat(confirmation.notifications.filterIsInstance<NotificationUM.Warning.NetworkFeeUnreachable>())
+            .isEmpty()
+
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN fee loader reports approval fee WHEN getFee THEN notifications recomputed`() = runTest {
         // Arrange
         stubNotificationUseCases()

@@ -31,6 +31,7 @@ import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.model.stakekit.Yield
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
 import com.tangem.domain.tokens.*
+import com.tangem.domain.tokens.model.warnings.CryptoCurrencyCheck
 import com.tangem.domain.transaction.usecase.*
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.staking.api.StakingComponent
@@ -221,6 +222,20 @@ internal abstract class StakingModelTestBase {
         coEvery {
             getCurrencyCheckUseCase(any(), any(), any(), any(), any(), any(), any())
         } returns mockk(relaxed = true)
+    }
+
+    protected fun stubCurrencyCheckWithoutWarnings() {
+        coEvery {
+            getCurrencyCheckUseCase(any(), any(), any(), any(), any(), any(), any())
+        } returns CryptoCurrencyCheck(
+            dustValue = null,
+            reserveAmount = null,
+            minimumSendAmount = null,
+            existentialDeposit = null,
+            utxoAmountLimit = null,
+            isAccountFunded = true,
+            rentWarning = null,
+        )
     }
 
     protected fun createMockedAccountCurrencyStatus(): Pair<CryptoCurrencyStatus, AccountCryptoCurrencyStatus> {
