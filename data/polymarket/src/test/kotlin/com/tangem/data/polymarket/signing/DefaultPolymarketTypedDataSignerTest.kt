@@ -56,7 +56,6 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.MethodSource
 import org.web3j.crypto.ECKeyPair
 import org.web3j.crypto.Sign
 import java.math.BigDecimal
@@ -392,7 +391,7 @@ internal class DefaultPolymarketTypedDataSignerTest {
             }
 
         @ParameterizedTest
-        @MethodSource("provideExchangeDomains")
+        @ProvideTestModels
         fun `GIVEN an order payload WHEN signOrder THEN the signed order carries its EIP-712 hash`(
             domain: PolymarketExchangeDomain,
         ) = runTest {
@@ -410,7 +409,7 @@ internal class DefaultPolymarketTypedDataSignerTest {
             )
         }
 
-        private fun provideExchangeDomains(): List<PolymarketExchangeDomain> = EXCHANGE_DOMAINS
+        private fun provideTestModels(): List<PolymarketExchangeDomain> = EXCHANGE_DOMAINS
 
         @Test
         fun `GIVEN a millisecond timestamp WHEN signOrder THEN the order carries it without rescaling`() = runTest {
@@ -553,7 +552,7 @@ internal class DefaultPolymarketTypedDataSignerTest {
             }
 
         @ParameterizedTest
-        @MethodSource("provideExchangeDomains")
+        @ProvideTestModels
         fun `GIVEN the held session key WHEN signOrderWithSessionKey THEN the signed order carries its EIP-712 hash`(
             domain: PolymarketExchangeDomain,
         ) = runTest {
@@ -570,7 +569,7 @@ internal class DefaultPolymarketTypedDataSignerTest {
             )
         }
 
-        private fun provideExchangeDomains(): List<PolymarketExchangeDomain> = EXCHANGE_DOMAINS
+        private fun provideTestModels(): List<PolymarketExchangeDomain> = EXCHANGE_DOMAINS
 
         @Test
         fun `GIVEN another key is held WHEN signOrderWithSessionKey THEN the store refuses and reports KeyMissing`() =
