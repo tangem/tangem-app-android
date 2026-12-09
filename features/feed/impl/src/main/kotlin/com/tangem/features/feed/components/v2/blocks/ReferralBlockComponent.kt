@@ -22,7 +22,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
-import com.tangem.features.feed.components.v2.blocks.analytics.ProductCard
 import com.tangem.features.feed.components.v2.blocks.model.ReferralBlockModel
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
@@ -44,8 +43,6 @@ internal class ReferralBlockComponent(
     private val model: ReferralBlockModel = getOrCreateModel()
 
     override val size: FeedBlock.Size = FeedBlock.Size.Large
-
-    override val productCard: ProductCard = ProductCard.ReferAFriend
 
     override val isVisible: StateFlow<Boolean> = model.isVisible
 
@@ -93,8 +90,7 @@ internal class ReferralBlockComponent(
     }
 
     private fun onClick() {
-        blocksAnalytics.onProductCardClicked(productCard)
-        model.onClick()
+        blocksAnalytics.onProductCardClick(blockKey = KEY, open = model::onClick)
     }
 
     private fun walletSelectorChild(componentContext: ComponentContext): ComposableBottomSheetComponent =

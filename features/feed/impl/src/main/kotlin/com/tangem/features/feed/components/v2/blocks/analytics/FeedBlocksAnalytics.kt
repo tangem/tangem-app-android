@@ -22,13 +22,17 @@ internal class FeedBlocksAnalytics(
         )
     }
 
-    fun onProductCardClicked(productCard: ProductCard) {
-        analyticsEventHandler.send(
-            FeedBlocksAnalyticsEvent.ProductCardClicked(
-                productCard = productCard,
-                shtorkaState = shtorkaState(),
-            ),
-        )
+    /** Reports the tap on the product card of [blockKey] before [open] navigates away from the feed. */
+    fun onProductCardClick(blockKey: String, open: () -> Unit) {
+        FeedProductCardsByBlockKey[blockKey]?.let { productCard ->
+            analyticsEventHandler.send(
+                FeedBlocksAnalyticsEvent.ProductCardClicked(
+                    productCard = productCard,
+                    shtorkaState = shtorkaState(),
+                ),
+            )
+        }
+        open()
     }
 
     fun onForYouClicked() {

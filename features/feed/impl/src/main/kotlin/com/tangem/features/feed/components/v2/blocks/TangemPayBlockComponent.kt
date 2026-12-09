@@ -14,7 +14,6 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
-import com.tangem.features.feed.components.v2.blocks.analytics.ProductCard
 import com.tangem.features.feed.components.v2.blocks.model.TangemPayBlockModel
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockShape
@@ -32,8 +31,6 @@ internal class TangemPayBlockComponent(
 
     override val size: FeedBlock.Size = FeedBlock.Size.Large
 
-    override val productCard: ProductCard = ProductCard.TangemPay
-
     override val isVisible: StateFlow<Boolean> = model.isVisible
 
     @Composable
@@ -50,8 +47,9 @@ internal class TangemPayBlockComponent(
 
     private fun onClick() {
         val route = model.route.value ?: return
-        blocksAnalytics.onProductCardClicked(productCard)
-        router.pushZooming(route = route, sourceKey = SHARED_TRANSITION_KEY)
+        blocksAnalytics.onProductCardClick(blockKey = KEY) {
+            router.pushZooming(route = route, sourceKey = SHARED_TRANSITION_KEY)
+        }
     }
 
     companion object {
