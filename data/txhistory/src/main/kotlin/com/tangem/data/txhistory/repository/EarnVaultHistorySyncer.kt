@@ -16,8 +16,6 @@ import com.tangem.store.datasource.txhistory.db.entity.earnvault.EarnVaultTransa
 import com.tangem.store.datasource.txhistory.db.entity.sync.HistorySyncStateEntity
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.first
-import java.time.Instant
-import java.time.format.DateTimeParseException
 import javax.inject.Inject
 
 /** Without a delta cursor, open rows are re-read by id: a queued withdrawal can be older than newer finished rows */
@@ -54,7 +52,7 @@ internal class EarnVaultHistorySyncer @Inject constructor(
         transactionId: String,
     ): Either<Throwable, Unit> = Either.catch {
         val target = target(userWalletId = userWalletId, networkId = networkId, address = address, markets = markets)
-        refreshOne(target, transactionId).getOrThrow()
+        save(target, listOf(api.getTransaction(transactionId).getOrThrow()))
     }
 
     private fun target(
@@ -65,9 +63,8 @@ internal class EarnVaultHistorySyncer @Inject constructor(
     ) = Target(userWalletId = userWalletId, networkId = networkId, address = address.lowercase(), markets = markets)
 
     private suspend fun syncDelta(target: Target, deltaCursor: String) {
-        var latestUpdatedAt = deltaCursor
         var syncedAt: String? = null
-        var hasUnknownVaultRows = false
+        var isComplete = true
         var cursor: String? = null
         do {
             val page = api.getTransactions(
@@ -77,31 +74,24 @@ internal class EarnVaultHistorySyncer @Inject constructor(
                 cursor = cursor,
                 updatedSince = deltaCursor,
             ).getOrThrow()
-            upsert(toEntities(target, page.items))
-            hasUnknownVaultRows = hasUnknownVaultRows || target.hasUnknownVault(page.items)
-            latestUpdatedAt = latestUpdatedAt(latestUpdatedAt, page.items) ?: latestUpdatedAt
+            isComplete = save(target, page.items) && isComplete
             syncedAt = syncedAt ?: page.syncedAt
             cursor = page.nextCursor
         } while (cursor != null)
 
-        // Temporary: the latest updatedAt covers a backend without syncedAt; remove once syncedAt is on prod
-        val nextDeltaCursor = syncedAt ?: latestUpdatedAt
-        if (!hasUnknownVaultRows && nextDeltaCursor != deltaCursor) {
+        if (isComplete && syncedAt != null && syncedAt != deltaCursor) {
             historySyncStateDao.updateDeltaCursor(
                 type = target.syncType,
                 userWalletId = target.walletId,
-                deltaCursor = nextDeltaCursor,
+                deltaCursor = syncedAt,
             )
         }
     }
 
     private suspend fun syncByWalk(target: Target, isInitial: Boolean) {
         val head = syncHead(target, isInitial)
-        val refresh = refreshOpenRows(target, updatedIds = head.items.mapTo(mutableSetOf()) { it.id })
-        val receivedItems = head.items + refresh.items
-        // Temporary: the latest updatedAt covers a backend without syncedAt; remove once syncedAt is on prod
-        val deltaCursor = (head.syncedAt ?: latestUpdatedAt(current = null, items = receivedItems))
-            .takeUnless { target.hasUnknownVault(receivedItems) || !refresh.isComplete }
+        val refresh = refreshOpenRows(target, updatedIds = head.ids)
+        val deltaCursor = head.syncedAt.takeIf { head.isComplete && refresh.isComplete }
 
         when {
             isInitial -> historySyncStateDao.upsert(
@@ -126,8 +116,9 @@ internal class EarnVaultHistorySyncer @Inject constructor(
      * interrupted walk would leave the older pages unfetched for good.
      */
     private suspend fun syncHead(target: Target, isInitial: Boolean): HeadRead {
-        val received = mutableListOf<EarnVaultTransactionDto>()
+        val ids = mutableSetOf<String>()
         var syncedAt: String? = null
+        var isComplete = true
         var cursor: String? = null
         do {
             val page = api.getTransactions(
@@ -137,14 +128,15 @@ internal class EarnVaultHistorySyncer @Inject constructor(
                 cursor = cursor,
             ).getOrThrow()
             val entities = toEntities(target, page.items)
+            isComplete = isComplete && entities.size == page.items.size
             syncedAt = syncedAt ?: page.syncedAt
             val shouldReadOn = isInitial ||
                 entities.isNotEmpty() && hasUnknownIds(target.walletId, entities.map { it.id })
             upsert(entities)
-            received += page.items
+            page.items.mapTo(ids) { it.id }
             cursor = page.nextCursor
         } while (cursor != null && shouldReadOn)
-        return HeadRead(items = received, syncedAt = syncedAt)
+        return HeadRead(ids = ids, syncedAt = syncedAt, isComplete = isComplete)
     }
 
     private suspend fun hasUnknownIds(walletId: String, ids: List<String>): Boolean {
@@ -158,24 +150,17 @@ internal class EarnVaultHistorySyncer @Inject constructor(
             address = target.address,
             statuses = OPEN_STATUSES,
         )
-        val items = mutableListOf<EarnVaultTransactionDto>()
         var isComplete = true
         openIds.filterNot { it in updatedIds }.forEach { id ->
-            when (val response = refreshOne(target, id)) {
-                is ApiResponse.Success -> items += response.data
+            when (val response = api.getTransaction(id)) {
+                is ApiResponse.Success -> isComplete = save(target, listOf(response.data)) && isComplete
                 is ApiResponse.Error -> {
                     TangemLogger.e("Earn vault transaction $id refresh failed", response.cause)
                     isComplete = isComplete && response.cause.isNotFound()
                 }
             }
         }
-        return OpenRowsRefresh(items = items, isComplete = isComplete)
-    }
-
-    private suspend fun refreshOne(target: Target, id: String): ApiResponse<EarnVaultTransactionDto> {
-        return api.getTransaction(id).also { response ->
-            if (response is ApiResponse.Success) upsert(toEntities(target, listOf(response.data)))
-        }
+        return OpenRowsRefresh(isComplete = isComplete)
     }
 
     /** The backend answers 404 for a replaced row and for a row of a disabled market: asking again changes nothing */
@@ -183,20 +168,14 @@ internal class EarnVaultHistorySyncer @Inject constructor(
         return (this as? ApiResponseError.HttpException)?.code == ApiResponseError.HttpException.Code.NOT_FOUND
     }
 
-    /** Keeps the backend's own string: it is sent back as is */
-    private fun latestUpdatedAt(current: String?, items: List<EarnVaultTransactionDto>): String? {
-        val stored = current?.let { parseUpdatedAt(value = it, owner = "delta cursor") }
-        val received = items.mapNotNull { dto ->
-            dto.updatedAt?.let { parseUpdatedAt(value = it, owner = "transaction ${dto.id}") }
-        }
-        return (listOfNotNull(stored) + received).maxByOrNull { (_, instant) -> instant }?.first
-    }
-
-    private fun parseUpdatedAt(value: String, owner: String): Pair<String, Instant>? = try {
-        value to Instant.parse(value)
-    } catch (e: DateTimeParseException) {
-        TangemLogger.e("Earn vault $owner has a malformed updatedAt $value, ignored", e)
-        null
+    /**
+     * @return false when a row was skipped, of a vault the cached markets do not know yet or with a date that does not
+     * parse: the cursor must not pass it, as a finished operation never changes again and would be lost for good
+     */
+    private suspend fun save(target: Target, items: List<EarnVaultTransactionDto>): Boolean {
+        val entities = toEntities(target, items)
+        upsert(entities)
+        return entities.size == items.size
     }
 
     private fun toEntities(target: Target, items: List<EarnVaultTransactionDto>): List<EarnVaultTransactionEntity> {
@@ -233,18 +212,16 @@ internal class EarnVaultHistorySyncer @Inject constructor(
         fun findMarket(dto: EarnVaultTransactionDto): EarnVaultMarket? {
             return markets.firstOrNull { it.id.vaultId == dto.vaultId && it.id.networkId == networkId }
         }
-
-        /**
-         * A row of such a vault is skipped, so the cursor must not pass it: a finished operation never changes again
-         * and would be lost for good.
-         */
-        fun hasUnknownVault(items: List<EarnVaultTransactionDto>): Boolean = items.any { findMarket(it) == null }
     }
 
-    private data class HeadRead(val items: List<EarnVaultTransactionDto>, val syncedAt: String?)
+    /** [isComplete] is false when a row was skipped, which keeps the delta cursor unset */
+    private data class HeadRead(val ids: Set<String>, val syncedAt: String?, val isComplete: Boolean)
 
-    /** An incomplete refresh keeps the delta cursor unset: a missed change older than the head would never come back */
-    private data class OpenRowsRefresh(val items: List<EarnVaultTransactionDto>, val isComplete: Boolean)
+    /**
+     * An incomplete refresh keeps the delta cursor unset: a missed change older than the head would never come back,
+     * nor would a skipped row
+     */
+    private data class OpenRowsRefresh(val isComplete: Boolean)
 
     private companion object {
         const val PAGE_LIMIT = 100

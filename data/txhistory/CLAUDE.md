@@ -262,20 +262,20 @@ finished once, every sync pages until `nextCursor` is null; the finished walk is
 with `type = "EARN_VAULT:<networkId>:<address>"` (`HistorySyncStateEntity.earnVaultType`) and
 `isInitialCompleted = true`. An interrupted walk leaves no row, so the next sync walks again instead of stopping
 at the first known page. The walk also stores a `deltaCursor`: the `syncedAt` of the list answer — the database time
-taken before the first page, the same on every page of one read — or, from a backend that does not send it yet, the
-latest `updatedAt` received (kept as the backend's string, compared as an `Instant`). With a `deltaCursor`, a sync is one delta request:
+taken before the first page, the same on every page of one read; an answer without it stores no cursor. With a
+`deltaCursor`, a sync is one delta request:
 `getTransactions(updatedSince = deltaCursor)`, paged until `nextCursor` is null, every row upserted (`replaced` ones
-too — they are filtered on read), and the cursor moves to the read's `syncedAt` (else the latest `updatedAt`) only
-after the last page, so an interrupted delta is asked again from the same point. The latest `updatedAt` alone loses a
-change: an operation of the first page can change between two page requests while one of a later page changes after
-it, and the strict `>` never returns the first one again. In both modes the cursor is not moved past a skipped row of a
-vault the cached markets do not know yet: a finished operation never changes again, so a cursor past it would lose it.
+too — they are filtered on read), and the cursor moves to the read's `syncedAt` only after the last page, so an
+interrupted delta is asked again from the same point. The latest `updatedAt` is never a cursor: an operation of the
+first page can change between two page requests while one of a later page changes after it, and the strict `>` never
+returns the first one again. In both modes the cursor is not moved past a skipped row — of a vault the cached markets do
+not know yet, or with a date that does not parse: a finished operation never changes again, so a cursor past it would
+lose it.
 The backend compares `updatedAt` strictly (`>`, truncated to milliseconds), takes the latest change of any row of the
-batch, and accepts `cursor` only together with the `updatedSince` it was issued with. Without a `deltaCursor` (walk done by an older build, or
-rows with no `updatedAt`) a sync reads from the head until a page brings no new rows, then
+batch, and accepts `cursor` only together with the `updatedSince` it was issued with. Without a `deltaCursor` (walk done by an older build, an
+answer without `syncedAt`, or a skipped row) a sync reads from the head until a page brings no new rows, then
 re-reading by id the open rows (`SUBMITTED`, `WITHDRAWAL_IN_PROGRESS`) the head pass did not cover — a queued
-withdrawal can be older than newer finished rows — and stores `syncedAt`, else the latest `updatedAt` of both, as
-the cursor, unless a
+withdrawal can be older than newer finished rows — and stores `syncedAt` as the cursor, unless a
 refresh failed with anything but a 404 (a replaced row or a disabled market). Stopping early does not void `syncedAt`:
 the unread pages hold only known rows, the open ones are re-read by id and a finished one never changes. Rows
 and sync state are removed with the wallet by `EarnVaultHistoryUserWalletDataCleaner`.
