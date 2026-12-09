@@ -15,6 +15,7 @@ import com.tangem.core.ui.message.TangemToastMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
+import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketBuyBook
 import com.tangem.domain.polymarket.model.PolymarketClobMarketInfo
 import com.tangem.domain.feedback.models.WalletMetaInfo
@@ -37,7 +38,9 @@ import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
+import com.tangem.features.polymarket.impl.placeprediction.entity.PaymentAmountErrorUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.balanceShortfall
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionModelTestBase
@@ -606,6 +609,47 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             assertThat(afterNoFill.isStillProcessing).isFalse()
             assertThat(dismissals).isEqualTo(0)
             coVerify(exactly = 2) { signOrderInteractor(request = any()) }
+        }
+
+    @Test
+    fun `GIVEN the exchange finds the balance short AND a re-read confirms it WHEN a purchase is placed THEN the sheet returns to idle without a dialog`() =
+        runSheetTest {
+            // Arrange
+            var balance = BigDecimal("100")
+            coEvery { getBalanceInteractor(addresses = ADDRESSES) } answers {
+                PolymarketBalanceAllowance(balance = balance, allowances = mapOf("0xspender" to BigDecimal("1000")))
+                    .right()
+            }
+            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } answers {
+                balance = BigDecimal("5")
+                PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance").left()
+            }
+            val model = openSheet()
+            val holdResetKey = model.uiState.value.order.holdResetKey
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            val order = model.uiState.value.order
+            assertThat(order.submit).isEqualTo(SubmitUM.Idle)
+            assertThat(order.holdResetKey).isEqualTo(holdResetKey + 1)
+            assertThat(order.placeAction).isEqualTo(PlaceActionUM.Unavailable)
+            assertThat(order.balanceShortfall).isEqualTo(PaymentAmountErrorUM.NotEnoughForBet)
+            assertThat(model.uiState.value.isStillProcessing).isFalse()
+            assertThat(dismissals).isEqualTo(0)
+            verify(exactly = 0) { messageSender.send(any()) }
+            verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.OrderResult(
+                        order = BUY_ORDER.analyticsOrder,
+                        result = PredictionsAnalytics.OrderResult.Failed,
+                        errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,
+                    ),
+                )
+            }
         }
 
     @Test

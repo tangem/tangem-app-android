@@ -129,6 +129,9 @@ internal val PlacePredictionUM.isReadyToPlace: Boolean
 internal val PlacePredictionUM.isPlaceButtonEnabled: Boolean
     get() = isReadyToPlace && isSignerKnown
 
+internal val PlacePredictionUM.balanceShortfall: PaymentAmountErrorUM?
+    get() = (amountCaption as? AmountCaptionUM.Shortfall)?.error
+
 internal fun PlacePredictionUM.isTradable(): Boolean =
     isMarketAcceptingOrders && PredictionNotificationUM.MarketClosed !in notifications
 
