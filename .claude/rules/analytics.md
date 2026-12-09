@@ -1,10 +1,42 @@
-# Analytics events must be unit-tested
+# Analytics events
+
+## Ownership
+
+An event belongs to the feature its category belongs to, not to the code that sends it. It lives in
+the owner's modules, as a sealed class extending `AnalyticsEvent`:
+
+- by default in the owner's `impl`, `internal`;
+- in the owner's `api` when the owner's other modules send it too (`FeedSectionAnalyticsEvent`);
+- in the owner's `domain` / `data` / `libs` module when that layer sends it (`StakingAnalyticsEvent`).
+
+`core:analytics` keeps only the mechanism (`AnalyticsEvent`, markers, `AnalyticsEventHandler`),
+`Basic` and `AnalyticsParam` members that `Basic`, interceptors or A/B tests read. Don't add feature
+events or feature-only params there.
+
+When another module needs to send the owner's event, in this order:
+
+1. The owner's component sends it; the consumer embeds that component through the owner's `api`.
+2. The lower layer reports the fact up through a callback (`UnlockWalletErrorHandler`), and the owner
+   sends the event.
+3. Rarely, an `External<Category>AnalyticsEvents` factory in the owner's `api`
+   (`ExternalOnboardingAnalyticsEvents`). Consumer tests use `stubAnalyticsEventsFactory()` from
+   `:test:core`.
+
+Params:
+
+- A key is a `private const val` at the bottom of the event file. Reuse an `AnalyticsParam` key only
+  when `Basic`, an interceptor or an A/B test reads the same key (`SOURCE`, `BLOCKCHAIN`,
+  `TOKEN_PARAM`, …); otherwise declare your own, even if `AnalyticsParam` has one with that name.
+- A value type with one owner is nested in that owner's event class; a `Boolean` param is a
+  `Boolean` mapped in the event, not a two-value enum.
+
+## Tests are strict
 
 Analytics is business data. A broken event, a renamed param or a send that stopped firing shows no
 crash and no UI change, so QA rarely sees it. It turns up weeks later as a hole in a dashboard. Unit
 tests are the only thing that catches it, so this rule is **strict**.
 
-## The rule
+### The rule
 
 Every PR that **adds or changes** an analytics event ships unit tests for it in the same PR:
 
@@ -19,9 +51,9 @@ before. Cover what you add or touch, and the file is there for whoever comes nex
 
 A PR that adds or changes an event without tests is incomplete, and reviewers block it.
 
-## What to test
+### What to test
 
-### 1. The event contract: id and params
+#### 1. The event contract: id and params
 
 Build the event and check it against the analytics spec:
 
@@ -36,7 +68,7 @@ Build the event and check it against the analytics spec:
 References: `PromoBannerAnalyticsEventTest`, `JointAccountAnalyticsEventTest`,
 `FeedSectionAnalyticsEventTest`.
 
-### 2. The send: when it fires
+#### 2. The send: when it fires
 
 Whatever decides to send the event (a `*AnalyticsSender`, a model, a subscriber) gets a test that
 mocks `AnalyticsEventHandler` and verifies the exact event:
@@ -53,7 +85,7 @@ deduplicated "shown" event, an error type that isn't reported), test that too wi
 References: `AddressBookAnalyticsSenderTest`, `WalletWarningsAnalyticsSenderTest`,
 `SwapModelSlippageAnalyticsTest`.
 
-## Placement
+### Placement
 
 The test goes in the module that declares the event, with a mirrored package under `src/test/kotlin/`
 (for example `features/joint-account/api/src/test/...` for events declared in `api`). Name it after the
