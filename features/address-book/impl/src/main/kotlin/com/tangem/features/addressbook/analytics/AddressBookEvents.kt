@@ -1,7 +1,6 @@
 package com.tangem.features.addressbook.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_TYPE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.features.addressbook.AddressBookOpenMode
 
@@ -174,3 +173,5 @@ internal fun AddressBookOpenMode.ContactCreationSource.toAnalyticsSource(): Addr
         AddressBookOpenMode.ContactCreationSource.TransactionDetails ->
             AddressBookEvents.AddContactTapped.Source.TransactionDetails
     }
+
+private const val ERROR_TYPE = "Error Type"

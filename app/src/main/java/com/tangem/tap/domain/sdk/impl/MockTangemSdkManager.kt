@@ -21,6 +21,7 @@ import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.domain.jointaccount.model.JointAccountSignResult
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.model.TangemPayInitialData
@@ -249,12 +250,14 @@ class MockTangemSdkManager(
     override suspend fun deriveWalletKeysAndProduceTangemPayData(
         userWallet: UserWallet.Cold,
         derivations: Map<ByteArrayKey, List<DerivationPath>>,
+        isTangemPayRequired: Boolean,
     ): Either<Throwable, WalletKeysAndTangemPayData> {
         return when (val result = MockProvider.getDerivationTaskResponse()) {
             is CompletionResult.Failure -> result.error.left()
             is CompletionResult.Success -> WalletKeysAndTangemPayData(
                 walletDerivedKeys = result.data.entries,
-                tangemPay = NotImplementedError().left(),
+                tangemPay = if (isTangemPayRequired) NotImplementedError().left() else null,
+                registration = ColdWalletRegistrationOutcome.Registered,
             ).right()
         }
     }

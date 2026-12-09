@@ -47,6 +47,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
@@ -78,7 +79,7 @@ internal class VaultStateMapperTest {
         @Test
         fun `GIVEN no market state WHEN map THEN unavailable`() {
             // Act
-            val actual = mapper.map(state = null, minDeposit = BigDecimal.ONE)
+            val actual = mapper.map(state = null)
 
             // Assert
             assertThat(actual).isEqualTo(EarnProductState.Unavailable)
@@ -90,7 +91,7 @@ internal class VaultStateMapperTest {
             val state = VaultTestFactory.createMarketState(market = baseMarket(), position = VaultPositionState.Loading)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = BigDecimal.ONE)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(EarnProductState.Loading)
@@ -107,23 +108,10 @@ internal class VaultStateMapperTest {
             val state = VaultTestFactory.createMarketState(market = market, position = VaultPositionState.None)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(expectedReady())
-        }
-
-        @Test
-        fun `GIVEN no min deposit WHEN map THEN min deposit is zero`() {
-            // Arrange
-            val market = baseMarket()
-            val state = VaultTestFactory.createMarketState(market = market)
-
-            // Act
-            val actual = mapper.map(state = state, minDeposit = null)
-
-            // Assert
-            assertThat(actual).isEqualTo(expectedReady(minDeposit = BigDecimal.ZERO))
         }
 
         @Test
@@ -133,7 +121,7 @@ internal class VaultStateMapperTest {
             val state = VaultTestFactory.createMarketState(market = market)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(expectedReady(rate = null, projection = null))
@@ -146,7 +134,7 @@ internal class VaultStateMapperTest {
             val state = VaultTestFactory.createMarketState(market = market)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(expectedReady(managementFee = "1%"))
@@ -159,7 +147,7 @@ internal class VaultStateMapperTest {
             val state = VaultTestFactory.createMarketState(market = market)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(expectedReady(risk = null, auditReportUrl = null))
@@ -172,7 +160,7 @@ internal class VaultStateMapperTest {
             val state = VaultTestFactory.createMarketState(market = market)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(expectedReady(isInstantWithdrawal = true))
@@ -185,7 +173,7 @@ internal class VaultStateMapperTest {
             val state = VaultTestFactory.createMarketState(market = market)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -204,7 +192,7 @@ internal class VaultStateMapperTest {
             val state = VaultTestFactory.createMarketState(market = market)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -226,7 +214,7 @@ internal class VaultStateMapperTest {
             )
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -246,7 +234,7 @@ internal class VaultStateMapperTest {
             val state = loadedState(market, position)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -272,7 +260,7 @@ internal class VaultStateMapperTest {
             val state = loadedState(market, position)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -301,7 +289,7 @@ internal class VaultStateMapperTest {
             val state = loadedState(market, position)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -325,7 +313,7 @@ internal class VaultStateMapperTest {
             val state = loadedState(market, position)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -348,7 +336,7 @@ internal class VaultStateMapperTest {
             val state = loadedState(market, position)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -371,28 +359,37 @@ internal class VaultStateMapperTest {
             val state = loadedState(market, position)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(expectedReady())
         }
 
-        @Test
-        fun `GIVEN negative earned WHEN map THEN earned is zero`() {
+        @ParameterizedTest
+        @CsvSource(
+            "-0.01, -0.01",
+            "-0.000000000000001, -0.000000000000001",
+            "-0.000000000000000999, 0",
+            "-0.000000000000000001, 0",
+        )
+        fun `GIVEN negative earned WHEN map THEN sign kept and rounding dust shown as zero`(
+            earned: String,
+            expected: String,
+        ) {
             // Arrange
             val market = baseMarket()
-            val position = basePosition(earned = BigDecimal("-0.000000000000000001"))
+            val position = basePosition(earned = BigDecimal(earned))
             val state = loadedState(market, position)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
                 expectedReady(
                     primary = addFunds(),
                     secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true))),
-                    position = expectedPosition(position, earned = BigDecimal.ZERO),
+                    position = expectedPosition(position, earned = BigDecimal(expected)),
                 ),
             )
         }
@@ -405,7 +402,7 @@ internal class VaultStateMapperTest {
             val state = loadedState(market, position)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -427,7 +424,7 @@ internal class VaultStateMapperTest {
             val freshness = EarnFreshness(asOf = positionAsOf, isStale = true)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -449,7 +446,7 @@ internal class VaultStateMapperTest {
             val state = loadedState(market, position)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -470,7 +467,7 @@ internal class VaultStateMapperTest {
             val freshness = EarnFreshness(asOf = MARKET_AS_OF, isStale = source == StatusSource.ONLY_CACHE)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -494,7 +491,7 @@ internal class VaultStateMapperTest {
             val freshness = EarnFreshness(asOf = MARKET_AS_OF, isStale = true)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -516,7 +513,7 @@ internal class VaultStateMapperTest {
             )
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -539,7 +536,7 @@ internal class VaultStateMapperTest {
             val state = VaultTestFactory.createMarketState(market = market, position = VaultPositionState.None)
 
             // Act
-            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+            val actual = mapper.map(state = state)
 
             // Assert
             assertThat(actual).isEqualTo(expectedReady(title = "Enhanced Yield"))
@@ -667,7 +664,6 @@ internal class VaultStateMapperTest {
     private fun expectedReady(
         rate: EarnProductRate? = EarnProductRate(fraction = BigDecimal("0.05"), type = EarnRateType.APY),
         projection: EarnProjection? = DefaultEarnProjection(BigDecimal("0.04")),
-        minDeposit: BigDecimal = MIN_DEPOSIT,
         risk: EarnRisk? = EarnRisk.Medium,
         managementFee: String? = null,
         auditReportUrl: String? = AUDIT_URL,
@@ -684,7 +680,7 @@ internal class VaultStateMapperTest {
         projection = projection,
         benefits = emptyList(),
         details = expectedDetails(risk, managementFee, auditReportUrl, isInstantWithdrawal),
-        limits = EarnLimits(minDeposit = minDeposit, remainingCap = null),
+        limits = EarnLimits(minDeposit = BigDecimal.ZERO, remainingCap = null),
         apyPeriods = VaultApyPeriods.All,
         primary = primary,
         secondary = secondary,
@@ -867,7 +863,6 @@ internal class VaultStateMapperTest {
     private companion object {
         val NOW: Instant = Instant.parse("2026-11-25T12:00:00Z")
         val MARKET_AS_OF: Instant = Instant.parse("2026-11-25T11:00:00Z")
-        val MIN_DEPOSIT = BigDecimal("0.01")
         const val DESCRIPTION = "Curated ETH vault"
         const val AUDIT_URL = "https://audits"
         val PENDING_BLOCK = EarnBlock(resourceReference(R.string.earn_vault_previous_transaction_processing))

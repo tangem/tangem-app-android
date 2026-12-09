@@ -7,6 +7,7 @@ import arrow.core.raise.Raise
 import arrow.core.raise.catch
 import arrow.core.raise.either
 import com.tangem.blockchain.blockchains.solana.SolanaTransactionHelper
+import com.tangem.blockchain.blockchains.tron.tokenmethods.TronTransferTokenCallData
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.BlockchainSdkError
@@ -33,6 +34,7 @@ import com.tangem.domain.transaction.usecase.CreateApprovalTransactionUseCase
 import com.tangem.domain.transaction.models.tron.TronGaslessApprove
 import com.tangem.domain.transaction.models.tron.TronGaslessSwap
 import com.tangem.domain.transaction.usecase.CreateTransactionDataExtrasUseCase
+import com.tangem.domain.transaction.usecase.CreateTransferTransactionUseCase
 import com.tangem.domain.transaction.usecase.GetEthSpecificFeeUseCase
 import com.tangem.domain.transaction.usecase.GetFeeUseCase
 import com.tangem.domain.transaction.usecase.gasless.GetFeeForGaslessUseCase
@@ -46,7 +48,9 @@ import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
 import com.tangem.feature.swap.domain.models.ui.PermissionDataState
 import com.tangem.feature.swap.domain.tron.toTransactionExtras
 import com.tangem.feature.swap.domain.tron.toTronGaslessSwapOrNull
+import com.tangem.feature.swap.domain.tron.transferInsteadOfTronSwap
 import com.tangem.feature.swap.domain.tron.tronSwapPayload
+import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.lib.crypto.BlockchainUtils.SOLANA_TRANSACTION_SIZE_THRESHOLD_BYTES
 import com.tangem.lib.crypto.BlockchainUtils.isPsbtSwapSupported
 import com.tangem.lib.crypto.BlockchainUtils.isSolana
@@ -90,6 +94,8 @@ class DexSwapFeeCalculator(
     private val getTronGaslessFeeUseCase: GetTronGaslessFeeUseCase,
     private val isTronGaslessSupportedUseCase: IsTronGaslessSupportedUseCase,
     private val createApprovalTransactionUseCase: CreateApprovalTransactionUseCase,
+    private val createTransferTransactionUseCase: CreateTransferTransactionUseCase,
+    private val swapFeatureToggles: SwapFeatureToggles,
 ) {
 
     suspend fun calculate(
@@ -475,6 +481,17 @@ class DexSwapFeeCalculator(
                 isTronGaslessSupportedUseCase(soldToken.network, soldToken)
             } ?: raise(GetFeeError.GaslessError.NoSupportedTokensFound)
         }
+        if (swapFeatureToggles.isTronGaslessTransferEnabled) {
+            transaction.transferInsteadOfTronSwap(soldToken = soldToken)?.let { transfer ->
+                return DexFeeResult(
+                    transactionFee = TransactionFeeResult.LoadedExtended(
+                        calculateTronGaslessTransferFee(fromSwapCurrencyStatus, transfer, feeToken),
+                    ),
+                    otherNativeFee = BigDecimal.ZERO,
+                    gas = null,
+                )
+            }
+        }
         val swap = transaction.toTronGaslessSwapOrNull(soldToken = soldToken)
             ?: raise(GetFeeError.GaslessError.NetworkIsNotSupported)
 
@@ -496,6 +513,28 @@ class DexSwapFeeCalculator(
             otherNativeFee = BigDecimal.ZERO,
             gas = null,
         )
+    }
+
+    private suspend fun Raise<GetFeeError>.calculateTronGaslessTransferFee(
+        fromSwapCurrencyStatus: SwapCurrencyStatus,
+        transfer: TronTransferTokenCallData,
+        feeToken: CryptoCurrency.Token,
+    ): TransactionFeeExtended {
+        val soldCurrency = fromSwapCurrencyStatus.currency
+        val amount = transfer.amount.value ?: raise(GetFeeError.UnknownError)
+        val transactionData = createTransferTransactionUseCase(
+            amount = amount.movePointLeft(soldCurrency.decimals).convertToSdkAmount(fromSwapCurrencyStatus.status),
+            memo = null,
+            destination = transfer.destination,
+            userWalletId = fromSwapCurrencyStatus.userWalletId,
+            network = soldCurrency.network,
+        ).mapLeft(GetFeeError::DataError).bind()
+
+        return getTronGaslessFeeUseCase(
+            userWalletId = fromSwapCurrencyStatus.userWalletId,
+            transactionData = transactionData,
+            feeToken = feeToken,
+        ).bind()
     }
 
     /**

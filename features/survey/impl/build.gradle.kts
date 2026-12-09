@@ -23,7 +23,6 @@ dependencies {
     /* Core */
     implementation(projects.core.abTests)
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.remote)

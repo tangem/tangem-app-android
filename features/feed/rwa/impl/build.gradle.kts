@@ -32,7 +32,6 @@ dependencies {
 
     /* Project - Core */
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.pagination)
     implementation(projects.core.decompose)
     api(projects.core.navigation)

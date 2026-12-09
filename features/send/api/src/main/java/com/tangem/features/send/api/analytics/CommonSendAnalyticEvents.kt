@@ -5,7 +5,6 @@ import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 
 /**
@@ -252,3 +251,5 @@ sealed class CommonSendAnalyticEvents(
         Earning("Earning"),
     }
 }
+
+private const val TYPE = "Type"

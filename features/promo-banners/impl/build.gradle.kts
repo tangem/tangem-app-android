@@ -42,7 +42,6 @@ dependencies {
     api(projects.core.utils)
     api(projects.domain.wallets)
     api(projects.domain.account)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.ui)
     implementation(projects.domain.appCurrency.models)
     implementation(projects.domain.markets.models)

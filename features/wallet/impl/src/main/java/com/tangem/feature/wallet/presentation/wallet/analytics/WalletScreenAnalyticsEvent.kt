@@ -171,29 +171,29 @@ sealed class WalletScreenAnalyticsEvent {
         ) : MainScreen(
             event = "Button - Buy",
             params = buildMap {
-                put(AnalyticsParam.STATUS, status.value)
-                screenType?.let { put(AnalyticsParam.TYPE, it) }
+                put(STATUS, status.value)
+                screenType?.let { put(TYPE, it) }
             },
         )
 
         data class ButtonSwap(val status: Status) : MainScreen(
             event = "Button - Swap",
-            params = mapOf(AnalyticsParam.STATUS to status.value),
+            params = mapOf(STATUS to status.value),
         )
 
         data class ButtonSell(val status: Status) : MainScreen(
             event = "Button - Sell",
-            params = mapOf(AnalyticsParam.STATUS to status.value),
+            params = mapOf(STATUS to status.value),
         )
 
         data class ButtonAddFunds(val status: Status) : MainScreen(
             event = "Button - Add Funds",
-            params = mapOf(AnalyticsParam.STATUS to status.value),
+            params = mapOf(STATUS to status.value),
         )
 
         data class ButtonTransfer(val status: Status) : MainScreen(
             event = "Button - Transfer",
-            params = mapOf(AnalyticsParam.STATUS to status.value),
+            params = mapOf(STATUS to status.value),
         )
 
         class ButtonQrScan : MainScreen(event = "Button - QR Scan")
@@ -232,3 +232,6 @@ sealed class WalletScreenAnalyticsEvent {
         event = "Button - Synchronize Addresses",
     )
 }
+
+private const val TYPE = "Type"
+private const val STATUS = "Status"

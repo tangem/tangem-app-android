@@ -8,6 +8,7 @@ import com.tangem.domain.tangempay.usecase.IsTangemPaySyncRequiredUseCase
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayHotInitialDataUseCase
 import com.tangem.domain.tokens.MultiWalletAccountListFetcher
 import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
+import com.tangem.domain.wallets.hot.RestoredWalletSyncStatus
 import com.tangem.domain.wallets.models.WalletSyncResult
 import com.tangem.domain.wallets.usecase.ClearHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.DeriveCurrencyAndOwnerKeysUseCase
@@ -22,6 +23,11 @@ import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -42,9 +48,14 @@ internal class HotWalletRestoreSyncer @Inject constructor(
     private val isTangemPaySyncRequiredUseCase: IsTangemPaySyncRequiredUseCase,
     private val produceTangemPayHotInitialDataUseCase: ProduceTangemPayHotInitialDataUseCase,
     private val walletBalanceFetcher: WalletBalanceFetcher,
-) {
+) : RestoredWalletSyncStatus {
 
     private val pendingRemoteSyncs = ConcurrentHashMap<UserWalletId, Deferred<WalletSyncResult>>()
+    private val syncingWalletIds = MutableStateFlow(emptySet<UserWalletId>())
+
+    override fun isSyncing(userWalletId: UserWalletId): Flow<Boolean> {
+        return syncingWalletIds.map { userWalletId in it }.distinctUntilChanged()
+    }
 
     fun syncWithRemote(userWalletId: UserWalletId): Deferred<WalletSyncResult> {
         val remoteSync = appCoroutineScope.async(start = CoroutineStart.LAZY) {
@@ -66,7 +77,14 @@ internal class HotWalletRestoreSyncer @Inject constructor(
             return
         }
 
-        appCoroutineScope.launch { sync(userWalletId, remoteSync, accessCode) }
+        syncingWalletIds.update { it + userWalletId }
+        appCoroutineScope.launch {
+            try {
+                sync(userWalletId, remoteSync, accessCode)
+            } finally {
+                syncingWalletIds.update { it - userWalletId }
+            }
+        }
     }
 
     private suspend fun sync(

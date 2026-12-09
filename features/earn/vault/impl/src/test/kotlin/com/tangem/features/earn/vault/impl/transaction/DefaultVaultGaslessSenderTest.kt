@@ -122,7 +122,9 @@ internal class DefaultVaultGaslessSenderTest {
         val actual = createSender().send(userWallet, batch, listOf(redeem, unwrap), fee)
 
         // Assert
-        assertThat(actual).isEqualTo(VaultSendError.NotSent(SendTransactionError.UnknownError()).left())
+        assertThat(actual).isEqualTo(
+            VaultSendError.NotSent(error = SendTransactionError.UnknownError(), isSigned = true).left(),
+        )
         coVerify(exactly = 0) { repository.reportSendResult(any(), any(), any(), any()) }
     }
 
@@ -135,7 +137,7 @@ internal class DefaultVaultGaslessSenderTest {
         val actual = createSender().send(userWallet, batch, listOf(redeem, unwrap), fee)
 
         // Assert
-        assertThat(actual).isEqualTo(VaultSendError.NotSent(serviceError).left())
+        assertThat(actual).isEqualTo(VaultSendError.NotSent(error = serviceError, isSigned = true).left())
         coVerify(exactly = 1) {
             repository.reportSendResult(
                 WALLET_ID,
@@ -157,6 +159,20 @@ internal class DefaultVaultGaslessSenderTest {
         // Assert
         assertThat(actual).isEqualTo(VaultSendError.OutcomeUnknown(serviceError).left())
         coVerify(exactly = 0) { repository.reportSendResult(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN batch failed before the signature WHEN send THEN not sent and unsigned`() = runTest {
+        // Arrange
+        coEvery { createAndSendGasless.sendRegistered(any(), any(), any(), any()) } returns
+            GaslessSendFailure.NotSent(serviceError).left()
+
+        // Act
+        val actual = createSender().send(userWallet, batch, listOf(redeem, unwrap), fee)
+
+        // Assert
+        assertThat(actual).isEqualTo(VaultSendError.NotSent(error = serviceError, isSigned = false).left())
+        coVerify(exactly = 0) { repository.registerTransactions(any(), any()) }
     }
 
     @Test

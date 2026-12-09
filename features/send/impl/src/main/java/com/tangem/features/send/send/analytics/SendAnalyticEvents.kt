@@ -2,8 +2,6 @@ package com.tangem.features.send.send.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACCOUNT_DERIVATION_FROM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACCOUNT_DERIVATION_TO
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.FEE_TOKEN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.FEE_TYPE
@@ -90,3 +88,5 @@ private const val NONCE = "Nonce"
 private const val ENS_ADDRESS = "ENS Address"
 private const val ACCOUNT_TYPE_FROM = "Account Type (from)"
 private const val ACCOUNT_TYPE_TO = "Account Type (to)"
+private const val ACCOUNT_DERIVATION_FROM = "Account Derivation (from)"
+private const val ACCOUNT_DERIVATION_TO = "Account Derivation (to)"

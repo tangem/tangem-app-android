@@ -6,10 +6,10 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchain.common.transaction.withGasLimit
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
@@ -58,6 +58,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.math.BigInteger
+import java.math.RoundingMode
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -229,6 +230,58 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
     }
 
     @Test
+    fun `GIVEN fresh plan whose batch needs more gas than the fee WHEN verify THEN changed`() = runTest {
+        // Arrange
+        every { transactions.build(batch, any()) } returns Either.Right(COSTLIER_STEPS)
+        val session = createSession()
+        val plan = session.prepare(deposit, exactAmount, feeSelection).getOrNull() as VaultPlan
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnVerification.Changed(plan))
+        coVerify(exactly = 1) { transactions.prepareDeposit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN plan older than 60 s with the same gas above the fee WHEN verify THEN changed`() = runTest {
+        // Arrange
+        every { transactions.build(batch, any()) } returns Either.Right(COSTLIER_STEPS)
+        val session = createSession()
+        val plan = session.prepare(deposit, exactAmount, feeSelection).getOrNull() as VaultPlan
+        val newBatch = verifiedDeposit(batchId = "batch-2")
+        coEvery { transactions.prepareDeposit(userWallet, any(), any()) } returns Either.Right(newBatch)
+        every { transactions.build(newBatch, any()) } returns Either.Right(COSTLIER_STEPS)
+        advanceClock(61.seconds)
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        val expectedPlan = plan.copy(batch = newBatch, preparedAt = plan.preparedAt + 61.seconds)
+        assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
+    }
+
+    @Test
+    fun `GIVEN custom fee below the batch gas WHEN verify THEN rejected with the required gas limit`() = runTest {
+        // Arrange
+        every { transactions.build(batch, any()) } returns Either.Right(COSTLIER_STEPS)
+        val session = createSession()
+        val customFee = feeSelection.copy(feeType = AnalyticsParam.FeeType.Custom)
+        val plan = session.prepare(deposit, exactAmount, customFee).getOrNull()!!
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        val expected = EarnSessionError.Rejected(
+            resourceReference(R.string.lending_error_gas_limit_too_low, wrappedList("250000")),
+        )
+        assertThat(actual).isEqualTo(EarnVerification.Rejected(expected))
+    }
+
+    @Test
     fun `GIVEN sent batch WHEN execute THEN depositing result with account and rate`() = runTest {
         // Arrange
         val session = createSession()
@@ -319,7 +372,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
     }
 
     @Test
-    fun `GIVEN the first step failed to broadcast WHEN execute THEN Transaction Failed with the step error code`() =
+    fun `GIVEN the first step failed to broadcast WHEN execute THEN Signed and Failed with the step error code`() =
         runTest {
             // Arrange
             val session = createSession()
@@ -336,17 +389,20 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             session.execute(verified).toList()
 
             // Assert
-            verify(exactly = 1) {
+            verifyOrder {
+                analyticsEventHandler.send(
+                    EarnTxAnalyticsEvent.TransactionSigned("Vault", DEPOSIT_TX).withOfferParams(OFFER_ANALYTICS),
+                )
                 analyticsEventHandler.send(
                     EarnTxAnalyticsEvent.TransactionFailed("Vault", DEPOSIT_TX, "NetworkError: null")
                         .withOfferParams(OFFER_ANALYTICS),
                 )
             }
-            verify(exactly = 1) { analyticsEventHandler.send(any()) }
+            verify(exactly = 2) { analyticsEventHandler.send(any()) }
         }
 
     @Test
-    fun `GIVEN a step failed after others were sent WHEN execute THEN Transaction Failed with the step error code`() =
+    fun `GIVEN a step failed after others were sent WHEN execute THEN Signed and Failed with the step error code`() =
         runTest {
             // Arrange
             val session = createSession()
@@ -363,14 +419,74 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             session.execute(verified).toList()
 
             // Assert
-            verify(exactly = 1) {
+            verifyOrder {
+                analyticsEventHandler.send(
+                    EarnTxAnalyticsEvent.TransactionSigned("Vault", DEPOSIT_TX).withOfferParams(OFFER_ANALYTICS),
+                )
                 analyticsEventHandler.send(
                     EarnTxAnalyticsEvent.TransactionFailed("Vault", DEPOSIT_TX, "NetworkError: null")
                         .withOfferParams(OFFER_ANALYTICS),
                 )
             }
-            verify(exactly = 1) { analyticsEventHandler.send(any()) }
+            verify(exactly = 2) { analyticsEventHandler.send(any()) }
         }
+
+    @Test
+    fun `GIVEN the backend refused the signed batch WHEN execute THEN Signed and Failed go out`() = runTest {
+        // Arrange
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, batch, steps) } returns Either.Left(VaultSendError.Refused)
+
+        // Act
+        session.execute(verified).toList()
+
+        // Assert
+        verifyOrder {
+            analyticsEventHandler.send(
+                EarnTxAnalyticsEvent.TransactionSigned("Vault", DEPOSIT_TX).withOfferParams(OFFER_ANALYTICS),
+            )
+            analyticsEventHandler.send(match { it is EarnTxAnalyticsEvent.TransactionFailed })
+        }
+        verify(exactly = 2) { analyticsEventHandler.send(any()) }
+    }
+
+    @Test
+    fun `GIVEN the signed batch got no answer WHEN execute THEN only Signed goes out`() = runTest {
+        // Arrange
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, batch, steps) } returns
+            Either.Left(VaultSendError.OutcomeUnknown(SendTransactionError.UnknownError()))
+
+        // Act
+        session.execute(verified).toList()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                EarnTxAnalyticsEvent.TransactionSigned("Vault", DEPOSIT_TX).withOfferParams(OFFER_ANALYTICS),
+            )
+        }
+        verify(exactly = 1) { analyticsEventHandler.send(any()) }
+    }
+
+    @Test
+    fun `GIVEN the batch failed before the signature WHEN execute THEN only Failed goes out`() = runTest {
+        // Arrange
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, batch, steps) } returns Either.Left(
+            VaultSendError.NotSent(error = SendTransactionError.UnknownError(), isSigned = false),
+        )
+
+        // Act
+        session.execute(verified).toList()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(match { it is EarnTxAnalyticsEvent.TransactionFailed }) }
+        verify(exactly = 1) { analyticsEventHandler.send(any()) }
+    }
 
     @Test
     fun `GIVEN wrap and approve sent and deposit failed WHEN execute THEN partly sent with deposit texts`() =
@@ -398,7 +514,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
                 EarnSigningStep.PartlySent(
                     lastSentHash = "0xapprove",
                     title = resourceReference(R.string.common_something_went_wrong),
-                    message = stringReference("We couldn't deposit your assets. Please try again."),
+                    message = resourceReference(R.string.lending_deposit_failed_message),
                 ),
             ).inOrder()
             coVerify(exactly = 1) { vaultFetcher(any()) }
@@ -584,7 +700,9 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         )
         coEvery { transactions.prepareDeposit(userWallet, any(), minimum) } returns Either.Right(minimumBatch)
         every { transactions.build(minimumBatch, any()) } returns Either.Right(minimumSteps)
-        coEvery { fees.levels(userWallet, currency, minimumSteps) } returns Either.Right(TransactionFee.Single(fee))
+        coEvery { fees.levels(userWallet, currency, minimumSteps, GAS_MARGIN) } returns Either.Right(
+            TransactionFee.Single(fee),
+        )
 
         // Act
         val actual = createSession().loadFee(deposit, EarnAmount.Exact(balance))
@@ -604,7 +722,9 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             coEvery { transactions.prepareDeposit(userWallet, any(), balance) } returns Either.Left(
                 VaultTxError.Backend(EarnVaultError.InsufficientBalance),
             )
-            coEvery { fees.levels(userWallet, currency, steps) } returns Either.Right(TransactionFee.Single(fee))
+            coEvery { fees.levels(userWallet, currency, steps, GAS_MARGIN) } returns Either.Right(
+                TransactionFee.Single(fee),
+            )
             session.loadFee(deposit, EarnAmount.Exact(balance))
 
             // Act
@@ -615,40 +735,84 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         }
 
     @Test
-    fun `GIVEN entire balance deposit WHEN load fee THEN priced from the minimum without preparing the balance`() =
-        runTest {
-            // Arrange
-            val balance = state.balance!!
-            val minimum = BigDecimal("0.01")
-            val minimumBatch = verifiedDeposit(batchId = "batch-minimum")
-            val minimumSteps = listOf(createStepTransaction(type = EarnVaultStepType.DEPOSIT, gasLimit = 170_000))
-            coEvery { transactions.prepareDeposit(userWallet, any(), minimum) } returns Either.Right(minimumBatch)
-            every { transactions.build(minimumBatch, any()) } returns Either.Right(minimumSteps)
-            coEvery { fees.levels(userWallet, currency, minimumSteps) } returns Either.Right(TransactionFee.Single(fee))
-
-            // Act
-            val actual = createSession().loadFee(deposit, EarnAmount.Entire)
-
-            // Assert
-            assertThat(actual).isEqualTo(Either.Right(TransactionFee.Single(fee)))
-            coVerify(exactly = 1) { transactions.prepareDeposit(userWallet, any(), minimum) }
-            coVerify(exactly = 0) { transactions.prepareDeposit(userWallet, any(), balance) }
-        }
-
-    @Test
-    fun `GIVEN entire balance deposit and no minimum WHEN load fee THEN the balance is prepared`() = runTest {
+    fun `GIVEN entire balance deposit WHEN load fee THEN priced from half the balance with a gas margin`() = runTest {
         // Arrange
         val balance = state.balance!!
-        coEvery { minDeposit.of(userWallet.walletId, currency) } returns null
-        coEvery { transactions.prepareDeposit(userWallet, any(), balance) } returns Either.Right(batch)
-        coEvery { fees.levels(userWallet, currency, steps) } returns Either.Right(TransactionFee.Single(fee))
+        val half = balance.divide(BigDecimal(2)).setScale(currency.decimals, RoundingMode.DOWN)
+        val halfBatch = verifiedDeposit(batchId = "batch-half")
+        val halfSteps = listOf(createStepTransaction(type = EarnVaultStepType.DEPOSIT, gasLimit = 170_000))
+        coEvery { transactions.prepareDeposit(userWallet, any(), half) } returns Either.Right(halfBatch)
+        every { transactions.build(halfBatch, any()) } returns Either.Right(halfSteps)
+        coEvery { fees.levels(userWallet, currency, halfSteps, GAS_MARGIN) } returns Either.Right(
+            TransactionFee.Single(fee),
+        )
 
         // Act
         val actual = createSession().loadFee(deposit, EarnAmount.Entire)
 
         // Assert
         assertThat(actual).isEqualTo(Either.Right(TransactionFee.Single(fee)))
-        coVerify(exactly = 1) { transactions.prepareDeposit(userWallet, any(), balance) }
+        coVerify(exactly = 0) { transactions.prepareDeposit(userWallet, any(), balance) }
+    }
+
+    @Test
+    fun `GIVEN entire balance deposit and half below minimum WHEN load fee THEN priced from the minimum`() =
+        runTest {
+            // Arrange
+            val minimum = state.balance!!.multiply(BigDecimal("0.9"))
+            val minimumBatch = verifiedDeposit(batchId = "batch-minimum")
+            val minimumSteps = listOf(createStepTransaction(type = EarnVaultStepType.DEPOSIT, gasLimit = 170_000))
+            coEvery { minDeposit.of(userWallet.walletId, currency) } returns minimum
+            coEvery { transactions.prepareDeposit(userWallet, any(), minimum) } returns Either.Right(minimumBatch)
+            every { transactions.build(minimumBatch, any()) } returns Either.Right(minimumSteps)
+            coEvery { fees.levels(userWallet, currency, minimumSteps, GAS_MARGIN) } returns Either.Right(
+                TransactionFee.Single(fee),
+            )
+
+            // Act
+            val actual = createSession().loadFee(deposit, EarnAmount.Entire)
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Right(TransactionFee.Single(fee)))
+            coVerify(exactly = 1) { transactions.prepareDeposit(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN entire balance deposit and half rejected WHEN load fee THEN priced from the minimum`() = runTest {
+        // Arrange
+        val half = state.balance!!.divide(BigDecimal(2)).setScale(currency.decimals, RoundingMode.DOWN)
+        val minimum = BigDecimal("0.01")
+        val minimumBatch = verifiedDeposit(batchId = "batch-minimum")
+        val minimumSteps = listOf(createStepTransaction(type = EarnVaultStepType.DEPOSIT, gasLimit = 170_000))
+        coEvery { transactions.prepareDeposit(userWallet, any(), half) } returns Either.Left(
+            VaultTxError.Backend(EarnVaultError.InsufficientBalance),
+        )
+        coEvery { transactions.prepareDeposit(userWallet, any(), minimum) } returns Either.Right(minimumBatch)
+        every { transactions.build(minimumBatch, any()) } returns Either.Right(minimumSteps)
+        coEvery { fees.levels(userWallet, currency, minimumSteps, GAS_MARGIN) } returns Either.Right(
+            TransactionFee.Single(fee),
+        )
+
+        // Act
+        val actual = createSession().loadFee(deposit, EarnAmount.Entire)
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Right(TransactionFee.Single(fee)))
+    }
+
+    @Test
+    fun `GIVEN entire balance deposit and no minimum WHEN load fee THEN half the balance is prepared`() = runTest {
+        // Arrange
+        val half = state.balance!!.divide(BigDecimal(2)).setScale(currency.decimals, RoundingMode.DOWN)
+        coEvery { minDeposit.of(userWallet.walletId, currency) } returns null
+        coEvery { fees.levels(userWallet, currency, steps, GAS_MARGIN) } returns Either.Right(TransactionFee.Single(fee))
+
+        // Act
+        val actual = createSession().loadFee(deposit, EarnAmount.Entire)
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Right(TransactionFee.Single(fee)))
+        coVerify(exactly = 1) { transactions.prepareDeposit(userWallet, any(), half) }
     }
 
     @Test
@@ -751,4 +915,14 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
     }
 
     internal data class LockNoticeModel(val unitLock: Duration, val expected: TextReference?)
+
+    private companion object {
+        val GAS_MARGIN: BigInteger = BigInteger.valueOf(1_000)
+
+        /** 250 000 gas, above the 240 000 of the test fee */
+        val COSTLIER_STEPS = listOf(
+            createStepTransaction(type = EarnVaultStepType.APPROVE, gasLimit = 60_000),
+            createStepTransaction(type = EarnVaultStepType.DEPOSIT, gasLimit = 190_000),
+        )
+    }
 }

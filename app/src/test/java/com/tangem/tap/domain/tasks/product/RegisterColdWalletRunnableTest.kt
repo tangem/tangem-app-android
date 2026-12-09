@@ -7,6 +7,7 @@ import com.tangem.common.core.CardSession
 import com.tangem.common.core.CardSessionRunnable
 import com.tangem.common.core.TangemSdkError
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.lib.auth.session.WalletNonce
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent
 import com.tangem.tap.domain.walletregistration.ColdRegistrationCardContext
@@ -18,6 +19,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -303,6 +305,57 @@ internal class RegisterColdWalletRunnableTest {
             }
             coldWalletRegistration?.register(session, scanResponse, proceed) ?: proceed()
         }
+    }
+
+    @Test
+    fun `GIVEN an outcome sink WHEN run THEN it is handed to the launcher`() = runTest {
+        // Arrange
+        val outcome = CompletableDeferred<ColdWalletRegistrationOutcome>()
+        every { session.scope } returns unconfinedScope()
+        stubInnerRun(CompletionResult.Success("ok"))
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
+        coEvery { launcher.registerColdInSession(any(), any(), any(), any(), any(), any(), any()) } just Runs
+
+        // Act
+        prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, SOURCE, outcome = outcome))
+
+        // Assert
+        coVerify(exactly = 1) {
+            launcher.registerColdInSession(session, card, nonce, SOURCE, false, SELECTED_WALLET, outcome)
+        }
+    }
+
+    @Test
+    fun `GIVEN no nonce WHEN run THEN the outcome is Skipped`() = runTest {
+        // Arrange
+        val outcome = CompletableDeferred<ColdWalletRegistrationOutcome>()
+        every { session.scope } returns unconfinedScope()
+        stubInnerRun(CompletionResult.Success("ok"))
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns null
+
+        // Act
+        prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, SOURCE, outcome = outcome))
+
+        // Assert
+        assertThat(outcome.await()).isEqualTo(ColdWalletRegistrationOutcome.Skipped)
+    }
+
+    @Test
+    fun `GIVEN registration throws WHEN run THEN the outcome is Failed`() = runTest {
+        // Arrange
+        val outcome = CompletableDeferred<ColdWalletRegistrationOutcome>()
+        every { session.scope } returns unconfinedScope()
+        stubInnerRun(CompletionResult.Success("ok"))
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
+        coEvery {
+            launcher.registerColdInSession(any(), any(), any(), any(), any(), any(), any())
+        } throws IllegalStateException("boom")
+
+        // Act
+        prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, SOURCE, outcome = outcome))
+
+        // Assert
+        assertThat(outcome.await()).isInstanceOf(ColdWalletRegistrationOutcome.Failed::class.java)
     }
 
     /** Makes [inner] invoke its run callback synchronously with [result]. */

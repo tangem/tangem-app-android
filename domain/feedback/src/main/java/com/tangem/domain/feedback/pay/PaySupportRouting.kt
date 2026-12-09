@@ -1,6 +1,8 @@
 package com.tangem.domain.feedback.pay
 
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.PaymentAccountStatusValue
+import com.tangem.domain.models.account.fiatCurrencyCode
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
@@ -19,8 +21,10 @@ class PaySupportRouting {
         plan: String? = null,
         isAccountDeactivated: Boolean = false,
         residency: TangemPayCustomerResidency? = null,
+        moneyAccountCurrency: MoneyAccountCurrency? = null,
     ): PaySupportContext {
         val details = buildList {
+            if (moneyAccountCurrency != null) add("Account currency: ${moneyAccountCurrency.fiatCurrencyCode}")
             addAll(cardLines(card = card, cards = cards))
             if (plan != null) add("Plan: $plan")
             if (isAccountDeactivated) add("Account: deactivated")

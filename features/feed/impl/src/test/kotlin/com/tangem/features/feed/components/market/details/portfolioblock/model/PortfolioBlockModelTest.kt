@@ -284,6 +284,30 @@ internal class PortfolioBlockModelTest {
     }
 
     @Test
+    fun `GIVEN balance in unlocked and locked wallets WHEN loaded THEN funded total counts unlocked wallets only`() =
+        runTest {
+            // Arrange
+            givenToggle(isEnabled = true)
+            val lockedWallet = wallet.copy(
+                walletId = LOCKED_WALLET_ID,
+                scanResponse = wallet.scanResponse.copy(card = wallet.scanResponse.card.copy(wallets = emptyList())),
+            )
+            every { getUserWalletUseCase.invokeFlow(LOCKED_WALLET_ID) } returns flowOf(lockedWallet.right())
+            givenHoldings(listOf(status(BigDecimal.ONE)))
+            val expected = (loadState() as PortfolioBlockUM.Funded).totalBalance
+            givenHoldings(
+                WALLET_ID to listOf(status(BigDecimal.ONE)),
+                LOCKED_WALLET_ID to listOf(status(BigDecimal.TEN)),
+            )
+
+            // Act
+            val actual = loadState() as PortfolioBlockUM.Funded
+
+            // Assert
+            assertThat(actual.totalBalance).isEqualTo(expected)
+        }
+
+    @Test
     fun `GIVEN the block rebuilt several times WHEN loaded THEN the experiment is read once`() = runTest {
         // Arrange
         givenToggle(isEnabled = true)
@@ -351,14 +375,20 @@ internal class PortfolioBlockModelTest {
     }
 
     private fun givenHoldings(statuses: List<CryptoCurrencyStatus>) {
-        val portfolio: AccountStatus.CryptoPortfolio = mockk {
-            every { tokenList.flattenCurrencies() } returns statuses
+        givenHoldings(WALLET_ID to statuses)
+    }
+
+    private fun givenHoldings(vararg holdingsByWallet: Pair<UserWalletId, List<CryptoCurrencyStatus>>) {
+        val accountStatusLists = holdingsByWallet.map { (walletId, statuses) ->
+            val portfolio: AccountStatus.CryptoPortfolio = mockk {
+                every { tokenList.flattenCurrencies() } returns statuses
+            }
+            mockk<AccountStatusList> {
+                every { userWalletId } returns walletId
+                every { accountStatuses } returns listOf(portfolio)
+            }
         }
-        val accountStatusList: AccountStatusList = mockk {
-            every { userWalletId } returns WALLET_ID
-            every { accountStatuses } returns listOf(portfolio)
-        }
-        every { multiAccountStatusListSupplier() } returns flowOf(listOf(accountStatusList))
+        every { multiAccountStatusListSupplier() } returns flowOf(accountStatusLists)
     }
 
     private fun status(amount: BigDecimal) = CryptoCurrencyStatus(
@@ -396,5 +426,6 @@ internal class PortfolioBlockModelTest {
 
     private companion object {
         val WALLET_ID = UserWalletId("01")
+        val LOCKED_WALLET_ID = UserWalletId("03")
     }
 }

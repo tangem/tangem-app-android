@@ -139,32 +139,43 @@ internal class TangemPayWithdrawHubUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideBusinessCardModels")
-    fun `GIVEN offered rails WHEN create THEN the business card shows only when a US rail is offered`(
+    fun `GIVEN source account and offered rails WHEN create THEN the business card is shown, disabled or hidden`(
         model: BusinessCardModel,
     ) {
         // Act
-        val actual = create(options = model.options).bankSection as BankSectionUM.Content
+        val actual = create(options = model.options, sourceAccount = model.sourceAccount).bankSection
+            as BankSectionUM.Content
 
         // Assert
-        assertThat(actual.toBusinessAccount != null).isEqualTo(model.isShown)
+        assertThat(actual.toBusinessAccount?.isEnabled).isEqualTo(model.expectedIsEnabled)
     }
 
     private fun provideBusinessCardModels() = listOf(
-        BusinessCardModel(options = OptionsState.Ready(bankWithdrawOptions()), isShown = true),
+        BusinessCardModel(options = OptionsState.Ready(bankWithdrawOptions()), expectedIsEnabled = true),
         BusinessCardModel(
             options = OptionsState.Ready(
                 bankWithdrawOptions(destinations = listOf(offrampDestination(), speiDestination())),
             ),
-            isShown = true,
+            expectedIsEnabled = true,
         ),
         BusinessCardModel(
             options = OptionsState.Ready(bankWithdrawOptions(destinations = listOf(speiDestination()))),
-            isShown = false,
+            expectedIsEnabled = null,
         ),
-        BusinessCardModel(options = OptionsState.Unavailable, isShown = true),
+        BusinessCardModel(options = OptionsState.Unavailable, expectedIsEnabled = true),
+        BusinessCardModel(
+            sourceAccount = EUR_ACCOUNT,
+            options = OptionsState.Ready(bankWithdrawOptions()),
+            expectedIsEnabled = false,
+        ),
+        BusinessCardModel(sourceAccount = EUR_ACCOUNT, options = OptionsState.Unavailable, expectedIsEnabled = false),
     )
 
-    data class BusinessCardModel(val options: OptionsState, val isShown: Boolean)
+    data class BusinessCardModel(
+        val sourceAccount: BankWithdrawSourceAccount = BankWithdrawSourceAccount.Payment(USER_WALLET_ID),
+        val options: OptionsState,
+        val expectedIsEnabled: Boolean?,
+    )
 
     @Test
     fun `GIVEN created state WHEN to business account clicked THEN callback invoked`() {

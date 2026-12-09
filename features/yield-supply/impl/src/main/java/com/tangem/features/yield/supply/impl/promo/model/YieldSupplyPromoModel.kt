@@ -12,7 +12,6 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.domain.models.currency.isJoint
 import com.tangem.domain.yield.supply.promo.usecase.GetBoostedApyUseCase
 import com.tangem.features.yield.supply.api.YieldSupplyPromoComponent
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
@@ -80,8 +79,6 @@ internal class YieldSupplyPromoModel @Inject constructor(
     }
 
     override fun onStartEarningClick() {
-        // The sheet sends a transaction of a single signer; a joint account creates a request for signatures instead
-        if (params.currency.isJoint) return
         bottomSheetNavigation.activate(YieldSupplyPromoConfig.Action)
     }
 

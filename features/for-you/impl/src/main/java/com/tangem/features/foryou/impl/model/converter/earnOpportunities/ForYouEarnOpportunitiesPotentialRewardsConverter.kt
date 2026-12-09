@@ -15,14 +15,10 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.foryou.impl.entity.EarnOpportunitiesUM
-import com.tangem.features.foryou.impl.entity.ForYouAccountRowUM
-import com.tangem.features.foryou.impl.entity.ForYouEarnOpportunitiesType
-import com.tangem.features.foryou.impl.entity.ForYouTokenListItemUM
-import com.tangem.features.foryou.impl.entity.ForYouWalletGroupUM
-import com.tangem.features.foryou.impl.entity.ForYouWalletHeaderUM
+import com.tangem.features.foryou.impl.entity.*
 import com.tangem.features.foryou.impl.model.converter.EarnOpportunities
 import com.tangem.utils.StringsSigns
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -44,6 +40,9 @@ internal class ForYouEarnOpportunitiesPotentialRewardsConverter(
     private val expandClick: (assetId: String) -> Unit,
     private val onTokenClick: (UserWalletId?, CryptoCurrency, ForYouEarnOpportunitiesType) -> Unit,
     private val onAllEarnTokensClick: () -> Unit,
+    private val onMaxPotentialRewardsInfoClick: () -> Unit,
+    @RemoveWithToggle("AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED")
+    private val isRewardsChartEnabled: Boolean,
     private val walletHeaders: Map<UserWalletId, ForYouWalletHeaderUM>,
     private val isBalanceHidden: Boolean = false,
 ) : Converter<List<EarnOpportunities>, EarnOpportunitiesUM> {
@@ -77,6 +76,16 @@ internal class ForYouEarnOpportunitiesPotentialRewardsConverter(
             potentialReward = totalPotentialRewardText,
             potentialRewardType = null,
             onAllEarnTokensClick = onAllEarnTokensClick,
+            rewardsChart = if (isRewardsChartEnabled) {
+                ForYouEarnRewardsChartConverter(
+                    appCurrency = appCurrency,
+                    isAccountsModeEnabled = isAccountsModeEnabled,
+                    onInfoClick = onMaxPotentialRewardsInfoClick,
+                    isBalanceHidden = isBalanceHidden,
+                ).convert(value)
+            } else {
+                null
+            },
         )
     }
 

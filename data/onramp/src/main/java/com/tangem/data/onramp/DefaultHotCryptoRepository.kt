@@ -17,8 +17,8 @@ import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
 import com.tangem.datasource.api.tangemTech.models.account.toUserTokensResponse
 import com.tangem.datasource.appcurrency.AppCurrencyResponseStore
 import com.tangem.datasource.exchangeservice.hotcrypto.HotCryptoResponseStore
-import com.tangem.domain.card.common.extensions.canHandleBlockchain
-import com.tangem.domain.card.common.extensions.canHandleToken
+import com.tangem.domain.card.common.extensions.WalletBlockchainSupport
+import com.tangem.domain.card.common.extensions.blockchainSupport
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncStrict
 import com.tangem.domain.common.wallets.loadAndGet
@@ -136,12 +136,13 @@ internal class DefaultHotCryptoRepository(
         walletWithTokens: Map.Entry<UserWallet, List<UserTokensResponse.Token>>,
     ): HotCryptoResponse {
         val (userWallet, tokens) = walletWithTokens
+        val blockchainSupport = userWallet.blockchainSupport(excludedBlockchains)
 
         return copy(
             tokens = this.tokens
                 .applyTokensIdMigrations()
                 .filter { hotToken ->
-                    !tokens.hasAlreadyAdded(hotToken) && userWallet.canHandleHotCrypto(hotToken)
+                    !tokens.hasAlreadyAdded(hotToken) && blockchainSupport.canHandleHotCrypto(hotToken)
                 },
         )
     }
@@ -163,21 +164,10 @@ internal class DefaultHotCryptoRepository(
         }
     }
 
-    // TODO: [REDACTED_JIRA]
-    private fun UserWallet.canHandleHotCrypto(hotToken: HotCryptoResponse.Token): Boolean {
+    private fun WalletBlockchainSupport.canHandleHotCrypto(hotToken: HotCryptoResponse.Token): Boolean {
         val isToken = hotToken.contractAddress != null && hotToken.decimalCount != null
         val blockchain = hotToken.networkId?.let { Blockchain.fromNetworkId(it) } ?: return false
 
-        return if (isToken) {
-            canHandleToken(
-                blockchain = blockchain,
-                excludedBlockchains = excludedBlockchains,
-            )
-        } else {
-            canHandleBlockchain(
-                blockchain = blockchain,
-                excludedBlockchains = excludedBlockchains,
-            )
-        }
+        return if (isToken) canHandleToken(blockchain) else canHandleBlockchain(blockchain)
     }
 }

@@ -96,6 +96,8 @@ internal class SwapDomainModule {
         getTronGaslessFeeUseCase: GetTronGaslessFeeUseCase,
         isTronGaslessSupportedUseCase: IsTronGaslessSupportedUseCase,
         createApprovalTransactionUseCase: CreateApprovalTransactionUseCase,
+        createTransferTransactionUseCase: CreateTransferTransactionUseCase,
+        swapFeatureToggles: SwapFeatureToggles,
     ): DexSwapFeeCalculator = DexSwapFeeCalculator(
         getFeeUseCase = getFeeUseCase,
         getFeeForGaslessUseCase = getFeeForGaslessUseCase,
@@ -109,6 +111,8 @@ internal class SwapDomainModule {
         getTronGaslessFeeUseCase = getTronGaslessFeeUseCase,
         isTronGaslessSupportedUseCase = isTronGaslessSupportedUseCase,
         createApprovalTransactionUseCase = createApprovalTransactionUseCase,
+        createTransferTransactionUseCase = createTransferTransactionUseCase,
+        swapFeatureToggles = swapFeatureToggles,
     )
 
     @Provides

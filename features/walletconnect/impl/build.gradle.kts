@@ -65,7 +65,6 @@ dependencies {
     /** Data */
     implementation(projects.data.card)
     implementation(projects.common)
-    implementation(projects.core.analytics.models)
     implementation(projects.domain.core)
 
     /** Other */

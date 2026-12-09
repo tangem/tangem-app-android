@@ -18,7 +18,6 @@ import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
@@ -243,18 +242,47 @@ internal class MoneyAccountDetailsModelTest {
             detailsModel.onDestroy()
         }
 
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN account currency WHEN support clicked from menu THEN email carries the currency`(
+            model: CurrencyModel,
+        ) = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.menuItem(resourceReference(R.string.tangempay_pay_support)).onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) {
+                sendFeedbackEmailUseCase(
+                    supportEmailType(currency = model.currency),
+                    PaySupportContext(
+                        source = PaySupportSource.MONEY_ACCOUNT_MENU,
+                        customerId = CUSTOMER_ID,
+                        details = listOf(model.expectedSupportCurrencyLine),
+                    ),
+                )
+            }
+            detailsModel.onDestroy()
+        }
+
         private fun provideCurrencyModels() = listOf(
             CurrencyModel(
                 currency = MoneyAccountCurrency.USD,
                 expectedTitle = resourceReference(R.string.virtual_account_title),
                 expectedSubtitle = resourceReference(R.string.tangempay_usdc_on_polygon_network),
                 expectedProduct = TangemPayProduct.BANKING_ACCOUNT,
+                expectedSupportCurrencyLine = "Account currency: USD",
             ),
             CurrencyModel(
                 currency = MoneyAccountCurrency.EUR,
                 expectedTitle = resourceReference(R.string.money_account_eur_main_name),
                 expectedSubtitle = resourceReference(R.string.tangempay_eurc_on_base_network),
                 expectedProduct = TangemPayProduct.BANKING_ACCOUNT_EUR,
+                expectedSupportCurrencyLine = "Account currency: EUR",
             ),
         )
     }
@@ -672,7 +700,7 @@ internal class MoneyAccountDetailsModelTest {
                         PaySupportContext(
                             source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR,
                             customerId = CUSTOMER_ID,
-                            details = emptyList(),
+                            details = listOf("Account currency: USD"),
                         ),
                     )
                 }
@@ -731,7 +759,7 @@ internal class MoneyAccountDetailsModelTest {
                         PaySupportContext(
                             source = PaySupportSource.MONEY_ACCOUNT_MENU,
                             customerId = CUSTOMER_ID,
-                            details = emptyList(),
+                            details = listOf("Account currency: USD"),
                         ),
                     )
                 }
@@ -745,7 +773,7 @@ internal class MoneyAccountDetailsModelTest {
             advanceUntilIdle()
 
             // Act
-            model.menuItem(stringReference("Terms and Limits")).onClick()
+            model.menuItem(resourceReference(R.string.money_account_menu_item_terms)).onClick()
 
             // Assert
             verify(exactly = 1) {
@@ -840,7 +868,7 @@ internal class MoneyAccountDetailsModelTest {
                 expectedContext = PaySupportContext(
                     source = PaySupportSource.MONEY_ACCOUNT_MENU,
                     customerId = CUSTOMER_ID,
-                    details = emptyList(),
+                    details = listOf("Account currency: USD"),
                 ),
             ),
             SupportRoutingModel(
@@ -852,7 +880,7 @@ internal class MoneyAccountDetailsModelTest {
                 expectedContext = PaySupportContext(
                     source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR,
                     customerId = CUSTOMER_ID,
-                    details = emptyList(),
+                    details = listOf("Account currency: USD"),
                 ),
             ),
         )
@@ -1985,6 +2013,7 @@ internal class MoneyAccountDetailsModelTest {
         val expectedTitle: TextReference,
         val expectedSubtitle: TextReference,
         val expectedProduct: TangemPayProduct,
+        val expectedSupportCurrencyLine: String,
     )
 
     enum class SupportEntryPoint { ACCOUNT_MENU, BANK_DETAILS_ERROR }
@@ -2107,9 +2136,12 @@ internal class MoneyAccountDetailsModelTest {
         amount = BigDecimal.ONE,
     )
 
-    private fun supportEmailType() = FeedbackEmailType.TangemPay.MoneyAccountRequest(
+    private fun supportEmailType(
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ) = FeedbackEmailType.TangemPay.MoneyAccountRequest(
         walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
         customerId = CUSTOMER_ID,
+        currency = currency,
     )
 
     private fun usdAddFundsOptions(depositAddress: String?) = MoneyAccountDetailsNavigation.AddFundsOptions(

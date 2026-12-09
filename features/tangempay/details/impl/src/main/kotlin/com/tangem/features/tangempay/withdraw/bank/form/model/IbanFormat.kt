@@ -17,7 +17,7 @@ internal object IbanFormat {
     private const val COUNTRY_LENGTH = 2
     private const val HEADER_LENGTH = 4
     private const val TAIL_LENGTH = 4
-    private const val GROUP_SIZE = 4
+    const val GROUP_SIZE = 4
     private const val ELLIPSIS = "…"
     private const val LETTER_BASE = 10
     private const val DIGIT_SHIFT = 10
@@ -124,18 +124,17 @@ internal val BankAccountDetails.shownAccountNumber: String
 /** Shows a compact IBAN in groups of four, as banks print it, without putting the spaces into the value. */
 internal object IbanVisualTransformation : VisualTransformation {
 
-    private const val GROUP_SIZE = 4
-
     override fun filter(text: AnnotatedString): TransformedText {
-        val grouped = text.text.chunked(GROUP_SIZE).joinToString(separator = " ")
+        val grouped = text.text.chunked(IbanFormat.GROUP_SIZE).joinToString(separator = " ")
         return TransformedText(text = AnnotatedString(grouped), offsetMapping = GroupOffsetMapping(text.length))
     }
 
     private class GroupOffsetMapping(private val originalLength: Int) : OffsetMapping {
 
-        override fun originalToTransformed(offset: Int): Int = offset + (offset - 1).coerceAtLeast(0) / GROUP_SIZE
+        override fun originalToTransformed(offset: Int): Int =
+            offset + (offset - 1).coerceAtLeast(0) / IbanFormat.GROUP_SIZE
 
         override fun transformedToOriginal(offset: Int): Int =
-            (offset - offset / (GROUP_SIZE + 1)).coerceIn(0, originalLength)
+            (offset - offset / (IbanFormat.GROUP_SIZE + 1)).coerceIn(0, originalLength)
     }
 }

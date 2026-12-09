@@ -46,7 +46,7 @@ sealed class Settings(
     ) : Settings(
         event = "Notice - Mobile Wallet Limit",
         params = mapOf(
-            AnalyticsParam.TYPE to type.value,
+            TYPE to type.value,
             LIMIT to limit.value,
         ),
     ) {
@@ -82,3 +82,4 @@ private fun Settings.WalletsType?.paramValue(): String = this?.value ?: "Unknown
 
 private const val LIMIT = "Limit"
 private const val WALLETS = "Wallets"
+private const val TYPE = "Type"

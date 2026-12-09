@@ -6,6 +6,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.repository.MoonpayWithdrawDraftStore
 import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
+import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,8 +51,15 @@ internal class DefaultMoonpayWithdrawDraftStore(
         }
     }
 
-    private fun decode(encoded: String?): List<MoonpayWithdrawDraftDM> =
-        encoded?.let { json.decodeFromString(serializer, it) }.orEmpty()
+    private fun decode(encoded: String?): List<MoonpayWithdrawDraftDM> {
+        if (encoded == null) return emptyList()
+        return try {
+            json.decodeFromString(serializer, encoded)
+        } catch (e: IllegalArgumentException) {
+            TangemLogger.withTag(TAG).e("Stored MoonPay payout drafts cannot be read, they are dropped", e)
+            emptyList()
+        }
+    }
 
     private fun MoonpayWithdrawDraft.toDataModel() = MoonpayWithdrawDraftDM(
         orderId = orderId,
@@ -81,6 +89,8 @@ internal class DefaultMoonpayWithdrawDraftStore(
         isTransferSigned = isTransferSigned,
     )
 }
+
+private const val TAG = "DefaultMoonpayWithdrawDraftStore"
 
 @Serializable
 internal data class MoonpayWithdrawDraftDM(

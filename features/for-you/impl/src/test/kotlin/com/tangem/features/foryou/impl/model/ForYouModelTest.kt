@@ -2,21 +2,23 @@ package com.tangem.features.foryou.impl.model
 
 import arrow.core.left
 import arrow.core.right
-import com.google.common.truth.Truth.assertThat
 import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
+import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
-import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
 import com.tangem.domain.account.status.usecase.IsAccountsModeEnabledUseCase
@@ -42,14 +44,14 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.currency.yieldSupplyKey
 import com.tangem.domain.models.earn.*
 import com.tangem.domain.models.network.Network
-import com.tangem.domain.staking.model.StakingBalance
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletIcon
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.staking.model.StakingAvailability
+import com.tangem.domain.staking.model.StakingBalance
 import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.model.StakingOption
 import com.tangem.domain.staking.usecase.StakingAvailabilityListUseCase
-import com.tangem.domain.models.wallet.UserWalletIcon
 import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyApyFlowUseCase
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
@@ -61,10 +63,11 @@ import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.features.foryou.ForYouComponent
 import com.tangem.features.foryou.impl.R
-import com.tangem.features.foryou.impl.createLoadedValue
 import com.tangem.features.foryou.impl.analytics.ForYouAnalyticsEvent
 import com.tangem.features.foryou.impl.components.state.MarketChartUM
+import com.tangem.features.foryou.impl.createLoadedValue
 import com.tangem.features.foryou.impl.entity.EarnOpportunitiesUM
+import com.tangem.features.foryou.impl.entity.ForYouBottomSheetConfig
 import com.tangem.features.foryou.impl.entity.ForYouUM
 import com.tangem.features.foryou.impl.entity.PortfolioReviewUM
 import com.tangem.features.foryou.impl.model.converter.ForYouWalletHeaderConverter
@@ -83,7 +86,6 @@ import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.MockAccounts
 import com.tangem.utils.StringsSigns.THREE_STARS
 import io.mockk.*
-import io.mockk.every
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -122,6 +124,7 @@ internal class ForYouModelTest {
         every { isTokenOutlookStatesEnabled } returns false
         every { isPeriodDropdownEnabled } returns false
         every { isTokenSummaryButtonEnabled } returns false
+        every { isEarnOpportunitiesChartEnabled } returns true
     }
     private val earnOverviewSupplier: EarnOverviewSupplier = mockk()
 
@@ -132,6 +135,14 @@ internal class ForYouModelTest {
         every { selectedAccountsSync } answers { selectedAccountsFlow.value }
         every { selectAccount(any<Set<AccountId>>()) } answers { selectedAccountsFlow.value = firstArg() }
     }
+
+    private val earnSelectedAccountsFlow = MutableStateFlow<Set<AccountId>>(emptySet())
+    private val earnPortfolioSelectorController: PortfolioSelectorController = mockk(relaxed = true) {
+        every { selectedAccounts } returns earnSelectedAccountsFlow
+        every { selectedAccountsSync } answers { earnSelectedAccountsFlow.value }
+        every { selectAccount(any<Set<AccountId>>()) } answers { earnSelectedAccountsFlow.value = firstArg() }
+    }
+    private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
 
     private val selectedUserWalletFlow = MutableStateFlow<UserWallet?>(null)
     private val userWalletsFlow = MutableStateFlow<List<UserWallet>?>(emptyList())
@@ -213,7 +224,7 @@ internal class ForYouModelTest {
             assertThat(loading.items.all { it.tokenRowUM is TangemTokenRowUM.Loading }).isTrue()
         }
         @Test
-        fun `GIVEN model created WHEN not yet advanced THEN period picker lists ForYouPeriod with Day selected`() =
+        fun `GIVEN model created WHEN not yet advanced THEN period filter lists ForYouPeriod with Day selected`() =
             runTest {
                 // Arrange
                 every { multiAccountStatusListSupplier.invokeAsMap() } returns flowOf(linkedMapOf())
@@ -222,14 +233,12 @@ internal class ForYouModelTest {
                 val model = createModel(testScope = this)
 
                 // Assert
-                val picker = model.uiState.value.periodPickerUM
-                assertThat(picker.map { it.id })
-                    .containsExactlyElementsIn(ForYouPeriod.entries.map { it.id })
-                    .inOrder()
-                assertThat(picker.map { it.label })
+                val state = model.uiState.value
+                assertThat(state.periodFilter.selected).isEqualTo(ForYouPeriod.Day.title)
+                assertThat(state.periodItems().map { it.label })
                     .containsExactlyElementsIn(ForYouPeriod.entries.map { it.title })
                     .inOrder()
-                assertThat(picker.single { it.isSelected }.id).isEqualTo(ForYouPeriod.Day.id)
+                assertThat(state.periodItems().single { it.isSelected }.label).isEqualTo(ForYouPeriod.Day.title)
             }
     }
 
@@ -461,14 +470,15 @@ internal class ForYouModelTest {
                 val model = createModel(testScope = this)
                 advanceUntilIdle()
                 val stateBefore = model.uiState.value
-                val weekItem = stateBefore.periodPickerUM[1]
+                val weekItem = stateBefore.periodItems()[1]
 
                 // Act
                 weekItem.onClick()
 
                 // Assert
                 val stateAfter = model.uiState.value
-                assertThat(stateAfter.periodPickerUM.single { it.isSelected }.id).isEqualTo(weekItem.id)
+                assertThat(stateAfter.periodItems().single { it.isSelected }.label).isEqualTo(weekItem.label)
+                assertThat(stateAfter.periodFilter.selected).isEqualTo(weekItem.label)
                 assertThat(stateAfter.portfolioReviewUM).isEqualTo(stateBefore.portfolioReviewUM)
             }
     }
@@ -987,7 +997,7 @@ internal class ForYouModelTest {
 
             // Act
             val state = model.uiState.value
-            state.periodPickerUM[1].onClick()
+            state.periodItems()[1].onClick()
             advanceUntilIdle()
 
             // Assert
@@ -1006,7 +1016,7 @@ internal class ForYouModelTest {
             val stateBefore = model.uiState.value
 
             // Act — the initially selected Day segment is clicked again
-            stateBefore.periodPickerUM.first().onClick()
+            stateBefore.periodItems().first().onClick()
             advanceUntilIdle()
 
             // Assert — the early return leaves the state instance as-is
@@ -1454,7 +1464,7 @@ internal class ForYouModelTest {
 
             // Assert — the donut total is masked, its top-holding percentage stays visible
             val chart = content.marketChartUM as MarketChartUM.Loaded
-            assertThat(chart.donutChart.totalAmount).isEqualTo(THREE_STARS)
+            assertThat(chart.donutChart.totalAmount).isEqualTo(stringReference(THREE_STARS))
             assertThat(chart.topHoldingPercent).isNotEqualTo(stringReference(THREE_STARS))
         }
 
@@ -1472,7 +1482,7 @@ internal class ForYouModelTest {
             val content = model.uiState.value.portfolioReviewUM as PortfolioReviewUM.Content
             assertThat(content.assetRow().topEndText()).isNotEqualTo(stringReference(THREE_STARS))
             assertThat((content.marketChartUM as MarketChartUM.Loaded).donutChart.totalAmount)
-                .isNotEqualTo(THREE_STARS)
+                .isNotEqualTo(stringReference(THREE_STARS))
         }
 
         private fun TangemTokenRowUM.Content.topEndText(): TextReference =
@@ -1558,7 +1568,7 @@ internal class ForYouModelTest {
             val state = model.uiState.value
 
             // Act
-            state.periodPickerUM[1].onClick()
+            state.periodItems()[1].onClick()
 
             // Assert
             verify(exactly = 1) {
@@ -1575,7 +1585,7 @@ internal class ForYouModelTest {
             val state = model.uiState.value
 
             // Act
-            state.periodPickerUM[0].onClick()
+            state.periodItems()[0].onClick()
 
             // Assert
             verify(exactly = 0) { analyticsEventHandler.send(ofType<ForYouAnalyticsEvent.FilterInterval>()) }
@@ -1707,9 +1717,202 @@ internal class ForYouModelTest {
      * Minimal stand-in for `childSlot`: tracks the active configuration and invokes each navigation
      * event's completion callback, which `DefaultSlotNavigation` leaves to its host.
      */
+    @Nested
+    inner class IndependentSelections {
+
+        @Test
+        fun `GIVEN default selections WHEN earn selection changed THEN portfolio review and its chip are untouched`() =
+            runTest {
+                // Arrange
+                val currency = createCoin(rawCurrencyId = "btc", symbol = "BTC")
+                stubSelectedWallet(currencies = listOf(createStatus(currency, loadedValue(BigDecimal("100")))))
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+                val before = model.uiState.value
+
+                // Act
+                earnPortfolioSelectorController.selectAccount(emptySet())
+                advanceUntilIdle()
+
+                // Assert
+                val after = model.uiState.value
+                assertThat(after.portfolioReviewUM).isSameInstanceAs(before.portfolioReviewUM)
+                assertThat(after.portfolioFilter).isSameInstanceAs(before.portfolioFilter)
+                assertThat((after.earnPortfolioFilter as TangemFilterItemUM.Inactive).label)
+                    .isEqualTo(resourceReference(R.string.common_select_account))
+            }
+
+        @Test
+        fun `GIVEN default selections WHEN review selection changed THEN earn section and its chip are untouched`() =
+            runTest {
+                // Arrange
+                val currency = createCoin(rawCurrencyId = "btc", symbol = "BTC")
+                stubSelectedWallet(currencies = listOf(createStatus(currency, loadedValue(BigDecimal("100")))))
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+                val before = model.uiState.value
+
+                // Act
+                portfolioSelectorController.selectAccount(emptySet())
+                advanceUntilIdle()
+
+                // Assert
+                val after = model.uiState.value
+                assertThat(after.earnOpportunities).isSameInstanceAs(before.earnOpportunities)
+                assertThat(after.earnPortfolioFilter).isSameInstanceAs(before.earnPortfolioFilter)
+                assertThat((after.portfolioFilter as TangemFilterItemUM.Inactive).label)
+                    .isEqualTo(resourceReference(R.string.common_select_account))
+            }
+
+        @Test
+        fun `GIVEN earn chip WHEN clicked THEN earn selector opens without the portfolio filter event`() = runTest {
+            // Arrange
+            val idleToken = createYieldToken()
+            every { yieldSupplyApyFlowUseCase() } returns flowOf(mapOf(idleToken.yieldSupplyKey() to BigDecimal("5.5")))
+            stubSelectedWallet(currencies = listOf(createStatus(idleToken, loadedValue(BigDecimal("100")))))
+            val model = createModel(testScope = this)
+            val slotHost = FakeSlotHost(model.bottomSheetNavigation)
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value.earnPortfolioFilter as TangemFilterItemUM.Inactive).onClick()
+
+            // Assert
+            assertThat(slotHost.configuration).isEqualTo(ForYouBottomSheetConfig.EarnPortfolioSelector)
+            verify(exactly = 0) { analyticsEventHandler.send(ForYouAnalyticsEvent.AccountFilterOpened) }
+        }
+
+        @Test
+        fun `GIVEN no rewards chart and all accounts selected WHEN converted THEN earn chip is hidden`() = runTest {
+            // Arrange
+            val currency = createCoin(rawCurrencyId = "btc", symbol = "BTC")
+            stubSelectedWallet(currencies = listOf(createStatus(currency, loadedValue(BigDecimal("100")))))
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            val state = model.uiState.value
+            assertThat((state.earnOpportunities as EarnOpportunitiesUM.Content).rewardsChart).isNull()
+            assertThat(state.earnPortfolioFilter).isNull()
+        }
+
+        @Test
+        fun `GIVEN rewards chart WHEN narrowed to an account without rewards THEN earn chip stays to reset it`() =
+            runTest {
+                // Arrange
+                val idleToken = createYieldToken()
+                every { yieldSupplyApyFlowUseCase() } returns
+                    flowOf(mapOf(idleToken.yieldSupplyKey() to BigDecimal("5.5")))
+                stubSelectedWallet(currencies = listOf(createStatus(idleToken, loadedValue(BigDecimal("100")))))
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                earnPortfolioSelectorController.selectAccount(emptySet())
+                advanceUntilIdle()
+
+                // Assert
+                val state = model.uiState.value
+                assertThat((state.earnOpportunities as EarnOpportunitiesUM.Content).rewardsChart).isNull()
+                assertThat(state.earnPortfolioFilter).isNotNull()
+            }
+
+        @Test
+        fun `GIVEN potential rewards WHEN info clicked THEN info modal is sent`() = runTest {
+            // Arrange
+            val idleToken = createYieldToken()
+            every { yieldSupplyApyFlowUseCase() } returns flowOf(mapOf(idleToken.yieldSupplyKey() to BigDecimal("5.5")))
+            stubSelectedWallet(currencies = listOf(createStatus(idleToken, loadedValue(BigDecimal("100")))))
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val rewardsChart = (model.uiState.value.earnOpportunities as EarnOpportunitiesUM.Content).rewardsChart
+
+            // Act
+            checkNotNull(rewardsChart).onInfoClick()
+
+            // Assert
+            verify(exactly = 1) { uiMessageSender.send(ofType<ModalMessage>()) }
+        }
+    }
+
+    @Nested
+    inner class EarnOpportunitiesChartToggleOff {
+
+        @BeforeEach
+        fun disableToggle() {
+            every { forYouFeatureToggles.isEarnOpportunitiesChartEnabled } returns false
+        }
+
+        @Test
+        fun `GIVEN toggle off WHEN model created THEN legacy layout flag is set`() = runTest {
+            // Arrange
+            every { multiAccountStatusListSupplier.invokeAsMap() } returns flowOf(linkedMapOf())
+
+            // Act
+            val model = createModel(testScope = this)
+
+            // Assert
+            assertThat(model.uiState.value.isRedesignEnabled).isFalse()
+        }
+
+        @Test
+        fun `GIVEN toggle off WHEN review selection changed THEN earn section follows it`() = runTest {
+            // Arrange
+            val idleToken = createYieldToken()
+            every { yieldSupplyApyFlowUseCase() } returns flowOf(mapOf(idleToken.yieldSupplyKey() to BigDecimal("5.5")))
+            stubSelectedWallet(currencies = listOf(createStatus(idleToken, loadedValue(BigDecimal("100")))))
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val before = model.uiState.value
+
+            // Act
+            portfolioSelectorController.selectAccount(emptySet())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.earnOpportunities).isNotEqualTo(before.earnOpportunities)
+            verify(exactly = 0) { earnPortfolioSelectorController.selectAccount(any<Set<AccountId>>()) }
+        }
+
+        @Test
+        fun `GIVEN toggle off and potential rewards WHEN converted THEN rewards chart is absent`() = runTest {
+            // Arrange
+            val idleToken = createYieldToken()
+            every { yieldSupplyApyFlowUseCase() } returns flowOf(mapOf(idleToken.yieldSupplyKey() to BigDecimal("5.5")))
+            stubSelectedWallet(currencies = listOf(createStatus(idleToken, loadedValue(BigDecimal("100")))))
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            val content = model.uiState.value.earnOpportunities as EarnOpportunitiesUM.Content
+            assertThat(content.rewardsChart).isNull()
+            assertThat(content.potentialReward).isNotNull()
+        }
+
+        @Test
+        fun `GIVEN toggle off WHEN period clicked THEN segmented picker selection follows`() = runTest {
+            // Arrange
+            every { multiAccountStatusListSupplier.invokeAsMap() } returns flowOf(linkedMapOf())
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val weekItem = model.uiState.value.periodPickerUM[1]
+
+            // Act
+            weekItem.onClick()
+
+            // Assert
+            assertThat(model.uiState.value.periodPickerUM.single { it.isSelected }.id).isEqualTo(weekItem.id)
+        }
+    }
+
     private class FakeSlotHost<C : Any>(navigation: SlotNavigation<C>) {
 
-        private var configuration: C? = null
+        var configuration: C? = null
+            private set
 
         init {
             navigation.subscribe { event ->
@@ -1890,6 +2093,8 @@ internal class ForYouModelTest {
             portfolioFetcherFactory = portfolioFetcherFactory,
             portfolioSelectorBridgeFactory = portfolioSelectorBridgeFactory,
             portfolioSelectorController = portfolioSelectorController,
+            earnPortfolioSelectorController = earnPortfolioSelectorController,
+            uiMessageSender = uiMessageSender,
             walletHeaderConverter = walletHeaderConverter,
             analyticsEventHandler = analyticsEventHandler,
             earnOverviewSupplier = earnOverviewSupplier,
@@ -2009,4 +2214,7 @@ internal class ForYouModelTest {
         /** UserWalletId parses its value as hex, so the id must be a valid hex string. */
         val LOCKED_WALLET_ID = UserWalletId("02")
     }
+
+    private fun ForYouUM.periodItems(): List<TangemMenu.UiState.Item> =
+        periodFilter.options.entries.filterIsInstance<TangemMenu.UiState.Item>()
 }
