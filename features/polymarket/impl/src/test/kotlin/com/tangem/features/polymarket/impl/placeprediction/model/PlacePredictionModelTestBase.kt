@@ -350,6 +350,7 @@ internal abstract class PlacePredictionModelTestBase {
             submitPredictionOrderInteractor = SubmitPredictionOrderInteractor(
                 signOrder = signOrderInteractor,
                 placeOrder = placeOrderUseCase,
+                syncShares = mockk(relaxUnitFun = true),
                 getSigningRoute = getSigningRoute,
                 confirmPreparedSigning = confirmPreparedSigning,
                 reportSessionKeyRefused = mockk(relaxUnitFun = true),

@@ -14,7 +14,6 @@ import com.tangem.domain.polymarket.interactor.PredictionSignRequest
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
-import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
@@ -169,7 +168,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             coVerify(exactly = 1) { signOrderInteractor(request = any()) }
-            coVerify(exactly = 1) { placeOrderUseCase(any(), any(), PolymarketMarketVersion.V1) }
+            coVerify(exactly = 1) { placeOrderUseCase(any(), any()) }
 
             model.onDestroy()
         }
@@ -1156,7 +1155,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                     signOrderInteractor(request = match { it.route == PredictionOrderSigningRoute.Owner })
                 }
                 coVerify(exactly = 1) {
-                    placeOrderUseCase(any(), any(), PolymarketMarketVersion.V1, PredictionOrderSigningRoute.Owner)
+                    placeOrderUseCase(any(), any(), PredictionOrderSigningRoute.Owner)
                 }
 
                 model.onDestroy()
@@ -1168,7 +1167,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns true
                 coEvery { getSigningRoute(ADDRESSES) } returns SESSION_ROUTE
-                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns
+                coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns
                     createPlaceResult(status = "delayed").right()
                 coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_ID, route = SESSION_ROUTE) } returns
                     DelayedPredictionOrderOutcome.Unconfirmed
@@ -1183,7 +1182,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 coVerify(exactly = 1) {
                     awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_ID, route = SESSION_ROUTE)
                 }
-                coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any(), PredictionOrderSigningRoute.Owner) }
+                coVerify(exactly = 0) { placeOrderUseCase(any(), any(), PredictionOrderSigningRoute.Owner) }
 
                 model.onDestroy()
             }

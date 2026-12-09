@@ -1054,7 +1054,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 coEvery {
                     confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
                 } returns SESSION_ROUTE
-                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns
+                coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns
                     PredictionPlaceOrderError.Unauthorized(detail = "Unauthorized/Invalid api key").left()
                 val model = createQuotedModel()
                 runCurrent()
@@ -1079,7 +1079,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 coEvery {
                     confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
                 } returns SESSION_ROUTE
-                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns
+                coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns
                     PredictionPlaceOrderError.Unauthorized(detail = "Unauthorized/Invalid api key").left()
                 val model = createQuotedModel()
                 runCurrent()
@@ -1343,7 +1343,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
+                coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
                 coEvery {
                     confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
                 } returns SESSION_ROUTE
@@ -1367,7 +1367,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
+                coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
                 coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
                 val model = createQuotedModel()
                 runCurrent()
@@ -1387,7 +1387,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = PredictionOrderSessionKeyWindow(window = SIGNING_WINDOW.window, prepared = null)
-                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
+                coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
                 coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
                 val model = createQuotedModel()
                 runCurrent()
