@@ -638,6 +638,36 @@ internal class SubmitPredictionOrderInteractorTest {
         coVerify(exactly = 0) { placeOrder(any(), any(), any(), any()) }
     }
 
+    @ParameterizedTest
+    @MethodSource("provideSellRoutes")
+    fun `GIVEN a millisecond is left after the shares of a SELL are synced WHEN invoke THEN the order is sent`(
+        model: SellRouteModel,
+    ) = runTest {
+        // Arrange
+        nowMillis = DEADLINE_MILLIS - SIGNING_MILLIS - SLOW_SYNC_MILLIS - 1
+        coEvery { signOrder(any()) } coAnswers {
+            delay(SIGNING_MILLIS)
+            nowMillis += SIGNING_MILLIS
+            ownerOrder.right()
+        }
+        coEvery { syncShares(any(), any(), any(), any()) } coAnswers {
+            delay(SLOW_SYNC_MILLIS)
+            nowMillis += SLOW_SYNC_MILLIS
+        }
+        coEvery { placeOrder(any(), any(), any(), any()) } returns RESULT.right()
+
+        // Act
+        val actual = interactor(
+            request = sellRequest.copy(closesAtMillis = DEADLINE_MILLIS),
+            preference = model.preference,
+        )
+
+        // Assert
+        assertThat(nowMillis).isEqualTo(DEADLINE_MILLIS - 1)
+        assertThat(actual.isRight()).isTrue()
+        coVerify(exactly = 1) { placeOrder(any(), any(), any(), DEADLINE_MILLIS) }
+    }
+
     @Test
     fun `GIVEN a SELL on a confirmed prepared route WHEN invoke THEN its shares are synced on that route`() = runTest {
         // Arrange
