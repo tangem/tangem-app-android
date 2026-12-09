@@ -63,7 +63,12 @@ internal class DefaultVaultFetcherTest {
         assertEitherRight(actual)
         assertThat(repository.marketUpdates).hasSize(1)
         assertThat(repository.positionUpdates).containsExactly(
-            PositionsUpdate(networkId = eth.network.rawId, address = ADDRESS, refresh = true),
+            PositionsUpdate(
+                userWalletId = userWalletId,
+                networkId = eth.network.rawId,
+                address = ADDRESS,
+                refresh = true,
+            ),
         )
         coVerify(exactly = 1) { networkStatusFetcher(SingleNetworkStatusFetcher.Params(userWalletId, eth.network)) }
     }
@@ -81,7 +86,12 @@ internal class DefaultVaultFetcherTest {
         // Assert
         assertEitherRight(actual)
         assertThat(repository.positionUpdates).containsExactly(
-            PositionsUpdate(networkId = eth.network.rawId, address = ADDRESS, refresh = true),
+            PositionsUpdate(
+                userWalletId = userWalletId,
+                networkId = eth.network.rawId,
+                address = ADDRESS,
+                refresh = true,
+            ),
         )
     }
 

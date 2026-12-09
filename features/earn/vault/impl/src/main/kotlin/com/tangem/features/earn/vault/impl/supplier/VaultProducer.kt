@@ -100,15 +100,18 @@ internal class DefaultVaultProducer @AssistedInject constructor(
             .map { accounts -> accounts.flattenCurrencies() }
             .distinctUntilChanged()
 
-        return combine(currencies, marketsRead()) { walletCurrencies, markets -> walletCurrencies to markets }
-            .flatMapLatest { (walletCurrencies, markets) ->
-                when (markets) {
+        val markets = combine(marketsRead(), repository.heldMarketsFlow(params.userWalletId)) { read, held ->
+            if (read is MarketsRead.Loaded) read.copy(delisted = delistedOf(read.markets, held)) else read
+        }.distinctUntilChanged()
+
+        return combine(currencies, markets) { walletCurrencies, read -> walletCurrencies to read }
+            .flatMapLatest { (walletCurrencies, read) ->
+                when (read) {
                     MarketsRead.Loading -> flowOf(VaultSnapshot.Loading)
                     MarketsRead.Failed -> flowOf(VaultSnapshot.Failed)
                     is MarketsRead.Loaded -> snapshot(
-                        matches = matcher.match(walletCurrencies, markets.markets) +
-                            matcher.match(walletCurrencies, delistedOf(markets.markets))
-                                .map { it.copy(isDelisted = true) },
+                        matches = matcher.match(walletCurrencies, read.markets) +
+                            matcher.match(walletCurrencies, read.delisted).map { it.copy(isDelisted = true) },
                     )
                 }
             }
@@ -123,10 +126,10 @@ internal class DefaultVaultProducer @AssistedInject constructor(
     }
 
     /** The markets read before that the list no longer has: the address may still hold money there */
-    private fun delistedOf(markets: List<EarnVaultMarket>): List<EarnVaultMarket> {
+    private fun delistedOf(markets: List<EarnVaultMarket>, held: List<EarnVaultMarket>): List<EarnVaultMarket> {
         markets.forEach { seenMarkets[it.id] = it }
         val listed = markets.mapTo(hashSetOf(), EarnVaultMarket::id)
-        return seenMarkets.values.filterNot { it.id in listed }
+        return (held.associateBy(EarnVaultMarket::id) + seenMarkets).values.filterNot { it.id in listed }
     }
 
     private fun snapshot(matches: List<VaultMatch>): Flow<VaultSnapshot> {
@@ -192,7 +195,12 @@ internal class DefaultVaultProducer @AssistedInject constructor(
                     values.filter { it.isSettledRead() }.collect {
                         val storedBefore = positions.first()
                         failure.value = repository
-                            .updatePositions(network.rawId, address, refresh = false)
+                            .updatePositions(
+                                userWalletId = params.userWalletId,
+                                networkId = network.rawId,
+                                address = address,
+                                refresh = false,
+                            )
                             .onLeft { error -> TangemLogger.e("Earn vault positions update failed: $error") }
                             .fold(ifLeft = { FailedRead(storedBefore) }, ifRight = { null })
                     }
@@ -266,7 +274,10 @@ internal class DefaultVaultProducer @AssistedInject constructor(
     private sealed interface MarketsRead {
         data object Loading : MarketsRead
         data object Failed : MarketsRead
-        data class Loaded(val markets: List<EarnVaultMarket>) : MarketsRead
+        data class Loaded(
+            val markets: List<EarnVaultMarket>,
+            val delisted: List<EarnVaultMarket> = emptyList(),
+        ) : MarketsRead
     }
 
     @AssistedFactory

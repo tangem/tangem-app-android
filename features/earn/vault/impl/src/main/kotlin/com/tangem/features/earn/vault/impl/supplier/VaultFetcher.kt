@@ -51,7 +51,14 @@ internal class DefaultVaultFetcher @Inject constructor(
                 // Positions are decoded with the market list, so a vault added since the last read must be known first
                 markets.join()
                 val positionsRefresh = address
-                    ?.let { repository.updatePositions(network.rawId, it, refresh = true) }
+                    ?.let { knownAddress ->
+                        repository.updatePositions(
+                            userWalletId = params.userWalletId,
+                            networkId = network.rawId,
+                            address = knownAddress,
+                            refresh = true,
+                        )
+                    }
                     ?: Unit.right()
                 networkRefresh to positionsRefresh
             }

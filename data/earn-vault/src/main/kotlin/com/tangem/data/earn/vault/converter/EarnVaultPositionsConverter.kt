@@ -41,8 +41,6 @@ internal class EarnVaultPositionsConverter @Inject constructor() :
         )
     }
 
-    private fun EarnVaultPositionDto.marketId() = EarnVaultMarketId(vaultId = vaultId, networkId = network)
-
     private fun EarnVaultPositionDto.toDomain(markets: Map<EarnVaultMarketId, EarnVaultMarket>): EarnVaultPosition? {
         val marketId = marketId()
         val market = markets[marketId] ?: run {
