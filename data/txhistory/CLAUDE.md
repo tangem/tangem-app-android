@@ -270,7 +270,8 @@ interrupted delta is asked again from the same point. The latest `updatedAt` is 
 first page can change between two page requests while one of a later page changes after it, and the strict `>` never
 returns the first one again. In both modes the cursor is not moved past a skipped row — of a vault the cached markets do
 not know yet, or with a date that does not parse: a finished operation never changes again, so a cursor past it would
-lose it.
+lose it. A walk that skipped a row is stored as unfinished (`isInitialCompleted = false`), so the next sync walks the
+whole list again: a head pass stops at the first known page and would never reach a skipped row further down.
 The backend compares `updatedAt` strictly (`>`, truncated to milliseconds), takes the latest change of any row of the
 batch, and accepts `cursor` only together with the `updatedSince` it was issued with. Without a `deltaCursor` (walk done by an older build, an
 answer without `syncedAt`, or a skipped row) a sync reads from the head until a page brings no new rows, then

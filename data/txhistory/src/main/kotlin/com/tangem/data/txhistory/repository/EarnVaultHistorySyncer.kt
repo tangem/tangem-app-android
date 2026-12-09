@@ -94,11 +94,12 @@ internal class EarnVaultHistorySyncer @Inject constructor(
         val deltaCursor = head.syncedAt.takeIf { head.isComplete && refresh.isComplete }
 
         when {
-            isInitial -> historySyncStateDao.upsert(
+            // A walk that skipped a row stays unfinished: a head pass stops at the first known page and never reaches it
+            isInitial || !head.isComplete -> historySyncStateDao.upsert(
                 HistorySyncStateEntity(
                     type = target.syncType,
                     userWalletId = target.walletId,
-                    isInitialCompleted = true,
+                    isInitialCompleted = head.isComplete,
                     afterCursor = null,
                     deltaCursor = deltaCursor,
                 ),

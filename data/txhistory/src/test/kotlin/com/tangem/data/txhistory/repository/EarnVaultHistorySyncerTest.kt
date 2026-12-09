@@ -183,7 +183,7 @@ internal class EarnVaultHistorySyncerTest {
         }
 
     @Test
-    fun `GIVEN initial walk done WHEN head page has only skipped rows THEN stops after first page`() = runTest {
+    fun `GIVEN walk done WHEN head page has only skipped rows THEN stops and next sync walks again`() = runTest {
         // Arrange
         val unknownVault = createEarnVaultTransactionDto(id = "x", vaultId = "other")
         stubInitialWalkDone(isDone = true)
@@ -197,6 +197,7 @@ internal class EarnVaultHistorySyncerTest {
         coVerify(exactly = 1) { api.getTransactions(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { dao.existingIds(any(), any()) }
         coVerify(exactly = 0) { dao.upsert(any()) }
+        coVerify(exactly = 1) { historySyncStateDao.upsert(walkUnfinishedState()) }
     }
 
     @Test
@@ -435,7 +436,7 @@ internal class EarnVaultHistorySyncerTest {
     }
 
     @Test
-    fun `GIVEN walk has row of unknown vault WHEN initial walk THEN stores walk done without delta cursor`() = runTest {
+    fun `GIVEN walk has row of unknown vault WHEN initial walk THEN walk stays unfinished`() = runTest {
         // Arrange
         val known = createEarnVaultTransactionDto(id = "a", updatedAt = "2026-12-02T12:00:00Z")
         val unknownVault = createEarnVaultTransactionDto(id = "b", vaultId = "new", updatedAt = "2026-12-02T11:00:00Z")
@@ -448,11 +449,11 @@ internal class EarnVaultHistorySyncerTest {
         // Assert
         assertEitherRight(actual)
         coVerify(exactly = 1) { dao.upsert(listOf(toEntity(known))) }
-        coVerify(exactly = 1) { historySyncStateDao.upsert(walkDoneState()) }
+        coVerify(exactly = 1) { historySyncStateDao.upsert(walkUnfinishedState()) }
     }
 
     @Test
-    fun `GIVEN walk has row with malformed submittedAt WHEN initial walk THEN stores walk done without delta cursor`() =
+    fun `GIVEN walk has row with malformed submittedAt WHEN initial walk THEN walk stays unfinished`() =
         runTest {
             // Arrange
             val known = createEarnVaultTransactionDto(id = "a")
@@ -466,7 +467,7 @@ internal class EarnVaultHistorySyncerTest {
             // Assert
             assertEitherRight(actual)
             coVerify(exactly = 1) { dao.upsert(listOf(toEntity(known))) }
-            coVerify(exactly = 1) { historySyncStateDao.upsert(walkDoneState()) }
+            coVerify(exactly = 1) { historySyncStateDao.upsert(walkUnfinishedState()) }
         }
 
     @Test
@@ -706,6 +707,8 @@ internal class EarnVaultHistorySyncerTest {
         coEvery { historySyncStateDao.observe("EARN_VAULT:$NETWORK:$address", WALLET) } returns
             flowOf(state.takeIf { isDone })
     }
+
+    private fun walkUnfinishedState() = walkDoneState().copy(isInitialCompleted = false)
 
     private fun walkDoneState(deltaCursor: String? = null) = HistorySyncStateEntity(
         type = SYNC_TYPE,
