@@ -127,15 +127,16 @@ internal class SolanaWalletFlow private constructor(
             val steps = tx.steps()
             val wallet = tx.accounts.firstOrNull { it.pubkey == address }
             val isFeePayer = tx.accounts.firstOrNull()?.pubkey == address
+            val isFailed = tx.error != null
             val solChange = wallet?.let { it.postBalance.orZero() - it.preBalance.orZero() }.orZero()
             val solChangeWithoutFee = if (isFeePayer) solChange + tx.fee else solChange
-            val rent = tx.rentOfTokenAccounts(address, steps)
+            val rent = if (isFailed) BigDecimal.ZERO else tx.rentOfTokenAccounts(address, steps)
             val tokenAccounts = tx.tokenAccountsOf()
 
             return SolanaWalletFlow(
                 isSigner = wallet?.isSigner == true,
                 isFeePayer = isFeePayer,
-                isFailed = tx.error != null,
+                isFailed = isFailed,
                 fee = tx.fee,
                 solChange = solChangeWithoutFee,
                 solChangeWithoutRent = solChangeWithoutFee + rent,

@@ -351,6 +351,26 @@ internal class SolanaWalletFlowTest {
         }
 
         @Test
+        fun `GIVEN a failed transaction that closed a token account of the wallet WHEN of THEN no rent is counted`() {
+            // Arrange
+            val tx = transaction(
+                accounts = listOf(
+                    account(0, WALLET, pre = "1", post = "0.999995", isSigner = true),
+                    account(1, WALLET_USDC, pre = RENT, post = RENT),
+                ),
+                instructions = listOf(SolanaModelFixtures.closeAccount(account = WALLET_USDC, destination = WALLET)),
+                pre = listOf(tokenBalance(1, USDC_MINT, WALLET, "0.000000")),
+            ).copy(error = """{"InstructionError":[0,"Custom"]}""")
+
+            // Act
+            val actual = SolanaWalletFlow.of(tx, WALLET)
+
+            // Assert
+            assertThat(actual.solChangeWithoutRent).isEqualTo(actual.solChange)
+            assertThat(actual.hasMovement).isFalse()
+        }
+
+        @Test
         fun `GIVEN a token account closed in favour of someone else WHEN of THEN no rent is taken out of the change`() {
             // Arrange
             val tx = transaction(
