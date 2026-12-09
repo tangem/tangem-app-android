@@ -43,11 +43,13 @@ internal class DefaultVaultGaslessSender @Inject constructor(
     ): Either<VaultSendError, List<VaultSentTransaction>> {
         val userWalletId = userWallet.walletId
         var isRegistered = false
+        var isSigned = false
         return createAndSendGasless.sendRegistered(
             userWallet = userWallet,
             transactionDataList = transactions.map(VaultStepTransaction::transaction),
             fee = fee,
         ) { payload ->
+            isSigned = true
             val registration = EarnVaultRegistration.Gasless(
                 marketId = batch.market.id,
                 address = batch.owner,
@@ -71,7 +73,7 @@ internal class DefaultVaultGaslessSender @Inject constructor(
             .onLeft { failure ->
                 onFailure(userWalletId = userWalletId, batch = batch, failure = failure, isRegistered = isRegistered)
             }
-            .mapLeft(::toSendError)
+            .mapLeft { failure -> toSendError(failure = failure, isSigned = isSigned) }
             .map { hash -> transactions.map { step -> VaultSentTransaction(type = step.type, txHash = hash) } }
     }
 
@@ -115,8 +117,8 @@ internal class DefaultVaultGaslessSender @Inject constructor(
         }
     }
 
-    private fun toSendError(failure: GaslessSendFailure): VaultSendError = when (failure) {
-        is GaslessSendFailure.NotSent -> VaultSendError.NotSent(failure.cause)
+    private fun toSendError(failure: GaslessSendFailure, isSigned: Boolean): VaultSendError = when (failure) {
+        is GaslessSendFailure.NotSent -> VaultSendError.NotSent(error = failure.cause, isSigned = isSigned)
         is GaslessSendFailure.OutcomeUnknown -> VaultSendError.OutcomeUnknown(failure.cause)
         GaslessSendFailure.Cancelled -> VaultSendError.Signing(SendTransactionError.UserCancelledError)
     }

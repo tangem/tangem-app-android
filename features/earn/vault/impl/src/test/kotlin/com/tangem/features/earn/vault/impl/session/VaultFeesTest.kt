@@ -62,6 +62,26 @@ internal class VaultFeesTest {
     }
 
     @Test
+    fun `GIVEN gas margin WHEN levels THEN priced for summed gas limit plus margin`() = runTest {
+        // Arrange
+        val eth = currencyFactory.createCoin(Blockchain.Ethereum)
+        val expected = TransactionFee.Choosable(
+            normal = legacy(3, 311_000),
+            minimum = legacy(2, 311_000),
+            priority = legacy(4, 311_000),
+        )
+        coEvery { getEthSpecificFee(wallet, eth, any(), any()) } returns Either.Right(expected)
+        val steps = listOf(createStepTransaction(gasLimit = 110_000), createStepTransaction(gasLimit = 200_000))
+
+        // Act
+        val actual = fees.levels(wallet, eth, steps, gasMargin = 1_000.toBigInteger())
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Right(expected))
+        coVerify(exactly = 1) { getEthSpecificFee(wallet, eth, 311_000.toBigInteger(), null) }
+    }
+
+    @Test
     fun `GIVEN step without gas limit WHEN levels THEN left`() = runTest {
         // Arrange
         val eth = currencyFactory.createCoin(Blockchain.Ethereum)

@@ -200,7 +200,7 @@ internal class VaultResultsTest {
 
     private fun depositError() = EarnResult(
         title = resourceReference(R.string.common_something_went_wrong),
-        subtitle = stringReference("We couldn't deposit your assets. Please try again."),
+        subtitle = resourceReference(R.string.lending_deposit_failed_message),
         chip = null,
         rows = emptyList(),
         primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
