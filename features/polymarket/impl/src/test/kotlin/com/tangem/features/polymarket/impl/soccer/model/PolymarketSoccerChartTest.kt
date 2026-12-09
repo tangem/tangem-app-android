@@ -11,6 +11,7 @@ import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PolymarketPriceHistoryError
 import com.tangem.domain.polymarket.model.PolymarketPricePoint
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard
+import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
 import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
@@ -20,6 +21,7 @@ import com.tangem.features.polymarket.impl.details.model.chart.PolymarketEventCh
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketSoccerChartContent
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketChartPeriod
 import com.tangem.features.polymarket.impl.details.model.chart.seriesId
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -35,6 +37,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
+import java.time.Duration
 import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,7 +52,7 @@ internal class PolymarketSoccerChartTest {
     @Test
     fun `GIVEN soccer moneyline WHEN mapped THEN BFF sides and exact tokens define stable team team draw series`() {
         // Arrange
-        val content = requireNotNull(PolymarketSoccerChartContent.create(event, emptyMap()))
+        val content = requireNotNull(PolymarketSoccerChartContent.create(event, emptyMap(), NOW))
 
         // Act
         val outcomes = content.outcomes
@@ -65,8 +68,11 @@ internal class PolymarketSoccerChartTest {
             outcomes.last().key.seriesId, resourceReference(R.string.prediction_sports_draw),
         )
         assertThat(content.periods).containsExactly(
-            PolymarketChartPeriod.Hour, PolymarketChartPeriod.SixHours,
-            PolymarketChartPeriod.Day, PolymarketChartPeriod.Max,
+            PolymarketChartPeriod.Hour,
+            PolymarketChartPeriod.Day,
+            PolymarketChartPeriod.Week,
+            PolymarketChartPeriod.Month,
+            PolymarketChartPeriod.Max,
         ).inOrder()
     }
 
@@ -79,7 +85,7 @@ internal class PolymarketSoccerChartTest {
         }
 
         // Act
-        val content = requireNotNull(PolymarketSoccerChartContent.create(soccerEvent(listOf(card)), emptyMap()))
+        val content = requireNotNull(PolymarketSoccerChartContent.create(soccerEvent(listOf(card)), emptyMap(), NOW))
 
         // Assert
         assertThat(content.outcomes.map { it.title }).containsExactly("Home", "Away", "").inOrder()
@@ -91,7 +97,7 @@ internal class PolymarketSoccerChartTest {
         val event = soccerEvent(listOf(twoWayCard()), PolymarketMatchSport.AMERICAN_FOOTBALL)
 
         // Act
-        val content = requireNotNull(PolymarketSoccerChartContent.create(event, emptyMap()))
+        val content = requireNotNull(PolymarketSoccerChartContent.create(event, emptyMap(), NOW))
 
         // Assert
         assertThat(content.outcomes.map { it.key.assetId }).containsExactly("left-asset", "right-asset").inOrder()
@@ -112,12 +118,100 @@ internal class PolymarketSoccerChartTest {
         ))
 
         // Act
-        val content = requireNotNull(PolymarketSoccerChartContent.create(event, quotes))
+        val content = requireNotNull(PolymarketSoccerChartContent.create(event, quotes, NOW))
 
         // Assert
         assertThat(content.outcomes.first().probability).isEqualTo(BigDecimal("0.42"))
         assertThat(content.outcomes.last().probability).isNull()
     }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN moneyline market age WHEN chart mapped THEN periods follow market age over event start`(
+        model: MarketAgeModel,
+    ) {
+        // Arrange
+        val marketStart = Instant.ofEpochMilli(NOW)
+        val agedEvent = eventWithMarketStart(
+            marketStart = marketStart,
+            eventStart = marketStart.minus(Duration.ofDays(60)),
+            status = if (model.isClosed) PolymarketStatus.CLOSED else PolymarketStatus.ACTIVE,
+        )
+        val nowMillis = marketStart.plus(model.age).toEpochMilli()
+
+        // Act
+        val content = requireNotNull(PolymarketSoccerChartContent.create(agedEvent, emptyMap(), nowMillis))
+
+        // Assert
+        assertThat(content.periods).containsExactlyElementsIn(model.expectedPeriods).inOrder()
+    }
+
+    @Test
+    fun `GIVEN open match chart WHEN markets turn seven days old THEN 1w appears and picked period stays without reload`() =
+        runTest {
+            // Arrange
+            stubHistory()
+            val marketStart = Instant.ofEpochMilli(NOW)
+            val agedEvent = eventWithMarketStart(marketStart = marketStart, isLive = false)
+            var currentNow = marketStart.plus(Duration.ofDays(7).minusMinutes(1)).toEpochMilli()
+            val controller = PolymarketEventChartController(backgroundScope, getHistory) { currentNow }
+            controller.onResume()
+            controller.updateSoccer(agedEvent, emptyMap())
+            runCurrent()
+            controller.selectPeriod(PolymarketChartPeriod.Day.id)
+            runCurrent()
+            val loadsBefore = 2
+
+            // Act
+            currentNow = marketStart.plus(Duration.ofDays(7).plusMinutes(1)).toEpochMilli()
+            controller.updateSoccer(agedEvent, emptyMap(), isRestUpdate = false)
+            runCurrent()
+
+            // Assert
+            val snapshot = requireNotNull(controller.state.value)
+            assertThat(snapshot.content.periods).containsExactly(
+                PolymarketChartPeriod.Hour,
+                PolymarketChartPeriod.SixHours,
+                PolymarketChartPeriod.Day,
+                PolymarketChartPeriod.Week,
+                PolymarketChartPeriod.Max,
+            ).inOrder()
+            assertThat(snapshot.selectedPeriod).isEqualTo(PolymarketChartPeriod.Day)
+            coVerify(exactly = loadsBefore) { getHistory.getSoccerHistory(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN open match chart on 6h WHEN markets turn thirty days old THEN 6h drops out and falls back to initial period`() =
+        runTest {
+            // Arrange
+            stubHistory()
+            val marketStart = Instant.ofEpochMilli(NOW)
+            val agedEvent = eventWithMarketStart(marketStart = marketStart, isLive = false)
+            var currentNow = marketStart.plus(Duration.ofDays(30).minusMinutes(1)).toEpochMilli()
+            val controller = PolymarketEventChartController(backgroundScope, getHistory) { currentNow }
+            controller.onResume()
+            controller.updateSoccer(agedEvent, emptyMap())
+            runCurrent()
+            controller.selectPeriod(PolymarketChartPeriod.SixHours.id)
+            runCurrent()
+
+            // Act
+            currentNow = marketStart.plus(Duration.ofDays(30).plusMinutes(1)).toEpochMilli()
+            controller.updateSoccer(agedEvent, emptyMap(), isRestUpdate = false)
+            runCurrent()
+
+            // Assert
+            val snapshot = requireNotNull(controller.state.value)
+            assertThat(snapshot.content.periods).containsExactly(
+                PolymarketChartPeriod.Hour,
+                PolymarketChartPeriod.Day,
+                PolymarketChartPeriod.Week,
+                PolymarketChartPeriod.Month,
+                PolymarketChartPeriod.Max,
+            ).inOrder()
+            assertThat(snapshot.selectedPeriod).isEqualTo(PolymarketChartPeriod.Max)
+            coVerify(exactly = 3) { getHistory.getSoccerHistory(any(), any(), any()) }
+        }
 
     @Test
     fun `GIVEN moneyline only in another tab WHEN screen updates THEN chart and requests are absent`() = runTest {
@@ -607,6 +701,22 @@ internal class PolymarketSoccerChartTest {
         coVerify(exactly = 1) { getHistory.getSoccerHistory(any(), any(), any()) }
     }
 
+    private fun eventWithMarketStart(
+        marketStart: Instant,
+        eventStart: Instant = marketStart,
+        status: PolymarketStatus = PolymarketStatus.ACTIVE,
+        isLive: Boolean = true,
+    ): PolymarketSoccerEvent {
+        val card = threeWayCard().let { base ->
+            base.copy(markets = base.markets.map { it.copy(startDate = marketStart.toString(), status = status) })
+        }
+        return soccerEvent(listOf(card)).copy(
+            startDate = eventStart.toString(),
+            status = status,
+            isLive = isLive,
+        )
+    }
+
     private fun quote(timestamp: Long) = PolymarketLiveQuote(
         "left-yes", bestBid = BigDecimal("0.6"), bestAsk = BigDecimal("0.64"),
         updatedAtMillis = timestamp, status = PolymarketLiveQuote.Status.LIVE,
@@ -625,5 +735,69 @@ internal class PolymarketSoccerChartTest {
         backgroundScope, getHistory, { NOW + testScheduler.currentTime },
     )
 
-    private companion object { const val NOW = 1_790_000_000_000L }
+    data class MarketAgeModel(
+        val age: Duration,
+        val expectedPeriods: List<PolymarketChartPeriod>,
+        val isClosed: Boolean = false,
+    )
+
+    private companion object {
+        const val NOW = 1_790_000_000_000L
+
+        @JvmStatic
+        fun provideTestModels() = listOf(
+            MarketAgeModel(
+                age = Duration.ofHours(23),
+                expectedPeriods = listOf(
+                    PolymarketChartPeriod.Hour,
+                    PolymarketChartPeriod.SixHours,
+                    PolymarketChartPeriod.Max,
+                ),
+            ),
+            MarketAgeModel(
+                age = Duration.ofDays(7).minusMinutes(1),
+                expectedPeriods = listOf(
+                    PolymarketChartPeriod.Hour,
+                    PolymarketChartPeriod.SixHours,
+                    PolymarketChartPeriod.Day,
+                    PolymarketChartPeriod.Max,
+                ),
+            ),
+            MarketAgeModel(
+                age = Duration.ofDays(7).plusMinutes(1),
+                expectedPeriods = listOf(
+                    PolymarketChartPeriod.Hour,
+                    PolymarketChartPeriod.SixHours,
+                    PolymarketChartPeriod.Day,
+                    PolymarketChartPeriod.Week,
+                    PolymarketChartPeriod.Max,
+                ),
+            ),
+            MarketAgeModel(
+                age = Duration.ofDays(30).minusMinutes(1),
+                expectedPeriods = listOf(
+                    PolymarketChartPeriod.Hour,
+                    PolymarketChartPeriod.SixHours,
+                    PolymarketChartPeriod.Day,
+                    PolymarketChartPeriod.Week,
+                    PolymarketChartPeriod.Max,
+                ),
+            ),
+            MarketAgeModel(
+                age = Duration.ofDays(30).plusMinutes(1),
+                expectedPeriods = listOf(
+                    PolymarketChartPeriod.Hour,
+                    PolymarketChartPeriod.Day,
+                    PolymarketChartPeriod.Week,
+                    PolymarketChartPeriod.Month,
+                    PolymarketChartPeriod.Max,
+                ),
+            ),
+            MarketAgeModel(
+                age = Duration.ofDays(14),
+                expectedPeriods = listOf(PolymarketChartPeriod.Max),
+                isClosed = true,
+            ),
+        )
+    }
 }
