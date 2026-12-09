@@ -51,7 +51,13 @@ internal data class TesterActionsContentState(
     @Immutable
     data class AdOfferToolsUM(
         val storedKey: String?,
-        val onSendClick: (deepLinkValue: String, deepLinkSub1: String, deepLinkSub2: String) -> Unit,
+        val onSendClick: (
+            deepLinkValue: String,
+            deepLinkSub1: String,
+            deepLinkSub2: String,
+            deepLinkSub4: String,
+            deepLinkSub5: String,
+        ) -> Unit,
         val onClearKeyClick: () -> Unit,
         val onRestartClick: () -> Unit,
     )
