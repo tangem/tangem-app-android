@@ -6,11 +6,11 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckResult
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckScreen
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.MoonpayWithdrawOrders
@@ -47,7 +47,7 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
     private val getBankAccountsUseCase: GetBankAccountsUseCase,
     private val uiMessageSender: UiMessageSender,
     private val recipientCheckAnalytics: RecipientCheckAnalyticsSender,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
 
@@ -97,7 +97,7 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
     }
 
     private fun startPolling() {
-        if (!moneyAccountFeatureToggles.isEurEnabled) return
+        if (!tangemPayFeatureToggles.isEurBankWithdrawEnabled) return
         modelScope.launch { poll() }.saveIn(pollingJobHolder)
     }
 
