@@ -140,6 +140,13 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
         FormatModel(
             status = MoneyAccountStatusValueDM.Activating(
                 customerId = "cust-2",
+                step = MoneyAccountStatusValueDM.Activating.StepDM.VERIFICATION,
+            ),
+            json = """{"__type":"activating","customer_id":"cust-2","step":"verification"}""",
+        ),
+        FormatModel(
+            status = MoneyAccountStatusValueDM.Activating(
+                customerId = "cust-2",
                 step = MoneyAccountStatusValueDM.Activating.StepDM.ISSUING,
             ),
             json = """{"__type":"activating","customer_id":"cust-2","step":"issuing"}""",

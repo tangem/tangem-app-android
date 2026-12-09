@@ -88,6 +88,9 @@ internal class MoneyAccountMainBlockConverter(
     }
 
     private fun MoneyAccountStatusValue.Onboarding.Activating.Step.subtitleRes(): Int = when (this) {
+        MoneyAccountStatusValue.Onboarding.Activating.Step.VERIFICATION -> {
+            R.string.money_account_main_status_verification
+        }
         MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING -> R.string.money_account_main_status_activating
         MoneyAccountStatusValue.Onboarding.Activating.Step.AWAITING_DEPOSIT -> {
             R.string.money_account_main_status_awaiting_deposit
