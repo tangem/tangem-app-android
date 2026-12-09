@@ -11,6 +11,7 @@ import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictions
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictionsRowUM.Value
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -40,6 +41,7 @@ internal class PolymarketMyPredictionsLoader @Inject constructor(
         field = MutableStateFlow(PolymarketMyPredictionsRowUM())
 
     private var pollingJob: Job? = null
+    private var currentFirstRead: Deferred<Unit>? = null
     private var invalidationJob: Job? = null
     private var isResumed = false
     private var appliedRevision = 0L
@@ -61,13 +63,24 @@ internal class PolymarketMyPredictionsLoader @Inject constructor(
 
     suspend fun refresh(scope: CoroutineScope, userWalletId: UserWalletId) {
         if (!isResumed) return
-        restartPolling(scope = scope, userWalletId = userWalletId).await()
+        var pending: Deferred<Unit>? = restartPolling(scope = scope, userWalletId = userWalletId)
+        while (pending != null) {
+            try {
+                pending.await()
+                return
+            } catch (_: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                val replacement = currentFirstRead
+                pending = if (isResumed && replacement != null && replacement !== pending) replacement else null
+            }
+        }
     }
 
     fun pause() {
         isResumed = false
         pollingJob?.cancel()
         pollingJob = null
+        currentFirstRead = null
         invalidationJob?.cancel()
         invalidationJob = null
     }
@@ -81,6 +94,7 @@ internal class PolymarketMyPredictionsLoader @Inject constructor(
     private fun restartPolling(scope: CoroutineScope, userWalletId: UserWalletId): Deferred<Unit> {
         pollingJob?.cancel()
         val firstRead = CompletableDeferred<Unit>()
+        currentFirstRead = firstRead
         val job = scope.launch(start = CoroutineStart.LAZY) {
             while (true) {
                 load(userWalletId)
@@ -164,7 +178,6 @@ internal class PolymarketMyPredictionsLoader @Inject constructor(
 }
 
 internal fun PolymarketPositionsCount.toSubtitle(): Subtitle = when {
-    isEmpty && !hasMore -> Subtitle.Empty
     active > 0 && resolved > 0 -> Subtitle.Counts(
         active = if (hasMore) "$active+" else active.toString(),
         resolved = resolved.toString(),
@@ -177,5 +190,5 @@ internal fun PolymarketPositionsCount.toSubtitle(): Subtitle = when {
         active = null,
         resolved = if (hasMore) "$resolved+" else resolved.toString(),
     )
-    else -> Subtitle.Counts(active = "0+", resolved = null)
+    else -> Subtitle.Empty
 }

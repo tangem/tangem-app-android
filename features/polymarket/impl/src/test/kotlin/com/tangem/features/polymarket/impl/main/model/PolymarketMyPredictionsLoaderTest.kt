@@ -18,7 +18,9 @@ import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -108,7 +110,8 @@ internal class PolymarketMyPredictionsLoaderTest {
     }
 
     @Test
-    fun `GIVEN count succeeds and value fails on first load THEN count shows and value is unavailable`() = runTest {
+    fun `GIVEN count succeeds and value fails on first load WHEN resumed THEN count shows and value is unavailable`() =
+        runTest {
         // Arrange
         val loader = createLoader()
         coEvery { repository.getPositionsCount(addresses) } returns
@@ -217,6 +220,133 @@ internal class PolymarketMyPredictionsLoaderTest {
         )
     }
 
+    @Test
+    fun `GIVEN paused loader WHEN refresh is called THEN nothing is requested`() = runTest {
+        // Arrange
+        val loader = createLoader()
+
+        // Act
+        loader.refresh(backgroundScope, userWalletId)
+
+        // Assert
+        coVerify(exactly = 0) { repository.getPositionsCount(any()) }
+        coVerify(exactly = 0) { repository.getPositionsValue(any()) }
+    }
+
+    @Test
+    fun `GIVEN resumed loader WHEN positions update arrives THEN indexing retries follow full schedule before polling`() =
+        runTest {
+            // Arrange
+            val loader = createLoader()
+            coEvery { repository.getPositionsCount(addresses) } returns
+                PolymarketPositionsCount(active = 1, resolved = 0, hasMore = false).right()
+            coEvery { repository.getPositionsValue(addresses) } returns BigDecimal("10.00").right()
+            loader.resume(backgroundScope, userWalletId)
+            runCurrent()
+
+            // Act
+            positionsUpdater.triggerUpdate(userWalletId)
+            runCurrent() // #2 (immediate)
+            advanceTimeBy(2.seconds)
+            runCurrent() // #3 (+2s)
+            advanceTimeBy(4.seconds)
+            runCurrent() // #4 (+4s)
+            advanceTimeBy(8.seconds)
+            runCurrent() // #5 (+8s)
+            advanceTimeBy(16.seconds)
+            runCurrent() // #6 (+16s)
+            advanceTimeBy(19.seconds)
+            runCurrent() // still waiting for 20s poll
+            advanceTimeBy(1.seconds)
+            runCurrent() // #7 (+20s poll)
+
+            // Assert
+            coVerify(exactly = 7) { repository.getPositionsCount(addresses) }
+        }
+
+    @Test
+    fun `GIVEN manual refresh in flight WHEN positions update arrives mid-refresh THEN refresh completes with replacement read`() =
+        runTest {
+            // Arrange
+            val loader = createLoader()
+            val blockedRefresh = CompletableDeferred<PolymarketPositionsCount>()
+            val replacementCount = PolymarketPositionsCount(active = 4, resolved = 1, hasMore = false)
+            var countCalls = 0
+            coEvery { repository.getPositionsCount(addresses) } coAnswers {
+                when (++countCalls) {
+                    1 -> PolymarketPositionsCount(active = 1, resolved = 0, hasMore = false).right()
+                    2 -> blockedRefresh.await().right()
+                    else -> replacementCount.right()
+                }
+            }
+            coEvery { repository.getPositionsValue(addresses) } returns BigDecimal("25.00").right()
+            loader.resume(backgroundScope, userWalletId)
+            runCurrent()
+
+            // Act
+            val refreshResult = async { loader.refresh(backgroundScope, userWalletId) }
+            runCurrent()
+            positionsUpdater.triggerUpdate(userWalletId)
+            runCurrent()
+            refreshResult.await()
+
+            // Assert
+            assertThat(loader.state.value).isEqualTo(
+                PolymarketMyPredictionsRowUM(
+                    subtitle = Subtitle.Counts(active = "4", resolved = "1"),
+                    value = Value.Amount("$25.00"),
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN manual refresh in flight WHEN loader pauses mid-refresh THEN refresh returns without throwing`() =
+        runTest {
+            // Arrange
+            val loader = createLoader()
+            val blockedRefresh = CompletableDeferred<PolymarketPositionsCount>()
+            var countCalls = 0
+            coEvery { repository.getPositionsCount(addresses) } coAnswers {
+                if (++countCalls == 1) {
+                    PolymarketPositionsCount(active = 1, resolved = 0, hasMore = false).right()
+                } else {
+                    blockedRefresh.await().right()
+                }
+            }
+            coEvery { repository.getPositionsValue(addresses) } returns BigDecimal("10.00").right()
+            loader.resume(backgroundScope, userWalletId)
+            runCurrent()
+
+            // Act
+            val refreshResult = async { loader.refresh(backgroundScope, userWalletId) }
+            runCurrent()
+            loader.pause()
+            runCurrent()
+            val error = runCatching { refreshResult.await() }.exceptionOrNull()
+
+            // Assert
+            assertThat(error).isNull()
+        }
+
+    @Test
+    fun `GIVEN load in flight WHEN paused before completion THEN cancelled load does not overwrite state`() = runTest {
+        // Arrange
+        val loader = createLoader()
+        val blockedCount = CompletableDeferred<PolymarketPositionsCount>()
+        coEvery { repository.getPositionsCount(addresses) } coAnswers { blockedCount.await().right() }
+        coEvery { repository.getPositionsValue(addresses) } returns BigDecimal("10.00").right()
+
+        // Act
+        loader.resume(backgroundScope, userWalletId)
+        runCurrent()
+        loader.pause()
+        blockedCount.complete(PolymarketPositionsCount(active = 5, resolved = 0, hasMore = false))
+        runCurrent()
+
+        // Assert
+        assertThat(loader.state.value).isEqualTo(PolymarketMyPredictionsRowUM())
+    }
+
     private fun TestScope.createLoader(
         storedAddresses: PolymarketAddresses? = addresses,
     ): PolymarketMyPredictionsLoader {
@@ -241,6 +371,12 @@ internal class PolymarketMyPredictionsLoaderTest {
         fun provideTestModels() = listOf(
             SubtitleModel(
                 count = PolymarketPositionsCount(active = 0, resolved = 0, hasMore = false),
+                value = BigDecimal.ZERO,
+                expectedSubtitle = Subtitle.Empty,
+                expectedValue = "$0.00",
+            ),
+            SubtitleModel(
+                count = PolymarketPositionsCount(active = 0, resolved = 0, hasMore = true),
                 value = BigDecimal.ZERO,
                 expectedSubtitle = Subtitle.Empty,
                 expectedValue = "$0.00",

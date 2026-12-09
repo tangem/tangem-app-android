@@ -65,7 +65,31 @@ internal fun PolymarketPositionsPreview(
                 )
             }
         }
-        PositionsPreviewBody(state = state)
+        when (state) {
+            PolymarketPositionsPreviewUM.Loading -> PolymarketPositionCardSkeleton()
+            is PolymarketPositionsPreviewUM.Error -> PolymarketReloadPrompt(
+                text = resourceReference(R.string.prediction_positions_load_error),
+                onReloadClick = state.onRetry,
+            )
+            is PolymarketPositionsPreviewUM.Content -> {
+                state.positions.forEach { PolymarketPositionCard(state = it, isBalanceHidden = state.isBalanceHidden) }
+                if (state.positions.isEmpty() && state.onRetry == null) {
+                    PolymarketPositionsEmptyState()
+                }
+                state.onRetry?.let { onRetry ->
+                    Text(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button, onClick = onRetry)
+                            .heightIn(min = 48.dp)
+                            .padding(vertical = 12.dp),
+                        text = stringResourceSafe(R.string.prediction_main_data_outdated),
+                        color = TangemTheme.colors3.text.secondary,
+                        style = TangemTheme.typography3.caption.medium,
+                    )
+                }
+            }
+        }
         if (state is PolymarketPositionsPreviewUM.Content && state.hasMoreActive) {
             onActiveClick?.let { onClick ->
                 TangemButton(
@@ -74,36 +98,6 @@ internal fun PolymarketPositionsPreview(
                     variant = TangemButton.Variant.Secondary,
                     size = TangemButton.Size.X9,
                     onClick = onClick,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PositionsPreviewBody(state: PolymarketPositionsPreviewUM) {
-    when (state) {
-        PolymarketPositionsPreviewUM.Loading -> PolymarketPositionCardSkeleton()
-        is PolymarketPositionsPreviewUM.Error -> PolymarketReloadPrompt(
-            text = resourceReference(R.string.prediction_positions_load_error),
-            onReloadClick = state.onRetry,
-        )
-        is PolymarketPositionsPreviewUM.Row -> Unit
-        is PolymarketPositionsPreviewUM.Content -> {
-            state.positions.forEach { PolymarketPositionCard(state = it, isBalanceHidden = state.isBalanceHidden) }
-            if (state.positions.isEmpty() && state.onRetry == null) {
-                PolymarketPositionsEmptyState()
-            }
-            state.onRetry?.let { onRetry ->
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = onRetry)
-                        .heightIn(min = 48.dp)
-                        .padding(vertical = 12.dp),
-                    text = stringResourceSafe(R.string.prediction_main_data_outdated),
-                    color = TangemTheme.colors3.text.secondary,
-                    style = TangemTheme.typography3.caption.medium,
                 )
             }
         }

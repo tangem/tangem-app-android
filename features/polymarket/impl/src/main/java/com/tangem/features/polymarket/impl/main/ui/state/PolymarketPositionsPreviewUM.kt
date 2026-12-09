@@ -28,10 +28,4 @@ internal sealed interface PolymarketPositionsPreviewUM {
         val onRetry: () -> Unit,
         override val hasFinished: Boolean = false,
     ) : PolymarketPositionsPreviewUM
-
-    data class Row(
-        val state: PolymarketMyPredictionsRowUM,
-    ) : PolymarketPositionsPreviewUM {
-        override val hasFinished: Boolean = false
-    }
 }

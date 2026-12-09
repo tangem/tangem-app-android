@@ -255,6 +255,25 @@ internal class DefaultPolymarketPositionsRepositoryTest {
     }
 
     @Test
+    fun `GIVEN unauthorized wallet WHEN reading positions count THEN WalletNotAuthorized is returned`() = runTest {
+        // Arrange
+        @Suppress("UNCHECKED_CAST")
+        coEvery { api.getPositionsCount(any(), any()) } returns ApiResponse.Error(
+            ApiResponseError.HttpException(
+                code = ApiResponseError.HttpException.Code.FORBIDDEN,
+                message = "Forbidden",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
+        ) as ApiResponse<PolymarketPositionsCountResponse>
+
+        // Act
+        val result = repository.getPositionsCount(addresses)
+
+        // Assert
+        assertThat(result).isEqualTo(Either.Left(PolymarketPositionsError.WalletNotAuthorized))
+    }
+
+    @Test
     fun `GIVEN request cancellation WHEN reading a position THEN cancellation propagates`() = runTest {
         // Arrange
         val cancellation = CancellationException("Screen closed")

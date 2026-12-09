@@ -15,6 +15,7 @@ import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictions
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictionsRowUM.Subtitle
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictionsRowUM.Value
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsPreviewUM
+import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsSectionUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -88,8 +89,11 @@ internal class PolymarketPositionsPreviewModelTest {
         runCurrent()
 
         // Assert
-        assertThat(model.uiState.value)
-            .isEqualTo(PolymarketPositionsPreviewUM.Content(positions = persistentListOf(), isBalanceHidden = true))
+        assertThat(model.uiState.value).isEqualTo(
+            PolymarketPositionsSectionUM.Legacy(
+                PolymarketPositionsPreviewUM.Content(positions = persistentListOf(), isBalanceHidden = true),
+            ),
+        )
     }
 
     @Test
@@ -118,7 +122,7 @@ internal class PolymarketPositionsPreviewModelTest {
             model.onPause()
 
             // Assert
-            assertThat(model.uiState.value).isEqualTo(positions)
+            assertThat(model.uiState.value).isEqualTo(PolymarketPositionsSectionUM.Legacy(positions))
             verify(exactly = 1) { loader.resume(any(), USER_WALLET_ID, any()) }
             verify(exactly = 1) { loader.pause() }
         }
@@ -183,7 +187,7 @@ internal class PolymarketPositionsPreviewModelTest {
             model.onPause()
 
             // Assert
-            assertThat(model.uiState.value).isEqualTo(PolymarketPositionsPreviewUM.Row(loadedRow))
+            assertThat(model.uiState.value).isEqualTo(PolymarketPositionsSectionUM.Summary(loadedRow))
             verify(exactly = 1) { myPredictionsLoader.resume(any(), USER_WALLET_ID) }
             verify(exactly = 1) { myPredictionsLoader.pause() }
             verify(exactly = 0) { loader.resume(any(), any(), any()) }
@@ -206,7 +210,7 @@ internal class PolymarketPositionsPreviewModelTest {
 
         // Assert
         assertThat(model.uiState.value).isEqualTo(
-            PolymarketPositionsPreviewUM.Row(loadedRow.copy(isBalanceHidden = true)),
+            PolymarketPositionsSectionUM.Summary(loadedRow.copy(isBalanceHidden = true)),
         )
     }
 
@@ -223,6 +227,52 @@ internal class PolymarketPositionsPreviewModelTest {
         coVerify(exactly = 1) { myPredictionsLoader.refresh(any(), USER_WALLET_ID) }
         coVerify(exactly = 0) { loader.refresh(any(), any(), any()) }
     }
+
+    @Test
+    fun `GIVEN toggle starts off WHEN enabled before resume THEN switches to summary and pauses legacy loader`() =
+        runTest {
+            // Arrange
+            val loadedRow = PolymarketMyPredictionsRowUM(
+                subtitle = Subtitle.Counts(active = "3", resolved = null),
+                value = Value.Amount("$90.00"),
+            )
+            myPredictionsState.value = loadedRow
+            val model = createModel(testScope = this)
+            model.onResume()
+            clearMocks(loader, myPredictionsLoader, answers = false)
+
+            // Act
+            every { toggles.isPolymarketMainScreenEnabled } returns true
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value).isEqualTo(PolymarketPositionsSectionUM.Summary(loadedRow))
+            verify(exactly = 1) { loader.pause() }
+            verify(exactly = 1) { myPredictionsLoader.resume(any(), USER_WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN toggle starts on WHEN disabled before resume THEN switches to legacy and pauses summary loader`() =
+        runTest {
+            // Arrange
+            every { toggles.isPolymarketMainScreenEnabled } returns true
+            val legacyState = PolymarketPositionsPreviewUM.Content(positions = persistentListOf())
+            loaderState.value = legacyState
+            val model = createModel(testScope = this)
+            model.onResume()
+            clearMocks(loader, myPredictionsLoader, answers = false)
+
+            // Act
+            every { toggles.isPolymarketMainScreenEnabled } returns false
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value).isEqualTo(PolymarketPositionsSectionUM.Legacy(legacyState))
+            verify(exactly = 1) { myPredictionsLoader.pause() }
+            verify(exactly = 1) { loader.resume(any(), USER_WALLET_ID, any()) }
+        }
 
     private fun capturePositionClick(model: PolymarketPositionsPreviewModel): (PolymarketPosition.Open) -> Unit {
         val click = slot<(PolymarketPosition.Open) -> Unit>()

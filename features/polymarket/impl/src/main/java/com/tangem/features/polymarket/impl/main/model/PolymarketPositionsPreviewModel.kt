@@ -10,6 +10,7 @@ import com.tangem.domain.polymarket.model.PolymarketPositionsTab
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.main.PolymarketPositionsPreviewComponent
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsPreviewUM
+import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsSectionUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.positionresult.model.canOpenPositionResult
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -36,24 +37,26 @@ internal class PolymarketPositionsPreviewModel @Inject constructor(
 
     private val isCompactRowEnabled = MutableStateFlow(toggles.isPolymarketMainScreenEnabled)
 
-    val uiState: StateFlow<PolymarketPositionsPreviewUM> = combine(
+    val uiState: StateFlow<PolymarketPositionsSectionUM> = combine(
         flow = isCompactRowEnabled,
         flow2 = loader.state,
         flow3 = myPredictionsLoader.state,
         flow4 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
     ) { isCompact, previewState, rowState, isBalanceHidden ->
         when {
-            isCompact -> PolymarketPositionsPreviewUM.Row(rowState.copy(isBalanceHidden = isBalanceHidden))
-            previewState is PolymarketPositionsPreviewUM.Content -> previewState.copy(isBalanceHidden = isBalanceHidden)
-            else -> previewState
+            isCompact -> PolymarketPositionsSectionUM.Summary(rowState.copy(isBalanceHidden = isBalanceHidden))
+            previewState is PolymarketPositionsPreviewUM.Content -> PolymarketPositionsSectionUM.Legacy(
+                previewState.copy(isBalanceHidden = isBalanceHidden),
+            )
+            else -> PolymarketPositionsSectionUM.Legacy(previewState)
         }
     }.stateIn(
         scope = modelScope,
         started = SharingStarted.Eagerly,
         initialValue = if (isCompactRowEnabled.value) {
-            PolymarketPositionsPreviewUM.Row(myPredictionsLoader.state.value)
+            PolymarketPositionsSectionUM.Summary(myPredictionsLoader.state.value)
         } else {
-            loader.state.value
+            PolymarketPositionsSectionUM.Legacy(loader.state.value)
         },
     )
 
