@@ -30,6 +30,12 @@ sealed interface JointOperationCreateError {
      */
     data object NetworkStateMoved : JointOperationCreateError
 
+    /**
+     * The backend's treasury is no longer the one the operation refunds (`INVALID_REFUND_RECEIVER`), and the one
+     * rebuild-and-resign retry over the address read anew hit it again.
+     */
+    data object RefundReceiverMoved : JointOperationCreateError
+
     /** The token is already in the Yield Mode state the operation would bring it to */
     data object YieldStateReached : JointOperationCreateError
 

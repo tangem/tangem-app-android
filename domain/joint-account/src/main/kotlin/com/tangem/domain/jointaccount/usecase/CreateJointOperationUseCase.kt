@@ -10,6 +10,7 @@ import arrow.core.raise.ensureNotNull
 import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
+import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
@@ -51,6 +52,7 @@ class CreateJointOperationUseCase(
     private val blockaidGate: JointOperationBlockaidGate,
     private val ownerAddressResolver: JointOwnerAddressResolver,
     private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
+    private val refundReceiverProvider: JointRefundReceiverProvider,
 ) {
 
     /**
@@ -160,7 +162,7 @@ class CreateJointOperationUseCase(
             }
 
             signAndCreate(prepared = prepared).fold(
-                ifLeft = { error -> rebuildAfterNetworkMoved(prepared = prepared, error = error).bind() },
+                ifLeft = { error -> rebuildAfterStateMoved(prepared = prepared, error = error).bind() },
                 ifRight = {
                     // The operation exists on the backend, so a failed refresh must not fail the creation — the list
                     // catches up on the next fetch; only success is never reported before this read completes
@@ -171,11 +173,15 @@ class CreateJointOperationUseCase(
             )
         }
 
-    private suspend fun rebuildAfterNetworkMoved(
+    private suspend fun rebuildAfterStateMoved(
         prepared: PreparedJointOperation.Creation,
         error: JointOperationCreateError,
     ): Either<JointOperationCreateError, SubmitResult.Rebuilt> = either {
-        ensure(error is JointOperationCreateError.NetworkStateMoved && !prepared.isRebuilt) { error }
+        val isRefundReceiverMoved = error is JointOperationCreateError.RefundReceiverMoved
+        ensure(!prepared.isRebuilt && (isRefundReceiverMoved || error is JointOperationCreateError.NetworkStateMoved)) {
+            error
+        }
+        if (isRefundReceiverMoved) refundReceiverProvider.invalidate()
 
         val rebuilt = with(prepared) {
             checkBuildAndVerify(

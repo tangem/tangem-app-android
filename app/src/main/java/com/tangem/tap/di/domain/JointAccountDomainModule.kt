@@ -182,6 +182,7 @@ internal object JointAccountDomainModule {
         blockaidGate: JointOperationBlockaidGate,
         ownerAddressResolver: JointOwnerAddressResolver,
         supportedNetworksRepository: JointAccountSupportedNetworksRepository,
+        refundReceiverProvider: JointRefundReceiverProvider,
     ): CreateJointOperationUseCase {
         return CreateJointOperationUseCase(
             repository = repository,
@@ -196,6 +197,7 @@ internal object JointAccountDomainModule {
             blockaidGate = blockaidGate,
             ownerAddressResolver = ownerAddressResolver,
             supportedNetworksRepository = supportedNetworksRepository,
+            refundReceiverProvider = refundReceiverProvider,
         )
     }
 
