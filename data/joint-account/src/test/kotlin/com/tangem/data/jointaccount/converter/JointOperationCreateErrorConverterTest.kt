@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
+import com.tangem.domain.jointaccount.model.JointOperationCreateError.YieldStateMoved
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.logging.TangemLogger
@@ -42,6 +43,10 @@ internal class JointOperationCreateErrorConverterTest {
         val plainBadRequest = httpException(code = Code.BAD_REQUEST, errorBody = errorBody(code = "INVALID_BASE_GAS"))
         val unparsableBadRequest = httpException(code = Code.BAD_REQUEST, errorBody = "NONCE_MISMATCH")
         val notFound = httpException(code = Code.NOT_FOUND, errorBody = null)
+        val yieldCodeOutsideBadRequest = httpException(
+            code = Code.NOT_FOUND,
+            errorBody = errorBody(code = "YIELD_TOKEN_NOT_ACTIVE"),
+        )
 
         return listOf(
             ConvertModel(
@@ -63,6 +68,27 @@ internal class JointOperationCreateErrorConverterTest {
                 code = Code.BAD_REQUEST,
                 errorBody = errorBody(code = "GAS_PRICE_TOO_HIGH"),
                 expected = JointOperationCreateError.NetworkStateMoved,
+            ),
+            ConvertModel(
+                code = Code.BAD_REQUEST,
+                errorBody = errorBody(code = "YIELD_MODULE_ALREADY_DEPLOYED"),
+                expected = YieldStateMoved(reason = YieldStateMoved.Reason.MODULE_ALREADY_DEPLOYED),
+            ),
+            ConvertModel(
+                code = Code.BAD_REQUEST,
+                errorBody = errorBody(code = "YIELD_TOKEN_ALREADY_ACTIVE"),
+                expected = YieldStateMoved(reason = YieldStateMoved.Reason.TOKEN_ALREADY_ACTIVE),
+            ),
+            ConvertModel(
+                code = Code.BAD_REQUEST,
+                errorBody = errorBody(code = "YIELD_TOKEN_NOT_ACTIVE"),
+                expected = YieldStateMoved(reason = YieldStateMoved.Reason.TOKEN_NOT_ACTIVE),
+            ),
+            // A code is read only from a 400: another status with the same body is a plain failure
+            ConvertModel(
+                code = yieldCodeOutsideBadRequest.code,
+                errorBody = yieldCodeOutsideBadRequest.errorBody,
+                expected = JointOperationCreateError.Failed(cause = yieldCodeOutsideBadRequest),
             ),
             ConvertModel(
                 code = plainBadRequest.code,
@@ -99,6 +125,23 @@ internal class JointOperationCreateErrorConverterTest {
 
         // Assert
         assertThat(message.captured).contains("GAS_PRICE_TOO_LOW")
+        unmockkObject(TangemLogger)
+    }
+
+    @Test
+    fun `GIVEN a moved Yield Mode state WHEN convert THEN the reported code is logged`() {
+        // Arrange
+        mockkObject(TangemLogger)
+        val message = slot<String>()
+        every { TangemLogger.e(capture(message), any()) } just Runs
+
+        // Act
+        converter.convert(
+            httpException(code = Code.BAD_REQUEST, errorBody = errorBody(code = "YIELD_MODULE_ALREADY_DEPLOYED")),
+        )
+
+        // Assert
+        assertThat(message.captured).contains("YIELD_MODULE_ALREADY_DEPLOYED")
         unmockkObject(TangemLogger)
     }
 

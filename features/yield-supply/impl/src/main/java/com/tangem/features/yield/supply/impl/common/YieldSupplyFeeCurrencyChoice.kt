@@ -43,19 +43,13 @@ internal data class YieldSupplyFeeCurrencyChoice(
             feeTokenId = feeCurrencyId,
             nativeFee = nativeFee,
         )
-        return FeeSelectorParams.FeeSelectorDetailsParams(
-            state = FeeSelectorUM.Loading,
+        return createYieldSupplyFeeSelectorParams(
             userWalletId = userWalletId,
-            onLoadFeeExtended = { shownFee.right() },
-            onLoadFee = { nativeFee.right() },
+            shownFee = shownFee,
+            nativeFee = nativeFee,
             cryptoCurrencyStatus = cryptoCurrencyStatus,
-            feeCryptoCurrencyStatus = nativeFeeCurrencyStatus,
-            feeStateConfiguration = FeeSelectorParams.FeeStateConfiguration.None,
-            feeDisplaySource = FeeSelectorParams.FeeDisplaySource.Screen,
-            analyticsCategoryName = YieldSupplyAnalytics.CATEGORY,
-            analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.Earning,
+            nativeFeeCurrencyStatus = nativeFeeCurrencyStatus,
             callback = callback,
-            shouldShowOnlyTokenOption = true,
             hiddenFeeTokenId = hiddenFeeTokenId,
         )
     }
@@ -66,6 +60,35 @@ internal data class YieldSupplyFeeCurrencyChoice(
         return Fee.Common(amount = amount.copy(value = fees.sumOf { it.amount.value.orZero() }))
     }
 }
+
+/**
+ * The fee token list over a Yield Mode sheet: it offers currencies to pick and shows [shownFee] as their quote,
+ * next to [nativeFee] — what the coin of the network would pay
+ */
+@Suppress("LongParameterList")
+internal fun createYieldSupplyFeeSelectorParams(
+    userWalletId: UserWalletId,
+    shownFee: TransactionFeeExtended,
+    nativeFee: TransactionFee,
+    cryptoCurrencyStatus: CryptoCurrencyStatus,
+    nativeFeeCurrencyStatus: CryptoCurrencyStatus,
+    callback: FeeSelectorModelCallback,
+    hiddenFeeTokenId: CryptoCurrency.ID? = null,
+): FeeSelectorParams.FeeSelectorDetailsParams = FeeSelectorParams.FeeSelectorDetailsParams(
+    state = FeeSelectorUM.Loading,
+    userWalletId = userWalletId,
+    onLoadFeeExtended = { shownFee.right() },
+    onLoadFee = { nativeFee.right() },
+    cryptoCurrencyStatus = cryptoCurrencyStatus,
+    feeCryptoCurrencyStatus = nativeFeeCurrencyStatus,
+    feeStateConfiguration = FeeSelectorParams.FeeStateConfiguration.None,
+    feeDisplaySource = FeeSelectorParams.FeeDisplaySource.Screen,
+    analyticsCategoryName = YieldSupplyAnalytics.CATEGORY,
+    analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.Earning,
+    callback = callback,
+    shouldShowOnlyTokenOption = true,
+    hiddenFeeTokenId = hiddenFeeTokenId,
+)
 
 /**
  * As on iOS, a picked token that can't cover the fee gets the "not enough" banner and any other failure offers a

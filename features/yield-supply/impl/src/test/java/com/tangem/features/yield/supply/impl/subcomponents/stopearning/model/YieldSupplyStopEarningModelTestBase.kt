@@ -116,5 +116,6 @@ internal abstract class YieldSupplyStopEarningModelTestBase : YieldSupplyActionM
         ),
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         yieldSupplyTxHistoryUpdater = txHistoryUpdater,
+        jointRequestDelegate = jointRequestDelegate,
     )
 }

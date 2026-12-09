@@ -15,6 +15,7 @@ import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -83,6 +84,7 @@ internal class EarnFlowConverter @Inject constructor() {
             callbacks = screens.amountCallbacks,
             source = state.source,
             howItWorks = state.howItWorks,
+            isBalanceHidden = state.isBalanceHidden,
         )
     }
 
@@ -138,12 +140,14 @@ internal class EarnFlowConverter @Inject constructor() {
         callbacks: EarnAmountCallbacks,
         source: AccountTitleUM? = null,
         howItWorks: EarnHowItWorks? = product.howItWorks,
+        isBalanceHidden: Boolean = false,
     ): EarnAmountUM = EarnAmountUM(
         title = action.title(product.title),
         amountState = amountState.forEarnCard(
             balance = balance,
             status = status,
             source = source,
+            isBalanceHidden = isBalanceHidden,
             tokenName = if (action.isFromPosition) product.title else status?.currency?.symbol?.let(::stringReference),
         ),
         clickIntents = clickIntents,
@@ -317,6 +321,7 @@ internal class EarnFlowConverter @Inject constructor() {
         balance: BigDecimal?,
         status: CryptoCurrencyStatus?,
         source: AccountTitleUM?,
+        isBalanceHidden: Boolean,
         tokenName: TextReference?,
     ): AmountState {
         if (this !is AmountState.Data) return this
@@ -326,10 +331,13 @@ internal class EarnFlowConverter @Inject constructor() {
             availableBalanceCrypto = if (balance != null && status != null) {
                 resourceReference(
                     id = R.string.common_balance,
-                    formatArgs = wrappedList(balance.format { crypto(status.currency, ignoreSymbolPosition = true) }),
+                    formatArgs = wrappedList(
+                        balance.format { crypto(status.currency, ignoreSymbolPosition = true) }
+                            .orMaskWithStars(isBalanceHidden),
+                    ),
                 )
             } else {
-                availableBalanceCrypto
+                availableBalanceCrypto.orMaskWithStars(isBalanceHidden)
             },
             availableBalanceFiat = TextReference.EMPTY,
         )

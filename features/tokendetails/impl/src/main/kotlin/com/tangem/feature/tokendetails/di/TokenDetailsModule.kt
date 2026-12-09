@@ -4,6 +4,10 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.feature.tokendetails.DefaultTokenDetailsComponent
+import com.tangem.feature.tokendetails.offramp.usdaccount.DefaultUsdAccountSellFeatureToggles
+import com.tangem.feature.tokendetails.offramp.usdaccount.DefaultUsdAccountSellSupplier
+import com.tangem.feature.tokendetails.offramp.usdaccount.UsdAccountSellFeatureToggles
+import com.tangem.feature.tokendetails.offramp.usdaccount.UsdAccountSellSupplier
 import com.tangem.feature.tokendetails.presentation.DefaultExpressTransactionsComponent
 import com.tangem.feature.tokendetails.presentation.router.DefaultTokenDetailsRouter
 import com.tangem.feature.tokendetails.presentation.router.InnerTokenDetailsRouter
@@ -48,6 +52,12 @@ internal interface TokenDetailsModule {
     fun bindExpressTransactionsEventListener(
         impl: DefaultExpressTransactionsEventListener,
     ): ExpressTransactionsEventListener
+
+    @Binds
+    fun bindUsdAccountSellSupplier(impl: DefaultUsdAccountSellSupplier): UsdAccountSellSupplier
+
+    @Binds
+    fun bindUsdAccountSellFeatureToggles(impl: DefaultUsdAccountSellFeatureToggles): UsdAccountSellFeatureToggles
 }
 
 @Module

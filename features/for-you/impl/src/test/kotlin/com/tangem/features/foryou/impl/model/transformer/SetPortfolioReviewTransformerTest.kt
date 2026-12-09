@@ -7,16 +7,11 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.TotalFiatBalance
 import com.tangem.features.foryou.impl.components.state.MarketChartUM
-import com.tangem.features.foryou.impl.entity.EarnOpportunitiesUM
-import com.tangem.features.foryou.impl.entity.ForYouTokenListItemUM
-import com.tangem.features.foryou.impl.entity.ForYouUM
-import com.tangem.features.foryou.impl.entity.PortfolioReviewUM
-import com.tangem.features.foryou.impl.entity.asSingleForYouGroup
-import com.tangem.features.foryou.impl.entity.forYouPeriodPickerItems
+import com.tangem.features.foryou.impl.entity.*
 import com.tangem.features.foryou.impl.model.ForYouNotification
 import com.tangem.features.foryou.impl.model.ForYouSelectedPortfolio
-import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.foryou.impl.model.converter.earnOpportunities.createSelectedPortfolio
+import com.tangem.features.foryou.model.ForYouPeriod
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Nested
@@ -29,21 +24,37 @@ internal class SetPortfolioReviewTransformerTest {
     inner class Sections {
 
         @Test
-        fun `GIVEN pre-built section UMs WHEN transform THEN both are set on the state`() {
+        fun `GIVEN pre-built portfolio review WHEN transform THEN it is set on the state`() {
             // Arrange
             val portfolioReview = contentPortfolioReview()
-            val earnOpportunities = contentEarnOpportunities()
-            val transformer = createTransformer(
-                portfolioReviewUM = portfolioReview,
-                earnOpportunitiesUM = earnOpportunities,
-            )
+            val transformer = createTransformer(portfolioReviewUM = portfolioReview)
 
             // Act
             val result = transformer.transform(loadingState())
 
             // Assert
             assertThat(result.portfolioReviewUM).isEqualTo(portfolioReview)
-            assertThat(result.earnOpportunities).isEqualTo(earnOpportunities)
+        }
+
+        @Test
+        fun `GIVEN earn section and chip in state WHEN transform THEN both are left untouched`() {
+            // Arrange — the earn section follows a selection of its own
+            val earnPortfolioFilter = TangemFilterItemUM.Inactive(
+                id = "earn_portfolio_selector",
+                label = stringReference("All accounts"),
+                onClick = {},
+            )
+            val prevState = loadingState().copy(
+                earnOpportunities = contentEarnOpportunities(),
+                earnPortfolioFilter = earnPortfolioFilter,
+            )
+
+            // Act
+            val result = createTransformer().transform(prevState)
+
+            // Assert
+            assertThat(result.earnOpportunities).isEqualTo(prevState.earnOpportunities)
+            assertThat(result.earnPortfolioFilter).isEqualTo(earnPortfolioFilter)
         }
     }
 
@@ -51,20 +62,12 @@ internal class SetPortfolioReviewTransformerTest {
     inner class Expansion {
 
         @Test
-        fun `GIVEN expanded asset ids WHEN transform THEN expansion is re-applied to the converted sections`() {
+        fun `GIVEN expanded asset ids WHEN transform THEN expansion is re-applied to the converted section`() {
             // Arrange — converters always build items collapsed
             val portfolioReview = contentPortfolioReview().copy(
                 tokenList = persistentListOf(listItem(id = "btc"), listItem(id = "eth")),
             )
-            val earnOpportunities = contentEarnOpportunities().copy(
-                tokenList = persistentListOf(listItem(id = "account-1")).asSingleForYouGroup(),
-            )
-            val transformer = createTransformer(
-                portfolioReviewUM = portfolioReview,
-                earnOpportunitiesUM = earnOpportunities,
-                expandedPortfolioReviewAssetIds = setOf("btc"),
-                expandedEarnOpportunitiesAssetIds = setOf("account-1"),
-            )
+            val transformer = createTransformer(portfolioReviewUM = portfolioReview, expandedAssetIds = setOf("btc"))
 
             // Act
             val result = transformer.transform(loadingState())
@@ -74,8 +77,6 @@ internal class SetPortfolioReviewTransformerTest {
             assertThat(portfolioItems.map { it.tokenRowUM.id to it.isExpanded })
                 .containsExactly("btc" to true, "eth" to false)
                 .inOrder()
-            val earnItems = (result.earnOpportunities as EarnOpportunitiesUM.Content).tokenList.flatMap { it.items }
-            assertThat(earnItems.single().isExpanded).isTrue()
         }
 
         @Test
@@ -84,10 +85,7 @@ internal class SetPortfolioReviewTransformerTest {
             val portfolioReview = contentPortfolioReview().copy(
                 tokenList = persistentListOf(listItem(id = "other", isExpandable = false)),
             )
-            val transformer = createTransformer(
-                portfolioReviewUM = portfolioReview,
-                expandedPortfolioReviewAssetIds = setOf("other"),
-            )
+            val transformer = createTransformer(portfolioReviewUM = portfolioReview, expandedAssetIds = setOf("other"))
 
             // Act
             val result = transformer.transform(loadingState())
@@ -99,7 +97,7 @@ internal class SetPortfolioReviewTransformerTest {
 
         @Test
         fun `GIVEN expanded set changes after construction WHEN transform THEN the latest value is applied`() {
-            // The providers must be read at transform time, not captured at construction — otherwise an
+            // The provider must be read at transform time, not captured at construction — otherwise an
             // expand click landing after the transformer is built but before it runs would be lost.
             // Arrange
             val portfolioReview = contentPortfolioReview().copy(
@@ -109,12 +107,9 @@ internal class SetPortfolioReviewTransformerTest {
             val transformer = SetPortfolioReviewTransformer(
                 selectedPortfolio = createSelectedPortfolio(),
                 portfolioReviewUM = portfolioReview,
-                earnOpportunitiesUM = contentEarnOpportunities(),
                 portfolioFilter = loadingPortfolioFilter(),
-                expandedPortfolioReviewAssetIds = { expandedIds },
-                expandedEarnOpportunitiesAssetIds = { emptySet() },
+                expandedAssetIds = { expandedIds },
             )
-            // Change what the provider returns after the transformer already exists
             expandedIds = setOf("btc")
 
             // Act
@@ -127,23 +122,22 @@ internal class SetPortfolioReviewTransformerTest {
     }
 
     @Nested
-    inner class PeriodPicker {
+    inner class PeriodFilter {
 
         @Test
-        fun `GIVEN previous state is Content WHEN transform THEN user's picker selection is carried over`() {
-            // Arrange — the user has already switched to the "Week" segment
-            val pickerWithSelection = forYouPeriodPickerItems(selected = ForYouPeriod.Week, onClick = {})
+        fun `GIVEN previous state is Content WHEN transform THEN user's period selection is carried over`() {
+            // Arrange — the user has already switched to "Week"
+            val periodFilter = forYouPeriodFilter(selected = ForYouPeriod.Week, onClick = {})
             val prevState = loadingState().copy(
                 portfolioReviewUM = contentPortfolioReview(),
-                periodPickerUM = pickerWithSelection,
+                periodFilter = periodFilter,
             )
-            val transformer = createTransformer()
 
             // Act
-            val result = transformer.transform(prevState)
+            val result = createTransformer().transform(prevState)
 
             // Assert — a balance refresh must not reset the selection back to Day
-            assertThat(result.periodPickerUM).isEqualTo(pickerWithSelection)
+            assertThat(result.periodFilter).isEqualTo(periodFilter)
         }
     }
 
@@ -227,21 +221,16 @@ internal class SetPortfolioReviewTransformerTest {
     private fun createTransformer(
         selectedPortfolio: ForYouSelectedPortfolio = createSelectedPortfolio(),
         portfolioReviewUM: PortfolioReviewUM = contentPortfolioReview(),
-        earnOpportunitiesUM: EarnOpportunitiesUM = contentEarnOpportunities(),
         portfolioFilter: TangemFilterItemUM = loadingPortfolioFilter(),
-        expandedPortfolioReviewAssetIds: Set<String> = emptySet(),
-        expandedEarnOpportunitiesAssetIds: Set<String> = emptySet(),
+        expandedAssetIds: Set<String> = emptySet(),
     ) = SetPortfolioReviewTransformer(
         selectedPortfolio = selectedPortfolio,
         portfolioReviewUM = portfolioReviewUM,
-        earnOpportunitiesUM = earnOpportunitiesUM,
         portfolioFilter = portfolioFilter,
-        expandedPortfolioReviewAssetIds = { expandedPortfolioReviewAssetIds },
-        expandedEarnOpportunitiesAssetIds = { expandedEarnOpportunitiesAssetIds },
+        expandedAssetIds = { expandedAssetIds },
     )
 
-    private fun loadingPortfolioFilter(): TangemFilterItemUM =
-        TangemFilterItemUM.Loading(id = "portfolio_selector")
+    private fun loadingPortfolioFilter(): TangemFilterItemUM = TangemFilterItemUM.Loading(id = "portfolio_selector")
 
     private fun contentPortfolioReview(): PortfolioReviewUM.Content = PortfolioReviewUM.Content(
         tokenList = persistentListOf(),
@@ -262,10 +251,7 @@ internal class SetPortfolioReviewTransformerTest {
         donutText = stringReference("No data"),
     )
 
-    private fun listItem(
-        id: String,
-        isExpandable: Boolean = true,
-    ): ForYouTokenListItemUM = ForYouTokenListItemUM(
+    private fun listItem(id: String, isExpandable: Boolean = true): ForYouTokenListItemUM = ForYouTokenListItemUM(
         tokenRowUM = TangemTokenRowUM.Content(
             id = id,
             headIconUM = mockk(relaxed = true),
@@ -292,7 +278,10 @@ internal class SetPortfolioReviewTransformerTest {
         ),
         earnOpportunities = EarnOpportunitiesUM.Loading(tokenList = persistentListOf()),
         notifications = persistentListOf(),
-        periodPickerUM = persistentListOf(),
+        periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+        periodFilter = forYouPeriodFilter(selected = ForYouPeriod.Day, onClick = {}),
         portfolioFilter = loadingPortfolioFilter(),
+        earnPortfolioFilter = TangemFilterItemUM.Loading(id = "earn_portfolio_selector"),
+        isRedesignEnabled = true,
     )
 }

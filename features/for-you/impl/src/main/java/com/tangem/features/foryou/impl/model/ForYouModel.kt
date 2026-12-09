@@ -12,10 +12,12 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.message.modalMessage
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.model.AccountCryptoCurrencyStatus
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
@@ -68,6 +70,7 @@ import com.tangem.features.foryou.impl.model.converter.portfolioReview.ForYouSel
 import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTransformer
 import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTransformer.Section.EarnOpportunities
 import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTransformer.Section.PortfolioReview
+import com.tangem.features.foryou.impl.model.transformer.SetEarnOpportunitiesTransformer
 import com.tangem.features.foryou.impl.model.transformer.SetPortfolioReviewTransformer
 import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import com.tangem.features.foryou.model.ForYouPeriod
@@ -78,7 +81,6 @@ import com.tangem.pagination.BatchAction
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import com.tangem.utils.coroutines.combine7
 import com.tangem.utils.transformer.Transformer
 import com.tangem.utils.transformer.update
 import kotlinx.collections.immutable.persistentListOf
@@ -86,6 +88,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.util.concurrent.ConcurrentHashMap
+import java.math.BigDecimal
 import javax.inject.Inject
 
 @Stable
@@ -109,6 +112,8 @@ internal class ForYouModel @Inject constructor(
     private val portfolioFetcherFactory: PortfolioFetcher.Factory,
     private val portfolioSelectorBridgeFactory: PortfolioSelectorBridge.Factory,
     val portfolioSelectorController: PortfolioSelectorController,
+    val earnPortfolioSelectorController: PortfolioSelectorController,
+    private val uiMessageSender: UiMessageSender,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val walletHeaderConverter: ForYouWalletHeaderConverter,
     private val analyticsEventHandler: AnalyticsEventHandler,
@@ -149,19 +154,25 @@ internal class ForYouModel @Inject constructor(
             replay = 1,
         )
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val selectedPortfolio: Flow<ForYouSelectedPortfolio> =
-        portfolioSelectorController
-            .selectedAccounts
-            .distinctUntilChanged()
-            .flatMapLatest { selectedAccounts ->
-                val converter = ForYouSelectedPortfolioConverter(selectedAccounts)
-                availableAccountStatuses.map(converter::convert)
-            }
+    @RemoveWithToggle("AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED")
+    private val isRedesignEnabled = forYouFeatureToggles.isEarnOpportunitiesChartEnabled
+
+    @RemoveWithToggle("AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED")
+    private val earnSelectionController: PortfolioSelectorController =
+        if (isRedesignEnabled) earnPortfolioSelectorController else portfolioSelectorController
+
+    private val selectedPortfolio: Flow<ForYouSelectedPortfolio> = selectedPortfolioOf(portfolioSelectorController)
+    private val earnSelectedPortfolio: Flow<ForYouSelectedPortfolio> = selectedPortfolioOf(earnSelectionController)
 
     private val portfolioFilterConverter = ForYouPortfolioFilterConverter(
         onClick = ::onSelectPortfolioClick,
-        onClearClick = ::onClearPortfolioSelectionClick,
+        onClearClick = { resetSelection(portfolioSelectorController) },
+    )
+
+    private val earnPortfolioFilterConverter = ForYouPortfolioFilterConverter(
+        onClick = ::onSelectEarnPortfolioClick,
+        onClearClick = { resetSelection(earnPortfolioSelectorController) },
+        id = ForYouPortfolioFilterConverter.EARN_ID,
     )
 
     private val expandedPortfolioReviewAssetIds = MutableStateFlow<Set<String>>(value = emptySet())
@@ -187,6 +198,7 @@ internal class ForYouModel @Inject constructor(
                 notifications = persistentListOf(),
                 periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = ::onPeriodClick),
                 periodDropdown = periodDropdownOrNull(selected = ForYouPeriod.Day),
+                periodFilter = forYouPeriodFilter(selected = ForYouPeriod.Day, onClick = ::onPeriodClick),
                 earnOpportunities = EarnOpportunitiesUM.Loading(
                     tokenList = buildList<ForYouTokenListItemUM> {
                         repeat(5) { index ->
@@ -205,6 +217,8 @@ internal class ForYouModel @Inject constructor(
                     }.toPersistentList().asSingleForYouGroup(),
                 ),
                 portfolioFilter = TangemFilterItemUM.Loading(id = ForYouPortfolioFilterConverter.ID),
+                earnPortfolioFilter = null,
+                isRedesignEnabled = isRedesignEnabled,
                 portfolioReviewUM = PortfolioReviewUM.Loading(
                     marketChartUM = MarketChartUM.NoData(
                         title = resourceReference(R.string.market_chart_can_not_load_data),
@@ -232,104 +246,150 @@ internal class ForYouModel @Inject constructor(
     init {
         analyticsEventHandler.send(ForYouAnalyticsEvent.ScreenOpened)
 
-        initDefaultPortfolioSelection()
-        closeSelectorOnSelectionApplied()
+        initDefaultPortfolioSelection(portfolioSelectorController)
+        closeSelectorOnSelectionApplied(portfolioSelectorController) {
+            analyticsEventHandler.send(ForYouAnalyticsEvent.ApplySelected)
+        }
+        if (isRedesignEnabled) {
+            initDefaultPortfolioSelection(earnPortfolioSelectorController)
+            closeSelectorOnSelectionApplied(earnPortfolioSelectorController)
+        }
         createCoinIndicatorsFetchFlow().launchIn(modelScope)
         createTopAssetsIndicatorsFetchFlow().launchIn(modelScope)
         createOtherAssetsIndicatorsFetchFlow().launchIn(modelScope)
 
-        // Expand/collapse clicks bypass the conversion pipeline below: they only patch isExpanded on the
+        // Expand/collapse clicks bypass the conversion pipelines below: they only patch isExpanded on the
         // affected item in the current state, so unaffected rows keep their instances and skip recomposition.
         expandedPortfolioReviewAssetIds.updateStateOnEach { ApplyExpandedAssetsTransformer(it, PortfolioReview) }
         expandedEarnOpportunitiesAssetIds.updateStateOnEach { ApplyExpandedAssetsTransformer(it, EarnOpportunities) }
 
-        combine7(
-            flow1 = selectedPortfolio,
-            flow2 = combine(yieldSupplyApyFlowUseCase(), createEarnOverviewsFlow(), ::Pair),
-            flow3 = createTopEarnTokensFlow(),
-            flow4 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
-            flow5 = combine(
-                userWalletsListRepository.userWallets,
-                userWalletsListRepository.selectedUserWallet,
-            ) { allWallets, selectedUserWallet ->
-                val wallets = allWallets.orEmpty()
-                // Build headers here, not in the combine below: they only depend on the wallets list, and
-                // GetWalletIconUseCase does a runBlocking repo read — don't run it on every unrelated emission.
-                val walletHeaders = wallets.associate { it.walletId to walletHeaderConverter.convert(it) }
-                selectedUserWallet to walletHeaders
-            },
-            flow6 = combine(getCoinIndicatorsUpdatesUseCase(), loadingIndicatorSymbols, ::Pair),
-            flow7 = selectedPeriod,
-        ) { selectedPortfolio, yieldAndEarn, topEarnTokens, isBalanceHidden, wallets, indicatorsState, selectedPeriod ->
-            val (selectedUserWallet, walletHeaders) = wallets
-            val (yieldAvailability, earnOverviews) = yieldAndEarn
-            val (indicators, loadingSymbols) = indicatorsState
+        val isBalanceHiddenFlow = getBalanceHidingSettingsUseCase.isBalanceHidden()
+        createPortfolioReviewFlow(isBalanceHiddenFlow).launchIn(modelScope)
+        createEarnOpportunitiesFlow(
+            yieldSupplyApyFlow = yieldSupplyApyFlowUseCase(),
+            isBalanceHiddenFlow = isBalanceHiddenFlow,
+        ).launchIn(modelScope)
+    }
 
-            val stakingAvailability = selectedPortfolio.accountCryptoCurrencyStatuses
-                .groupBy { it.account.userWalletId }
-                .flatMap { (userWalletId, statuses) ->
-                    stakingAvailabilityListUseCase.invokeSync(
-                        userWalletId = userWalletId,
-                        cryptoCurrencyList = statuses.map { it.status.currency },
-                    ).entries
-                }
-                .associate { it.key to it.value }
+    private fun createPortfolioReviewFlow(isBalanceHiddenFlow: Flow<Boolean>): Flow<Unit> = combine(
+        flow = selectedPortfolio,
+        flow2 = isBalanceHiddenFlow,
+        flow3 = userWalletsListRepository.selectedUserWallet,
+        flow4 = combine(getCoinIndicatorsUpdatesUseCase(), loadingIndicatorSymbols, ::Pair),
+        flow5 = selectedPeriod,
+    ) { selectedPortfolio, isBalanceHidden, selectedUserWallet, indicatorsState, selectedPeriod ->
+        val (indicators, loadingSymbols) = indicatorsState
+        val isDropdownEnabled = isPeriodDropdownEnabled
+        val portfolioReviewUM = ForYouPortfolioReviewConverter(
+            appCurrency = selectedAppCurrencyFlow.value,
+            expandClick = ::onExpandPortfolioReviewClick,
+            onTokenClick = ::onPortfolioReviewTokenClick,
+            onAddFundsClick = ::onAddFundsClick,
+            onDiagramTap = ::onDiagramTap,
+            selectedWalletId = selectedUserWallet?.walletId,
+            coinIndicators = indicators,
+            timeframe = selectedPeriod.timeframe,
+            isBalanceHidden = isBalanceHidden,
+            isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
+            isOtherExpandable = isDropdownEnabled,
+            loadingIndicatorSymbols = loadingSymbols,
+        ).convert(selectedPortfolio)
 
-            val isDropdownEnabled = isPeriodDropdownEnabled
-            val portfolioReviewUM = ForYouPortfolioReviewConverter(
-                appCurrency = selectedAppCurrencyFlow.value,
-                expandClick = ::onExpandPortfolioReviewClick,
-                onTokenClick = ::onPortfolioReviewTokenClick,
-                onAddFundsClick = ::onAddFundsClick,
-                onDiagramTap = ::onDiagramTap,
-                selectedWalletId = selectedUserWallet?.walletId,
-                coinIndicators = indicators,
-                timeframe = selectedPeriod.timeframe,
-                isBalanceHidden = isBalanceHidden,
-                isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
-                isOtherExpandable = isDropdownEnabled,
-                loadingIndicatorSymbols = loadingSymbols,
-            ).convert(selectedPortfolio)
-
-            otherAssetSymbols.value = if (isDropdownEnabled) {
-                selectedPortfolio.accountCryptoCurrencyStatuses.otherAssetSymbols()
-            } else {
-                emptySet()
-            }
-
-            val earnOpportunitiesUM = ForYouEarnOpportunitiesConverter(
-                appCurrency = selectedAppCurrencyFlow.value,
-                isAccountsModeEnabled = isAccountsModeEnabledUseCase.invokeSync(),
-                yieldSupplyAvailability = yieldAvailability,
-                yieldStakingAvailability = stakingAvailability,
-                earnOverviews = earnOverviews,
-                topEarnTokens = topEarnTokens,
-                expandClick = ::onExpandEarnOpportunitiesClick,
-                onTokenClick = ::onEarnOpportunitiesTokenClick,
-                onAllEarnTokensClick = ::onAllEarnTokensClick,
-                walletHeaders = walletHeaders,
-                isBalanceHidden = isBalanceHidden,
-            ).convert(selectedPortfolio)
-
-            val setPortfolioReview = SetPortfolioReviewTransformer(
-                selectedPortfolio = selectedPortfolio,
-                portfolioReviewUM = portfolioReviewUM,
-                earnOpportunitiesUM = earnOpportunitiesUM,
-                portfolioFilter = portfolioFilterConverter.convert(selectedPortfolio),
-                expandedPortfolioReviewAssetIds = expandedPortfolioReviewAssetIds::value,
-                expandedEarnOpportunitiesAssetIds = expandedEarnOpportunitiesAssetIds::value,
-            )
-            uiState.update { state ->
-                setPortfolioReview.transform(state)
-                    .copy(periodDropdown = periodDropdownOrNull(selected = selectedPeriod))
-            }
+        otherAssetSymbols.value = if (isDropdownEnabled) {
+            selectedPortfolio.accountCryptoCurrencyStatuses.otherAssetSymbols()
+        } else {
+            emptySet()
         }
-            .flowOn(dispatchers.default)
-            .launchIn(modelScope)
+
+        val setPortfolioReview = SetPortfolioReviewTransformer(
+            selectedPortfolio = selectedPortfolio,
+            portfolioReviewUM = portfolioReviewUM,
+            portfolioFilter = portfolioFilterConverter.convert(selectedPortfolio),
+            expandedAssetIds = expandedPortfolioReviewAssetIds::value,
+        )
+        uiState.update { state ->
+            setPortfolioReview.transform(state)
+                .copy(periodDropdown = periodDropdownOrNull(selected = selectedPeriod))
+        }
+    }.flowOn(dispatchers.default)
+
+    private fun createEarnOpportunitiesFlow(
+        yieldSupplyApyFlow: Flow<Map<String, BigDecimal>>,
+        isBalanceHiddenFlow: Flow<Boolean>,
+    ): Flow<Unit> = combine(
+        flow = earnSelectedPortfolio,
+        flow2 = combine(yieldSupplyApyFlow, createEarnOverviewsFlow(), ::Pair),
+        flow3 = createTopEarnTokensFlow(),
+        flow4 = isBalanceHiddenFlow,
+        // Build headers here, not in the combine body: they only depend on the wallets list, and
+        // GetWalletIconUseCase does a runBlocking repo read — don't run it on every unrelated emission.
+        flow5 = userWalletsListRepository.userWallets.map { wallets ->
+            wallets.orEmpty().associate { it.walletId to walletHeaderConverter.convert(it) }
+        },
+    ) { selectedPortfolio, yieldAndEarn, topEarnTokens, isBalanceHidden, walletHeaders ->
+        val (yieldAvailability, earnOverviews) = yieldAndEarn
+
+        val stakingAvailability = selectedPortfolio.accountCryptoCurrencyStatuses
+            .groupBy { it.account.userWalletId }
+            .flatMap { (userWalletId, statuses) ->
+                stakingAvailabilityListUseCase.invokeSync(
+                    userWalletId = userWalletId,
+                    cryptoCurrencyList = statuses.map { it.status.currency },
+                ).entries
+            }
+            .associate { it.key to it.value }
+
+        val earnOpportunitiesUM = ForYouEarnOpportunitiesConverter(
+            appCurrency = selectedAppCurrencyFlow.value,
+            isAccountsModeEnabled = isAccountsModeEnabledUseCase.invokeSync(),
+            yieldSupplyAvailability = yieldAvailability,
+            yieldStakingAvailability = stakingAvailability,
+            earnOverviews = earnOverviews,
+            topEarnTokens = topEarnTokens,
+            expandClick = ::onExpandEarnOpportunitiesClick,
+            onTokenClick = ::onEarnOpportunitiesTokenClick,
+            onAllEarnTokensClick = ::onAllEarnTokensClick,
+            onMaxPotentialRewardsInfoClick = ::onMaxPotentialRewardsInfoClick,
+            isRewardsChartEnabled = isRedesignEnabled,
+            walletHeaders = walletHeaders,
+            isBalanceHidden = isBalanceHidden,
+        ).convert(selectedPortfolio)
+
+        uiState.update(
+            SetEarnOpportunitiesTransformer(
+                earnOpportunitiesUM = earnOpportunitiesUM,
+                portfolioFilter = earnPortfolioFilterConverter.convert(selectedPortfolio)
+                    .takeIf { isEarnPortfolioFilterVisible(earnOpportunitiesUM, selectedPortfolio) },
+                expandedAssetIds = expandedEarnOpportunitiesAssetIds::value,
+            ),
+        )
+    }.flowOn(dispatchers.default)
+
+    /**
+     * The chip is shown with the rewards chart. Without the chart it is hidden only while every account is selected:
+     * a narrowed selection can itself be the reason the chart is gone, and hiding the chip would leave no way back.
+     */
+    private fun isEarnPortfolioFilterVisible(
+        earnOpportunitiesUM: EarnOpportunitiesUM,
+        selectedPortfolio: ForYouSelectedPortfolio,
+    ): Boolean {
+        if (!isRedesignEnabled) return false
+        val hasRewardsChart = (earnOpportunitiesUM as? EarnOpportunitiesUM.Content)?.rewardsChart != null
+        val isAllAccountsSelected = selectedPortfolio.selectedAccounts.size == selectedPortfolio.totalAccountsCount
+        return hasRewardsChart || !isAllAccountsSelected
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun createEarnOverviewsFlow(): Flow<Map<UserWalletId, EarnOverviews>> = portfolioSelectorController
+    private fun selectedPortfolioOf(controller: PortfolioSelectorController): Flow<ForYouSelectedPortfolio> =
+        controller.selectedAccounts
+            .distinctUntilChanged()
+            .flatMapLatest { selectedAccounts ->
+                val converter = ForYouSelectedPortfolioConverter(selectedAccounts)
+                availableAccountStatuses.map(converter::convert)
+            }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun createEarnOverviewsFlow(): Flow<Map<UserWalletId, EarnOverviews>> = earnSelectionController
         .selectedAccounts
         .map { accountIds -> accountIds.mapTo(mutableSetOf()) { it.userWalletId } }
         .distinctUntilChanged()
@@ -341,24 +401,24 @@ internal class ForYouModel @Inject constructor(
             ) { overviews -> overviews.toMap() }
         }
 
-    private fun closeSelectorOnSelectionApplied() {
-        portfolioSelectorController.selectedAccounts
+    private fun closeSelectorOnSelectionApplied(controller: PortfolioSelectorController, onApplied: () -> Unit = {}) {
+        controller.selectedAccounts
             .onEach {
                 bottomSheetNavigation.dismiss { isSuccess ->
-                    if (isSuccess) analyticsEventHandler.send(ForYouAnalyticsEvent.ApplySelected)
+                    if (isSuccess) onApplied()
                 }
             }
             .launchIn(modelScope)
     }
 
-    private fun initDefaultPortfolioSelection() {
+    private fun initDefaultPortfolioSelection(controller: PortfolioSelectorController) {
         modelScope.launch {
             val accountList = availableAccountStatuses
                 .firstOrNull { it.availableAccountIds().isNotEmpty() }
                 ?: return@launch
 
-            if (portfolioSelectorController.selectedAccountsSync.isEmpty()) {
-                portfolioSelectorController.selectAccount(accountList.availableAccountIds())
+            if (controller.selectedAccountsSync.isEmpty()) {
+                controller.selectAccount(accountList.availableAccountIds())
             }
         }
     }
@@ -366,6 +426,21 @@ internal class ForYouModel @Inject constructor(
     private fun onSelectPortfolioClick() {
         analyticsEventHandler.send(ForYouAnalyticsEvent.AccountFilterOpened)
         bottomSheetNavigation.activate(ForYouBottomSheetConfig.PortfolioSelector)
+    }
+
+    private fun onSelectEarnPortfolioClick() {
+        bottomSheetNavigation.activate(ForYouBottomSheetConfig.EarnPortfolioSelector)
+    }
+
+    private fun onMaxPotentialRewardsInfoClick() {
+        uiMessageSender.send(
+            modalMessage {
+                title = resourceReference(R.string.for_you_earn_opportunities_max_rewards_title)
+                informer {
+                    text = resourceReference(R.string.for_you_earn_opportunities_max_rewards_info)
+                }
+            },
+        )
     }
 
     private fun onAllEarnTokensClick() {
@@ -378,16 +453,16 @@ internal class ForYouModel @Inject constructor(
     }
 
     /**
-     * Clears the portfolio filter by re-selecting every available account — the same selection
+     * Clears a section's account filter by re-selecting every available account — the same selection
      * [initDefaultPortfolioSelection] applies on the first launch.
      */
-    private fun onClearPortfolioSelectionClick() {
+    private fun resetSelection(controller: PortfolioSelectorController) {
         modelScope.launch {
             val accountList = availableAccountStatuses
                 .firstOrNull { it.availableAccountIds().isNotEmpty() }
                 ?: return@launch
 
-            portfolioSelectorController.selectAccount(accountList.availableAccountIds())
+            controller.selectAccount(accountList.availableAccountIds())
         }
     }
 
@@ -661,6 +736,7 @@ internal class ForYouModel @Inject constructor(
             state.copy(
                 periodPickerUM = state.periodPickerUM.withSelected(period),
                 periodDropdown = periodDropdownOrNull(selected = period),
+                periodFilter = forYouPeriodFilter(period, ::onPeriodClick),
             )
         }
         selectedPeriod.value = period

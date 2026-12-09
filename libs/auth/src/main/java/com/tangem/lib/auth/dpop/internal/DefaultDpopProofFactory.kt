@@ -7,6 +7,7 @@ import arrow.core.Some
 import com.tangem.lib.auth.devicekey.DeviceKeyManager
 import com.tangem.lib.auth.dpop.DpopProofFactory
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
@@ -27,54 +28,63 @@ internal class DefaultDpopProofFactory(
 
     override suspend fun create(httpMethod: String, httpUri: String, accessToken: String?): Option<String> =
         withContext(dispatchers.default) {
-            val publicKey = deviceKeyManager.getPublicKeyRawPoint().getOrNull()
-
-            if (publicKey == null) {
-                TangemLogger.e("DPoP proof skipped: device key unavailable")
-                return@withContext None
-            }
-
-            // getPublicKeyRawPoint() guarantees an uncompressed P-256 point
-            // (0x04 || X(32) || Y(32)) — see DefaultDeviceKeyManager.getPublicKeyRawPointBytes.
-            val x = publicKey.copyOfRange(fromIndex = 1, toIndex = 1 + COORDINATE_SIZE)
-            val y = publicKey.copyOfRange(fromIndex = 1 + COORDINATE_SIZE, toIndex = 1 + 2 * COORDINATE_SIZE)
-
-            val header: JsonObject = buildJsonObject {
-                put("alg", ES256_ALG)
-                put("typ", DPOP_TYP)
-                putJsonObject("jwk") {
-                    put("kty", EC_KTY)
-                    put("crv", P256_CRV)
-                    put("x", x.base64UrlNoPad())
-                    put("y", y.base64UrlNoPad())
+            runSuspendCatching {
+                deviceKeyManager.withKey { key ->
+                    val signingInput = buildSigningInput(
+                        publicKey = key.getPublicKeyRawPoint(),
+                        httpMethod = httpMethod,
+                        httpUri = httpUri,
+                        accessToken = accessToken,
+                    )
+                    val signature = key.sign(signingInput.toByteArray(Charsets.US_ASCII))
+                    "$signingInput.${signature.base64UrlNoPad()}"
                 }
-            }
-
-            val claims: JsonObject = buildJsonObject {
-                put("jti", UUID.randomUUID().toString())
-                put("iat", clock.now().epochSeconds)
-                put("htm", httpMethod.uppercase())
-                put("htu", stripQueryAndFragment(httpUri))
-                if (accessToken != null) {
-                    put("ath", sha256(accessToken.toByteArray(Charsets.US_ASCII)).base64UrlNoPad())
-                }
-            }
-
-            val signingInput = json.encodeToString(JsonObject.serializer(), header)
-                .toByteArray(Charsets.UTF_8).base64UrlNoPad() +
-                "." +
-                json.encodeToString(JsonObject.serializer(), claims)
-                    .toByteArray(Charsets.UTF_8).base64UrlNoPad()
-
-            val signature = try {
-                deviceKeyManager.sign(signingInput.toByteArray(Charsets.US_ASCII))
-            } catch (e: Exception) {
-                TangemLogger.e("Failed to sign DPoP proof", e)
-                return@withContext None
-            }
-
-            Some("$signingInput.${signature.base64UrlNoPad()}")
+            }.fold(
+                onSuccess = { proof -> Some(proof) },
+                onFailure = { e ->
+                    TangemLogger.e("DPoP proof skipped", e)
+                    None
+                },
+            )
         }
+
+    private fun buildSigningInput(
+        publicKey: ByteArray,
+        httpMethod: String,
+        httpUri: String,
+        accessToken: String?,
+    ): String {
+        // DeviceKey.getPublicKeyRawPoint() guarantees an uncompressed P-256 point (0x04 || X(32) || Y(32))
+        val x = publicKey.copyOfRange(fromIndex = 1, toIndex = 1 + COORDINATE_SIZE)
+        val y = publicKey.copyOfRange(fromIndex = 1 + COORDINATE_SIZE, toIndex = 1 + 2 * COORDINATE_SIZE)
+
+        val header: JsonObject = buildJsonObject {
+            put("alg", ES256_ALG)
+            put("typ", DPOP_TYP)
+            putJsonObject("jwk") {
+                put("kty", EC_KTY)
+                put("crv", P256_CRV)
+                put("x", x.base64UrlNoPad())
+                put("y", y.base64UrlNoPad())
+            }
+        }
+
+        val claims: JsonObject = buildJsonObject {
+            put("jti", UUID.randomUUID().toString())
+            put("iat", clock.now().epochSeconds)
+            put("htm", httpMethod.uppercase())
+            put("htu", stripQueryAndFragment(httpUri))
+            if (accessToken != null) {
+                put("ath", sha256(accessToken.toByteArray(Charsets.US_ASCII)).base64UrlNoPad())
+            }
+        }
+
+        return json.encodeToString(JsonObject.serializer(), header)
+            .toByteArray(Charsets.UTF_8).base64UrlNoPad() +
+            "." +
+            json.encodeToString(JsonObject.serializer(), claims)
+                .toByteArray(Charsets.UTF_8).base64UrlNoPad()
+    }
 
     private fun sha256(bytes: ByteArray): ByteArray {
         return MessageDigest.getInstance(SHA_256).digest(bytes)

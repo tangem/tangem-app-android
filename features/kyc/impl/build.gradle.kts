@@ -25,7 +25,6 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.error)
     implementation(projects.core.local)
     implementation(projects.core.ui)

@@ -61,3 +61,18 @@ private fun ForYouPeriod.dropdownTitle(): TextReference = resourceReference(
 
 // TODO localise ([REDACTED_TASK_KEY])
 private const val PERIOD_FILTER_NAME = "Period, "
+
+internal fun forYouPeriodFilter(selected: ForYouPeriod, onClick: (ForYouPeriod) -> Unit): ForYouPeriodFilterUM =
+    ForYouPeriodFilterUM(
+        selected = selected.title,
+        options = TangemMenu.UiState(
+            entries = ForYouPeriod.entries.map { period ->
+                TangemMenu.UiState.Item(
+                    label = period.title,
+                    isSelected = period == selected,
+                    onClick = { onClick(period) },
+                )
+            }.toImmutableList(),
+            isSelectable = true,
+        ),
+    )

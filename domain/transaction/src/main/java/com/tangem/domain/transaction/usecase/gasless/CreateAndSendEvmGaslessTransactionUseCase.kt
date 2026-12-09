@@ -8,6 +8,7 @@ import arrow.core.raise.ensure
 import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
 import com.tangem.blockchain.blockchains.ethereum.gasless.EthereumGaslessDataProvider
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.ApprovalERC20TokenCallData
+import com.tangem.blockchain.blockchains.ethereum.tokenmethods.WrappedNativeWithdrawCallData
 import com.tangem.blockchain.common.*
 import com.tangem.blockchain.common.smartcontract.CompiledSmartContractCallData
 import com.tangem.blockchain.common.smartcontract.SmartContractCallData
@@ -516,6 +517,8 @@ class CreateAndSendEvmGaslessTransactionUseCase(
          *   [TransactionData.Uncompiled.destinationAddress] — the user's yield module (send, swap, init, enter,
          *   exit, withdraw, Lending withdrawal, Merkl claim, module upgrade), the yield factory (deploy) or the
          *   token contract (approve), or the DEX router for a compiled swap call ([CompiledSmartContractCallData]).
+         * - An unwrap ([WrappedNativeWithdrawCallData]) runs against the wrapped-native token it is addressed to; it
+         *   moves no token amount, so [TransactionData.Uncompiled.contractAddress] is null.
          *   For a yield-supply send, `send(token, dest, amount)` is a method ON the module and the
          *   recipient is encoded inside the call data; `destinationAddress` is patched to the module in
          *   `DefaultTransactionRepository.createTransaction`. Targeting the recipient instead reverts the whole
@@ -552,6 +555,7 @@ class CreateAndSendEvmGaslessTransactionUseCase(
                 is EthereumYieldSupplyWithdrawNativeCallData,
                 is EthereumYieldSupplyExitNativeCallData,
                 is MerklClaimCallData,
+                is WrappedNativeWithdrawCallData,
                 -> true
                 else -> false
             }

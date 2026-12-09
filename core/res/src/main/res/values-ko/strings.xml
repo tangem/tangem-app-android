@@ -53,7 +53,7 @@
   <string name="earn_product_details_risk_high_description">유동성이 낮고 레버리지를 사용하거나 시장 위험을 감수할 수 있습니다. 출금에 더 오래 걸릴 수 있으며 슬리피지 또는 거래 상대방 위험이 발생할 수 있습니다.</string>
   <string name="earn_product_details_risk_info_title">위험 정보</string>
   <string name="earn_product_details_risk_low_description">높은 유동성과 더 짧은 출금 시간. 청산 또는 방향성 위험은 없습니다. 검증인, 프로토콜 및 스마트 컨트랙트 위험은 여전히 적용됩니다.</string>
-  <string name="earn_product_details_risk_medium_description">높은 유동성으로 출금은 48시간 이내 처리를 목표로 합니다. 적극적인 관리로 레버리지 또는 방향성 위험이 추가될 수 있습니다.</string>
+  <string name="earn_product_details_risk_medium_description">높은 유동성으로 출금은 72시간 이내 처리를 목표로 합니다. 적극적인 관리로 레버리지 또는 방향성 위험이 추가될 수 있습니다.</string>
   <string name="earn_product_details_staking_benefit_subtitle">대출이 아닌 네트워크 보안 기여를 통해 수익을 얻습니다.</string>
   <string name="earn_product_details_staking_benefit_title">이더리움 자체에서 발생하는 수익.</string>
   <string name="earn_product_details_staking_withdrawals_info">이더리움은 출금 대기열을 통해 스테이킹된 ETH를 해제하므로 출금에 최대 5일이 걸립니다.</string>
@@ -115,9 +115,12 @@
   <string name="lending_withdraw_button">출금</string>
   <string name="lending_withdraw_failed_message">출금을 완료할 수 없습니다. 자금은 안전하게 보호되며 Aave에서 계속 이자를 얻고 있습니다. 나중에 다시 시도해 주세요.</string>
   <string name="lending_withdraw_instant_notice">출금 후 즉시 자금을 사용할 수 있습니다.</string>
-  <string name="money_account_add_funds_bank_description">미국에서 ACH로 USD, 멕시코에서 SPEI로 MXN</string>
+  <string name="money_account_add_funds_bank_description">ACH로 USD, SPEI로 MXN 받기</string>
+  <string name="money_account_add_funds_eur_bank_description">SEPA로 본인 은행 계좌에서 EUR 받기</string>
+  <string name="money_account_add_funds_eur_receive_description">Base 네트워크의 EURC를 계좌 주소로 전송</string>
+  <string name="money_account_add_funds_eur_swap_description">지갑의 암호화폐로 입금</string>
   <string name="money_account_add_funds_receive_description">Polygon 네트워크의 USDC를 계좌 주소로 전송</string>
-  <string name="money_account_add_funds_swap_description">지갑의 암호화폐로 USD 계좌에 입금</string>
+  <string name="money_account_add_funds_swap_description">지갑의 암호화폐로 입금</string>
   <string name="money_account_balance_unavailable_description">잔액을 불러오는 데 문제가 발생했습니다. 나중에 다시 시도해 주세요.</string>
   <string name="money_account_balance_unavailable_title">잔액을 불러올 수 없습니다</string>
   <string name="money_account_close_account">계좌 해지</string>
@@ -313,8 +316,8 @@
   <string name="prediction_place_delayed_timeout_title">주문 처리 중</string>
   <string name="prediction_place_error_description">주문을 접수하지 못했습니다. 나중에 다시 시도해 주세요.</string>
   <string name="prediction_place_fee">수수료</string>
-  <string name="prediction_place_insufficient_balance_bet">잔액 부족 — 예측하려면 자산을 추가하세요.</string>
   <string name="prediction_place_insufficient_balance_fees">수수료를 충당하기에는 잔액이 부족합니다.</string>
+  <string name="prediction_place_insufficient_balance_prediction">잔액 부족 — 예측하려면 자산을 추가하세요.</string>
   <string name="prediction_place_min_amount_error">최소 금액은 %s</string>
   <string name="prediction_place_notification_awaiting_funds_description">자산이 전송 중입니다. 잔액이 몇 초마다 자동으로 업데이트되므로 이 화면에 머물러 있어도 됩니다.</string>
   <string name="prediction_place_notification_awaiting_funds_title">자산 대기 중</string>
@@ -441,9 +444,9 @@
   <string name="tangempay_sync_needed_body">갱신하여 카드와 계좌를 확인해 주세요</string>
   <string name="tangempay_sync_needed_button">세션 갱신</string>
   <string name="tangempay_sync_needed_title">세션이 만료되었습니다</string>
-  <string name="tangempay_topup_bank_transfer_body">ACH로 미국 은행 계좌에서 USD를 받으세요</string>
-  <string name="tangempay_topup_bank_transfer_title">은행 계좌에서</string>
-  <string name="tangempay_topup_receive_title">다른 지갑 또는 거래소에서</string>
+  <string name="tangempay_topup_bank_transfer_body">ACH로 미국 은행 계좌에서 USD 받기</string>
+  <string name="tangempay_topup_bank_transfer_title">은행 계좌</string>
+  <string name="tangempay_topup_receive_title">다른 지갑 또는 거래소</string>
   <string name="tangempay_topup_swap_title">Tangem Wallet에서</string>
   <string name="tangempay_unified_onboarding_cashback_caption">캐시백</string>
   <string name="tangempay_unified_onboarding_cashback_subtitle">USDC로 지급</string>

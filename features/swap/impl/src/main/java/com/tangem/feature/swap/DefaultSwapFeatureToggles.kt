@@ -33,4 +33,9 @@ internal class DefaultSwapFeatureToggles @Inject constructor(
         get() = featureTogglesManager.isFeatureEnabled(
             toggle = FeatureToggles.AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED,
         )
+
+    override val isTronGaslessTransferEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(
+            toggle = FeatureToggles.AND_20495_SWAP_TRON_GASLESS_TRANSFER_ENABLED,
+        )
 }

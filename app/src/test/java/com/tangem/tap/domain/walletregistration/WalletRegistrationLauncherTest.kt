@@ -1,5 +1,6 @@
 package com.tangem.tap.domain.walletregistration
 
+import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -16,6 +17,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.scan.ProductType
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.UserWalletIdBuilder
@@ -50,6 +52,8 @@ import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -58,6 +62,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class WalletRegistrationLauncherTest {
@@ -518,6 +523,103 @@ internal class WalletRegistrationLauncherTest {
             )
         }
     }
+
+    @ParameterizedTest
+    @MethodSource("provideOutcomeModels")
+    fun `GIVEN a registration result WHEN registerColdInSession THEN the outcome reports it`(
+        model: OutcomeModel,
+    ) = runTest {
+        // Arrange
+        stubColdCard()
+        val outcome = CompletableDeferred<ColdWalletRegistrationOutcome>()
+        coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns model.prepare
+        coEvery { walletRegistrar.submit(any()) } answers { model.submit() }
+
+        // Act
+        launcher.registerColdInSession(
+            session = mockk<CardSession>(),
+            card = mockk<Card>(relaxed = true),
+            nonce = mockk<WalletNonce>(),
+            source = SOURCE,
+            outcome = outcome,
+        )
+
+        // Assert
+        assertThat(outcome.await()).isEqualTo(model.expected)
+    }
+
+    @Test
+    fun `GIVEN no nonce WHEN registerColdInSession THEN the outcome is Skipped`() = runTest {
+        // Arrange
+        stubColdCard()
+        val outcome = CompletableDeferred<ColdWalletRegistrationOutcome>()
+
+        // Act
+        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), null, SOURCE, outcome = outcome)
+
+        // Assert
+        assertThat(outcome.await()).isEqualTo(ColdWalletRegistrationOutcome.Skipped)
+        coVerify(exactly = 0) { walletRegistrar.prepare(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN twin card WHEN registerColdInSession THEN the outcome is Skipped`() = runTest {
+        // Arrange
+        stubColdCard()
+        val outcome = CompletableDeferred<ColdWalletRegistrationOutcome>()
+        val card = mockk<Card>(relaxed = true) { every { cardId } returns TWIN_CARD_ID }
+
+        // Act
+        launcher.registerColdInSession(mockk<CardSession>(), card, mockk<WalletNonce>(), SOURCE, outcome = outcome)
+
+        // Assert
+        assertThat(outcome.await()).isEqualTo(ColdWalletRegistrationOutcome.Skipped)
+    }
+
+    private fun provideOutcomeModels(): List<OutcomeModel> {
+        val prepared = mockk<PreparedWalletRegistration>()
+        val prepareError = WalletRegistrationError.SigningFailed(IllegalStateException("tag lost"))
+        val submitError = WalletRegistrationError.Api(AuthError.NetworkError)
+        val thrown = IllegalStateException("boom")
+        return listOf(
+            OutcomeModel(
+                prepare = prepareError.left(),
+                expected = ColdWalletRegistrationOutcome.Failed(reason = prepareError.toString()),
+            ),
+            OutcomeModel(prepare = null.right(), expected = ColdWalletRegistrationOutcome.Registered),
+            OutcomeModel(
+                prepare = prepared.right(),
+                submit = { WalletRegistrationResult.Registered.right() },
+                expected = ColdWalletRegistrationOutcome.Registered,
+            ),
+            OutcomeModel(
+                prepare = prepared.right(),
+                submit = { WalletRegistrationResult.AlreadyRegistered.right() },
+                expected = ColdWalletRegistrationOutcome.Registered,
+            ),
+            OutcomeModel(
+                prepare = prepared.right(),
+                submit = { submitError.left() },
+                expected = ColdWalletRegistrationOutcome.Failed(reason = submitError.toString()),
+            ),
+            OutcomeModel(
+                prepare = prepared.right(),
+                submit = { throw thrown },
+                expected = ColdWalletRegistrationOutcome.Failed(reason = thrown.toString()),
+            ),
+            OutcomeModel(
+                prepare = prepared.right(),
+                submit = { throw CancellationException("cancelled") },
+                expected = ColdWalletRegistrationOutcome.Skipped,
+            ),
+        )
+    }
+
+    data class OutcomeModel(
+        val prepare: Either<WalletRegistrationError, PreparedWalletRegistration?>,
+        val submit: () -> Either<WalletRegistrationError, WalletRegistrationResult> = { error("Not submitted") },
+        val expected: ColdWalletRegistrationOutcome,
+    )
 
     @Test
     fun `GIVEN submit fails WHEN registerColdInSession THEN failure is reported to analytics`() = runTest {

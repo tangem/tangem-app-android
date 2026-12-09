@@ -2,9 +2,7 @@ package com.tangem.features.foryou.impl.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.PERIOD
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 
 /**
  * For You analytics events.
@@ -127,3 +125,5 @@ private fun tokenParams(token: String, blockchain: String?): Map<String, String>
 }
 
 private const val INFO = "Info"
+private const val PERIOD = "Period"
+private const val TYPE = "Type"

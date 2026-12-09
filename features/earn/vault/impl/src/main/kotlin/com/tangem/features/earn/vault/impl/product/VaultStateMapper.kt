@@ -30,7 +30,7 @@ import javax.inject.Inject
 
 internal class VaultStateMapper @Inject constructor(private val timeProvider: CurrentTimeProvider) {
 
-    fun map(state: VaultMarketState?, minDeposit: BigDecimal?): EarnProductState {
+    fun map(state: VaultMarketState?): EarnProductState {
         if (state == null) return EarnProductState.Unavailable
         if (state.position == VaultPositionState.Loading) return EarnProductState.Loading
 
@@ -47,12 +47,18 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
             projection = market.projection(),
             benefits = emptyList(),
             details = vaultDetailsRows(market),
-            limits = EarnLimits(minDeposit = minDeposit ?: BigDecimal.ZERO, remainingCap = null),
+            // The picker asks only that the balance covers the fee; the minimum is checked as the amount is entered
+            limits = EarnLimits(minDeposit = BigDecimal.ZERO, remainingCap = null),
             apyPeriods = VaultApyPeriods.All,
             primary = primaryOf(state),
             secondary = if (position != null) listOf(withdrawOf(state, now)) else emptyList(),
             freshness = freshness,
-            position = positionOf(state.position, position, freshness),
+            position = positionOf(
+                positionState = state.position,
+                position = position,
+                freshness = freshness,
+                decimals = currency.decimals,
+            ),
             title = VaultTexts.vaultTitle(state.vaultName),
             subtitle = VaultTexts.vaultSubtitle(currency.name, currency.network.name),
             footerNotice = lockNoticeOf(state, now),
@@ -91,12 +97,13 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
         positionState: VaultPositionState,
         position: EarnVaultPosition?,
         freshness: EarnFreshness,
+        decimals: Int,
     ): EarnPositionState = when {
         position != null -> EarnPositionState.Known(
             EarnPosition(
                 cryptoAmount = position.totalBalance,
-                // The backend may round a fresh position's earnings to a wei below zero
-                earned = position.earned.max(BigDecimal.ZERO)
+                earned = position.earned
+                    .withoutRoundingDust(decimals)
                     .takeUnless { position.isEarnedStale && !position.isStale },
                 description = null,
                 rows = emptyList(),
@@ -108,6 +115,10 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
         positionState is VaultPositionState.Unknown -> EarnPositionState.Unknown
         else -> EarnPositionState.None
     }
+
+    // The backend may round a fresh position's earnings to a few smallest units below zero
+    private fun BigDecimal.withoutRoundingDust(decimals: Int): BigDecimal =
+        if (signum() < 0 && movePointRight(decimals).abs() < ROUNDING_DUST_UNITS) BigDecimal.ZERO else this
 
     private fun VaultPositionState.isEmpty(): Boolean = this is VaultPositionState.Loaded && !position.isHeld
 }
@@ -143,6 +154,7 @@ internal fun unwrapBlockOf(state: VaultMarketState): EarnBlock? = PENDING_BLOCK.
 
 internal fun EarnBlock.toRejection(): EarnSessionError = EarnSessionError.Rejected(reason)
 
+private val ROUNDING_DUST_UNITS = BigDecimal(1_000)
 private val PENDING_BLOCK = EarnBlock(reason = VaultTexts.previousTransactionProcessing)
 private val DEPOSITS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.depositsPaused)
 private val WITHDRAWALS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.withdrawalsPaused)

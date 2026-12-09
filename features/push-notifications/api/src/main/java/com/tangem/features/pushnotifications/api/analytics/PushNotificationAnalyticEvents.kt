@@ -51,7 +51,7 @@ sealed class PushNotificationAnalyticEvents(
     ) : PushNotificationAnalyticEvents(
         event = "Push Notification Opened",
         params = mapOf(
-            AnalyticsParam.TYPE to type,
+            TYPE to type,
         ),
     )
 
@@ -104,7 +104,7 @@ sealed class PushNotificationAnalyticEvents(
         event = "Notification Settings Error Shown",
         params = mapOf(
             "Toggle Type" to toggleType,
-            AnalyticsParam.ERROR_TYPE to errorType,
+            ERROR_TYPE to errorType,
         ),
     )
 
@@ -150,3 +150,6 @@ private fun AnalyticsParam.ScreensSources.toWarningScreenZone(): String = when (
     AnalyticsParam.ScreensSources.Main -> "main"
     else -> value
 }
+
+private const val TYPE = "Type"
+private const val ERROR_TYPE = "Error Type"

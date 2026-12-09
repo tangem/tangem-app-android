@@ -26,7 +26,6 @@ import com.tangem.domain.walletmanager.model.RentData
 import com.tangem.domain.walletmanager.model.TokenInfo
 import kotlinx.coroutines.flow.Flow
 import java.math.BigDecimal
-import java.util.EnumSet
 
 /**
  * A facade for managing wallets.
@@ -207,22 +206,6 @@ interface WalletManagersFacade {
 
     /** Called once a module upgrade is sent, which outdates the decision of [wrapYieldSendWithModuleUpgrade]. */
     fun resetYieldSendUpgradeDecision(userWalletId: UserWalletId, network: Network)
-
-    /**
-     * Validates transaction
-     *
-     * @param amount of transaction
-     * @param fee of transaction
-     * @param userWalletId selected wallet id
-     * @param network network of currency
-     */
-    @Deprecated("Will be removed in future")
-    suspend fun validateTransaction(
-        amount: Amount,
-        fee: Amount?,
-        userWalletId: UserWalletId,
-        network: Network,
-    ): EnumSet<TransactionError>?
 
     /**
      * Creates transaction [TransactionData]

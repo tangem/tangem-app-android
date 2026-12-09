@@ -43,7 +43,12 @@ internal data class VaultSentTransaction(val type: EarnVaultStepType, val txHash
 
 internal sealed interface VaultSendError {
 
-    data class Signing(val error: SendTransactionError) : VaultSendError
+    /** The user signed the batch before it failed */
+    val isSigned: Boolean get() = true
+
+    data class Signing(val error: SendTransactionError) : VaultSendError {
+        override val isSigned: Boolean get() = false
+    }
 
     data object SignedCountMismatch : VaultSendError
 
@@ -54,7 +59,8 @@ internal sealed interface VaultSendError {
         val error: SendTransactionError,
     ) : VaultSendError
 
-    data class NotSent(val error: SendTransactionError) : VaultSendError
+    /** A gasless batch fails before the signature too, e.g. while its meta-transaction is built */
+    data class NotSent(val error: SendTransactionError, override val isSigned: Boolean) : VaultSendError
 
     /**
      * The gasless service gave no answer, or a step's broadcast failed and the chain cannot tell whether it went;

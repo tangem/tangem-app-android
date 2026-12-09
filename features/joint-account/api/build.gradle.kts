@@ -10,8 +10,7 @@ android {
 
 dependencies {
     /** Core */
-    implementation(projects.core.analytics)
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
     api(projects.core.decompose)
     api(projects.core.navigation)
     implementation(projects.core.remote)

@@ -2,6 +2,7 @@ package com.tangem.domain.feedback.pay
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.account.CardDisplayName
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.TangemPayTariffPlanState
 import com.tangem.domain.models.tangempay.TangemPayCard
@@ -58,6 +59,28 @@ internal class PaySupportRoutingTest {
             Opened from: Card screen (⋯ menu)
             Card: Travel ••1234 (physical, status ACTIVE, frozen)
             Plan: Plus
+            """.trimIndent(),
+        )
+    }
+
+    @Test
+    fun `GIVEN a money account currency WHEN money account context built THEN block names the currency`() {
+        // Act
+        val context = routing.context(
+            source = PaySupportSource.MONEY_ACCOUNT_MENU,
+            customerId = CUSTOMER_ID,
+            moneyAccountCurrency = MoneyAccountCurrency.EUR,
+        )
+
+        // Assert
+        assertThat(context.block).isEqualTo(
+            """
+            --------
+            Support context
+            Customer ID: customer-1
+            Source ID: money_account_menu
+            Opened from: Money Account (menu)
+            Account currency: EUR
             """.trimIndent(),
         )
     }

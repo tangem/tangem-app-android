@@ -37,7 +37,7 @@ internal class UsedeskAdditionalFields {
         const val SWAP_SOURCE_VALUE = "swap"
         const val SOCIAL_LOGIN_SOURCE_VALUE = "social_login"
         const val PREDICTIONS_SOURCE_VALUE = "polymarket"
-        const val COLLECTIBLES_SOURCE_VALUE = "Packs"
+        const val COLLECTIBLES_SOURCE_VALUE = "packs"
         const val RECEIVE_SOURCE_VALUE = "receive_screen"
     }
 }

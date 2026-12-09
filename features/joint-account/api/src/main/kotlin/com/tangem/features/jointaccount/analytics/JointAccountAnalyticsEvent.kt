@@ -130,7 +130,7 @@ sealed class JointAccountAnalyticsEvent(
         params = buildMap {
             put(AnalyticsParam.SOURCE, source.value)
             errorCode?.let { put(AnalyticsParam.ERROR_CODE, it) }
-            put(AnalyticsParam.ERROR_MESSAGE, errorMessage)
+            put(ERROR_MESSAGE, errorMessage)
         },
     ) {
 
@@ -238,3 +238,5 @@ private fun ApiResponseError.HttpException.errorCode(): String = bodyCode() ?: c
 private fun ApiResponseError.HttpException.bodyCode(): String? = errorBody?.let { body ->
     runCatching { Json.parseToJsonElement(body).jsonObject["code"]?.jsonPrimitive?.contentOrNull }.getOrNull()
 }
+
+private const val ERROR_MESSAGE = "Error Message"

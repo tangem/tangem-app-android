@@ -17,7 +17,7 @@ dependencies {
     implementation(projects.features.staking.api)
 
     /** Core */
-    implementation(projects.core.analytics.models)
+    implementation(projects.core.analytics)
     implementation(projects.core.navigation)
     implementation(projects.core.res)
     implementation(projects.core.ui)

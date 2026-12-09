@@ -190,7 +190,7 @@ internal sealed interface AmountCaptionUM {
 }
 
 internal enum class PaymentAmountErrorUM(val text: TextReference) {
-    NotEnoughForBet(text = resourceReference(R.string.prediction_place_insufficient_balance_bet)),
+    NotEnoughForBet(text = resourceReference(R.string.prediction_place_insufficient_balance_prediction)),
     NotEnoughForFees(text = resourceReference(R.string.prediction_place_insufficient_balance_fees)),
 }
 

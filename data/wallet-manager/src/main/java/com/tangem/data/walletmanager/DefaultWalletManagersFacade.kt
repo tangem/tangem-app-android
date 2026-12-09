@@ -68,7 +68,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
-import java.util.EnumSet
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
@@ -849,20 +848,6 @@ internal class DefaultWalletManagersFacade @Inject constructor(
 
     override fun resetYieldSendUpgradeDecision(userWalletId: UserWalletId, network: Network) {
         yieldSendUpgradeDecisions.forget(userWalletId, network)
-    }
-
-    @Deprecated("Will be removed in future")
-    override suspend fun validateTransaction(
-        amount: Amount,
-        fee: Amount?,
-        userWalletId: UserWalletId,
-        network: Network,
-    ): EnumSet<TransactionError>? {
-        val walletManager = getOrCreateWalletManager(
-            userWalletId = userWalletId,
-            network = network,
-        )
-        return walletManager?.validateTransaction(amount, fee)
     }
 
     @Deprecated("Will be removed in future")

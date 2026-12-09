@@ -18,7 +18,6 @@ dependencies {
     api(projects.core.utils)
     implementation(projects.core.abTests)
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.local)
     implementation(projects.core.remote)
     implementation(projects.core.res)

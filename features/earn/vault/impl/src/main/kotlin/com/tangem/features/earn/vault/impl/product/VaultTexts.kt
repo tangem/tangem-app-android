@@ -12,6 +12,7 @@ import com.tangem.core.ui.extensions.styledStringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
+import java.math.BigInteger
 
 @Suppress("TooManyFunctions")
 internal object VaultTexts {
@@ -45,12 +46,9 @@ internal object VaultTexts {
 
     val withdrawalFailedTitle: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_title)
 
-    val outcomeUnknownMessage: TextReference = stringReference(
-        "We couldn't confirm your transaction. Check your balance in a few minutes before trying again.",
-    )
+    val outcomeUnknownMessage: TextReference = resourceReference(R.string.earn_vault_outcome_unknown_message)
 
-    // Temporary: Figma and PRD disagree on the wording; replace with a resource once product picks one
-    val depositFailedMessage: TextReference = stringReference("We couldn't deposit your assets. Please try again.")
+    val depositFailedMessage: TextReference = resourceReference(R.string.lending_deposit_failed_message)
 
     val withdrawalFailedMessage: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_message)
 
@@ -79,6 +77,9 @@ internal object VaultTexts {
 
     fun withdrawalReturned(amount: String, vaultName: String): TextReference =
         resourceReference(R.string.earn_vault_withdrawal_returned_message, wrappedList(amount, vaultTitle(vaultName)))
+
+    fun gasLimitTooLow(required: BigInteger): TextReference =
+        resourceReference(R.string.lending_error_gas_limit_too_low, wrappedList(required.toString()))
 
     fun withdrawAfterDeposit(lock: String): TextReference =
         resourceReference(R.string.earn_vault_withdraw_after_deposit, wrappedList(lock))
