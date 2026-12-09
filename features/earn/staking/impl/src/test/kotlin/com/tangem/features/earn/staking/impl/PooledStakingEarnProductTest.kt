@@ -106,6 +106,8 @@ internal class PooledStakingEarnProductTest {
             multiStakingBalanceSupplier,
         )
         every { multiStakingBalanceSupplier(any()) } returns flowOf(emptySet())
+        every { stakingIdFactory.create(currencyId = any(), defaultAddress = any()) } returns
+            StakingIdFactory.Error.UnsupportedCurrency.left()
     }
 
     private val userWalletId = UserWalletId("1234567890ABCDEF")
@@ -142,8 +144,8 @@ internal class PooledStakingEarnProductTest {
             val staked = status(ethereum, MockStaking.p2pBalance(accounts = listOf(MockStaking.p2pAccount())))
             val unstaked = status(secondEthereum)
             every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList(staked, unstaked, solana, token))
-            every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
-            every { stakingRepository.getStakingAvailability(userWalletId, secondEthereum) } returns flowOf(available)
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, secondEthereum) } returns flowOf(available)
 
             // Act
             val actual = settledSummaries().first()
@@ -153,8 +155,8 @@ internal class PooledStakingEarnProductTest {
             assertThat(actual.getValue(ethereum.id).position).isEqualTo(EarnPositionSummary(BigDecimal.ONE))
             assertThat(actual.getValue(secondEthereum.id).position).isNull()
             assertThat(actual.getValue(secondEthereum.id).route).isEqualTo(stakingRoute(userWalletId, secondEthereum))
-            verify(exactly = 0) { stakingRepository.getStakingAvailability(userWalletId, solana.currency) }
-            verify(exactly = 0) { stakingRepository.getStakingAvailability(userWalletId, token.currency) }
+            verify(exactly = 0) { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, solana.currency) }
+            verify(exactly = 0) { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, token.currency) }
         }
 
     @Test
@@ -181,7 +183,7 @@ internal class PooledStakingEarnProductTest {
                 val ticks = MutableSharedFlow<AccountStatusList>(replay = 1)
                 ticks.tryEmit(accountList(loadingStatus(ethereum)))
                 every { accountStatusListSupplier(userWalletId) } returns ticks
-                every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
+                every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
 
                 // Act & Assert
                 product.summaries(userWalletId).test {
@@ -200,8 +202,8 @@ internal class PooledStakingEarnProductTest {
                 // Arrange
                 every { accountStatusListSupplier(userWalletId) } returns
                     flowOf(accountList(status(ethereum), loadingStatus(secondEthereum)))
-                every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
-                every { stakingRepository.getStakingAvailability(userWalletId, secondEthereum) } returns flowOf(available)
+                every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
+                every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, secondEthereum) } returns flowOf(available)
 
                 // Act
                 val actual = latestAnswer()
@@ -220,8 +222,8 @@ internal class PooledStakingEarnProductTest {
                 // Arrange
                 every { accountStatusListSupplier(userWalletId) } returns
                     flowOf(accountList(status(ethereum), status(secondEthereum)))
-                every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
-                every { stakingRepository.getStakingAvailability(userWalletId, secondEthereum) } returns MutableSharedFlow()
+                every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
+                every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, secondEthereum) } returns MutableSharedFlow()
 
                 // Act
                 val actual = latestAnswer()
@@ -240,8 +242,8 @@ internal class PooledStakingEarnProductTest {
             val ticks = MutableSharedFlow<AccountStatusList>(replay = 1)
             ticks.tryEmit(accountList(status(ethereum)))
             every { accountStatusListSupplier(userWalletId) } returns ticks
-            every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
-            every { stakingRepository.getStakingAvailability(userWalletId, secondEthereum) } returns MutableSharedFlow()
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, secondEthereum) } returns MutableSharedFlow()
 
             // Act & Assert
             product.summaries(userWalletId).test {
@@ -264,7 +266,7 @@ internal class PooledStakingEarnProductTest {
             }
             every { accountStatusListSupplier(userWalletId) } returns
                 flowOf(accountList(status(ethereum), accountStatuses = listOf(joint)))
-            every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
 
             // Act
             val actual = latestAnswer()
@@ -285,11 +287,11 @@ internal class PooledStakingEarnProductTest {
                 ticks.tryEmit(accountList(status(ethereum)))
                 every { accountStatusListSupplier(userWalletId) } returns ticks
                 var ethSubscriptions = 0
-                every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flow {
+                every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flow {
                     if (ethSubscriptions++ > 0) awaitCancellation()
                     emit(available)
                 }
-                every { stakingRepository.getStakingAvailability(userWalletId, secondEthereum) } returns MutableSharedFlow()
+                every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, secondEthereum) } returns MutableSharedFlow()
 
                 // Act & Assert
                 product.summaries(userWalletId).test {
@@ -330,7 +332,7 @@ internal class PooledStakingEarnProductTest {
             val availability = MutableSharedFlow<StakingAvailability>(replay = 1)
             availability.tryEmit(available)
             every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList(status(ethereum)))
-            every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns availability
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns availability
 
             // Act & Assert
             settledSummaries().test {
@@ -348,7 +350,7 @@ internal class PooledStakingEarnProductTest {
             val ticks = MutableSharedFlow<AccountStatusList>(replay = 1)
             ticks.tryEmit(accountList(status(ethereum)))
             every { accountStatusListSupplier(userWalletId) } returns ticks
-            every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
             val staked = status(ethereum, MockStaking.p2pBalance(accounts = listOf(MockStaking.p2pAccount())))
 
             // Act & Assert
@@ -356,7 +358,7 @@ internal class PooledStakingEarnProductTest {
                 assertThat(awaitItem().getValue(ethereum.id).position).isNull()
                 ticks.emit(accountList(staked))
                 assertThat(awaitItem().getValue(ethereum.id).position).isEqualTo(EarnPositionSummary(BigDecimal.ONE))
-                verify(exactly = 1) { stakingRepository.getStakingAvailability(userWalletId, ethereum) }
+                verify(exactly = 1) { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) }
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -367,7 +369,7 @@ internal class PooledStakingEarnProductTest {
         val params = EarnProduct.Params(userWalletId, ethereum, STAKING_ID)
         val availability = MutableSharedFlow<StakingAvailability>(replay = 1)
         every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList(status(ethereum)))
-        every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns availability
+        every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns availability
 
         // Act & Assert
         product.state(params).test {
@@ -386,7 +388,7 @@ internal class PooledStakingEarnProductTest {
         val params = EarnProduct.Params(userWalletId, ethereum, STAKING_ID)
         every { accountStatusListSupplier(userWalletId) } returns
             flowOf(accountList(currencyStatus(currency = coin(Blockchain.Solana))))
-        every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
+        every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
 
         // Act & Assert
         product.state(params).test {
@@ -403,7 +405,7 @@ internal class PooledStakingEarnProductTest {
         val accountLists = MutableSharedFlow<AccountStatusList>(replay = 1)
         accountLists.tryEmit(accountList(status(ethereum)))
         every { accountStatusListSupplier(userWalletId) } returns accountLists
-        every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
+        every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
 
         // Act & Assert
         product.state(params).test {
@@ -420,7 +422,7 @@ internal class PooledStakingEarnProductTest {
         // Arrange
         val params = EarnProduct.Params(userWalletId, ethereum, STAKING_ID)
         every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList(status(ethereum)))
-        every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
+        every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
         val summary = settledSummaries().first().getValue(ethereum.id)
         val ready = product.state(params).first { it is EarnProductState.Ready } as EarnProductState.Ready
         val navigator: EarnNavigator = mockk(relaxed = true)
@@ -604,7 +606,7 @@ internal class PooledStakingEarnProductTest {
         @BeforeEach
         fun arrangeCurrency() {
             every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList(status(ethereum)))
-            every { stakingRepository.getStakingAvailability(userWalletId, ethereum) } returns flowOf(available)
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns flowOf(available)
             every { stakingIdFactory.create(currencyId = ethereum.id, defaultAddress = STATUS_ADDRESS) } returns
                 poolStakingId.right()
         }
@@ -668,7 +670,7 @@ internal class PooledStakingEarnProductTest {
         fun `GIVEN the balance of another address failed WHEN state THEN position is None`() = runTest {
             // Arrange
             val other = StakingBalance.Error(StakingID(integrationId = MockStaking.P2P_ID, address = "other"))
-            arrangeBalances(flowOf(setOf(other)))
+            arrangeBalances(flowOf(setOf(other, StakingBalance.Empty(poolStakingId, StatusSource.ACTUAL))))
 
             // Act
             val actual = product.state(params).first { it is EarnProductState.Ready } as EarnProductState.Ready
@@ -680,6 +682,9 @@ internal class PooledStakingEarnProductTest {
 
         @Test
         fun `GIVEN no failed balance WHEN state THEN position is None`() = runTest {
+            // Arrange
+            arrangeBalances(flowOf(setOf(StakingBalance.Empty(poolStakingId, StatusSource.ACTUAL))))
+
             // Act
             val actual = product.state(params).first { it is EarnProductState.Ready } as EarnProductState.Ready
 
@@ -729,7 +734,7 @@ internal class PooledStakingEarnProductTest {
             product.state(params).test {
                 assertThat(awaitItem()).isEqualTo(EarnProductState.Loading)
                 assertThat((awaitItem() as EarnProductState.Ready).position).isEqualTo(EarnPositionState.Unknown)
-                balances.emit(emptySet())
+                balances.emit(setOf(StakingBalance.Empty(poolStakingId, StatusSource.ACTUAL)))
                 assertThat((awaitItem() as EarnProductState.Ready).position).isEqualTo(EarnPositionState.None)
                 cancelAndIgnoreRemainingEvents()
             }
@@ -746,6 +751,198 @@ internal class PooledStakingEarnProductTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AvailabilityLoading {
+
+        private val params = EarnProduct.Params(userWalletId, ethereum, STAKING_ID)
+
+        @Test
+        fun `GIVEN the pool availability is still loading WHEN summaries THEN ETH is loading until it answers`() =
+            runTest {
+                // Arrange
+                val availability = MutableSharedFlow<StakingAvailability?>(replay = 1)
+                availability.tryEmit(null)
+                every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList(status(ethereum)))
+                every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns availability
+
+                // Act & Assert
+                product.summaries(userWalletId).test {
+                    assertThat(awaitItem())
+                        .isEqualTo(EarnSummaries(byCurrency = emptyMap(), loadingCurrencies = setOf(ethereum.id)))
+                    availability.emit(available)
+                    assertThat(awaitItem().byCurrency.keys).containsExactly(ethereum.id)
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+
+        @Test
+        fun `GIVEN the pool answered TemporaryUnavailable WHEN summaries THEN settled without staking`() = runTest {
+            // Arrange
+            every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList(status(ethereum)))
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns
+                flowOf(StakingAvailability.TemporaryUnavailable)
+
+            // Act
+            val actual = latestSummaries()
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnSummaries(byCurrency = emptyMap()))
+        }
+
+        @Test
+        fun `GIVEN the pool availability is still loading WHEN state THEN Loading until it answers`() = runTest {
+            // Arrange
+            val availability = MutableSharedFlow<StakingAvailability?>(replay = 1)
+            availability.tryEmit(null)
+            every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList(status(ethereum)))
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns availability
+
+            // Act & Assert
+            product.state(params).test {
+                assertThat(awaitItem()).isEqualTo(EarnProductState.Loading)
+                expectNoEvents()
+                availability.emit(available)
+                assertThat(awaitItem()).isInstanceOf(EarnProductState.Ready::class.java)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FirstBalance {
+
+        private val params = EarnProduct.Params(userWalletId, ethereum, STAKING_ID)
+        private val poolStakingId = StakingID(integrationId = MockStaking.P2P_ID, address = STATUS_ADDRESS)
+        private val stake = MockStaking.p2pBalance(address = STATUS_ADDRESS)
+        private val noStake = StakingBalance.Empty(poolStakingId, StatusSource.ACTUAL)
+        private val full = StakingAvailability.Full(StakingOption.P2PEthPool(vaults = listOf(MockStaking.vault())))
+
+        @BeforeEach
+        fun arrangeStakingId() {
+            every { stakingIdFactory.create(currencyId = ethereum.id, defaultAddress = STATUS_ADDRESS) } returns
+                poolStakingId.right()
+        }
+
+        @Test
+        fun `GIVEN no balance of the currency yet WHEN summaries THEN loading until the first answer`() = runTest {
+            // Arrange
+            val balances = MutableSharedFlow<Set<StakingBalance>>(replay = 1)
+            balances.tryEmit(emptySet())
+            arrange(statuses = flowOf(accountList(status(ethereum))), availability = available, balances = balances)
+
+            // Act & Assert
+            product.summaries(userWalletId).test {
+                assertThat(awaitItem())
+                    .isEqualTo(EarnSummaries(byCurrency = emptyMap(), loadingCurrencies = setOf(ethereum.id)))
+                balances.emit(setOf(noStake))
+                val settled = awaitItem()
+                assertThat(settled.loadingCurrencies).isEmpty()
+                assertThat(settled.byCurrency.getValue(ethereum.id).single().position).isNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `GIVEN a full pool and no balance yet WHEN summaries THEN loading until the stake shows`() = runTest {
+            // Arrange
+            val statuses = MutableSharedFlow<AccountStatusList>(replay = 1)
+            statuses.tryEmit(accountList(status(ethereum)))
+            val balances = MutableSharedFlow<Set<StakingBalance>>(replay = 1)
+            balances.tryEmit(emptySet())
+            arrange(statuses = statuses, availability = full, balances = balances)
+
+            // Act & Assert
+            product.summaries(userWalletId).test {
+                assertThat(awaitItem().loadingCurrencies).containsExactly(ethereum.id)
+                balances.emit(setOf(stake))
+                statuses.emit(accountList(status(ethereum, stake)))
+                val settled = expectMostRecentItem()
+                assertThat(settled.loadingCurrencies).isEmpty()
+                assertThat(settled.byCurrency.getValue(ethereum.id).single().position)
+                    .isEqualTo(EarnPositionSummary(BigDecimal.ONE))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `GIVEN the stored stake is not in the status yet WHEN summaries THEN still loading`() = runTest {
+            // Arrange
+            arrange(statuses = flowOf(accountList(status(ethereum))), availability = available, balances = flowOf(setOf(stake)))
+
+            // Act
+            val actual = latestSummaries()
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnSummaries(byCurrency = emptyMap(), loadingCurrencies = setOf(ethereum.id)))
+        }
+
+        @Test
+        fun `GIVEN no offer WHEN summaries THEN a missing balance is not awaited`() = runTest {
+            // Arrange
+            arrange(
+                statuses = flowOf(accountList(status(ethereum))),
+                availability = StakingAvailability.TemporaryUnavailable,
+                balances = flowOf(emptySet()),
+            )
+
+            // Act
+            val actual = latestSummaries()
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnSummaries(byCurrency = emptyMap()))
+        }
+
+        @Test
+        fun `GIVEN an unreachable network WHEN summaries THEN a stored stake is not awaited`() = runTest {
+            // Arrange
+            val unreachable = CryptoCurrencyStatus(
+                currency = ethereum,
+                value = CryptoCurrencyStatus.Unreachable(
+                    priceChange = null,
+                    fiatRate = null,
+                    networkAddress = status(ethereum).value.networkAddress,
+                ),
+            )
+            arrange(statuses = flowOf(accountList(unreachable)), availability = available, balances = flowOf(setOf(stake)))
+
+            // Act
+            val actual = latestSummaries()
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnSummaries(byCurrency = emptyMap()))
+        }
+
+        @Test
+        fun `GIVEN no balance of the currency yet WHEN state THEN Loading until the first answer`() = runTest {
+            // Arrange
+            val balances = MutableSharedFlow<Set<StakingBalance>>(replay = 1)
+            balances.tryEmit(emptySet())
+            arrange(statuses = flowOf(accountList(status(ethereum))), availability = available, balances = balances)
+
+            // Act & Assert
+            product.state(params).test {
+                assertThat(awaitItem()).isEqualTo(EarnProductState.Loading)
+                expectNoEvents()
+                balances.emit(setOf(noStake))
+                assertThat((awaitItem() as EarnProductState.Ready).position).isEqualTo(EarnPositionState.None)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        private fun arrange(
+            statuses: Flow<AccountStatusList>,
+            availability: StakingAvailability,
+            balances: Flow<Set<StakingBalance>>,
+        ) {
+            every { accountStatusListSupplier(userWalletId) } returns statuses
+            every { stakingRepository.getStakingAvailabilityOrLoading(userWalletId, ethereum) } returns
+                flowOf(availability)
+            every { multiStakingBalanceSupplier(MultiStakingBalanceProducer.Params(userWalletId)) } returns balances
+        }
+    }
+
     internal data class EmptyBalanceModel(
         val source: StatusSource,
         val position: EarnPositionState,
@@ -754,6 +951,15 @@ internal class PooledStakingEarnProductTest {
 
     private fun status(currency: CryptoCurrency, position: StakingBalance? = null): CryptoCurrencyStatus =
         currencyStatus(currency = currency, stakingBalance = position)
+
+    private suspend fun latestSummaries(): EarnSummaries {
+        var latest: EarnSummaries? = null
+        product.summaries(userWalletId).test {
+            latest = expectMostRecentItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+        return requireNotNull(latest)
+    }
 
     private fun settledSummaries(): Flow<Map<CryptoCurrency.ID, EarnProductSummary>> = product
         .summaries(userWalletId)
