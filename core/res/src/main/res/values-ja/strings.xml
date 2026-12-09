@@ -450,7 +450,7 @@
   <string name="collectibles_stories_ownership_title">カードは完全に自分のもの</string>
   <string name="collectibles_stories_security_subtitle">コレクションは非カストディ型ウォレットで安全に保管されます。秘密鍵を管理するのはあなただけです。</string>
   <string name="collectibles_stories_security_title">オンチェーンで自己管理</string>
-  <string name="collectibles_stories_transparency_subtitle">パックから出るカードの種類や出現確率を確認できます。他のユーザーの開封もリアルタイムで楽しめます。</string>
+  <string name="collectibles_stories_transparency_subtitle">パックを開封して入手できるカードとその出現確率を確認</string>
   <string name="collectibles_stories_transparency_title">透明性の高い購入体験</string>
   <string name="collectibles_turbo_mode_bottomsheet_message">ターボモードではコモンカードを自動で売却。テンポよく開封して、希少なカードを狙えます。</string>
   <string name="collectibles_turbo_mode_bottomsheet_title">ターボモード</string>
@@ -917,7 +917,7 @@
   <string name="earn_product_details_risk_high_description">レバレッジを利用した運用や、市場リスクを伴う運用が行われる場合があります。流動性は比較的低く、引き出しに時間がかかるほか、スリッページやカウンターパーティリスクが生じる場合があります。</string>
   <string name="earn_product_details_risk_info_title">リスクについて</string>
   <string name="earn_product_details_risk_low_description">流動性が高く、短時間で引き出せます。強制清算や相場の方向性に伴うリスクはありません。ただし、バリデータ、プロトコル、スマートコントラクトに関するリスクはあります。</string>
-  <string name="earn_product_details_risk_medium_description">流動性が高く、引き出しは48時間以内を目安としています。積極的な運用により、レバレッジや相場の方向性に伴うリスクが生じる場合があります。</string>
+  <string name="earn_product_details_risk_medium_description">流動性が高く、引き出しは72時間以内を目安としています。積極的な運用により、レバレッジや相場の方向性に伴うリスクが生じる場合があります。</string>
   <string name="earn_product_details_staking_benefit_subtitle">資産の貸し出しではなく、ネットワークの安全性維持に貢献することで報酬を得られます。</string>
   <string name="earn_product_details_staking_benefit_title">Ethereum自体から得られる報酬。</string>
   <string name="earn_product_details_staking_withdrawals_info">EthereumではステーキングされたETHの解除が順番に処理されるため、出金には最大5日かかります。</string>
@@ -2283,8 +2283,8 @@
   <string name="prediction_place_delayed_timeout_title">注文を処理中です</string>
   <string name="prediction_place_error_description">注文を送信できませんでした。後でもう一度お試しください。</string>
   <string name="prediction_place_fee">手数料</string>
-  <string name="prediction_place_insufficient_balance_bet">残高不足 — 資金を追加して予測してください</string>
   <string name="prediction_place_insufficient_balance_fees">手数料を支払うための残高が不足しています</string>
+  <string name="prediction_place_insufficient_balance_prediction">残高不足 — 資金を追加して予測してください</string>
   <string name="prediction_place_min_amount_error">最小金額は%sです</string>
   <string name="prediction_place_notification_awaiting_funds_description">資金を送金中です。残高は数秒ごとに自動更新されるため、この画面のままお待ちいただけます。</string>
   <string name="prediction_place_notification_awaiting_funds_title">入金待ち</string>
@@ -3200,9 +3200,9 @@
   <string name="tangempay_card_activation_description">カード番号の下4桁を入力してください</string>
   <string name="tangempay_card_activation_error">末尾の数字が正しくありません。もう一度お試しください。</string>
   <string name="tangempay_card_activation_error_already_active">このカードはすでに有効です</string>
-  <string name="tangempay_card_activation_error_in_progress">有効化はすでに進行中です。しばらくお待ちください。</string>
-  <string name="tangempay_card_activation_error_not_physical">これはプラスチックカードではありません</string>
-  <string name="tangempay_card_activation_error_not_ready">このカードはまだ有効化できません。カードを受け取ってから、もう一度お試しください。</string>
+  <string name="tangempay_card_activation_error_in_progress">カードはすでに有効化中です</string>
+  <string name="tangempay_card_activation_error_not_physical">このカードは有効化できません</string>
+  <string name="tangempay_card_activation_error_not_ready">カードはまだ準備できていません</string>
   <string name="tangempay_card_activation_in_progress">カードを有効化しています</string>
   <string name="tangempay_card_close">解約</string>
   <string name="tangempay_card_close_error_message">しばらくしてからもう一度お試しいただくか、サポートにお問い合わせください</string>
@@ -3470,10 +3470,10 @@
   <string name="tangempay_onboarding_title">Tangem Pay カードをすぐに手に入れよう</string>
   <string name="tangempay_order_card_error_active_order">カードの注文はすでに処理中です。</string>
   <string name="tangempay_order_card_error_insufficient_balance">配送料の残高が不足しています。資金を追加して、もう一度お試しください。</string>
-  <string name="tangempay_order_card_error_invalid_address">配送先住所を確認して、もう一度お試しください。</string>
-  <string name="tangempay_order_card_error_invalid_emboss_name">カードの名義を確認して、もう一度お試しください。</string>
-  <string name="tangempay_order_card_error_invalid_source_card">このカードは交換できません。</string>
-  <string name="tangempay_order_card_error_offer_unavailable">このカードはご利用いただけなくなりました。</string>
+  <string name="tangempay_order_card_error_invalid_address">配送先住所を確認して、もう一度お試しください</string>
+  <string name="tangempay_order_card_error_invalid_emboss_name">カードの名義を確認して、もう一度お試しください</string>
+  <string name="tangempay_order_card_error_invalid_source_card">このカードは交換できません</string>
+  <string name="tangempay_order_card_error_offer_unavailable">このカードはご利用いただけなくなりました</string>
   <string name="tangempay_order_data_address_line1">住所1</string>
   <string name="tangempay_order_data_address_line2">住所2</string>
   <string name="tangempay_order_data_city">市区町村</string>
@@ -3531,7 +3531,7 @@
   <string name="tangempay_reissue_card_confirm">カードを交換</string>
   <string name="tangempay_reissue_card_description">これにより、新しいカード情報が発行されます。現在のカード情報は使えなくなります。この操作は元に戻せません。</string>
   <string name="tangempay_reissue_card_fee_label">交換手数料</string>
-  <string name="tangempay_reissue_card_fee_unreachable_error_title">交換手数料の情報にアクセスできません</string>
+  <string name="tangempay_reissue_card_fee_unreachable_error_title">現在、手数料を計算できません</string>
   <string name="tangempay_reissue_card_in_progress">デジタルカードを交換しています</string>
   <string name="tangempay_reissue_card_in_progress_description">通常は5分以内に完了します。まれに最大48時間かかる場合があります。</string>
   <string name="tangempay_reissue_card_insufficient_funds">カード交換に必要な残高が不足しています</string>

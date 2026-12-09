@@ -343,7 +343,7 @@
   <string name="collectibles_stories_ownership_title">La carta è sua, in ogni caso</string>
   <string name="collectibles_stories_security_subtitle">Un solo tocco configura lo smart contract Solana, di proprietà del suo cold wallet. Collezioni senza avvicinare la carta al telefono; ogni prelievo richiede comunque la sua carta</string>
   <string name="collectibles_stories_security_title">Alta sicurezza, design senza scansione</string>
-  <string name="collectibles_stories_transparency_subtitle">Esamini ogni carta prima di acquistare e guardi le aperture in diretta dalla blockchain, con il portafoglio di ogni collezionista e il valore della carta. Tutto nell’app</string>
+  <string name="collectibles_stories_transparency_subtitle">Sfoglia le carte che potresti trovare aprendo un pacchetto e la loro probabilità</string>
   <string name="collectibles_stories_transparency_title">Nessun segreto</string>
   <string name="collectibles_turbo_mode_bottomsheet_message">La modalità Turbo rivende automaticamente ogni carta di rarità Comune. Cerchi le carte più ambite alla massima velocità</string>
   <string name="collectibles_turbo_mode_bottomsheet_title">Modalità Turbo</string>
@@ -776,7 +776,7 @@
   <string name="earn_product_details_risk_high_description">Può utilizzare la leva finanziaria e assumere rischi di mercato, con liquidità inferiore. I prelievi possono richiedere più tempo e potrebbero comportare slippage o rischio di controparte.</string>
   <string name="earn_product_details_risk_info_title">Informazioni sul rischio</string>
   <string name="earn_product_details_risk_low_description">Alta liquidità e prelievi più rapidi. Nessun rischio di liquidazione o direzionale. Si applicano comunque i rischi legati al validatore, al protocollo e agli smart contract.</string>
-  <string name="earn_product_details_risk_medium_description">Alta liquidità, con prelievi previsti entro 48 ore. La gestione attiva può aggiungere leva finanziaria o rischio direzionale.</string>
+  <string name="earn_product_details_risk_medium_description">Alta liquidità, con prelievi previsti entro 72 ore. La gestione attiva può aggiungere leva finanziaria o rischio direzionale.</string>
   <string name="earn_product_details_staking_benefit_subtitle">Guadagni proteggendo la rete, non tramite prestiti.</string>
   <string name="earn_product_details_staking_benefit_title">Rendimento da Ethereum stesso.</string>
   <string name="earn_product_details_staking_withdrawals_info">I prelievi richiedono fino a 5 giorni, perché Ethereum rilascia gli ETH in staking tramite una coda di uscita.</string>
@@ -2017,8 +2017,8 @@
   <string name="prediction_place_delayed_timeout_title">Ordine in fase di elaborazione</string>
   <string name="prediction_place_error_description">Impossibile inviare l\'ordine. Riprova più tardi.</string>
   <string name="prediction_place_fee">Commissione</string>
-  <string name="prediction_place_insufficient_balance_bet">Saldo insufficiente — aggiungi fondi per prevedere</string>
   <string name="prediction_place_insufficient_balance_fees">Saldo insufficiente per coprire le commissioni</string>
+  <string name="prediction_place_insufficient_balance_prediction">Saldo insufficiente — aggiungi fondi per prevedere</string>
   <string name="prediction_place_min_amount_error">L\'importo minimo è %s</string>
   <string name="prediction_place_notification_awaiting_funds_description">I tuoi fondi sono in transito. Il saldo si aggiorna ogni pochi secondi, quindi puoi rimanere su questa schermata.</string>
   <string name="prediction_place_notification_awaiting_funds_title">In attesa di fondi</string>
@@ -2804,9 +2804,9 @@
   <string name="tangempay_card_activation_description">Inserisci le ultime 4 cifre del numero della tua carta</string>
   <string name="tangempay_card_activation_error">Cifre non valide. Riprova</string>
   <string name="tangempay_card_activation_error_already_active">Questa carta è già attiva</string>
-  <string name="tangempay_card_activation_error_in_progress">L\'attivazione è già in corso. Attendi.</string>
-  <string name="tangempay_card_activation_error_not_physical">Questa non è una carta fisica</string>
-  <string name="tangempay_card_activation_error_not_ready">Questa carta non è ancora pronta per l\'attivazione. Riprova dopo averla ricevuta.</string>
+  <string name="tangempay_card_activation_error_in_progress">Attivazione della carta già in corso</string>
+  <string name="tangempay_card_activation_error_not_physical">Questa carta non può essere attivata</string>
+  <string name="tangempay_card_activation_error_not_ready">La tua carta non è ancora pronta</string>
   <string name="tangempay_card_activation_in_progress">Attivazione della carta in corso</string>
   <string name="tangempay_card_close">Chiudi</string>
   <string name="tangempay_card_close_error_message">Riprova più tardi o contatta l’assistenza</string>
@@ -3076,10 +3076,10 @@
   <string name="tangempay_onboarding_title">Ottieni la tua carta Tangem Pay in pochi minuti</string>
   <string name="tangempay_order_card_error_active_order">Un ordine di carta è già in corso.</string>
   <string name="tangempay_order_card_error_insufficient_balance">Fondi insufficienti per la consegna. Aggiungi fondi e riprova.</string>
-  <string name="tangempay_order_card_error_invalid_address">Controlla l\'indirizzo di consegna e riprova.</string>
-  <string name="tangempay_order_card_error_invalid_emboss_name">Controlla il nome sulla carta e riprova.</string>
-  <string name="tangempay_order_card_error_invalid_source_card">Questa carta non può essere sostituita.</string>
-  <string name="tangempay_order_card_error_offer_unavailable">Questa carta non è più disponibile.</string>
+  <string name="tangempay_order_card_error_invalid_address">Controlla l\'indirizzo di consegna e riprova</string>
+  <string name="tangempay_order_card_error_invalid_emboss_name">Controlla il nome sulla carta e riprova</string>
+  <string name="tangempay_order_card_error_invalid_source_card">Carta non sostituibile</string>
+  <string name="tangempay_order_card_error_offer_unavailable">Questa carta non è più disponibile</string>
   <string name="tangempay_order_data_address_line1">Indirizzo riga 1</string>
   <string name="tangempay_order_data_address_line2">Indirizzo riga 2</string>
   <string name="tangempay_order_data_city">Città</string>
@@ -3139,7 +3139,7 @@
   <string name="tangempay_reissue_card_confirm">Riemettere la carta</string>
   <string name="tangempay_reissue_card_description">Questo genererà un nuovo set di dati della carta. I tuoi vecchi dati smetteranno di funzionare. Non puoi annullare questa operazione.</string>
   <string name="tangempay_reissue_card_fee_label">Commissione</string>
-  <string name="tangempay_reissue_card_fee_unreachable_error_title">Informazioni sulla commissione di sostituzione non disponibili</string>
+  <string name="tangempay_reissue_card_fee_unreachable_error_title">Non riusciamo a calcolare la commissione adesso</string>
   <string name="tangempay_reissue_card_in_progress">Sostituzione della tua carta</string>
   <string name="tangempay_reissue_card_in_progress_description">Di solito richiede fino a 5 minuti. In rari casi, fino a 48 ore.</string>
   <string name="tangempay_reissue_card_insufficient_funds">Fondi insufficienti per riemettere la carta</string>
