@@ -99,12 +99,16 @@ internal class MoneyAccountRowModelTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class OnMoneyAccountFailedContactSupport {
 
-        @Test
-        fun `GIVEN failed money account WHEN contact support clicked THEN support event and email routed`() = runTest {
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN failed money account WHEN contact support clicked THEN support event and email routed`(
+            currencyModel: CurrencyModel,
+        ) = runTest {
             // Arrange
-            val model = createModel(scope = this)
+            val model = createModel(scope = this, currency = currencyModel.currency)
             val event = slot<AnalyticsEvent>()
 
             // Act
@@ -122,11 +126,12 @@ internal class MoneyAccountRowModelTest {
                     type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
                         walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                         customerId = CUSTOMER_ID,
+                        currency = currencyModel.currency,
                     ),
                     paySupportContext = PaySupportContext(
                         source = PaySupportSource.MONEY_ACCOUNT_FAILED,
                         customerId = CUSTOMER_ID,
-                        details = emptyList(),
+                        details = listOf(currencyModel.expectedCurrencyLine),
                     ),
                 )
             }
@@ -155,6 +160,11 @@ internal class MoneyAccountRowModelTest {
             )
             model.onDestroy()
         }
+
+        private fun provideCurrencyModels() = listOf(
+            CurrencyModel(currency = MoneyAccountCurrency.USD, expectedCurrencyLine = "Account currency: USD"),
+            CurrencyModel(currency = MoneyAccountCurrency.EUR, expectedCurrencyLine = "Account currency: EUR"),
+        )
 
         private fun clickContactSupport(model: MoneyAccountRowModel) {
             val message = slot<UiMessage>()
@@ -529,6 +539,8 @@ internal class MoneyAccountRowModelTest {
             completeMoneyAccountVerificationUseCase = completeMoneyAccountVerificationUseCase,
         )
     }
+
+    data class CurrencyModel(val currency: MoneyAccountCurrency, val expectedCurrencyLine: String)
 
     private companion object {
         const val CUSTOMER_ID = "id"
