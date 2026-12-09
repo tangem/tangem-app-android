@@ -93,6 +93,7 @@ internal class PlacePredictionSummaryModel @Inject constructor(
             val result = orderSubmitter.submit(
                 prepared = order,
                 confirmedWith = confirmedWith,
+                sessionKeySigning = buttonStyle.sessionKeySigning,
                 onKeyLost = buttonStyle::onSessionKeyLost,
             )
             if (result == null) {

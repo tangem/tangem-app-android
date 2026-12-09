@@ -2,6 +2,8 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isHotWallet
+import com.tangem.domain.polymarket.model.PredictionOrderSessionKeyWindow
+import com.tangem.domain.polymarket.model.PreparedSessionKeySigning
 import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
@@ -19,7 +21,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Duration
 import kotlin.time.toKotlinDuration
 
 @Suppress("LongParameterList")
@@ -36,6 +37,9 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
     private var ownerStyle: PlaceButtonStyleUM? = null
 
     private var sessionKeyStyle: PlaceButtonStyleUM? = null
+
+    var sessionKeySigning: PreparedSessionKeySigning? = null
+        private set
 
     private var sessionKeyLookup: Job? = null
 
@@ -54,10 +58,11 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
     fun checkSessionKey() {
         val ownerStyle = ownerStyle ?: return
         sessionKeyLookup?.cancel()
+        sessionKeySigning = null
 
         if (!featureToggles.isPolymarketFastOrdersEnabled) {
             signingWindowExpiry?.cancel()
-            sessionKeyStyle = ownerStyle
+            dropSessionKey(ownerStyle)
             applyIfIdle()
             return
         }
@@ -65,37 +70,44 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
         sessionKeyLookup = scope.launch {
             observePredictionOrderSessionKeyWindowUseCase(userWalletId = userWalletId)
                 .flowOn(dispatchers.io)
-                .collect { keyWindow -> applySigningWindow(signingWindow = keyWindow?.window, ownerStyle = ownerStyle) }
+                .collect { window -> applySigningWindow(window = window, ownerStyle = ownerStyle) }
         }
     }
 
     fun stopSessionKeyChecks() {
         sessionKeyLookup?.cancel()
+        sessionKeySigning = null
     }
 
-    private fun applySigningWindow(signingWindow: Duration?, ownerStyle: PlaceButtonStyleUM) {
+    private fun applySigningWindow(window: PredictionOrderSessionKeyWindow?, ownerStyle: PlaceButtonStyleUM) {
         signingWindowExpiry?.cancel()
-        if (signingWindow == null) {
-            sessionKeyStyle = ownerStyle
+        if (window == null) {
+            dropSessionKey(ownerStyle)
             applyIfIdle()
             return
         }
         sessionKeyStyle = PlaceButtonStyleUM.PLAIN
+        sessionKeySigning = window.prepared
         applyIfIdle()
         signingWindowExpiry = scope.launch {
-            delay(signingWindow.toKotlinDuration())
-            sessionKeyStyle = ownerStyle
+            delay(window.window.toKotlinDuration())
+            dropSessionKey(ownerStyle)
             applyIfIdle()
         }
     }
 
+    private fun dropSessionKey(ownerStyle: PlaceButtonStyleUM?) {
+        sessionKeyStyle = ownerStyle
+        sessionKeySigning = null
+    }
+
     fun onSessionKeyLost() {
         signingWindowExpiry?.cancel()
-        sessionKeyStyle = ownerStyle
+        dropSessionKey(ownerStyle)
     }
 
     fun onPlacementFailed() {
-        if (sessionKeyStyle != PlaceButtonStyleUM.PLAIN) return
+        if (sessionKeyStyle != PlaceButtonStyleUM.PLAIN || sessionKeyLookup?.isActive != true) return
 
         sessionKeyStyle = null
         uiState.update { it.copy(isSignerKnown = false) }

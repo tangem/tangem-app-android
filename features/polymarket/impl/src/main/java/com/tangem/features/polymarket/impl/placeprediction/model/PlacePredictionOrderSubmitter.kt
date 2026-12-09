@@ -25,6 +25,7 @@ import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionBuyRefusal
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.model.PredictionSellRefusal
+import com.tangem.domain.polymarket.model.PreparedSessionKeySigning
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
 import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
@@ -94,9 +95,15 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     suspend fun submit(
         prepared: PreparedPrediction,
         confirmedWith: PlaceButtonStyleUM,
+        sessionKeySigning: PreparedSessionKeySigning?,
         onKeyLost: () -> Unit,
     ): PlaceResultUM? {
-        val result = place(prepared = prepared, confirmedWith = confirmedWith, onKeyLost = onKeyLost) ?: return null
+        val result = place(
+            prepared = prepared,
+            confirmedWith = confirmedWith,
+            sessionKeySigning = sessionKeySigning,
+            onKeyLost = onKeyLost,
+        ) ?: return null
         isAwaitingResultDate = true
         prepared.awaitLiveResolutionDateMillis()
         return result
@@ -106,6 +113,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     suspend fun place(
         prepared: PreparedPrediction,
         confirmedWith: PlaceButtonStyleUM,
+        sessionKeySigning: PreparedSessionKeySigning?,
         onKeyLost: () -> Unit,
     ): PlaceResultUM? {
         if (uiState.value.submit !is SubmitUM.Idle || !uiState.value.isReadyToPlace) return null
@@ -114,7 +122,12 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             isSessionKeyConfirmed = confirmedWith == PlaceButtonStyleUM.PLAIN,
             isFastOrdersEnabled = featureToggles.isPolymarketFastOrdersEnabled,
         ) ?: return onSessionKeyLost(onKeyLost)
-        return placeSigned(prepared = prepared, preference = preference, onKeyLost = onKeyLost)
+        return placeSigned(
+            prepared = prepared,
+            preference = preference,
+            sessionKeySigning = sessionKeySigning,
+            onKeyLost = onKeyLost,
+        )
     }
 
     fun isSubmitting(): Boolean = isAwaitingResultDate || when (uiState.value.submit) {
@@ -130,6 +143,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private suspend fun placeSigned(
         prepared: PreparedPrediction,
         preference: PredictionOrderSigningPreference,
+        sessionKeySigning: PreparedSessionKeySigning?,
         onKeyLost: () -> Unit,
     ): PlaceResultUM? {
         val frozen = prepared.quote
@@ -151,6 +165,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                     closesAtMillis = prepared.closesAtMillis,
                 ),
                 preference = preference,
+                prepared = sessionKeySigning,
                 onStep = ::onSubmitStep,
             )
         }.getOrElse { error ->
