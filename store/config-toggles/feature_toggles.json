@@ -1,5 +1,9 @@
 [
     {
+        "name": "TWI_1979_OFFRAMP_USD_ACCOUNT_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "WALLET_CONNECT_BITCOIN_ENABLED",
         "version": "undefined"
     },

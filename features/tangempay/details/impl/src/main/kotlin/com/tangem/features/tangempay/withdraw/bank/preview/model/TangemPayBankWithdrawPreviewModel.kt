@@ -106,6 +106,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
 
     private val state = MutableStateFlow(
         PreviewState(
+            completion = completionBeforePrepare(),
             isColdWallet = resolveIsColdWallet(),
             isBalanceHidden = true,
             countryNames = null,
@@ -151,6 +152,12 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         requoteWhenLockRunsOut()
         loadCountryNames()
         startOnceResumed()
+    }
+
+    private fun completionBeforePrepare(): CompletionState = if (params.resumeState.value == ResumeState.READY) {
+        completion.initialState(params.draft.value)
+    } else {
+        CompletionState.Idle
     }
 
     /** The wallet cannot change while the wizard is open, and a lookup failure keeps the historic card icon. */

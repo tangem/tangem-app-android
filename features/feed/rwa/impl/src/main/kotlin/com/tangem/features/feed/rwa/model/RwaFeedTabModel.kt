@@ -216,7 +216,7 @@ internal class RwaFeedTabModel @Inject constructor(
 
     private fun onDeeplinkFilter(filter: FeedEntryFilter) {
         feedEntryController.consumeFilter()
-        deeplinkCategory.park(categoryId = filter.categoryId)
+        deeplinkCategory.park(categoryId = filter.categoryId, shouldReset = filter.shouldResetFilters)
         deeplinkSheetFilter = filter.takeIf { it.sheet == FeedFilterSheet.Category }
 
         // still loading: onCategoriesLoaded applies the parked id as soon as the tree arrives

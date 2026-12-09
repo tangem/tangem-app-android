@@ -2090,6 +2090,7 @@
   <string name="money_account_main_status_dialog_action_required_title">Additional information required</string>
   <string name="money_account_main_status_dialog_activating_description">We\'re getting your account ready. This may take a little time</string>
   <string name="money_account_main_status_dialog_activating_title">Creating your USD account</string>
+  <string name="money_account_main_status_dialog_activating_title_v2">Creating your %s account</string>
   <string name="money_account_main_status_dialog_country_not_supported_description">We\'re working on expanding to more regions. Need help?</string>
   <string name="money_account_main_status_dialog_country_not_supported_description_template">We\'re working on expanding to more regions. Need help? %s</string>
   <string name="money_account_main_status_dialog_country_not_supported_title">Not available in your region yet</string>
@@ -5114,6 +5115,7 @@
   <string name="yield_module_transaction_reactivate">Yield mode reactivated</string>
   <string name="yield_module_transaction_returned">Returned</string>
   <string name="yield_module_transaction_supplied">Supplied</string>
+  <string name="yield_module_transaction_to_return">To return</string>
   <string name="yield_module_transaction_to_supply">To supply</string>
   <string name="yield_module_transaction_topup">Supply to Aave</string>
   <string name="yield_module_transaction_topup_subtitle">%1$s supplied to Aave</string>

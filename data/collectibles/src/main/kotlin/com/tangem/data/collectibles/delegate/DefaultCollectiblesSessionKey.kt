@@ -51,7 +51,7 @@ internal class DefaultCollectiblesSessionKey @Inject constructor(
 
                     if (stored != null) {
                         TangemLogger.d("sessionKey: is a hot session key stored on the phone -> Yes")
-                        derivePublicKey(stored.hotWalletId)
+                        derivePublicKeyOrReplace(stored)
                     } else {
                         TangemLogger.d("sessionKey: is a hot session key stored on the phone -> No")
                         create(accountId)
@@ -74,6 +74,18 @@ internal class DefaultCollectiblesSessionKey @Inject constructor(
             runSuspendCatching { derivePublicKey(stored.hotWalletId) }
                 .onFailure { TangemLogger.e("Failed to read the collectibles session key", it) }
                 .getOrNull()
+        }
+    }
+
+    /** An unreadable key is dropped and replaced with a new one. */
+    private suspend fun derivePublicKeyOrReplace(stored: CollectiblesHotWalletId): SessionKeyPublicKey {
+        return runSuspendCatching { derivePublicKey(stored.hotWalletId) }.getOrElse { error ->
+            TangemLogger.e("Collectibles session key is unreadable, replacing it", error)
+
+            deleteQuietly(stored.hotWalletId)
+            accountStore.removeSessionKey(stored.accountId.userWalletId)
+
+            create(stored.accountId)
         }
     }
 

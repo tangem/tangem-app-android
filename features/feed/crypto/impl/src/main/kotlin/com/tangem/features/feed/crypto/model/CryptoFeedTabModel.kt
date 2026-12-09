@@ -217,6 +217,7 @@ internal class CryptoFeedTabModel @Inject constructor(
         val selection = filter.categoryId
             ?.let { resolveCategory(categoryId = it) }
             ?.let { MarketCategorySelection(category = it) }
+            ?: MarketCategorySelection().takeIf { filter.shouldResetFilters }
 
         if (selection != null && selection != categoryFilterController.selection.value) {
             // applying it drives both the chip and the reload, through the controller's own collector

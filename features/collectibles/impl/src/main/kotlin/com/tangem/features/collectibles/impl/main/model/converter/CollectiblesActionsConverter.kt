@@ -19,13 +19,14 @@ internal class CollectiblesActionsConverter(
 ) : Converter<CollectiblesAccountStatusValue, ImmutableList<TangemButtonUM>> {
 
     override fun convert(value: CollectiblesAccountStatusValue): ImmutableList<TangemButtonUM> {
+        val isFresh = value.source.isActual()
         return persistentListOf(
             TangemButtonUM(
                 text = TextReference.Res(R.string.common_add_funds),
                 iconStart = TangemIconUM.Icon(imageVector = Icons.ic_arrow_down_24),
                 variant = TangemButton.Variant.Material,
                 size = TangemButton.Size.X14,
-                isEnabled = value.cryptoCurrencyStatus != null,
+                isEnabled = isFresh && value.cryptoCurrencyStatus != null,
                 onClick = onAddFundsClick,
             ),
             TangemButtonUM(
@@ -33,7 +34,7 @@ internal class CollectiblesActionsConverter(
                 iconStart = TangemIconUM.Icon(imageVector = Icons.ic_arrow_up_24),
                 variant = TangemButton.Variant.Material,
                 size = TangemButton.Size.X14,
-                isEnabled = value.balance?.usdcAmount?.signum() == 1,
+                isEnabled = isFresh && value.balance?.usdcAmount?.signum() == 1,
                 onClick = onWithdrawalClick,
             ),
         )

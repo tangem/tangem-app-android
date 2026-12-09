@@ -21,12 +21,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import kotlin.time.Duration.Companion.seconds
 
 internal class OrderPollerTest {
 
@@ -204,6 +206,38 @@ internal class OrderPollerTest {
         // Assert
         assertThat(states.await().last()).isEqualTo(OrderPollingState.Stopped)
         coVerify(exactly = 0) { ordersStore.remove(any()) }
+    }
+
+    @Test
+    fun `GIVEN active order WHEN stopAndForget THEN emits Stopped, polls no more and removes the stored order`() =
+        runTest {
+            // Arrange
+            coEvery {
+                orderRepository.getOrder(USER_WALLET_ID, ORDER_ID)
+            } returns order(status = TangemPayOrder.Status.PROCESSING).right()
+            val poller = createPoller()
+            val states = async { poller.startPolling(ORDER_REF, NEW_ORDER).toList() }
+            runCurrent()
+
+            // Act
+            poller.stopAndForget(ORDER_REF)
+            advanceTimeBy(60.seconds)
+            runCurrent()
+
+            // Assert
+            assertThat(states.await().last()).isEqualTo(OrderPollingState.Stopped)
+            assertThat(activeOrdersRegistry.get(USER_WALLET_ID)).isEmpty()
+            coVerify(exactly = 1) { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) }
+            coVerify(exactly = 1) { ordersStore.remove(ORDER_REF) }
+        }
+
+    @Test
+    fun `GIVEN stored order without polling WHEN stopAndForget THEN the stored order is removed`() = runTest {
+        // Act
+        createPoller().stopAndForget(ORDER_REF)
+
+        // Assert
+        coVerify(exactly = 1) { ordersStore.remove(ORDER_REF) }
     }
 
     @Test

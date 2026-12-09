@@ -279,7 +279,7 @@ private fun BalanceBlock(state: EarnInfoUM) {
         state.earned?.let { earned ->
             TangemBadge(
                 text = earned,
-                status = TangemBadge.Status.Success,
+                status = TangemBadge.Status.Info,
                 size = TangemBadge.Size.X6,
             )
         }

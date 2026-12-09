@@ -22,8 +22,9 @@ Everything between `<!-- NAVGRAPH:BEGIN -->` and `<!-- NAVGRAPH:END -->` is gene
 - **tables** — root-stack entries with their factories, navigation calls by feature with call sites, deep link keys
   with the handler and the entries it opens, feature-internal routes. Overwritten every run.
 - an **editable CONFIG json block** — functional groups (label/color/grid anchor), the group of each screen, and
-  teams. Preserved across refreshes (human edits win).
-- **auto data blocks** — `areaGraph`, `moduleGraph`, `screensGraph`, `screensMeta`. Overwritten every run.
+  teams (name, colour, CODEOWNERS handle). Preserved across refreshes (human edits win).
+- **auto data blocks** — `areaGraph`, `moduleGraph`, `screensGraph`, `screensMeta`, and `teams` (each team's modules
+  and screens, resolved from `.github/CODEOWNERS`). Overwritten every run.
 
 ## To refresh after a code change (the common case)
 
@@ -54,15 +55,20 @@ Edit the **CONFIG** json block inside `.claude/docs/navigation-graph.md` (betwee
 - **`groups`** — add/rename a functional group or change its `color` / `label` / grid `anchor` (`x`,`y` are 0–1
   fractions of the canvas).
 - **`screenGroups`** — reassign a screen.
-- **`teams`** — add a team object `{ "id", "name", "color", "roots": [...module path prefixes...], "screens": [...screen
-  ids...] }`. `roots` drive the overlay in Area/Module views (e.g. `"features:onramp"`, `"domain:staking"`,
-  `"data:swap"`); `screens` drive it in the Screens view (e.g. `"SendFeatureEntry.Send"`). A module/screen may be
-  matched by either.
+- **`teams`** — `{ "id", "name", "color", "codeowner" }`, where `codeowner` is the team handle used in
+  `.github/CODEOWNERS` (e.g. `"@tangem-developments/android-grow-team"`). This sets only the team's name and colour.
+  **Which modules and screens a team owns comes from CODEOWNERS, not from CONFIG.** `build_graph.py` resolves every
+  graph module and area against it (last matching rule wins; the `*` catch-all is skipped, so an unclaimed module stays
+  unowned), assigns each screen to the owners of the module that declares it, and writes the result to the auto
+  `teams` block. To move a module to another team, change CODEOWNERS and re-run both scripts.
+  `⚠ CODEOWNERS team … has no team in CONFIG` means a handle owns graph modules but has no team here: add one.
 
 ## What gets extracted (and what's inferred)
 
 - **Dependency edges** (Area/Module): only project (`projects.*`) deps among `features/*`, `domain/*` and `data/*` —
-  external libraries excluded. Area view merges each area's `api`/`impl`/`models`.
+  external libraries excluded. Area view merges each area's `api`/`impl`/`models`. A module outside those three
+  directories is shown only if `EXTRA_LAYERS` in `build_graph.py` lists it with the layer it acts as (today
+  `:grow:datasource` as `data`).
 - **Screens**: every production type whose supertypes include `FeatureEntry`; a sealed one contributes each direct
   variant. The owner is the feature area of the declaring module; the factory is the `@ClassKey` binding.
 - **Screen edges** (Screens): the **target** is exact — an entry referenced in the arguments of a `push` /

@@ -134,6 +134,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         every { getUserWalletUseCase(userWalletId) } returns mockk<UserWallet.Cold>().right()
         coEvery { getTangemPayCountriesUseCase() } returns emptyList<TangemPayCountry>().right()
         every { completionFactory.create(any(), any(), any()) } returns completion
+        every { completion.initialState(any()) } returns CompletionState.Idle
         coEvery { completion.prepare(any(), any()) } returns Unit
         coEvery { completion.acknowledgeOutcome() } returns Unit
         quote.value = null
@@ -1046,6 +1047,42 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
 
             // Assert
             assertThat(model.uiState.value).isInstanceOf(RecipientCheck::class.java)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN new recipient due for a check WHEN model created THEN the first screen is the recipient check`() =
+            runTest {
+                // Arrange
+                every { completion.initialState(any()) } returns CompletionState.CheckingRecipient
+
+                // Act
+                val model = createModel(
+                    draft = newSepaDraft(),
+                    sourceAccount = EUR_ACCOUNT,
+                    dispatchers = createTestingCoroutineDispatcherProvider(),
+                )
+
+                // Assert
+                assertThat(model.uiState.value).isInstanceOf(RecipientCheck::class.java)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN resumed order loading WHEN model created THEN the summary waits without a recipient check`() {
+            // Arrange
+            every { completion.initialState(any()) } returns CompletionState.CheckingRecipient
+
+            // Act
+            val model = createModel(
+                draft = newSepaDraft(),
+                sourceAccount = EUR_ACCOUNT,
+                resumeState = MutableStateFlow(ResumeState.LOADING),
+            )
+
+            // Assert
+            assertThat(model.uiState.value).isInstanceOf(Summary::class.java)
+            verify(exactly = 0) { completion.initialState(any()) }
             model.onDestroy()
         }
 

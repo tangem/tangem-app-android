@@ -2,7 +2,7 @@ package com.tangem.features.earn.lending.impl.provider.aave
 
 import arrow.core.Either
 import com.tangem.core.res.R
-import com.tangem.core.ui.extensions.pluralReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.yield.supply.models.YieldChartWindow
 import com.tangem.domain.yield.supply.models.YieldSupplyMarketChartData
@@ -86,7 +86,7 @@ internal object AaveApyPeriods {
         EarnPeriod(id = period.id, label = monthsLabel(count = period.labelMonths))
     }
 
-    private fun monthsLabel(count: Int) = pluralReference(R.plurals.earn_calculator_months, count, wrappedList(count))
+    private fun monthsLabel(count: Int) = resourceReference(R.string.earn_calculator_axis_months, wrappedList(count))
 }
 
 /** The chart sends percents as doubles: `2.0` keeps a trailing zero that `2` from other sources does not */

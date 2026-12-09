@@ -12,10 +12,7 @@ import com.tangem.data.managetokens.utils.TokenAddressesConverter
 import com.tangem.data.managetokens.utils.isAllowedIn
 import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.datasource.api.tangemTech.TangemTechApi
-import com.tangem.domain.card.common.extensions.canHandleBlockchain
-import com.tangem.domain.card.common.extensions.hotWalletExcludedBlockchains
-import com.tangem.domain.card.common.extensions.supportedBlockchains
-import com.tangem.domain.card.common.util.cardTypesResolver
+import com.tangem.domain.card.common.extensions.blockchainSupport
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncStrict
 import com.tangem.domain.managetokens.model.AddCustomTokenForm
@@ -27,6 +24,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.config.curvesConfig
+import com.tangem.domain.wallets.derivations.derivationStyleProvider
 import com.tangem.lib.crypto.derivation.AccountNodeRecognizer
 import com.tangem.lib.crypto.derivation.supportsDerivationPath
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -94,7 +92,8 @@ internal class DefaultCustomTokensRepository(
         )
 
         val supportedTokenNetworkIds = userWallet
-            .supportedBlockchains(excludedBlockchains = excludedBlockchains)
+            .blockchainSupport(excludedBlockchains)
+            .supportedBlockchains
             .filter(Blockchain::canHandleTokens)
             .map(Blockchain::toNetworkId)
 
@@ -264,46 +263,22 @@ internal class DefaultCustomTokensRepository(
         userWalletId: UserWalletId,
         allowedNetworkIds: Set<Network.RawID>?,
     ): List<Network> = withContext(dispatchers.io) {
-        when (val userWallet = userWalletsListRepository.getSyncStrict(userWalletId)) {
-            is UserWallet.Hot -> {
-                Blockchain.entries.mapNotNull { blockchain ->
-                    // TODO: refactor [REDACTED_JIRA]
-                    val isExcluded = blockchain in excludedBlockchains || blockchain in hotWalletExcludedBlockchains
-                    if (blockchain.isTestnet() || isExcluded || !blockchain.isAllowedIn(allowedNetworkIds)) {
-                        return@mapNotNull null
-                    }
+        val userWallet = userWalletsListRepository.getSyncStrict(userWalletId)
+        val blockchainSupport = userWallet.blockchainSupport(excludedBlockchains)
+        val excludedForCustom = if (userWallet is UserWallet.Cold) excludedBlockchainsForCustom else emptySet()
 
-                    networkFactory.create(
-                        blockchain = blockchain,
-                        extraDerivationPath = null,
-                        userWallet = userWallet,
-                    )
-                }
+        Blockchain.entries
+            .filter { it !in excludedForCustom && it.isAllowedIn(allowedNetworkIds) }
+            .mapNotNull { blockchain ->
+                if (!blockchainSupport.canHandleBlockchain(blockchain)) return@mapNotNull null
+
+                networkFactory.create(
+                    blockchain = blockchain,
+                    extraDerivationPath = null,
+                    derivationStyleProvider = userWallet.derivationStyleProvider,
+                    canHandleTokens = blockchainSupport.canHandleToken(blockchain),
+                )
             }
-            is UserWallet.Cold -> {
-                val scanResponse = userWallet.scanResponse
-
-                Blockchain.entries
-                    .filter { it !in excludedBlockchainsForCustom && it.isAllowedIn(allowedNetworkIds) }
-                    .mapNotNull { blockchain ->
-                        val canHandleBlockchain = scanResponse.card.canHandleBlockchain(
-                            blockchain,
-                            scanResponse.cardTypesResolver,
-                            excludedBlockchains,
-                        )
-
-                        if (canHandleBlockchain) {
-                            networkFactory.create(
-                                blockchain = blockchain,
-                                extraDerivationPath = null,
-                                userWallet = userWallet,
-                            )
-                        } else {
-                            null
-                        }
-                    }
-            }
-        }
     }
 
     override fun createDerivationPath(rawPath: String): Network.DerivationPath {

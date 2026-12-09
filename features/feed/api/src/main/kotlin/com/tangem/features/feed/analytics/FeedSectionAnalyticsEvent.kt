@@ -1,6 +1,7 @@
 package com.tangem.features.feed.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 
 /**
  * Events shared by every feed section, told apart by [SECTION].
@@ -18,9 +19,12 @@ sealed class FeedSectionAnalyticsEvent(
         params = mapOf(SECTION to section),
     )
 
-    data class EnterSection(val section: String) : FeedSectionAnalyticsEvent(
+    data class EnterSection(val section: String, val source: String? = null) : FeedSectionAnalyticsEvent(
         event = "Enter Section",
-        params = mapOf(SECTION to section),
+        params = buildMap {
+            put(SECTION, section)
+            source?.let { put(SOURCE, it) }
+        },
     )
 
     data class SortBy(
