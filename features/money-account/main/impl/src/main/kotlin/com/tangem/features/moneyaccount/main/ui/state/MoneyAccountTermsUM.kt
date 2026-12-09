@@ -6,6 +6,7 @@ import kotlinx.collections.immutable.ImmutableList
 internal data class MoneyAccountTermsUM(
     val termsDocuments: ImmutableList<TermsDocumentUM>,
     val isAgreeInProgress: Boolean,
+    val onProviderClick: () -> Unit,
     val onAgreeClick: () -> Unit,
     val onDismiss: () -> Unit,
 ) {
