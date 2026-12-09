@@ -1,7 +1,9 @@
 package com.tangem.features.collectibles.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
+import com.tangem.features.collectibles.api.CollectiblesChooseWalletFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
+import com.tangem.features.collectibles.impl.entry.DefaultCollectiblesChooseWalletComponentFactory
 import com.tangem.features.collectibles.impl.entry.DefaultCollectiblesComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -18,4 +20,11 @@ internal interface CollectiblesEntryModule {
     @IntoMap
     @ClassKey(CollectiblesFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultCollectiblesComponentFactory): FeatureComponentFactory<*>
+
+    @Binds
+    @IntoMap
+    @ClassKey(CollectiblesChooseWalletFeatureEntry::class)
+    fun bindChooseWalletEntryFactory(
+        factory: DefaultCollectiblesChooseWalletComponentFactory,
+    ): FeatureComponentFactory<*>
 }
