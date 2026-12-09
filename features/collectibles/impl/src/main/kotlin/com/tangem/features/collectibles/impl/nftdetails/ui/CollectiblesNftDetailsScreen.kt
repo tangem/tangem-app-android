@@ -178,6 +178,7 @@ private fun NftCase(state: CollectiblesNftDetailsUM.Content, onCardTap: () -> Un
             RewardCase(
                 frontImageUrl = state.frontImageUrl,
                 backImageUrl = state.backImageUrl,
+                frontPlaceholderUrl = state.thumbnailUrl,
                 timing = RewardCardTiming.Default,
                 progress = RewardCardProgress.Settled,
                 cameraDistance = cameraDistance,
@@ -299,6 +300,7 @@ private fun CollectiblesNftDetailsScreenPreview() {
             state = CollectiblesNftDetailsUM.Content(
                 frontImageUrl = null,
                 backImageUrl = null,
+                thumbnailUrl = null,
                 title = "2000 #236 Tom Brady",
                 subtitle = "PSA 9 • $11,000.00",
                 details = persistentListOf(

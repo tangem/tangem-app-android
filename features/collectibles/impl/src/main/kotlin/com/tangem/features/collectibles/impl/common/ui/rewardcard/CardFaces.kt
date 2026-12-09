@@ -20,11 +20,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.imageLoader
+import coil.memory.MemoryCache
 import coil.request.ImageRequest
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.haptic.TangemHapticEffect
@@ -62,6 +64,7 @@ internal fun CardFaces(
     backImageUrl: String?,
     isInteractive: Boolean,
     modifier: Modifier = Modifier,
+    frontPlaceholderUrl: String? = null,
     onFrontAspectLoaded: ((Float) -> Unit)? = null,
     onTap: () -> Unit = {},
 ) {
@@ -91,6 +94,7 @@ internal fun CardFaces(
             tilt = tilt,
             cameraDistance = cameraDistance,
             frontImageUrl = frontImageUrl,
+            frontPlaceholderUrl = frontPlaceholderUrl,
             backImageUrl = backImageUrl,
             onFrontAspectLoaded = onFrontAspectLoaded,
         )
@@ -109,6 +113,7 @@ private fun BoxScope.TurningCard(
     tilt: CardTiltState,
     cameraDistance: Float,
     frontImageUrl: String?,
+    frontPlaceholderUrl: String?,
     backImageUrl: String?,
     onFrontAspectLoaded: ((Float) -> Unit)?,
 ) {
@@ -139,6 +144,7 @@ private fun BoxScope.TurningCard(
         } else {
             CardFace(
                 imageUrl = frontImageUrl,
+                placeholderUrl = frontPlaceholderUrl,
                 onAspectLoaded = onFrontAspectLoaded,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -171,24 +177,47 @@ private fun BoxScope.CardGlare(tilt: CardTiltState, cameraDistance: Float) {
     )
 }
 
-/** A face whose image is missing or still on its way shimmers in its place. */
+/**
+ * A face whose image is missing or still on its way shimmers in its place, unless the image at [placeholderUrl] is
+ * already in the memory cache: then that one stands in until the face loads.
+ */
 @Composable
-private fun CardFace(imageUrl: String?, modifier: Modifier = Modifier, onAspectLoaded: ((Float) -> Unit)? = null) {
+private fun CardFace(
+    imageUrl: String?,
+    modifier: Modifier = Modifier,
+    placeholderUrl: String? = null,
+    onAspectLoaded: ((Float) -> Unit)? = null,
+) {
     var isLoading by remember(imageUrl) { mutableStateOf(true) }
+    val context = LocalContext.current
+    val request = remember(imageUrl, placeholderUrl, context) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .placeholderMemoryCacheKey(placeholderUrl?.let(MemoryCache::Key))
+            .build()
+    }
 
     Box(modifier = modifier) {
         if (imageUrl != null) {
+            fun reportAspect(painter: Painter) {
+                val size = painter.intrinsicSize
+                if (onAspectLoaded != null && size.width > 0f && size.height > 0f) {
+                    onAspectLoaded(size.height / size.width)
+                }
+            }
+
             AsyncImage(
-                model = imageUrl,
+                model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                onLoading = { isLoading = true },
+                onLoading = { loading ->
+                    val placeholder = loading.painter
+                    isLoading = placeholder == null
+                    placeholder?.let(::reportAspect)
+                },
                 onSuccess = { success ->
                     isLoading = false
-                    val size = success.painter.intrinsicSize
-                    if (onAspectLoaded != null && size.width > 0f && size.height > 0f) {
-                        onAspectLoaded(size.height / size.width)
-                    }
+                    reportAspect(success.painter)
                 },
                 onError = { isLoading = false },
                 modifier = Modifier.matchParentSize(),
