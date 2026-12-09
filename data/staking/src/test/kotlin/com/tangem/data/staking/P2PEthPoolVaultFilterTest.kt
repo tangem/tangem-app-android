@@ -8,6 +8,7 @@ import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolResponse
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolVaultDTO
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolVaultsResponse
 import com.tangem.datasource.api.tangemTech.TangemTechApi
+import com.tangem.data.staking.store.P2PEthPoolFetchStateStore
 import com.tangem.data.staking.store.P2PEthPoolRegionBlockedStore
 import com.tangem.datasource.local.token.P2PEthPoolVaultsStore
 import com.tangem.data.staking.store.P2PVaultLimitsStore
@@ -46,6 +47,7 @@ internal class P2PEthPoolVaultFilterTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         stakingFeatureToggles = featureToggles,
         p2pEthPoolRegionBlockedStore = regionBlockedStore,
+        p2pEthPoolFetchStateStore = P2PEthPoolFetchStateStore(),
     )
 
     private fun buildVaultDTO(address: String) = P2PEthPoolVaultDTO(
