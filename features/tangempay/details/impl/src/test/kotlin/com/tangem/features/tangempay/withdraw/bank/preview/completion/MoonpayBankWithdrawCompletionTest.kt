@@ -1217,6 +1217,35 @@ internal class MoonpayBankWithdrawCompletionTest {
             CanceledModel(errorCode = "UNKNOWN"),
         )
 
+        @ParameterizedTest
+        @MethodSource("provideCancelTrackingModels")
+        fun `GIVEN cancel waits for the address WHEN cancelOrder THEN the order polling stopped and forgotten`(
+            model: CancelTrackingModel,
+        ) = runTest {
+            // Arrange
+            val orderRef = OrderRef(userWalletId = userWalletId, id = ORDER_ID)
+            val completion = createCompletion()
+            stubStartOrder(outlastingCheck())
+            completion.prepare(draft, states::add)
+            clearMocks(orderPoller, answers = false)
+            stubStartOrder(RunningOrder(ref = orderRef, state = model.states))
+
+            // Act
+            completion.cancelOrder()
+
+            // Assert
+            coVerify(exactly = 1) { orderPoller.stopAndForget(orderRef) }
+        }
+
+        private fun provideCancelTrackingModels() = listOf(
+            CancelTrackingModel(name = "address issued", states = flowOf(awaitingTransfer())),
+            CancelTrackingModel(
+                name = "order canceled",
+                states = flowOf(OrderPollingState.Loaded(order(status = TangemPayOrder.Status.CANCELED))),
+            ),
+            CancelTrackingModel(name = "check outlasts the wait", states = outlastingCheck().state),
+        )
+
         @Test
         fun `GIVEN blocking order still checking WHEN cancelOrder THEN canceled once it awaits the transfer`() =
             runTest {
@@ -1417,6 +1446,10 @@ internal class MoonpayBankWithdrawCompletionTest {
         val states: Flow<OrderPollingState>,
         val leaveAfterMillis: Long?,
     ) {
+        override fun toString(): String = name
+    }
+
+    internal data class CancelTrackingModel(val name: String, val states: Flow<OrderPollingState>) {
         override fun toString(): String = name
     }
 

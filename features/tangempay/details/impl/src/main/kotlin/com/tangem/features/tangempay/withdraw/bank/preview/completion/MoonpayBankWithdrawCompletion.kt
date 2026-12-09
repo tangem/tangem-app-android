@@ -70,7 +70,12 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         bankWithdrawTransfer = bankWithdrawTransfer,
     )
 
-    private val cancellation = MoonpayOrderCancellation(userWalletId, startOrderUseCase, orders)
+    private val cancellation = MoonpayOrderCancellation(
+        userWalletId = userWalletId,
+        startOrderUseCase = startOrderUseCase,
+        orderPoller = orderPoller,
+        orders = orders,
+    )
 
     override fun initialState(draft: BankWithdrawDraft): CompletionState {
         val request = draft.toPayoutRequest() ?: return CompletionState.Idle
@@ -449,6 +454,7 @@ private class MoonpayOrderPayment(
 private class MoonpayOrderCancellation(
     private val userWalletId: UserWalletId,
     private val startOrderUseCase: StartOrderUseCase,
+    private val orderPoller: OrderPoller,
     private val orders: MoonpayWithdrawOrders,
 ) {
 
@@ -471,9 +477,13 @@ private class MoonpayOrderCancellation(
             userWalletId = userWalletId,
             launch = OrderLaunch.Track(orderId = orderId, status = TangemPayOrder.Status.PROCESSING),
         ).getOrNull() ?: return CheckEnd.UNRESOLVED
-        return withTimeoutOrNull(ADDRESS_WAIT) {
-            runningOrder.state.mapNotNull(OrderPollingState::toCheckEnd).first()
-        } ?: CheckEnd.UNRESOLVED
+        return try {
+            withTimeoutOrNull(ADDRESS_WAIT) {
+                runningOrder.state.mapNotNull(OrderPollingState::toCheckEnd).first()
+            } ?: CheckEnd.UNRESOLVED
+        } finally {
+            withContext(NonCancellable) { orderPoller.stopAndForget(runningOrder.ref) }
+        }
     }
 
     private companion object {
