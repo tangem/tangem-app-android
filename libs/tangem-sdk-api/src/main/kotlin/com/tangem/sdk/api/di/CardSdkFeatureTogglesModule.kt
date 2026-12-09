@@ -1,5 +1,7 @@
 package com.tangem.sdk.api.di
 
+import com.tangem.sdk.api.experiments.DefaultSimpleRestoreExperiments
+import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.sdk.api.featuretoggles.CardSdkFeatureToggles
 import com.tangem.sdk.api.featuretoggles.DefaultCardSdkFeatureToggles
 import dagger.Binds
@@ -15,4 +17,8 @@ internal interface CardSdkFeatureTogglesModule {
     @Binds
     @Singleton
     fun bindCardSdkFeatureToggles(impl: DefaultCardSdkFeatureToggles): CardSdkFeatureToggles
+
+    @Binds
+    @Singleton
+    fun bindSimpleRestoreExperiments(impl: DefaultSimpleRestoreExperiments): SimpleRestoreExperiments
 }
