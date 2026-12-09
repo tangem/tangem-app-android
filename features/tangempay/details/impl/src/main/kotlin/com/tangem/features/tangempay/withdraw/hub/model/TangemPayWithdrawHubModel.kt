@@ -153,6 +153,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
             loadRecents()
             loadOptions()
             params.resumeOrderId?.let(::resumeWithdrawal)
+            params.rejectedOrderId?.let(::reopenRejectedWithdrawal)
         }
         if (params.sourceAccount is BankWithdrawSourceAccount.Payment) {
             analytics.send(TangemPayAnalyticsEvents.Offramp.BankTransferSheetOpened())
@@ -198,6 +199,17 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
                 else -> openBankWithdraw(
                     entry = BankWithdrawEntry.Saved(bankAccountId = bankAccountId, resumedOrderId = orderId),
                 )
+            }
+        }
+    }
+
+    private fun reopenRejectedWithdrawal(orderId: String) {
+        modelScope.launch {
+            val options = state.first { it.options != OptionsState.Loading }.options
+            if (options is OptionsState.Ready) {
+                openBankWithdraw(entry = BankWithdrawEntry.RejectedRecipient(orderId = orderId))
+            } else {
+                onUnavailableBankClick()
             }
         }
     }
@@ -354,6 +366,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     data class Params(
         val sourceAccount: BankWithdrawSourceAccount,
         val resumeOrderId: String? = null,
+        val rejectedOrderId: String? = null,
         val onOpenBankWithdraw: (entry: BankWithdrawEntry, options: StateFlow<BankWithdrawOptions>) -> Unit,
     ) {
         val userWalletId: UserWalletId get() = sourceAccount.userWalletId

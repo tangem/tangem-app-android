@@ -22,6 +22,8 @@ interface TangemPayPendingWithdrawalsComponent : ComposableContentComponent {
 
         /** The withdrawal waits only for the user to confirm the transfer: open its confirmation. */
         fun onConfirmTransferClick(orderId: String)
+
+        fun onRejectedTransferClick(orderId: String)
     }
 
     interface Factory : ComponentFactory<Params, TangemPayPendingWithdrawalsComponent>

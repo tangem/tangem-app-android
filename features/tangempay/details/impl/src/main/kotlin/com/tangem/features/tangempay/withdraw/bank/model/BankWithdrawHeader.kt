@@ -45,7 +45,9 @@ internal object BankWithdrawHeaderFactory {
         val recipient = draft.recipient
         if (recipient != null) return stringReference(recipient.details.beneficiary.toFullName())
         return when (draft.entry) {
-            BankWithdrawEntry.NewPersonal -> resourceReference(R.string.tangempay_withdraw_hub_to_personal_account)
+            BankWithdrawEntry.NewPersonal,
+            is BankWithdrawEntry.RejectedRecipient,
+            -> resourceReference(R.string.tangempay_withdraw_hub_to_personal_account)
             BankWithdrawEntry.NewBusiness -> resourceReference(R.string.tangempay_withdraw_hub_to_business_account)
             is BankWithdrawEntry.Saved,
             BankWithdrawEntry.SeeAll,

@@ -308,6 +308,40 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
     }
 
     @Test
+    fun `GIVEN rejected transfer with its typed recipient WHEN Details clicked THEN the refusal screen is requested`() =
+        runTest {
+            // Arrange
+            val draft = draft().copy(recipient = bankAccount().details)
+            stubPayouts(MoonpayPayout(order = rejectedOrder(), draft = draft))
+            val model = visibleModel()
+
+            // Act
+            model.uiState.value.onDetailsClick(ORDER_ID)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { callback.onRejectedTransferClick(ORDER_ID) }
+            verify(exactly = 0) { uiMessageSender.send(any()) }
+            coVerify(exactly = 0) { orders.discardDraft(any(), any()) }
+            assertThat(model.uiState.value.banners.map { it.orderId }).containsExactly(ORDER_ID)
+        }
+
+    @Test
+    fun `GIVEN rejected transfer without a typed recipient WHEN Details clicked THEN only its explanation shown`() =
+        runTest {
+            // Arrange
+            stubPayouts(MoonpayPayout(order = rejectedOrder(), draft = draft()))
+            val model = visibleModel()
+
+            // Act
+            model.uiState.value.onDetailsClick(ORDER_ID)
+
+            // Assert
+            verify(exactly = 1) { uiMessageSender.send(ofType<ModalMessage>()) }
+            verify(exactly = 0) { callback.onRejectedTransferClick(any()) }
+        }
+
+    @Test
     fun `GIVEN withdrawal started on another device WHEN loaded THEN saved recipient names it`() = runTest {
         // Arrange
         stubPayouts(MoonpayPayout(order = order(), draft = null))

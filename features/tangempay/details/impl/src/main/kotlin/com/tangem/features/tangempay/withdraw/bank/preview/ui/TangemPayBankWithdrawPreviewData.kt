@@ -319,5 +319,6 @@ internal object TangemPayBankWithdrawPreviewData {
         onRetryClick = {},
         retryText = resourceReference(R.string.alert_button_try_again),
         rows = transferRows,
+        cancelTransfer = CancelTransferUM(isInProgress = false, onClick = {}),
     )
 }

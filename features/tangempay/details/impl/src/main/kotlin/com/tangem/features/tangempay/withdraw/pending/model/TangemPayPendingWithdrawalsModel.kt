@@ -174,10 +174,18 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
             PendingWithdrawalStatus.IN_PROGRESS -> uiMessageSender.send(
                 TangemPayMessagesFactory.createActiveWithdrawalMessage(onCancelTransferClick = { cancel(orderId) }),
             )
-            PendingWithdrawalStatus.REJECTED -> uiMessageSender.send(
-                TangemPayMessagesFactory.createRejectedWithdrawalMessage(onDismissed = { dismiss(orderId) }),
-            )
+            PendingWithdrawalStatus.REJECTED -> showRejected(withdrawal)
             PendingWithdrawalStatus.CHECKING -> Unit
+        }
+    }
+
+    private fun showRejected(withdrawal: PendingWithdrawal) {
+        if (withdrawal.draft?.recipient != null) {
+            params.callback.onRejectedTransferClick(withdrawal.orderId)
+        } else {
+            uiMessageSender.send(
+                TangemPayMessagesFactory.createRejectedWithdrawalMessage(onDismissed = { dismiss(withdrawal.orderId) }),
+            )
         }
     }
 

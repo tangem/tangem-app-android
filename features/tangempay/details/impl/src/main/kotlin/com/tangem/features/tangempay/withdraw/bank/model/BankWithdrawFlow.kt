@@ -44,6 +44,7 @@ internal object BankWithdrawFlow {
             TangemPayBankWithdrawInnerRoute.Preview,
         )
         is BankWithdrawEntry.Saved -> SAVED_STEPS
+        is BankWithdrawEntry.RejectedRecipient -> NEW_OWN_ACCOUNT_RECIPIENT_STEPS
         BankWithdrawEntry.SeeAll -> listOf(
             TangemPayBankWithdrawInnerRoute.Recipients,
             TangemPayBankWithdrawInnerRoute.Amount,
@@ -63,8 +64,11 @@ internal object BankWithdrawFlow {
         else -> steps(draft.entry)
     }
 
-    fun initialStack(entry: BankWithdrawEntry): List<TangemPayBankWithdrawInnerRoute> =
-        if ((entry as? BankWithdrawEntry.Saved)?.resumedOrderId != null) SAVED_STEPS else listOf(steps(entry).first())
+    fun initialStack(entry: BankWithdrawEntry): List<TangemPayBankWithdrawInnerRoute> = when {
+        (entry as? BankWithdrawEntry.Saved)?.resumedOrderId != null -> SAVED_STEPS
+        entry is BankWithdrawEntry.RejectedRecipient -> steps(entry)
+        else -> listOf(steps(entry).first())
+    }
 
     fun nextStep(
         draft: BankWithdrawDraft,
@@ -101,8 +105,9 @@ internal object BankWithdrawFlow {
     /** SPEI and SEPA pay only the customer's own account, so their recipient has no transfer or account type. */
     private fun BankRail?.isOwnAccountOnly(): Boolean = this == BankRail.SPEI || this == BankRail.SEPA
 
-    private fun BankWithdrawEntry.startsNewRecipient(): Boolean =
-        this == BankWithdrawEntry.NewPersonal || this == BankWithdrawEntry.NewBusiness
+    private fun BankWithdrawEntry.startsNewRecipient(): Boolean = this == BankWithdrawEntry.NewPersonal ||
+        this == BankWithdrawEntry.NewBusiness ||
+        this is BankWithdrawEntry.RejectedRecipient
 }
 
 /**

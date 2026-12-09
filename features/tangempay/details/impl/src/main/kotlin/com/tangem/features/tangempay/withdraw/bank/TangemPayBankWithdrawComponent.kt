@@ -267,7 +267,8 @@ internal class TangemPayBankWithdrawComponent(
     }
 
     private fun leaveResumedConfirm() {
-        if (childStack.value.active.configuration == TangemPayBankWithdrawInnerRoute.Preview) stackNavigation.pop()
+        if (childStack.value.active.configuration != TangemPayBankWithdrawInnerRoute.Preview) return
+        stackNavigation.navigate { listOf(TangemPayBankWithdrawInnerRoute.Amount) }
     }
 
     private fun onStepConfirmed(step: TangemPayBankWithdrawInnerRoute, returnToPreview: Boolean) {

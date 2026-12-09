@@ -73,6 +73,7 @@ internal class DefaultMoonpayWithdrawDraftStore(
         createdAtMillis = createdAtMillis,
         transferReportKey = transferReportKey,
         isTransferSigned = isTransferSigned,
+        recipient = recipient?.toDataModel(),
     )
 
     private fun MoonpayWithdrawDraftDM.toDomainModel() = MoonpayWithdrawDraft(
@@ -87,6 +88,7 @@ internal class DefaultMoonpayWithdrawDraftStore(
         createdAtMillis = createdAtMillis,
         transferReportKey = transferReportKey,
         isTransferSigned = isTransferSigned,
+        recipient = recipient?.toDomainModel(),
     )
 }
 
@@ -105,4 +107,5 @@ internal data class MoonpayWithdrawDraftDM(
     @SerialName("created_at_millis") val createdAtMillis: Long,
     @SerialName("transfer_report_key") val transferReportKey: String,
     @SerialName("is_transfer_signed") val isTransferSigned: Boolean = false,
+    @SerialName("recipient") val recipient: MoonpayWithdrawRecipientDM? = null,
 )

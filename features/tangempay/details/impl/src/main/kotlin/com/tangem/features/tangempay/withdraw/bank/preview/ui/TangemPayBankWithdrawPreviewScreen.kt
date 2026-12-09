@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
+import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
@@ -143,6 +144,55 @@ private fun statusRows(
 
 @Composable
 private fun FailedScreen(state: TangemPayBankWithdrawPreviewUM.Failed, modifier: Modifier = Modifier) {
+    val cancelTransfer = state.cancelTransfer
+    if (cancelTransfer == null) {
+        FailedStatus(state = state, modifier = modifier) {
+            state.onRetryClick?.let { onRetryClick ->
+                TangemButton(
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X12,
+                    text = state.retryText,
+                    onClick = onRetryClick,
+                )
+            }
+            TangemButton(
+                variant = TangemButton.Variant.Primary,
+                size = TangemButton.Size.X12,
+                text = resourceReference(R.string.common_close),
+                onClick = state.onCloseClick,
+            )
+        }
+    } else {
+        Box(modifier = modifier) {
+            FailedStatus(state = state) {
+                CancelOrderButton(
+                    text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer),
+                    cancelOrder = cancelTransfer,
+                )
+                state.onRetryClick?.let { onRetryClick ->
+                    TangemButton(
+                        variant = TangemButton.Variant.Secondary,
+                        size = TangemButton.Size.X12,
+                        text = state.retryText,
+                        isEnabled = !cancelTransfer.isInProgress,
+                        onClick = onRetryClick,
+                    )
+                }
+            }
+            TangemTopNavigation(
+                modifier = Modifier.align(Alignment.TopCenter),
+                endButton = { TangemButton.Close(onClick = state.onCloseClick) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FailedStatus(
+    state: TangemPayBankWithdrawPreviewUM.Failed,
+    modifier: Modifier = Modifier,
+    buttons: @Composable () -> Unit,
+) {
     TangemStatusScreen(
         modifier = modifier.testTag(TangemPayTestTags.BANK_WITHDRAW_ERROR_SCREEN),
         variant = TangemStatusScreen.Variant.Warning,
@@ -162,20 +212,7 @@ private fun FailedScreen(state: TangemPayBankWithdrawPreviewUM.Failed, modifier:
                     .fillMaxWidth()
                     .padding(FooterPadding),
             ) {
-                state.onRetryClick?.let { onRetryClick ->
-                    TangemButton(
-                        variant = TangemButton.Variant.Secondary,
-                        size = TangemButton.Size.X12,
-                        text = state.retryText,
-                        onClick = onRetryClick,
-                    )
-                }
-                TangemButton(
-                    variant = TangemButton.Variant.Primary,
-                    size = TangemButton.Size.X12,
-                    text = resourceReference(R.string.common_close),
-                    onClick = state.onCloseClick,
-                )
+                buttons()
             }
         },
     )

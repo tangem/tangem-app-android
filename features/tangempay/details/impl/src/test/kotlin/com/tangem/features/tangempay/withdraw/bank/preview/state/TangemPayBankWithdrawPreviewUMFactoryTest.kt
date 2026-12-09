@@ -419,11 +419,14 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideRecipientRejectedModels")
-    fun `GIVEN recipient rejected WHEN create THEN rejection with the transfer rows and Try again for a typed one`(
+    fun `GIVEN recipient rejected WHEN create THEN transfer rows, a cancel and Try again for a typed one`(
         model: RecipientRejectedModel,
     ) {
         // Arrange
-        val state = PreviewState(completion = CompletionState.Failed(PreviewFailure.RecipientRejected))
+        val state = PreviewState(
+            completion = CompletionState.Failed(PreviewFailure.RecipientRejected),
+            isCancellingTransfer = model.isCancelling,
+        )
 
         // Act
         val actual = eurFactory().create(draft = model.draft, state = state)
@@ -438,6 +441,10 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                 onRetryClick = model.onRetryClick,
                 retryText = resourceReference(R.string.alert_button_try_again),
                 rows = sepaTransferRows(),
+                cancelTransfer = CancelTransferUM(
+                    isInProgress = model.isCancelling,
+                    onClick = callbacks.onCancelTransferClick,
+                ),
             ),
         )
     }
@@ -447,14 +454,27 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             name = "recipient typed in the wizard",
             draft = newSepaDraft(),
             onRetryClick = callbacks.onFixRecipientClick,
+            isCancelling = false,
         ),
-        RecipientRejectedModel(name = "saved recipient", draft = sepaDraft(), onRetryClick = null),
+        RecipientRejectedModel(
+            name = "saved recipient",
+            draft = sepaDraft(),
+            onRetryClick = null,
+            isCancelling = false,
+        ),
+        RecipientRejectedModel(
+            name = "cancelling",
+            draft = newSepaDraft(),
+            onRetryClick = callbacks.onFixRecipientClick,
+            isCancelling = true,
+        ),
     )
 
     internal data class RecipientRejectedModel(
         val name: String,
         val draft: BankWithdrawDraft,
         val onRetryClick: (() -> Unit)?,
+        val isCancelling: Boolean,
     ) {
         override fun toString(): String = name
     }

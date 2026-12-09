@@ -44,7 +44,10 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         override val onBackClick: () -> Unit get() = onCheckLaterClick
     }
 
-    /** Full-screen result of a failed create-order call; [onRetryClick] is null when retrying cannot help. */
+    /**
+     * Full-screen result of a failed create-order call; [onRetryClick] is null when retrying cannot help. A failure
+     * that leaves a transfer behind offers [cancelTransfer], and the screen then closes from the top bar.
+     */
     @Immutable
     data class Failed(
         val title: TextReference,
@@ -54,6 +57,7 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         val onRetryClick: (() -> Unit)?,
         val retryText: TextReference = resourceReference(R.string.common_retry),
         val rows: ImmutableList<DetailRowUM> = persistentListOf(),
+        val cancelTransfer: CancelTransferUM? = null,
     ) : TangemPayBankWithdrawPreviewUM {
 
         override val onBackClick: () -> Unit get() = onCloseClick

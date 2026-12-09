@@ -1354,6 +1354,40 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ReopenRejectedWithdrawal {
+
+        @Test
+        fun `GIVEN refused recipient WHEN hub opened THEN wizard opened on that refusal`() {
+            // Act
+            val model = createModel(rejectedOrderId = RESUMED_ORDER_ID)
+
+            // Assert
+            assertThat(opened.map { it.first }).containsExactly(
+                BankWithdrawEntry.RejectedRecipient(orderId = RESUMED_ORDER_ID),
+            )
+            coVerify(exactly = 0) { moonpayWithdrawOrders.findBankAccountId(any(), any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN bank options unavailable WHEN hub opened on a refusal THEN the hub stays with service unavailable`() {
+            // Arrange
+            coEvery { getBankOfframpOptionsUseCase(userWalletId, any()) } returns optionsFailure
+
+            // Act
+            val model = createModel(rejectedOrderId = RESUMED_ORDER_ID)
+
+            // Assert
+            assertThat(opened).isEmpty()
+            assertThat(lastMessageTitle()).isEqualTo(
+                resourceReference(CoreUiR.string.tangempay_service_unavailable_title),
+            )
+            model.onDestroy()
+        }
+    }
+
     private fun verifyGenericErrorShown() {
         verify(exactly = 1) {
             uiMessageSender.send(
@@ -1366,11 +1400,13 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         sourceAccount: BankWithdrawSourceAccount = BankWithdrawSourceAccount.Payment(userWalletId),
         dispatchers: TestingCoroutineDispatcherProvider = this.dispatchers,
         resumeOrderId: String? = null,
+        rejectedOrderId: String? = null,
     ): TangemPayWithdrawHubModel = TangemPayWithdrawHubModel(
         paramsContainer = MutableParamsContainer(
             TangemPayWithdrawHubModel.Params(
                 sourceAccount = sourceAccount,
                 resumeOrderId = resumeOrderId,
+                rejectedOrderId = rejectedOrderId,
                 onOpenBankWithdraw = { entry, options -> opened += entry to options },
             ),
         ),

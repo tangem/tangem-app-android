@@ -353,6 +353,28 @@ internal class MoneyAccountDetailsModelTest {
         }
 
         @Test
+        fun `GIVEN eur account WHEN rejected transfer opened THEN withdraw hub reopens the refusal`() = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.onRejectedTransferClick(orderId = ORDER_ID)
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    MoneyAccountDetailsRoute.WithdrawHub(
+                        productInstanceId = PRODUCT_INSTANCE_ID,
+                        rejectedOrderId = ORDER_ID,
+                    ),
+                    any(),
+                )
+            }
+            detailsModel.onDestroy()
+        }
+
+        @Test
         fun `GIVEN eur account WHEN pulled to refresh THEN pending withdrawals asked to refresh`() = runTest {
             // Arrange
             val detailsModel = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)

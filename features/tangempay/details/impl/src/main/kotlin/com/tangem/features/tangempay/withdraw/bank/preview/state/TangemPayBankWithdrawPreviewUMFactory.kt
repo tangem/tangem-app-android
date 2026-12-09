@@ -84,7 +84,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
     fun create(draft: BankWithdrawDraft, state: PreviewState): TangemPayBankWithdrawPreviewUM {
         val charge = draft.charge(quote = state.quote?.quote)
         val failure = state.failure
-        if (failure != null) return createFailed(failure = failure, draft = draft, charge = charge)
+        if (failure != null) return createFailed(failure = failure, draft = draft, charge = charge, state = state)
         if (state.isRecipientCheckShown(draft)) {
             return TangemPayBankWithdrawPreviewUM.RecipientCheck(
                 rows = createTransferRows(draft = draft, charge = charge),
@@ -358,6 +358,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         failure: PreviewFailure,
         draft: BankWithdrawDraft,
         charge: BankWithdrawCharge?,
+        state: PreviewState,
     ): TangemPayBankWithdrawPreviewUM.Failed = when (failure) {
         PreviewFailure.RecipientRegion -> unavailable(R.string.tangempay_withdraw_bank_error_recipient_region)
         PreviewFailure.SenderRegion -> unavailable(R.string.tangempay_withdraw_bank_error_sender_region)
@@ -375,6 +376,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             onRetryClick = callbacks.onFixRecipientClick.takeIf { draft.recipient == null },
             retryText = resourceReference(R.string.alert_button_try_again),
             rows = createTransferRows(draft = draft, charge = charge),
+            cancelTransfer = createCancelTransfer(state),
         )
     }
 
