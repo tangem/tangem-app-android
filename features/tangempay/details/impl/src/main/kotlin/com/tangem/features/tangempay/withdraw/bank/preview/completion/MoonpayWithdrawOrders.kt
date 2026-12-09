@@ -1,7 +1,9 @@
 package com.tangem.features.tangempay.withdraw.bank.preview.completion
 
 import arrow.core.Either
+import arrow.core.raise.either
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
@@ -58,18 +60,21 @@ internal class MoonpayWithdrawOrders @Inject constructor(
             .getOrNull()
             ?.let { order -> (order.details as? OrderDetails.BankOfframpMoonpay)?.bankAccountId }
 
-    suspend fun findActiveOrder(userWalletId: UserWalletId, productInstanceId: String): ActiveMoonpayOrder? {
+    suspend fun findActiveOrder(
+        userWalletId: UserWalletId,
+        productInstanceId: String,
+    ): Either<TangemPayApiError, ActiveMoonpayOrder?> = either {
         val order = orderRepository.findOrders(
             userWalletId = userWalletId,
             types = setOf(TangemPayOrder.Type.BANK_OFFRAMP_MOONPAY),
             statuses = setOf(TangemPayOrder.Status.NEW, TangemPayOrder.Status.PROCESSING),
         )
             .onLeft { logger.e("Active MoonPay payout orders cannot be read: $it") }
-            .getOrNull()
-            ?.filter { it.isOf(productInstanceId) }
-            ?.maxByOrNull { it.createdAt?.millis ?: Long.MIN_VALUE }
-            ?: return null
-        return ActiveMoonpayOrder(
+            .bind()
+            .filter { it.isOf(productInstanceId) }
+            .maxByOrNull { it.createdAt?.millis ?: Long.MIN_VALUE }
+            ?: return@either null
+        ActiveMoonpayOrder(
             orderId = order.id,
             isAwaitingTransfer = order.toMoonpayOfframpState() is MoonpayOfframpOrderState.AwaitingTransfer,
             draft = findDraft(userWalletId = userWalletId, orderId = order.id),

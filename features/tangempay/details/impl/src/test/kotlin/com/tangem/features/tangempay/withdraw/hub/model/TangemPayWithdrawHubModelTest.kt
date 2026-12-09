@@ -14,6 +14,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.BottomSheetMessage
+import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountStatusValue
@@ -28,6 +29,7 @@ import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
 import com.tangem.domain.tangempay.TangemPayCurrencyFactory
+import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
@@ -1012,7 +1014,8 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         fun stubSepaRecipients() {
             coEvery { getRecentBankAccountsUseCase(userWalletId, any(), BankRail.SEPA) } returns
                 recentBankAccounts(recents = listOf(sepaRecipient), hasMoreAccounts = true).right()
-            coEvery { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) } returns null
+            coEvery { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) } returns
+                null.right()
         }
 
         @Test
@@ -1094,7 +1097,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         ) {
             // Arrange
             coEvery { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) } returns
-                ActiveMoonpayOrder(orderId = RESUMED_ORDER_ID, isAwaitingTransfer = false, draft = null)
+                ActiveMoonpayOrder(orderId = RESUMED_ORDER_ID, isAwaitingTransfer = false, draft = null).right()
             moneyTokenRecentsFlow.value = listOf(recentTransfer())
             val model = createModel(sourceAccount = eurSourceAccount)
 
@@ -1105,6 +1108,26 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             assertThat(lastMessageTitle()).isEqualTo(
                 resourceReference(CoreUiR.string.tangempay_card_details_withdraw_in_progress_title),
             )
+            verify(exactly = 0) { router.push(any()) }
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideEurSwapEntryModels")
+        fun `GIVEN EUR active order lookup fails WHEN a swap entry clicked THEN generic error shown and no navigation`(
+            testModel: EurSwapEntryModel,
+        ) {
+            // Arrange
+            coEvery { moonpayWithdrawOrders.findActiveOrder(userWalletId, EUR_PRODUCT_INSTANCE_ID) } returns
+                TangemPayApiError.ServerUnavailable.left()
+            moneyTokenRecentsFlow.value = listOf(recentTransfer())
+            val model = createModel(sourceAccount = eurSourceAccount)
+
+            // Act
+            testModel.click(model)
+
+            // Assert
+            verifyGenericErrorShown()
             verify(exactly = 0) { router.push(any()) }
             model.onDestroy()
         }
@@ -1258,7 +1281,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         }
 
         @Test
-        fun `GIVEN order without a known recipient WHEN hub opened THEN the hub stays`() {
+        fun `GIVEN order without a known recipient WHEN hub opened THEN the hub stays with a generic error`() {
             // Arrange
             coEvery { moonpayWithdrawOrders.findBankAccountId(userWalletId, RESUMED_ORDER_ID) } returns null
 
@@ -1267,11 +1290,12 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
 
             // Assert
             assertThat(opened).isEmpty()
+            verifyGenericErrorShown()
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN bank options unavailable WHEN hub opened to resume THEN the hub stays`() {
+        fun `GIVEN bank options unavailable WHEN hub opened to resume THEN the hub stays with service unavailable`() {
             // Arrange
             coEvery { getBankOfframpOptionsUseCase(userWalletId, any()) } returns optionsFailure
             coEvery { moonpayWithdrawOrders.findBankAccountId(userWalletId, RESUMED_ORDER_ID) } returns "iban-1"
@@ -1281,7 +1305,18 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
 
             // Assert
             assertThat(opened).isEmpty()
+            assertThat(lastMessageTitle()).isEqualTo(
+                resourceReference(CoreUiR.string.tangempay_service_unavailable_title),
+            )
             model.onDestroy()
+        }
+    }
+
+    private fun verifyGenericErrorShown() {
+        verify(exactly = 1) {
+            uiMessageSender.send(
+                match<DialogMessage> { it.title == resourceReference(CoreUiR.string.common_something_went_wrong) },
+            )
         }
     }
 
