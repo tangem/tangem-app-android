@@ -13,8 +13,10 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketCryptoPriceSeries
@@ -80,6 +82,10 @@ internal class PolymarketCryptoEventModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns isBalanceHidden
+    }
     private val models = mutableListOf<PolymarketCryptoEventModel>()
     private val quickOrders = mutableMapOf<PolymarketCryptoEventModel, FakeSlotHost<PolymarketQuickOrderConfig>>()
 
@@ -311,6 +317,41 @@ internal class PolymarketCryptoEventModelTest {
                 ),
             )
         }
+
+    @Test
+    fun `GIVEN an open cash out menu WHEN balances get hidden THEN its amount is masked`() = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+        val positionId = PolymarketPositionId(conditionId = "condition-1", assetId = "up-1")
+        heldFlow.value = PolymarketHeldPositions(shares = mapOf(positionId to heldShares(positionId)))
+        val model = createModel(this)
+        model.onResume()
+        runCurrent()
+        model.onOutcomeClick(assetId = "up-1")
+        quoteFlow.value = mapOf(
+            "up-1" to PolymarketLiveQuote(
+                assetId = "up-1",
+                bestBid = BigDecimal("0.5"),
+                status = PolymarketLiveQuote.Status.LIVE,
+            ),
+        )
+        advanceTimeBy(QUOTE_INTERVAL_MILLIS)
+        runCurrent()
+        val shownTitle = model.outcomes().first().quickBet?.last()?.title
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(shownTitle).isEqualTo(
+            resourceReference(R.string.prediction_crypto_cash_out_amount, wrappedList("$5.00")),
+        )
+        val cashOut = model.outcomes().first().quickBet?.last()
+        assertThat(cashOut?.title).isEqualTo(
+            resourceReference(R.string.prediction_crypto_cash_out_amount, wrappedList("***")),
+        )
+    }
 
     @Test
     fun `GIVEN a held outcome awaiting confirmation WHEN the menu opens THEN cashing out is off AND a pick of it opens nothing`() =
@@ -612,6 +653,7 @@ internal class PolymarketCryptoEventModelTest {
         regionAccess = regionAccess,
         urlOpener = urlOpener,
         analyticsEventHandler = analyticsEventHandler,
+        getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
     ).also { model ->
         models.add(model)
         quickOrders[model] = FakeSlotHost(model.quickOrderNavigation)
