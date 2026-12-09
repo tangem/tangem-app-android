@@ -159,6 +159,53 @@ internal class DefaultEarnPotentialSupplierTest {
     }
 
     @Test
+    fun `GIVEN a cached balance WHEN it refreshes THEN only the settled potential is emitted`() = runTest {
+        // Arrange
+        val currency = createEarnCurrency()
+        val stake = createStatus(
+            currency = createEarnCurrency(currencyId = "coin-sol", tokenId = "solana"),
+            value = createLoadedValue(amount = BigDecimal.ZERO, fiatAmount = BigDecimal.ZERO),
+        )
+        val pendingBalance = MutableStateFlow(
+            // Cached before the user had funds to put to work: read alone, everything would already earn
+            createStatus(
+                currency = currency,
+                value = createLoadedValue(
+                    amount = BigDecimal.ZERO,
+                    fiatAmount = BigDecimal.ZERO,
+                    source = StatusSource.CACHE,
+                ),
+            ),
+        )
+        stubWallets(wallets = listOf(unlockedWallet()), statuses = emptyMap())
+        every { multiAccountStatusListSupplier.invokeAsMap() } returns pendingBalance.map { status ->
+            linkedMapOf(
+                unlockedWalletId to mockk<AccountStatusList> {
+                    every { flattenPersonalCurrencies() } returns listOf(stake, status)
+                },
+            )
+        }
+        every { earnOverviewSupplier(unlockedWalletId) } returns flowOf(
+            EarnOverviews(
+                byCurrency = createEarnOverviews(currency = stake.currency, isActive = true).byCurrency +
+                    createEarnOverviews(currency = currency, rate = BigDecimal("0.05")).byCurrency,
+                source = StatusSource.ACTUAL,
+            ),
+        )
+
+        supplier().test {
+            // Act
+            pendingBalance.value = createStatus(currency, createLoadedValue(fiatAmount = BigDecimal(200)))
+
+            // Assert
+            assertThat(awaitItem()).isEqualTo(
+                EarnPotential.Available(yearlyRewards = BigDecimal("10.00"), isEarning = true),
+            )
+            expectNoEvents()
+        }
+    }
+
+    @Test
     fun `GIVEN Earn products still answering WHEN they settle THEN only the settled potential is emitted`() = runTest {
         // Arrange
         val currency = createEarnCurrency()

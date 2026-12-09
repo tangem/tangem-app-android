@@ -84,6 +84,6 @@ internal fun createStakedBalance(
     ),
 )
 
-private fun createNetworkAddress(): NetworkAddress = NetworkAddress.Single(
+internal fun createNetworkAddress(): NetworkAddress = NetworkAddress.Single(
     defaultAddress = NetworkAddress.Address(value = "0x1", type = NetworkAddress.Address.Type.Primary),
 )

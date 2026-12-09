@@ -8,6 +8,7 @@ import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.features.foryou.EarnPotential
 import com.tangem.features.foryou.impl.createLoadedValue
+import com.tangem.features.foryou.impl.createNetworkAddress
 import com.tangem.features.foryou.impl.createStakedBalance
 import com.tangem.features.foryou.impl.entity.ForYouEarnOpportunitiesType
 import com.tangem.features.foryou.impl.model.converter.EarnApyInfo
@@ -59,6 +60,14 @@ internal class EarnPotentialTest {
             EarnPotentialModel(
                 holdings = listOf(EarnHolding(isActive = true, idleYearlyRewards = BigDecimal("4"))),
                 expected = EarnPotential.Available(yearlyRewards = BigDecimal("4"), isEarning = true),
+            ),
+            // An idle part without a rate still keeps the card, adding nothing to the sum
+            EarnPotentialModel(
+                holdings = listOf(
+                    EarnHolding(isActive = true, idleYearlyRewards = null),
+                    EarnHolding(isActive = false, idleYearlyRewards = BigDecimal("3")),
+                ),
+                expected = EarnPotential.Available(yearlyRewards = BigDecimal("3"), isEarning = true),
             ),
             EarnPotentialModel(
                 holdings = listOf(EarnHolding(isActive = false, idleYearlyRewards = BigDecimal.ZERO)),
@@ -128,7 +137,31 @@ internal class EarnPotentialTest {
                 ),
                 expected = EarnHolding(isActive = true, idleYearlyRewards = BigDecimal.ZERO),
             ),
+            // No rate for the 2 units next to the stake: idle, of unknown worth
+            HoldingModel(
+                earn = earn(isActive = true),
+                value = noQuoteValue(amount = BigDecimal(2), staked = BigDecimal(1)),
+                expected = EarnHolding(isActive = true, idleYearlyRewards = null),
+            ),
+            // Staked straight from the balance with nothing next to it: no rate needed to know nothing is idle
+            HoldingModel(
+                earn = earn(isActive = true),
+                value = noQuoteValue(amount = BigDecimal(2), staked = BigDecimal(2), isStakedIncluded = true),
+                expected = EarnHolding(isActive = true, idleYearlyRewards = BigDecimal.ZERO),
+            ),
         )
+
+        private fun noQuoteValue(amount: BigDecimal, staked: BigDecimal, isStakedIncluded: Boolean = false) =
+            CryptoCurrencyStatus.NoQuote(
+                amount = amount,
+                hasCurrentNetworkTransactions = false,
+                pendingTransactions = emptySet(),
+                networkAddress = createNetworkAddress(),
+                sources = CryptoCurrencyStatus.Sources(),
+                contributions = listOf(
+                    createStakedBalance(staked = staked, isStakedIncludedInNetworkBalance = isStakedIncluded),
+                ),
+            )
 
         private fun yieldSupplyValue(amount: BigDecimal, supplied: BigDecimal?) = createLoadedValue(
             amount = amount,
