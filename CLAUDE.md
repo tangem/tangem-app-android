@@ -81,6 +81,7 @@ Exception: `// Arrange`, `// Act`, `// Assert` in unit tests are required — se
 - Navigation (feature entries, factories, `Router`, deep links): @.claude/rules/navigation.md
 - Logging (`TangemLogger`; prefer `i`/`e` — only these persist to the log file): @.claude/rules/codestyle/logging.md
 - Drawable/image resource naming: @.claude/rules/codestyle/drawable-naming.md
+- Naming (Hilt modules, `Default*` implementations, analytics classes; index of the other naming rules): @.claude/rules/codestyle/naming.md
 - Tangem SDKs and `libs/` wrappers: @.claude/rules/tangem-sdk.md
 - Domain models reference: @.claude/rules/domain/core-models.md
 - Domain components (suppliers, fetchers, use cases): @.claude/rules/domain/core-components.md
