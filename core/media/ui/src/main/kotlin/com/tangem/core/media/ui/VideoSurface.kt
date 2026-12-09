@@ -1,6 +1,7 @@
 package com.tangem.core.media.ui
 
 import android.view.SurfaceView
+import android.view.TextureView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
@@ -24,21 +25,24 @@ import kotlin.math.roundToInt
 fun VideoSurface(
     state: VideoSurfaceState,
     modifier: Modifier = Modifier,
+    type: VideoSurfaceType = VideoSurfaceType.SurfaceView,
     poster: @Composable BoxScope.() -> Unit = {},
 ) {
     val frameSize = state.frameSize
     // Up to Android 11 a SurfaceView punches its hole by clearing the whole clip, and AndroidView leaves it unbounded.
     Box(modifier = modifier.clipToBounds()) {
         // A controller swapped in gets a surface only from a new factory call.
-        key(state.onAvailable, state.key) {
+        key(state.onAvailable, state.key, type) {
             AndroidView(
                 modifier = Modifier.coverSize(aspectRatio = frameSize.aspectRatio),
                 factory = { context ->
-                    SurfaceView(context).also { surfaceView ->
-                        // A layout pass must not resize the surface under the decoder ([REDACTED_TASK_KEY]).
-                        surfaceView.holder.setFixedSize(frameSize.width, frameSize.height)
-                        state.onAvailable(surfaceView)
-                    }
+                    when (type) {
+                        VideoSurfaceType.SurfaceView -> SurfaceView(context).also { surfaceView ->
+                            // A layout pass must not resize the surface under the decoder ([REDACTED_TASK_KEY]).
+                            surfaceView.holder.setFixedSize(frameSize.width, frameSize.height)
+                        }
+                        VideoSurfaceType.TextureView -> TextureView(context)
+                    }.also(state.onAvailable)
                 },
                 onRelease = state.onRelease,
             )
@@ -51,6 +55,11 @@ fun VideoSurface(
             content = poster,
         )
     }
+}
+
+enum class VideoSurfaceType {
+    SurfaceView,
+    TextureView,
 }
 
 /** In the frame's own shape: some vendor decoders ignore media3's crop and stretch the frame to the surface. */
