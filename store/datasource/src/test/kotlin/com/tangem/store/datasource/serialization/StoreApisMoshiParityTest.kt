@@ -9,6 +9,7 @@ import com.tangem.datasource.api.promotion.addPromotionEnumFallbackAdapters
 import com.tangem.datasource.api.promotion.models.PromotionsV3Response
 import com.tangem.datasource.api.tangemTech.models.ReferralResponse
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
+import com.tangem.datasource.api.tangemTech.models.WalletResponse
 import com.tangem.datasource.api.tangemTech.models.storiesv2.StoriesV2Response
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsResponse
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsV1Request
@@ -274,6 +275,17 @@ internal class StoreApisMoshiParityTest {
             assertFailsToDecodeLikeMoshi<UserTokensResponse>(
                 payload = """{"group":"none","sort":"manual","tokens":[],"type":"watch_only"}""",
             )
+        }
+
+        @Test
+        fun `GIVEN wallet without notifyStatus WHEN decode THEN both codecs read it with the field absent`() {
+            // Act
+            val actual = assertDecodesLikeMoshi<WalletResponse>(
+                payload = """{"id":"1234567890ABCDEF","name":"Wallet"}""",
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(WalletResponse(id = "1234567890ABCDEF", name = "Wallet"))
         }
 
         @Test

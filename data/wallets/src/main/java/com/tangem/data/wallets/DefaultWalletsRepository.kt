@@ -221,11 +221,9 @@ internal class DefaultWalletsRepository(
                     val userWallet = UserWalletRemoteInfoConverter.convert(
                         value = walletInfo,
                     )
-                    if (updateCache) {
-                        setNotificationsEnabled(
-                            userWalletId = userWallet.walletId,
-                            isEnabled = userWallet.isNotificationsEnabled,
-                        )
+                    val isNotificationsEnabled = userWallet.isNotificationsEnabled
+                    if (updateCache && isNotificationsEnabled != null) {
+                        setNotificationsEnabled(userWalletId = userWallet.walletId, isEnabled = isNotificationsEnabled)
                     }
                     userWallet
                 }
