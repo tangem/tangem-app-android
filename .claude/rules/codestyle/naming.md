@@ -8,9 +8,10 @@ A Hilt module in a feature's `impl/di` starts with the feature name:
 
 | Module | Installs into | Example |
 |---|---|---|
-| `<Feature>FeatureModule` | `SingletonComponent` — the `api` bindings (`Factory`, suppliers, handlers) | `WelcomeFeatureModule` |
+| `<Feature>FeatureModule` or `<Feature>ComponentModule` | `SingletonComponent` — the feature's bindings: component factories, suppliers, handlers, analytics factories | `WelcomeFeatureModule`, `AddressBookComponentModule` |
 | `<Feature>ModelModule` | `ModelComponent` — `@IntoMap @ClassKey` model bindings | `AddressBookModelModule` |
-| `<Feature>ComponentModule` | `SingletonComponent` — only `Component.Factory` bindings, when kept apart from the rest | `AddressBookComponentModule` |
+
+Both names are in use for the same purpose; either is fine.
 
 Bare `FeatureModule` / `ModelModule` / `ComponentModule` compile, because each sits in its own
 package, but there are already dozens of them: search, "go to class" and Hilt errors can't tell
