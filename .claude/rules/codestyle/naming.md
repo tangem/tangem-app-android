@@ -29,7 +29,8 @@ When there are several implementations, name each after what sets it apart from 
 |---|---|---|
 | Events of one category | `<Name>AnalyticsEvent`, a sealed class | owner module, see `analytics.md` |
 | Factory for another module to build the owner's events | `External<Category>AnalyticsEvents` (interface), `DefaultExternal<Category>AnalyticsEvents` | owner `api` / `impl` |
-| Test of the events | `<Name>AnalyticsEventTest` | next to the events |
+| Class that decides when to send the events | `<Name>AnalyticsSender`, not `<Name>Analytics` | where it is used |
+| Tests | `<Name>AnalyticsEventTest`, `<Name>AnalyticsSenderTest` | next to the tested class |
 
 Ownership and the reuse order: @.claude/rules/analytics.md
 
