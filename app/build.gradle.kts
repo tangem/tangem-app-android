@@ -4,6 +4,7 @@ import java.util.Properties
 plugins {
     alias(deps.plugins.android.application)
     alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.compose.compiler)
     alias(deps.plugins.kotlin.kapt)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.google.services)
