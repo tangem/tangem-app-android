@@ -64,6 +64,17 @@ internal data class VaultPlan(
             }
         }
 
+    /**
+     * The steps take their gas limits from the batch and the gas price from [fee]: a deposit fee estimated from a batch
+     * for another amount can cover less gas than the batch sends
+     */
+    val isFeeBelowEstimate: Boolean
+        get() {
+            if (batch !is VerifiedVaultBatch.Deposit || gaslessFee != null) return false
+            val batchGas = totalGasLimit ?: return false
+            return (fee as? Fee.Ethereum)?.let { it.gasLimit < batchGas } == true
+        }
+
     fun hasSameCallsAs(other: VaultPlan, networkId: String): Boolean = transactions.size == other.transactions.size &&
         transactions.zip(other.transactions).all { (step, otherStep) ->
             step.type == otherStep.type && step.transaction.isSameTransactionAs(otherStep.transaction, networkId)

@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchain.common.transaction.withGasLimit
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -226,6 +227,58 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             preparedAt = plan.preparedAt + 61.seconds,
         )
         assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
+    }
+
+    @Test
+    fun `GIVEN fresh plan whose batch needs more gas than the fee WHEN verify THEN changed`() = runTest {
+        // Arrange
+        every { transactions.build(batch, any()) } returns Either.Right(COSTLIER_STEPS)
+        val session = createSession()
+        val plan = session.prepare(deposit, exactAmount, feeSelection).getOrNull() as VaultPlan
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnVerification.Changed(plan))
+        coVerify(exactly = 1) { transactions.prepareDeposit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN plan older than 60 s with the same gas above the fee WHEN verify THEN changed`() = runTest {
+        // Arrange
+        every { transactions.build(batch, any()) } returns Either.Right(COSTLIER_STEPS)
+        val session = createSession()
+        val plan = session.prepare(deposit, exactAmount, feeSelection).getOrNull() as VaultPlan
+        val newBatch = verifiedDeposit(batchId = "batch-2")
+        coEvery { transactions.prepareDeposit(userWallet, any(), any()) } returns Either.Right(newBatch)
+        every { transactions.build(newBatch, any()) } returns Either.Right(COSTLIER_STEPS)
+        advanceClock(61.seconds)
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        val expectedPlan = plan.copy(batch = newBatch, preparedAt = plan.preparedAt + 61.seconds)
+        assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
+    }
+
+    @Test
+    fun `GIVEN custom fee below the batch gas WHEN verify THEN rejected with the required gas limit`() = runTest {
+        // Arrange
+        every { transactions.build(batch, any()) } returns Either.Right(COSTLIER_STEPS)
+        val session = createSession()
+        val customFee = feeSelection.copy(feeType = AnalyticsParam.FeeType.Custom)
+        val plan = session.prepare(deposit, exactAmount, customFee).getOrNull()!!
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        val expected = EarnSessionError.Rejected(
+            resourceReference(R.string.lending_error_gas_limit_too_low, wrappedList("250000")),
+        )
+        assertThat(actual).isEqualTo(EarnVerification.Rejected(expected))
     }
 
     @Test
@@ -865,5 +918,11 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
 
     private companion object {
         val GAS_MARGIN: BigInteger = BigInteger.valueOf(1_000)
+
+        /** 250 000 gas, above the 240 000 of the test fee */
+        val COSTLIER_STEPS = listOf(
+            createStepTransaction(type = EarnVaultStepType.APPROVE, gasLimit = 60_000),
+            createStepTransaction(type = EarnVaultStepType.DEPOSIT, gasLimit = 190_000),
+        )
     }
 }
