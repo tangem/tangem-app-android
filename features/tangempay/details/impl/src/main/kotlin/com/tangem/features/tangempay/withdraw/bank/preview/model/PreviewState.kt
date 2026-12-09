@@ -57,6 +57,7 @@ internal enum class PreviewFailure {
     UnsupportedConfiguration,
     General,
     TransferOutcomeUnknown,
+    UnpayableOrder,
     RecipientRejected,
 }
 

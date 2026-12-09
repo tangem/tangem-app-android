@@ -513,6 +513,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         private fun provideOutcomeUnknownModels() = listOf(
             OutcomeUnknownModel(failure = PreviewFailure.General, expectedRefreshRequests = 0),
             OutcomeUnknownModel(failure = PreviewFailure.TransferOutcomeUnknown, expectedRefreshRequests = 1),
+            OutcomeUnknownModel(failure = PreviewFailure.UnpayableOrder, expectedRefreshRequests = 0),
         )
     }
 

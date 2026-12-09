@@ -364,7 +364,9 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         PreviewFailure.Business -> unavailable(R.string.tangempay_withdraw_bank_error_business)
         PreviewFailure.UnsupportedConfiguration -> unavailable(R.string.tangempay_withdraw_bank_error_region_title)
         PreviewFailure.General -> general(onRetryClick = callbacks.onRetryClick)
-        PreviewFailure.TransferOutcomeUnknown -> general(onRetryClick = null)
+        PreviewFailure.TransferOutcomeUnknown,
+        PreviewFailure.UnpayableOrder,
+        -> general(onRetryClick = null)
         PreviewFailure.RecipientRejected -> TangemPayBankWithdrawPreviewUM.Failed(
             title = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_title),
             description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description),
