@@ -12,6 +12,7 @@ import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
+import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
@@ -44,7 +45,10 @@ internal class PolymarketPositionDetailsConverter :
     override fun convert(value: Input): Content.Data {
         val position = value.position
         val matchingEvent = value.event?.takeIf { it.id == position.eventId }
-        val matchingMatch = value.match?.takeIf { position.parentEventId != null || it.id == position.eventId }
+        val matchingMatch = value.match?.takeIf { match ->
+            position.parentEventId != null || match.id == position.eventId ||
+                position.marketId?.let { match.findMarket(it) } != null
+        }
         val isResolved = position.resolutionStatus == PolymarketResolutionStatus.RESOLVED
         val entryPrice = position.avgPrice.formatPolymarketPrice(isResolved = isResolved)
         val currentPrice = position.curPrice.formatPolymarketPrice(isResolved = isResolved)

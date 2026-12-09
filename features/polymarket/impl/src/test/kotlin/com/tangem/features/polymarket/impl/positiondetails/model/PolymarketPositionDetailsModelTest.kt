@@ -783,6 +783,7 @@ internal class PolymarketPositionDetailsModelTest {
                     any(),
                 )
             }
+            coVerify(exactly = 0) { getMatch(any(), any()) }
         }
 
     @Test
@@ -992,9 +993,15 @@ internal class PolymarketPositionDetailsModelTest {
 
             // Act
             requireNotNull(model.data().onBuyMoreClick).invoke()
+            requireNotNull(model.data().onClosePositionClick).invoke()
 
             // Assert
             val expectedMarket = spreadsCard.markets.first { it.id == "p1" }.copy(iconUrl = "match.png")
+            val expectedPresentation = PolymarketOutcomePresentation(
+                title = stringReference("HOM +1.5"),
+                accent = PolymarketOutcomeAccent.Info,
+            )
+            assertThat(model.data().summary.outcomeLabel).isEqualTo(stringReference("Titans +1.5"))
             verify(exactly = 1) {
                 router.push(
                     PolymarketRoute.PlacePrediction(
@@ -1003,11 +1010,20 @@ internal class PolymarketPositionDetailsModelTest {
                         marketId = "p1",
                         assetId = "p1-left",
                         market = expectedMarket,
-                        outcomePresentation = PolymarketOutcomePresentation(
-                            title = stringReference("HOM +1.5"),
-                            accent = PolymarketOutcomeAccent.Info,
-                        ),
+                        outcomePresentation = expectedPresentation,
                         orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                    ),
+                    any(),
+                )
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = spreadPosition.id,
+                        marketId = "p1",
+                        closesAtMillis = null,
+                        outcomePresentation = expectedPresentation,
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                        shouldReturnToMainOnFullClose = true,
                     ),
                     any(),
                 )

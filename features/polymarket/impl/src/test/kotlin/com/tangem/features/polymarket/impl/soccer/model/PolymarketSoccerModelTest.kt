@@ -447,17 +447,24 @@ internal class PolymarketSoccerModelTest {
             model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId))
 
             // Assert
-            val order = requireNotNull(quickOrders?.configuration?.order) as PlacePredictionComponent.Params.Buy
-            assertThat(order.eventId).isEqualTo("main")
-            assertThat(order.marketId).isEqualTo(market.id)
-            assertThat(order.assetId).isEqualTo(outcome.assetId)
-            assertThat(order.market).isEqualTo(market.withMatchIcon())
-            assertThat(order.outcomePresentation).isEqualTo(
-                PolymarketOutcomePresentation(
-                    title = stringReference("HOM +1.5"),
-                    accent = PolymarketOutcomeAccent.Info,
+            assertThat(quickOrders?.configuration).isEqualTo(
+                PolymarketQuickOrderConfig(
+                    order = PlacePredictionComponent.Params.Buy(
+                        userWalletId = wallet,
+                        eventId = "main",
+                        marketId = market.id,
+                        assetId = outcome.assetId,
+                        market = market.withMatchIcon(),
+                        outcomePresentation = PolymarketOutcomePresentation(
+                            title = stringReference("HOM +1.5"),
+                            accent = PolymarketOutcomeAccent.Info,
+                        ),
+                    ),
+                    eventTitle = nflMatch.title,
+                    windowEndMillis = null,
                 ),
             )
+            verify(exactly = 0) { router.push(any(), any()) }
             model.onDestroy()
         }
 

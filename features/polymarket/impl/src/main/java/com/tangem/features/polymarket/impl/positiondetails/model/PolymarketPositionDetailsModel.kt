@@ -260,18 +260,19 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
         if (loaded != null) event = loaded
         val marketId = held.marketId
         if (loaded != null && marketId != null && loaded.findMarket(held) == null) {
-            loadMatchFallback(eventId = eventId, marketId = marketId)
+            return loadMatchFallback(eventId = eventId, marketId = marketId)
         }
         return true
     }
 
-    private suspend fun loadMatchFallback(eventId: String, marketId: String) {
+    private suspend fun loadMatchFallback(eventId: String, marketId: String): Boolean {
         val result = withContext(dispatchers.default) { getMatch(params.userWalletId, eventId) }
-        if (position?.eventId != eventId) return
-        val loadedMatch = result.getOrNull() ?: return
-        val market = loadedMatch.findMarket(marketId = marketId) ?: return
+        if (position?.eventId != eventId) return false
+        val loadedMatch = result.getOrNull() ?: return true
+        val market = loadedMatch.findMarket(marketId = marketId) ?: return true
         match = loadedMatch
         matchMarket = market.withMatchIcon(loadedMatch)
+        return true
     }
 
     /** A child event of a match cannot be read by its id: its market comes with the match. */
@@ -292,7 +293,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     private fun publishPosition() {
         val loaded = position ?: return
         val content = converter.convert(
-            PolymarketPositionDetailsConverter.Input(position = loaded, event = event, match = match),
+            PolymarketPositionDetailsConverter.Input(position = loaded, event = event, match = matchingMatch(loaded)),
         )
         uiState.update { state ->
             state.copy(
@@ -389,7 +390,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
             ?: event?.takeIf { it.id == loaded.eventId }?.resolvePositionOutcomePresentation(loaded)
 
     private fun matchingMatch(loaded: PolymarketPosition.Open): PolymarketSoccerEvent? =
-        match?.takeIf { loaded.parentEventId != null || it.id == loaded.eventId }
+        match?.takeIf { loaded.parentEventId != null || matchMarket?.id == loaded.marketId }
 
     private fun buyMore(market: PolymarketMarket, outcome: PolymarketOutcome) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
