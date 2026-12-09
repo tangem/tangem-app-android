@@ -51,6 +51,27 @@ internal class DefaultFeedEntryControllerTest {
     }
 
     @Test
+    fun `GIVEN a network reset WHEN requested THEN the earn tab filter carries it`() {
+        // Act
+        controller.request(
+            FeedEntryRequest(
+                section = FeedSection.Earn,
+                earnType = PreselectedEarnType.Yield,
+                shouldResetFilters = true,
+            ),
+        )
+
+        // Assert
+        assertThat(controller.pendingFilter.value).isEqualTo(
+            FeedEntryFilter(
+                tabId = FeedTabId.Earn,
+                earnType = PreselectedEarnType.Yield,
+                shouldResetFilters = true,
+            ),
+        )
+    }
+
+    @Test
     fun `GIVEN no section WHEN requested THEN no filter is parked because nothing would clear it`() {
         // Act
         controller.request(FeedEntryRequest(categoryId = "layer-1"))
