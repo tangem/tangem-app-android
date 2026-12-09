@@ -12,6 +12,7 @@ import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -54,21 +55,36 @@ internal class FeedBlocksAnalyticsTest {
 
     internal data class ShtorkaStateModel(val expansion: ShtorkaExpansion, val expectedState: String)
 
-    @Test
-    fun `GIVEN half open shtorka WHEN product card shown THEN card and state reported`() {
-        // Arrange
-        shtorkaExpansion.value = ShtorkaExpansion.PARTIAL
+    internal data class ProductCardShownModel(val card: ProductCard, val expectedCard: String)
 
-        // Act
-        analytics.onProductCardShown(ProductCard.ReferAFriend)
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ProductCardShown {
 
-        // Assert
-        val event = capturedEvent()
-        assertThat(event.category).isEqualTo("Markets")
-        assertThat(event.event).isEqualTo("Product Card Shown")
-        assertThat(event.params).containsExactly(
-            "Product Card", "Refer a Friend",
-            "Shtorka State", "Half",
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN half open shtorka WHEN product card shown THEN card, state and one-time id reported`(
+            model: ProductCardShownModel,
+        ) {
+            // Arrange
+            shtorkaExpansion.value = ShtorkaExpansion.PARTIAL
+
+            // Act
+            analytics.onProductCardShown(model.card)
+
+            // Assert
+            val event = capturedEvent() as FeedBlocksAnalyticsEvent.ProductCardShown
+            assertThat(event.id).isEqualTo("[Markets] Product Card Shown")
+            assertThat(event.params).isEqualTo(mapOf("Product Card" to model.expectedCard, "Shtorka State" to "Half"))
+            assertThat(event.oneTimeEventId).isEqualTo("Product Card Shown ${model.expectedCard}")
+        }
+
+        private fun provideTestModels() = listOf(
+            ProductCardShownModel(card = ProductCard.TangemPay, expectedCard = "Tangem Pay"),
+            ProductCardShownModel(card = ProductCard.Earn, expectedCard = "Earn"),
+            ProductCardShownModel(card = ProductCard.ReferAFriend, expectedCard = "Refer a Friend"),
+            ProductCardShownModel(card = ProductCard.Collectibles, expectedCard = "Collectibles"),
+            ProductCardShownModel(card = ProductCard.Predict, expectedCard = "Predict"),
         )
     }
 
@@ -129,18 +145,6 @@ internal class FeedBlocksAnalyticsTest {
             AnalyticsParam.SOURCE, "Markets",
             "Shtorka State", "Full",
         )
-    }
-
-    @Test
-    fun `GIVEN two cards WHEN shown THEN each carries its own one-time id`() {
-        // Act
-        analytics.onProductCardShown(ProductCard.Earn)
-        analytics.onProductCardShown(ProductCard.TangemPay)
-
-        // Assert
-        val ids = capturedEvents().filterIsInstance<FeedBlocksAnalyticsEvent.ProductCardShown>()
-            .map { it.oneTimeEventId }
-        assertThat(ids).containsExactly("Product Card Shown Earn", "Product Card Shown Tangem Pay")
     }
 
     private fun capturedEvent(): AnalyticsEvent = capturedEvents().single()
