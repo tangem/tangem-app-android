@@ -67,8 +67,8 @@ private fun isBackFacing(angle: Float): Boolean = cos(Math.toRadians(angle.toDou
  * The card image, turning in place inside its case.
  *
  * @param angle the card's own turn, e.g. the spin it lands with
- * @param isInteractive a tap turns the card over, also before the back face has loaded; a hold tilts it toward
- * the finger under a glare, except on a face that failed to load
+ * @param isInteractive a tap turns a card with a back face over, also before that face has loaded; a hold tilts
+ * it toward the finger under a glare, except on a face that failed to load
  */
 @Suppress("LongParameterList")
 @Composable
@@ -99,7 +99,7 @@ internal fun CardFaces(
 
     Box(
         modifier = modifier.cardGestures(
-            isTapEnabled = isInteractive,
+            isTapEnabled = isInteractive && backImageUrl != null,
             isHoldEnabled = isHoldEnabled,
             onTap = {
                 turns++
